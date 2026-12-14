@@ -2,7 +2,7 @@ import React, { useEffect, useState, lazy, Suspense } from 'react';
 import { Lock } from 'lucide-react';
 import { debounce } from './lib/debounce';
 import type { NonDeleted, ExcalidrawEmbeddableElement } from '@atyrode/excalidraw/element/types';
-import type { AppState } from '@atyrode/excalidraw/types';
+import type { AppState, ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
 // Direct lazy imports: the './pad' barrel statically pulled Monaco (Editor)
 // and marked/DOMPurify (MarkdownViewer) into the initial bundle even though
 // embeddables only render when a canvas actually contains one.
@@ -20,7 +20,7 @@ import i18n from './i18n';
 export const renderCustomEmbeddable = (
   element: NonDeleted<ExcalidrawEmbeddableElement>,
   appState: AppState,
-  excalidrawAPI?: any
+  excalidrawAPI?: ExcalidrawImperativeAPI
 ) => {
 
   if (element.link && element.link.startsWith('!')) {

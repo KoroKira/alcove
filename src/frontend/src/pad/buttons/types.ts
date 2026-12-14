@@ -14,8 +14,8 @@ export interface ActionButtonProps {
   pathAnnotation?: string;
   initialShowOptions?: boolean;
   onSettingsToggle?: (isOpen: boolean) => void;
-  element?: ExcalidrawElement;
-  excalidrawAPI?: ExcalidrawImperativeAPI;
+  element?: ExcalidrawElement | undefined;
+  excalidrawAPI?: ExcalidrawImperativeAPI | undefined;
   settingsEnabled?: boolean; // Whether settings can be toggled
   backgroundColor?: string; // Custom background color for the button
 }

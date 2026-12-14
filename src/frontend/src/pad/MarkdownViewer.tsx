@@ -8,7 +8,7 @@ import './MarkdownViewer.scss';
 
 interface MarkdownViewerProps {
   element: NonDeleted<ExcalidrawEmbeddableElement>;
-  excalidrawAPI?: ExcalidrawImperativeAPI;
+  excalidrawAPI?: ExcalidrawImperativeAPI | undefined;
 }
 
 const toRawUrl = (url: string): string => {
@@ -23,7 +23,7 @@ const saveSource = (element: NonDeleted<ExcalidrawEmbeddableElement>, excalidraw
   const elements = excalidrawAPI.getSceneElementsIncludingDeleted().map(el =>
     el.id === element.id ? { ...el, customData: { ...el.customData, markdownSource: source } } : el
   );
-  excalidrawAPI.updateScene({ elements } as any);
+  excalidrawAPI.updateScene({ elements });
 };
 
 export const MarkdownViewer: React.FC<MarkdownViewerProps> = ({ element, excalidrawAPI }) => {
@@ -47,8 +47,8 @@ export const MarkdownViewer: React.FC<MarkdownViewerProps> = ({ element, excalid
       }
       const rawHtml = await marked.parse(content);
       setHtml(DOMPurify.sanitize(rawHtml));
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }

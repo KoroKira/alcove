@@ -1,6 +1,8 @@
 import React from 'react';
 import ActionButton from './ActionButton';
 import { TargetType, CodeVariant, ActionType } from './types';
+import type { ExcalidrawElement } from '@atyrode/excalidraw/element/types';
+import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
 import './ActionButtonGrid.scss';
 
 // Function to get button background color based on target and variant
@@ -28,8 +30,8 @@ export interface ActionButtonConfig {
 
 interface ActionButtonGridProps {
   buttonConfigs: ActionButtonConfig[];
-  element?: any; // Parent Excalidraw element
-  excalidrawAPI?: any; // Excalidraw API instance
+  element?: ExcalidrawElement | undefined;
+  excalidrawAPI?: ExcalidrawImperativeAPI | undefined;
 }
 
 const ActionButtonGrid: React.FC<ActionButtonGridProps> = ({ 

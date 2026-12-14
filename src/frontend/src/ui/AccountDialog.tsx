@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog } from "@atyrode/excalidraw";
+import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
 import { useGravatarUrl } from "../lib/gravatar";
 import "./AccountDialog.scss";
 import McpConnections from './McpConnections';
@@ -9,7 +10,7 @@ import McpConnections from './McpConnections';
 import { useAuthStatus } from "../hooks/useAuthStatus";
 
 interface AccountDialogProps {
-  excalidrawAPI?: any;
+  excalidrawAPI?: ExcalidrawImperativeAPI | undefined;
   onClose?: () => void;
 }
 

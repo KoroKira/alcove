@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NonDeleted, ExcalidrawEmbeddableElement } from '@atyrode/excalidraw/element/types';
+import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
+import type * as Monaco from 'monaco-editor';
 import { ExcalidrawElementFactory } from '../../lib/elementFactory';
 import HtmlPreview from './HtmlPreview';
 import './HtmlEditor.scss';
@@ -29,8 +31,8 @@ export const defaultHtml = `<!--
 // Hook to manage HTML editor state and functionality
 export const useHtmlEditor = (
   element: NonDeleted<ExcalidrawEmbeddableElement> | undefined,
-  editorRef: React.RefObject<any>,
-  excalidrawAPI?: any,
+  editorRef: React.RefObject<Monaco.editor.IStandaloneCodeEditor | null>,
+  excalidrawAPI?: ExcalidrawImperativeAPI | undefined,
   isActive: boolean = true
 ) => {
   // Always initialize these hooks regardless of isActive
