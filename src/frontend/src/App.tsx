@@ -14,7 +14,7 @@ import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { usePad } from "./hooks/usePadData";
 import { useStructuredPadData } from "./hooks/useStructuredPadData";
 import { snapshotCanvasPad } from "./lib/thumbnailSnapshot";
-import { ensureCanvasCollaborators } from "./lib/canvas";
+import { ensureCanvasCollaborators, canvasPaperColor } from "./lib/canvas";
 
 // Components
 import { MainMenuConfig } from './ui/MainMenu';
@@ -70,35 +70,6 @@ import { useTranslation } from 'react-i18next';
 import { initializePostHog } from "./lib/posthog";
 import { lockEmbeddables, renderCustomEmbeddable } from './CustomEmbeddableRenderer';
 import { INITIAL_APP_DATA, HIDDEN_UI_ELEMENTS } from "./constants";
-
-// ── Canvas color re-mapping when switching dark↔light ─────────────────────────
-function hexToHsl(hex: string): [number, number, number] | null {
-  const m = hex.replace('#', '').match(/.{2}/g);
-  if (!m || m.length < 3) return null;
-  const [r, g, b] = m.map(x => parseInt(x, 16) / 255);
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  const s = max === min ? 0 : l > 0.5 ? (max - min) / (2 - max - min) : (max - min) / (max + min);
-  const h = max === min ? 0 : max === r ? ((g - b) / (max - min) + (g < b ? 6 : 0)) / 6
-    : max === g ? ((b - r) / (max - min) + 2) / 6
-    : ((r - g) / (max - min) + 4) / 6;
-  return [h * 360, s * 100, l * 100];
-}
-
-function remapColorPolarity(color: string, wasDark: boolean, nowDark: boolean, fallback: string): string {
-  if (!color || color === 'transparent' || color === 'none' || !color.startsWith('#')) return color;
-  const hsl = hexToHsl(color);
-  if (!hsl) return color;
-  const [, , l] = hsl;
-  if (wasDark && !nowDark) {
-    // Dark → Light: very light colors (>75% lightness) → use new dark text
-    if (l > 75) return fallback;
-  } else if (!wasDark && nowDark) {
-    // Light → Dark: very dark colors (<25% lightness) → use new light text
-    if (l < 25) return fallback;
-  }
-  return color;
-}
 
 // Fallback shown while a lazy-loaded pad editor's chunk is fetched.
 function PadLoading() {
@@ -204,7 +175,6 @@ export default function App() {
   const [unifiedAddOpen, setUnifiedAddOpen] = useState(false);
   const [currentThemeId, setCurrentThemeId] = useState(() => loadSavedTheme().id ?? DEFAULT_THEME_ID);
   const activeTheme = getTheme(currentThemeId);
-  const prevThemeDarkRef = useRef<boolean>(activeTheme.dark);
 
   // Canvas colours follow the active paper while Excalidraw's contrast model
   // follows its polarity. CSS disables Excalidraw's old invert filter, so the
@@ -214,12 +184,12 @@ export default function App() {
     const wants = padTheme ?? (activeTheme.dark ? 'dark' : 'light');
     if (wants === 'dark') {
       return activeTheme.dark
-        ? { bg: activeTheme.vars['--ap-bg0'] ?? '#1e1e2e', ink: activeTheme.vars['--ap-text0'] ?? '#cdd6f4', dark: true }
-        : { bg: '#1e1e2e', ink: '#cdd6f4', dark: true };
+        ? { bg: canvasPaperColor(activeTheme.vars['--ap-bg0'] ?? '#1e1e2e', true), ink: activeTheme.vars['--ap-text0'] ?? '#cdd6f4', dark: true }
+        : { bg: canvasPaperColor('#1e1e2e', true), ink: '#cdd6f4', dark: true };
     }
     return activeTheme.dark
-      ? { bg: '#f6f7f9', ink: '#1f2328', dark: false }
-      : { bg: activeTheme.vars['--ap-bg0'] ?? '#eff1f5', ink: activeTheme.vars['--ap-text0'] ?? '#4c4f69', dark: false };
+      ? { bg: canvasPaperColor('#f6f7f9', false), ink: '#1f2328', dark: false }
+      : { bg: canvasPaperColor(activeTheme.vars['--ap-bg0'] ?? '#eff1f5', false), ink: activeTheme.vars['--ap-text0'] ?? '#4c4f69', dark: false };
   }, [activeTheme]);
 
   // Derived pad-mode flags — declared here (before the canvas effect below) so
@@ -261,41 +231,24 @@ export default function App() {
     window.history.replaceState({}, '', window.location.pathname + (next ? `?${next}` : ''));
   }, [isAuthenticated]);
 
-  // Single source of truth for the canvas background/ink. Fires on both theme
-  // change AND pad selection change (previously two overlapping effects that
-  // double-applied on theme change). On a dark↔light polarity flip it also
-  // re-maps existing element colours so nothing becomes invisible.
+  // Single source of truth for the canvas paper/ink. Fires on theme change
+  // and pad selection. Only chrome (paper, contrast model, default ink) is
+  // updated — existing elements are never recoloured, because updateScene
+  // feeds autosave and a "helpful" remap would be persisted into the drawing.
   useEffect(() => {
     if (!excalidrawAPI || isDocumentMode) return;
-    const theme = activeTheme;
     const tab = tabs.find(tb => tb.id === selectedTabId);
     const { bg, ink, dark } = canvasColors(tab?.theme);
-    const wasDark = prevThemeDarkRef.current;
-    const isDark = theme.dark;
-
-    const baseAppState = ensureCanvasCollaborators({
-      theme: dark ? 'dark' : 'light',
-      viewBackgroundColor: bg,
-      currentItemStrokeColor: ink,
-      collaborators: excalidrawAPI.getAppState().collaborators,
-    });
-
-    if (wasDark !== isDark) {
-      const elements = excalidrawAPI.getSceneElements();
-      const remapped = elements.map((el: any) => {
-        const sc = remapColorPolarity(el.strokeColor, wasDark, isDark, theme.vars['--ap-text0'] ?? '#cdd6f4');
-        const bc = el.backgroundColor && el.backgroundColor !== 'transparent'
-          ? remapColorPolarity(el.backgroundColor, wasDark, isDark, theme.vars['--ap-bg2'] ?? '#313244')
-          : el.backgroundColor;
-        return (sc !== el.strokeColor || bc !== el.backgroundColor) ? { ...el, strokeColor: sc, backgroundColor: bc } : el;
-      });
-      excalidrawAPI.updateScene({ elements: remapped as any, appState: baseAppState } as any);
-    } else {
-      excalidrawAPI.updateScene({ appState: baseAppState } as any);
-    }
-
-    prevThemeDarkRef.current = isDark;
-  }, [currentThemeId, selectedTabId, excalidrawAPI, isDocumentMode, canvasColors, tabs, activeTheme]);
+    excalidrawAPI.updateScene({
+      appState: ensureCanvasCollaborators({
+        theme: dark ? 'dark' : 'light',
+        viewBackgroundColor: bg,
+        currentItemStrokeColor: ink,
+        currentItemBackgroundColor: 'transparent',
+        collaborators: excalidrawAPI.getAppState().collaborators,
+      }),
+    } as any);
+  }, [currentThemeId, selectedTabId, excalidrawAPI, isDocumentMode, canvasColors, tabs]);
 
   // Track whether the current canvas has meaningful content. This powers the
   // quiet first-action prompt without intercepting canvas pointer events.
