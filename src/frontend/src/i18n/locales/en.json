@@ -106,6 +106,7 @@
     "text": "Text", "ai": "AI"
   },
   "command": {
+    "keyboardShortcuts": "Keyboard shortcuts",
     "placeholder": "Search or run a command…",
     "typeCanvas": "Canvas",
     "typeDocument": "Document",

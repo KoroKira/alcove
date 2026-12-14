@@ -145,7 +145,7 @@ Honest version — the others win where they win:
 | Knowledge | `[[wikilinks]]`, `![[transclusion]]`, graph view, hybrid search, Obsidian import |
 | Writing | Callouts, KaTeX, images, table of contents, templates |
 | AI | Contextual chat with citations, summaries, suggested tags/links, flashcards, quizzes, RAG |
-| Interface | Command palette, keyboard shortcuts, 14 themes (Alcove Clair/Sombre first), installable PWA, mobile layouts |
+| Interface | Command palette, [keyboard shortcuts](docs/keyboard-shortcuts.md), 14 themes (Alcove Clair/Sombre first), installable PWA, mobile layouts |
 
 ## Architecture
 

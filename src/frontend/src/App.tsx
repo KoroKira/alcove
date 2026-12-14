@@ -797,6 +797,7 @@ export default function App() {
           onSmartResearch={() => { setCommandPaletteOpen(false); setSmartResearchOpen(true); }}
           onFlashcardStudio={() => { setCommandPaletteOpen(false); setFlashcardStudioOpen(true); }}
           onOpenGuide={() => { setCommandPaletteOpen(false); seedWelcomeGuide({ open: true }); }}
+          onOpenShortcuts={() => setShortcutOpen(true)}
         /></Suspense>
       )}
 

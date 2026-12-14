@@ -1,79 +1,56 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
+import groups from './shortcutReference.json';
 import './ShortcutOverlay.scss';
-
-interface ShortcutGroup {
-  label: string;
-  items: { keys: string[]; desc: string }[];
-}
-
-const GROUPS: ShortcutGroup[] = [
-  {
-    label: 'Navigation',
-    items: [
-      { keys: ['⌘', 'P'], desc: 'Palette de commandes' },
-      { keys: ['⌘', 'K'], desc: 'Recherche plein-texte' },
-      { keys: ['⌘', 'D'], desc: 'Dashboard' },
-      { keys: ['⌘', '\\'], desc: 'Sidebar' },
-      { keys: ['⌘', '/'], desc: 'Aide & Raccourcis' },
-    ],
-  },
-  {
-    label: 'Créer',
-    items: [
-      { keys: ['⌘', 'N'], desc: 'Nouveau pad' },
-      { keys: ['⌘', 'T'], desc: 'Daily note' },
-      { keys: ['⌘', '⇧', 'N'], desc: 'Capture rapide → Scratch' },
-    ],
-  },
-  {
-    label: 'Éditeur de documents',
-    items: [
-      { keys: ['⌘', '⇧', 'F'], desc: 'Mode focus' },
-      { keys: ['Esc'], desc: 'Quitter le focus' },
-    ],
-  },
-  {
-    label: 'Canvas',
-    items: [
-      { keys: ['⌘', 'G'], desc: 'Grille' },
-      { keys: ['⌘', '⇧', 'G'], desc: 'Graphe de liens' },
-      { keys: ['Space'], desc: 'Mode présentation — slide suiv.' },
-      { keys: ['←', '→'], desc: 'Présentation — navigation' },
-    ],
-  },
-  {
-    label: 'Interface',
-    items: [
-      { keys: ['⌘', '⇧', 'F'], desc: 'Mode focus' },
-    ],
-  },
-];
 
 interface Props {
   onClose: () => void;
 }
 
 export default function ShortcutOverlay({ onClose }: Props) {
+  const { i18n, t } = useTranslation();
+  const french = i18n.resolvedLanguage?.startsWith('fr');
+  const title = t('command.keyboardShortcuts');
+  const modifier = /^(Mac|iPhone|iPad)/.test(navigator.platform) ? '⌘' : 'Ctrl';
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const previous = document.activeElement;
+    closeRef.current?.focus();
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, []);
+
   return (
     <div className="shortcut__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="shortcut__panel" role="dialog">
+      <div className="shortcut__panel" role="dialog" aria-label={title} aria-modal="true"
+        onKeyDown={e => {
+          if (e.key === 'Tab') e.preventDefault();
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            onClose();
+          }
+        }}
+      >
         <div className="shortcut__header">
-          <span className="shortcut__title">Aide & Raccourcis</span>
-          <button className="shortcut__close" onClick={onClose}><X size={14} /></button>
+          <span className="shortcut__title">{title}</span>
+          <button ref={closeRef} className="shortcut__close" type="button"
+            aria-label={french ? 'Fermer' : 'Close'} onClick={onClose}><X size={14} /></button>
         </div>
         <div className="shortcut__body">
-          {GROUPS.map(group => (
-            <div key={group.label} className="shortcut__group">
-              <div className="shortcut__group-label">{group.label}</div>
-              {group.items.map((item, i) => (
-                <div key={i} className="shortcut__item">
-                  <span className="shortcut__desc">{item.desc}</span>
+          {groups.map(group => (
+            <div key={group.title} className="shortcut__group">
+              <div className="shortcut__group-label">{french ? group.titleFr : group.title}</div>
+              {group.shortcuts.map(shortcut => (
+                <div key={shortcut.action} className="shortcut__item">
+                  <span className="shortcut__desc">{french ? shortcut.actionFr : shortcut.action}</span>
                   <span className="shortcut__keys">
-                    {item.keys.map((k, j) => (
-                      <React.Fragment key={j}>
-                        <kbd className="shortcut__key">{k}</kbd>
-                        {j < item.keys.length - 1 && <span className="shortcut__plus">+</span>}
+                    {shortcut.keys.map((key, i) => (
+                      <React.Fragment key={key}>
+                        <kbd className="shortcut__key">{key === 'Mod' ? modifier : key}</kbd>
+                        {i < shortcut.keys.length - 1 && <span className="shortcut__plus">+</span>}
                       </React.Fragment>
                     ))}
                   </span>
@@ -83,7 +60,7 @@ export default function ShortcutOverlay({ onClose }: Props) {
           ))}
         </div>
         <div className="shortcut__footer">
-          <kbd className="shortcut__key">Esc</kbd> pour fermer
+          <kbd className="shortcut__key">Esc</kbd> {french ? 'pour fermer' : 'to close'}
         </div>
       </div>
     </div>
