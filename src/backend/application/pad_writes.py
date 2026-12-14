@@ -24,6 +24,7 @@ from application.membership import MembershipService
 from application.principal import Principal
 from database.models import IdempotencyRecordStore, PadStore
 from database.pad_serialization import serialize_pad
+from domain.pad_schema import stamp_schema_version, validate_pad_data
 
 logger = logging.getLogger(__name__)
 
@@ -155,7 +156,8 @@ class PadWriteService:
         if replay is not None:
             return replay, True
 
-        data = _initial_data(principal.id, pad_type, content)
+        data = stamp_schema_version(_initial_data(principal.id, pad_type, content))
+        validate_pad_data(pad_type, data)
         _check_size(data)
         pad = PadStore(
             id=uuid4(),
@@ -200,6 +202,10 @@ class PadWriteService:
             raise ValidationError("data must be an object")
         _check_size(data)
         pad = await self._get_pad(pad_id)
+        # Tolerant schema check (phase D): log shape mismatches, accept
+        # unknown keys, stamp the content version. Never rejects.
+        validate_pad_data(pad.pad_type, data, pad_id=pad.id)
+        data = stamp_schema_version(data)
         await self._require_write(principal, pad)
         payload = {"pad_id": str(pad_id), "data": data, "expected_updated_at": expected_updated_at.isoformat()}
         record, replay = await self._idempotency(principal, "pad.update_data", idempotency_key, payload)
