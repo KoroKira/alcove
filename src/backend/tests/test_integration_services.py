@@ -217,7 +217,7 @@ async def test_workspace_search_finds_content_in_every_pad_type(integration_sess
 
 
 @pytest.mark.integration
-async def test_zip_export_contains_active_pads_and_excludes_trashed_pads(integration_session):
+async def test_zip_export_contains_active_pads_and_trash_only_when_requested(integration_session):
     owner_id = uuid4()
     owner = UserStore(
         id=owner_id,
@@ -237,7 +237,7 @@ async def test_zip_export_contains_active_pads_and_excludes_trashed_pads(integra
         id=uuid4(),
         owner_id=owner_id,
         display_name="Isolated trashed note",
-        data={"content": "This content must stay out of exports."},
+        data={"content": "This trashed content belongs under trash/."},
         sharing_policy="private",
         whitelist=[],
         pad_type="document",
@@ -246,9 +246,31 @@ async def test_zip_export_contains_active_pads_and_excludes_trashed_pads(integra
     integration_session.add_all([owner, active, trashed])
     await integration_session.commit()
 
-    response = await export_all_zip(SimpleNamespace(id=owner_id), integration_session)
-    payload = b"".join([chunk async for chunk in response.body_iterator])
-    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+    # Default export is complete: trashed pads are included under trash/.
+    response = await export_all_zip(
+        user=SimpleNamespace(id=owner_id), session=integration_session
+    )
+    with zipfile.ZipFile(io.BytesIO(response.body)) as archive:
+        names = archive.namelist()
+        manifest = json.loads(archive.read("manifest.json"))
+        content = "\n".join(archive.read(name).decode("utf-8") for name in names)
+
+    by_id = {item["id"]: item for item in manifest["pads"]}
+    assert set(by_id) == {str(active.id), str(trashed.id)}
+    assert manifest["counts"]["trashed_pads"] == 1
+    assert by_id[str(active.id)]["file"] in names
+    assert by_id[str(trashed.id)]["file"].startswith("trash/")
+    assert by_id[str(trashed.id)]["file"] in names
+    assert "This exact isolated content must be exported." in content
+    assert "This trashed content belongs under trash/." in content
+
+    # include_trash=false restores the active-only export.
+    response = await export_all_zip(
+        include_trash=False,
+        user=SimpleNamespace(id=owner_id),
+        session=integration_session,
+    )
+    with zipfile.ZipFile(io.BytesIO(response.body)) as archive:
         names = archive.namelist()
         manifest = json.loads(archive.read("manifest.json"))
         content = "\n".join(archive.read(name).decode("utf-8") for name in names)
@@ -258,7 +280,7 @@ async def test_zip_export_contains_active_pads_and_excludes_trashed_pads(integra
     assert manifest["pads"][0]["file"] in names
     assert "This exact isolated content must be exported." in content
     assert "Isolated trashed note" not in content
-    assert "This content must stay out of exports." not in content
+    assert "This trashed content belongs under trash/." not in content
 
 
 @pytest.mark.integration

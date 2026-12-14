@@ -251,7 +251,7 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
         <MainMenu.DefaultItems.ClearCanvas />
         <MainMenu.Item
           icon={<Archive />}
-          onClick={() => { const a = document.createElement('a'); a.href = '/api/pad/export/zip'; a.download = 'pad-ws-export.zip'; a.click(); }}
+          onClick={() => { const a = document.createElement('a'); a.href = '/api/pad/export/zip'; a.download = 'alcove-export.zip'; a.click(); }}
         >
           Export all (ZIP)
         </MainMenu.Item>
