@@ -1,4 +1,15 @@
 {
+  "nav": {
+    "main": "Main navigation",
+    "home": "Home",
+    "search": "Search or run a command (⌘K)",
+    "assistant": "Assistant",
+    "graph": "Graph",
+    "review": "Reviews",
+    "favorites": "Reading list / favorites",
+    "add": "Add to Alcove",
+    "appearance": "Appearance"
+  },
   "sidebar": {
     "trashRestored": "{{name}} was restored.",
     "filter": "Filter…",
@@ -241,7 +252,25 @@
     "retro": "Retrospective",
     "retro_desc": "What went well / To improve",
     "spec": "Spec",
-    "spec_desc": "Context, requirements, criteria"
+    "spec_desc": "Context, requirements, criteria",
+    "galleryAll": "All",
+    "galleryCanvas": "Canvas",
+    "galleryDocument": "Documents",
+    "galleryMine": "My templates",
+    "galleryMineEmpty": "No personal template yet. Save a document as a template to find it here.",
+    "gallerySearch": "Search templates…",
+    "galleryFilterLabel": "Template category",
+    "galleryNoResults": "No template found",
+    "canvas_blank": "Blank",
+    "canvas_blank_desc": "Empty canvas, ready for your ideas",
+    "canvas_meeting": "Meeting",
+    "canvas_meeting_desc": "Agenda, notes, actions",
+    "canvas_brainstorm": "Brainstorm",
+    "canvas_brainstorm_desc": "Radial mind map to explore ideas freely",
+    "canvas_kanban": "Kanban",
+    "canvas_kanban_desc": "3 columns: To do · Doing · Done",
+    "canvas_architecture": "Architecture",
+    "canvas_architecture_desc": "System diagram: frontend · backend · DB · services"
   },
   "auth": {
     "signIn": "Sign in",
@@ -614,5 +643,35 @@
   },
   "demo": {
     "banner": "Public demo — read-only · resets periodically"
+  },
+  "shortcuts": {
+    "title": "Help & Shortcuts",
+    "close": "Close",
+    "searchPlaceholder": "Search shortcuts…",
+    "noResults": "No shortcut found",
+    "toClose": "to close",
+    "group_navigation": "Navigation",
+    "group_create": "Create",
+    "group_interface": "Interface",
+    "group_presentation": "Presentation (canvas)",
+    "commandPalette": "Search and commands",
+    "commandPaletteAlias": "Command palette (alias)",
+    "dashboard": "Dashboard",
+    "home": "Home",
+    "graph": "Link graph",
+    "chat": "Full-screen AI assistant",
+    "sidebar": "Show / hide sidebar",
+    "help": "Help & shortcuts",
+    "newPad": "New document (templates)",
+    "unifiedAdd": "Add: ingest or create",
+    "quickCapture": "Quick capture → Scratch",
+    "quickCaptureSave": "Save quick capture",
+    "dailyNote": "Daily note",
+    "focusMode": "Focus mode",
+    "grid": "Canvas grid",
+    "escape": "Close / exit focus",
+    "presentationNext": "Next slide",
+    "presentationPrev": "Previous slide",
+    "presentationExit": "Exit presentation"
   }
 }

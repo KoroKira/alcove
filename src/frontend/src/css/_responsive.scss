@@ -9,22 +9,25 @@
   .app-doc-wrap {
     left: 52px !important;
   }
+  /* Single column: collapsed icon rail is 52px on mobile, expanded drawer
+     overlays from the left edge. */
 
   /* …but a COLLAPSED sidebar stays visible (44px) and would cover the first
      ~50px of every pad/dashboard (measured at 390px: "Table" rendered as "able").
      Reserve its width; the expanded drawer still overlays by design. */
   body:has(.pad-sidebar.pad-sidebar--collapsed) .app-doc-wrap {
-    left: 104px !important;
+    left: 52px !important;
   }
 
-  .pad-sidebar { left: 52px; }
+  .pad-sidebar { left: 0; }
 
   /* Sidebar becomes a slide-over drawer with a drop shadow. */
   .pad-sidebar:not(.pad-sidebar--collapsed) {
-    left: 52px;
+    left: 0;
     width: min(84vw, 320px);
     box-shadow: 0 0 48px rgba(0, 0, 0, 0.55);
-    z-index: 300;
+    /* Above the mobile dashboard overlay (--ap-z-overlay: 1000), below modals. */
+    z-index: 1100;
   }
 
   /* Pad rows: taller, comfier for touch. */
@@ -52,8 +55,10 @@
   /* Component styles load after this file, so use a more specific selector
      * to keep the touch target size in effect on phones. */
   .pad-sidebar.pad-sidebar--collapsed {
-    width: 44px;
+    width: 52px;
   }
+  .pad-sidebar__nav-item { min-height: 44px; }
+  .pad-sidebar__nav-icon, .pad-sidebar__add { min-width: 44px; min-height: 44px; }
   .pad-sidebar .pad-sidebar__icon-btn {
     width: 44px;
     height: 44px;
@@ -130,7 +135,6 @@
   .tab-bar::-webkit-scrollbar, .tabs::-webkit-scrollbar { display: none; }
 
   /* Rail : cibles tactiles pleines. */
-  .app-rail button, .app-rail__btn { min-width: 44px; min-height: 44px; }
 }
 
 @media (pointer: coarse) {

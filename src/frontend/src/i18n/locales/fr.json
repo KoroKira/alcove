@@ -1,4 +1,15 @@
 {
+  "nav": {
+    "main": "Navigation principale",
+    "home": "Accueil",
+    "search": "Rechercher ou lancer une commande (⌘K)",
+    "assistant": "Assistant",
+    "graph": "Graphe",
+    "review": "Révisions",
+    "favorites": "À lire / favoris",
+    "add": "Ajouter à Alcove",
+    "appearance": "Apparence"
+  },
   "sidebar": {
     "trashRestored": "{{name}} a été restauré.",
     "filter": "Filtrer…",
@@ -241,7 +252,25 @@
     "retro": "Rétrospective",
     "retro_desc": "Ce qui a bien marché / À améliorer",
     "spec": "Spécification",
-    "spec_desc": "Contexte, exigences, critères"
+    "spec_desc": "Contexte, exigences, critères",
+    "galleryAll": "Tous",
+    "galleryCanvas": "Canvas",
+    "galleryDocument": "Documents",
+    "galleryMine": "Mes templates",
+    "galleryMineEmpty": "Aucun template perso pour l'instant. Enregistrez un document comme template pour le retrouver ici.",
+    "gallerySearch": "Rechercher un template…",
+    "galleryFilterLabel": "Catégorie de templates",
+    "galleryNoResults": "Aucun template trouvé",
+    "canvas_blank": "Vierge",
+    "canvas_blank_desc": "Canvas vide, prêt à accueillir vos idées",
+    "canvas_meeting": "Réunion",
+    "canvas_meeting_desc": "Ordre du jour, notes, actions",
+    "canvas_brainstorm": "Brainstorm",
+    "canvas_brainstorm_desc": "Carte mentale radiale pour explorer des idées",
+    "canvas_kanban": "Kanban",
+    "canvas_kanban_desc": "3 colonnes : À faire · En cours · Terminé",
+    "canvas_architecture": "Architecture",
+    "canvas_architecture_desc": "Diagramme système : frontend · backend · DB · services"
   },
   "auth": {
     "signIn": "Se connecter",
@@ -614,5 +643,35 @@
   },
   "demo": {
     "banner": "Démo publique — lecture seule · réinitialisée périodiquement"
+  },
+  "shortcuts": {
+    "title": "Aide & Raccourcis",
+    "close": "Fermer",
+    "searchPlaceholder": "Rechercher un raccourci…",
+    "noResults": "Aucun raccourci trouvé",
+    "toClose": "pour fermer",
+    "group_navigation": "Navigation",
+    "group_create": "Créer",
+    "group_interface": "Interface",
+    "group_presentation": "Présentation (canvas)",
+    "commandPalette": "Recherche et commandes",
+    "commandPaletteAlias": "Palette de commandes (alias)",
+    "dashboard": "Dashboard",
+    "home": "Accueil",
+    "graph": "Graphe de liens",
+    "chat": "Assistant IA plein écran",
+    "sidebar": "Afficher / masquer la sidebar",
+    "help": "Aide & raccourcis",
+    "newPad": "Nouveau document (templates)",
+    "unifiedAdd": "Ajouter : ingérer ou créer",
+    "quickCapture": "Capture rapide → Scratch",
+    "quickCaptureSave": "Enregistrer la capture rapide",
+    "dailyNote": "Note du jour",
+    "focusMode": "Mode focus",
+    "grid": "Grille du canvas",
+    "escape": "Fermer / quitter le focus",
+    "presentationNext": "Slide suivante",
+    "presentationPrev": "Slide précédente",
+    "presentationExit": "Quitter la présentation"
   }
 }
