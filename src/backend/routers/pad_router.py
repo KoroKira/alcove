@@ -1,3 +1,9 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
+from error_logging import log_best_effort_failure
+
 import json
 import re
 from uuid import UUID
@@ -490,7 +496,7 @@ async def get_knowledge_graph(
                 grouped.setdefault(row.pad_id, []).append(row.embedding)
         edges.extend(await run_in_threadpool(_semantic_graph_edges, grouped, seen))
     except Exception:
-        pass
+        log_best_effort_failure(logger, "semantic_graph_edges")
 
     return {"nodes": nodes, "edges": edges, "indexed_nodes": len(grouped)}
 
@@ -674,7 +680,7 @@ async def restore_pad(
     except Exception:
         # A stale cache entry is rejected on the next active read by timestamp
         # and the database row remains authoritative.
-        pass
+        log_best_effort_failure(logger, "restore_cache_invalidate", pad_id=pad_id)
 
     return pad_summary(store)
 
@@ -880,7 +886,7 @@ async def save_doc_content(
         try:
             await PadVersion.create(session, pad_id=pad.id, data=pad.data, pad_type='document', reason='auto')
         except Exception:
-            pass
+            log_best_effort_failure(logger, "auto_snapshot", pad_id=pad.id)
     # Sync to local disk as .md file
     try:
         from config import SYNC_DIR
@@ -895,7 +901,7 @@ async def save_doc_content(
                     f.write(content)
             await _asyncio.get_running_loop().run_in_executor(None, _write_md)
     except Exception:
-        pass
+        log_best_effort_failure(logger, "sync_md_write", pad_id=pad.id)
     return {"ok": True, "updated_at": new_updated_at.isoformat() if new_updated_at else None}
 
 class PadDataSaveRequest(BaseModel):

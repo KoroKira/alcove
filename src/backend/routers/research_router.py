@@ -10,6 +10,12 @@ Everything is hard-bounded so the loop can't run away on modest hardware.
 """
 from __future__ import annotations
 
+import logging
+
+logger = logging.getLogger(__name__)
+
+from error_logging import log_best_effort_failure
+
 import asyncio
 import json
 import os
@@ -56,6 +62,7 @@ def _search_ddg(query: str, k: int) -> list[dict]:
             for r in DDGS().text(query, max_results=k)
         ]
     except Exception:
+        log_best_effort_failure(logger, "ddg_search")
         return []
 
 

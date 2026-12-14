@@ -1,5 +1,17 @@
-import requests
+import logging
+import os
 import random
+
+import requests
+
+logger = logging.getLogger(__name__)
+
+# (connect, read) seconds. A slow/dead Coder must never hang a request:
+# every call goes through _request() with this bounded timeout.
+CODER_TIMEOUT = (
+    float(os.getenv("CODER_CONNECT_TIMEOUT", "3")),
+    float(os.getenv("CODER_READ_TIMEOUT", "10")),
+)
 from datetime import datetime
 from config import CODER_API_KEY, CODER_URL, CODER_TEMPLATE_ID, CODER_DEFAULT_ORGANIZATION, CODER_WORKSPACE_NAME
 
@@ -24,13 +36,21 @@ class CoderAPI:
             'Accept': 'application/json',
             'Coder-Session-Token': self.api_key
         }
+
+    def _request(self, method, endpoint, **kwargs):
+        kwargs.setdefault("timeout", CODER_TIMEOUT)
+        try:
+            return requests.request(method, endpoint, **kwargs)
+        except requests.RequestException:
+            logger.exception("Coder API request failed: %s %s", method, endpoint)
+            raise
     
     def _get_all_templates(self): 
         """
         Get all templates from the Coder API
         """
         endpoint = f"{self.coder_url}/api/v2/templates"
-        response = requests.get(endpoint, headers=self.headers)
+        response = self._request('get', endpoint, headers=self.headers)
         response.raise_for_status()
         return response.json()
     
@@ -57,7 +77,7 @@ class CoderAPI:
         if offset:
             params['offset'] = offset
             
-        response = requests.get(endpoint, headers=self.headers, params=params)
+        response = self._request('get', endpoint, headers=self.headers, params=params)
         response.raise_for_status()  # Raise exception for 4XX/5XX responses
 
         return response.json()['users']
@@ -121,7 +141,7 @@ class CoderAPI:
         headers = self.headers.copy()
         headers['Content-Type'] = 'application/json'
         
-        response = requests.post(endpoint, headers=headers, json=data)
+        response = self._request('post', endpoint, headers=headers, json=data)
         response.raise_for_status()
         return response.json()
     
@@ -178,7 +198,7 @@ class CoderAPI:
         Get the metadata of a workspace
         """
         endpoint = f"{self.coder_url}/api/v2/workspaces/{workspace_id}"
-        response = requests.get(endpoint, headers=self.headers)
+        response = self._request('get', endpoint, headers=self.headers)
         return response.json()
     
     def get_workspace_status_for_user(self, username):
@@ -194,7 +214,7 @@ class CoderAPI:
         workspace_name = CODER_WORKSPACE_NAME
         
         endpoint = f"{self.coder_url}/api/v2/users/{username}/workspace/{workspace_name}"
-        response = requests.get(endpoint, headers=self.headers)
+        response = self._request('get', endpoint, headers=self.headers)
         
         # If workspace not found, return None
         if response.status_code == 404:
@@ -229,7 +249,7 @@ class CoderAPI:
 
         # First get the workspace to get its template version
         workspace_endpoint = f"{self.coder_url}/api/v2/workspaces/{workspace_id}"
-        workspace_response = requests.get(workspace_endpoint, headers=self.headers)
+        workspace_response = self._request('get', workspace_endpoint, headers=self.headers)
         workspace_response.raise_for_status()
         workspace = workspace_response.json()
         
@@ -244,7 +264,7 @@ class CoderAPI:
         }
         headers = self.headers.copy()
         headers['Content-Type'] = 'application/json'
-        response = requests.post(endpoint, headers=headers, json=data)
+        response = self._request('post', endpoint, headers=headers, json=data)
         response.raise_for_status()
         return response.json()
 
@@ -260,7 +280,7 @@ class CoderAPI:
         """
         # First get the workspace to get its template version
         workspace_endpoint = f"{self.coder_url}/api/v2/workspaces/{workspace_id}"
-        workspace_response = requests.get(workspace_endpoint, headers=self.headers)
+        workspace_response = self._request('get', workspace_endpoint, headers=self.headers)
         workspace_response.raise_for_status()
         workspace = workspace_response.json()
 
@@ -276,7 +296,7 @@ class CoderAPI:
         }
         headers = self.headers.copy()
         headers['Content-Type'] = 'application/json'
-        response = requests.post(endpoint, headers=headers, json=data)
+        response = self._request('post', endpoint, headers=headers, json=data)
         response.raise_for_status()
         return response.json()
     
@@ -319,7 +339,7 @@ class CoderAPI:
         # Create the workspace
         print("Creating workspace for user", user_id)
         endpoint = f"{self.coder_url}/api/v2/users/{user_id}/workspaces"
-        response = requests.post(endpoint, headers=headers, json=data)
+        response = self._request('post', endpoint, headers=headers, json=data)
 
         response.raise_for_status()
         return response.json()
@@ -342,7 +362,7 @@ class CoderAPI:
         data = {"dormant": dormant}
         headers = self.headers.copy()
         headers['Content-Type'] = 'application/json'
-        response = requests.put(endpoint, headers=headers, json=data)
+        response = self._request('put', endpoint, headers=headers, json=data)
         response.raise_for_status()
         return response.json()
     
@@ -358,7 +378,7 @@ class CoderAPI:
             params['limit'] = limit
         if offset:
             params['offset'] = offset
-        response = requests.get(endpoint, headers=self.headers, params=params)
+        response = self._request('get', endpoint, headers=self.headers, params=params)
         return response.json()
     
     def delete_workspace(self, workspace_id):
@@ -371,7 +391,7 @@ class CoderAPI:
         }
         headers = self.headers.copy()
         headers['Content-Type'] = 'application/json'
-        response = requests.post(endpoint, headers=headers, json=data)
+        response = self._request('post', endpoint, headers=headers, json=data)
         response.raise_for_status()
         return response.json()
     
