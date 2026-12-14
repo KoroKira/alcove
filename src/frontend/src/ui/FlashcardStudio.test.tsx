@@ -56,10 +56,10 @@ describe('FlashcardStudio', () => {
 
   it('empty-state guides the user before any extraction', () => {
     render(<FlashcardStudio tabs={[]} onClose={noop} onSelectPad={noop} />);
-    expect(screen.getByText(/Aucun document/i)).toBeInTheDocument();
+    expect(screen.getByText(/flashcardStudio.noDocuments/)).toBeInTheDocument();
     // Both action buttons exist but stay disabled with no selection.
-    expect(screen.getByRole('button', { name: /Extraire Q\/A/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Générer \(IA\)/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /flashcardStudio.extractQa/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /flashcardStudio.generateAi/ })).toBeDisabled();
   });
 
   it('extract → shows first card front only, then reveals back on click', async () => {
@@ -82,7 +82,7 @@ describe('FlashcardStudio', () => {
     );
 
     await user.click(screen.getByText('Doc A'));
-    await user.click(screen.getByRole('button', { name: /Extraire Q\/A/i }));
+    await user.click(screen.getByRole('button', { name: /flashcardStudio.extractQa/ }));
 
     // Card order is shuffled — assert on whichever question shows first.
     // Answer text is present in the DOM (back of the flip card) but the
@@ -94,15 +94,15 @@ describe('FlashcardStudio', () => {
       expect(el).not.toBeNull();
       return el!;
     });
-    expect(screen.getByText(/Cliquer pour révéler/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Raté/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/flashcardStudio.clickReveal/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /flashcardStudio.ratingAgain/ })).not.toBeInTheDocument();
 
     // Reveal — Raté / Dur / Bien / Facile appear.
     await user.click(firstQ.closest('.fc-studio__card')!);
-    await waitFor(() => expect(screen.getByRole('button', { name: /Raté/i })).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: /Dur$/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Bien/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Facile/i })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: /flashcardStudio.ratingAgain/ })).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /flashcardStudio.ratingHard/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /flashcardStudio.ratingGood/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /flashcardStudio.ratingEasy/ })).toBeInTheDocument();
   });
 
   it('lets keyboard users reveal the answer with Enter or Space', async () => {
@@ -112,7 +112,7 @@ describe('FlashcardStudio', () => {
     const user = userEvent.setup();
     render(<FlashcardStudio tabs={[tab({ id: 'pad-1', title: 'Doc A' })]} onClose={noop} onSelectPad={noop} />);
     await user.click(screen.getByText('Doc A'));
-    await user.click(screen.getByRole('button', { name: /Extraire Q\/A/i }));
+    await user.click(screen.getByRole('button', { name: /flashcardStudio.extractQa/ }));
 
     const card = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('.fc-studio__card');
@@ -121,11 +121,11 @@ describe('FlashcardStudio', () => {
     });
     expect(card).toHaveAttribute('role', 'button');
     expect(card).toHaveAttribute('tabindex', '0');
-    expect(screen.queryByRole('button', { name: /Raté/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /flashcardStudio.ratingAgain/ })).not.toBeInTheDocument();
 
     card.focus();
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByRole('button', { name: /Raté/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: /flashcardStudio.ratingAgain/ })).toBeInTheDocument());
   });
 
   it('answering "Bien" advances the queue and persists to localStorage', async () => {
@@ -148,7 +148,7 @@ describe('FlashcardStudio', () => {
     );
 
     await user.click(screen.getByText('Doc A'));
-    await user.click(screen.getByRole('button', { name: /Extraire Q\/A/i }));
+    await user.click(screen.getByRole('button', { name: /flashcardStudio.extractQa/ }));
 
     // Queue order is shuffled — accept either Q1 or Q2 as the first card.
     const firstCard = await waitFor(() => {
@@ -163,7 +163,7 @@ describe('FlashcardStudio', () => {
 
     // Reveal + rate the current card as Good.
     await user.click(firstCard.closest('.fc-studio__card')!);
-    await user.click(await screen.findByRole('button', { name: /Bien/i }));
+    await user.click(await screen.findByRole('button', { name: /flashcardStudio.ratingGood/ }));
 
     // Progress advanced to "2 / 2".
     await waitFor(() => expect(screen.getByText(/2 \/ 2/)).toBeInTheDocument());
@@ -194,8 +194,8 @@ describe('FlashcardStudio', () => {
     );
 
     await user.click(screen.getByText('Doc A'));
-    await user.click(screen.getByRole('button', { name: /Extraire Q\/A/i }));
+    await user.click(screen.getByRole('button', { name: /flashcardStudio.extractQa/ }));
 
-    await waitFor(() => expect(screen.getByText(/Aucun bloc Q:\/A:/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/flashcardStudio.noQaFound/)).toBeInTheDocument());
   });
 });

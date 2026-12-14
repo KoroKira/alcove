@@ -6,6 +6,7 @@ import { logReview } from '../lib/reviewActivity';
 import './FlashcardStudio.scss';
 import { pressable } from '../lib/a11y';
 import { api } from '../api/client';
+import { useTranslation } from 'react-i18next';
 
 interface Card { q: string; a: string; padId?: string; padName?: string; }
 interface Deck { padId: string; padName: string; cards: Card[]; }
@@ -87,6 +88,7 @@ interface Props {
 }
 
 export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
+  const { t, i18n } = useTranslation();
   const docTabs = tabs.filter(t => t.padType === 'document' && !t.isScratch);
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -133,9 +135,9 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
       });
       const decks: Deck[] = data.decks ?? [];
       const all: Card[] = decks.flatMap(d => d.cards.map(c => ({ ...c, padId: d.padId, padName: d.padName })));
-      if (!all.length) { setError('Aucun bloc Q:/A: trouvé dans les documents sélectionnés.'); setStatus('idle'); return; }
+      if (!all.length) { setError(t('flashcardStudio.noQaFound')); setStatus('idle'); return; }
       startSession(all);
-    } catch { setError('Erreur de connexion.'); }
+    } catch { setError(t('flashcardStudio.connectionError')); }
     setStatus('idle');
   };
 
@@ -147,12 +149,12 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
       const { resolveAvailableChatModel } = await import('../hooks/useOllama');
       const model = await resolveAvailableChatModel(localStorage.getItem('pad-ws-ai-model') || undefined);
       localStorage.setItem('pad-ws-ai-model', model);
-      const raw = await quizGenerate(model, [...selectedIds], topic || undefined, 8, 'fr');
-      const all = parseFlashcards(raw);
-      if (!all.length) { setError("L'IA n'a pas produit de flashcards. Réessaie."); setStatus('idle'); return; }
+      const raw = await quizGenerate(model, [...selectedIds], topic || undefined, 8, i18n.language.startsWith('fr') ? 'fr' : 'en');
+      const all = parseFlashcards(raw, 'generated', t('ai.assistant'));
+      if (!all.length) { setError(t('flashcardStudio.aiNoCards')); setStatus('idle'); return; }
       startSession(all);
     } catch (e) {
-      setError(`Génération impossible : ${e instanceof Error ? e.message : 'Ollama indisponible'}`);
+      setError(t('flashcardStudio.generateFailed', { message: e instanceof Error ? e.message : t('flashcardStudio.ollamaUnavailable') }));
     }
     setStatus('idle');
   };
@@ -192,21 +194,21 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
 
         {/* Header */}
         <div className="fc-studio__header">
-          <span className="fc-studio__title"><BookOpen size={16} /> Studio de révision</span>
-          <button className="fc-studio__close" onClick={onClose}><X size={16} /></button>
+          <span className="fc-studio__title"><BookOpen size={16} /> {t('sidebar.flashcards')}</span>
+          <button className="fc-studio__close" onClick={onClose} aria-label={t('flashcardStudio.close')}><X size={16} /></button>
         </div>
 
         <div className="fc-studio__body">
 
           {/* LEFT — source selector */}
           <aside className="fc-studio__aside">
-            <p className="fc-studio__aside-label">Documents sources</p>
+            <p className="fc-studio__aside-label">{t('flashcardStudio.sourceDocuments')}</p>
             <div className="fc-studio__doc-list">
-              {docTabs.length === 0 && <p className="fc-studio__no-docs">Aucun document</p>}
-              {docTabs.map(t => (
-                <label key={t.id} className={`fc-studio__doc-item${selectedIds.has(t.id) ? ' fc-studio__doc-item--checked' : ''}`}>
-                  <input type="checkbox" checked={selectedIds.has(t.id)} onChange={() => togglePad(t.id)} />
-                  <span>{t.title}</span>
+              {docTabs.length === 0 && <p className="fc-studio__no-docs">{t('flashcardStudio.noDocuments')}</p>}
+              {docTabs.map(tab => (
+                <label key={tab.id} className={`fc-studio__doc-item${selectedIds.has(tab.id) ? ' fc-studio__doc-item--checked' : ''}`}>
+                  <input type="checkbox" checked={selectedIds.has(tab.id)} onChange={() => togglePad(tab.id)} />
+                  <span>{tab.title}</span>
                 </label>
               ))}
             </div>
@@ -214,7 +216,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
             <div className="fc-studio__topic">
               <input
                 className="fc-studio__topic-input"
-                placeholder="Sujet (optionnel pour l'IA)…"
+                placeholder={t('flashcardStudio.topicPlaceholder')}
                 value={topic}
                 onChange={e => setTopic(e.target.value)}
               />
@@ -227,7 +229,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
                 disabled={!selectedIds.size || status !== 'idle'}
               >
                 <BookOpen size={13} />
-                {status === 'loading' ? 'Extraction…' : 'Extraire Q/A'}
+                {status === 'loading' ? t('flashcardStudio.extracting') : t('flashcardStudio.extractQa')}
               </button>
               <button
                 className="fc-studio__btn fc-studio__btn--ai"
@@ -235,7 +237,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
                 disabled={!selectedIds.size || status !== 'idle'}
               >
                 <Sparkles size={13} />
-                {status === 'generating' ? 'Génération…' : 'Générer (IA)'}
+                {status === 'generating' ? t('flashcardStudio.generating') : t('flashcardStudio.generateAi')}
               </button>
             </div>
 
@@ -245,11 +247,11 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
 
             {cards.length > 0 && (
               <div className="fc-studio__meta">
-                <span>{cards.length} cartes</span>
-                {dueCount > 0 && <span className="fc-studio__due">{dueCount} à réviser</span>}
+                <span>{t('flashcardStudio.cardsCount', { count: cards.length })}</span>
+                {dueCount > 0 && <span className="fc-studio__due">{t('flashcardStudio.dueCount', { count: dueCount })}</span>}
                 <label className="fc-studio__due-toggle">
                   <input type="checkbox" checked={dueOnly} onChange={e => setDueOnly(e.target.checked)} />
-                  Due uniquement
+                  {t('flashcardStudio.dueOnly')}
                 </label>
               </div>
             )}
@@ -260,7 +262,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
             {!cards.length && (
               <div className="fc-studio__empty">
                 <BookOpen size={48} opacity={0.15} />
-                <p>Sélectionne des documents et clique<br /><strong>Extraire Q/A</strong> ou <strong>Générer (IA)</strong></p>
+                <p>{t('flashcardStudio.emptySelect')}<br /><strong>{t('flashcardStudio.extractQa')}</strong> {t('flashcardStudio.emptyOr')} <strong>{t('flashcardStudio.generateAi')}</strong></p>
               </div>
             )}
 
@@ -284,7 +286,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
                     <div className="fc-studio__card-front">
                       <span className="fc-studio__card-label">Q</span>
                       <p className="fc-studio__card-text">{currentCard.q}</p>
-                      {!flipped && <span className="fc-studio__card-hint">Cliquer pour révéler</span>}
+                      {!flipped && <span className="fc-studio__card-hint">{t('flashcardStudio.clickReveal')}</span>}
                     </div>
                     <div className="fc-studio__card-back">
                       <span className="fc-studio__card-label fc-studio__card-label--a">A</span>
@@ -305,16 +307,16 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
                 {flipped && (
                   <div className="fc-studio__btns">
                     <button className="fc-studio__ans fc-studio__ans--ko" onClick={() => answer(1)}>
-                      <AlertCircle size={14} /> Raté
+                      <AlertCircle size={14} /> {t('flashcardStudio.ratingAgain')}
                     </button>
                     <button className="fc-studio__ans fc-studio__ans--hard" onClick={() => answer(2)}>
-                      <Meh size={14} /> Dur
+                      <Meh size={14} /> {t('flashcardStudio.ratingHard')}
                     </button>
                     <button className="fc-studio__ans fc-studio__ans--ok" onClick={() => answer(3)}>
-                      <Check size={14} /> Bien
+                      <Check size={14} /> {t('flashcardStudio.ratingGood')}
                     </button>
                     <button className="fc-studio__ans fc-studio__ans--ez" onClick={() => answer(4)}>
-                      <Zap size={14} /> Facile
+                      <Zap size={14} /> {t('flashcardStudio.ratingEasy')}
                     </button>
                   </div>
                 )}
@@ -324,10 +326,10 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
             {cards.length > 0 && done && (
               <div className="fc-studio__done">
                 <span className="fc-studio__done-emoji">🎉</span>
-                <h2>Session terminée !</h2>
-                <p>✅ {score.ok} correct · ❌ {score.ko} à revoir</p>
+                <h2>{t('flashcardStudio.sessionDone')}</h2>
+                <p>{t('flashcardStudio.scoreSummary', { ok: score.ok, ko: score.ko })}</p>
                 <button className="fc-studio__btn fc-studio__btn--extract" style={{ marginTop: 16 }} onClick={() => startSession(cards)}>
-                  <RotateCcw size={13} /> Recommencer
+                  <RotateCcw size={13} /> {t('flashcardStudio.restart')}
                 </button>
               </div>
             )}
@@ -335,10 +337,10 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
             {cards.length > 0 && !done && queue.length === 0 && (
               <div className="fc-studio__done">
                 <span className="fc-studio__done-emoji">✨</span>
-                <h2>Aucune carte à réviser</h2>
-                <p>Toutes les cartes sont à jour !</p>
+                <h2>{t('flashcardStudio.noCardsDue')}</h2>
+                <p>{t('flashcardStudio.allUpToDate')}</p>
                 <button className="fc-studio__btn fc-studio__btn--extract" style={{ marginTop: 16 }} onClick={() => { setDueOnly(false); startSession(cards); }}>
-                  <RotateCcw size={13} /> Revoir tout
+                  <RotateCcw size={13} /> {t('flashcardStudio.reviewAll')}
                 </button>
               </div>
             )}

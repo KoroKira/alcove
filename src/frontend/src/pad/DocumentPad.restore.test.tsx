@@ -110,9 +110,9 @@ describe('DocumentPad restored revision', () => {
     serverVersion = 'version-2';
     serverContent = 'Changed on another device';
     fireEvent.change(editor, { target: { value: 'My local draft' } });
-    await screen.findByText('⚠️ Modifié ailleurs — résolution nécessaire', {}, { timeout: 2000 });
+    await screen.findByText('documentPad.conflictStatus', {}, { timeout: 2000 });
     expect(saves).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Garder mon brouillon' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'documentPad.keepMyDraft' })).toBeInTheDocument();
   });
 
   it('saves the next edit against the restored version and updates the assistant context', async () => {
@@ -148,7 +148,7 @@ describe('DocumentPad restored revision', () => {
     render(<DocumentPad padId="isolated-export" />);
     await screen.findByDisplayValue('Isolated export');
     fireEvent.click(screen.getByRole('button', { name: 'editor.exportPdf' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Autorise les fenêtres surgissantes pour Alcove');
+    expect(screen.getByRole('alert')).toHaveTextContent('documentPad.exportPdfBlocked');
   });
 
   it('locks editor interactions while a restore request is in progress', async () => {

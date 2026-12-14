@@ -145,7 +145,7 @@ async function videoReport(
 }
 
 export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Props) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith('fr') ? 'fr' : 'en';
 
   const [url, setUrl] = useState(initialUrl ?? '');
@@ -191,7 +191,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       const resp = await fetch('/api/ingest/media/transcribe', { method: 'POST', body: fd });
       if (!resp.ok) {
         const e = await resp.json().catch(() => ({}));
-        throw new Error(e.detail || `Erreur ${resp.status}`);
+        throw new Error(e.detail || t('addFromLink.errorStatus', { status: resp.status }));
       }
       const d = await resp.json();
       return {
@@ -219,7 +219,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     }
     if (!resp.ok) {
       const e = await resp.json().catch(() => ({}));
-      throw new Error(e.detail || `Erreur ${resp.status}`);
+      throw new Error(e.detail || t('addFromLink.errorStatus', { status: resp.status }));
     }
     return await resp.json();
   };
@@ -260,7 +260,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       });
       if (!r.ok) {
         const e = await r.json().catch(() => ({}));
-        throw new Error(e.detail || `Erreur ${r.status}`);
+        throw new Error(e.detail || t('addFromLink.errorStatus', { status: r.status }));
       }
       const d = await r.json();
       // Persist the timestamped segments so the video-report endpoint can
@@ -268,7 +268,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       // the source note that gets archived.
       setIngested({
         ...ingested,
-        markdown: `${ingested.markdown}\n\n## Transcription (Whisper)\n\n${d.transcript}`,
+        markdown: `${ingested.markdown}\n\n## ${t('addFromLink.transcriptHeading')}\n\n${d.transcript}`,
         metadata: {
           ...ingested.metadata,
           has_transcript: true,
@@ -316,14 +316,14 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     parts.push(`# ${ing.title}`);
     parts.push(buildHeader(ing));
     if (body) parts.push(body);
-    parts.push('## Notes\n\n');
-    parts.push(`---\n\n> 📄 Source complète (transcript brut) : [[${sourceTitle}]]`);
+    parts.push(`## ${t('addFromLink.notesHeading')}\n\n`);
+    parts.push(`---\n\n> 📄 ${t('addFromLink.fullSource')} : [[${sourceTitle}]]`);
     return parts.join('\n\n');
   };
 
   // The source note: the full raw content, archived and citable.
   const buildSourceNote = (ing: Ingested): string => {
-    const label = ing.source_type === 'youtube' || ing.source_type === 'media' ? 'Transcript' : 'Contenu brut';
+    const label = ing.source_type === 'youtube' || ing.source_type === 'media' ? 'Transcript' : t('addFromLink.rawContent');
     return [`# ${ing.title} — source`, buildHeader(ing), `## ${label}\n\n${ing.markdown}`].join('\n\n');
   };
 
@@ -345,32 +345,32 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
         && Array.isArray(md.transcript_segments)
         && md.transcript_segments.length > 0;
       if (hasVideoSegments) {
-        onStep('🎬 Analyse vidéo (avec timestamps)…');
+        onStep(t('addFromLink.videoAnalysis'));
         try {
           body = await videoReport(ing, lang, onStep);
         } catch (e) {
-          onStep('  ⚠️ Rapport vidéo indisponible, retour au mode générique');
+          onStep(t('addFromLink.videoReportUnavailable'));
           body = await structureDocument(ing.markdown, ing.title, lang, len, onStep);
         }
       } else {
-        onStep('✨ Analyse structurée…');
+        onStep(t('addFromLink.structuredAnalysis'));
         body = await structureDocument(ing.markdown, ing.title, lang, len, onStep);
       }
     }
 
     if (actionsSel.extractinfo) {
-      onStep('📋 Extraction des infos clés…');
+      onStep(t('addFromLink.extractingKeyInfo'));
       try {
         const { extractInfo } = await import('../lib/aiPrompts');
         const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
         const { info } = await extractInfo(model, ing.markdown, lang as 'fr' | 'en');
-        if (info) body += `\n\n## Infos clés\n\n${info}`;
-      } catch { onStep('  ⚠️ Infos clés indisponibles'); }
+        if (info) body += `\n\n## ${t('addFromLink.keyInfoHeading')}\n\n${info}`;
+      } catch { onStep(t('addFromLink.keyInfoUnavailable')); }
     }
 
     // Archive the raw content as a separate "source" note in a Sources folder,
     // wikilinked from the digest.
-    onStep('🗂️ Note source (transcript)…');
+    onStep(t('addFromLink.sourceNoteStep'));
     const sourceTitle = `${ing.title} — source`.slice(0, 100);
     try {
       const sr = await apiFetch('/api/pad/new', {
@@ -388,28 +388,28 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
           body: JSON.stringify({ folder: 'Sources' }),
         });
       }
-    } catch { onStep('  ⚠️ Note source non créée'); }
+    } catch { onStep(t('addFromLink.sourceNoteFailed')); }
 
     let content = buildDigest(ing, body, sourceTitle);
 
     if (actionsSel.flashcards) {
-      onStep('🧠 Génération de flashcards…');
+      onStep(t('addFromLink.generatingFlashcards'));
       try {
         const { generateFlashcards } = await import('../lib/aiPrompts');
         const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
         const cards = await generateFlashcards(model, ing.markdown, lang as 'fr' | 'en');
-        if (cards) content += `\n\n---\n\n## Flashcards\n\n${cards}`;
-      } catch { onStep('  ⚠️ Flashcards indisponibles'); }
+        if (cards) content += `\n\n---\n\n## ${t('addFromLink.flashcardsHeading')}\n\n${cards}`;
+      } catch { onStep(t('addFromLink.flashcardsUnavailable')); }
     }
 
     if (actionsSel.links && tabs.length) {
-      onStep('🔗 Recherche de liens…');
+      onStep(t('addFromLink.searchingLinks'));
       try {
         const { suggestLinks } = await import('../lib/aiPrompts');
         const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
         const suggs = await suggestLinks(model, ing.markdown, tabs.map(t => t.title), lang as 'fr' | 'en');
-        if (suggs.length) content += `\n\n## Liens\n\n${suggs.map(s => `- [[${s}]]`).join('\n')}`;
-      } catch { onStep('  ⚠️ Liens indisponibles'); }
+        if (suggs.length) content += `\n\n## ${t('addFromLink.linksHeading')}\n\n${suggs.map(s => `- [[${s}]]`).join('\n')}`;
+      } catch { onStep(t('addFromLink.linksUnavailable')); }
     }
 
     return content;
@@ -420,7 +420,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     padId: string, ing: Ingested, actionsSel: Record<ActionKey, boolean>, onStep: (s: string) => void,
   ): Promise<void> => {
     if (actionsSel.tags) {
-      onStep('🏷️ Tags automatiques…');
+      onStep(t('addFromLink.autoTags'));
       try {
         const { suggestTags } = await import('../lib/aiPrompts');
         const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
@@ -431,15 +431,15 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
             body: JSON.stringify({ tags }),
           });
         }
-      } catch { onStep('  ⚠️ Tags indisponibles'); }
+      } catch { onStep(t('addFromLink.tagsUnavailable')); }
     }
 
     if (actionsSel.rag) {
-      onStep('📇 Indexation RAG…');
+      onStep(t('addFromLink.ragIndexing'));
       try {
         const { indexPad } = await import('../lib/rag');
         await indexPad(padId);
-      } catch { onStep('  ⚠️ Indexation indisponible'); }
+      } catch { onStep(t('addFromLink.ragUnavailable')); }
     }
   };
 
@@ -453,19 +453,19 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
 
       let padId: string;
       if (target === 'new') {
-        log('📄 Création du pad…');
+        log(t('addFromLink.creatingPad'));
         const cr = await apiFetch('/api/pad/new', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ pad_type: 'document', display_name: ingested.title.slice(0, 100) }),
         });
-        if (!cr.ok) throw new Error('Création du pad échouée');
+        if (!cr.ok) throw new Error(t('addFromLink.padCreateFailed'));
         padId = (await cr.json()).id;
         await apiFetch(`/api/pad/${padId}/doc`, {
           method: 'PUT', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ content, format: 'markdown' }),
         });
       } else {
-        log('📄 Ajout au pad existant…');
+        log(t('addFromLink.addingToExisting'));
         padId = target;
         const cur = await apiFetch(`/api/pad/${padId}`).then(r => r.json()).catch(() => ({}));
         const prev = (cur?.data?.content ?? cur?.content ?? '') as string;
@@ -479,7 +479,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       await persistVideoMeta(padId, ingested);
       await persistThumbnail(padId, ingested);
 
-      log('✅ Terminé');
+      log(t('addFromLink.done'));
       setStep('done');
       onCreated(padId);
     } catch (e) {
@@ -543,12 +543,12 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     ing: Ingested, onStep: (s: string) => void,
   ): Promise<string> => {
     const content = await buildContent(ing, actions, length, onStep);
-    onStep('📄 Création du pad…');
+    onStep(t('addFromLink.creatingPad'));
     const cr = await apiFetch('/api/pad/new', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pad_type: 'document', display_name: ing.title.slice(0, 100) }),
     });
-    if (!cr.ok) throw new Error('Création du pad échouée');
+    if (!cr.ok) throw new Error(t('addFromLink.padCreateFailed'));
     const padId = (await cr.json()).id;
     await apiFetch(`/api/pad/${padId}/doc`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -585,7 +585,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
   const runQueue = async () => {
     setQueueRunning(true);
     for (const item of queue) {
-      updateQueueItem(item.id, { status: 'running', message: 'Ingestion…' });
+      updateQueueItem(item.id, { status: 'running', message: t('addFromLink.ingesting') });
       try {
         const ing = await ingestOne(item.source);
         const padId = await processOne(ing, msg => updateQueueItem(item.id, { message: msg }));
@@ -606,38 +606,38 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     <div className="addlink__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="addlink__panel" role="dialog">
         <div className="addlink__header">
-          <span className="addlink__title"><Link2 size={14} /> Ajouter depuis un lien</span>
+          <span className="addlink__title"><Link2 size={14} /> {t('sidebar.addFromLink')}</span>
           <button className="addlink__close" onClick={onClose}><X size={14} /></button>
         </div>
 
         {step === 'input' && (
           <div className="addlink__body">
-            <label className="addlink__label">Liens (page web ou vidéo YouTube — un par ligne)</label>
+            <label className="addlink__label">{t('addFromLink.linksLabel')}</label>
             <div className="addlink__url-row">
               <textarea
                 className="addlink__input"
-                placeholder={'https://…\nun lien par ligne pour traiter plusieurs contenus'}
+                placeholder={t('addFromLink.urlPlaceholder')}
                 value={url}
                 autoFocus
                 onChange={e => setUrl(e.target.value)}
               />
             </div>
-            <div className="addlink__or">et/ou</div>
+            <div className="addlink__or">{t('addFromLink.andOr')}</div>
             <button className="addlink__file-btn" onClick={() => fileRef.current?.click()}>
               {file && isMediaFile(file) ? <Mic size={14} /> : <FileText size={14} />}
-              {files.length === 0 && 'Choisir un ou plusieurs fichiers (PDF, audio, vidéo)'}
+              {files.length === 0 && t('addFromLink.chooseFiles')}
               {files.length === 1 && files[0]?.name}
-              {files.length > 1 && `${files.length} fichiers sélectionnés`}
+              {files.length > 1 && t('addFromLink.filesSelected', { count: files.length })}
             </button>
             <input
               ref={fileRef} type="file" multiple accept="application/pdf,audio/*,video/*" style={{ display: 'none' }}
               onChange={e => { setFiles(Array.from(e.target.files || [])); }}
             />
             {files.some(isMediaFile) && (
-              <div className="addlink__hint-row">🎙️ Transcription locale (Whisper) — peut prendre un moment selon la durée.</div>
+              <div className="addlink__hint-row">{t('addFromLink.whisperHint')}</div>
             )}
             {totalSelected > 1 && (
-              <div className="addlink__hint-row">📋 {totalSelected} éléments seront traités en file, un par un.</div>
+              <div className="addlink__hint-row">{t('addFromLink.queueHint', { count: totalSelected })}</div>
             )}
             {error && <div className="addlink__error"><AlertCircle size={12} /> {error}</div>}
             <div className="addlink__footer">
@@ -647,8 +647,8 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
                 onClick={() => (totalSelected > 1 ? startQueue() : ingest())}
               >
                 {loading
-                  ? <><Loader2 size={14} className="addlink__spin" /> {file && isMediaFile(file) ? 'Transcription…' : 'Analyse…'}</>
-                  : <>Analyser{totalSelected > 1 ? ` (${totalSelected})` : ''}</>}
+                  ? <><Loader2 size={14} className="addlink__spin" /> {file && isMediaFile(file) ? t('addFromLink.transcribing') : t('addFromLink.analyzing')}</>
+                  : <>{t('addFromLink.analyze')}{totalSelected > 1 ? ` (${totalSelected})` : ''}</>}
               </button>
             </div>
           </div>
@@ -662,26 +662,26 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
               <div className="addlink__preview-meta">
                 {m.author && <span>👤 {m.author}</span>}
                 {m.upload_date && <span>📅 {fmtDate(m.upload_date)}</span>}
-                {ingested.source_type === 'youtube' && <span>{m.has_transcript ? '📝 transcription OK' : '⚠️ pas de sous-titres'}</span>}
+                {ingested.source_type === 'youtube' && <span>{m.has_transcript ? t('addFromLink.transcriptOk') : t('addFromLink.noSubtitles')}</span>}
                 {ingested.source_type === 'media' && m.language && <span>🌐 {m.language}</span>}
-                <span>{Math.round(ingested.markdown.length / 1000)}k caractères</span>
+                <span>{t('addFromLink.characters', { count: Math.round(ingested.markdown.length / 1000) })}</span>
               </div>
               <div className="addlink__preview-snippet">{ingested.markdown.slice(0, 240)}…</div>
               {ingested.source_type === 'youtube' && (
                 <button className="addlink__whisper" disabled={transcribing} onClick={transcribe}>
                   {transcribing
-                    ? <><Loader2 size={13} className="addlink__spin" /> Transcription locale…</>
+                    ? <><Loader2 size={13} className="addlink__spin" /> {t('addFromLink.localTranscribing')}</>
                     : <><Mic size={13} /> {m.has_transcript
-                        ? 'Forcer une transcription Whisper (plus fiable)'
-                        : 'Transcrire la vidéo (Whisper, local)'}</>}
+                        ? t('addFromLink.forceWhisper')
+                        : t('addFromLink.transcribeVideo')}</>}
                 </button>
               )}
             </div>
 
-            <label className="addlink__label">Longueur du résumé</label>
+            <label className="addlink__label">{t('addFromLink.summaryLength')}</label>
             <div className="addlink__seg">
-              <button className={`addlink__seg-btn${length === 'short' ? ' addlink__seg-btn--on' : ''}`} onClick={() => setLength('short')}>Court</button>
-              <button className={`addlink__seg-btn${length === 'long' ? ' addlink__seg-btn--on' : ''}`} onClick={() => setLength('long')}>Détaillé</button>
+              <button className={`addlink__seg-btn${length === 'short' ? ' addlink__seg-btn--on' : ''}`} onClick={() => setLength('short')}>{t('addFromLink.short')}</button>
+              <button className={`addlink__seg-btn${length === 'long' ? ' addlink__seg-btn--on' : ''}`} onClick={() => setLength('long')}>{t('addFromLink.detailed')}</button>
             </div>
 
             {/* Speaker diarization: only shown when pyannote + HF_TOKEN are
@@ -689,23 +689,23 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
                 offering a checkbox the user can't tick meaningfully. */}
             {diarizeAvailable?.on && (
               <>
-                <label className="addlink__label">Intervenants</label>
+                <label className="addlink__label">{t('addFromLink.speakers')}</label>
                 <label className={`addlink__action${diarize ? ' addlink__action--on' : ''}`}>
                   <input type="checkbox" checked={diarize} onChange={e => setDiarize(e.target.checked)} />
-                  🎙️ Détecter les intervenants (Whisper + pyannote — ajoute ~30s / minute audio)
+                  {t('addFromLink.detectSpeakers')}
                 </label>
               </>
             )}
 
-            <label className="addlink__label">Que veux-tu en faire ?</label>
+            <label className="addlink__label">{t('addFromLink.whatToDo')}</label>
             <div className="addlink__actions">
               {([
-                ['summarize', '✨ Résumé IA'],
-                ['extractinfo', '📋 Infos clés'],
-                ['tags', '🏷️ Tags auto'],
-                ['flashcards', '🧠 Flashcards'],
-                ['links', '🔗 Liens suggérés'],
-                ['rag', '📇 Ajouter au RAG'],
+                ['summarize', t('addFromLink.actionSummarize')],
+                ['extractinfo', t('addFromLink.actionKeyInfo')],
+                ['tags', t('addFromLink.actionTags')],
+                ['flashcards', t('addFromLink.actionFlashcards')],
+                ['links', t('addFromLink.actionLinks')],
+                ['rag', t('addFromLink.actionRag')],
               ] as [ActionKey, string][]).map(([k, label]) => (
                 <label key={k} className={`addlink__action${actions[k] ? ' addlink__action--on' : ''}`}>
                   <input type="checkbox" checked={actions[k]} onChange={() => toggle(k)} />
@@ -714,19 +714,19 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
               ))}
             </div>
 
-            <label className="addlink__label">Destination</label>
+            <label className="addlink__label">{t('addFromLink.destination')}</label>
             <select className="addlink__select" value={target} onChange={e => setTarget(e.target.value)}>
-              <option value="new">➕ Nouveau pad</option>
-              {tabs.filter(t => t.padType === 'document').map(t => (
-                <option key={t.id} value={t.id}>↳ Ajouter à : {t.title}</option>
+              <option value="new">{t('addFromLink.newPad')}</option>
+              {tabs.filter(tab => tab.padType === 'document').map(tab => (
+                <option key={tab.id} value={tab.id}>{t('addFromLink.addTo', { title: tab.title })}</option>
               ))}
             </select>
 
             {error && <div className="addlink__error"><AlertCircle size={12} /> {error}</div>}
             <div className="addlink__footer">
-              <button className="addlink__ghost" onClick={() => { setStep('input'); setIngested(null); }}>Retour</button>
+              <button className="addlink__ghost" onClick={() => { setStep('input'); setIngested(null); }}>{t('addFromLink.back')}</button>
               <button className="addlink__primary" onClick={run}>
-                <Sparkles size={14} /> Créer
+                <Sparkles size={14} /> {t('addFromLink.create')}
               </button>
             </div>
           </div>
@@ -734,7 +734,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
 
         {step === 'queue' && (
           <div className="addlink__body">
-            <label className="addlink__label">File d'attente ({queue.length} éléments)</label>
+            <label className="addlink__label">{t('addFromLink.queueLabel', { count: queue.length })}</label>
             <div className="addlink__queue">
               {queue.map(item => (
                 <div key={item.id} className={`addlink__queue-item addlink__queue-item--${item.status}`}>
@@ -746,28 +746,28 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
                   </span>
                   <span className="addlink__queue-label" title={item.label}>{item.label}</span>
                   {item.status === 'done' && item.padId && (
-                    <button className="addlink__queue-open" onClick={() => onCreated(item.padId!)}>Ouvrir</button>
+                    <button className="addlink__queue-open" onClick={() => onCreated(item.padId!)}>{t('addFromLink.open')}</button>
                   )}
                   {item.message && <span className="addlink__queue-msg">{item.message}</span>}
                 </div>
               ))}
             </div>
 
-            <label className="addlink__label">Longueur du résumé</label>
+            <label className="addlink__label">{t('addFromLink.summaryLength')}</label>
             <div className="addlink__seg">
-              <button className={`addlink__seg-btn${length === 'short' ? ' addlink__seg-btn--on' : ''}`} onClick={() => setLength('short')} disabled={queueRunning}>Court</button>
-              <button className={`addlink__seg-btn${length === 'long' ? ' addlink__seg-btn--on' : ''}`} onClick={() => setLength('long')} disabled={queueRunning}>Détaillé</button>
+              <button className={`addlink__seg-btn${length === 'short' ? ' addlink__seg-btn--on' : ''}`} onClick={() => setLength('short')} disabled={queueRunning}>{t('addFromLink.short')}</button>
+              <button className={`addlink__seg-btn${length === 'long' ? ' addlink__seg-btn--on' : ''}`} onClick={() => setLength('long')} disabled={queueRunning}>{t('addFromLink.detailed')}</button>
             </div>
 
-            <label className="addlink__label">Que veux-tu en faire ? (appliqué à chaque élément)</label>
+            <label className="addlink__label">{t('addFromLink.whatToDoEach')}</label>
             <div className="addlink__actions">
               {([
-                ['summarize', '✨ Résumé IA'],
-                ['extractinfo', '📋 Infos clés'],
-                ['tags', '🏷️ Tags auto'],
-                ['flashcards', '🧠 Flashcards'],
-                ['links', '🔗 Liens suggérés'],
-                ['rag', '📇 Ajouter au RAG'],
+                ['summarize', t('addFromLink.actionSummarize')],
+                ['extractinfo', t('addFromLink.actionKeyInfo')],
+                ['tags', t('addFromLink.actionTags')],
+                ['flashcards', t('addFromLink.actionFlashcards')],
+                ['links', t('addFromLink.actionLinks')],
+                ['rag', t('addFromLink.actionRag')],
               ] as [ActionKey, string][]).map(([k, label]) => (
                 <label key={k} className={`addlink__action${actions[k] ? ' addlink__action--on' : ''}`}>
                   <input type="checkbox" checked={actions[k]} disabled={queueRunning} onChange={() => toggle(k)} />
@@ -778,12 +778,12 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
 
             {error && <div className="addlink__error"><AlertCircle size={12} /> {error}</div>}
             <div className="addlink__footer">
-              <button className="addlink__ghost" disabled={queueRunning} onClick={() => { setStep('input'); setQueue([]); }}>Retour</button>
+              <button className="addlink__ghost" disabled={queueRunning} onClick={() => { setStep('input'); setQueue([]); }}>{t('addFromLink.back')}</button>
               {queueDone ? (
-                <button className="addlink__primary" onClick={onClose}>Fermer</button>
+                <button className="addlink__primary" onClick={onClose}>{t('addFromLink.close')}</button>
               ) : (
                 <button className="addlink__primary" disabled={queueRunning} onClick={runQueue}>
-                  <PlayCircle size={14} /> {queueRunning ? 'File en cours…' : 'Lancer la file'}
+                  <PlayCircle size={14} /> {queueRunning ? t('addFromLink.queueRunning') : t('addFromLink.runQueue')}
                 </button>
               )}
             </div>
@@ -804,8 +804,8 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
             </div>
             {step === 'done' && (
               <div className="addlink__footer">
-                <span className="addlink__done-msg">Pad créé ✓</span>
-                <button className="addlink__primary" onClick={onClose}>Ouvrir</button>
+                <span className="addlink__done-msg">{t('addFromLink.padCreated')}</span>
+                <button className="addlink__primary" onClick={onClose}>{t('addFromLink.open')}</button>
               </div>
             )}
           </div>
