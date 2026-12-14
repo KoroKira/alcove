@@ -69,6 +69,8 @@ async def init_db() -> None:
                 insp = inspect(sync_conn)
                 return "pads" not in insp.get_table_names(schema=SCHEMA_NAME)
 
+            from sqlalchemy import text as _text
+            await conn.execute(_text("CREATE EXTENSION IF NOT EXISTS vector"))
             fresh = await conn.run_sync(_needs_bootstrap)
             if fresh:
                 logger.info("Fresh database detected — bootstrapping schema from ORM metadata")
