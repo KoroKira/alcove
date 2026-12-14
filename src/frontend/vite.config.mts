@@ -55,6 +55,14 @@ export default defineConfig(({ mode }) => {
           // for Monaco/Mermaid/KaTeX (only pulled when a document pad opens).
           manualChunks(id: string) {
             if (!id.includes('node_modules')) return;
+            // Shared small libs first: without this, Rollup parks e.g.
+            // DOMPurify inside the mermaid chunk (also used there), and the
+            // initial bundle then modulepreloads all 5.5 MB of mermaid —
+            // and 3.3 MB of monaco — for a single shared symbol.
+            if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react-vendor';
+            if (id.includes('@tanstack')) return 'query-vendor';
+            if (id.includes('dompurify') || id.includes('/marked/')) return 'markdown-vendor';
+            if (id.includes('i18next')) return 'i18n-vendor';
             if (id.includes('@atyrode/excalidraw')) return 'excalidraw';
             if (id.includes('monaco')) return 'monaco';
             if (id.includes('mermaid')) return 'mermaid';

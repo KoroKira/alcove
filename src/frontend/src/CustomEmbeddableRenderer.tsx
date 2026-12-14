@@ -1,17 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, lazy, Suspense } from 'react';
 import { Lock } from 'lucide-react';
 import { debounce } from './lib/debounce';
 import type { NonDeleted, ExcalidrawEmbeddableElement } from '@atyrode/excalidraw/element/types';
 import type { AppState } from '@atyrode/excalidraw/types';
-import {
-  Dashboard,
-  StateIndicator,
-  ControlButton,
-  Editor,
-  Terminal,
-} from './pad';
-import MarkdownViewer from './pad/MarkdownViewer';
-import TerminalLocal from './pad/TerminalLocal';
+// Direct lazy imports: the './pad' barrel statically pulled Monaco (Editor)
+// and marked/DOMPurify (MarkdownViewer) into the initial bundle even though
+// embeddables only render when a canvas actually contains one.
+const Dashboard = lazy(() => import('./pad/Dashboard'));
+const StateIndicator = lazy(() => import('./pad/StateIndicator'));
+const ControlButton = lazy(() => import('./pad/buttons/ControlButton'));
+const Editor = lazy(() => import('./pad/editors/Editor'));
+const Terminal = lazy(() => import('./pad/Terminal'));
+const MarkdownViewer = lazy(() => import('./pad/MarkdownViewer'));
+const TerminalLocal = lazy(() => import('./pad/TerminalLocal'));
 import { ActionButton } from './pad/buttons';
 import "./CustomEmbeddableRenderer.scss";
 
@@ -89,7 +90,7 @@ export const renderCustomEmbeddable = (
           <LockIndicator appState={appState} />
         </div>
         <div className="custom-embed__content">
-          {content}
+          <Suspense fallback={null}>{content}</Suspense>
         </div>
       </div>
     );
