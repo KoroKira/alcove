@@ -16,6 +16,7 @@
  */
 import React, { useState, useRef } from 'react';
 import { X, Upload, Bookmark, CheckCircle, AlertCircle, SkipForward } from 'lucide-react';
+import { api } from '../api/client';
 import './ObsidianImport.scss'; // shared modal chrome (backdrop/panel/drop-zone) — see class names below
 
 interface ImportResult {
@@ -62,25 +63,16 @@ export default function BookmarksImport({ onClose, onImported }: Props) {
 
   const importOne = async (bm: ParsedBookmark): Promise<ImportResult> => {
     try {
-      const ingestResp = await fetch('/api/ingest/web', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: bm.url }),
-      });
-      if (!ingestResp.ok) throw new Error(`Ingestion échouée (${ingestResp.status})`);
-      const ing = await ingestResp.json();
+      const ing = await api.post<any>('/api/ingest/web', { body: { url: bm.url } });
 
-      const createResp = await fetch('/api/pad/new', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pad_type: 'document', display_name: ing.title || bm.title, content: ing.markdown || '' }),
+      const pad = await api.post<any>('/api/pad/new', {
+        body: { pad_type: 'document', display_name: ing.title || bm.title, content: ing.markdown || '' },
       });
-      if (!createResp.ok) throw new Error('Création du pad échouée');
-      const pad = await createResp.json();
 
       const thumb = ing.metadata?.thumbnail;
       if (thumb || bm.url) {
-        await fetch(`/api/pad/${pad.id}/card-meta`, {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ thumbnail_url: thumb || undefined, source_url: bm.url }),
+        await api.put(`/api/pad/${pad.id}/card-meta`, {
+          body: { thumbnail_url: thumb || undefined, source_url: bm.url },
         }).catch(() => {});
       }
       return { title: ing.title || bm.title, url: bm.url, id: pad.id };

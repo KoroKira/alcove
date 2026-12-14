@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '../api/client';
 
 export interface MemorySlot {
   slug: string;
@@ -31,25 +33,34 @@ export interface AgentMemory {
   ) => Promise<MemoryProposal | null>;
 }
 
+const MEMORY_KEY = ['agentMemory'] as const;
+
 // Small hook backing the "Mémoire" pane and the after-turn "should I save this?"
 // proposal. All operations are user-confirmed: extract only proposes; write only
 // runs when the user hits Accept.
 export function useAgentMemory(): AgentMemory {
-  const [slots, setSlots] = useState<MemorySlot[]>([]);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: MEMORY_KEY,
+    queryFn: ({ signal }) =>
+      api.get<{ slots?: MemorySlot[] }>('/api/ai/memory', { signal, retries: 0 }),
+    retry: false,
+  });
 
   const refresh = useCallback(async () => {
-    setLoading(true);
-    try {
-      const r = await fetch('/api/ai/memory');
-      if (!r.ok) return;
-      const d = await r.json();
-      setSlots(d.slots || []);
-    } catch { /* offline — leave stale */ }
-    finally { setLoading(false); }
-  }, []);
+    await refetch().catch(() => undefined);
+  }, [refetch]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const writeMutation = useMutation({
+    mutationFn: (body: {
+      slug: string;
+      op: 'append' | 'replace_section' | 'replace';
+      content: string;
+      section: string | null;
+      reason: string | null;
+    }) => api.post('/api/ai/memory/write', { body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: MEMORY_KEY }),
+  });
 
   const write = useCallback(async (
     slug: string,
@@ -59,16 +70,14 @@ export function useAgentMemory(): AgentMemory {
     reason?: string | null,
   ): Promise<boolean> => {
     try {
-      const r = await fetch('/api/ai/memory/write', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slug, op, content, section: section ?? null, reason: reason ?? null }),
+      await writeMutation.mutateAsync({
+        slug, op, content, section: section ?? null, reason: reason ?? null,
       });
-      if (!r.ok) return false;
-      await refresh();
       return true;
-    } catch { return false; }
-  }, [refresh]);
+    } catch {
+      return false;
+    }
+  }, [writeMutation]);
 
   const extract = useCallback(async (
     messages: { role: string; content: string }[],
@@ -82,5 +91,11 @@ export function useAgentMemory(): AgentMemory {
     } catch { return null; }
   }, []);
 
-  return { slots, loading, refresh, write, extract };
+  return {
+    slots: data?.slots ?? [],
+    loading: isFetching,
+    refresh,
+    write,
+    extract,
+  };
 }

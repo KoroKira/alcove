@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createElement, type ReactNode } from 'react';
+
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }, children);
 import { useRelatedPads } from './useRelatedPads';
 
 function mockFetchOnce(response: Response) {
@@ -26,7 +31,7 @@ describe('useRelatedPads', () => {
       ],
     }));
 
-    const { result } = renderHook(() => useRelatedPads('some-pad'));
+    const { result } = renderHook(() => useRelatedPads('some-pad'), { wrapper });
 
     expect(result.current.related).toBeNull();
 
@@ -39,7 +44,7 @@ describe('useRelatedPads', () => {
   it('sets notIndexed=true when backend reports not-indexed', async () => {
     mockFetchOnce(jsonResponse({ related: [], reason: 'not-indexed' }));
 
-    const { result } = renderHook(() => useRelatedPads('unindexed-pad'));
+    const { result } = renderHook(() => useRelatedPads('unindexed-pad'), { wrapper });
     await waitFor(() => expect(result.current.related).toEqual([]));
     expect(result.current.notIndexed).toBe(true);
   });
@@ -48,7 +53,7 @@ describe('useRelatedPads', () => {
     const fetchMock = vi.fn();
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const { result } = renderHook(() => useRelatedPads(undefined));
+    const { result } = renderHook(() => useRelatedPads(undefined), { wrapper });
     // Give the effect a tick to prove it stays inert.
     await new Promise((r) => setTimeout(r, 10));
 
@@ -69,6 +74,7 @@ describe('useRelatedPads', () => {
 
     const { result, rerender } = renderHook(({ id }) => useRelatedPads(id), {
       initialProps: { id: 'first' },
+      wrapper,
     });
 
     // Swap pad before the first request settles.

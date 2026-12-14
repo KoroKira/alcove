@@ -1,36 +1,172 @@
+export type ApiErrorKind = 'http' | 'network' | 'timeout';
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
+  readonly kind: ApiErrorKind;
+  readonly detail?: unknown;
 
-  constructor(message: string, status: number, code?: string) {
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+    kind: ApiErrorKind = 'http',
+    detail?: unknown,
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.kind = kind;
+    this.detail = detail;
+  }
+
+  /** Transient failures worth retrying: network, timeout, 408/429/5xx. */
+  get retryable(): boolean {
+    return this.kind !== 'http'
+      || this.status === 408
+      || this.status === 429
+      || this.status >= 500;
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    credentials: init.credentials ?? 'include',
-    headers: {
-      Accept: 'application/json',
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init.headers,
-    },
-  });
+export interface ApiRequestOptions extends Omit<RequestInit, 'body'> {
+  /** JSON-serializable body (objects) or a raw BodyInit passed through. */
+  body?: unknown;
+  /** Extra attempts for idempotent methods on transient failures. Default 2 for GET/HEAD, 0 otherwise. */
+  retries?: number;
+  /** Base backoff in ms, doubled each attempt with jitter. Default 300. */
+  retryDelayMs?: number;
+  /** Abort the request after this many ms. Combines with `signal`. */
+  timeoutMs?: number;
+  /** Injectable for tests. */
+  sleep?: (ms: number) => Promise<void>;
+}
 
-  const payload = await response.json().catch(() => undefined);
+const IDEMPOTENT = new Set(['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS']);
+
+const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
+}
+
+function combineSignal(
+  signal: AbortSignal | null | undefined,
+  timeoutMs: number | undefined,
+): { signal?: AbortSignal; timedOut: () => boolean; cleanup: () => void } {
+  if (!timeoutMs) return { signal: signal ?? undefined, timedOut: () => false, cleanup: () => {} };
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const onAbort = () => controller.abort(signal?.reason);
+  if (signal) {
+    if (signal.aborted) controller.abort(signal.reason);
+    else signal.addEventListener('abort', onAbort, { once: true });
+  }
+  return {
+    signal: controller.signal,
+    timedOut: () => timedOut,
+    cleanup: () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    },
+  };
+}
+
+async function requestOnce<T>(path: string, options: ApiRequestOptions): Promise<T> {
+  const { body, retries: _r, retryDelayMs: _d, timeoutMs, sleep: _s, signal, ...init } = options;
+  const isJsonBody = body !== undefined
+    && body !== null
+    && typeof body === 'object'
+    && !(body instanceof FormData)
+    && !(body instanceof Blob)
+    && !(body instanceof ArrayBuffer)
+    && !(body instanceof URLSearchParams);
+  const combined = combineSignal(signal, timeoutMs);
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...init,
+      signal: combined.signal,
+      credentials: init.credentials ?? 'include',
+      headers: {
+        Accept: 'application/json',
+        ...(isJsonBody ? { 'Content-Type': 'application/json' } : {}),
+        ...init.headers,
+      },
+      body: body === undefined
+        ? undefined
+        : isJsonBody
+          ? JSON.stringify(body)
+          : (body as BodyInit),
+    });
+  } catch (error) {
+    if (combined.timedOut()) {
+      throw new ApiError(`Request timed out after ${timeoutMs}ms`, 0, 'timeout', 'timeout');
+    }
+    if (isAbortError(error)) throw error;
+    throw new ApiError(
+      error instanceof Error ? error.message : 'Network request failed',
+      0,
+      'network',
+      'network',
+    );
+  } finally {
+    combined.cleanup();
+  }
+
+  if (response.status === 204) return undefined as T;
+  const payload = typeof response.json === 'function'
+    ? await response.json().catch(() => undefined)
+    : undefined;
   if (!response.ok) {
     const detail = payload?.detail;
     const message = typeof detail === 'string'
       ? detail
       : detail?.message || payload?.message || `Request failed (${response.status})`;
-    throw new ApiError(message, response.status, detail?.code || payload?.code);
+    throw new ApiError(message, response.status, detail?.code || payload?.code, 'http', detail ?? payload);
   }
   return payload as T;
 }
+
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const method = (options.method ?? 'GET').toUpperCase();
+  const maxRetries = options.retries ?? (method === 'GET' || method === 'HEAD' ? 2 : 0);
+  const baseDelay = options.retryDelayMs ?? 300;
+  const sleep = options.sleep ?? defaultSleep;
+  let attempt = 0;
+  for (;;) {
+    try {
+      return await requestOnce<T>(path, options);
+    } catch (error) {
+      const canRetry = IDEMPOTENT.has(method)
+        && attempt < maxRetries
+        && error instanceof ApiError
+        && error.retryable
+        && !options.signal?.aborted;
+      if (!canRetry) throw error;
+      attempt += 1;
+      await sleep(baseDelay * 2 ** (attempt - 1) + Math.random() * 100);
+    }
+  }
+}
+
+const withMethod = (method: string) =>
+  <T>(path: string, options: ApiRequestOptions = {}) => apiRequest<T>(path, { ...options, method });
+
+/** Unified JSON API client. Prefer this over direct `fetch` everywhere. */
+export const api = {
+  get: withMethod('GET'),
+  post: withMethod('POST'),
+  put: withMethod('PUT'),
+  patch: withMethod('PATCH'),
+  delete: withMethod('DELETE'),
+  request: apiRequest,
+};
 
 export interface ApiPadSummary {
   id: string;
@@ -84,9 +220,12 @@ export interface ApiSearchResult {
 const v1 = '/api/v1';
 
 export const apiV1 = {
-  getMe: () => request<ApiMe>(`${v1}/me`),
-  listPads: () => request<ApiPadSummary[]>(`${v1}/pads`),
-  getPad: (padId: string) => request<ApiPadRead>(`${v1}/pads/${encodeURIComponent(padId)}`),
-  getPadContent: (padId: string) => request<ApiPadContent>(`${v1}/pads/${encodeURIComponent(padId)}/content`),
-  search: (query: string, limit = 50) => request<ApiSearchResult[]>(`${v1}/search?q=${encodeURIComponent(query)}&limit=${limit}`),
+  getMe: (options?: ApiRequestOptions) => api.get<ApiMe>(`${v1}/me`, options),
+  listPads: (options?: ApiRequestOptions) => api.get<ApiPadSummary[]>(`${v1}/pads`, options),
+  getPad: (padId: string, options?: ApiRequestOptions) =>
+    api.get<ApiPadRead>(`${v1}/pads/${encodeURIComponent(padId)}`, options),
+  getPadContent: (padId: string, options?: ApiRequestOptions) =>
+    api.get<ApiPadContent>(`${v1}/pads/${encodeURIComponent(padId)}/content`, options),
+  search: (query: string, limit = 50, options?: ApiRequestOptions) =>
+    api.get<ApiSearchResult[]>(`${v1}/search?q=${encodeURIComponent(query)}&limit=${limit}`, options),
 };

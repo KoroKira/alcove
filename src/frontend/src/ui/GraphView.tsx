@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { X, Network, Search, SlidersHorizontal } from 'lucide-react';
 import { searchRag } from '../lib/rag';
-import { apiV1 } from '../api/client';
+import { api, apiV1 } from '../api/client';
 import './GraphView.scss';
 
 interface GraphNode {
@@ -486,8 +486,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
 
   // ── Load data ─────────────────────────────────────────────────────────────
   useEffect(() => {
-    fetch('/api/pad/graph')
-      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+    api.get<any>('/api/pad/graph')
       .then(({ nodes, edges, indexed_nodes }: { nodes: any[]; edges: GraphEdge[]; indexed_nodes?: number }) => {
         const W = canvasRef.current?.width  || 800;
         const H = canvasRef.current?.height || 600;

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, RotateCcw, Clock } from 'lucide-react';
+import { api, ApiError } from '../api/client';
 import './HistoryPanel.scss';
 
 interface Version {
@@ -62,16 +63,12 @@ const HistoryPanel: React.FC<Props> = ({
     setPreviewLoadingId(null);
     setConfirmation(null);
     previewRequest.current?.abort();
-    fetch(`/api/pad/${padId}/versions`)
-      .then(async r => {
-        if (!r.ok) throw new Error(`Impossible de charger l’historique (${r.status}).`);
-        return r.json();
-      })
+    api.get<any>(`/api/pad/${padId}/versions`, { retries: 0 })
       .then(d => { if (active) setVersions(Array.isArray(d.versions) ? d.versions : []); })
       .catch(cause => {
         if (!active) return;
         setVersions([]);
-        setError(cause instanceof Error ? cause.message : 'Impossible de charger l’historique.');
+        setError(cause instanceof ApiError && cause.status ? `Impossible de charger l’historique (${cause.status}).` : 'Impossible de charger l’historique.');
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -91,15 +88,13 @@ const HistoryPanel: React.FC<Props> = ({
     setPreviewLoadingId(v.id);
     setError(null);
     try {
-      const response = await fetch(`/api/pad/${padId}/versions/${v.id}`, { signal: controller.signal });
-      if (!response.ok) throw new Error(`Impossible de charger cette version (${response.status}).`);
-      const d = await response.json();
+      const d = await api.get<any>(`/api/pad/${padId}/versions/${v.id}`, { signal: controller.signal, retries: 0 });
       if (!d.data) throw new Error('Les données de cette version sont indisponibles.');
       if (controller.signal.aborted) return;
       setPreview(typeof d.data.content === 'string' ? d.data.content : JSON.stringify(d.data, null, 2));
       setPreviewId(v.id);
     } catch (cause) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Impossible de charger cette version.');
+      if (!controller.signal.aborted) setError(cause instanceof ApiError && cause.status ? `Impossible de charger cette version (${cause.status}).` : cause instanceof Error ? cause.message : 'Impossible de charger cette version.');
     } finally {
       if (!controller.signal.aborted) setPreviewLoadingId(null);
     }
@@ -116,12 +111,11 @@ const HistoryPanel: React.FC<Props> = ({
     onRestoringChange?.(true);
     setError(null);
     try {
-      const response = await fetch(`/api/pad/${padId}/versions/${versionId}/restore`, { method: 'POST' });
-      if (!response.ok) throw new Error(`Impossible de restaurer cette version (${response.status}).`);
+      await api.post(`/api/pad/${padId}/versions/${versionId}/restore`);
       await onRestore();
       setConfirmation(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Impossible de restaurer cette version.');
+      setError(cause instanceof ApiError && cause.status ? `Impossible de restaurer cette version (${cause.status}).` : cause instanceof Error ? cause.message : 'Impossible de restaurer cette version.');
     } finally {
       setRestoring(null);
       onRestoringChange?.(false);

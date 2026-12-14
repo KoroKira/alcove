@@ -5,6 +5,7 @@ import { FSRSCard, Rating, review, today, newCard, migrateFromSM2 } from '../lib
 import { logReview } from '../lib/reviewActivity';
 import './FlashcardStudio.scss';
 import { pressable } from '../lib/a11y';
+import { api } from '../api/client';
 
 interface Card { q: string; a: string; padId?: string; padName?: string; }
 interface Deck { padId: string; padName: string; cards: Card[]; }
@@ -127,12 +128,9 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
     if (!selectedIds.size) return;
     setStatus('loading'); setError('');
     try {
-      const resp = await fetch('/api/ai/quiz/extract', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pad_ids: [...selectedIds] }),
+      const data = await api.post<any>('/api/ai/quiz/extract', {
+        body: { pad_ids: [...selectedIds] },
       });
-      const data = await resp.json();
       const decks: Deck[] = data.decks ?? [];
       const all: Card[] = decks.flatMap(d => d.cards.map(c => ({ ...c, padId: d.padId, padName: d.padName })));
       if (!all.length) { setError('Aucun bloc Q:/A: trouvé dans les documents sélectionnés.'); setStatus('idle'); return; }

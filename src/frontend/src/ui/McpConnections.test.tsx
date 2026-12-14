@@ -45,7 +45,7 @@ describe('MCP connections', () => {
     fetchMock.mockResolvedValueOnce(response({ revoked: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer la révocation de Codex personnel' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('est révoquée'));
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/mcp/keys/key-1/revoke', { method: 'POST' });
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/mcp/keys/key-1/revoke', expect.objectContaining({ method: 'POST', credentials: 'include' }));
   });
 
   it('reports an unavailable connection service without pretending there are no keys', async () => {
