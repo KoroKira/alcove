@@ -3,9 +3,8 @@
    every "-rgb" companion; the values here only cover the first paint. */
 :root {
   --ap-sidebar-bg: #eeeeee;
-  --color-surface: #f6f6f6;
-  --ap-bg0: #fafafa;
   --ap-bg1: #f6f6f6;
+  --ap-bg0: #fafafa;
   --ap-bg2: #dddddd;
   --ap-bg3: #cccccc;
   --ap-bg4: #999999;
@@ -18,6 +17,7 @@
   --ap-red: #d20f39;
   --ap-yellow: #cc7700;
   --ap-orange: #ff7d1a;
+  --ap-on-accent: #ffffff;
   --ap-overlay0: #999999;
   --ap-sidebar-bg-rgb: 238,238,238;
   --ap-bg0-rgb: 250,250,250;
@@ -35,11 +35,6 @@
   --ap-yellow-rgb: 204,119,0;
   --ap-orange-rgb: 255,125,26;
   --ap-overlay0-rgb: 153,153,153;
-  --color-surface-lowest: #fafafa;
-  --color-surface-mid: #dddddd;
-  --color-surface-high: #cccccc;
-  --color-on-surface: #333333;
-  --color-on-surface-low: #666666;
 
   /* Typography — system stack: SF Pro on macOS, Segoe on Windows */
   --ap-font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
@@ -187,7 +182,7 @@ html[data-dark="0"] {
     color: var(--ap-text0);
 
     .document-pad__toolbar {
-      background: var(--color-surface);
+      background: var(--ap-bg1);
       border-bottom-color: var(--ap-bg3);
     }
     .document-pad__view-btn {
@@ -205,7 +200,7 @@ html[data-dark="0"] {
       color: var(--ap-text0);
     }
     .document-pad__toc {
-      background: var(--color-surface);
+      background: var(--ap-bg1);
       border-left-color: var(--ap-bg2);
     }
     .document-pad__toc-item { color: var(--ap-text2); &:hover { color: var(--ap-text0); } }

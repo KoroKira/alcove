@@ -206,7 +206,7 @@
 
 .graph-controls__group-error {
   font-size: 10px;
-  color: var(--ap-red, #f38ba8);
+  color: var(--ap-red);
   padding-left: 28px;
 }
 
@@ -222,7 +222,7 @@
   cursor: pointer;
   border-radius: var(--ap-radius-xs);
   transition: background var(--ap-motion-fast) ease, color 0.15s ease;
-  &:hover { background: var(--ap-bg2); color: var(--ap-red, #f38ba8); }
+  &:hover { background: var(--ap-bg2); color: var(--ap-red); }
 }
 
 .graph-controls__add-group {
@@ -272,7 +272,7 @@
   cursor: pointer;
   border-radius: var(--ap-radius-xs);
   transition: background var(--ap-motion-fast) ease, color 0.15s ease;
-  &:hover { background: var(--ap-bg2); color: var(--ap-red, #f38ba8); }
+  &:hover { background: var(--ap-bg2); color: var(--ap-red); }
 }
 
 .graph-controls__preset-save {
@@ -309,7 +309,7 @@
   button {
     border: none;
     background: var(--ap-accent);
-    color: #fff;
+    color: var(--ap-on-accent);
     font-size: 11px;
     cursor: pointer;
     padding: 4px 10px;

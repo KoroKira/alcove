@@ -13,7 +13,7 @@
 
 .schema-editor__row {
   align-items: center;
-  background: var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg3);
   border-radius: var(--ap-radius-sm);
   display: flex;
   gap: 6px;
@@ -21,7 +21,7 @@
 }
 
 .schema-editor__grip {
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   opacity: 0.5;
   flex-shrink: 0;
 }
@@ -29,7 +29,7 @@
 .schema-editor__name {
   background: none;
   border: none;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   flex: 1;
   font-family: inherit;
   font-size: 12px;
@@ -40,7 +40,7 @@
 }
 
 .schema-editor__type {
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   font-size: 10px;
   flex-shrink: 0;
 }
@@ -49,7 +49,7 @@
   background: none;
   border: none;
   border-radius: var(--ap-radius-xs);
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   cursor: pointer;
   display: flex;
   padding: 2px;
@@ -59,7 +59,7 @@
 }
 
 .schema-editor__add-form {
-  background: var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg3);
   border-radius: var(--ap-radius-md);
   display: flex;
   flex-direction: column;
@@ -68,10 +68,10 @@
 }
 
 .schema-editor__input {
-  background: var(--color-surface-lowest, var(--ap-bg0));
+  background: var(--ap-bg0);
   border: 1px solid rgba(var(--ap-text0-rgb), 0.08);
   border-radius: var(--ap-radius-sm);
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   font-family: inherit;
   font-size: 12px;
   outline: none;
@@ -83,10 +83,10 @@
 }
 
 .schema-editor__type-sel {
-  background: var(--color-surface-lowest, var(--ap-bg0));
+  background: var(--ap-bg0);
   border: 1px solid rgba(var(--ap-text0-rgb), 0.08);
   border-radius: var(--ap-radius-sm);
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   font-family: inherit;
   font-size: 12px;
   outline: none;
@@ -102,17 +102,17 @@
 }
 
 .schema-editor__btn {
-  background: var(--color-surface-mid, var(--ap-bg2));
+  background: var(--ap-bg2);
   border: 1px solid rgba(var(--ap-text0-rgb), 0.1);
   border-radius: var(--ap-radius-sm);
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   cursor: pointer;
   font-family: inherit;
   font-size: 11px;
   padding: 4px 10px;
   transition: all var(--ap-motion-fast);
 
-  &:hover { color: var(--color-on-surface, var(--ap-text0)); }
+  &:hover { color: var(--ap-text0); }
 
   &--primary {
     background: rgba(var(--ap-accent-rgb), 0.12);
@@ -128,7 +128,7 @@
   background: none;
   border: 1px dashed rgba(var(--ap-text0-rgb), 0.15);
   border-radius: var(--ap-radius-sm);
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   cursor: pointer;
   display: flex;
   font-family: inherit;
@@ -149,7 +149,7 @@
 }
 
 .field-val__label {
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   font-size: 11px;
   flex-shrink: 0;
   min-width: 90px;
@@ -163,7 +163,7 @@
   background: none;
   border: none;
   border-bottom: 1px solid rgba(var(--ap-text0-rgb), 0.1);
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   font-family: inherit;
   font-size: 12px;
   outline: none;
@@ -189,14 +189,14 @@
   background: none;
   border: none;
   border-bottom: 1px solid rgba(var(--ap-text0-rgb), 0.1);
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   cursor: pointer;
   font-family: inherit;
   font-size: 12px;
   outline: none;
   padding: 2px 4px;
 
-  option { background: var(--color-surface-mid, var(--ap-bg2)); }
+  option { background: var(--ap-bg2); }
 }
 
 .field-val__url-row {
@@ -222,7 +222,7 @@
 
 .attach-list__item {
   align-items: center;
-  background: var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg3);
   border-radius: var(--ap-radius-sm);
   display: flex;
   justify-content: space-between;
@@ -243,7 +243,7 @@
 .attach-list__del {
   background: none;
   border: none;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   cursor: pointer;
   display: flex;
   padding: 2px;
@@ -252,7 +252,7 @@
 }
 
 .attach-list__form {
-  background: var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg3);
   border-radius: var(--ap-radius-md);
   display: flex;
   flex-direction: column;
@@ -269,7 +269,7 @@
   background: none;
   border: 1px dashed rgba(var(--ap-text0-rgb), 0.12);
   border-radius: var(--ap-radius-sm);
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   cursor: pointer;
   display: flex;
   font-family: inherit;

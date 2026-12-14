@@ -207,7 +207,7 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
               type="button"
               aria-label={`Couleur ${CARD_COLOR_LABELS[index]}`}
               aria-pressed={draft.color === c || (!draft.color && !c)}
-              style={{ background: c || 'var(--color-surface-high, #45475a)' }}
+              style={{ background: c || 'var(--ap-bg3)' }}
               onClick={() => upd({ color: c || undefined })}
             />
           ))}

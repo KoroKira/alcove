@@ -46,8 +46,8 @@ export default class ErrorBoundary extends React.Component<Props, State> {
           alignItems: 'center',
           justifyContent: 'center',
           padding: 24,
-          background: 'var(--ap-bg0, #1e1e2e)',
-          color: 'var(--ap-text0, #cdd6f4)',
+          background: 'var(--ap-bg0)',
+          color: 'var(--ap-text0)',
           fontFamily: 'var(--ap-font-ui, sans-serif)',
         }}
       >
@@ -55,8 +55,8 @@ export default class ErrorBoundary extends React.Component<Props, State> {
           style={{
             maxWidth: 620,
             width: '100%',
-            background: 'var(--ap-bg1, #181825)',
-            border: '1px solid var(--ap-bg3, #45475a)',
+            background: 'var(--ap-bg1)',
+            border: '1px solid var(--ap-bg3)',
             borderRadius: 'var(--ap-radius-lg, 12px)',
             padding: '28px 28px 24px',
             boxShadow: 'var(--ap-shadow-lg, 0 12px 48px rgba(0,0,0,0.5))',
@@ -66,20 +66,20 @@ export default class ErrorBoundary extends React.Component<Props, State> {
           <h1 style={{ fontSize: 18, margin: '0 0 8px' }}>
             Une erreur a interrompu l'affichage
           </h1>
-          <p style={{ fontSize: 13, color: 'var(--ap-text2, #a6adc8)', margin: '0 0 16px' }}>
+          <p style={{ fontSize: 13, color: 'var(--ap-text2)', margin: '0 0 16px' }}>
             Recharge la page pour reprendre. Les dernières modifications peuvent
             ne pas avoir été enregistrées ; vérifie leur état après le rechargement.
           </p>
 
           <pre
             style={{
-              background: 'var(--ap-bg0, #1e1e2e)',
-              border: '1px solid var(--ap-bg2, #313244)',
+              background: 'var(--ap-bg0)',
+              border: '1px solid var(--ap-bg2)',
               borderRadius: 'var(--ap-radius-sm, 6px)',
               padding: '10px 12px',
               fontSize: 11.5,
               fontFamily: 'var(--ap-font-mono, monospace)',
-              color: 'var(--ap-red, #f38ba8)',
+              color: 'var(--ap-red)',
               maxHeight: 200,
               overflow: 'auto',
               margin: '0 0 18px',
@@ -94,8 +94,8 @@ export default class ErrorBoundary extends React.Component<Props, State> {
             <button
               onClick={this.handleReload}
               style={{
-                background: 'var(--ap-accent, #cba6f7)',
-                color: 'var(--ap-bg0, #1e1e2e)',
+                background: 'var(--ap-accent)',
+                color: 'var(--ap-bg0)',
                 border: 'none',
                 borderRadius: 'var(--ap-radius-sm, 6px)',
                 padding: '8px 18px',

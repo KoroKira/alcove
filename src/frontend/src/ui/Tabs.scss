@@ -69,11 +69,11 @@
         }
 
         &.active-pad {
-            color: var(--color-on-primary);
+            color: var(--ap-on-accent);
             font-weight: bold;
 
             .tab-position {
-                color: var(--color-on-primary);
+                color: var(--ap-on-accent);
             }
         }
 
@@ -121,7 +121,7 @@
             }
 
             &.active-pad {
-                --tab-inner-bg: #cc6d24;
+                --tab-inner-bg: var(--ap-accent);
                 border: 1px solid var(--ap-bg4);
                 background-color: var(--tab-inner-bg);
                 background-image: none;
@@ -132,7 +132,7 @@
                 }
 
                 .tab-position {
-                    color: var(--color-on-primary) !important;
+                    color: var(--ap-on-accent) !important;
                 }
 
                 &:hover {
@@ -160,7 +160,7 @@
         &.tab-sharing-private {
 
             &.active-pad {
-                background-color: #cc6d24;
+                background-color: var(--ap-accent);
                 border: 1px solid var(--ap-bg4);
             }
 
@@ -185,7 +185,7 @@
 
         .loading-indicator {
             font-size: 0.8rem;
-            color: var(--color-muted);
+            color: var(--ap-text2);
             margin-right: 0.5rem;
         }
     }
@@ -215,15 +215,15 @@
         max-width: unset !important; // Override any max-width inheritance
 
         &:hover:not(.disabled) {
-            color: #ffffff;
+            color: var(--ap-on-accent);
         }
 
         &:active:not(.disabled) {
-            color: #ffffff;
+            color: var(--ap-on-accent);
         }
 
         &.disabled {
-            color: #575757; // Light gray color for the icons
+            color: var(--ap-text2); // Light gray color for the icons
             opacity: 1;
             cursor: default;
         }

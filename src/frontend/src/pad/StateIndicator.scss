@@ -18,7 +18,7 @@
   
   // Modifiers for different states
   &--running {
-    background-color: #2a7d2e; // Green for running
+    background-color: var(--ap-green); // Green for running
   }
   
   &--starting {
@@ -40,10 +40,10 @@
   }
   
   &--error {
-    background-color: #aaaaaa; // Light gray for error
+    background-color: var(--ap-text2); // Light gray for error
   }
   
   &--unknown {
-    background-color: #555; // Dark gray for unknown
+    background-color: var(--ap-text1); // Dark gray for unknown
   }
 }

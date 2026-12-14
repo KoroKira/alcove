@@ -8,7 +8,7 @@
 /* Tab bar */
 .model-mgr__tabs {
   display: flex;
-  border-bottom: 1px solid var(--color-surface-mid, var(--ap-bg2));
+  border-bottom: 1px solid var(--ap-bg2);
   padding: 0 12px;
   gap: 4px;
   flex-shrink: 0;
@@ -18,7 +18,7 @@
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   cursor: pointer;
   font-family: inherit;
   font-size: 12px;
@@ -26,7 +26,7 @@
   padding: 10px 8px 8px;
   transition: all var(--ap-motion-fast);
 
-  &:hover { color: var(--color-on-surface, var(--ap-text0)); }
+  &:hover { color: var(--ap-text0); }
 
   &--active {
     color: var(--ap-accent);
@@ -45,7 +45,7 @@
 }
 
 .model-mgr__empty {
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   font-size: 12px;
   text-align: center;
   padding: 24px 0;
@@ -68,8 +68,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--color-surface-mid, var(--ap-bg2));
-  border: 1px solid var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg2);
+  border: 1px solid var(--ap-bg3);
   border-radius: var(--ap-radius-md);
   padding: 9px 12px;
 }
@@ -83,19 +83,19 @@
 .model-mgr__installed-name {
   font-size: 13px;
   font-weight: 600;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
 }
 
 .model-mgr__installed-size {
   font-size: 11px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
 }
 
 .model-mgr__delete-btn {
   background: none;
   border: 1px solid transparent;
   border-radius: var(--ap-radius-sm);
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -129,10 +129,10 @@
 }
 
 .model-mgr__filter {
-  background: var(--color-surface-mid, var(--ap-bg2));
-  border: 1px solid var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg2);
+  border: 1px solid var(--ap-bg3);
   border-radius: 20px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   cursor: pointer;
   font-family: inherit;
   font-size: 11px;
@@ -158,8 +158,8 @@
 }
 
 .model-mgr__entry {
-  background: var(--color-surface-mid, var(--ap-bg2));
-  border: 1px solid var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg2);
+  border: 1px solid var(--ap-bg3);
   border-radius: var(--ap-radius-lg);
   padding: 10px 12px;
   transition: border-color var(--ap-motion-fast);
@@ -187,12 +187,12 @@
 .model-mgr__entry-name {
   font-size: 13px;
   font-weight: 600;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
 }
 
 .model-mgr__entry-params {
   font-size: 11px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   font-weight: 500;
 }
 
@@ -207,13 +207,13 @@
   display: flex;
   gap: 5px;
   font-size: 11px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   margin-bottom: 5px;
 }
 
 .model-mgr__entry-desc {
   font-size: 11px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   line-height: 1.45;
   margin-bottom: 8px;
 }
@@ -258,7 +258,7 @@
 /* Pull log terminal */
 .model-mgr__pull-log {
   background: var(--ap-sidebar-bg);
-  border-top: 1px solid var(--color-surface-mid, var(--ap-bg2));
+  border-top: 1px solid var(--ap-bg2);
   flex-shrink: 0;
   max-height: 120px;
   overflow-y: auto;
@@ -275,7 +275,7 @@
   font-family: var(--ap-font-mono);
   font-size: 10px;
   line-height: 1.4;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
 
   &--step { color: var(--ap-accent2); font-weight: 600; }
   &--success { color: var(--ap-green); svg { color: var(--ap-green); } }

@@ -76,7 +76,7 @@ function PadLoading() {
   return (
     <div style={{
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      height: '100%', color: 'var(--color-on-surface-low, #a6adc8)', fontSize: 14,
+      height: '100%', color: 'var(--ap-text2)', fontSize: 14,
     }}>
       Chargement…
     </div>
