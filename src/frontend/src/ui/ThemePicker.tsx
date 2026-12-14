@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Check, Plus, Trash2 } from 'lucide-react';
 import { BRAND_THEME_IDS, THEMES, applyTheme, isBrandTheme, type Theme } from '../themes';
 import { Badge, Button, IconButton } from './primitives';
@@ -22,12 +22,18 @@ export default function ThemePicker({ currentThemeId, onClose, onSelect, onOpenB
     saveCustomThemes(next);
   };
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   const brandThemes = BRAND_THEME_IDS.map(id => THEMES.find(t => t.id === id)).filter((t): t is Theme => Boolean(t));
   const communityThemes = THEMES.filter(t => !isBrandTheme(t));
 
   return (
     <div className="theme-picker__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="theme-picker" role="dialog">
+      <div className="theme-picker" role="dialog" aria-modal="true" aria-label="Thème">
         <div className="theme-picker__header">
           <span className="theme-picker__title">Thème</span>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -111,8 +117,14 @@ function ThemeCard({
           <span
             className="theme-picker__delete"
             role="button"
+            tabIndex={0}
             aria-label="Supprimer ce preset"
             onClick={e => { e.stopPropagation(); onDelete(theme.id); }}
+            onKeyDown={e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault(); e.stopPropagation(); onDelete(theme.id);
+              }
+            }}
             title="Supprimer ce preset"
           >
             <Trash2 size={12} />
