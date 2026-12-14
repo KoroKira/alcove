@@ -734,7 +734,7 @@
     &__actions { flex-wrap: wrap; justify-content: flex-end; }
     &__create-btn--primary { min-height: 40px; }
     &__close { align-items: center; justify-content: center; min-height: 40px; min-width: 40px; }
-    &__controls { align-items: stretch; flex-direction: column; padding: 10px var(--ap-space-3); }
+    &__controls { align-items: stretch; grid-template-columns: minmax(0, 1fr); padding: var(--ap-space-3); }
     &__filters { overflow-x: auto; padding: 0 var(--ap-space-3) 10px; }
     &__filters > span { display: none; }
     &__sort { overflow-x: auto; padding-bottom: 2px; }
