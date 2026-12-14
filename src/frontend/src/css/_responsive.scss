@@ -137,3 +137,42 @@
   button, [role="button"], a { -webkit-tap-highlight-color: transparent; }
   .kanban__card, .dashboard__card { min-height: 44px; }
 }
+
+/* ── Issue #24 : chips et boutons secondaires à 44px en mobile ───────────
+   Les styles composants sont chargés après ce fichier : les sélecteurs
+   ci-dessous sont volontairement plus spécifiques que les classes seules
+   (.ap-btn--sm, .dashboard__tag-chip, selects de filtres…) qui gagnaient
+   jusqu'ici et laissaient les cibles à 29–40px malgré la règle 44px.
+   Exceptions documentées :
+   - toolbar Excalidraw (UI tierce, son propre layout mobile) ;
+   - .ai-msg__cite, marqueur de citation inline dans le texte IA, où 44px
+     détruirait la hauteur de ligne (la source reste accessible en dessous).
+   Desktop inchangé : tout est sous max-width 768px. */
+@media (max-width: 768px) {
+  body button[class]:not(.excalidraw *):not(.ai-msg__cite),
+  body [role="button"][class]:not(.excalidraw *),
+  body select,
+  body textarea,
+  body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]) {
+    min-height: 44px;
+  }
+
+  /* Boutons icône : cible carrée complète, pas seulement la hauteur. */
+  body .ap-icon-btn { min-width: 44px; }
+
+  /* Tag cliquable dans une carte dashboard : chip inline-flex pleine hauteur. */
+  .dashboard .dashboard__card-tag {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: var(--ap-space-3);
+  }
+
+  /* Champs de recherche/filtre : 16px évite le zoom auto iOS au focus. */
+  body .ap-input,
+  .dashboard .dashboard__filters select,
+  .dashboard .dashboard__sort select,
+  .command-palette .command-palette__input {
+    font-size: 16px;
+  }
+}

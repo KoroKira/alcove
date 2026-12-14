@@ -732,13 +732,16 @@
     &__header { align-items: flex-start; padding: var(--ap-space-3); }
     &__title { padding-top: 7px; }
     &__actions { flex-wrap: wrap; justify-content: flex-end; }
-    &__create-btn--primary { min-height: 40px; }
-    &__close { align-items: center; justify-content: center; min-height: 40px; min-width: 40px; }
+    &__create-btn--primary { min-height: 44px; }
+    &__close { align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
     &__controls { align-items: stretch; grid-template-columns: minmax(0, 1fr); padding: var(--ap-space-3); }
+    &__search { min-height: 52px; padding-right: 108px; }
+    &__search-mode { right: 4px; border-radius: 12px; }
+    &__search-mode-btn { border-radius: 10px; padding-inline: 12px; }
     &__filters { overflow-x: auto; padding: 0 var(--ap-space-3) 10px; }
     &__filters > span { display: none; }
     &__sort { overflow-x: auto; padding-bottom: 2px; }
-    &__sort-btn { min-height: 36px; white-space: nowrap; }
+    &__sort-btn { min-height: 44px; white-space: nowrap; }
     &__heatmap { display: none; }
     &__capture { align-items: stretch; flex-direction: column; gap: var(--ap-space-3); padding: var(--ap-space-4) var(--ap-space-3); }
     &__capture button { justify-content: center; min-height: 44px; }
@@ -750,7 +753,7 @@
     &__templates { padding: var(--ap-space-4) var(--ap-space-3); }
     &__templates-grid { grid-template-columns: 1fr 1fr; }
     &__tag-filter { flex-wrap: nowrap; overflow-x: auto; padding: 0 var(--ap-space-3) var(--ap-space-2); }
-    &__tag-chip { min-height: 34px; white-space: nowrap; }
+    &__tag-chip { min-height: 44px; white-space: nowrap; }
   }
 
 }
