@@ -107,6 +107,21 @@ html .excalidraw {
     --color-on-primary-container: var(--ap-bg0) !important;
     --color-surface-primary-container: rgba(var(--ap-accent-rgb), 0.25) !important;
     --color-selection: var(--ap-accent) !important;
+    /* Surfaces & text (toolbar, panels, menus, dialogs) */
+    --color-surface-low: var(--ap-bg1) !important;
+    --color-surface-mid: var(--ap-bg2) !important;
+    --color-surface-high: var(--ap-bg3) !important;
+    --color-on-surface: var(--ap-text0) !important;
+    --color-on-surface-variant: var(--ap-text1) !important;
+    --color-brand-hover: var(--ap-accent2) !important;
+    --color-brand-active: var(--ap-accent) !important;
+    --link-color: var(--ap-accent) !important;
+    --button-active-bg: rgba(var(--ap-accent-rgb), 0.22) !important;
+    --button-active-border: var(--ap-accent) !important;
+    --color-success: var(--ap-green) !important;
+    --color-danger: var(--ap-red) !important;
+    --color-warning: var(--ap-yellow) !important;
+    --shadow-island: 0 2px 12px rgba(var(--ap-bg0-rgb), 0.45) !important;
 
     .dropdown-menu-group-title {
         color: var(--ap-accent) !important;
