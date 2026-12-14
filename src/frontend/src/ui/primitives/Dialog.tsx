@@ -51,10 +51,10 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
       const lastEl = focusable[focusable.length - 1];
       if (event.shiftKey && document.activeElement === firstEl) {
         event.preventDefault();
-        lastEl.focus();
+        lastEl?.focus();
       } else if (!event.shiftKey && document.activeElement === lastEl) {
         event.preventDefault();
-        firstEl.focus();
+        firstEl?.focus();
       }
     }
 

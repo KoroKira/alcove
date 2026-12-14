@@ -315,7 +315,7 @@ export async function generateDiagram(
   const raw = await oneShotLocalOllama(model, [{ role: 'user', content: prompt }], { timeoutMs: 120_000 });
   const cleaned = stripThink(raw);
   const m = /```mermaid\s*\n([\s\S]*?)```/.exec(cleaned);
-  const inner = m ? m[1].trim() : cleaned.trim();
+  const inner = m ? (m[1] ?? '').trim() : cleaned.trim();
   return inner ? '```mermaid\n' + inner + '\n```' : '';
 }
 

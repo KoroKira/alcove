@@ -109,7 +109,7 @@ describe('HistoryPanel', () => {
 
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={onRestore} />);
     const restoreButtons = await screen.findAllByTitle('Restaurer cette version');
-    fireEvent.click(restoreButtons[0]);
+    fireEvent.click(restoreButtons[0]!);
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer la restauration' }));
 
     await waitFor(() => {

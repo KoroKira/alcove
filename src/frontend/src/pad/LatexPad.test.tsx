@@ -105,7 +105,7 @@ describe('LatexPad persistence', () => {
       '/api/pad/latex-recovered/data',
       expect.objectContaining({ method: 'PUT' }),
     ), { timeout: 2000 });
-    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
+    expect(JSON.parse(String(fetchMock.mock.calls[1]![1]?.body))).toEqual({
       data: { source: 'recovered local source' },
       expected_updated_at: 'version-1',
     });
@@ -131,7 +131,7 @@ describe('LatexPad persistence', () => {
       '/api/pad/latex-renamed',
       '/api/pad/latex-renamed/data',
     ]);
-    expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toEqual({
+    expect(JSON.parse(String(fetchMock.mock.calls[3]![1]?.body))).toEqual({
       data: { source: 'new content' },
       expected_updated_at: 'version-2',
     });
@@ -168,7 +168,7 @@ describe('LatexPad persistence', () => {
       '/api/pad/latex-stale/versions/snapshot',
       '/api/pad/latex-stale/data',
     ]);
-    expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toEqual({
+    expect(JSON.parse(String(fetchMock.mock.calls[3]![1]?.body))).toEqual({
       data: { source: 'local draft' },
       expected_updated_at: 'version-2',
     });

@@ -138,6 +138,7 @@ export function findNonOverlappingPosition(
     if (padding >= initialPadding * 2) {
       for (let i = 4; i < allDirections.length; i++) {
         const dir = allDirections[i];
+        if (!dir) continue;
         const posX = x + dir.dx * (width + padding);
         const posY = y + dir.dy * (height + padding);
         
@@ -185,7 +186,8 @@ export function findNonOverlappingPosition(
   if (candidates.length > 0) {
     // Sort by distance (closest first)
     candidates.sort((a, b) => a.distance - b.distance);
-    return { x: candidates[0].x, y: candidates[0].y };
+    const best = candidates[0];
+    if (best) return { x: best.x, y: best.y };
   }
   
   // If all else fails, try a position far away but still visible
@@ -248,10 +250,10 @@ export function placeElement(
   element: ExcalidrawElement,
   excalidrawAPI: ExcalidrawImperativeAPI,
   options: {
-    mode?: PlacementMode;
-    x?: number;
-    y?: number;
-    bufferPercentage?: number;
+    mode?: PlacementMode | undefined;
+    x?: number | undefined;
+    y?: number | undefined;
+    bufferPercentage?: number | undefined;
   } = {}
 ): { x: number; y: number } {
   // Default options

@@ -103,7 +103,16 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
   const [newFieldType, setNewFieldType] = useState<FieldType>('text');
   const [newFieldOptions, setNewFieldOptions] = useState('');
 
-  const upd = (patch: Partial<KanbanCard>) => setDraft(d => ({ ...d, ...patch }));
+  // A patch value of `undefined` clears the field (exactOptionalPropertyTypes:
+  // Partial<KanbanCard> alone would reject explicit undefined).
+  const upd = (patch: { [K in keyof KanbanCard]?: KanbanCard[K] | undefined }) =>
+    setDraft(d => {
+      const next = { ...d, ...patch } as KanbanCard;
+      for (const k of Object.keys(patch) as (keyof KanbanCard)[]) {
+        if (patch[k] === undefined) delete (next as Partial<KanbanCard>)[k];
+      }
+      return next;
+    });
   const handleSave = () => { onSave(draft); onClose(); };
 
   const handleBackdrop = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -130,10 +139,10 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
       const active = document.activeElement;
       if (e.shiftKey && (active === first || !modalRef.current?.contains(active))) {
         e.preventDefault();
-        last.focus();
+        last?.focus();
       } else if (!e.shiftKey && (active === last || !modalRef.current?.contains(active))) {
         e.preventDefault();
-        first.focus();
+        first?.focus();
       }
     };
     window.addEventListener('keydown', h);
@@ -144,7 +153,9 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
     if (!newFieldName.trim()) return;
     const field: FieldDef = {
       id: uid(), name: newFieldName.trim(), type: newFieldType,
-      options: newFieldType === 'select' ? newFieldOptions.split(',').map(s => s.trim()).filter(Boolean) : undefined,
+      ...(newFieldType === 'select'
+        ? { options: newFieldOptions.split(',').map(s => s.trim()).filter(Boolean) }
+        : {}),
     };
     onSchemaChange([...schema, field]);
     setNewFieldName(''); setNewFieldType('text'); setNewFieldOptions(''); setAddingField(false);

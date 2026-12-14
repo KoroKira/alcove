@@ -26,7 +26,7 @@ interface PointerData {
 export interface Collaborator {
   id: SocketId;
   pointer?: PointerData;
-  button?: 'up' | 'down';
+  button?: 'up' | 'down' | undefined;
   selectedElementIds?: AppState['selectedElementIds'];
   username?: string;
   userState?: 'active' | 'away' | 'idle';
@@ -41,7 +41,7 @@ const getRandomCollaboratorColor = () => {
     { background: "#3A1E5C", stroke: "#C56CF0" }, { background: "#5F3A1C", stroke: "#FF9F43" },
     { background: "#1E4647", stroke: "#5ECED4" }, { background: "#4E1A3A", stroke: "#F368BC" },
   ];
-  return colors[Math.floor(Math.random() * colors.length)];
+  return colors[Math.floor(Math.random() * colors.length)] ?? { background: "#5C2323", stroke: "#FF6B6B" };
 };
 
 interface CollabProps {
@@ -425,13 +425,12 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
         excalidrawCollaborators.set(id, {
           id: collab.id,
-          pointer: collab.pointer,
-          username: collab.username,
-          button: collab.button,
-          selectedElementIds:
-            collab.selectedElementIds,
-          color: collab.color,
-          avatarUrl: collab.avatarUrl,
+          ...(collab.pointer ? { pointer: collab.pointer } : {}),
+          ...(collab.username !== undefined ? { username: collab.username } : {}),
+          ...(collab.button ? { button: collab.button } : {}),
+          ...(collab.selectedElementIds ? { selectedElementIds: collab.selectedElementIds } : {}),
+          ...(collab.color ? { color: collab.color } : {}),
+          ...(collab.avatarUrl !== undefined ? { avatarUrl: collab.avatarUrl } : {}),
         });
       });
     }

@@ -2,10 +2,10 @@ import React from 'react';
 import './primitives.scss';
 
 export interface EmptyStateProps {
-  icon?: React.ReactNode;
+  icon?: React.ReactNode | undefined;
   title: string;
-  description?: string;
-  action?: React.ReactNode;
+  description?: string | undefined;
+  action?: React.ReactNode | undefined;
 }
 
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {

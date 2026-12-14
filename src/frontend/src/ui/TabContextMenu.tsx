@@ -257,10 +257,10 @@ class TabActionManager implements ActionManager {
     this.onUpdateSharingPolicy = onUpdateSharingPolicy;
     this.onUpdateTheme = onUpdateTheme;
     this.onLeaveSharedPad = onLeaveSharedPad;
-    this.sharingPolicy = sharingPolicy;
-    this.onUpdateTags = onUpdateTags;
-    this.currentTags = currentTags;
-    this.onToggleReadLater = onToggleReadLater;
+    if (sharingPolicy !== undefined) this.sharingPolicy = sharingPolicy;
+    if (onUpdateTags !== undefined) this.onUpdateTags = onUpdateTags;
+    if (currentTags !== undefined) this.currentTags = currentTags;
+    if (onToggleReadLater !== undefined) this.onToggleReadLater = onToggleReadLater;
     this.app = { props: {} };
   }
 
@@ -383,7 +383,7 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
   };
 
   const actionManager = new TabActionManager(padId, padName, onRename, onDelete, onUpdateSharingPolicy, onLeaveSharedPad, onUpdateTheme, sharingPolicy, onUpdateTags, currentTags, onToggleReadLater);
-  actionManager.onMoveToFolder = onMoveToFolder;
+  if (onMoveToFolder !== undefined) actionManager.onMoveToFolder = onMoveToFolder;
 
   // Define menu items
   const menuItemsResult: ContextMenuItems = [];

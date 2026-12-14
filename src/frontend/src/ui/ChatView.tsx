@@ -175,6 +175,7 @@ export default function ChatView({ onClose }: Props) {
     setMessages(prev => {
       const copy = [...prev];
       const last = copy[copy.length - 1];
+      if (!last) return prev;
       copy[copy.length - 1] = { ...last, ...patch };
       return copy;
     });
@@ -202,6 +203,7 @@ export default function ChatView({ onClose }: Props) {
           setMessages(prev => {
             const copy = [...prev];
             const last = copy[copy.length - 1];
+            if (!last) return prev;
             copy[copy.length - 1] = { ...last, content: last.content + chunk };
             return copy;
           });

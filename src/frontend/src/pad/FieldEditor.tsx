@@ -26,7 +26,7 @@ export function SchemaEditor({ schema, onChange }: SchemaEditorProps) {
       id: uid(),
       name: draft.name.trim(),
       type: draft.type,
-      options: draft.type === 'select' ? draft.options.split(',').map(s => s.trim()).filter(Boolean) : undefined,
+      ...(draft.type === 'select' ? { options: draft.options.split(',').map(s => s.trim()).filter(Boolean) } : {}),
     };
     onChange([...schema, field]);
     setDraft({ name: '', type: 'text', options: '' });

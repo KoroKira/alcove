@@ -7,7 +7,7 @@ export interface ParsedWikiLink {
 
 /** Parse Obsidian-style links, dropping heading/block fragments for pad lookup. */
 export function parseWikiLink(value: string): ParsedWikiLink {
-  const [rawTarget, ...labelParts] = value.split('|');
+  const [rawTarget = '', ...labelParts] = value.split('|');
   const target = rawTarget.trim().replace(/#\^?.*$/, '').trim();
   const label = labelParts.join('|').trim() || target.split('/').pop() || target;
   return { target, label };
@@ -64,7 +64,7 @@ export function resolveWikiLink(
 export function findTransclusionTargets(content: string, tabs: Tab[], sourceFolder?: string): Tab[] {
   const targets = new Map<string, Tab>();
   for (const match of content.matchAll(/!\[\[([^\]]+)\]\]/g)) {
-    const target = resolveWikiLink(match[1], tabs, sourceFolder);
+    const target = resolveWikiLink(match[1] ?? '', tabs, sourceFolder);
     if (target) {
       const tab = tabs.find(candidate => candidate.id === target.id);
       if (tab?.padType === 'document') targets.set(tab.id, tab);

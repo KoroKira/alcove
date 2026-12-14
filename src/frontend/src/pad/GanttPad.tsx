@@ -138,8 +138,8 @@ function GanttChart({ tasks, viewStart, viewDays, selectedId, onSelect }: {
       {tasks.map((task, ti) =>
         (task.dependencies ?? []).map(depId => {
           const di = tasks.findIndex(t => t.id === depId);
-          if (di < 0) return null;
           const dep = tasks[di];
+          if (di < 0 || !dep) return null;
           const x1 = daysBetween(viewStart, dep.end) * DAY_W;
           const y1 = HEADER_H + di * ROW_H + ROW_H / 2;
           const x2 = daysBetween(viewStart, task.start) * DAY_W;
@@ -218,8 +218,13 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
   const [newFieldType, setNewFieldType] = useState<FieldType>('text');
   const [newFieldOptions, setNewFieldOptions] = useState('');
 
-  const upd = (patch: Partial<GanttTask>) => {
-    const next = { ...draft, ...patch };
+  // A patch value of `undefined` clears the field (exactOptionalPropertyTypes:
+  // Partial<GanttTask> alone would reject explicit undefined).
+  const upd = (patch: { [K in keyof GanttTask]?: GanttTask[K] | undefined }) => {
+    const next = { ...draft, ...patch } as GanttTask;
+    for (const k of Object.keys(patch) as (keyof GanttTask)[]) {
+      if (patch[k] === undefined) delete (next as Partial<GanttTask>)[k];
+    }
     setDraft(next);
     onUpdate(next);
   };
@@ -234,7 +239,9 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
     if (!newFieldName.trim()) return;
     const field: FieldDef = {
       id: uid(), name: newFieldName.trim(), type: newFieldType,
-      options: newFieldType === 'select' ? newFieldOptions.split(',').map(s => s.trim()).filter(Boolean) : undefined,
+      ...(newFieldType === 'select'
+        ? { options: newFieldOptions.split(',').map(s => s.trim()).filter(Boolean) }
+        : {}),
     };
     onSchemaChange([...schema, field]);
     setNewFieldName(''); setNewFieldType('text'); setNewFieldOptions(''); setAddingField(false);

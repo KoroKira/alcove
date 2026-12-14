@@ -40,6 +40,8 @@ const ActionButtonGrid: React.FC<ActionButtonGridProps> = ({
   // Split the button configs into two groups: first 4 buttons and last 2 buttons
   const firstFourButtons = buttonConfigs.slice(0, 4);
   const lastTwoButtons = buttonConfigs.slice(4, 6);
+  const vscodeButton = lastTwoButtons[0];
+  const cursorButton = lastTwoButtons[1];
   
   return (
     <div className="action-button-grid">
@@ -69,26 +71,30 @@ const ActionButtonGrid: React.FC<ActionButtonGridProps> = ({
         {/* Bottom row container with equal width buttons */}
         <div className="action-button-grid__bottom-row">
           {/* Render VSCode magnet button */}
+          {vscodeButton && (
           <div className="action-button-grid__bottom-item">
-            <ActionButton 
-              {...lastTwoButtons[0]} 
+            <ActionButton
+              {...vscodeButton}
               element={element}
               excalidrawAPI={excalidrawAPI}
               settingsEnabled={false}
-              backgroundColor={getButtonColor(lastTwoButtons[0].target, lastTwoButtons[0].initialCodeVariant)}
+              backgroundColor={getButtonColor(vscodeButton.target, vscodeButton.initialCodeVariant)}
             />
           </div>
+          )}
           
           {/* Render Cursor magnet button */}
+          {cursorButton && (
           <div className="action-button-grid__bottom-item">
-            <ActionButton 
-              {...lastTwoButtons[1]} 
+            <ActionButton
+              {...cursorButton}
               element={element}
               excalidrawAPI={excalidrawAPI}
               settingsEnabled={false}
-              backgroundColor={getButtonColor(lastTwoButtons[1].target, lastTwoButtons[1].initialCodeVariant)}
+              backgroundColor={getButtonColor(cursorButton.target, cursorButton.initialCodeVariant)}
             />
           </div>
+          )}
         </div>
       </div>
     </div>

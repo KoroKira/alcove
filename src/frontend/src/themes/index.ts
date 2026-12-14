@@ -403,13 +403,15 @@ export const THEMES: Theme[] = [
 export const DEFAULT_THEME_ID = 'pad-light';
 
 export function getTheme(id: string): Theme {
-  return THEMES.find(t => t.id === id) ?? THEMES[0];
+  const theme = THEMES.find(t => t.id === id) ?? THEMES[0];
+  if (!theme) throw new Error('No themes defined');
+  return theme;
 }
 
 function hexToRgb(hex: string): string | null {
   const m = hex.match(/^#([0-9a-f]{6})$/i);
   if (!m) return null;
-  const n = parseInt(m[1], 16);
+  const n = parseInt(m[1] ?? '', 16);
   return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
 }
 

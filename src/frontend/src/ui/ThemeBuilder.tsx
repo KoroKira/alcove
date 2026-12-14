@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { X, Wand2, Save, Play } from 'lucide-react';
-import { THEMES, type Theme, applyTheme } from '../themes';
+import { THEMES, type Theme, applyTheme, getTheme } from '../themes';
 import './ThemeBuilder.scss';
 
 const CUSTOM_KEY = 'alcove-custom-themes';
@@ -86,11 +86,11 @@ interface Props {
   onClose: () => void;
   onSaved: (theme: Theme) => void;
   onApply: (theme: Theme) => void;
-  initialThemeId?: string;
+  initialThemeId?: string | undefined;
 }
 
 export default function ThemeBuilder({ onClose, onSaved, onApply, initialThemeId }: Props) {
-  const base = THEMES.find(t => t.id === initialThemeId) ?? THEMES[0];
+  const base = getTheme(initialThemeId ?? '');
 
   const [name, setName] = useState('Mon thème');
   const [dark, setDark] = useState(base.dark);

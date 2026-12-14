@@ -2,7 +2,7 @@ export type ApiErrorKind = 'http' | 'network' | 'timeout';
 
 export class ApiError extends Error {
   readonly status: number;
-  readonly code?: string;
+  readonly code?: string | undefined;
   readonly kind: ApiErrorKind;
   readonly detail?: unknown;
 
@@ -30,7 +30,8 @@ export class ApiError extends Error {
   }
 }
 
-export interface ApiRequestOptions extends Omit<RequestInit, 'body'> {
+export interface ApiRequestOptions extends Omit<RequestInit, 'body' | 'signal'> {
+  signal?: AbortSignal | null | undefined;
   /** JSON-serializable body (objects) or a raw BodyInit passed through. */
   body?: unknown;
   /** Extra attempts for idempotent methods on transient failures. Default 2 for GET/HEAD, 0 otherwise. */
@@ -54,7 +55,7 @@ function isAbortError(error: unknown): boolean {
 function combineSignal(
   signal: AbortSignal | null | undefined,
   timeoutMs: number | undefined,
-): { signal?: AbortSignal; timedOut: () => boolean; cleanup: () => void } {
+): { signal?: AbortSignal | undefined; timedOut: () => boolean; cleanup: () => void } {
   if (!timeoutMs) return { signal: signal ?? undefined, timedOut: () => false, cleanup: () => {} };
   const controller = new AbortController();
   let timedOut = false;
@@ -91,7 +92,7 @@ async function requestOnce<T>(path: string, options: ApiRequestOptions): Promise
   try {
     response = await fetch(path, {
       ...init,
-      signal: combined.signal,
+      signal: combined.signal ?? null,
       credentials: init.credentials ?? 'include',
       headers: {
         Accept: 'application/json',
@@ -99,7 +100,7 @@ async function requestOnce<T>(path: string, options: ApiRequestOptions): Promise
         ...init.headers,
       },
       body: body === undefined
-        ? undefined
+        ? null
         : isJsonBody
           ? JSON.stringify(body)
           : (body as BodyInit),
@@ -185,7 +186,7 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}): Pro
     try {
       const response = await fetch(path, {
         ...init,
-        signal: combined.signal,
+        ...(combined.signal !== undefined ? { signal: combined.signal } : {}),
         credentials: init.credentials ?? 'include',
       });
       const transient = response.status === 408 || response.status === 429 || response.status >= 500;

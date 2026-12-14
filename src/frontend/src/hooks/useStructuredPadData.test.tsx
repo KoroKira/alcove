@@ -34,13 +34,13 @@ describe('useStructuredPadData', () => {
     rerender({ padId: 'pad-b' });
     await waitFor(() => expect(pending).toHaveLength(2));
 
-    expect(pending[0].url).toBe('/api/pad/pad-a');
-    expect(pending[0].signal.aborted).toBe(true);
-    expect(pending[1].url).toBe('/api/pad/pad-b');
+    expect(pending[0]!.url).toBe('/api/pad/pad-a');
+    expect(pending[0]!.signal.aborted).toBe(true);
+    expect(pending[1]!.url).toBe('/api/pad/pad-b');
 
-    await act(async () => pending[1].resolve(response({ label: 'B' })));
+    await act(async () => pending[1]!.resolve(response({ label: 'B' })));
     await waitFor(() => expect(result.current.data).toEqual({ label: 'B' }));
-    await act(async () => pending[0].resolve(response({ label: 'A' })));
+    await act(async () => pending[0]!.resolve(response({ label: 'A' })));
     expect(result.current.data).toEqual({ label: 'B' });
   });
 

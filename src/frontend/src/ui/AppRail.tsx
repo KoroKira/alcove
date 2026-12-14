@@ -8,10 +8,10 @@ type Destination = 'home' | 'search' | 'chat' | 'graph' | 'review' | 'favorites'
 interface Props {
   active: Destination;
   sidebarCollapsed: boolean;
-  reviewCount?: number;
+  reviewCount?: number | undefined;
   onHome: () => void; onSearch: () => void; onChat: () => void;
   onGraph: () => void; onReview: () => void; onFavorites: () => void;
-  onTrash?: () => void;
+  onTrash?: (() => void) | undefined;
   onAdd: () => void; onToggleSidebar: () => void; onTheme: () => void;
 }
 

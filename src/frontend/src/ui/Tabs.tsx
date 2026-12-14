@@ -82,13 +82,13 @@ const Tabs: React.FC<TabsProps> = ({
         // Check overflow for visible tabs
         const visibleTabs = tabs.slice(startPadIndex, startPadIndex + PADS_PER_PAGE);
         visibleTabs.forEach(tab => {
-            checkOverflow(titleRefs.current[tab.id], tab.id);
+            checkOverflow(titleRefs.current[tab.id] ?? null, tab.id);
         });
         
         // Also check on window resize
         const handleResize = () => {
             visibleTabs.forEach(tab => {
-                checkOverflow(titleRefs.current[tab.id], tab.id);
+                checkOverflow(titleRefs.current[tab.id] ?? null, tab.id);
             });
         };
         
@@ -450,9 +450,9 @@ const Tabs: React.FC<TabsProps> = ({
                     y={contextMenu.y}
                     padId={contextMenu.padId}
                     padName={contextMenu.padName}
-                    sharingPolicy={tabs.find(tab => tab.id === contextMenu.padId)?.sharingPolicy}
-                    currentUserId={currentUser?.id}
-                    tabOwnerId={tabs.find(tab => tab.id === contextMenu.padId)?.ownerId}
+                    {...(() => { const v = tabs.find(tab => tab.id === contextMenu.padId)?.sharingPolicy; return v !== undefined ? { sharingPolicy: v } : {}; })()}
+                    {...(currentUser?.id !== undefined ? { currentUserId: currentUser.id } : {})}
+                    {...(() => { const v = tabs.find(tab => tab.id === contextMenu.padId)?.ownerId; return v !== undefined ? { tabOwnerId: v } : {}; })()}
                     onRename={(padId: string, newName: string) => {
                         capture("pad_renamed", { padId, newName });
                         renamePad({ padId, newName });
@@ -493,9 +493,9 @@ const Tabs: React.FC<TabsProps> = ({
                         updateTheme({ padId, theme: newTheme });
                         excalidrawAPI.updateScene({ appState: { theme: newTheme } } as any);
                     }}
-                    currentTheme={tabs.find(tab => tab.id === contextMenu.padId)?.theme}
-                    currentTags={tabs.find(tab => tab.id === contextMenu.padId)?.tags}
-                    onUpdateTags={updateTags ? (padId: string, tags: string[]) => updateTags({ padId, tags }) : undefined}
+                    {...(() => { const v = tabs.find(tab => tab.id === contextMenu.padId)?.theme; return v !== undefined ? { currentTheme: v } : {}; })()}
+                    {...(() => { const v = tabs.find(tab => tab.id === contextMenu.padId)?.tags; return v !== undefined ? { currentTags: v } : {}; })()}
+                    {...(updateTags ? { onUpdateTags: (padId: string, tags: string[]) => updateTags({ padId, tags }) } : {})}
                     onClose={() => {
                         setContextMenu(prev => ({ ...prev, visible: false }));
                     }}

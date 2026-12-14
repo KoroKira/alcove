@@ -190,7 +190,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     setGroups(gs => [...gs, {
       id: Math.random().toString(36).slice(2),
       query: '',
-      color: GROUP_COLOR_PALETTE[gs.length % GROUP_COLOR_PALETTE.length],
+      color: GROUP_COLOR_PALETTE[gs.length % GROUP_COLOR_PALETTE.length] ?? '#f38ba8',
     }]);
   }, []);
   const updateGroup = useCallback((id: string, patch: Partial<ColorGroup>) => {
@@ -426,6 +426,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     });
     for (let i = 0; i < nodes.length; i++) {
       const a = nodes[i];
+      if (!a) continue;
       const cx = cellOf(a.x), cy = cellOf(a.y);
       for (let gx = cx - 1; gx <= cx + 1; gx++) {
         for (let gy = cy - 1; gy <= cy + 1; gy++) {
@@ -440,8 +441,8 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
             const f = kRep / d2;
             const dist = Math.sqrt(d2);
             const ux = dx / dist, uy = dy / dist;
-            fx[a.id] -= ux * f; fy[a.id] -= uy * f;
-            fx[b.id] += ux * f; fy[b.id] += uy * f;
+            fx[a.id] = (fx[a.id] ?? 0) - ux * f; fy[a.id] = (fy[a.id] ?? 0) - uy * f;
+            fx[b.id] = (fx[b.id] ?? 0) + ux * f; fy[b.id] = (fy[b.id] ?? 0) + uy * f;
           }
         }
       }
@@ -455,20 +456,20 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
       const f = K_SPRING * (d - restLen);
       const ux = dx / d, uy = dy / d;
-      fx[a.id] += ux * f; fy[a.id] += uy * f;
-      fx[b.id] -= ux * f; fy[b.id] -= uy * f;
+      fx[a.id] = (fx[a.id] ?? 0) + ux * f; fy[a.id] = (fy[a.id] ?? 0) + uy * f;
+      fx[b.id] = (fx[b.id] ?? 0) - ux * f; fy[b.id] = (fy[b.id] ?? 0) - uy * f;
     });
 
     // center gravity
     nodes.forEach(n => {
-      fx[n.id] -= K_CENTER * n.x;
-      fy[n.id] -= K_CENTER * n.y;
+      fx[n.id] = (fx[n.id] ?? 0) - K_CENTER * n.x;
+      fy[n.id] = (fy[n.id] ?? 0) - K_CENTER * n.y;
     });
 
     // integrate
     nodes.forEach(n => {
-      n.vx = (n.vx + fx[n.id] * DT) * DAMPING;
-      n.vy = (n.vy + fy[n.id] * DT) * DAMPING;
+      n.vx = (n.vx + (fx[n.id] ?? 0) * DT) * DAMPING;
+      n.vy = (n.vy + (fy[n.id] ?? 0) * DT) * DAMPING;
       n.x += n.vx * DT;
       n.y += n.vy * DT;
     });

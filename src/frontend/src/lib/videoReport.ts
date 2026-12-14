@@ -82,10 +82,12 @@ function chunksFromChapters(
   const out: Chunk[] = [];
   for (let i = 0; i < chapters.length; i++) {
     const ch = chapters[i];
+    if (!ch) continue;
     const start = ch.start_time ?? 0;
     let end: number;
+    const nextChapter = chapters[i + 1];
     if (ch.end_time != null) end = ch.end_time;
-    else if (i + 1 < chapters.length && chapters[i + 1].start_time != null) end = chapters[i + 1].start_time as number;
+    else if (nextChapter?.start_time != null) end = nextChapter.start_time;
     else end = totalDuration ?? Number.POSITIVE_INFINITY;
     const chapterSegments = segments.filter(s => s.start >= start && s.start < end);
     out.push({
@@ -101,19 +103,21 @@ function chunksFromChapters(
 function chunksByTime(
   segments: TranscriptSegment[], windowSeconds = 240, maxChunks = 12,
 ): Chunk[] {
-  if (!segments.length) return [];
-  const total = segments[segments.length - 1].end - segments[0].start;
+  const firstSegment = segments[0];
+  const lastSegment = segments[segments.length - 1];
+  if (!firstSegment || !lastSegment) return [];
+  const total = lastSegment.end - firstSegment.start;
   let w = windowSeconds;
   if (total / w > maxChunks) w = Math.ceil(total / maxChunks / 30) * 30;
   const out: Chunk[] = [];
-  let curStart = segments[0].start;
+  let curStart = firstSegment.start;
   let cur: TranscriptSegment[] = [];
   for (const s of segments) {
     if (s.start - curStart >= w && cur.length) {
       out.push({
-        title: `${fmtHms(curStart)} — ${fmtHms(cur[cur.length - 1].end)}`,
+        title: `${fmtHms(curStart)} — ${fmtHms(cur[cur.length - 1]?.end ?? curStart)}`,
         start: curStart,
-        end: cur[cur.length - 1].end,
+        end: cur[cur.length - 1]?.end ?? curStart,
         segments: cur,
       });
       cur = [];
@@ -123,9 +127,9 @@ function chunksByTime(
   }
   if (cur.length) {
     out.push({
-      title: `${fmtHms(curStart)} — ${fmtHms(cur[cur.length - 1].end)}`,
+      title: `${fmtHms(curStart)} — ${fmtHms(cur[cur.length - 1]?.end ?? curStart)}`,
       start: curStart,
-      end: cur[cur.length - 1].end,
+      end: cur[cur.length - 1]?.end ?? curStart,
       segments: cur,
     });
   }
