@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { Tab } from '../hooks/usePadTabs';
 import { fuzzyFilter } from '../lib/fuzzy';
+import { apiV1, type ApiSearchResult } from '../api/client';
+import { Kbd } from './primitives';
 import './CommandPalette.scss';
 
 interface Command {
@@ -28,7 +30,6 @@ interface Props {
   onDailyNote: () => void;
   onGraph: () => void;
   onDashboard: () => void;
-  onSearch: () => void;
   onToggleGrid: () => void;
   onQuickCapture?: () => void;
   onImportObsidian?: () => void;
@@ -41,7 +42,7 @@ interface Props {
 const CommandPalette: React.FC<Props> = ({
   tabs, onSelectPad, onClose,
   onNewCanvas, onNewDocument, onNewKanban, onNewGantt, onNewDatabase, onDailyNote, onGraph,
-  onDashboard, onSearch, onToggleGrid, onQuickCapture, onImportObsidian, onFlashcardStudio,
+  onDashboard, onToggleGrid, onQuickCapture, onImportObsidian, onFlashcardStudio,
   onOpenGuide, onAddFromLink, onSmartResearch,
 }) => {
   const { t } = useTranslation();
@@ -59,6 +60,41 @@ const CommandPalette: React.FC<Props> = ({
     };
   }, []);
 
+  // Full-text results (ex-⌘K SearchDialog): debounced, stale-response guarded.
+  const [fullResults, setFullResults] = useState<ApiSearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(false);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    const q = query.trim();
+    const requestId = ++requestIdRef.current;
+    if (q.length < 2) {
+      setFullResults([]);
+      setSearching(false);
+      setSearchError(false);
+      return;
+    }
+    setSearching(true);
+    setSearchError(false);
+    const timer = setTimeout(() => {
+      apiV1.search(q)
+        .then(next => {
+          if (requestId === requestIdRef.current) setFullResults(next);
+        })
+        .catch(() => {
+          if (requestId === requestIdRef.current) {
+            setFullResults([]);
+            setSearchError(true);
+          }
+        })
+        .finally(() => {
+          if (requestId === requestIdRef.current) setSearching(false);
+        });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+
   const wrap = (fn: () => void) => () => { fn(); onClose(); };
 
   const commands: Command[] = [
@@ -70,7 +106,6 @@ const CommandPalette: React.FC<Props> = ({
     { id: 'daily',        label: t('command.dailyNote'),    icon: <CalendarDays size={15} />, kbd: '⌘T',  action: wrap(onDailyNote) },
     { id: 'graph',        label: t('command.graph'),        icon: <Network size={15} />,      kbd: '⌘⇧G', action: wrap(onGraph) },
     { id: 'dashboard',    label: t('command.dashboard'),    icon: <Grid2X2 size={15} />,      kbd: '⌘D',  action: wrap(onDashboard) },
-    { id: 'search',       label: t('command.search'),       icon: <Search size={15} />,       kbd: '⌘K',  action: wrap(onSearch) },
     { id: 'grid',         label: t('command.toggleGrid'),   icon: <Grid3X3 size={15} />,      kbd: '⌘G',  action: wrap(onToggleGrid) },
     ...(onQuickCapture    ? [{ id: 'quick-capture', label: 'Capture rapide', icon: <Zap size={15} />, kbd: '⌘⇧N', action: wrap(onQuickCapture) }] : []),
     ...(onAddFromLink     ? [{ id: 'add-from-link', label: 'Ajouter depuis un lien (web / PDF / YouTube / audio / vidéo)', icon: <Link2 size={15} />, action: wrap(onAddFromLink) }] : []),
@@ -99,10 +134,19 @@ const CommandPalette: React.FC<Props> = ({
 
   // When the user is actively searching, prioritise pads (switcher intent);
   // with an empty query, lead with commands as an action menu.
-  type Item = { kind: 'cmd'; cmd: Command } | { kind: 'pad'; tab: Tab };
+  type Item =
+    | { kind: 'cmd'; cmd: Command }
+    | { kind: 'pad'; tab: Tab }
+    | { kind: 'result'; result: ApiSearchResult };
   const cmdItems: Item[] = matchedCommands.map(c => ({ kind: 'cmd' as const, cmd: c }));
   const padItems: Item[] = matchedPads.map(t => ({ kind: 'pad' as const, tab: t }));
-  const items: Item[] = q ? [...padItems, ...cmdItems] : [...cmdItems, ...padItems];
+  // Full-text hits, minus pads already shown by title match.
+  const shownPadIds = new Set(matchedPads.map(t => t.id));
+  const resultItems: Item[] = (q.length >= 2 ? fullResults : [])
+    .filter(r => !shownPadIds.has(r.pad_id))
+    .slice(0, 12)
+    .map(r => ({ kind: 'result' as const, result: r }));
+  const items: Item[] = q ? [...padItems, ...resultItems, ...cmdItems] : [...cmdItems, ...padItems];
 
   useEffect(() => { setActiveIndex(0); }, [query]);
 
@@ -142,7 +186,8 @@ const CommandPalette: React.FC<Props> = ({
       const item = items[activeIndex];
       if (!item) return;
       if (item.kind === 'cmd') item.cmd.action();
-      else { onSelectPad(item.tab.id); onClose(); }
+      else if (item.kind === 'pad') { onSelectPad(item.tab.id); onClose(); }
+      else { onSelectPad(item.result.pad_id); onClose(); }
     }
   };
 
@@ -195,7 +240,7 @@ const CommandPalette: React.FC<Props> = ({
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
-          <span className="command-palette__hint">↑↓ · ↵ · Esc</span>
+          <span className="command-palette__hint"><Kbd>⌘K</Kbd> ↑↓ · ↵ · Esc</span>
         </div>
 
         {/* Result count for screen readers; the highlighted option itself is
@@ -204,8 +249,14 @@ const CommandPalette: React.FC<Props> = ({
           {items.length > 0 ? t('command.resultsCount', { count: items.length }) : ''}
         </div>
 
-        <div className="command-palette__results" ref={listRef} role="listbox" id={listboxId} aria-label={t('command.placeholder')}>
-          {items.length === 0 && (
+        <div className="command-palette__results" ref={listRef} role="listbox" id={listboxId} aria-label={t('command.placeholder')} aria-busy={searching}>
+          {searching && (
+            <div className="command-palette__empty" role="status">{t('search.loading')}</div>
+          )}
+          {searchError && (
+            <div className="command-palette__empty" role="alert">Recherche indisponible pour le moment. Réessaie.</div>
+          )}
+          {items.length === 0 && !searching && !searchError && (
             <div className="command-palette__empty" role="status">{t('search.noResults')}</div>
           )}
 
@@ -214,7 +265,7 @@ const CommandPalette: React.FC<Props> = ({
             return (
               <div key={group.kind} role="group" aria-labelledby={labelId}>
                 <div id={labelId} className="command-palette__group-label">
-                  {group.kind === 'cmd' ? t('command.groupCommands') : t('command.groupPads')}
+                  {group.kind === 'cmd' ? t('command.groupCommands') : group.kind === 'result' ? t('command.groupResults') : t('command.groupPads')}
                 </div>
                 {group.entries.map(({ item, idx }) => {
                   const isActive = activeIndex === idx;
@@ -233,7 +284,25 @@ const CommandPalette: React.FC<Props> = ({
                         <span className="command-palette__item-icon">{cmd.icon}</span>
                         <span className="command-palette__item-label">{cmd.label}</span>
                         <span className="command-palette__item-meta">
-                          {cmd.kbd && <span className="command-palette__item-kbd">{cmd.kbd}</span>}
+                          {cmd.kbd && <Kbd>{cmd.kbd}</Kbd>}
+                        </span>
+                      </button>
+                    );
+                  }
+                  if (item.kind === 'result') {
+                    const r = item.result;
+                    const excerpt = r.matches[0]?.excerpt;
+                    return (
+                      <button key={r.pad_id} {...common} onClick={() => { onSelectPad(r.pad_id); onClose(); }}>
+                        <span className="command-palette__item-icon"><Search size={15} /></span>
+                        <span className="command-palette__item-label">
+                          {r.pad_name}
+                          {excerpt && <span className="command-palette__item-excerpt">“{excerpt}”</span>}
+                        </span>
+                        <span className="command-palette__item-meta">
+                          {r.matches.length > 1 && (
+                            <span className="command-palette__item-kbd">{t('search.matches', { count: r.matches.length })}</span>
+                          )}
                         </span>
                       </button>
                     );

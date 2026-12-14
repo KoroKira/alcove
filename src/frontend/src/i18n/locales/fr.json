@@ -120,6 +120,7 @@
     "resultsCount": "{{count}} résultat(s)",
     "groupCommands": "Commandes",
     "groupPads": "Pads",
+    "groupResults": "Résultats",
     "newNote": "Nouvelle note",
     "newCanvas": "Nouveau canvas",
     "dailyNote": "Daily note",
