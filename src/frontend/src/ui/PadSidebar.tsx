@@ -38,6 +38,7 @@ import type { Tab } from '../hooks/usePadTabs';
 import TabContextMenu from './TabContextMenu';
 import './PadSidebar.scss';
 import { pressable } from '../lib/a11y';
+import { Button, IconButton, Input, Dialog, EmptyState, Badge, useToast } from './primitives';
 
 interface PadSidebarProps {
   tabs: Tab[];
@@ -132,6 +133,8 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   onReviewDashboard,
 }) => {
   const { t, i18n } = useTranslation();
+  const { toast } = useToast();
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [creatingFolder, setCreatingFolder] = useState(false);
@@ -242,8 +245,11 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     try {
       await onCreateFolder(name);
       setNewFolderName(''); setNewFolderOpen(false);
+      toast({ message: `Dossier « ${name} » créé`, tone: 'success' });
     } catch (e) {
-      setFolderError(e instanceof Error ? e.message : 'Impossible de créer ce dossier');
+      const message = e instanceof Error ? e.message : 'Impossible de créer ce dossier';
+      setFolderError(message);
+      toast({ message, tone: 'error' });
     } finally { setCreatingFolder(false); }
   };
 
@@ -343,11 +349,13 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     onSelectPad(tab.id);
   };
 
-  const bulkDelete = () => {
+  const bulkDelete = () => setBulkDeleteOpen(true);
+  const confirmBulkDelete = () => {
     const count = selectedIds.size;
-    if (!window.confirm(t('sidebar.bulkDeleteConfirm', { count }))) return;
     selectedIds.forEach(id => onDelete(id));
     clearSelection();
+    setBulkDeleteOpen(false);
+    toast({ message: t('sidebar.bulkDeleted', { count, defaultValue: `${count} pad(s) supprimé(s)` }), tone: 'success' });
   };
 
   const openContextMenu = (e: React.MouseEvent, tab: Tab) => {
@@ -383,13 +391,11 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   if (collapsed) {
     return (
       <div className="pad-sidebar pad-sidebar--collapsed">
-        <button
-          className="pad-sidebar__icon-btn"
+        <IconButton size="sm" label={t('sidebar.toggleOpen')}
           onClick={onToggleCollapse}
-          title={t('sidebar.toggleOpen')}
         >
           <ChevronRight size={16} />
-        </button>
+        </IconButton>
       </div>
     );
   }
@@ -399,18 +405,16 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       {/* Header */}
       <div className="pad-sidebar__header">
         <span className="pad-sidebar__wordmark">Alcove</span>
-        <button
-          className="pad-sidebar__icon-btn"
+        <IconButton size="sm" label={t('sidebar.toggleClose')}
           onClick={onToggleCollapse}
-          title={t('sidebar.toggleClose')}
         >
           <ChevronLeft size={15} />
-        </button>
+        </IconButton>
       </div>
 
       {/* Search */}
       <div className="pad-sidebar__search-row">
-        <input
+        <Input
           className="pad-sidebar__search"
           type="text"
           placeholder={t('sidebar.filter')}
@@ -426,23 +430,19 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           <span className="pad-sidebar__section-label">{t('sidebar.files').toUpperCase()}</span>
           {isAuthenticated && (
             <div className="pad-sidebar__section-actions">
-              {onCreateFolder && <button className="pad-sidebar__icon-btn" onClick={() => setNewFolderOpen(v => !v)} title="Nouveau dossier" aria-label="Nouveau dossier"><FolderPlus size={14} /></button>}
-              <button
-                className="pad-sidebar__icon-btn"
+              {onCreateFolder && <IconButton size="sm" label="Nouveau dossier" onClick={() => setNewFolderOpen(v => !v)}><FolderPlus size={14} /></IconButton>}
+              <IconButton size="sm" label={t('sidebar.newNote')}
                 onClick={() => onNewNote()}
                 disabled={isCreatingPad}
-                title={t('sidebar.newNote')}
               >
                 <FilePlus size={14} />
-              </button>
-              <button
-                className="pad-sidebar__icon-btn"
+              </IconButton>
+              <IconButton size="sm" label={t('sidebar.newCanvas')}
                 onClick={() => onNewCanvas()}
                 disabled={isCreatingPad}
-                title={t('sidebar.newCanvas')}
               >
                 <PenLine size={14} />
-              </button>
+              </IconButton>
             </div>
           )}
         </div>
@@ -450,9 +450,9 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         {newFolderOpen && (
           <div className="pad-sidebar__new-folder" role="group" aria-label="Créer un dossier">
             <Folder size={13} />
-            <input autoFocus value={newFolderName} onChange={e => setNewFolderName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') submitFolder(); if (e.key === 'Escape') setNewFolderOpen(false); }} placeholder="Nom du dossier" aria-label="Nom du dossier" maxLength={80} />
-            <button onClick={submitFolder} disabled={!newFolderName.trim() || creatingFolder} title="Créer" aria-label="Créer le dossier"><Check size={13} /></button>
-            <button onClick={() => setNewFolderOpen(false)} title="Annuler" aria-label="Annuler la création du dossier"><X size={13} /></button>
+            <Input autoFocus value={newFolderName} onChange={e => setNewFolderName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') submitFolder(); if (e.key === 'Escape') setNewFolderOpen(false); }} placeholder="Nom du dossier" aria-label="Nom du dossier" maxLength={80} />
+            <IconButton size="sm" label="Créer le dossier" onClick={submitFolder} disabled={!newFolderName.trim() || creatingFolder}><Check size={14} /></IconButton>
+            <IconButton size="sm" label="Annuler la création du dossier" onClick={() => setNewFolderOpen(false)}><X size={14} /></IconButton>
             {folderError && <span role="alert">{folderError}</span>}
           </div>
         )}
@@ -462,21 +462,21 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           <div className="pad-sidebar__bulk-bar">
             <span className="pad-sidebar__bulk-count">{t('sidebar.bulkSelected', { count: selectedIds.size })}</span>
             {onUpdateFolder && (
-              <button className="pad-sidebar__bulk-btn" onClick={() => openBulkEditor('folder')} title={t('sidebar.bulkFolder')} aria-label={t('sidebar.bulkFolder')} aria-expanded={bulkEditor === 'folder'}>
+              <IconButton size="sm" label={t('sidebar.bulkFolder')} onClick={() => openBulkEditor('folder')} aria-expanded={bulkEditor === 'folder'}>
                 <FolderInput size={13} />
-              </button>
+              </IconButton>
             )}
             {onUpdateTags && (
-              <button className="pad-sidebar__bulk-btn" onClick={() => openBulkEditor('tags')} title={t('sidebar.bulkTag')} aria-label={t('sidebar.bulkTag')} aria-expanded={bulkEditor === 'tags'}>
+              <IconButton size="sm" label={t('sidebar.bulkTag')} onClick={() => openBulkEditor('tags')} aria-expanded={bulkEditor === 'tags'}>
                 <Hash size={13} />
-              </button>
+              </IconButton>
             )}
-            <button className="pad-sidebar__bulk-btn pad-sidebar__bulk-btn--danger" onClick={bulkDelete} title={t('sidebar.bulkDelete')}>
+            <IconButton size="sm" label={t('sidebar.bulkDelete')} className="pad-sidebar__bulk-btn--danger" onClick={bulkDelete}>
               <Trash2 size={13} />
-            </button>
-            <button className="pad-sidebar__bulk-btn" onClick={clearSelection} title={t('sidebar.bulkClear')}>
+            </IconButton>
+            <IconButton size="sm" label={t('sidebar.bulkClear')} onClick={clearSelection}>
               <X size={13} />
-            </button>
+            </IconButton>
           </div>
         )}
 
@@ -485,7 +485,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
             <label className="pad-sidebar__bulk-label" htmlFor="pad-sidebar-bulk-value">
               {t(bulkEditor === 'folder' ? 'sidebar.folderDestination' : 'sidebar.bulkTagPrompt')}
             </label>
-            <input
+            <Input
               id="pad-sidebar-bulk-value"
               autoFocus
               value={bulkValue}
@@ -500,15 +500,19 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                 {knownFolders.map(folder => <option key={folder} value={folder} />)}
               </datalist>
             )}
-            <button type="submit" disabled={!bulkValue.trim()}>{t('sidebar.bulkApply')}</button>
-            {bulkEditor === 'folder' && <button type="button" onClick={removeEditorTargetsFromFolders}>{t('sidebar.folderRemove')}</button>}
-            <button type="button" onClick={closeBulkEditor}>{t('sidebar.bulkCancel')}</button>
+            <Button type="submit" size="sm" disabled={!bulkValue.trim()}>{t('sidebar.bulkApply')}</Button>
+            {bulkEditor === 'folder' && <Button type="button" variant="ghost" size="sm" onClick={removeEditorTargetsFromFolders}>{t('sidebar.folderRemove')}</Button>}
+            <Button type="button" variant="ghost" size="sm" onClick={closeBulkEditor}>{t('sidebar.bulkCancel')}</Button>
           </form>
         )}
 
         <div className="pad-sidebar__list">
           {sortedFiltered.length === 0 && (
-            <div className="pad-sidebar__empty">{t('sidebar.noFiles')}</div>
+            <EmptyState
+              icon={<FileText size={20} />}
+              title={t('sidebar.noFiles')}
+              action={query ? <Button variant="ghost" size="sm" onClick={() => setQuery('')}>Effacer le filtre</Button> : undefined}
+            />
           )}
           {rows.map(row => {
             if (row.kind === 'header') {
@@ -523,7 +527,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                   {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
                   <Folder size={12} className="pad-sidebar__folder-icon" />
                   <span className="pad-sidebar__folder-name">{row.folder}</span>
-                  <span className="pad-sidebar__folder-count">{row.count}</span>
+                  <Badge>{row.count}</Badge>
                 </button>
               );
             }
@@ -637,7 +641,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           {onAddFromLink && <button role="menuitem" onClick={() => { onAddFromLink(); setToolsOpen(false); }}><Link2 size={15} />{t('sidebar.addFromLink')}</button>}
           {onSmartResearch && <button role="menuitem" onClick={() => { onSmartResearch(); setToolsOpen(false); }}><Telescope size={15} />{t('sidebar.smartResearch')}</button>}
           {onImportObsidian && <button role="menuitem" onClick={() => { onImportObsidian(); setToolsOpen(false); }}><Upload size={15} />{t('sidebar.importObsidian')}</button>}
-          {onFlashcardStudio && <button role="menuitem" onClick={() => { onFlashcardStudio(); setToolsOpen(false); }}><BookOpen size={15} />{t('sidebar.flashcards')}{dueFlashcards > 0 && <span className="pad-sidebar__tools-count">{dueFlashcards}</span>}</button>}
+          {onFlashcardStudio && <button role="menuitem" onClick={() => { onFlashcardStudio(); setToolsOpen(false); }}><BookOpen size={15} />{t('sidebar.flashcards')}{dueFlashcards > 0 && <Badge tone="accent">{dueFlashcards}</Badge>}</button>}
           {onReviewDashboard && <button role="menuitem" onClick={() => { onReviewDashboard(); setToolsOpen(false); }}><GraduationCap size={15} />{t('sidebar.review')}</button>}
         </div>
       )}
@@ -646,23 +650,23 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           dans AppRail pour rester stables quelle que soit la vue ouverte. */}
       <div className="pad-sidebar__bottom">
         {onToggleSplit && (
-          <button className={`pad-sidebar__icon-btn${splitActive ? ' pad-sidebar__icon-btn--active' : ''}`} onClick={onToggleSplit} title={t('sidebar.split')} aria-label={t('sidebar.split')}>
+          <IconButton size="sm" label={t('sidebar.split')} className={splitActive ? 'pad-sidebar__icon-btn--active' : undefined} onClick={onToggleSplit}>
             <Columns2 size={16} />
-          </button>
+          </IconButton>
         )}
         {onToggleAI && (
-          <button className={`pad-sidebar__icon-btn${aiActive ? ' pad-sidebar__icon-btn--active' : ''}`} onClick={onToggleAI} title={t('ai.title')} aria-label={t('ai.title')} style={aiActive ? { color: 'var(--ap-accent, #cba6f7)' } : undefined}>
+          <IconButton size="sm" label={t('ai.title')} className={aiActive ? 'pad-sidebar__icon-btn--active' : undefined} onClick={onToggleAI}>
             <Sparkles size={16} />
-          </button>
+          </IconButton>
         )}
         {onQuickCapture && (
-          <button className="pad-sidebar__icon-btn" onClick={onQuickCapture} title={t('sidebar.quickCapture')} aria-label={t('sidebar.quickCapture')}>
+          <IconButton size="sm" label={t('sidebar.quickCapture')} onClick={onQuickCapture}>
             <Zap size={15} />
-          </button>
+          </IconButton>
         )}
-        <button className={`pad-sidebar__icon-btn${toolsOpen ? ' pad-sidebar__icon-btn--active' : ''}`} onClick={() => setToolsOpen(v => !v)} title={t('sidebar.tools')} aria-label={t('sidebar.tools')} aria-expanded={toolsOpen}>
+        <IconButton size="sm" label={t('sidebar.tools')} className={toolsOpen ? 'pad-sidebar__icon-btn--active' : undefined} onClick={() => setToolsOpen(v => !v)} aria-expanded={toolsOpen}>
           <MoreHorizontal size={16} />
-        </button>
+        </IconButton>
       </div>
 
       {/* Langue et raccourcis. L'apparence vit uniquement dans AppRail. */}
@@ -685,11 +689,23 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
 
         {/* Shortcuts */}
         {onShortcuts && (
-          <button className="pad-sidebar__bar-btn" onClick={onShortcuts} title={t('sidebar.shortcuts')} aria-label={t('sidebar.shortcuts')}>
-            <Keyboard size={13} />
-          </button>
+          <IconButton size="sm" label={t('sidebar.shortcuts')} onClick={onShortcuts}>
+            <Keyboard size={14} />
+          </IconButton>
         )}
       </div>
+
+      <Dialog
+        open={bulkDeleteOpen}
+        onClose={() => setBulkDeleteOpen(false)}
+        title={t('sidebar.bulkDelete')}
+      >
+        <p>{t('sidebar.bulkDeleteConfirm', { count: selectedIds.size })}</p>
+        <div className="pad-sidebar__dialog-actions">
+          <Button variant="ghost" size="sm" onClick={() => setBulkDeleteOpen(false)}>{t('sidebar.bulkCancel')}</Button>
+          <Button variant="danger" size="sm" onClick={confirmBulkDelete}>{t('sidebar.bulkDelete')}</Button>
+        </div>
+      </Dialog>
 
       {/* Context menu */}
       {contextMenu.visible && ctxTab && (

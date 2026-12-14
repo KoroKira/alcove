@@ -38,6 +38,7 @@ import CommandPalette from './ui/CommandPalette';
 import GraphView from './ui/GraphView';
 import AppRail from './ui/AppRail';
 import PadSidebar from './ui/PadSidebar';
+import { ToastProvider } from './ui/primitives';
 import TrashDialog from './ui/TrashDialog';
 import PomodoroTimer from './ui/PomodoroTimer';
 import DocumentTemplateDialog from './ui/DocumentTemplateDialog';
@@ -455,7 +456,7 @@ export default function App() {
   };
 
   return (
-    <>
+    <ToastProvider>
       {/* Navigation globale persistante + sidebar contextuelle des fichiers. */}
       {!focusMode && <AppRail
         active={dashboardOpen ? (dashboardInitialView === 'favorites' ? 'favorites' : 'home') : trashOpen ? 'trash' : graphOpen ? 'graph' : chatViewOpen ? 'chat' : reviewDashboardOpen ? 'review' : searchOpen ? 'search' : null}
@@ -947,6 +948,6 @@ export default function App() {
           {t('offline')}
         </div>
       )}
-    </>
+    </ToastProvider>
   );
 }

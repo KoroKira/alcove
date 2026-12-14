@@ -84,8 +84,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
+const NOOP_TOAST: ToastApi = { toast: () => -1, dismiss: () => {} };
+
 export function useToast(): ToastApi {
-  const api = useContext(ToastContext);
-  if (!api) throw new Error('useToast must be used inside <ToastProvider>');
-  return api;
+  // Tolérant hors provider (tests, écrans pas encore migrés) : no-op
+  // plutôt qu'un crash. L'App monte ToastProvider à la racine.
+  return useContext(ToastContext) ?? NOOP_TOAST;
 }

@@ -240,4 +240,21 @@ describe('PadSidebar', () => {
     expect(onUpdateFolder).toHaveBeenCalledWith({ padId: 'pad-1', folder: null });
     expect(document.querySelector('.pad-sidebar__item--multiselected')).not.toBeInTheDocument();
   });
+
+  it('confirms bulk delete through a Dialog, not window.confirm', async () => {
+    const onDelete = vi.fn();
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    render(<PadSidebar {...baseProps({
+      tabs: [tab({ id: 'pad-1', title: 'Note A' })],
+      onDelete,
+    })} />);
+    fireEvent.click(screen.getByText('Note A'), { ctrlKey: true });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'sidebar.bulkDelete' }));
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(onDelete).not.toHaveBeenCalled();
+    const buttons = screen.getAllByRole('button', { name: 'sidebar.bulkDelete' });
+    await userEvent.setup().click(buttons[buttons.length - 1]);
+    expect(onDelete).toHaveBeenCalledWith('pad-1');
+  });
 });
