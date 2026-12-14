@@ -120,10 +120,12 @@ jobs:
           docker run --rm --network host -e PGPASSWORD=postgres postgres:16 \
             pg_dump -Fc --no-owner --no-acl -h 127.0.0.1 -U postgres alcove_existing > "$RUNNER_TEMP/backup/alcove.dump"
           (cd "$RUNNER_TEMP/backup" && sha256sum alcove.dump > SHA256SUMS)
-          docker run --rm --network host \
-            -e VERIFY_PG_HOST=127.0.0.1 -e VERIFY_PG_PASSWORD=postgres \
-            -v "$GITHUB_WORKSPACE/scripts:/scripts:ro" -v "$RUNNER_TEMP/backup:/backup:ro" \
-            postgres:16 sh /scripts/verify-restore.sh /backup
+          # Bind-mount paths are job-container paths the host daemon cannot
+          # see on the Gitea runner; stream scripts+backup in via tar instead.
+          tar -cf - -C "$GITHUB_WORKSPACE" scripts -C "$RUNNER_TEMP" backup | \
+            docker run --rm -i --network host \
+              -e VERIFY_PG_HOST=127.0.0.1 -e VERIFY_PG_PASSWORD=postgres \
+              postgres:16 sh -c 'tar -xf - && sh scripts/verify-restore.sh backup'
 
       - name: Verify migration rollback and re-upgrade
         working-directory: src/backend
