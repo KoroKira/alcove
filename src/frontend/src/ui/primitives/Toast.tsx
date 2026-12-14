@@ -1,0 +1,91 @@
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import { IconButton } from './Button';
+import './primitives.scss';
+
+export type ToastTone = 'info' | 'success' | 'error' | 'warning';
+
+export interface ToastOptions {
+  title?: string;
+  message: string;
+  tone?: ToastTone;
+  /** ms before auto-dismiss; 0 keeps the toast until closed. */
+  duration?: number;
+}
+
+interface ToastItem extends Required<Omit<ToastOptions, 'title'>> {
+  id: number;
+  title?: string;
+}
+
+interface ToastApi {
+  toast: (options: ToastOptions) => number;
+  dismiss: (id: number) => void;
+}
+
+const ToastContext = createContext<ToastApi | null>(null);
+
+/**
+ * Replaces native alert()/confirm() feedback: wrap the app once, then
+ * `const { toast } = useToast()` anywhere below.
+ */
+export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const nextId = useRef(1);
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+
+  const dismiss = useCallback((id: number) => {
+    setToasts(current => current.filter(t => t.id !== id));
+    const timer = timers.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      timers.current.delete(id);
+    }
+  }, []);
+
+  const toast = useCallback(
+    ({ title, message, tone = 'info', duration = 4500 }: ToastOptions) => {
+      const id = nextId.current++;
+      setToasts(current => [...current.slice(-4), { id, title, message, tone, duration }]);
+      if (duration > 0) {
+        timers.current.set(
+          id,
+          setTimeout(() => dismiss(id), duration),
+        );
+      }
+      return id;
+    },
+    [dismiss],
+  );
+
+  const api = useMemo<ToastApi>(() => ({ toast, dismiss }), [toast, dismiss]);
+
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      <div className="ap-toasts" aria-live="polite">
+        {toasts.map(item => (
+          <div
+            key={item.id}
+            className={`ap-toast${item.tone !== 'info' ? ` ap-toast--${item.tone}` : ''}`}
+            role={item.tone === 'error' ? 'alert' : 'status'}
+          >
+            <div className="ap-toast__body">
+              {item.title ? <div className="ap-toast__title">{item.title}</div> : null}
+              <div className="ap-toast__message">{item.message}</div>
+            </div>
+            <IconButton label="Fermer la notification" size="sm" onClick={() => dismiss(item.id)}>
+              <X aria-hidden="true" />
+            </IconButton>
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast(): ToastApi {
+  const api = useContext(ToastContext);
+  if (!api) throw new Error('useToast must be used inside <ToastProvider>');
+  return api;
+}

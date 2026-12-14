@@ -42,9 +42,21 @@ async function purgeStaleServiceWorkers() {
 }
 
 async function initApp() {
-  await purgeStaleServiceWorkers();
+  const isDesignPlayground =
+    import.meta.env.DEV && window.location.pathname === "/dev/design";
+  if (!isDesignPlayground) await purgeStaleServiceWorkers();
   const rootElement = document.getElementById("root")!;
   const root = createRoot(rootElement);
+  // Internal design-system playground: dev server only, never in prod builds.
+  if (isDesignPlayground) {
+    const { default: DesignPlayground } = await import("./src/ui/primitives/DesignPlayground");
+    root.render(
+      <StrictMode>
+        <DesignPlayground />
+      </StrictMode>,
+    );
+    return;
+  }
   root.render(
     <StrictMode>
       <ErrorBoundary>
