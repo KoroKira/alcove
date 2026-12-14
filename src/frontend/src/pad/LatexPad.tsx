@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Editor from '@monaco-editor/react';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Play, X, FileCode2 } from 'lucide-react';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { retryStructuredSaveAfterMetadataChange } from '../lib/metadataConflict';
@@ -9,24 +11,25 @@ import { Badge, Button, EmptyState, IconButton, Input, Skeleton } from '../ui/pr
 import './LatexPad.scss';
 import { apiFetch } from '../api/client';
 
-const DEFAULT_SOURCE = `\\documentclass[12pt,a4paper]{article}
+function buildDefaultSource(t: TFunction): string {
+  return `\\documentclass[12pt,a4paper]{article}
 \\usepackage[utf8]{inputenc}
 \\usepackage[T1]{fontenc}
 \\usepackage{amsmath,amssymb}
 \\usepackage{geometry}
 \\geometry{margin=2.5cm}
 
-\\title{Mon document}
-\\author{Auteur}
+\\title{${t('latex.templateTitle')}}
+\\author{${t('latex.templateAuthor')}}
 \\date{\\today}
 
 \\begin{document}
 \\maketitle
 
-\\section{Introduction}
-Bienvenue dans l'éditeur \\LaTeX{} intégré à Alcove.
+\\section{${t('latex.templateIntroduction')}}
+${t('latex.templateWelcome')}
 
-\\section{Mathématiques}
+\\section{${t('latex.templateMathematics')}}
 \\[
   E = mc^2 \\qquad
   \\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}
@@ -34,10 +37,11 @@ Bienvenue dans l'éditeur \\LaTeX{} intégré à Alcove.
 
 \\end{document}
 `;
+}
 
 interface LatexData { source: string; }
 
-function readServerLatexData(value: unknown): { data: LatexData; updatedAt: string | null } {
+function readServerLatexData(value: unknown, defaultSource: string): { data: LatexData; updatedAt: string | null } {
   const response = value && typeof value === 'object' ? value as Record<string, unknown> : {};
   const body = response.data && typeof response.data === 'object'
     ? response.data as Record<string, unknown>
@@ -46,7 +50,7 @@ function readServerLatexData(value: unknown): { data: LatexData; updatedAt: stri
     ? body.source
     : typeof body.content === 'string'
       ? body.content
-      : DEFAULT_SOURCE;
+      : defaultSource;
   const updatedAt = typeof response.updated_at === 'string'
     ? response.updated_at
     : typeof body.updated_at === 'string'
@@ -61,7 +65,11 @@ interface Props {
 }
 
 export default function LatexPad({ padId, globalThemeDark = true }: Props) {
-  const [source, setSource] = useState(DEFAULT_SOURCE);
+  const { t } = useTranslation();
+  const defaultSourceRef = useRef<string | null>(null);
+  if (defaultSourceRef.current === null) defaultSourceRef.current = buildDefaultSource(t);
+  const defaultSource = defaultSourceRef.current;
+  const [source, setSource] = useState(defaultSource);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [log, setLog] = useState<string | null>(null);
   const [logOpen, setLogOpen] = useState(false);
@@ -81,9 +89,9 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const savedPdfUrl = useRef<string | null>(null);
   const padIdRef = useRef(padId);
-  const sourceRef = useRef(DEFAULT_SOURCE);
+  const sourceRef = useRef(defaultSource);
   const lastUpdatedAt = useRef<string | null>(null);
-  const persistedData = useRef<LatexData>({ source: DEFAULT_SOURCE });
+  const persistedData = useRef<LatexData>({ source: defaultSource });
 
   padIdRef.current = padId;
 
@@ -100,7 +108,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
       const rawData = await response.json();
       if (padIdRef.current !== padId) return;
 
-      const { data: serverData, updatedAt: serverUpdatedAt } = readServerLatexData(rawData);
+      const { data: serverData, updatedAt: serverUpdatedAt } = readServerLatexData(rawData, defaultSource);
       const draft = readStructuredPadDraftRecord<LatexData>(padId);
       lastUpdatedAt.current = serverUpdatedAt;
       persistedData.current = serverData;
@@ -125,16 +133,16 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
       setLoaded(true);
     } catch (error) {
       if (padIdRef.current === padId) {
-        setLoadError(error instanceof Error ? error.message : 'Erreur réseau');
+        setLoadError(error instanceof Error ? error.message : t('latex.networkError'));
       }
     }
-  }, [padId]);
+  }, [padId, defaultSource]); // t omitted: a language switch must not reload the pad
 
   useEffect(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     if (autoTimer.current) clearTimeout(autoTimer.current);
-    setSource(DEFAULT_SOURCE);
-    sourceRef.current = DEFAULT_SOURCE;
+    setSource(defaultSource);
+    sourceRef.current = defaultSource;
     setDraftRestored(false);
     setDraftAvailable(false);
     setDraftStorageError(false);
@@ -144,7 +152,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
       if (saveTimer.current) clearTimeout(saveTimer.current);
       if (autoTimer.current) clearTimeout(autoTimer.current);
     };
-  }, [padId, loadPad]);
+  }, [padId, loadPad, defaultSource]);
 
   const save = useCallback((src: string, immediate = false, allowConflict = false) => {
     if (!loaded || (conflict && !allowConflict)) return;
@@ -194,7 +202,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
         } catch (error) {
           if (padIdRef.current !== savePadId) return;
           setDraftAvailable(hasStructuredPadDraft(savePadId));
-          setSaveError(error instanceof Error ? error.message : 'Erreur réseau');
+          setSaveError(error instanceof Error ? error.message : t('latex.networkError'));
           setSaveState('idle');
         }
       });
@@ -209,7 +217,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const rawData = await response.json();
       if (padIdRef.current !== padId) return;
-      const { data: serverData, updatedAt } = readServerLatexData(rawData);
+      const { data: serverData, updatedAt } = readServerLatexData(rawData, defaultSource);
       lastUpdatedAt.current = updatedAt;
       persistedData.current = serverData;
       sourceRef.current = serverData.source;
@@ -222,7 +230,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
       setSaveError(null);
       setDraftRestored(false);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'Impossible de relire la version serveur.');
+      setSaveError(error instanceof Error ? error.message : t('latex.rereadServerError'));
     }
   };
 
@@ -240,7 +248,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
       setSource(localDraft.source);
       save(localDraft.source, true, true);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'Impossible de protéger la version serveur.');
+      setSaveError(error instanceof Error ? error.message : t('latex.protectServerError'));
     }
   };
 
@@ -264,12 +272,12 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
         setLogOpen(false);
         setStatus('ok');
       } else {
-        setLog(data.log ?? 'Erreur de compilation inconnue.');
+        setLog(data.log ?? t('latex.compileUnknownError'));
         setLogOpen(true);
         setStatus('err');
       }
     } catch {
-      setLog('Impossible de contacter le serveur.');
+      setLog(t('latex.serverUnreachable'));
       setLogOpen(true);
       setStatus('err');
     }
@@ -292,7 +300,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
   };
 
   const monacoTheme = globalThemeDark ? 'vs-dark' : 'light';
-  const statusLabel = status === 'compiling' ? 'Compilation…' : status === 'ok' ? '✓ Compilé' : status === 'err' ? '✗ Erreur' : '';
+  const statusLabel = status === 'compiling' ? t('latex.compiling') : status === 'ok' ? t('latex.compiled') : status === 'err' ? t('latex.compileError') : '';
   const statusMod = status === 'ok' ? '--ok' : status === 'err' ? '--err' : '--compiling';
 
   return (
@@ -301,11 +309,11 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
         <div className="latex-pad__toolbar-left">
           <span className="latex-pad__title">LaTeX</span>
           <Button size="sm" className="latex-pad__compile-btn" onClick={() => compile(source)} loading={status === 'compiling'} disabled={!loaded || conflict}>
-            {status !== 'compiling' && <Play size={12} />} Compiler
+            {status !== 'compiling' && <Play size={12} />} {t('latex.compile')}
           </Button>
           <label className="latex-pad__auto-label">
             <Input type="checkbox" className="latex-pad__auto-input" checked={autoCompile} onChange={e => setAutoCompile(e.target.checked)} />
-            Auto
+            {t('latex.auto')}
           </label>
         </div>
         <div className="latex-pad__toolbar-right">
@@ -314,22 +322,22 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
               <Badge tone={status === 'ok' ? 'success' : status === 'err' ? 'danger' : 'accent'} className={`latex-pad__status latex-pad__status${statusMod}`}>{statusLabel}</Badge>
             </span>
           )}
-          {saveState !== 'idle' && <span role="status" aria-live="polite">{saveState === 'saving' ? 'Enregistrement…' : 'Enregistré'}</span>}
+          {saveState !== 'idle' && <span role="status" aria-live="polite">{saveState === 'saving' ? t('editor.saving') : t('editor.saved')}</span>}
         </div>
       </div>
 
-      {loadError && <div role="alert" className="latex-pad__save-alert">Impossible de charger ce document ({loadError}). <Button size="sm" onClick={() => void loadPad()}>Réessayer</Button></div>}
-      {draftRestored && !conflict && <div role="status" className="latex-pad__save-alert">Brouillon local récupéré. <Button size="sm" onClick={() => save(source, true)}>Enregistrer maintenant</Button></div>}
-      {saveError && !conflict && <div role="alert" className="latex-pad__save-alert">Échec de sauvegarde ({saveError}). {draftAvailable ? 'Brouillon conservé sur cet appareil.' : draftStorageError ? 'Impossible de conserver une copie locale.' : ''} <Button size="sm" onClick={() => save(source, true)}>Réessayer</Button></div>}
+      {loadError && <div role="alert" className="latex-pad__save-alert">{t('latex.loadError', { error: loadError })} <Button size="sm" onClick={() => void loadPad()}>{t('latex.retry')}</Button></div>}
+      {draftRestored && !conflict && <div role="status" className="latex-pad__save-alert">{t('latex.draftRecovered')} <Button size="sm" onClick={() => save(source, true)}>{t('latex.saveNow')}</Button></div>}
+      {saveError && !conflict && <div role="alert" className="latex-pad__save-alert">{t('latex.saveFailed', { error: saveError })} {draftAvailable ? t('latex.draftKept') : draftStorageError ? t('latex.draftCopyFailed') : ''} <Button size="sm" onClick={() => save(source, true)}>{t('latex.retry')}</Button></div>}
       {conflict && <div role="alert" className="latex-pad__save-alert">
-        Ce pad a changé depuis la création du brouillon local. La version serveur est protégée avant tout remplacement.
+        {t('latex.conflict')}
         {saveError && <span>{saveError}</span>}
-        <Button size="sm" onClick={() => void keepLocalDraft()}>Garder le brouillon local</Button>
-        <Button variant="ghost" size="sm" onClick={() => void useServerVersion()}>Utiliser la version serveur</Button>
+        <Button size="sm" onClick={() => void keepLocalDraft()}>{t('latex.keepDraft')}</Button>
+        <Button variant="ghost" size="sm" onClick={() => void useServerVersion()}>{t('latex.useServer')}</Button>
       </div>}
       {!loaded && !loadError && (
         <div role="status" className="latex-pad__save-alert latex-pad__loading">
-          <span>Chargement du document…</span>
+          <span>{t('latex.loadingDocument')}</span>
           <Skeleton width="55%" height="var(--ap-space-3)" />
           <Skeleton width="80%" height="var(--ap-space-3)" />
         </div>
@@ -343,7 +351,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
             language="latex"
             theme={monacoTheme}
             options={{
-              ariaLabel: 'Code source LaTeX',
+              ariaLabel: t('latex.editorLabel'),
               readOnly: !loaded || conflict,
               fontSize: 13,
               minimap: { enabled: false },
@@ -358,7 +366,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
 
         <div className="latex-pad__preview">
           {pdfUrl ? (
-            <iframe className="latex-pad__pdf-frame" src={pdfUrl} title="Aperçu PDF" />
+            <iframe className="latex-pad__pdf-frame" src={pdfUrl} title={t('latex.pdfTitle')} />
           ) : (
             status === 'compiling' ? (
               <div className="latex-pad__placeholder latex-pad__placeholder--compiling" aria-hidden="true">
@@ -370,8 +378,8 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
               <div className="latex-pad__placeholder">
                 <EmptyState
                   icon={<FileCode2 aria-hidden="true" />}
-                  title="Aucun PDF pour le moment"
-                  description="Clique sur Compiler pour générer le PDF. Nécessite pdflatex (MacTeX / TeX Live)."
+                  title={t('latex.emptyTitle')}
+                  description={t('latex.emptyDescription')}
                 />
               </div>
             )
@@ -380,8 +388,8 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
           {logOpen && log && (
             <div className="latex-pad__log">
               <div className="latex-pad__log-header">
-                <span>Log de compilation</span>
-                <IconButton label="Fermer le journal de compilation" size="sm" className="latex-pad__log-close" onClick={() => setLogOpen(false)}><X size={13} /></IconButton>
+                <span>{t('latex.logTitle')}</span>
+                <IconButton label={t('latex.closeLog')} size="sm" className="latex-pad__log-close" onClick={() => setLogOpen(false)}><X size={13} /></IconButton>
               </div>
               <div className="latex-pad__log-body">{log}</div>
             </div>

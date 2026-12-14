@@ -40,7 +40,7 @@ describe('LatexPad persistence', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<LatexPad padId="latex-1" />);
 
-    const editor = await screen.findByRole('textbox', { name: 'Code source LaTeX' });
+    const editor = await screen.findByRole('textbox', { name: 'latex.editorLabel' });
     await waitFor(() => expect(editor).toHaveValue('server source'));
     fireEvent.change(editor, { target: { value: 'updated source' } });
 
@@ -53,7 +53,7 @@ describe('LatexPad persistence', () => {
       data: { source: 'updated source' },
       expected_updated_at: 'version-1',
     });
-    expect(await screen.findByText('Enregistré')).toBeInTheDocument();
+    expect(await screen.findByText('editor.saved')).toBeInTheDocument();
     expect(localStorage.getItem('alcove:structured-pad-draft:latex-1')).toBeNull();
   });
 
@@ -62,7 +62,7 @@ describe('LatexPad persistence', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<LatexPad padId="latex-legacy" />);
 
-    expect(await screen.findByRole('textbox', { name: 'Code source LaTeX' })).toHaveValue('legacy source');
+    expect(await screen.findByRole('textbox', { name: 'latex.editorLabel' })).toHaveValue('legacy source');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -74,17 +74,17 @@ describe('LatexPad persistence', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<LatexPad padId="latex-1" />);
 
-    const editor = await screen.findByRole('textbox', { name: 'Code source LaTeX' });
+    const editor = await screen.findByRole('textbox', { name: 'latex.editorLabel' });
     await waitFor(() => expect(editor).toHaveValue('server source'));
     fireEvent.change(editor, { target: { value: 'keep this source' } });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('HTTP 503');
+    expect(await screen.findByRole('alert')).toHaveTextContent('latex.saveFailed');
     expect(JSON.parse(localStorage.getItem('alcove:structured-pad-draft:latex-1') || '{}').data)
       .toEqual({ source: 'keep this source' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'latex.retry' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3), { timeout: 2000 });
-    expect(await screen.findByText('Enregistré')).toBeInTheDocument();
+    expect(await screen.findByText('editor.saved')).toBeInTheDocument();
     expect(localStorage.getItem('alcove:structured-pad-draft:latex-1')).toBeNull();
   });
 
@@ -96,11 +96,11 @@ describe('LatexPad persistence', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<LatexPad padId="latex-recovered" />);
 
-    expect(await screen.findByText('Brouillon local récupéré.')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Code source LaTeX' })).toHaveValue('recovered local source');
+    expect(await screen.findByText('latex.draftRecovered')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'latex.editorLabel' })).toHaveValue('recovered local source');
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer maintenant' }));
+    fireEvent.click(screen.getByRole('button', { name: 'latex.saveNow' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       '/api/pad/latex-recovered/data',
       expect.objectContaining({ method: 'PUT' }),
@@ -120,7 +120,7 @@ describe('LatexPad persistence', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<LatexPad padId="latex-renamed" />);
 
-    const editor = await screen.findByRole('textbox', { name: 'Code source LaTeX' });
+    const editor = await screen.findByRole('textbox', { name: 'latex.editorLabel' });
     await waitFor(() => expect(editor).toHaveValue('server source'));
     fireEvent.change(editor, { target: { value: 'new content' } });
 
@@ -149,11 +149,11 @@ describe('LatexPad persistence', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<LatexPad padId="latex-stale" />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('a changé depuis la création du brouillon');
-    expect(screen.getByRole('textbox', { name: 'Code source LaTeX' })).toHaveValue('new server source');
+    expect(await screen.findByRole('alert')).toHaveTextContent('latex.conflict');
+    expect(screen.getByRole('textbox', { name: 'latex.editorLabel' })).toHaveValue('new server source');
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Garder le brouillon local' }));
+    fireEvent.click(screen.getByRole('button', { name: 'latex.keepDraft' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       '/api/pad/latex-stale/versions/snapshot',
       expect.objectContaining({ method: 'POST', credentials: 'include' }),

@@ -41,7 +41,7 @@ describe('DatabasePad autosave', () => {
     render(<DatabasePad padId="offline-database" data={firstPad} onDataChange={vi.fn()} />);
 
     act(() => window.dispatchEvent(new Event('offline')));
-    fireEvent.click(screen.getByRole('button', { name: 'Nouvelle ligne' }));
+    fireEvent.click(screen.getByRole('button', { name: 'database.newRow' }));
     await waitFor(() => expect(attempts).toBe(1), { timeout: 2000 });
     act(() => window.dispatchEvent(new Event('online')));
 
@@ -58,7 +58,7 @@ describe('DatabasePad autosave', () => {
     const { rerender } = render(
       <DatabasePad padId="pad-a" data={firstPad} onDataChange={onDataChange} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Nouvelle ligne' }));
+    fireEvent.click(screen.getByRole('button', { name: 'database.newRow' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       '/api/pad/pad-a/data',
       expect.objectContaining({ method: 'PUT' }),
@@ -89,19 +89,19 @@ describe('DatabasePad autosave', () => {
     const { rerender } = render(
       <DatabasePad padId="pad-a" data={firstPad} onDataChange={onDataChange} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Nouvelle ligne' }));
+    fireEvent.click(screen.getByRole('button', { name: 'database.newRow' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled(), { timeout: 1500 });
 
     writeStructuredPadDraft('pad-b', recoveredData, 'version-b');
     rerender(<DatabasePad padId="pad-b" data={secondPad} onDataChange={onDataChange} />);
-    expect(await screen.findByText(/Brouillon local récupéré/)).toBeInTheDocument();
+    expect(await screen.findByText(/database\.draftRecovered/)).toBeInTheDocument();
 
     await act(async () => {
       pending.resolve({ ok: true, status: 200, json: async () => ({ updated_at: 'version-a2' }) } as Response);
       await pending.promise;
     });
 
-    expect(screen.getByText(/Brouillon local récupéré/)).toBeInTheDocument();
+    expect(screen.getByText(/database\.draftRecovered/)).toBeInTheDocument();
     expect(screen.getByDisplayValue('Unsaved second-pad row')).toBeInTheDocument();
   });
 
@@ -114,7 +114,7 @@ describe('DatabasePad autosave', () => {
     const { rerender } = render(
       <DatabasePad padId="pad-a" data={firstPad} onDataChange={onDataChange} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Nouvelle ligne' }));
+    fireEvent.click(screen.getByRole('button', { name: 'database.newRow' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled(), { timeout: 1500 });
     rerender(<DatabasePad padId="pad-b" data={secondPad} onDataChange={onDataChange} />);
 
@@ -191,7 +191,7 @@ describe('GanttPad keyboard access', () => {
 });
 
 describe.each([
-  { name: 'database', Component: DatabasePad, data: firstPad, trigger: 'Nouvelle ligne' },
+  { name: 'database', Component: DatabasePad, data: firstPad, trigger: 'database.newRow' },
   { name: 'kanban', Component: KanbanPad, data: { columns: [{ id: 'todo', title: 'Todo', cards: [] }], fieldSchema: [], updated_at: 'version-a' }, trigger: 'kanban.add' },
   { name: 'gantt', Component: GanttPad, data: { tasks: [], fieldSchema: [], updated_at: 'version-a' }, trigger: 'gantt.task' },
 ])('$name metadata changes', ({ Component, data, trigger }) => {

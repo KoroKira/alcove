@@ -20,9 +20,9 @@ describe('AuthDialog', () => {
     render(<AuthDialog />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'La connexion a expiré ou a déjà été utilisée. Relancez-la avec le bouton ci-dessous.',
+      'auth.expired',
     );
-    expect(screen.getByRole('button', { name: 'Se connecter' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'auth.signIn' })).toBeInTheDocument();
     await waitFor(() => expect(window.location.href).toContain('/?keep=1#workspace'));
   });
 
@@ -36,11 +36,11 @@ describe('AuthDialog', () => {
     const retry = vi.fn();
     render(<AuthDialog verificationUnavailable onRetryVerification={retry} />);
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Vous n’êtes pas forcément déconnecté');
-    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Se connecter' })).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('auth.verificationUnavailable');
+    expect(screen.getByRole('button', { name: 'auth.retry' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'auth.signIn' })).not.toBeInTheDocument();
 
-    screen.getByRole('button', { name: 'Réessayer' }).click();
+    screen.getByRole('button', { name: 'auth.retry' }).click();
     expect(retry).toHaveBeenCalledOnce();
   });
 });

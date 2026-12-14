@@ -1,6 +1,7 @@
 import React, { useMemo, useEffect, useState } from "react";
 
 import { Dialog } from "@atyrode/excalidraw";
+import { Trans, useTranslation } from "react-i18next";
 
 import { capture } from "../lib/posthog";
 import { useAppConfig } from "../hooks/useAppConfig";
@@ -16,29 +17,21 @@ interface AuthDialogProps {
 }
 
 export const AuthDialog = ({
-  description = <>Welcome to your <strong className="highlight">whiteboard IDE</strong>. <br /><br /> Open <strong className="highlight">terminals</strong>, <strong className="highlight">VSCode</strong>, or <strong className="highlight">Cursor</strong> in your pad, and start coding right away.</>,
-  warningText = <>This is an open-source project in beta.<br /> Back up your work!</>,
+  description,
+  warningText,
   children,
   verificationUnavailable = false,
   onRetryVerification,
 }: AuthDialogProps) => {
+  const { t } = useTranslation();
   const { config } = useAppConfig();
   const [authError, setAuthError] = useState(false);
-  const logoMessages = [
-    "Hello there!",
-    "Welcome to Alcove!",
-    "Ready to code?",
-    "Let's build something cool!",
-    "Code, collaborate, create!",
-    "Happy coding!",
-    "Ideas become reality here!",
-    "Let's get productive!",
-    "Let's turn ideas into code!"
-  ];
-
-  const randomMessage = useMemo(() =>
-    logoMessages[Math.floor(Math.random() * logoMessages.length)],
-    []
+  const logoMessageIndex = useMemo(() => Math.floor(Math.random() * 9) + 1, []);
+  const descriptionNode = description ?? (
+    <Trans i18nKey="auth.description" components={{ strong: <strong className="highlight" />, br: <br /> }} />
+  );
+  const warningNode = warningText ?? (
+    <Trans i18nKey="auth.warning" components={{ br: <br /> }} />
   );
 
   useEffect(() => {
@@ -70,38 +63,39 @@ export const AuthDialog = ({
 
   const dialogContent = (
     <div className="auth-modal__content">
-      <p className="auth-modal__description">{description}</p>
+      <p className="auth-modal__description">{descriptionNode}</p>
 
       <div className="auth-modal__buttons">
         {verificationUnavailable && (
           <div role="alert">
-            <p>Impossible de vérifier votre session. Vous n’êtes pas forcément déconnecté ; vérifiez la connexion puis réessayez.</p>
-            <button type="button" onClick={onRetryVerification}>Réessayer</button>
+            <p>{t('auth.verificationUnavailable')}</p>
+            <button type="button" onClick={onRetryVerification}>{t('auth.retry')}</button>
           </div>
         )}
         {authError && !verificationUnavailable && (
           <p role="alert">
-            La connexion a expiré ou a déjà été utilisée. Relancez-la avec le bouton ci-dessous.
+            {t('auth.expired')}
           </p>
         )}
         {!verificationUnavailable && (
           <button onClick={() => window.open("/api/auth/login?popup=1", "authPopup", "width=520,height=720")}>
-            <span>Se connecter</span>
+            <span>{t('auth.signIn')}</span>
           </button>
         )}
         {config?.registrationContactEmail && (
           <p className="auth-modal__registration-contact">
-            Pour demander un compte, envoyez un message à{' '}
-            <a href={`mailto:${config.registrationContactEmail}`}>
-              {config.registrationContactEmail}
-            </a>.
+            <Trans
+              i18nKey="auth.registrationContact"
+              values={{ email: config.registrationContactEmail }}
+              components={{ link: <a href={`mailto:${config.registrationContactEmail}`} /> }}
+            />
           </p>
         )}
       </div>
 
       <div className="auth-modal__footer">
         <div className="auth-modal__warning">
-          {warningText}
+          {warningNode}
         </div>
 
         {/* GitHub Star button */}
@@ -111,8 +105,8 @@ export const AuthDialog = ({
            data-icon="octicon-star"
            data-size="large"
            data-show-count="true"
-           aria-label="Star KoroKira/alcove on GitHub">
-          Star
+           aria-label={t('auth.githubStarAria')}>
+          {t('auth.githubStar')}
         </a>
       </div>
     </div>
@@ -121,8 +115,8 @@ export const AuthDialog = ({
   return (
     <div className="auth-modal__wrapper">
       <div className="auth-modal__logo-container">
-        <img src="/assets/images/favicon.png" alt="Alcove logo" className="auth-modal__logo" />
-        <div className="auth-modal__logo-speech-bubble">{randomMessage}</div>
+        <img src="/assets/images/favicon.png" alt={t('auth.logoAlt')} className="auth-modal__logo" />
+        <div className="auth-modal__logo-speech-bubble">{t(`auth.logoMessage${logoMessageIndex}`)}</div>
       </div>
       <Dialog
         className="auth-modal"

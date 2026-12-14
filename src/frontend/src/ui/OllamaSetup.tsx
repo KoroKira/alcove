@@ -1,73 +1,67 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { CheckCircle, XCircle, AlertCircle, Loader, ChevronDown, ChevronUp } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
 import './OllamaSetup.scss';
 
 interface Model {
   id: string;
+  i18nKey: string;
   name: string;
-  badge: string;
   badgeColor: string;
   ram: string;
   size: string;
-  desc: string;
   recommended?: boolean;
 }
 
 const MODELS: Model[] = [
   {
     id: 'llama3.2',
+    i18nKey: 'llama32',
     name: 'Llama 3.2 · 3B',
-    badge: '⭐ Recommandé',
     badgeColor: '#f9e2af',
     ram: '~3 GB RAM',
     size: '2.0 GB',
-    desc: 'Meilleur équilibre vitesse / qualité pour un usage quotidien. Idéal pour commencer.',
     recommended: true,
   },
   {
     id: 'llama3.2:1b',
+    i18nKey: 'llama32_1b',
     name: 'Llama 3.2 · 1B',
-    badge: '⚡ Très rapide',
     badgeColor: '#89dceb',
     ram: '~1.5 GB RAM',
     size: '1.3 GB',
-    desc: 'Ultra-léger. Parfait si votre Mac a peu de RAM libre. Réponses basiques.',
   },
   {
     id: 'qwen2.5',
+    i18nKey: 'qwen25',
     name: 'Qwen 2.5 · 7B',
-    badge: '🇫🇷 FR/EN',
     badgeColor: '#cba6f7',
     ram: '~6 GB RAM',
     size: '4.7 GB',
-    desc: 'Multilingue par design. Excellent en français. Recommandé si vous écrivez principalement en FR.',
   },
   {
     id: 'mistral',
+    i18nKey: 'mistral',
     name: 'Mistral · 7B',
-    badge: '🧠 Raisonnement',
     badgeColor: '#89b4fa',
     ram: '~5 GB RAM',
     size: '4.1 GB',
-    desc: 'Très fort en logique, code et analyse. Modèle français (Mistral AI).',
   },
   {
     id: 'gemma2:2b',
+    i18nKey: 'gemma2_2b',
     name: 'Gemma 2 · 2B',
-    badge: '⚡ Compact',
     badgeColor: '#a6e3a1',
     ram: '~2 GB RAM',
     size: '1.6 GB',
-    desc: 'Modèle Google, surprenant pour sa taille. Bonne qualité dans peu d\'espace.',
   },
   {
     id: 'llama3.1:8b',
+    i18nKey: 'llama31_8b',
     name: 'Llama 3.1 · 8B',
-    badge: '🏆 Qualité max',
     badgeColor: '#f38ba8',
     ram: '~8 GB RAM',
     size: '4.7 GB',
-    desc: 'La meilleure qualité parmi les modèles locaux légers. Nécessite un Mac récent.',
   },
 ];
 
@@ -81,6 +75,7 @@ interface Props {
 }
 
 export default function OllamaSetup({ onDone }: Props) {
+  const { t } = useTranslation();
   const [selected, setSelected] = useState<string>('llama3.2');
   const [installing, setInstalling] = useState(false);
   const [logs, setLogs] = useState<LogLine[]>([]);
@@ -144,7 +139,7 @@ export default function OllamaSetup({ onDone }: Props) {
     } catch (e: unknown) {
       if ((e as Error)?.name !== 'AbortError') {
         setError(true);
-        setLogs(prev => [...prev, { kind: 'error', msg: `Erreur réseau : ${(e as Error).message}` }]);
+        setLogs(prev => [...prev, { kind: 'error', msg: t('ollamaSetup.networkError', { message: (e as Error).message }) }]);
       }
     } finally {
       setInstalling(false);
@@ -158,16 +153,16 @@ export default function OllamaSetup({ onDone }: Props) {
       {/* Header */}
       <div className="ollama-setup__hero">
         <div className="ollama-setup__logo">🦙</div>
-        <h2 className="ollama-setup__title">Configurer l'IA locale</h2>
+        <h2 className="ollama-setup__title">{t('ollamaSetup.title')}</h2>
         <p className="ollama-setup__sub">
-          Ollama fait tourner des modèles d'IA directement sur votre Mac, <strong>sans envoyer vos données</strong> sur internet.
+          <Trans i18nKey="ollamaSetup.subtitle" components={{ strong: <strong /> }} />
         </p>
       </div>
 
       {!done ? (
         <>
           {/* Model picker */}
-          <div className="ollama-setup__section-label">Choisissez un modèle</div>
+          <div className="ollama-setup__section-label">{t('ollamaSetup.chooseModel')}</div>
           <div className="ollama-setup__models">
             {MODELS.map(m => (
               <button
@@ -179,7 +174,7 @@ export default function OllamaSetup({ onDone }: Props) {
                 <div className="ollama-setup__model-top">
                   <span className="ollama-setup__model-name">{m.name}</span>
                   <span className="ollama-setup__model-badge" style={{ color: m.badgeColor }}>
-                    {m.badge}
+                    {t(`ollamaSetup.models.${m.i18nKey}.badge`)}
                   </span>
                 </div>
                 <div className="ollama-setup__model-meta">
@@ -187,7 +182,7 @@ export default function OllamaSetup({ onDone }: Props) {
                   <span>·</span>
                   <span>{m.size}</span>
                 </div>
-                <div className="ollama-setup__model-desc">{m.desc}</div>
+                <div className="ollama-setup__model-desc">{t(`ollamaSetup.models.${m.i18nKey}.desc`)}</div>
               </button>
             ))}
           </div>
@@ -200,8 +195,8 @@ export default function OllamaSetup({ onDone }: Props) {
               disabled={installing}
             >
               {installing
-                ? <><Loader size={15} className="ollama-setup__spin" /> Installation en cours…</>
-                : <>🚀 Installer &amp; Démarrer · {selectedModel.name}</>
+                ? <><Loader size={15} className="ollama-setup__spin" /> {t('ollamaSetup.installing')}</>
+                : <>{t('ollamaSetup.install', { name: selectedModel.name })}</>
               }
             </button>
           </div>
@@ -213,7 +208,7 @@ export default function OllamaSetup({ onDone }: Props) {
                 className="ollama-setup__logs-toggle"
                 onClick={() => setShowLogs(v => !v)}
               >
-                Détails {showLogs ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                {t('ollamaSetup.details')} {showLogs ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
               </button>
               <div className="ollama-setup__logs" ref={logRef}>
                 {logs.map((l, i) => (
@@ -228,7 +223,7 @@ export default function OllamaSetup({ onDone }: Props) {
                 {installing && (
                   <div className="ollama-setup__log ollama-setup__log--loading">
                     <Loader size={11} className="ollama-setup__spin" />
-                    <span>En cours…</span>
+                    <span>{t('ollamaSetup.inProgress')}</span>
                   </div>
                 )}
               </div>
@@ -239,13 +234,16 @@ export default function OllamaSetup({ onDone }: Props) {
         /* Success screen */
         <div className="ollama-setup__success">
           <div className="ollama-setup__success-icon">✅</div>
-          <div className="ollama-setup__success-title">Prêt à utiliser !</div>
+          <div className="ollama-setup__success-title">{t('ollamaSetup.readyTitle')}</div>
           <div className="ollama-setup__success-sub">
-            <strong>{selectedModel.name}</strong> est installé et le serveur est démarré.<br />
-            <code>.env.local</code> a été mis à jour automatiquement.
+            <Trans
+              i18nKey="ollamaSetup.readySubtitle"
+              values={{ name: selectedModel.name }}
+              components={{ strong: <strong />, br: <br />, code: <code /> }}
+            />
           </div>
           <button className="ollama-setup__install-btn" onClick={onDone}>
-            Ouvrir l'assistant IA →
+            {t('ollamaSetup.openAssistant')}
           </button>
         </div>
       )}

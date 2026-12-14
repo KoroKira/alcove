@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { X, Wand2, Save, Play } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { THEMES, type Theme, applyTheme, getTheme } from '../themes';
 import './ThemeBuilder.scss';
 
@@ -15,37 +16,37 @@ export function saveCustomThemes(themes: Theme[]) {
 
 const COLOR_GROUPS = [
   {
-    label: 'Fonds',
+    labelKey: 'themeBuilder.groupBackgrounds',
     fields: [
-      { key: '--ap-sidebar-bg', label: 'Sidebar' },
-      { key: '--ap-bg0',        label: 'Canvas / Fond principal' },
-      { key: '--ap-bg1',        label: 'Surface #1 (éditeur)' },
-      { key: '--ap-bg2',        label: 'Surface #2 (cartes)' },
-      { key: '--ap-bg3',        label: 'Bordures / Séparateurs' },
+      { key: '--ap-sidebar-bg', labelKey: 'themeBuilder.fieldSidebar' },
+      { key: '--ap-bg0',        labelKey: 'themeBuilder.fieldCanvas' },
+      { key: '--ap-bg1',        labelKey: 'themeBuilder.fieldSurface1' },
+      { key: '--ap-bg2',        labelKey: 'themeBuilder.fieldSurface2' },
+      { key: '--ap-bg3',        labelKey: 'themeBuilder.fieldBorders' },
     ],
   },
   {
-    label: 'Textes',
+    labelKey: 'themeBuilder.groupTexts',
     fields: [
-      { key: '--ap-text0', label: 'Texte principal' },
-      { key: '--ap-text1', label: 'Texte secondaire' },
-      { key: '--ap-text2', label: 'Texte tertiaire / Icônes' },
+      { key: '--ap-text0', labelKey: 'themeBuilder.fieldTextPrimary' },
+      { key: '--ap-text1', labelKey: 'themeBuilder.fieldTextSecondary' },
+      { key: '--ap-text2', labelKey: 'themeBuilder.fieldTextTertiary' },
     ],
   },
   {
-    label: 'Accents',
+    labelKey: 'themeBuilder.groupAccents',
     fields: [
-      { key: '--ap-accent',  label: 'Accent principal' },
-      { key: '--ap-accent2', label: 'Accent secondaire' },
+      { key: '--ap-accent',  labelKey: 'themeBuilder.fieldAccentPrimary' },
+      { key: '--ap-accent2', labelKey: 'themeBuilder.fieldAccentSecondary' },
     ],
   },
   {
-    label: 'Couleurs sémantiques',
+    labelKey: 'themeBuilder.groupSemantic',
     fields: [
-      { key: '--ap-green',  label: 'Succès / Vert' },
-      { key: '--ap-red',    label: 'Erreur / Rouge' },
-      { key: '--ap-yellow', label: 'Avertissement / Jaune' },
-      { key: '--ap-orange', label: 'Orange' },
+      { key: '--ap-green',  labelKey: 'themeBuilder.fieldSuccess' },
+      { key: '--ap-red',    labelKey: 'themeBuilder.fieldError' },
+      { key: '--ap-yellow', labelKey: 'themeBuilder.fieldWarning' },
+      { key: '--ap-orange', labelKey: 'themeBuilder.fieldOrange' },
     ],
   },
 ] as const;
@@ -90,9 +91,10 @@ interface Props {
 }
 
 export default function ThemeBuilder({ onClose, onSaved, onApply, initialThemeId }: Props) {
+  const { t } = useTranslation();
   const base = getTheme(initialThemeId ?? '');
 
-  const [name, setName] = useState('Mon thème');
+  const [name, setName] = useState(() => t('themeBuilder.defaultName'));
   const [dark, setDark] = useState(base.dark);
   const [vars, setVars] = useState<Record<string, string>>({ ...base.vars });
 
@@ -123,9 +125,9 @@ export default function ThemeBuilder({ onClose, onSaved, onApply, initialThemeId
 
         {/* Header */}
         <div className="theme-builder__header">
-          <span className="theme-builder__title"><Wand2 size={16} /> Créer un thème</span>
+          <span className="theme-builder__title"><Wand2 size={16} /> {t('themeBuilder.title')}</span>
           <div className="theme-builder__header-right">
-            <button className="theme-builder__close" onClick={onClose}><X size={16} /></button>
+            <button className="theme-builder__close" onClick={onClose} aria-label={t('themeBuilder.close')}><X size={16} /></button>
           </div>
         </div>
 
@@ -134,19 +136,20 @@ export default function ThemeBuilder({ onClose, onSaved, onApply, initialThemeId
           {/* Left editor */}
           <div className="theme-builder__editor">
             <div className="theme-builder__name-row">
-              <span className="theme-builder__group-label">Nom du preset</span>
+              <span className="theme-builder__group-label">{t('themeBuilder.presetName')}</span>
               <input
                 className="theme-builder__input"
                 value={name}
                 onChange={e => setName(e.target.value)}
-                placeholder="Mon thème…"
+                placeholder={t('themeBuilder.namePlaceholder')}
+                aria-label={t('themeBuilder.presetName')}
               />
             </div>
 
             <div className="theme-builder__base-row">
-              <span className="theme-builder__group-label">Partir d'un thème existant</span>
-              <select className="theme-builder__select" onChange={e => loadBase(e.target.value)} defaultValue="">
-                <option value="" disabled>Choisir une base…</option>
+              <span className="theme-builder__group-label">{t('themeBuilder.baseLabel')}</span>
+              <select className="theme-builder__select" aria-label={t('themeBuilder.baseLabel')} onChange={e => loadBase(e.target.value)} defaultValue="">
+                <option value="" disabled>{t('themeBuilder.chooseBase')}</option>
                 {THEMES.map(t => (
                   <option key={t.id} value={t.id}>{t.emoji} {t.name}</option>
                 ))}
@@ -155,18 +158,19 @@ export default function ThemeBuilder({ onClose, onSaved, onApply, initialThemeId
 
             <label className="theme-builder__dark-toggle">
               <input type="checkbox" checked={dark} onChange={e => setDark(e.target.checked)} />
-              Mode sombre (Monaco + Excalidraw en dark)
+              {t('themeBuilder.darkMode')}
             </label>
 
             {COLOR_GROUPS.map(group => (
-              <div key={group.label} className="theme-builder__group">
-                <span className="theme-builder__group-label">{group.label}</span>
-                {group.fields.map(({ key, label }) => (
+              <div key={group.labelKey} className="theme-builder__group">
+                <span className="theme-builder__group-label">{t(group.labelKey)}</span>
+                {group.fields.map(({ key, labelKey }) => (
                   <div key={key} className="theme-builder__color-row">
-                    <span className="theme-builder__color-label">{label}</span>
+                    <span className="theme-builder__color-label">{t(labelKey)}</span>
                     <label className="theme-builder__color-swatch">
                       <input
                         type="color"
+                        aria-label={t(labelKey)}
                         value={vars[key] ?? '#000000'}
                         onChange={e => setVar(key, e.target.value)}
                       />
@@ -180,7 +184,7 @@ export default function ThemeBuilder({ onClose, onSaved, onApply, initialThemeId
 
           {/* Right preview */}
           <div className="theme-builder__preview">
-            <span className="theme-builder__preview-label">Aperçu en direct</span>
+            <span className="theme-builder__preview-label">{t('themeBuilder.livePreview')}</span>
 
             {/* Mini mockup */}
             <div className="theme-builder__mockup">
@@ -236,7 +240,7 @@ export default function ThemeBuilder({ onClose, onSaved, onApply, initialThemeId
             </div>
 
             {/* Color palette dots */}
-            <span className="theme-builder__preview-label">Palette</span>
+            <span className="theme-builder__preview-label">{t('themeBuilder.palette')}</span>
             <div className="theme-builder__palette">
               {[
                 '--ap-sidebar-bg','--ap-bg0','--ap-bg1','--ap-bg2','--ap-bg3',
@@ -257,12 +261,12 @@ export default function ThemeBuilder({ onClose, onSaved, onApply, initialThemeId
 
         {/* Footer */}
         <div className="theme-builder__footer">
-          <button className="theme-builder__btn theme-builder__btn--ghost" onClick={onClose}>Annuler</button>
+          <button className="theme-builder__btn theme-builder__btn--ghost" onClick={onClose}>{t('themeBuilder.cancel')}</button>
           <button className="theme-builder__btn theme-builder__btn--ghost" onClick={handleApply}>
-            <Play size={12} /> Prévisualiser
+            <Play size={12} /> {t('themeBuilder.preview')}
           </button>
           <button className="theme-builder__btn theme-builder__btn--save" onClick={handleSave}>
-            <Save size={12} /> Sauvegarder le preset
+            <Save size={12} /> {t('themeBuilder.savePreset')}
           </button>
         </div>
       </div>

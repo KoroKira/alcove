@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, Check, Plus, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { BRAND_THEME_IDS, THEMES, applyTheme, isBrandTheme, type Theme } from '../themes';
 import { Badge, Button, IconButton } from './primitives';
 import { loadCustomThemes, saveCustomThemes } from './ThemeBuilder';
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export default function ThemePicker({ currentThemeId, onClose, onSelect, onOpenBuilder }: Props) {
+  const { t } = useTranslation();
   const [customThemes, setCustomThemes] = useState<Theme[]>(loadCustomThemes);
 
   const deleteCustom = (id: string, e: React.MouseEvent) => {
@@ -33,14 +35,14 @@ export default function ThemePicker({ currentThemeId, onClose, onSelect, onOpenB
 
   return (
     <div className="theme-picker__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="theme-picker" role="dialog" aria-modal="true" aria-label="Thème">
+      <div className="theme-picker" role="dialog" aria-modal="true" aria-label={t('sidebar.theme')}>
         <div className="theme-picker__header">
-          <span className="theme-picker__title">Thème</span>
+          <span className="theme-picker__title">{t('sidebar.theme')}</span>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <Button variant="ghost" size="sm" onClick={onOpenBuilder}>
-              <Plus size={14} /> Créer
+              <Plus size={14} /> {t('themePicker.create')}
             </Button>
-            <IconButton label="Fermer" size="sm" onClick={onClose}><X size={16} /></IconButton>
+            <IconButton label={t('themePicker.close')} size="sm" onClick={onClose}><X size={16} /></IconButton>
           </div>
         </div>
 
@@ -49,14 +51,14 @@ export default function ThemePicker({ currentThemeId, onClose, onSelect, onOpenB
           {brandThemes.map(theme => <ThemeCard key={theme.id} theme={theme} active={theme.id === currentThemeId} onSelect={onSelect} brand />)}
         </div>
 
-        <p className="theme-picker__section-label">Presets communautaires</p>
+        <p className="theme-picker__section-label">{t('themePicker.communityPresets')}</p>
         <div className="theme-picker__grid">
           {communityThemes.map(theme => <ThemeCard key={theme.id} theme={theme} active={theme.id === currentThemeId} onSelect={onSelect} />)}
         </div>
 
         {customThemes.length > 0 && (
           <>
-            <p className="theme-picker__section-label theme-picker__section-label--custom">Mes thèmes</p>
+            <p className="theme-picker__section-label theme-picker__section-label--custom">{t('themePicker.myThemes')}</p>
             <div className="theme-picker__grid">
               {customThemes.map(theme => (
                 <ThemeCard
@@ -73,7 +75,7 @@ export default function ThemePicker({ currentThemeId, onClose, onSelect, onOpenB
         )}
 
         <p className="theme-picker__hint">
-          Sauvegardé localement · appliqué immédiatement sur toute l'interface
+          {t('themePicker.hint')}
         </p>
       </div>
     </div>
@@ -89,6 +91,7 @@ function ThemeCard({
   deleteBtn?: boolean;
   brand?: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <button
       className={`theme-picker__card${active ? ' theme-picker__card--active' : ''}`}
@@ -118,14 +121,14 @@ function ThemeCard({
             className="theme-picker__delete"
             role="button"
             tabIndex={0}
-            aria-label="Supprimer ce preset"
+            aria-label={t('themePicker.deletePreset')}
             onClick={e => { e.stopPropagation(); onDelete(theme.id); }}
             onKeyDown={e => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault(); e.stopPropagation(); onDelete(theme.id);
               }
             }}
-            title="Supprimer ce preset"
+            title={t('themePicker.deletePreset')}
           >
             <Trash2 size={12} />
           </span>
@@ -135,7 +138,7 @@ function ThemeCard({
       <div className="theme-picker__card-footer">
         <span className="theme-picker__card-emoji">{theme.emoji}</span>
         <span className="theme-picker__card-name">{theme.name}</span>
-        {brand ? <Badge tone="accent">défaut</Badge> : !theme.dark && <Badge>clair</Badge>}
+        {brand ? <Badge tone="accent">{t('themePicker.defaultBadge')}</Badge> : !theme.dark && <Badge>{t('themePicker.lightBadge')}</Badge>}
       </div>
     </button>
   );

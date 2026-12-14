@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, RotateCcw, Clock } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api/client';
 import './HistoryPanel.scss';
 
@@ -27,6 +28,7 @@ const HistoryPanel: React.FC<Props> = ({
   restoreBlockedReason,
   onRestoringChange,
 }) => {
+  const { t, i18n } = useTranslation();
   const [versions, setVersions] = useState<Version[]>([]);
   const [loading, setLoading] = useState(true);
   const [restoring, setRestoring] = useState<string | null>(null);
@@ -68,11 +70,11 @@ const HistoryPanel: React.FC<Props> = ({
       .catch(cause => {
         if (!active) return;
         setVersions([]);
-        setError(cause instanceof ApiError && cause.status ? `Impossible de charger l’historique (${cause.status}).` : 'Impossible de charger l’historique.');
+        setError(cause instanceof ApiError && cause.status ? t('history.loadErrorStatus', { status: cause.status }) : t('history.loadError'));
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [padId]);
+  }, [padId]); // t omitted: a language switch must not reload the history
 
   const loadPreview = async (v: Version) => {
     previewRequest.current?.abort();
@@ -89,12 +91,12 @@ const HistoryPanel: React.FC<Props> = ({
     setError(null);
     try {
       const d = await api.get<any>(`/api/pad/${padId}/versions/${v.id}`, { signal: controller.signal, retries: 0 });
-      if (!d.data) throw new Error('Les données de cette version sont indisponibles.');
+      if (!d.data) throw new Error(t('history.previewUnavailable'));
       if (controller.signal.aborted) return;
       setPreview(typeof d.data.content === 'string' ? d.data.content : JSON.stringify(d.data, null, 2));
       setPreviewId(v.id);
     } catch (cause) {
-      if (!controller.signal.aborted) setError(cause instanceof ApiError && cause.status ? `Impossible de charger cette version (${cause.status}).` : cause instanceof Error ? cause.message : 'Impossible de charger cette version.');
+      if (!controller.signal.aborted) setError(cause instanceof ApiError && cause.status ? t('history.previewErrorStatus', { status: cause.status }) : cause instanceof Error ? cause.message : t('history.previewError'));
     } finally {
       if (!controller.signal.aborted) setPreviewLoadingId(null);
     }
@@ -115,7 +117,7 @@ const HistoryPanel: React.FC<Props> = ({
       await onRestore();
       setConfirmation(null);
     } catch (cause) {
-      setError(cause instanceof ApiError && cause.status ? `Impossible de restaurer cette version (${cause.status}).` : cause instanceof Error ? cause.message : 'Impossible de restaurer cette version.');
+      setError(cause instanceof ApiError && cause.status ? t('history.restoreErrorStatus', { status: cause.status }) : cause instanceof Error ? cause.message : t('history.restoreError'));
     } finally {
       setRestoring(null);
       onRestoringChange?.(false);
@@ -124,17 +126,17 @@ const HistoryPanel: React.FC<Props> = ({
 
   const fmt = (iso: string) => {
     const d = new Date(iso);
-    return d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleString(i18n.language, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   };
 
   const reasonLabel = (r: string) => {
-    if (r === 'manual') return 'Manuel';
-    if (r === 'pre-restore') return 'Avant restauration';
-    return 'Auto';
+    if (r === 'manual') return t('history.reasonManual');
+    if (r === 'pre-restore') return t('history.reasonPreRestore');
+    return t('history.reasonAuto');
   };
 
   return (
-    <section className="history-panel" aria-label="Historique des versions" onKeyDown={event => {
+    <section className="history-panel" aria-label={t('history.panelLabel')} onKeyDown={event => {
       if (event.key !== 'Escape' || restoring) return;
       event.preventDefault();
       event.stopPropagation();
@@ -143,16 +145,16 @@ const HistoryPanel: React.FC<Props> = ({
     }}>
       <div className="history-panel__header">
         <Clock size={14} aria-hidden="true" />
-        <span>Historique</span>
-        <button ref={closeRef} type="button" className="history-panel__close" onClick={onClose} aria-label="Fermer l’historique" disabled={restoring !== null}><X size={14} aria-hidden="true" /></button>
+        <span>{t('history.heading')}</span>
+        <button ref={closeRef} type="button" className="history-panel__close" onClick={onClose} aria-label={t('history.closeLabel')} disabled={restoring !== null}><X size={14} aria-hidden="true" /></button>
       </div>
       {!canRestore && restoreBlockedReason && (
         <div className="history-panel__hint" role="status">{restoreBlockedReason}</div>
       )}
       <div className="history-panel__list" aria-busy={loading}>
-        {loading && <div className="history-panel__empty" role="status">Chargement…</div>}
+        {loading && <div className="history-panel__empty" role="status">{t('editor.loading')}</div>}
         {!loading && !error && versions.length === 0 && (
-          <div className="history-panel__empty">Aucune version sauvegardée</div>
+          <div className="history-panel__empty">{t('history.emptySaved')}</div>
         )}
         {versions.map(v => (
           <div key={v.id} className={`history-panel__item ${previewId === v.id ? 'history-panel__item--active' : ''}`}>
@@ -167,8 +169,8 @@ const HistoryPanel: React.FC<Props> = ({
               className="history-panel__restore-btn"
               onClick={event => { restoreTrigger.current = event.currentTarget; setConfirmation(v); }}
               disabled={restoring !== null || !canRestore}
-              title="Restaurer cette version"
-              aria-label={`Restaurer la version du ${fmt(v.created_at)}`}
+              title={t('history.restoreTitle')}
+              aria-label={t('history.restoreLabel', { date: fmt(v.created_at) })}
             >
               <RotateCcw size={14} aria-hidden="true" />
             </button>
@@ -177,22 +179,22 @@ const HistoryPanel: React.FC<Props> = ({
       </div>
       {confirmation && (
         <div className="history-panel__confirmation" role="group" aria-labelledby="history-restore-title" aria-describedby="history-restore-description">
-          <strong id="history-restore-title">Restaurer la version du {fmt(confirmation.created_at)} ?</strong>
-          <p id="history-restore-description">Le contenu actuel sera remplacé. Une copie sera conservée dans l’historique pour revenir en arrière.</p>
+          <strong id="history-restore-title">{t('history.confirmTitle', { date: fmt(confirmation.created_at) })}</strong>
+          <p id="history-restore-description">{t('history.confirmDescription')}</p>
           <div className="history-panel__confirmation-actions">
-            <button ref={cancelRef} type="button" onClick={cancelConfirmation} disabled={restoring !== null}>Annuler</button>
+            <button ref={cancelRef} type="button" onClick={cancelConfirmation} disabled={restoring !== null}>{t('history.cancel')}</button>
             <button type="button" onClick={() => void restore(confirmation.id)} disabled={restoring !== null || !canRestore}>
-              {restoring ? 'Restauration…' : 'Confirmer la restauration'}
+              {restoring ? t('history.restoring') : t('history.confirmRestore')}
             </button>
           </div>
         </div>
       )}
       {error && <div className="history-panel__error" role="alert">{error}</div>}
-      {previewLoadingId && <div className="history-panel__hint" role="status">Chargement de l’aperçu…</div>}
+      {previewLoadingId && <div className="history-panel__hint" role="status">{t('history.previewLoading')}</div>}
       {preview !== null && (
-        <section id="history-version-preview" className="history-panel__preview" aria-label="Aperçu de la version">
-          <div className="history-panel__preview-label">Aperçu</div>
-          {preview === '' ? <p className="history-panel__empty">Cette version est vide.</p> : <pre className="history-panel__preview-content" tabIndex={0}>{preview.slice(0, 2000)}{preview.length > 2000 ? '…' : ''}</pre>}
+        <section id="history-version-preview" className="history-panel__preview" aria-label={t('history.previewLabel')}>
+          <div className="history-panel__preview-label">{t('editor.preview')}</div>
+          {preview === '' ? <p className="history-panel__empty">{t('history.emptyVersion')}</p> : <pre className="history-panel__preview-content" tabIndex={0}>{preview.slice(0, 2000)}{preview.length > 2000 ? '…' : ''}</pre>}
         </section>
       )}
     </section>
