@@ -1,4 +1,15 @@
 {
+  "nav": {
+    "main": "Navigation principale",
+    "home": "Accueil",
+    "search": "Rechercher ou lancer une commande (⌘K)",
+    "assistant": "Assistant",
+    "graph": "Graphe",
+    "review": "Révisions",
+    "favorites": "À lire / favoris",
+    "add": "Ajouter à Alcove",
+    "appearance": "Apparence"
+  },
   "sidebar": {
     "trashRestored": "{{name}} a été restauré.",
     "filter": "Filtrer…",

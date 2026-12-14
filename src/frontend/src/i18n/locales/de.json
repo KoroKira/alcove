@@ -1,4 +1,15 @@
 {
+  "nav": {
+    "main": "Hauptnavigation",
+    "home": "Start",
+    "search": "Suchen oder Befehl ausführen (⌘K)",
+    "assistant": "Assistent",
+    "graph": "Graph",
+    "review": "Wiederholungen",
+    "favorites": "Leseliste / Favoriten",
+    "add": "Zu Alcove hinzufügen",
+    "appearance": "Erscheinungsbild"
+  },
   "sidebar": {
     "trashRestored": "{{name}} wurde wiederhergestellt.",
     "filter": "Filtern…",

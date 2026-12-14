@@ -1,6 +1,6 @@
 .review-dashboard-overlay {
   position: fixed;
-  inset: 0 0 0 58px;
+  inset: 0 0 0 var(--ap-nav-width, 264px);
   z-index: 120;
   background: rgba(0, 0, 0, 0.65);
   backdrop-filter: blur(4px);

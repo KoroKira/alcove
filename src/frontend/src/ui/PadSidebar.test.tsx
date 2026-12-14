@@ -258,3 +258,38 @@ describe('PadSidebar', () => {
     expect(onDelete).toHaveBeenCalledWith('pad-1');
   });
 });
+
+describe('PadSidebar global navigation (issue #23)', () => {
+  function navProps() {
+    return {
+      active: 'home' as const,
+      onHome: vi.fn(), onSearch: vi.fn(), onChat: vi.fn(), onGraph: vi.fn(),
+      onReview: vi.fn(), onFavorites: vi.fn(), onTrash: vi.fn(),
+      onAdd: vi.fn(), onTheme: vi.fn(),
+    };
+  }
+
+  it('renders labelled destinations in the single column and routes clicks', async () => {
+    const nav = navProps();
+    render(<PadSidebar {...baseProps({ nav })} />);
+    expect(screen.getByRole('navigation', { name: 'nav.main' })).toBeInTheDocument();
+    const home = screen.getByRole('button', { name: /nav\.home/ });
+    expect(home).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(screen.getByRole('button', { name: /nav\.graph/ }));
+    expect(nav.onGraph).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'nav.add' }));
+    expect(nav.onAdd).toHaveBeenCalledTimes(1);
+    // No second rail column exists anymore.
+    expect(document.querySelector('.app-rail')).toBeNull();
+  });
+
+  it('collapsed state is an icon rail keeping every destination', async () => {
+    const nav = navProps();
+    render(<PadSidebar {...baseProps({ nav, collapsed: true })} />);
+    expect(document.querySelector('.pad-sidebar--collapsed')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /nav\.assistant/ }));
+    expect(nav.onChat).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: /nav\.appearance/ }));
+    expect(nav.onTheme).toHaveBeenCalledTimes(1);
+  });
+});
