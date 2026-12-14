@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Check, Plus, Trash2 } from 'lucide-react';
-import { THEMES, applyTheme, type Theme } from '../themes';
+import { BRAND_THEME_IDS, THEMES, applyTheme, isBrandTheme, type Theme } from '../themes';
+import { Badge, Button, IconButton } from './primitives';
 import { loadCustomThemes, saveCustomThemes } from './ThemeBuilder';
 import './ThemePicker.scss';
 
@@ -21,7 +22,8 @@ export default function ThemePicker({ currentThemeId, onClose, onSelect, onOpenB
     saveCustomThemes(next);
   };
 
-  const allThemes = [...THEMES, ...customThemes];
+  const brandThemes = BRAND_THEME_IDS.map(id => THEMES.find(t => t.id === id)).filter((t): t is Theme => Boolean(t));
+  const communityThemes = THEMES.filter(t => !isBrandTheme(t));
 
   return (
     <div className="theme-picker__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -29,19 +31,21 @@ export default function ThemePicker({ currentThemeId, onClose, onSelect, onOpenB
         <div className="theme-picker__header">
           <span className="theme-picker__title">Thème</span>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <button className="theme-picker__create-btn" onClick={onOpenBuilder} title="Créer un thème personnalisé">
-              <Plus size={13} /> Créer
-            </button>
-            <button className="theme-picker__close" onClick={onClose}><X size={14} /></button>
+            <Button variant="ghost" size="sm" onClick={onOpenBuilder}>
+              <Plus size={14} /> Créer
+            </Button>
+            <IconButton label="Fermer" size="sm" onClick={onClose}><X size={16} /></IconButton>
           </div>
         </div>
 
-        {customThemes.length > 0 && (
-          <p className="theme-picker__section-label">Presets intégrés</p>
-        )}
+        <p className="theme-picker__section-label">Alcove</p>
+        <div className="theme-picker__grid theme-picker__grid--brand">
+          {brandThemes.map(theme => <ThemeCard key={theme.id} theme={theme} active={theme.id === currentThemeId} onSelect={onSelect} brand />)}
+        </div>
 
+        <p className="theme-picker__section-label">Presets communautaires</p>
         <div className="theme-picker__grid">
-          {THEMES.map(theme => <ThemeCard key={theme.id} theme={theme} active={theme.id === currentThemeId} onSelect={onSelect} />)}
+          {communityThemes.map(theme => <ThemeCard key={theme.id} theme={theme} active={theme.id === currentThemeId} onSelect={onSelect} />)}
         </div>
 
         {customThemes.length > 0 && (
@@ -71,12 +75,13 @@ export default function ThemePicker({ currentThemeId, onClose, onSelect, onOpenB
 }
 
 function ThemeCard({
-  theme, active, onSelect, onDelete, deleteBtn,
+  theme, active, onSelect, onDelete, deleteBtn, brand,
 }: {
   theme: Theme; active: boolean;
   onSelect: (t: Theme) => void;
   onDelete?: (id: string) => void;
   deleteBtn?: boolean;
+  brand?: boolean;
 }) {
   return (
     <button
@@ -103,20 +108,22 @@ function ThemeCard({
         </div>
         {active && <div className="theme-picker__check"><Check size={12} /></div>}
         {deleteBtn && onDelete && (
-          <button
+          <span
             className="theme-picker__delete"
+            role="button"
+            aria-label="Supprimer ce preset"
             onClick={e => { e.stopPropagation(); onDelete(theme.id); }}
             title="Supprimer ce preset"
           >
-            <Trash2 size={11} />
-          </button>
+            <Trash2 size={12} />
+          </span>
         )}
       </div>
 
       <div className="theme-picker__card-footer">
         <span className="theme-picker__card-emoji">{theme.emoji}</span>
         <span className="theme-picker__card-name">{theme.name}</span>
-        {!theme.dark && <span className="theme-picker__badge">clair</span>}
+        {brand ? <Badge tone="accent">défaut</Badge> : !theme.dark && <Badge>clair</Badge>}
       </div>
     </button>
   );
