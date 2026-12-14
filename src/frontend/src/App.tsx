@@ -32,32 +32,33 @@ const GanttPad = lazy(() => import('./pad/GanttPad'));
 import type { GanttData } from './pad/GanttPad';
 const DatabasePad = lazy(() => import('./pad/DatabasePad'));
 import type { DatabaseData } from './pad/DatabasePad';
-import PresentationMode from './ui/PresentationMode';
-import CommandPalette from './ui/CommandPalette';
-import GraphView from './ui/GraphView';
+const PresentationMode = lazy(() => import('./ui/PresentationMode'));
+const CommandPalette = lazy(() => import('./ui/CommandPalette'));
+const GraphView = lazy(() => import('./ui/GraphView'));
 import AppRail from './ui/AppRail';
 import PadSidebar from './ui/PadSidebar';
 import { ToastProvider } from './ui/primitives';
-import TrashDialog from './ui/TrashDialog';
-import PomodoroTimer from './ui/PomodoroTimer';
-import DocumentTemplateDialog from './ui/DocumentTemplateDialog';
+const TrashDialog = lazy(() => import('./ui/TrashDialog'));
+const PomodoroTimer = lazy(() => import('./ui/PomodoroTimer'));
+const DocumentTemplateDialog = lazy(() => import('./ui/DocumentTemplateDialog'));
 // Lazy — statically imports DocumentPad, so keeping it eager would defeat the split.
 const SplitDocPanel = lazy(() => import('./ui/SplitDocPanel'));
 const ChatView = lazy(() => import('./ui/ChatView'));
-import AIPanel from './ui/AIPanel';
-import QuickCapture from './ui/QuickCapture';
-import ObsidianImport from './ui/ObsidianImport';
-import BookmarksImport from './ui/BookmarksImport';
-import BookmarkletDialog from './ui/BookmarkletDialog';
-import AddFromLink from './ui/AddFromLink';
-import SmartResearch from './ui/SmartResearch';
-import FlashcardStudio from './ui/FlashcardStudio';
-import ReviewDashboard from './ui/ReviewDashboard';
-import Onboarding, { shouldShowOnboarding } from './ui/Onboarding';
-import UnifiedAddModal from './ui/UnifiedAddModal';
-import ThemePicker from './ui/ThemePicker';
-import ThemeBuilder from './ui/ThemeBuilder';
-import ShortcutOverlay from './ui/ShortcutOverlay';
+const AIPanel = lazy(() => import('./ui/AIPanel'));
+const QuickCapture = lazy(() => import('./ui/QuickCapture'));
+const ObsidianImport = lazy(() => import('./ui/ObsidianImport'));
+const BookmarksImport = lazy(() => import('./ui/BookmarksImport'));
+const BookmarkletDialog = lazy(() => import('./ui/BookmarkletDialog'));
+const AddFromLink = lazy(() => import('./ui/AddFromLink'));
+const SmartResearch = lazy(() => import('./ui/SmartResearch'));
+const FlashcardStudio = lazy(() => import('./ui/FlashcardStudio'));
+const ReviewDashboard = lazy(() => import('./ui/ReviewDashboard'));
+const shouldShowOnboarding = () => !localStorage.getItem('alcove_onboarded');
+const Onboarding = lazy(() => import('./ui/Onboarding'));
+const UnifiedAddModal = lazy(() => import('./ui/UnifiedAddModal'));
+const ThemePicker = lazy(() => import('./ui/ThemePicker'));
+const ThemeBuilder = lazy(() => import('./ui/ThemeBuilder'));
+const ShortcutOverlay = lazy(() => import('./ui/ShortcutOverlay'));
 import { applyTheme, loadSavedTheme, getTheme, DEFAULT_THEME_ID, type Theme } from './themes';
 
 // Apply theme before first render (no FOUC)
@@ -680,16 +681,16 @@ export default function App() {
 
       {/* ── Presentation mode overlay ── */}
       {presentationMode && excalidrawAPI && (
-        <PresentationMode
+        <Suspense fallback={null}><PresentationMode
           excalidrawAPI={excalidrawAPI}
           onClose={() => setPresentationMode(false)}
-        />
+        /></Suspense>
       )}
 
       {/* ── Canvas PNG export button ── */}
 
       {/* ── Pomodoro timer ── */}
-      {pomodoroOpen && <PomodoroTimer onClose={() => setPomodoroOpen(false)} />}
+      {pomodoroOpen && <Suspense fallback={null}><PomodoroTimer onClose={() => setPomodoroOpen(false)} /></Suspense>}
 
       {/* ── Split doc panel (canvas + doc side by side) ── */}
       {splitOpen && !isDocumentMode && splitPanelDocId && (
@@ -705,7 +706,7 @@ export default function App() {
 
       {/* ── AI Panel ── */}
       {aiOpen && (
-        <AIPanel
+        <Suspense fallback={null}><AIPanel
           onClose={() => setAiOpen(false)}
           padId={selectedTabId ?? undefined}
           docContext={isDocumentMode ? aiDocContent : undefined}
@@ -716,12 +717,12 @@ export default function App() {
             : undefined
           }
           onInsertContent={isDocumentMode ? (content) => setAiContentToInsert(content) : undefined}
-        />
+        /></Suspense>
       )}
 
       {/* ── Document template picker ── */}
       {docTemplateOpen && (
-        <DocumentTemplateDialog
+        <Suspense fallback={null}><DocumentTemplateDialog
           onSelect={handleNewNoteFromTemplate}
           onSelectUser={(tpl) => {
             setDocTemplateOpen(false);
@@ -736,12 +737,12 @@ export default function App() {
             });
           }}
           onClose={() => setDocTemplateOpen(false)}
-        />
+        /></Suspense>
       )}
 
       {/* ── Global overlays ── */}
       {trashOpen && isAuthenticated && (
-        <TrashDialog onClose={() => setTrashOpen(false)} />
+        <Suspense fallback={null}><TrashDialog onClose={() => setTrashOpen(false)} /></Suspense>
       )}
 
       {dashboardOpen && isAuthenticated && (
@@ -759,7 +760,7 @@ export default function App() {
       )}
 
       {unifiedAddOpen && isAuthenticated && (
-        <UnifiedAddModal
+        <Suspense fallback={null}><UnifiedAddModal
           onClose={() => setUnifiedAddOpen(false)}
           onIngest={() => { setUnifiedAddOpen(false); setAddLinkOpen(true); }}
           onImportObsidian={() => { setUnifiedAddOpen(false); setObsidianImportOpen(true); }}
@@ -773,11 +774,11 @@ export default function App() {
           onCreateLatex={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createNewLatex(); }}
           onCreateDatabase={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createNewDatabase(); }}
           onCreateDaily={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createDailyNote(); }}
-        />
+        /></Suspense>
       )}
 
       {commandPaletteOpen && isAuthenticated && (
-        <CommandPalette
+        <Suspense fallback={null}><CommandPalette
           tabs={tabs}
           onSelectPad={selectTab}
           onClose={() => setCommandPaletteOpen(false)}
@@ -796,12 +797,12 @@ export default function App() {
           onSmartResearch={() => { setCommandPaletteOpen(false); setSmartResearchOpen(true); }}
           onFlashcardStudio={() => { setCommandPaletteOpen(false); setFlashcardStudioOpen(true); }}
           onOpenGuide={() => { setCommandPaletteOpen(false); seedWelcomeGuide({ open: true }); }}
-        />
+        /></Suspense>
       )}
 
       {/* ── Onboarding (first launch) ── */}
       {onboardingOpen && (
-        <Onboarding
+        <Suspense fallback={null}><Onboarding
           onDone={() => setOnboardingOpen(false)}
           onCreatePad={(type) => {
             if (type === 'canvas') createNewPadAsync();
@@ -810,109 +811,109 @@ export default function App() {
             else if (type === 'gantt') createNewGantt();
           }}
           onSeedWelcome={seedWelcomeGuide}
-        />
+        /></Suspense>
       )}
 
       {/* ── Theme picker ── */}
       {themePickerOpen && (
-        <ThemePicker
+        <Suspense fallback={null}><ThemePicker
           currentThemeId={currentThemeId}
           onSelect={(theme: Theme) => { setCurrentThemeId(theme.id); setThemePickerOpen(false); }}
           onClose={() => setThemePickerOpen(false)}
           onOpenBuilder={() => { setThemePickerOpen(false); setThemeBuilderOpen(true); }}
-        />
+        /></Suspense>
       )}
 
       {/* ── Theme builder (custom presets) ── */}
       {themeBuilderOpen && (
-        <ThemeBuilder
+        <Suspense fallback={null}><ThemeBuilder
           initialThemeId={currentThemeId}
           onClose={() => setThemeBuilderOpen(false)}
           onApply={(theme: Theme) => setCurrentThemeId(theme.id)}
           onSaved={(theme: Theme) => { setCurrentThemeId(theme.id); setThemeBuilderOpen(false); }}
-        />
+        /></Suspense>
       )}
 
       {/* ── Shortcut overlay ── */}
       {shortcutOpen && (
-        <ShortcutOverlay onClose={() => setShortcutOpen(false)} />
+        <Suspense fallback={null}><ShortcutOverlay onClose={() => setShortcutOpen(false)} /></Suspense>
       )}
 
       {/* ── Flashcard Studio ── */}
       {flashcardStudioOpen && (
-        <FlashcardStudio
+        <Suspense fallback={null}><FlashcardStudio
           tabs={tabs}
           onClose={() => setFlashcardStudioOpen(false)}
           onSelectPad={selectTab}
-        />
+        /></Suspense>
       )}
 
       {/* ── Review Dashboard (chantier #20) ── */}
       {reviewDashboardOpen && (
-        <ReviewDashboard
+        <Suspense fallback={null}><ReviewDashboard
           onClose={() => setReviewDashboardOpen(false)}
           onStartReview={() => { setReviewDashboardOpen(false); setFlashcardStudioOpen(true); }}
-        />
+        /></Suspense>
       )}
 
       {/* ── Quick capture modal ── */}
       {quickCaptureOpen && (
-        <QuickCapture
+        <Suspense fallback={null}><QuickCapture
           scratchPadId={tabs.find(t => t.isScratch)?.id ?? null}
           onClose={() => setQuickCaptureOpen(false)}
-        />
+        /></Suspense>
       )}
 
       {/* ── Obsidian import dialog ── */}
       {obsidianImportOpen && (
-        <ObsidianImport
+        <Suspense fallback={null}><ObsidianImport
           onClose={() => setObsidianImportOpen(false)}
           onImported={(ids) => {
             refetchTabs();
             if (ids.length) selectTab(ids[0]);
           }}
-        />
+        /></Suspense>
       )}
 
       {/* ── Bookmarks import dialog (chantier #11) ── */}
       {bookmarksImportOpen && (
-        <BookmarksImport
+        <Suspense fallback={null}><BookmarksImport
           onClose={() => setBookmarksImportOpen(false)}
           onImported={(ids) => {
             refetchTabs();
             if (ids.length) selectTab(ids[0]);
           }}
-        />
+        /></Suspense>
       )}
 
       {/* ── Bookmarklet dialog (chantier #12) ── */}
       {bookmarkletDialogOpen && (
-        <BookmarkletDialog onClose={() => setBookmarkletDialogOpen(false)} />
+        <Suspense fallback={null}><BookmarkletDialog onClose={() => setBookmarkletDialogOpen(false)} /></Suspense>
       )}
 
       {/* ── Add from link (web / PDF / YouTube ingestion) ── */}
       {addLinkOpen && (
-        <AddFromLink
+        <Suspense fallback={null}><AddFromLink
           tabs={tabs}
           initialUrl={bookmarkletUrl ?? undefined}
           onClose={() => { setAddLinkOpen(false); setBookmarkletUrl(null); }}
           onCreated={(id) => { refetchTabs(); selectTab(id); }}
-        />
+        /></Suspense>
       )}
 
       {/* ── Smart Research (web search → cited note) ── */}
       {smartResearchOpen && (
-        <SmartResearch
+        <Suspense fallback={null}><SmartResearch
           onClose={() => setSmartResearchOpen(false)}
           onCreated={(id) => { refetchTabs(); selectTab(id); }}
-        />
+        /></Suspense>
       )}
 
       {graphOpen && isAuthenticated && (
-        <GraphView
+        <Suspense fallback={null}><GraphView
           onClose={() => setGraphOpen(false)}
           onSelectPad={(id) => { selectTab(id); setGraphOpen(false); }}
-        />
+        /></Suspense>
       )}
 
       {chatViewOpen && isAuthenticated && (
