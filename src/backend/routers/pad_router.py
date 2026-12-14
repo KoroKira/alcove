@@ -585,35 +585,45 @@ async def list_trashed_pads(
 
 @pad_router.get("/export/zip")
 async def export_all_zip(
+    include_trash: bool = True,
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session)
 ):
-    """Export every active pad with a format appropriate to its pad type."""
-    import io, zipfile
-    from fastapi.responses import StreamingResponse
-    from domain.user import User as _User
-    from sqlalchemy import select as _sel
-    from application.pad_exports import build_pad_export_files
+    """Export everything the authenticated owner owns as one ZIP archive.
 
-    real_user = await _User.get_by_id(session, user.id)
+    Owner-scoped only: pads (trash included unless ``include_trash=false``)
+    as Markdown/LaTeX/Excalidraw/JSON plus a lossless JSON envelope each,
+    embedded attachments extracted to files, a versioned manifest and the
+    owner's profile/settings. No tokens, keys or other secrets are included.
+    Format documented in docs/EXPORT.md.
+    """
+    from fastapi.responses import Response
+    from database.models.user_model import UserStore
+    from sqlalchemy import select as _sel
+    from application.pad_exports import build_export_zip
+
+    # UserStore (not the domain User) carries folders/open_pads settings.
+    real_user = await UserStore.get_by_id(session, user.id)
     if not real_user:
         raise HTTPException(status_code=401)
 
-    stmt = _sel(PadStore).where(
-        PadStore.owner_id == real_user.id,
-        PadStore.deleted_at.is_(None),
-    )
+    stmt = _sel(PadStore).where(PadStore.owner_id == real_user.id)
+    if not include_trash:
+        stmt = stmt.where(PadStore.deleted_at.is_(None))
+    stmt = stmt.order_by(PadStore.created_at, PadStore.id)
     pads = (await session.execute(stmt)).scalars().all()
 
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, 'w', compression=zipfile.ZIP_DEFLATED) as zf:
-        for archive_path, content in build_pad_export_files(pads):
-            zf.writestr(archive_path, content)
-    buf.seek(0)
-    return StreamingResponse(
-        buf,
+    # ZIP building is CPU/IO work over potentially thousands of pads; keep
+    # it off the event loop.
+    archive = await run_in_threadpool(build_export_zip, pads, real_user)
+    filename = f"alcove-export-{datetime.now(timezone.utc):%Y-%m-%d}.zip"
+    return Response(
+        archive,
         media_type='application/zip',
-        headers={'Content-Disposition': 'attachment; filename="pad-ws-export.zip"'},
+        headers={
+            'Content-Disposition': f'attachment; filename="{filename}"',
+            'Cache-Control': 'no-store',
+        },
     )
 
 
