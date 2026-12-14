@@ -4,7 +4,7 @@ import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
 import type { MainMenu as MainMenuType } from '@atyrode/excalidraw';
 
 import { LogOut, SquarePlus, LayoutDashboard, User, Text, Settings, Terminal, FileText, FlaskConical, FileCode, MonitorPlay, Grid3X3, BookOpen, PenLine, CalendarDays, Network, Command, Archive, Sparkles } from 'lucide-react';
-import md5 from 'crypto-js/md5';
+import { useGravatarUrl } from '../lib/gravatar';
 
 // Components
 import SettingsDialog from './SettingsDialog';
@@ -19,11 +19,6 @@ import "./MainMenu.scss";
 import AccountDialog from './AccountDialog';
 
 
-// Function to generate gravatar URL
-const getGravatarUrl = (email: string, size = 32) => {
-  const hash = md5(email.toLowerCase().trim()).toString();
-  return `https://www.gravatar.com/avatar/${hash}?s=${size}&d=identicon`;
-};
 
 interface MainMenuConfigProps {
   MainMenu: typeof MainMenuType;
@@ -62,6 +57,7 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
     username = user.username;
     email = user.email || "";
   }
+  const gravatarSrc = useGravatarUrl(email || null, 32);
 
   const handleDashboardButtonClick = () => {
     if (!excalidrawAPI) return;
@@ -235,7 +231,7 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
           <span className="main-menu__label" style={{ gap: 0.2 }}>
             {email && (
               <img 
-                src={getGravatarUrl(email)} 
+                src={gravatarSrc} 
                 alt={username} 
                 className="main-menu__gravatar" 
                 width={20} 
