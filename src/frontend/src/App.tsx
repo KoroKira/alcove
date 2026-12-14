@@ -477,7 +477,7 @@ export default function App() {
         tabs={tabs}
         folders={folders}
         selectedTabId={selectedTabId ?? ''}
-        isAuthenticated={isAuthenticated}
+        isAuthenticated={isAuthenticated ?? false}
         isCreatingPad={isCreatingPad}
         currentUserId={user?.id}
         onSelectPad={selectTab}

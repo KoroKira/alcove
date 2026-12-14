@@ -233,8 +233,8 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       const data = await ingestOne(source);
       setIngested(data);
       setStep('preview');
-    } catch (e: any) {
-      setError(e.message || String(e));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -275,8 +275,8 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
           whisper_language: d.language,
         },
       });
-    } catch (e: any) {
-      setError(e.message || String(e));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setTranscribing(false);
     }
@@ -481,8 +481,8 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       log('✅ Terminé');
       setStep('done');
       onCreated(padId);
-    } catch (e: any) {
-      setError(e.message || String(e));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
       setStep('preview');
     }
   };
@@ -589,8 +589,8 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
         const ing = await ingestOne(item.source);
         const padId = await processOne(ing, msg => updateQueueItem(item.id, { message: msg }));
         updateQueueItem(item.id, { status: 'done', message: undefined, padId });
-      } catch (e: any) {
-        updateQueueItem(item.id, { status: 'error', message: e.message || String(e) });
+      } catch (e) {
+        updateQueueItem(item.id, { status: 'error', message: e instanceof Error ? e.message : String(e) });
       }
     }
     setQueueRunning(false);

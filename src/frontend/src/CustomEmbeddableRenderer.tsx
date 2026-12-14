@@ -103,7 +103,7 @@ export const renderCustomEmbeddable = (
           <LockIndicator appState={appState} />
         </div>
         <div className="custom-embed__content">
-          <iframe className="custom-embed__content--iframe" src={element.link} />
+          <iframe className="custom-embed__content--iframe" src={element.link ?? undefined} />
         </div>
       </div>
     );

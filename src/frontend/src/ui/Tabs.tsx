@@ -128,7 +128,7 @@ const Tabs: React.FC<TabsProps> = ({
                     padName: newPad.title
                 });
 
-                const newPadIndex = tabs.findIndex((tab: { id: any; }) => tab.id === newPad.id);
+                const newPadIndex = tabs.findIndex((tab: { id: string; }) => tab.id === newPad.id);
                 if (newPadIndex !== -1) {
                     const newStartIndex = Math.max(0, Math.min(newPadIndex - PADS_PER_PAGE + 1, tabs.length - PADS_PER_PAGE));
                     setStartPadIndex(newStartIndex);
@@ -254,8 +254,9 @@ const Tabs: React.FC<TabsProps> = ({
                     }
                 });
 
-                if (targetFeFuncA) {
-                    targetFeFuncA.setAttribute('slope', opacitySlope);
+                const feFuncTarget = targetFeFuncA as SVGFEFuncAElement | null;
+                if (feFuncTarget) {
+                    feFuncTarget.setAttribute('slope', opacitySlope);
                 }
             }
         }
@@ -331,10 +332,10 @@ const Tabs: React.FC<TabsProps> = ({
                                             </div>
                                         )}
 
-                                        {!isLoading && tabs && tabs.slice(startPadIndex, startPadIndex + PADS_PER_PAGE).map((tab: Tab, index: any) => (
+                                        {!isLoading && tabs && tabs.slice(startPadIndex, startPadIndex + PADS_PER_PAGE).map((tab: Tab, index: number) => (
                                             <div
                                                 key={tab.id}
-                                                onContextMenu={(e: { preventDefault: () => void; clientX: any; clientY: any; }) => {
+                                                onContextMenu={(e: { preventDefault: () => void; clientX: number; clientY: number; }) => {
                                                     e.preventDefault();
                                                     setContextMenu({
                                                         visible: true,
@@ -369,7 +370,7 @@ const Tabs: React.FC<TabsProps> = ({
                                                                         {/* Calculate position based on overall index in `tabs` if needed, or `startPadIndex + index + 1` */}
                                                                         {tab.sharingPolicy === "public" ? 
                                                                             <Users className="tab-position tab-users-icon" /> : 
-                                                                            <span className="tab-position">{tabs.findIndex((t: { id: any; }) => t.id === tab.id) + 1}</span>
+                                                                            <span className="tab-position">{tabs.findIndex((t: { id: string; }) => t.id === tab.id) + 1}</span>
                                                                         }
                                                                     </div>
                                                                 }
@@ -390,7 +391,7 @@ const Tabs: React.FC<TabsProps> = ({
                                                                 </span>
                                                                 {tab.sharingPolicy === "public" ? 
                                                                     <Users className="tab-position tab-users-icon" /> : 
-                                                                    <span className="tab-position">{tabs.findIndex((t: { id: any; }) => t.id === tab.id) + 1}</span>
+                                                                    <span className="tab-position">{tabs.findIndex((t: { id: string; }) => t.id === tab.id) + 1}</span>
                                                                 }
                                                             </div>
                                                         }
@@ -452,12 +453,12 @@ const Tabs: React.FC<TabsProps> = ({
                     sharingPolicy={tabs.find(tab => tab.id === contextMenu.padId)?.sharingPolicy}
                     currentUserId={currentUser?.id}
                     tabOwnerId={tabs.find(tab => tab.id === contextMenu.padId)?.ownerId}
-                    onRename={(padId: any, newName: any) => {
+                    onRename={(padId: string, newName: string) => {
                         capture("pad_renamed", { padId, newName });
                         renamePad({ padId, newName });
                     }}
-                    onDelete={(padId: any) => { // This is for 'deleteOwnedPad'
-                        const tabToCheck = tabs?.find((t: { id: any }) => t.id === padId);
+                    onDelete={(padId: string) => { // This is for 'deleteOwnedPad'
+                        const tabToCheck = tabs?.find((t: { id: string }) => t.id === padId);
                         if (tabToCheck?.isScratch) {
                             alert("Cannot delete the scratch pad");
                             return;
@@ -467,12 +468,12 @@ const Tabs: React.FC<TabsProps> = ({
                             return;
                         }
 
-                        const tabToDelete = tabs?.find((t: { id: any; }) => t.id === padId);
+                        const tabToDelete = tabs?.find((t: { id: string; }) => t.id === padId);
                         const padName = tabToDelete?.title || "";
                         capture("pad_deleted", { padId, padName });
 
                         if (padId === selectedTabId && tabs) {
-                            const otherTab = tabs.find((t: { id: any; }) => t.id !== padId);
+                            const otherTab = tabs.find((t: { id: string; }) => t.id !== padId);
                             if (otherTab) {
                                 selectTab(otherTab.id);
                             }
@@ -496,7 +497,7 @@ const Tabs: React.FC<TabsProps> = ({
                     currentTags={tabs.find(tab => tab.id === contextMenu.padId)?.tags}
                     onUpdateTags={updateTags ? (padId: string, tags: string[]) => updateTags({ padId, tags }) : undefined}
                     onClose={() => {
-                        setContextMenu((prev: any) => ({ ...prev, visible: false }));
+                        setContextMenu(prev => ({ ...prev, visible: false }));
                     }}
                 />
             )}

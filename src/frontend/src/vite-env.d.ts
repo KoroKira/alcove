@@ -17,3 +17,15 @@ declare module 'monaco-vim' {
     statusBarNode?: HTMLElement | null,
   ): { dispose: () => void };
 }
+
+// lodash.throttle / lodash.isequal ship no types; declare the used surface.
+declare module 'lodash.throttle' {
+  export default function throttle<T extends (...args: never[]) => unknown>(
+    func: T,
+    wait?: number,
+    options?: { leading?: boolean; trailing?: boolean },
+  ): T & { cancel: () => void; flush: () => ReturnType<T> };
+}
+declare module 'lodash.isequal' {
+  export default function isEqual(a: unknown, b: unknown): boolean;
+}

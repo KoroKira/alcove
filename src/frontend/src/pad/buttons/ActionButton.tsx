@@ -121,7 +121,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
         const elements = excalidrawAPI.getSceneElementsIncludingDeleted();
         
         // Find and update the parent element
-        const updatedElements = elements.map(el => {
+        const updatedElements = elements.map((el: { id: string; customData?: Record<string, unknown> }) => {
           if (el.id === element.id) {
             // Create a new customData object with the updated buttonSettings
             const customData = {
