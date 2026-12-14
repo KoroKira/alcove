@@ -112,7 +112,8 @@ services:
       ASSETS_DIR: /app/frontend/dist/assets
       FRONTEND_URL: ${FRONTEND_URL:?required}
       REGISTRATION_CONTACT_EMAIL: ${REGISTRATION_CONTACT_EMAIL:-}
-      ALLOWED_ORIGINS: ${FRONTEND_URL}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-alcove.codicam.fr,app.alcove.codicam.fr,localhost,127.0.0.1,pad}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_USER: ${POSTGRES_USER:-pad}
@@ -131,6 +132,7 @@ services:
       REDIRECT_URI: ${FRONTEND_URL}/api/auth/callback
       MCP_OAUTH_ENABLED: ${MCP_OAUTH_ENABLED:-false}
       MCP_OAUTH_RESOURCE: ${MCP_OAUTH_RESOURCE:-}
+      MCP_OAUTH_LEGACY_RESOURCES: ${MCP_OAUTH_LEGACY_RESOURCES:-}
       MCP_OAUTH_CLIENT_IDS: ${MCP_OAUTH_CLIENT_IDS:-}
       MCP_OAUTH_WRITE_ENABLED: ${MCP_OAUTH_WRITE_ENABLED:-false}
       OLLAMA_URL: http://ollama:11434
