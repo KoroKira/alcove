@@ -87,17 +87,17 @@ type ViewMode = 'edit' | 'split' | 'preview';
 
 const SAVE_DEBOUNCE_MS = 800;
 
-const CALLOUT_DEFS: Record<string, { icon: string; label: string }> = {
-  NOTE:      { icon: 'ℹ️',  label: 'Note' },
-  TIP:       { icon: '💡', label: 'Astuce' },
-  WARNING:   { icon: '⚠️', label: 'Attention' },
-  IMPORTANT: { icon: '❗', label: 'Important' },
-  CAUTION:   { icon: '🛑', label: 'Danger' },
+const CALLOUT_ICONS: Record<string, string> = {
+  NOTE: 'ℹ️', TIP: '💡', WARNING: '⚠️', IMPORTANT: '❗', CAUTION: '🛑',
+};
+type CalloutLabels = Record<string, string>;
+const CALLOUT_LABELS_FR: CalloutLabels = {
+  NOTE: 'Note', TIP: 'Astuce', WARNING: 'Attention', IMPORTANT: 'Important', CAUTION: 'Danger',
 };
 
 const CALLOUT_PATTERN = /^((?:>[ \t]?[^\n]*(?:\n|$))+)/gm;
 
-function extractCallouts(text: string, store: string[]): string {
+function extractCallouts(text: string, store: string[], labels: CalloutLabels = CALLOUT_LABELS_FR): string {
   return text.replace(CALLOUT_PATTERN, (block) => {
     const match = block.match(/^>[ \t]*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]/im);
     if (!match) return block;
@@ -110,12 +110,13 @@ function extractCallouts(text: string, store: string[]): string {
         : l.replace(/^>[ \t]?/, '')
     );
     const body = bodyLines.join('\n').trim();
-    const def = CALLOUT_DEFS[type];
-    if (!def) return block;
+    const icon = CALLOUT_ICONS[type];
+    const label = labels[type] ?? CALLOUT_LABELS_FR[type];
+    if (!icon || !label) return block;
     const bodyHtml = DOMPurify.sanitize(marked.parse(body, { async: false }) as string);
     store.push(
       `<div class="callout callout--${type.toLowerCase()}">`
-      + `<div class="callout__title"><span class="callout__icon">${def.icon}</span> ${def.label}</div>`
+      + `<div class="callout__title"><span class="callout__icon">${icon}</span> ${label}</div>`
       + `<div class="callout__body">${bodyHtml}</div></div>`
     );
     return `CALLOUT_BLOCK_${id}_END\n`;
@@ -151,10 +152,10 @@ function extractToc(md: string): TocItem[] {
 }
 
 // Render markdown + KaTeX math (no transclusion / callouts — for transcluded content)
-const renderInner = (text: string, tabs: Tab[], sourceFolder?: string): string => {
+const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLabels?: CalloutLabels): string => {
   if (!text) return '';
   const callouts: string[] = [];
-  let p = extractCallouts(text, callouts);
+  let p = extractCallouts(text, callouts, calloutLabels);
   const mathBlocks: string[] = [];
   p = p.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => {
     const id = mathBlocks.length;
@@ -181,7 +182,7 @@ const renderInner = (text: string, tabs: Tab[], sourceFolder?: string): string =
   return html;
 };
 
-const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {}, sourceFolder?: string): string => {
+const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {}, sourceFolder?: string, calloutLabels?: CalloutLabels): string => {
   if (!text) return '';
 
   // === Flashcards Q:/A: blocks (extract before markdown) ===
@@ -221,7 +222,7 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
 
   // === Callouts ===
   const callouts: string[] = [];
-  processed = extractCallouts(processed, callouts);
+  processed = extractCallouts(processed, callouts, calloutLabels);
 
   // === Block math $$...$$ ===
   const mathBlocks: string[] = [];
@@ -247,7 +248,7 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
     const transcludedContent = target ? transcluded[target.id] : undefined;
     if (target && transcludedContent) {
       const targetFolder = tabs.find(tab => tab.id === target.id)?.folder;
-      const inner = renderInner(transcludedContent, tabs, targetFolder);
+      const inner = renderInner(transcludedContent, tabs, targetFolder, calloutLabels);
       return `<TRANSCLUSION_${target.id}_START>${inner}</TRANSCLUSION_${target.id}_END>`;
     }
     if (target) return `<span class="transclusion transclusion--loading">↗ ${label}…</span>`;
@@ -284,7 +285,7 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
   Object.entries(transcluded).forEach(([padId, transcludedContent]) => {
     const target = tabs.find(t => t.id === padId);
     if (!target) return;
-    const inner = renderInner(transcludedContent, tabs, target.folder);
+    const inner = renderInner(transcludedContent, tabs, target.folder, calloutLabels);
     const block = `<div class="transclusion"><div class="transclusion__header"><span class="transclusion__arrow">↗</span><span class="transclusion__title" data-pad-id="${padId}">${target.title}</span></div><div class="transclusion__body">${inner}</div></div>`;
     html = html.replace(new RegExp(`<p>\\s*<TRANSCLUSION_${padId}_START>[\\s\\S]*?</TRANSCLUSION_${padId}_END>\\s*</p>`, 'g'), block);
     html = html.replace(new RegExp(`<TRANSCLUSION_${padId}_START>[\\s\\S]*?</TRANSCLUSION_${padId}_END>`, 'g'), block);
@@ -323,22 +324,22 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
   return html;
 };
 
-const LATEX_DEFAULT = `\\documentclass[12pt,a4paper]{article}
+const latexDefault = (t: (key: string) => string) => `\\documentclass[12pt,a4paper]{article}
 \\usepackage[utf8]{inputenc}
 \\usepackage[T1]{fontenc}
 \\usepackage{amsmath,amssymb}
 \\usepackage{geometry}
 \\geometry{margin=2.5cm}
 
-\\title{Mon document}
-\\author{Auteur}
+\\title{${t('documentPad.latexDocTitle')}}
+\\author{${t('documentPad.latexAuthor')}}
 \\date{\\today}
 
 \\begin{document}
 \\maketitle
 
-\\section{Introduction}
-Bienvenue dans l'éditeur \\LaTeX{} intégré.
+\\section{${t('documentPad.latexIntroSection')}}
+${t('documentPad.latexWelcome')}
 
 \\end{document}
 `;
@@ -465,7 +466,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     lastUpdatedAt.current = null;
     Promise.all([
       apiFetch(`/api/pad/${padId}`).then(async r => {
-        if (!r.ok) throw new Error(`Chargement du document impossible (${r.status}).`);
+        if (!r.ok) throw new Error(t('documentPad.loadFailedStatus', { status: r.status }));
         return r.json();
       }),
       isLatex ? Promise.resolve({ backlinks: [] }) : apiFetch(`/api/pad/${padId}/backlinks`).then(r => r.json()).catch(() => ({ backlinks: [] })),
@@ -473,7 +474,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       .then(([padData, blData]) => {
         if (!active) return;
         const loaded = isLatex ? (padData?.data?.source || padData?.content || '') : (padData?.content || '');
-        const initial = !loaded && pendingContent ? pendingContent : (loaded || (isLatex ? LATEX_DEFAULT : ''));
+        const initial = !loaded && pendingContent ? pendingContent : (loaded || (isLatex ? latexDefault(t) : ''));
         const localDraft = readLocalDocumentDraft(padId);
         if (localDraft && localDraft.content !== initial) setRecoveryDraft(localDraft);
         else {
@@ -485,7 +486,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         setContent(initial);
         lastUpdatedAt.current = padData?.updated_at ?? null;
         if (!loaded && pendingContent) scheduleSave(pendingContent);
-        if (!loaded && isLatex && !pendingContent) scheduleSave(LATEX_DEFAULT);
+        if (!loaded && isLatex && !pendingContent) scheduleSave(latexDefault(t));
         setSaveStatus('saved');
         setBacklinks(blData?.backlinks || []);
         setVideoBundle((padData?.video as StoredVideoBundle | undefined) ?? null);
@@ -500,7 +501,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         console.error(error);
         const localDraft = readLocalDocumentDraft(padId);
         if (localDraft) setRecoveryDraft(localDraft);
-        setLoadError(error instanceof Error ? error.message : 'Chargement du document impossible.');
+        setLoadError(error instanceof Error ? error.message : t('documentPad.loadFailed'));
         onContentLoaded?.();
       })
       .finally(() => { if (active) setLoading(false); });
@@ -526,7 +527,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
         let summary = '';
         const { summarize } = await import('../lib/aiPrompts');
-        await summarize(model, yContent, 'fr', (chunk) => { summary += chunk; });
+        await summarize(model, yContent, i18n.language.startsWith('fr') ? 'fr' : 'en', (chunk) => { summary += chunk; });
         summary = summary.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
         setContent(prev => {
           const next = prev.replace(marker, summary || '');
@@ -563,11 +564,11 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         setLatexLog(null);
         setLatexStatus('ok');
       } else {
-        setLatexLog(data.log ?? 'Erreur inconnue');
+        setLatexLog(data.log ?? t('documentPad.latexUnknownError'));
         setLatexStatus('err');
       }
     } catch {
-      setLatexLog('Impossible de contacter le serveur de compilation.');
+      setLatexLog(t('documentPad.latexServerUnreachable'));
       setLatexStatus('err');
     }
   }, []);
@@ -593,7 +594,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
           });
           if (res.status === 409 && padIdRef.current === padId) {
             const latestResponse = await apiFetch(`/api/pad/${padId}`);
-            if (!latestResponse.ok) throw new Error(`Impossible de relire le document (${latestResponse.status}).`);
+            if (!latestResponse.ok) throw new Error(t('documentPad.rereadFailed', { status: latestResponse.status }));
             const latest = await latestResponse.json();
             const latestContent = isLatex
               ? (latest?.data?.source || latest?.content || '')
@@ -668,7 +669,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       else scheduleSave(contentRef.current);
     } catch (cause) {
       if (padIdRef.current === conflictPadId) {
-        setConflictResolutionError(cause instanceof Error ? cause.message : 'Résolution du conflit impossible.');
+        setConflictResolutionError(cause instanceof Error ? cause.message : t('documentPad.conflictResolveFailed'));
       }
     } finally {
       if (padIdRef.current === conflictPadId) setConflictResolving(false);
@@ -697,7 +698,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const regenerateReport = useCallback(async () => {
     if (!videoBundle || !videoBundle.transcript_segments?.length || regenBusy) return;
     setRegenBusy(true);
-    setRegenProgress('Démarrage…');
+    setRegenProgress(t('documentPad.regenStarting'));
     try {
       const { videoReport } = await import('../lib/videoReport');
       const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
@@ -710,14 +711,14 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         ...(videoBundle.duration != null ? { duration: videoBundle.duration } : {}),
         chapters: videoBundle.chapters ?? [],
         transcript_segments: videoBundle.transcript_segments,
-        lang: 'fr',
+        lang: i18n.language.startsWith('fr') ? 'fr' : 'en',
       }, (e) => {
         if (e.kind === 'progress' && e.msg) setRegenProgress(e.msg);
         else if (e.kind === 'document') report = e.content || '';
         else if (e.kind === 'error') regenError = e.error || 'regen failed';
       });
       if (regenError && !report) throw new Error(regenError);
-      if (!report) throw new Error('Rapport vide');
+      if (!report) throw new Error(t('documentPad.regenEmptyReport'));
       // Splice: keep the video-meta comment + header + user's ## Notes block.
       setContent(prev => {
         const next = replaceReportBody(prev, report);
@@ -726,7 +727,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         return next;
       });
     } catch (e) {
-      setRegenProgress('Erreur — voir la console');
+      setRegenProgress(t('documentPad.regenErrorConsole'));
       console.error('[alcove] regenerate report failed:', e);
     } finally {
       setRegenBusy(false);
@@ -752,7 +753,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data?.detail || 'clip failed');
-      const block = `\n\n## 🔗 ${data.title}\n\n> Source : ${data.url}\n\n${data.markdown}\n`;
+      const block = `\n\n## 🔗 ${data.title}\n\n> ${t('documentPad.clipSourceLabel')} : ${data.url}\n\n${data.markdown}\n`;
       setContent(prev => {
         const next = prev + block;
         scheduleSave(next);
@@ -860,6 +861,11 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const renderedHtml = renderContent(
     videoMeta ? stripVideoMeta(content) : content,
     tabs, transcluded, sourceFolder,
+    {
+      NOTE: t('documentPad.calloutNote'), TIP: t('documentPad.calloutTip'),
+      WARNING: t('documentPad.calloutWarning'), IMPORTANT: t('documentPad.calloutImportant'),
+      CAUTION: t('documentPad.calloutCaution'),
+    },
   );
   const monacoTheme = (theme === 'light' || !globalThemeDark) ? 'light' : 'vs-dark';
 
@@ -909,7 +915,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
           btn.className = 'video-timestamp';
           btn.dataset.seek = String(seconds);
           btn.textContent = m[1] ?? '';
-          btn.title = `Jump to ${m[1]}`;
+          btn.title = t('documentPad.jumpTo', { time: m[1] ?? '' });
           frag.appendChild(btn);
         }
         last = idx + m[0].length;
@@ -1049,19 +1055,19 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
             <div class="flashdeck__header">
               <span class="flashdeck__counter">${current + 1} / ${total}</span>
               <span class="flashdeck__score">✅ ${score.ok} ❌ ${score.ko}</span>
-              ${dueCount > 0 ? `<span class="flashdeck__due">${dueCount} à réviser</span>` : ''}
+              ${dueCount > 0 ? `<span class="flashdeck__due">${t('documentPad.flashDue', { count: dueCount })}</span>` : ''}
             </div>
-            ${!isDue && card.n > 0 ? `<div class="flashdeck__next-due">Prochaine révision dans ${card.due - today()} jour(s)</div>` : ''}
+            ${!isDue && card.n > 0 ? `<div class="flashdeck__next-due">${t('documentPad.flashNextDue', { count: card.due - today() })}</div>` : ''}
             <div class="flashdeck__card${flipped ? ' flashdeck__card--flipped' : ''}">
               <div class="flashdeck__front"><span class="flashdeck__label">Q</span><div class="flashdeck__text">${q}</div></div>
               <div class="flashdeck__back"><span class="flashdeck__label">A</span><div class="flashdeck__text">${a}</div></div>
             </div>
             ${flipped ? `
               <div class="flashdeck__actions">
-                <button class="flashdeck__btn flashdeck__btn--ko" data-r="ko">❌ Difficile</button>
-                <button class="flashdeck__btn flashdeck__btn--ok" data-r="ok">✅ Facile</button>
+                <button class="flashdeck__btn flashdeck__btn--ko" data-r="ko">❌ ${t('documentPad.flashHard')}</button>
+                <button class="flashdeck__btn flashdeck__btn--ok" data-r="ok">✅ ${t('documentPad.flashEasy')}</button>
               </div>` : `
-              <button class="flashdeck__flip">Révéler la réponse</button>
+              <button class="flashdeck__flip">${t('documentPad.flashReveal')}</button>
             `}
           </div>`;
 
@@ -1081,32 +1087,32 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
 
       render();
     });
-  }, [renderedHtml, padId]);
+  }, [renderedHtml, padId, t]);
 
   const exportMarkdown = () => {
     setExportError(null);
     try {
       downloadMarkdown(contentRef.current, tabs.find(tab => tab.id === padId)?.title || 'document');
     } catch {
-      setExportError('Le téléchargement Markdown n’a pas démarré. Réessaie ou copie le contenu du document.');
+      setExportError(t('documentPad.exportMdFailed'));
     }
   };
 
   const exportPdf = () => {
     setExportError(null);
-    const tab = tabs.find(t => t.id === padId);
+    const tab = tabs.find(tab => tab.id === padId);
     const title = tab?.title || 'Document';
     const safeTitle = escapeHtmlText(title);
-    const dateStr = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    const dateStr = new Date().toLocaleDateString(i18n.language, { day: 'numeric', month: 'long', year: 'numeric' });
     let win: Window | null = null;
     try {
       win = window.open('', '_blank');
       if (!win) {
-        setExportError('L’export PDF a été bloqué par le navigateur. Autorise les fenêtres surgissantes pour Alcove, puis réessaie.');
+        setExportError(t('documentPad.exportPdfBlocked'));
         return;
       }
       win.opener = null;
-      win.document.write(`<!DOCTYPE html><html lang="fr"><head>
+      win.document.write(`<!DOCTYPE html><html lang="${i18n.language}"><head>
 <meta charset="UTF-8">
 <title>${safeTitle}</title>
 <style>
@@ -1165,19 +1171,19 @@ ${renderedHtml}
       win.document.close();
     } catch {
       win?.close();
-      setExportError('Impossible de préparer le PDF. Réessaie ou exporte le document en Markdown.');
+      setExportError(t('documentPad.exportPdfFailed'));
     }
   };
 
   const statusLabel =
     saveStatus === 'saving' ? t('editor.saving')
     : saveStatus === 'unsaved' ? t('editor.unsaved')
-    : saveStatus === 'conflict' ? '⚠️ Modifié ailleurs — résolution nécessaire'
+    : saveStatus === 'conflict' ? t('documentPad.conflictStatus')
     : t('editor.saved');
   const restoreBlockedReason = recoveryDraft
-    ? 'Récupère ou écarte le brouillon local avant de restaurer une version.'
+    ? t('documentPad.restoreBlockedDraft')
     : saveStatus !== 'saved' || saveTimer.current
-      ? 'Attends la fin de la sauvegarde avant de restaurer une version.'
+      ? t('documentPad.restoreBlockedSaving')
       : undefined;
   const snapshotBlockedReason = recoveryDraft
     ? t('editor.snapshotResolveDraft')
@@ -1205,7 +1211,7 @@ ${renderedHtml}
       <span className={`document-pad__status document-pad__status--${saveStatus}`}>{statusLabel}</span>
       {saveStatus === 'unsaved' && (
         <Button variant="ghost" size="sm" className="document-pad__retry-save" onClick={() => scheduleSave(contentRef.current)}>
-          Réessayer
+          {t('documentPad.retry')}
         </Button>
       )}
     </>
@@ -1225,12 +1231,12 @@ ${renderedHtml}
   if (loadError) {
     return (
       <div className="document-pad document-pad--loading document-pad__load-error" role="alert">
-        <EmptyState title={loadError} description="Le contenu du document n’a pas été remplacé." />
+        <EmptyState title={loadError} description={t('documentPad.loadErrorDescription')} />
         {recoveryDraft && (
-          <Button variant="ghost" size="sm" className="document-pad__retry-save" onClick={recoverLocalDraft}>Restaurer le brouillon local</Button>
+          <Button variant="ghost" size="sm" className="document-pad__retry-save" onClick={recoverLocalDraft}>{t('documentPad.restoreLocalDraft')}</Button>
         )}
         <Button variant="ghost" size="sm" className="document-pad__retry-save" onClick={() => setLoadAttempt(attempt => attempt + 1)}>
-          Réessayer le chargement
+          {t('documentPad.retryLoad')}
         </Button>
       </div>
     );
@@ -1240,19 +1246,19 @@ ${renderedHtml}
     <div ref={containerRef} className={`document-pad document-pad--${theme}${focusMode ? ' document-pad--focus' : ''}`}>
       {recoveryDraft && (
         <div className="document-pad__recovery" role="status">
-          <span>Un brouillon local non sauvegardé a été retrouvé. La version serveur reste intacte.</span>
+          <span>{t('documentPad.recoveryFound')}</span>
           <div className="document-pad__recovery-actions">
-            <Button variant="ghost" size="sm" onClick={recoverLocalDraft}>Restaurer le brouillon</Button>
-            <Button variant="ghost" size="sm" onClick={discardLocalDraft}>Ignorer</Button>
+            <Button variant="ghost" size="sm" onClick={recoverLocalDraft}>{t('documentPad.restoreDraft')}</Button>
+            <Button variant="ghost" size="sm" onClick={discardLocalDraft}>{t('documentPad.ignore')}</Button>
           </div>
         </div>
       )}
       {saveStatus === 'conflict' && (
         <div className="document-pad__recovery" role="status">
-          <span>Une autre version existe sur le serveur. Ton brouillon local est conservé.</span>
+          <span>{t('documentPad.conflictOtherVersion')}</span>
           <div className="document-pad__recovery-actions">
             <Button variant="ghost" size="sm" onClick={() => void resolveSaveConflict()} disabled={conflictResolving}>
-              {conflictResolving ? 'Protection et enregistrement…' : 'Garder mon brouillon'}
+              {conflictResolving ? t('documentPad.conflictProtecting') : t('documentPad.keepMyDraft')}
             </Button>
           </div>
           {conflictResolutionError && <span className="document-pad__recovery-error" role="alert">{conflictResolutionError}</span>}
@@ -1260,7 +1266,7 @@ ${renderedHtml}
       )}
       {draftStorageFailed && saveStatus !== 'saved' && (
         <div className="document-pad__recovery-error" role="alert">
-          Le navigateur n’a pas pu conserver de copie locale. Garde cette page ouverte et réessaie.
+          {t('documentPad.draftStorageFailed')}
         </div>
       )}
       {!focusMode && (
@@ -1284,13 +1290,13 @@ ${renderedHtml}
                 className="document-pad__toolbar-btn document-pad__toolbar-btn--compile"
                 onClick={() => compileLatex(content)}
                 disabled={latexStatus === 'compiling'}
-                title="Compiler le LaTeX (PDF)"
+                title={t('documentPad.compileTitle')}
               >
-                <Play size={13} /> Compiler
+                <Play size={13} /> {t('documentPad.compile')}
               </Button>
               {latexStatus !== 'idle' && (
                 <span className={`document-pad__status document-pad__status--${latexStatus === 'ok' ? 'saved' : latexStatus === 'err' ? 'unsaved' : 'saving'}`}>
-                  {latexStatus === 'compiling' ? 'Compilation…' : latexStatus === 'ok' ? '✓ PDF prêt' : '✗ Erreur'}
+                  {latexStatus === 'compiling' ? t('documentPad.compiling') : latexStatus === 'ok' ? t('documentPad.pdfReady') : t('documentPad.error')}
                 </span>
               )}
               {saveStatusControl}
@@ -1301,7 +1307,7 @@ ${renderedHtml}
           ) : (
             <>
               {wordCount > 0 && (
-                <span className="document-pad__stats" title={`${wordCount} mots · ${readingTime} min`}>
+                <span className="document-pad__stats" title={`${t('editor.words', { count: wordCount })} · ${t('editor.readingTime', { min: readingTime })}`}>
                   {t('editor.words', { count: wordCount })} · {t('editor.readingTime', { min: readingTime })}
                 </span>
               )}
@@ -1315,7 +1321,7 @@ ${renderedHtml}
                 <Button variant="ghost" size="sm"
                   className={`document-pad__toolbar-btn document-pad__toolbar-btn--flash${viewMode !== 'edit' ? ' active' : ''}`}
                   onClick={() => setViewMode(viewMode === 'edit' ? 'split' : viewMode)}
-                  title={`${flashcardCount} carte${flashcardCount > 1 ? 's' : ''} — passe en Preview pour réviser`}
+                  title={t('documentPad.flashcardsTitle', { count: flashcardCount })}
                 >
                   <BookOpen size={14} />
                   <span className="document-pad__flash-count">{flashcardCount}</span>
@@ -1330,7 +1336,7 @@ ${renderedHtml}
                   <List size={14} />
                 </IconButton>
               )}
-              <IconButton size="sm" label={vimMode ? 'Désactiver le mode Vim' : 'Activer le mode Vim'}
+              <IconButton size="sm" label={vimMode ? t('documentPad.vimDisable') : t('documentPad.vimEnable')}
                 className={`document-pad__toolbar-btn${vimMode ? ' active' : ''}`}
                 onClick={toggleVim}
                 aria-pressed={vimMode}
@@ -1346,9 +1352,9 @@ ${renderedHtml}
                   href={sourceUrl}
                   target="_blank"
                   rel="noreferrer"
-                  title="Ouvrir la source originale"
+                  title={t('documentPad.openOriginalSource')}
                 >
-                  <ExternalLink size={14} /> Source
+                  <ExternalLink size={14} /> {t('documentPad.source')}
                 </a>
               )}
               <IconButton size="sm" label={snapshotBlockedReason || (snapshotStatus === 'saving' ? t('editor.snapshotSaving') : t('editor.snapshot'))}
@@ -1376,7 +1382,7 @@ ${renderedHtml}
               <Button variant="ghost" size="sm" className="document-pad__toolbar-btn" onClick={exportPdf} title={t('editor.exportPdf')} aria-label={t('editor.exportPdf')}>
                 <FileText size={14} /> PDF
               </Button>
-              <IconButton size="sm" label="Enregistrer comme template"
+              <IconButton size="sm" label={t('documentPad.saveAsTemplate')}
                 className="document-pad__toolbar-btn"
                 onClick={() => setTemplateOpen(true)}
               >
@@ -1415,7 +1421,7 @@ ${renderedHtml}
             const restored = await reloadRestoredDocument(restoredPadId);
             if (padIdRef.current !== restoredPadId) return;
             if (restoreStartContent.current !== contentRef.current) {
-              throw new Error('Restauration effectuée, mais des modifications locales sont arrivées pendant l’opération. Elles restent dans l’éditeur et le brouillon local. Exporte-les avant de recharger.');
+              throw new Error(t('documentPad.restoreLocalChanges'));
             }
             lastUpdatedAt.current = restored.updatedAt;
             persistedContent.current = restored.content;
@@ -1479,7 +1485,7 @@ ${renderedHtml}
                   <iframe
                     className="document-pad__latex-pdf"
                     src={latexPdfUrl}
-                    title="Aperçu PDF"
+                    title={t('documentPad.pdfPreview')}
                   />
                   {latexLog && latexStatus === 'err' && (
                     <div className="document-pad__latex-log">
@@ -1490,7 +1496,7 @@ ${renderedHtml}
               ) : (
                 <div className="document-pad__latex-placeholder">
                   <Play size={32} />
-                  <span>Clique sur <strong>Compiler</strong> pour générer le PDF</span>
+                  <span>{t('documentPad.latexPlaceholderPrefix')}<strong>{t('documentPad.compile')}</strong>{t('documentPad.latexPlaceholderSuffix')}</span>
                   {latexStatus === 'err' && latexLog && (
                     <pre className="document-pad__latex-log-inline">{latexLog}</pre>
                   )}
@@ -1501,8 +1507,8 @@ ${renderedHtml}
                 {tocOpen && tocItems.length > 0 && (
                   <div className="document-pad__toc">
                     <div className="document-pad__toc-header">
-                      <span>Sommaire</span>
-                      <IconButton size="sm" label="Fermer le sommaire" onClick={() => setTocOpen(false)}>×</IconButton>
+                      <span>{t('documentPad.tocTitle')}</span>
+                      <IconButton size="sm" label={t('documentPad.closeToc')} onClick={() => setTocOpen(false)}>×</IconButton>
                     </div>
                     <nav className="document-pad__toc-list">
                       {tocItems.map((item, i) => (
@@ -1537,7 +1543,7 @@ ${renderedHtml}
                   <div className="document-pad__backlinks">
                     <div className="document-pad__backlinks-title">
                       <Link size={13} />
-                      Liens entrants ({backlinks.length})
+                      {t('editor.backlinks', { count: backlinks.length })}
                     </div>
                     <div className="document-pad__backlinks-list">
                       {backlinks.map(bl => (
@@ -1556,7 +1562,7 @@ ${renderedHtml}
                   <div className="document-pad__backlinks document-pad__related">
                     <div className="document-pad__backlinks-title">
                       <Sparkles size={13} />
-                      Notes reliées ({related.length})
+                      {t('documentPad.relatedNotes', { count: related.length })}
                     </div>
                     <div className="document-pad__backlinks-list">
                       {related.map(r => (
@@ -1564,7 +1570,7 @@ ${renderedHtml}
                           key={r.pad_id}
                           className="document-pad__backlink-item document-pad__related-item"
                           onClick={() => onSelectPad?.(r.pad_id)}
-                          title={`Similarité ${Math.round(r.score * 100)}%`}
+                          title={t('documentPad.similarity', { percent: Math.round(r.score * 100) })}
                         >
                           <span>{r.pad_name}</span>
                           <span className="document-pad__related-score">
@@ -1578,7 +1584,7 @@ ${renderedHtml}
                 {related && related.length === 0 && notIndexed && (
                   <div className="document-pad__backlinks document-pad__related document-pad__related--hint">
                     <Sparkles size={13} />
-                    <span>Notes reliées : indexe ce pad depuis le panneau IA (mode RAG → Indexer tout) pour voir les correspondances sémantiques.</span>
+                    <span>{t('documentPad.relatedHint')}</span>
                   </div>
                 )}
               </>
@@ -1590,15 +1596,15 @@ ${renderedHtml}
       <Dialog open={clipOpen} onClose={() => setClipOpen(false)} title={t('editor.clipTitle')}>
         <Input label={t('editor.clipPrompt')} value={clipValue} onChange={e => setClipValue(e.target.value)} placeholder="https://…" autoFocus />
         <div className="document-pad__dialog-actions">
-          <Button variant="ghost" onClick={() => setClipOpen(false)}>Annuler</Button>
-          <Button loading={clipping} disabled={!clipValue.trim()} onClick={() => { setClipOpen(false); void clipUrl(clipValue); }}>Importer</Button>
+          <Button variant="ghost" onClick={() => setClipOpen(false)}>{t('documentPad.cancel')}</Button>
+          <Button loading={clipping} disabled={!clipValue.trim()} onClick={() => { setClipOpen(false); void clipUrl(clipValue); }}>{t('documentPad.import')}</Button>
         </div>
       </Dialog>
-      <Dialog open={templateOpen} onClose={() => setTemplateOpen(false)} title="Enregistrer comme template">
-        <Input label="Nom du template" value={templateName} onChange={e => setTemplateName(e.target.value)} autoFocus />
+      <Dialog open={templateOpen} onClose={() => setTemplateOpen(false)} title={t('documentPad.saveAsTemplate')}>
+        <Input label={t('documentPad.templateName')} value={templateName} onChange={e => setTemplateName(e.target.value)} autoFocus />
         <div className="document-pad__dialog-actions">
-          <Button variant="ghost" onClick={() => setTemplateOpen(false)}>Annuler</Button>
-          <Button disabled={!templateName.trim()} onClick={() => { saveUserTemplate({ icon: '📝', title: templateName.trim(), content }); setTemplateName(''); setTemplateOpen(false); }}>Enregistrer</Button>
+          <Button variant="ghost" onClick={() => setTemplateOpen(false)}>{t('documentPad.cancel')}</Button>
+          <Button disabled={!templateName.trim()} onClick={() => { saveUserTemplate({ icon: '📝', title: templateName.trim(), content }); setTemplateName(''); setTemplateOpen(false); }}>{t('documentPad.save')}</Button>
         </div>
       </Dialog>
     </div>
