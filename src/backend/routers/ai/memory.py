@@ -12,6 +12,12 @@ about the user and their projects. These pads:
     extraction prompt runs in the browser (see aiPrompts.ts::memoryExtract);
     the server only reads/writes the underlying pads.
 """
+import logging
+
+logger = logging.getLogger(__name__)
+
+from error_logging import log_best_effort_failure
+
 import re
 from uuid import UUID
 from typing import Optional
@@ -235,7 +241,8 @@ async def write_memory(
             reason=f"agent:{body.op}:{(body.reason or '')[:60]}",
         )
     except Exception:
-        pass  # snapshot failure shouldn't block a memory write
+        # Snapshot failure shouldn't block a memory write, but must be visible.
+        log_best_effort_failure(logger, "memory_snapshot", pad_id=pad.id)
 
     new_body = body.content.strip()
     if body.op == "replace":

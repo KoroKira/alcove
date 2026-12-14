@@ -1,4 +1,10 @@
 """Single application service for legacy sharing and durable memberships."""
+import logging
+
+logger = logging.getLogger(__name__)
+
+from error_logging import log_best_effort_failure
+
 
 from typing import Any
 from uuid import UUID
@@ -33,6 +39,7 @@ class MembershipService:
         except Exception:
             # Cache invalidation is best-effort; PostgreSQL remains the source
             # of truth and the next read will repopulate the cache.
+            log_best_effort_failure(logger, "membership_cache_invalidate", pad_id=pad_id)
             return
 
     async def _get_pad(self, pad_id: UUID) -> PadStore:
