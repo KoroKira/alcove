@@ -3,14 +3,14 @@
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  background: var(--color-surface-lowest, var(--ap-bg0));
+  background: var(--ap-bg0);
 }
 
 /* ── Toolbar ── */
 .kanban__toolbar {
   align-items: center;
-  background: var(--color-surface-mid, var(--ap-bg2));
-  border-bottom: 1px solid var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg2);
+  border-bottom: 1px solid var(--ap-bg3);
   display: flex;
   flex-shrink: 0;
   justify-content: space-between;
@@ -18,7 +18,7 @@
 }
 
 .kanban__toolbar-title {
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   font-size: var(--ap-text-xs);
   font-weight: 700;
   letter-spacing: 0.07em;
@@ -32,7 +32,7 @@
 }
 
 .kanban__toolbar-hint {
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   font-size: var(--ap-text-xs);
 }
 
@@ -62,8 +62,8 @@
 
 /* ── Schema panel (left sidebar) ── */
 .schema-panel {
-  background: var(--color-surface-mid, var(--ap-bg2));
-  border-right: 1px solid var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg2);
+  border-right: 1px solid var(--ap-bg3);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -72,11 +72,11 @@
 
 .schema-panel__header {
   align-items: center;
-  border-bottom: 1px solid var(--color-surface-high, var(--ap-bg3));
+  border-bottom: 1px solid var(--ap-bg3);
   display: flex;
   font-size: var(--ap-text-xs);
   font-weight: 700;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   justify-content: space-between;
   padding: 10px var(--ap-space-3);
 }
@@ -85,12 +85,12 @@
   background: none;
   border: none;
   border-radius: var(--ap-radius-xs);
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   cursor: pointer;
   display: flex;
   padding: 2px;
 
-  &:hover { color: var(--color-on-surface, var(--ap-text0)); }
+  &:hover { color: var(--ap-text0); }
 }
 
 .schema-panel__body {
@@ -112,13 +112,13 @@
 
   &::-webkit-scrollbar { height: 6px; }
   &::-webkit-scrollbar-track { background: transparent; }
-  &::-webkit-scrollbar-thumb { background: var(--color-surface-high, var(--ap-bg3)); border-radius: var(--ap-radius-xs); }
+  &::-webkit-scrollbar-thumb { background: var(--ap-bg3); border-radius: var(--ap-radius-xs); }
 }
 
 /* ── Column ── */
 .kanban__column {
-  background: var(--color-surface-mid, var(--ap-bg2));
-  border: 1px solid var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg2);
+  border: 1px solid var(--ap-bg3);
   border-radius: var(--ap-radius-lg);
   display: flex;
   flex-direction: column;
@@ -143,7 +143,7 @@
 }
 
 .kanban__col-title {
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   cursor: default;
   flex: 1;
   font-size: var(--ap-text-sm);
@@ -162,7 +162,7 @@
 }
 
 .kanban__col-del {
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
 
   &:hover { background: rgba(var(--ap-red-rgb, 243,139,168), 0.12); color: var(--ap-red, var(--ap-red)); }
 }
@@ -178,7 +178,7 @@
 
   &::-webkit-scrollbar { width: 4px; }
   &::-webkit-scrollbar-track { background: transparent; }
-  &::-webkit-scrollbar-thumb { background: var(--color-surface-high, var(--ap-bg3)); border-radius: 2px; }
+  &::-webkit-scrollbar-thumb { background: var(--ap-bg3); border-radius: 2px; }
 }
 
 .kanban__cards .ap-empty {
@@ -191,7 +191,7 @@
 
 /* ── Card (compact) ── */
 .kanban__card {
-  background: var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg3);
   border: 1px solid rgba(var(--ap-text0-rgb), 0.06);
   border-left: 3px solid transparent;
   border-radius: var(--ap-radius-md);
@@ -214,7 +214,7 @@
 }
 
 .kanban__card-grip {
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   cursor: grab;
   flex-shrink: 0;
   margin-top: 2px;
@@ -225,7 +225,7 @@
 }
 
 .kanban__card-title {
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   flex: 1;
   font-size: var(--ap-text-xs);
   line-height: 1.4;
@@ -255,7 +255,7 @@
   height: 18px;
   width: 18px;
 
-  .kanban__card:hover & { color: var(--color-on-surface-low, var(--ap-text2)); }
+  .kanban__card:hover & { color: var(--ap-text2); }
   &:hover { background: rgba(var(--ap-red-rgb, 243,139,168), 0.15); color: var(--ap-red, var(--ap-red)) !important; }
 }
 
@@ -269,7 +269,7 @@
 
 .kanban__card-due {
   align-items: center;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   display: flex;
   font-size: var(--ap-text-xs);
   gap: 3px;
@@ -279,7 +279,7 @@
 
 .kanban__card-att {
   align-items: center;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   display: flex;
   font-size: var(--ap-text-xs);
   gap: 3px;
@@ -292,12 +292,12 @@
 }
 
 .kanban__card-field-name {
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   font-size: var(--ap-text-xs);
 }
 
 .kanban__card-field-val {
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   font-size: var(--ap-text-xs);
   font-weight: 500;
 }
@@ -314,7 +314,7 @@
 .kanban__add-card {
   border-color: transparent;
   border-style: dashed;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   flex: 1;
   justify-content: flex-start;
 
@@ -330,14 +330,14 @@
 }
 
 .kanban__tpl-btn {
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
 
   &:hover { border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.3); color: var(--ap-accent, var(--ap-accent)); }
 }
 
 .kanban__tpl-menu {
-  background: var(--color-surface-mid, var(--ap-bg2));
-  border: 1px solid var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg2);
+  border: 1px solid var(--ap-bg3);
   border-radius: var(--ap-radius-md);
   bottom: calc(100% + 4px);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
@@ -352,7 +352,7 @@
 .kanban__tpl-item {
   border: 0;
   border-radius: 0;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   justify-content: flex-start;
   min-height: 0;
   width: 100%;
@@ -363,10 +363,10 @@
 }
 
 .kanban__add-col {
-  background: var(--color-surface-mid, var(--ap-bg2));
-  border: 2px dashed var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg2);
+  border: 2px dashed var(--ap-bg3);
   border-radius: var(--ap-radius-lg);
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   flex-direction: column;
   flex-shrink: 0;
   height: 100px;
@@ -388,8 +388,8 @@
 }
 
 .card-modal {
-  background: var(--color-surface-mid, var(--ap-bg2));
-  border: 1px solid var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg2);
+  border: 1px solid var(--ap-bg3);
   border-radius: var(--ap-radius-xl);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
   display: flex;
@@ -401,7 +401,7 @@
   width: 480px;
 
   &::-webkit-scrollbar { width: 4px; }
-  &::-webkit-scrollbar-thumb { background: var(--color-surface-high, var(--ap-bg3)); border-radius: 2px; }
+  &::-webkit-scrollbar-thumb { background: var(--ap-bg3); border-radius: 2px; }
 }
 
 .card-modal__header {
@@ -420,7 +420,7 @@
   border: none;
   border-left: 3px solid transparent;
   border-radius: var(--ap-radius-xs);
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   cursor: pointer;
   font-family: inherit;
   font-size: var(--ap-text-xs);
@@ -430,20 +430,20 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
 
-  option { background: var(--color-surface-mid, var(--ap-bg2)); }
+  option { background: var(--ap-bg2); }
 }
 
 .card-modal__close {
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
 
-  &:hover { background: rgba(var(--ap-text0-rgb), 0.1); color: var(--color-on-surface, var(--ap-text0)); }
+  &:hover { background: rgba(var(--ap-text0-rgb), 0.1); color: var(--ap-text0); }
 }
 
 .card-modal__title {
   background: none;
   border: none;
   border-bottom: 1px solid rgba(var(--ap-text0-rgb), 0.1);
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   font-family: inherit;
   font-size: var(--ap-text-md);
   font-weight: 700;
@@ -486,7 +486,7 @@
 
 .card-modal__section-label {
   align-items: center;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   display: flex;
   font-size: var(--ap-text-xs);
   font-weight: 700;
@@ -500,7 +500,7 @@
   background: rgba(var(--ap-text0-rgb), 0.03);
   border: 1px solid rgba(var(--ap-text0-rgb), 0.08);
   border-radius: var(--ap-radius-md);
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   font-family: inherit;
   font-size: var(--ap-text-sm);
   line-height: 1.6;
@@ -521,10 +521,10 @@
 }
 
 .card-modal__date-input {
-  background: var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg3);
   border: 1px solid transparent;
   border-radius: var(--ap-radius-sm);
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   cursor: pointer;
   font-family: inherit;
   font-size: var(--ap-text-xs);
@@ -538,7 +538,7 @@
 }
 
 .card-modal__date-clear {
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   height: 20px;
   width: 20px;
 
@@ -585,7 +585,7 @@
 
 .card-modal__prop-label {
   align-items: center;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   display: flex;
   flex-shrink: 0;
   font-size: var(--ap-text-xs);
@@ -594,10 +594,10 @@
 }
 
 .card-modal__column-select {
-  background: var(--color-surface-lowest, var(--ap-bg0));
+  background: var(--ap-bg0);
   border: 1px solid rgba(var(--ap-text0-rgb), 0.12);
   border-radius: var(--ap-radius-sm);
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   flex: 1;
   font: inherit;
   min-height: 40px;
@@ -605,7 +605,7 @@
 }
 
 .card-modal__column-select option {
-  background: var(--color-surface-mid, var(--ap-bg2));
+  background: var(--ap-bg2);
 }
 
 /* Inline add-property form */
@@ -622,17 +622,17 @@
 
 
 .card-modal__field-type {
-  background: var(--color-surface-lowest, var(--ap-bg0));
+  background: var(--ap-bg0);
   border: 1px solid rgba(var(--ap-text0-rgb), 0.1);
   border-radius: var(--ap-radius-sm);
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   cursor: pointer;
   font-family: inherit;
   font-size: var(--ap-text-xs);
   outline: none;
   padding: var(--ap-space-1) var(--ap-space-2);
 
-  option { background: var(--color-surface-mid, var(--ap-bg2)); }
+  option { background: var(--ap-bg2); }
 }
 
 /* Add property button */

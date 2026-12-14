@@ -72,12 +72,12 @@ function varsToTheme(name: string, dark: boolean, vars: Record<string, string>):
     vars: {
       ...vars,
       '--ap-accent-rgb': hexToRgb(accent),
-      '--color-surface': vars['--ap-bg1'] ?? vars['--ap-bg0'] ?? '#181825',
-      '--color-surface-lowest': vars['--ap-bg0'] ?? '#1e1e2e',
-      '--color-surface-mid': vars['--ap-bg2'] ?? '#313244',
-      '--color-surface-high': vars['--ap-bg3'] ?? '#45475a',
-      '--color-on-surface': vars['--ap-text0'] ?? '#cdd6f4',
-      '--color-on-surface-low': vars['--ap-text2'] ?? '#a6adc8',
+      '--ap-bg1': vars['--ap-bg1'] ?? vars['--ap-bg0'] ?? '#181825',
+      '--ap-bg0': vars['--ap-bg0'] ?? '#1e1e2e',
+      '--ap-bg2': vars['--ap-bg2'] ?? '#313244',
+      '--ap-bg3': vars['--ap-bg3'] ?? '#45475a',
+      '--ap-text0': vars['--ap-text0'] ?? '#cdd6f4',
+      '--ap-text2': vars['--ap-text2'] ?? '#a6adc8',
     },
   };
 }

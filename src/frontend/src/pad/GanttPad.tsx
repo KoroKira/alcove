@@ -109,7 +109,7 @@ function GanttChart({ tasks, viewStart, viewDays, selectedId, onSelect }: {
         </marker>
       </defs>
 
-      <rect width={svgW} height={svgH} fill="var(--color-surface-lowest, #1e1e2e)" />
+      <rect width={svgW} height={svgH} fill="var(--ap-bg0)" />
       <rect y={HEADER_H} width={svgW} height={svgH - HEADER_H} fill="url(#day-grid)" />
 
       {tasks.map((_, i) => (
@@ -120,9 +120,9 @@ function GanttChart({ tasks, viewStart, viewDays, selectedId, onSelect }: {
       {months.map((m, i) => (
         <g key={i}>
           <rect x={m.x} y={0} width={m.w} height={HEADER_H}
-            fill={i % 2 === 0 ? 'var(--color-surface-mid, #313244)' : 'var(--color-surface-high, #45475a)'} />
-          <line x1={m.x} y1={0} x2={m.x} y2={HEADER_H} stroke="var(--color-surface-high, #45475a)" strokeWidth="1" />
-          <text x={m.x + m.w / 2} y={HEADER_H / 2 + 5} fill="var(--color-on-surface-low, #a6adc8)"
+            fill={i % 2 === 0 ? 'var(--ap-bg2)' : 'var(--ap-bg3)'} />
+          <line x1={m.x} y1={0} x2={m.x} y2={HEADER_H} stroke="var(--ap-bg3)" strokeWidth="1" />
+          <text x={m.x + m.w / 2} y={HEADER_H / 2 + 5} fill="var(--ap-text2)"
             fontSize="11" fontWeight="600" textAnchor="middle" fontFamily="inherit">
             {m.label}
           </text>
@@ -336,7 +336,7 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
               type="button"
               aria-label="Sans couleur"
               aria-pressed={!draft.color}
-              style={{ background: 'var(--color-surface-high,#45475a)', width: 18, height: 18, border: !draft.color ? '2px solid white' : '2px solid transparent', borderRadius: '50%', cursor: 'pointer', padding: 0, fontSize: 10, color: 'var(--color-on-surface-low,#a6adc8)' }}
+              style={{ background: 'var(--ap-bg3)', width: 18, height: 18, border: !draft.color ? '2px solid white' : '2px solid transparent', borderRadius: '50%', cursor: 'pointer', padding: 0, fontSize: 10, color: 'var(--ap-text2)' }}
               onClick={() => upd({ color: undefined })}>
               ✕
             </button>

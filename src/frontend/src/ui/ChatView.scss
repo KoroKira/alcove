@@ -3,7 +3,7 @@
   inset: 0 0 0 58px;
   z-index: 120;
   display: flex;
-  background: var(--color-surface-lowest, var(--ap-bg0));
+  background: var(--ap-bg0);
   animation: chatview-in 0.15s ease-out;
 }
 
@@ -21,8 +21,8 @@
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--color-surface-mid, var(--ap-bg2));
-  background: var(--color-surface-low, var(--ap-bg1));
+  border-right: 1px solid var(--ap-bg2);
+  background: var(--ap-bg1);
 }
 
 .chatview-sidebar__top {
@@ -41,12 +41,12 @@
   height: 28px;
   border: none;
   background: transparent;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   border-radius: var(--ap-radius-xs);
   cursor: pointer;
   flex-shrink: 0;
   transition: background var(--ap-motion-fast) ease, color 0.15s ease;
-  &:hover { background: var(--color-surface-mid, var(--ap-bg2)); color: var(--color-on-surface, var(--ap-text0)); }
+  &:hover { background: var(--ap-bg2); color: var(--ap-text0); }
 }
 
 .chatview-sidebar__new {
@@ -56,14 +56,14 @@
   justify-content: center;
   gap: 6px;
   padding: 6px 10px;
-  border: 1px solid var(--color-surface-mid, var(--ap-bg2));
+  border: 1px solid var(--ap-bg2);
   background: transparent;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   border-radius: var(--ap-radius-xs);
   font-size: 12px;
   cursor: pointer;
   transition: background 120ms ease;
-  &:hover { background: var(--color-surface-mid, var(--ap-bg2)); }
+  &:hover { background: var(--ap-bg2); }
 }
 
 .chatview-sidebar__search {
@@ -72,9 +72,9 @@
   gap: 6px;
   margin: 0 12px 8px;
   padding: 6px 8px;
-  background: var(--color-surface-mid, var(--ap-bg2));
+  background: var(--ap-bg2);
   border-radius: var(--ap-radius-xs);
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   flex-shrink: 0;
 
   input {
@@ -83,8 +83,8 @@
     background: transparent;
     outline: none;
     font-size: 12px;
-    color: var(--color-on-surface, var(--ap-text0));
-    &::placeholder { color: var(--color-on-surface-low, var(--ap-text2)); }
+    color: var(--ap-text0);
+    &::placeholder { color: var(--ap-text2); }
   }
 }
 
@@ -98,7 +98,7 @@
   padding: 20px 12px;
   text-align: center;
   font-size: 12px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
 }
 
 .chatview-sidebar__group {
@@ -110,7 +110,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   padding: 4px 8px;
 }
 
@@ -122,14 +122,14 @@
   border-radius: var(--ap-radius-xs);
   cursor: pointer;
   font-size: 12px;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   transition: background 120ms ease;
 
-  &:hover { background: var(--color-surface-mid, var(--ap-bg2)); }
+  &:hover { background: var(--ap-bg2); }
   &.active { background: var(--ap-accent-tint, rgba(124, 86, 255, 0.18)); }
 }
 
-.chatview-sidebar__item-icon { flex-shrink: 0; color: var(--color-on-surface-low, var(--ap-text2)); }
+.chatview-sidebar__item-icon { flex-shrink: 0; color: var(--ap-text2); }
 
 .chatview-sidebar__item-title {
   flex: 1;
@@ -146,12 +146,12 @@
   height: 20px;
   border: none;
   background: transparent;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   border-radius: 4px;
   cursor: pointer;
   flex-shrink: 0;
-  &:hover { background: var(--color-surface-lowest, var(--ap-bg0)); color: var(--color-on-surface, var(--ap-text0)); }
-  &--danger:hover { color: var(--ap-red, #ea4a2e); }
+  &:hover { background: var(--ap-bg0); color: var(--ap-text0); }
+  &--danger:hover { color: var(--ap-red); }
 }
 
 .chatview-sidebar__item:hover .chatview-sidebar__item-action { display: flex; }
@@ -171,14 +171,14 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 20px;
-  border-bottom: 1px solid var(--color-surface-mid, var(--ap-bg2));
+  border-bottom: 1px solid var(--ap-bg2);
   flex-shrink: 0;
 }
 
 .chatview-main__title {
   font-size: 14px;
   font-weight: 600;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -186,8 +186,8 @@
 
 .chatview-main__model {
   font-size: 11px;
-  background: var(--color-surface-mid, var(--ap-bg2));
-  color: var(--color-on-surface, var(--ap-text0));
+  background: var(--ap-bg2);
+  color: var(--ap-text0);
   border: none;
   border-radius: var(--ap-radius-xs);
   padding: 5px 8px;
@@ -221,9 +221,9 @@
 .chatview-main__input {
   flex: 1;
   resize: none;
-  border: 1px solid var(--color-surface-mid, var(--ap-bg2));
-  background: var(--color-surface-low, var(--ap-bg1));
-  color: var(--color-on-surface, var(--ap-text0));
+  border: 1px solid var(--ap-bg2);
+  background: var(--ap-bg1);
+  color: var(--ap-text0);
   border-radius: var(--ap-radius-md, 10px);
   padding: 10px 12px;
   font: inherit;
@@ -243,7 +243,7 @@
   border: none;
   border-radius: var(--ap-radius-md, 10px);
   background: var(--ap-accent);
-  color: #fff;
+  color: var(--ap-on-accent);
   font-size: 13px;
   cursor: pointer;
   flex-shrink: 0;
@@ -254,5 +254,5 @@
 
 @media (max-width: 720px) {
   .chatview-overlay { flex-direction: column; }
-  .chatview-sidebar { width: 100%; max-height: 40vh; border-right: none; border-bottom: 1px solid var(--color-surface-mid, var(--ap-bg2)); }
+  .chatview-sidebar { width: 100%; max-height: 40vh; border-right: none; border-bottom: 1px solid var(--ap-bg2); }
 }

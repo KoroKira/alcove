@@ -12,8 +12,8 @@
   margin: -0.25rem 0 0 0.125rem;
   min-width: 9.5rem;
   z-index: var(--ap-z-overlay);
-  background-color: var(--popup-secondary-bg-color, #fff);
-  border: 1px solid var(--button-gray-3, #ccc);
+  background-color: var(--ap-bg1);
+  border: 1px solid var(--ap-bg3);
   cursor: default;
 }
 
@@ -25,7 +25,7 @@
 
 /* Button text color */
 .tab-context-menu button {
-  color: var(--popup-text-color, #333);
+  color: var(--ap-text0);
 }
 
 /* Menu items */
@@ -78,8 +78,8 @@
 /* Hover states */
 .tab-context-menu .menu-item:hover,
 .context-menu-item:hover {
-  color: var(--popup-bg-color, #fff);
-  background-color: var(--select-highlight-color, #f5f5f5);
+  color: var(--ap-on-accent);
+  background-color: var(--ap-bg2);
 }
 
 /* Dangerous hover states */
@@ -90,7 +90,7 @@
 
 .tab-context-menu .menu-item.delete:hover .menu-item__label,
 .context-menu-item.dangerous:hover {
-  color: var(--popup-bg-color, #fff);
+  color: var(--ap-on-accent);
 }
 
 /* Focus state */
@@ -102,13 +102,13 @@
 .context-menu-item-separator {
   margin: 0.25rem 0;
   border: none;
-  border-top: 1px solid var(--button-gray-3, #ccc);
+  border-top: 1px solid var(--ap-bg3);
 }
 
 /* Shortcut display */
 .context-menu-item__shortcut {
   margin-left: 1rem;
-  color: var(--text-color-secondary, #666);
+  color: var(--ap-text2);
   font-size: 0.8rem;
 }
 
@@ -130,10 +130,10 @@
 .tab-context-menu form input {
   flex: 1;
   padding: 0.3rem 0.55rem;
-  border: 1px solid var(--ap-bg3, #ccc);
+  border: 1px solid var(--ap-bg3);
   border-radius: var(--ap-radius-xs);
-  background-color: var(--ap-bg2, #fff);
-  color: var(--ap-text0, #333);
+  background-color: var(--ap-bg2);
+  color: var(--ap-text0);
   font-size: 0.85rem;
   outline: none;
   transition: border-color var(--ap-motion-fast) ease;
@@ -144,8 +144,8 @@
 }
 
 .tab-context-menu form button {
-  background-color: var(--ap-accent, #4285f4);
-  color: #fff;
+  background-color: var(--ap-accent);
+  color: var(--ap-on-accent);
   border: none;
   border-radius: var(--ap-radius-xs);
   padding: 0.3rem 0.7rem;

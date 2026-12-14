@@ -9,7 +9,7 @@
 .app-rail__item:hover { color:var(--ap-text0); background:color-mix(in srgb,var(--ap-text0) 7%,transparent); }
 .app-rail__item--active { color:var(--ap-accent); background:linear-gradient(145deg,color-mix(in srgb,var(--ap-accent) 16%,transparent),color-mix(in srgb,var(--ap-accent2) 7%,transparent)); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ap-accent) 12%,transparent); }
 .app-rail__item--active::before { content:''; position:absolute; left:-7px; width:3px; height:20px; border-radius:0 3px 3px 0; background:var(--ap-accent); }
-.app-rail__badge { position:absolute; top:3px; right:2px; min-width:15px; height:15px; padding:0 3px; box-sizing:border-box; display:grid; place-items:center; border-radius:8px; background:var(--ap-red,#e78284); color:#fff; font:700 8px/1 ui-monospace,monospace; }
+.app-rail__badge { position:absolute; top:3px; right:2px; min-width:15px; height:15px; padding:0 3px; box-sizing:border-box; display:grid; place-items:center; border-radius:8px; background:var(--ap-red); color: var(--ap-on-accent); font:700 8px/1 ui-monospace,monospace; }
 .app-rail__tip { position:absolute; z-index: var(--ap-z-overlay); left:50px; top:50%; transform:translate(4px,-50%); pointer-events:none; opacity:0; white-space:nowrap; border-radius:7px; padding:6px 9px; color:var(--ap-text0); background:var(--ap-bg2); border:1px solid var(--ap-bg3); box-shadow:0 6px 22px rgba(0,0,0,.28); font-size:11px; transition:opacity .12s,transform .12s; }
 .app-rail__item:hover .app-rail__tip { opacity:1; transform:translate(0,-50%); }
 @media (max-width:768px) { .app-rail { width:52px; padding-inline:5px; } }

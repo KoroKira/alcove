@@ -13,8 +13,8 @@
 }
 
 .shortcut__panel {
-  background: var(--color-surface-mid, var(--ap-bg2));
-  border: 1px solid var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg2);
+  border: 1px solid var(--ap-bg3);
   border-radius: var(--ap-radius-xl);
   box-shadow: 0 16px 64px rgba(0, 0, 0, 0.55);
   display: flex;
@@ -34,7 +34,7 @@
 }
 
 .shortcut__title {
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   font-size: 14px;
   font-weight: 700;
 }
@@ -43,11 +43,11 @@
   background: none;
   border: none;
   border-radius: var(--ap-radius-xs);
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   cursor: pointer;
   display: flex;
   padding: 2px;
-  &:hover { color: var(--color-on-surface, var(--ap-text0)); }
+  &:hover { color: var(--ap-text0); }
 }
 
 .shortcut__body {
@@ -57,7 +57,7 @@
   padding: 14px 0;
 
   &::-webkit-scrollbar { width: 4px; }
-  &::-webkit-scrollbar-thumb { background: var(--color-surface-high, var(--ap-bg3)); border-radius: 2px; }
+  &::-webkit-scrollbar-thumb { background: var(--ap-bg3); border-radius: 2px; }
 }
 
 .shortcut__group {
@@ -82,7 +82,7 @@
 }
 
 .shortcut__desc {
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   font-size: 12px;
   margin-right: 12px;
 }
@@ -96,11 +96,11 @@
 
 .shortcut__key {
   align-items: center;
-  background: var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg3);
   border: 1px solid rgba(var(--ap-text0-rgb), 0.15);
   border-bottom-width: 2px;
   border-radius: var(--ap-radius-sm);
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   display: inline-flex;
   font-family: inherit;
   font-size: 10px;
@@ -111,14 +111,14 @@
 }
 
 .shortcut__plus {
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   font-size: 10px;
 }
 
 .shortcut__footer {
   align-items: center;
   border-top: 1px solid rgba(var(--ap-text0-rgb), 0.07);
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   display: flex;
   flex-shrink: 0;
   font-size: 11px;

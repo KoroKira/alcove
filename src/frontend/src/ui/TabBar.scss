@@ -32,14 +32,14 @@
 
         &:hover {
             background: var(--ap-bg3);
-            color: #ffffff;
+            color: var(--ap-on-accent);
         }
 
         &.active-pad {
-            background-color: #cc6d24 !important;
-            color: var(--color-on-primary) !important;
+            background-color: var(--ap-accent) !important;
+            color: var(--ap-on-accent) !important;
             font-weight: bold;
-            border: 1px solid #cccccc !important;
+            border: 1px solid var(--ap-bg3) !important;
         }
 
         &.new-tab {
@@ -50,7 +50,7 @@
             color: var(--ap-text2);
 
             &:hover {
-                color: #ffffff;
+                color: var(--ap-on-accent);
                 background: var(--ap-bg3);
             }
         }

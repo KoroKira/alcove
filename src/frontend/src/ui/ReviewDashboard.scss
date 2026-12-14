@@ -16,8 +16,8 @@
   width: min(640px, 92vw);
   max-height: 86vh;
   overflow-y: auto;
-  background: var(--color-surface-lowest, var(--ap-bg0));
-  border: 1px solid var(--color-surface-mid, var(--ap-bg2));
+  background: var(--ap-bg0);
+  border: 1px solid var(--ap-bg2);
   border-radius: var(--ap-radius-lg, 14px);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
   padding: 20px 24px 28px;
@@ -49,7 +49,7 @@
   gap: 7px;
   font-size: 15px;
   font-weight: 700;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
 }
 
 .review-dashboard__close {
@@ -60,11 +60,11 @@
   height: 28px;
   border: none;
   background: transparent;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   border-radius: var(--ap-radius-xs);
   cursor: pointer;
   transition: background var(--ap-motion-fast) ease, color 0.15s ease;
-  &:hover { background: var(--color-surface-mid, var(--ap-bg2)); color: var(--color-on-surface, var(--ap-text0)); }
+  &:hover { background: var(--ap-bg2); color: var(--ap-text0); }
 }
 
 .review-dashboard__hero {
@@ -81,12 +81,12 @@
 .review-dashboard__hero-title {
   font-size: 14px;
   font-weight: 700;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
 }
 
 .review-dashboard__hero-sub {
   font-size: 11px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   margin-top: 2px;
   max-width: 380px;
 }
@@ -97,7 +97,7 @@
   border: none;
   border-radius: var(--ap-radius-md, 10px);
   background: var(--ap-accent);
-  color: #fff;
+  color: var(--ap-on-accent);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -114,26 +114,26 @@
 
 .review-dashboard__stat {
   padding: 12px 14px;
-  background: var(--color-surface-mid, var(--ap-bg2));
+  background: var(--ap-bg2);
   border-radius: var(--ap-radius-md, 10px);
   display: flex;
   flex-direction: column;
   gap: 4px;
   transition: background var(--ap-motion-fast) ease;
-  &:hover { background: var(--color-surface-high, var(--ap-bg3)); }
+  &:hover { background: var(--ap-bg3); }
 }
 
 .review-dashboard__stat-icon { color: var(--ap-accent); }
 
 .review-dashboard__stat-label {
   font-size: 10px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
 }
 
 .review-dashboard__stat-value {
   font-size: 22px;
   font-weight: 700;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
 }
 
 .review-dashboard__section-title {
@@ -141,7 +141,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   margin-bottom: 10px;
 }
 
@@ -151,7 +151,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 14px;
-  background: var(--color-surface-mid, var(--ap-bg2));
+  background: var(--ap-bg2);
   border-radius: var(--ap-radius-md, 10px);
 }
 
@@ -169,14 +169,14 @@
 
 .review-dashboard__streak-label {
   font-size: 9px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
 }
 
 .review-dashboard__streak-dot {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  border: 2px solid var(--color-surface-lowest, var(--ap-bg0));
+  border: 2px solid var(--ap-bg0);
   background: transparent;
   transition: background 0.2s ease, border-color 0.2s ease, transform var(--ap-motion-fast) ease;
 
@@ -198,7 +198,7 @@
   gap: 6px;
   font-size: 13px;
   font-weight: 700;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   flex-shrink: 0;
 }
 
@@ -206,10 +206,10 @@
 
 .review-dashboard__no-activity {
   font-size: 12px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   text-align: center;
   padding: 16px;
-  background: var(--color-surface-mid, var(--ap-bg2));
+  background: var(--ap-bg2);
   border-radius: var(--ap-radius-md, 10px);
 }
 
@@ -219,7 +219,7 @@
   gap: 8px;
   height: 90px;
   padding: 10px 14px;
-  background: var(--color-surface-mid, var(--ap-bg2));
+  background: var(--ap-bg2);
   border-radius: var(--ap-radius-md, 10px);
 }
 
@@ -250,6 +250,6 @@
 
 .review-dashboard__chart-val {
   font-size: 9px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   height: 12px;
 }

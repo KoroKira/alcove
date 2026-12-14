@@ -1,7 +1,7 @@
 .video-embed {
-  border: 1px solid var(--color-surface-mid, var(--ap-bg2));
+  border: 1px solid var(--ap-bg2);
   border-radius: var(--ap-radius-md);
-  background: var(--color-surface, var(--ap-bg1));
+  background: var(--ap-bg1);
   margin: 0 0 18px 0;
   overflow: hidden;
   font-family: var(--ap-font-ui);
@@ -17,8 +17,8 @@
   gap: 8px;
   padding: 6px 10px;
   font-size: 12px;
-  color: var(--color-on-surface-low, var(--ap-text2));
-  border-bottom: 1px solid var(--color-surface-mid, var(--ap-bg2));
+  color: var(--ap-text2);
+  border-bottom: 1px solid var(--ap-bg2);
 }
 
 .video-embed__logo {
@@ -27,7 +27,7 @@
 }
 
 .video-embed__author {
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   font-weight: 500;
 }
 
@@ -40,7 +40,7 @@
 
 .video-embed__ext,
 .video-embed__collapse {
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   background: none;
   border: none;
   padding: 4px;
@@ -49,8 +49,8 @@
   border-radius: var(--ap-radius-xs);
 
   &:hover {
-    color: var(--color-on-surface, var(--ap-text0));
-    background: var(--color-surface-mid, var(--ap-bg2));
+    color: var(--ap-text0);
+    background: var(--ap-bg2);
   }
 }
 
@@ -112,7 +112,7 @@
   background-color: #000;
   background-position: center;
   background-size: cover;
-  color: #fff;
+  color: var(--ap-on-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -131,7 +131,7 @@
   height: 40px;
   background: rgba(0, 0, 0, 0.65);
   border-radius: 12px;
-  color: #fff;
+  color: var(--ap-on-accent);
   font-size: 22px;
   line-height: 1;
   padding-left: 4px;
@@ -139,17 +139,17 @@
 }
 
 .video-embed__chapters {
-  border-top: 1px solid var(--color-surface-mid, var(--ap-bg2));
+  border-top: 1px solid var(--ap-bg2);
   padding: 6px 10px;
   font-size: 12px;
 
   summary {
     cursor: pointer;
-    color: var(--color-on-surface-low, var(--ap-text2));
+    color: var(--ap-text2);
     padding: 2px 0;
     user-select: none;
 
-    &:hover { color: var(--color-on-surface, var(--ap-text0)); }
+    &:hover { color: var(--ap-text0); }
   }
 }
 
@@ -173,7 +173,7 @@
   padding: 4px 8px;
   border: none;
   background: transparent;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   font-family: inherit;
   font-size: 12px;
   border-radius: var(--ap-radius-xs);

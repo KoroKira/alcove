@@ -10,7 +10,7 @@
 .ollama-setup__hero {
   text-align: center;
   padding: 24px 20px 16px;
-  border-bottom: 1px solid var(--color-surface-mid, var(--ap-bg2));
+  border-bottom: 1px solid var(--ap-bg2);
 }
 
 .ollama-setup__logo {
@@ -22,17 +22,17 @@
 .ollama-setup__title {
   font-size: 16px;
   font-weight: 700;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
   margin: 0 0 6px;
 }
 
 .ollama-setup__sub {
   font-size: 12px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   line-height: 1.5;
   margin: 0;
 
-  strong { color: var(--color-on-surface, var(--ap-text0)); }
+  strong { color: var(--ap-text0); }
 }
 
 .ollama-setup__section-label {
@@ -40,7 +40,7 @@
   font-weight: 600;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   padding: 14px 16px 6px;
 }
 
@@ -52,8 +52,8 @@
 }
 
 .ollama-setup__model-card {
-  background: var(--color-surface-mid, var(--ap-bg2));
-  border: 1.5px solid var(--color-surface-high, var(--ap-bg3));
+  background: var(--ap-bg2);
+  border: 1.5px solid var(--ap-bg3);
   border-radius: var(--ap-radius-lg);
   padding: 10px 12px;
   text-align: left;
@@ -64,7 +64,7 @@
 
   &:hover:not(:disabled) {
     border-color: var(--ap-accent);
-    background: var(--color-surface-high, var(--ap-bg3));
+    background: var(--ap-bg3);
   }
 
   &--selected {
@@ -86,7 +86,7 @@
 .ollama-setup__model-name {
   font-size: 13px;
   font-weight: 600;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
 }
 
 .ollama-setup__model-badge {
@@ -98,13 +98,13 @@
   display: flex;
   gap: 5px;
   font-size: 11px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   margin-bottom: 4px;
 }
 
 .ollama-setup__model-desc {
   font-size: 11px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   line-height: 1.4;
 }
 
@@ -149,7 +149,7 @@
 .ollama-setup__logs-toggle {
   background: none;
   border: none;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   font-size: 11px;
   cursor: pointer;
   display: flex;
@@ -158,12 +158,12 @@
   padding: 0 0 6px;
   font-family: inherit;
 
-  &:hover { color: var(--color-on-surface, var(--ap-text0)); }
+  &:hover { color: var(--ap-text0); }
 }
 
 .ollama-setup__logs {
   background: var(--ap-sidebar-bg);
-  border: 1px solid var(--color-surface-mid, var(--ap-bg2));
+  border: 1px solid var(--ap-bg2);
   border-radius: var(--ap-radius-md);
   padding: 10px 12px;
   max-height: 200px;
@@ -180,7 +180,7 @@
   font-size: 11px;
   font-family: var(--ap-font-mono);
   line-height: 1.4;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
 
   svg { flex-shrink: 0; margin-top: 1px; }
 
@@ -234,17 +234,17 @@
 .ollama-setup__success-title {
   font-size: 18px;
   font-weight: 700;
-  color: var(--color-on-surface, var(--ap-text0));
+  color: var(--ap-text0);
 }
 
 .ollama-setup__success-sub {
   font-size: 13px;
-  color: var(--color-on-surface-low, var(--ap-text2));
+  color: var(--ap-text2);
   line-height: 1.6;
 
-  strong { color: var(--color-on-surface, var(--ap-text0)); }
+  strong { color: var(--ap-text0); }
   code {
-    background: var(--color-surface-mid, var(--ap-bg2));
+    background: var(--ap-bg2);
     border-radius: var(--ap-radius-xs);
     padding: 1px 5px;
     font-size: 11px;

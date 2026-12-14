@@ -4,8 +4,8 @@
   right: 0;
   width: min(360px, 100%);
   box-sizing: border-box;
-  background: var(--color-surface, var(--ap-bg1));
-  border: 1px solid var(--color-surface-mid, var(--ap-bg2));
+  background: var(--ap-bg1);
+  border: 1px solid var(--ap-bg2);
   border-radius: 8px 0 0 8px;
   z-index: 50;
   display: flex;
@@ -23,7 +23,7 @@
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--ap-text2);
-    border-bottom: 1px solid var(--color-surface-mid, var(--ap-bg2));
+    border-bottom: 1px solid var(--ap-bg2);
     flex-shrink: 0;
 
     span { flex: 1; }
@@ -46,7 +46,7 @@
     font-size: 11px;
     line-height: 1.4;
     color: var(--ap-text2);
-    border-bottom: 1px solid var(--color-surface-mid, var(--ap-bg2));
+    border-bottom: 1px solid var(--ap-bg2);
   }
 
   &__list {
@@ -66,7 +66,7 @@
     padding: 10px 14px;
     font-size: 12px;
     color: var(--ap-red);
-    border-top: 1px solid var(--color-surface-mid, var(--ap-bg2));
+    border-top: 1px solid var(--ap-bg2);
   }
 
   &__item {
@@ -129,7 +129,7 @@
 
   &__confirmation {
     padding: 12px 14px;
-    border-top: 1px solid var(--color-surface-mid, var(--ap-bg2));
+    border-top: 1px solid var(--ap-bg2);
     font-size: 12px;
     color: var(--ap-text0);
 
@@ -145,7 +145,7 @@
         padding: 8px;
         color: var(--ap-text0);
         background: var(--ap-bg1);
-        border: 1px solid var(--color-surface-mid, var(--ap-bg2));
+        border: 1px solid var(--ap-bg2);
         border-radius: var(--ap-radius-xs);
         cursor: pointer;
         &:disabled { opacity: 0.5; cursor: wait; }
@@ -154,7 +154,7 @@
   }
 
   &__preview {
-    border-top: 1px solid var(--color-surface-mid, var(--ap-bg2));
+    border-top: 1px solid var(--ap-bg2);
     flex-shrink: 0;
 
     &-label {

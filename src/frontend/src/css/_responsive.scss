@@ -29,7 +29,7 @@
 
   /* Pad rows: taller, comfier for touch. */
   .pad-sidebar__item {
-    min-height: 40px;
+    min-height: 44px;
     padding-top: 6px;
     padding-bottom: 6px;
   }
@@ -103,6 +103,37 @@
   .pad-sidebar__item-more,
   .command-palette__item,
   .ai-panel__conv-item {
-    min-height: 34px;
+    min-height: 44px;
   }
+}
+
+/* ── Phase B fin : cibles 44px + pleine largeur mobile, par composant ── */
+@media (max-width: 768px) {
+  /* Primitives : dialogues et toasts pleine largeur, boutons tactiles. */
+  .ap-dialog { width: calc(100vw - 24px); max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+  .ap-toasts { left: 12px; right: 12px; bottom: 12px; }
+  .ap-toast { width: 100%; }
+  .ap-btn, .ap-icon-btn { min-height: 44px; }
+  .ap-icon-btn { min-width: 44px; }
+  .ap-field input, .ap-input { min-height: 44px; font-size: 16px; /* évite le zoom iOS */ }
+
+  /* Command palette : plein écran utile au pouce. */
+  .command-palette { width: calc(100vw - 16px); max-width: calc(100vw - 16px); max-height: calc(100dvh - 32px); }
+  .command-palette__item { min-height: 44px; }
+
+  /* Kanban : colonnes en scroll horizontal avec snap, pas d'écrasement. */
+  .kanban__board { overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+  .kanban__column { scroll-snap-align: start; min-width: min(82vw, 300px); }
+
+  /* Onglets : défilement horizontal plutôt que débordement. */
+  .tab-bar, .tabs { overflow-x: auto; scrollbar-width: none; }
+  .tab-bar::-webkit-scrollbar, .tabs::-webkit-scrollbar { display: none; }
+
+  /* Rail : cibles tactiles pleines. */
+  .app-rail button, .app-rail__btn { min-width: 44px; min-height: 44px; }
+}
+
+@media (pointer: coarse) {
+  button, [role="button"], a { -webkit-tap-highlight-color: transparent; }
+  .kanban__card, .dashboard__card { min-height: 44px; }
 }
