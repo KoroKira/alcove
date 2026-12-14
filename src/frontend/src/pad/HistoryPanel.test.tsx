@@ -63,7 +63,7 @@ describe('HistoryPanel', () => {
     expect(restoreButton).toBeDisabled();
     fireEvent.click(restoreButton);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith('/api/pad/pad-1/versions');
+    expect(fetchMock).toHaveBeenCalledWith('/api/pad/pad-1/versions', expect.objectContaining({ credentials: 'include' }));
   });
 
   it('refreshes the document after a successful restore', async () => {
@@ -78,7 +78,7 @@ describe('HistoryPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer la restauration' }));
 
     await waitFor(() => expect(onRestore).toHaveBeenCalledOnce());
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/pad/pad-1/versions/v1/restore', { method: 'POST' });
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/pad/pad-1/versions/v1/restore', expect.objectContaining({ method: 'POST', credentials: 'include' }));
   });
 
   it('keeps the history open and reports when the restored document cannot be reloaded', async () => {

@@ -120,7 +120,9 @@ async function requestOnce<T>(path: string, options: ApiRequestOptions): Promise
   }
 
   if (response.status === 204) return undefined as T;
-  const payload = await response.json().catch(() => undefined);
+  const payload = typeof response.json === 'function'
+    ? await response.json().catch(() => undefined)
+    : undefined;
   if (!response.ok) {
     const detail = payload?.detail;
     const message = typeof detail === 'string'

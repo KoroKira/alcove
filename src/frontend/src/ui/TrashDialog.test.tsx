@@ -46,7 +46,7 @@ describe('TrashDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'sidebar.trashRestore Pad de test isolé' }));
 
     await waitFor(() => expect(screen.queryByText('Pad de test isolé')).not.toBeInTheDocument());
-    expect(fetchMock).toHaveBeenCalledWith('/api/pad/test-pad-1/restore', { method: 'POST' });
+    expect(fetchMock).toHaveBeenCalledWith('/api/pad/test-pad-1/restore', expect.objectContaining({ method: 'POST', credentials: 'include' }));
     expect(screen.getByText('sidebar.trashEmpty')).toBeInTheDocument();
   });
 

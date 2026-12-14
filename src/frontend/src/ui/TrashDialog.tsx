@@ -31,7 +31,7 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
     setLoading(true);
     setError('');
     try {
-      const body = await api.get<{ pads?: TrashedPad[] }>('/api/pad/trash', { signal });
+      const body = await api.get<{ pads?: TrashedPad[] }>('/api/pad/trash', { signal, retries: 0 });
       setPads(Array.isArray(body.pads) ? body.pads : []);
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') return;
