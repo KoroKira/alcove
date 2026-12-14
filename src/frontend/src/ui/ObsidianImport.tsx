@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { X, Upload, FolderOpen, CheckCircle, AlertCircle } from 'lucide-react';
-import { importObsidianFiles, type ObsidianImportResult } from '../lib/obsidianImport';
+import { expandVaultZip, importObsidianFiles, type ObsidianImportResult } from '../lib/obsidianImport';
 import './ObsidianImport.scss';
 
 interface Props {
@@ -60,8 +60,19 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
     }
   };
 
-  const runImport = async (files: File[], retry = false) => {
+  const runImport = async (inputFiles: File[], retry = false) => {
     if (importing) return;
+    let files = inputFiles;
+    const zips = files.filter(file => /\.zip$/i.test(file.name));
+    if (zips.length) {
+      try {
+        const expanded = await Promise.all(zips.map(zip => expandVaultZip(zip)));
+        files = [...files.filter(file => !/\.zip$/i.test(file.name)), ...expanded.flat()];
+      } catch (cause) {
+        setEmptyError(cause instanceof Error ? cause.message : "Archive illisible.");
+        return;
+      }
+    }
     const mdFiles = files.filter(file => {
       if (!/\.md$/i.test(file.name)) return false;
       const path = (file as File & { webkitRelativePath?: string }).webkitRelativePath || '';
@@ -143,8 +154,8 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
             onDrop={handleDrop}
           >
             <FolderOpen size={36} className="obs-import__drop-icon" />
-            <div className="obs-import__drop-title">Glisse tes fichiers <code>.md</code> ici</div>
-            <div className="obs-import__drop-sub">Choisis des fichiers individuels ou tout un dossier.</div>
+            <div className="obs-import__drop-title">Glisse ton vault <code>.zip</code> ou tes fichiers <code>.md</code> ici</div>
+            <div className="obs-import__drop-sub">Archive zip du vault, fichiers individuels ou tout un dossier. Frontmatter, tags et wikilinks sont convertis.</div>
             <div className="obs-import__drop-sub">Les notes sont importées avec leurs dossiers; les images et pièces jointes ne le sont pas encore.</div>
             {emptyError && <div className="obs-import__empty-error" role="alert">{emptyError}</div>}
             <div className="obs-import__selection-actions">
@@ -157,7 +168,7 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
             </div>
 
             {/* Hidden inputs */}
-            <input ref={fileRef} type="file" accept=".md" multiple style={{ display: 'none' }} onChange={handleFiles} />
+            <input ref={fileRef} type="file" accept=".md,.zip" multiple style={{ display: 'none' }} onChange={handleFiles} />
             <input
               ref={folderRef}
               type="file"

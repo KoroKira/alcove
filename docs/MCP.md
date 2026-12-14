@@ -63,6 +63,8 @@ Piste retenue pour plus tard :
 Gain attendu : moins de 300 ms par requête, indépendamment de la taille de
 l'index. À faire quand la latence gênera ou au-delà d'environ 100 000 extraits.
 
+Exemples concrets copier-coller (Claude Code, Codex, Hermes, un exemple par outil) : [MCP_EXAMPLES.md](MCP_EXAMPLES.md).
+
 ## Démarrage rapide pour un agent (Hermes, OpenBot, autre client MCP)
 
 1. Créer une clé personnelle (**Compte et connexions → Connecter un assistant**),

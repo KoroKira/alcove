@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { api, ApiError } from '../api/client';
 import './McpConnections.scss';
+import { Select } from './primitives';
 
 interface McpKey {
   public_id: string;
@@ -137,9 +138,12 @@ export default function McpConnections() {
           <label htmlFor={`${id}-name`}>Nom de la connexion</label>
           <input ref={nameRef} id={`${id}-name`} value={name} onChange={e => setName(e.target.value)} maxLength={120} required placeholder="Ex. Codex personnel" />
           <label htmlFor={`${id}-expiry`}>Durée de validité</label>
-          <select id={`${id}-expiry`} value={expiresDays} onChange={e => setExpiresDays(e.target.value)}>
-            <option value="7">7 jours</option><option value="30">30 jours</option><option value="90">90 jours</option><option value="365">1 an</option>
-          </select>
+          <Select id={`${id}-expiry`} value={expiresDays} onChange={setExpiresDays} options={[
+            { value: '7', label: '7 jours' },
+            { value: '30', label: '30 jours' },
+            { value: '90', label: '90 jours' },
+            { value: '365', label: '1 an' },
+          ]} />
           <p>Lecture de vos pads incluse. Le MCP ne peut ni supprimer ni réécrire vos pads.</p>
           <label className="mcp-connections__checkbox"><input type="checkbox" checked={allowWrite} onChange={e => setAllowWrite(e.target.checked)} />Autoriser aussi la création de notes et l’ajout de texte à la fin d’un document existant</label>
           <button type="submit" disabled={!name.trim() || busy || Boolean(token)}>{busy ? 'En cours…' : 'Créer la clé'}</button>

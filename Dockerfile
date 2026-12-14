@@ -48,6 +48,7 @@ EXPOSE 8000
 
 # Copy startup script
 COPY scripts/startup.sh /app/
+COPY scripts/seed_demo.py /app/scripts/seed_demo.py
 RUN chmod +x /app/startup.sh
 
 # Run the startup script

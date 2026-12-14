@@ -4,7 +4,7 @@
  * self-mark correct/incorrect → next. Score shown at the end. Nothing here
  * persists — this is a quick comprehension check, not the FSRS-5 deck.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Eye, Check, RotateCcw } from 'lucide-react';
 import type { QuizQuestion } from '../lib/aiPrompts';
@@ -32,16 +32,22 @@ export default function QuizModal({ questions, onClose }: Props) {
     setIndex(i => i + 1);
   };
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   const restart = () => { setIndex(0); setRevealed(false); setResults([]); };
 
   return (
     <div className="quiz-modal-overlay" onClick={onClose}>
-      <div className="quiz-modal" onClick={e => e.stopPropagation()}>
+      <div className="quiz-modal" role="dialog" aria-modal="true" aria-label={t('ai.quizTitle', { defaultValue: 'Test de compréhension' })} onClick={e => e.stopPropagation()}>
         <div className="quiz-modal__header">
           <div className="quiz-modal__title">
             {t('ai.quizTitle', { defaultValue: 'Test de compréhension' })}
           </div>
-          <button className="quiz-modal__close" onClick={onClose}><X size={16} /></button>
+          <button className="quiz-modal__close" onClick={onClose} aria-label="Fermer"><X size={16} /></button>
         </div>
 
         {total === 0 ? (

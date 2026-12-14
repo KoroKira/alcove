@@ -16,7 +16,7 @@ from cache import RedisClient
 from domain.pad import Pad
 from database.database import async_session, get_session
 from workers.canvas_worker import CanvasWorker
-from config import ALLOWED_ORIGINS, PAD_DEV_MODE
+from config import ALLOWED_ORIGINS, PAD_DEV_MODE, ALCOVE_DEMO_MODE
 from application.authorization import authorize_write
 from application.api_tokens import ApiTokenService
 from application.principal import Principal, principal_from_session
@@ -201,6 +201,9 @@ async def _handle_received_data(raw_data: str, pad_id: UUID, user: Principal,
         client_message_dict = json.loads(raw_data)
         
         message_type = client_message_dict.get("type")
+        if message_type in MUTATING_MESSAGE_TYPES and ALCOVE_DEMO_MODE:
+            logger.warning("Rejected WebSocket mutation in read-only demo mode")
+            return False
         if message_type in MUTATING_MESSAGE_TYPES:
             has_write_scope = getattr(user, "has_scope", lambda _: True)("pads:write")
             if not has_write_scope:

@@ -460,6 +460,20 @@ export default function App() {
 
   return (
     <ToastProvider>
+      {config?.demoMode && (
+        <div
+          role="status"
+          style={{
+            position: 'fixed', left: '50%', bottom: 16, transform: 'translateX(-50%)',
+            zIndex: 9999, padding: '8px 14px', borderRadius: 999,
+            background: 'var(--ap-accent)', color: 'var(--ap-on-accent, #fff)',
+            fontSize: 13, fontWeight: 600, boxShadow: '0 4px 24px rgba(0,0,0,.25)',
+            pointerEvents: 'none', whiteSpace: 'nowrap',
+          }}
+        >
+          {t('demo.banner')}
+        </div>
+      )}
       {/* Navigation globale persistante + sidebar contextuelle des fichiers. */}
       {!focusMode && <AppRail
         active={dashboardOpen ? (dashboardInitialView === 'favorites' ? 'favorites' : 'home') : trashOpen ? 'trash' : graphOpen ? 'graph' : chatViewOpen ? 'chat' : reviewDashboardOpen ? 'review' : commandPaletteOpen ? 'search' : null}

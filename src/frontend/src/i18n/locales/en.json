@@ -611,5 +611,8 @@
     "noCardsDue": "No cards due",
     "allUpToDate": "All cards are up to date!",
     "reviewAll": "Review all"
+  },
+  "demo": {
+    "banner": "Public demo — read-only · resets periodically"
   }
 }

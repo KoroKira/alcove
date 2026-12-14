@@ -53,6 +53,8 @@ design system and production hardening are Alcove's own.
 
 ## Quick start
 
+> Running a public read-only demo for visitors? See [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md).
+
 You need Docker (Desktop, or Engine with Compose v2 on Linux). Then:
 
 ```sh
@@ -109,7 +111,7 @@ Nine tools, least-privilege by design:
 There is **no delete or rewrite tool**, on purpose. A key only ever sees its
 owner's pads (plus shared ones, at the owner's rights); trash is invisible.
 Notes written by agents are indexed server-side for semantic search. Full
-guide: [docs/MCP.md](docs/MCP.md).
+guide: [docs/MCP.md](docs/MCP.md); copy-paste examples for Claude Code, Codex and Hermes: [docs/MCP_EXAMPLES.md](docs/MCP_EXAMPLES.md).
 
 ## Screenshots
 

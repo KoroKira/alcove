@@ -611,5 +611,8 @@
     "noCardsDue": "Sin tarjetas por repasar",
     "allUpToDate": "¡Todas las tarjetas están al día!",
     "reviewAll": "Repasar todo"
+  },
+  "demo": {
+    "banner": "Demo pública — solo lectura · se reinicia periódicamente"
   }
 }

@@ -17,7 +17,8 @@ from fastapi.staticfiles import StaticFiles
 from database import init_db, engine
 from config import (
     STATIC_DIR, ASSETS_DIR, POSTHOG_API_KEY, POSTHOG_HOST,
-    PAD_DEV_MODE, DEV_FRONTEND_URL, SYNC_DIR, FRONTEND_URL, ALLOWED_ORIGINS,
+    PAD_DEV_MODE, ALCOVE_DEMO_MODE, DEMO_RESET_INTERVAL_HOURS,
+    DEV_FRONTEND_URL, SYNC_DIR, FRONTEND_URL, ALLOWED_ORIGINS,
     PAD_BIND_HOST,
 )
 from cache import RedisClient
@@ -73,6 +74,34 @@ async def lifespan(app: FastAPI):
     await init_db()
     logger.info("Database ready")
 
+    demo_reset_task = None
+    if ALCOVE_DEMO_MODE:
+        # Seed the fictional workspace now, then reset it periodically so
+        # any session-state writes (open tabs, ...) never accumulate.
+        import asyncio
+        from database.database import async_session as _demo_session
+        from services.demo_mode import seed_demo_workspace
+
+        async def _reset_demo():
+            async with _demo_session() as session:
+                await seed_demo_workspace(session)
+
+        await _reset_demo()
+        logger.warning(
+            "Public read-only demo mode: writes rejected, reset every %sh",
+            DEMO_RESET_INTERVAL_HOURS,
+        )
+        if DEMO_RESET_INTERVAL_HOURS > 0:
+            async def _demo_reset_loop():
+                while True:
+                    await asyncio.sleep(DEMO_RESET_INTERVAL_HOURS * 3600)
+                    try:
+                        await _reset_demo()
+                    except Exception:
+                        logger.exception("Demo workspace reset failed")
+
+            demo_reset_task = asyncio.create_task(_demo_reset_loop())
+
     await RedisClient.get_instance()
     logger.info("Redis ready")
 
@@ -86,6 +115,8 @@ async def lifespan(app: FastAPI):
 
     yield
 
+    if demo_reset_task is not None:
+        demo_reset_task.cancel()
     await CanvasWorker.shutdown_instance()
     await RedisClient.close()
     await engine.dispose()
@@ -159,6 +190,21 @@ if PAD_DEV_MODE:
             os.getenv("ALLOWED_HOSTS", ""),
         ),
     )
+
+
+@app.middleware("http")
+async def reject_demo_writes(request: Request, call_next):
+    """Public demo is read-only at the server boundary (issue #31)."""
+    if ALCOVE_DEMO_MODE:
+        from services.demo_mode import demo_write_blocked
+
+        if demo_write_blocked(request.method, request.url.path):
+            return Response(
+                content='{"detail": "Public demo is read-only"}',
+                status_code=403,
+                media_type="application/json",
+            )
+    return await call_next(request)
 
 
 @app.middleware("http")

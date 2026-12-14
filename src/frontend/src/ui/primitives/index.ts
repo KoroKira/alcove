@@ -8,3 +8,7 @@ export { ToastProvider, useToast } from './Toast';
 export type { ToastOptions, ToastTone } from './Toast';
 export { Badge, EmptyState, Kbd, Skeleton } from './misc';
 export type { BadgeTone, EmptyStateProps, SkeletonProps } from './misc';
+export { Select } from './Select';
+export type { SelectOption, SelectProps } from './Select';
+export { Menu } from './Menu';
+export type { MenuItem, MenuProps } from './Menu';

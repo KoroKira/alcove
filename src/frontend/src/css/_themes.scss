@@ -10,7 +10,7 @@
   --ap-bg4: #999999;
   --ap-text0: #333333;
   --ap-text1: #595959;
-  --ap-text2: #666666;
+  --ap-text2: #616161;
   --ap-accent: #534ab7;
   --ap-accent2: #6c5fd6;
   --ap-green: #4d8b31;
@@ -27,7 +27,7 @@
   --ap-bg4-rgb: 153,153,153;
   --ap-text0-rgb: 51,51,51;
   --ap-text1-rgb: 89,89,89;
-  --ap-text2-rgb: 102,102,102;
+  --ap-text2-rgb: 97,97,97;
   --ap-accent-rgb: 83,74,183;
   --ap-accent2-rgb: 108,95,214;
   --ap-green-rgb: 77,139,49;
@@ -134,9 +134,11 @@ button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
-[role="button"]:focus-visible {
-  outline: 2px solid rgba(var(--ap-accent-rgb), 0.6);
-  outline-offset: 1px;
+a[href]:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 2px solid var(--ap-accent);
+  outline-offset: 2px;
 }
 
 /* ── Light-theme shared overrides ──

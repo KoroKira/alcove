@@ -8,6 +8,7 @@ import { Tab } from '../hooks/usePadTabs';
 import { serializeVideoMeta, VideoMeta } from '../lib/videoMeta';
 import './AddFromLink.scss';
 import { apiFetch } from '../api/client';
+import { Select } from './primitives';
 
 interface Props {
   onClose: () => void;
@@ -715,12 +716,10 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
             </div>
 
             <label className="addlink__label">{t('addFromLink.destination')}</label>
-            <select className="addlink__select" value={target} onChange={e => setTarget(e.target.value)}>
-              <option value="new">{t('addFromLink.newPad')}</option>
-              {tabs.filter(tab => tab.padType === 'document').map(tab => (
-                <option key={tab.id} value={tab.id}>{t('addFromLink.addTo', { title: tab.title })}</option>
-              ))}
-            </select>
+            <Select className="addlink__select" value={target} onChange={setTarget} aria-label={t('addFromLink.destination')} options={[
+              { value: 'new', label: t('addFromLink.newPad') },
+              ...tabs.filter(tab => tab.padType === 'document').map(tab => ({ value: tab.id, label: t('addFromLink.addTo', { title: tab.title }) })),
+            ]} />
 
             {error && <div className="addlink__error"><AlertCircle size={12} /> {error}</div>}
             <div className="addlink__footer">

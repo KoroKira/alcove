@@ -611,5 +611,8 @@
     "noCardsDue": "Aucune carte à réviser",
     "allUpToDate": "Toutes les cartes sont à jour !",
     "reviewAll": "Revoir tout"
+  },
+  "demo": {
+    "banner": "Démo publique — lecture seule · réinitialisée périodiquement"
   }
 }

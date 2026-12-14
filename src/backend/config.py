@@ -16,6 +16,20 @@ ASSETS_DIR = os.getenv("ASSETS_DIR")
 FRONTEND_URL = os.getenv("FRONTEND_URL")
 # When true: auto-login as local@localhost, no Keycloak required, Vite proxy active
 PAD_DEV_MODE = os.getenv("PAD_DEV_MODE", "false").lower() == "true"
+# Public read-only demo (issue #31): seeded fictional workspace, every
+# write rejected server-side, periodic reset. It rides on the dev-mode
+# auto-login, so refuse to start without it — a production deployment
+# must never silently become a demo.
+ALCOVE_DEMO_MODE = os.getenv("ALCOVE_DEMO_MODE", "false").lower() == "true"
+if ALCOVE_DEMO_MODE and not PAD_DEV_MODE:
+    raise RuntimeError(
+        "ALCOVE_DEMO_MODE requires PAD_DEV_MODE=true (auto-login demo user); "
+        "refusing to start"
+    )
+try:
+    DEMO_RESET_INTERVAL_HOURS = float(os.getenv("ALCOVE_DEMO_RESET_INTERVAL_HOURS", "6"))
+except ValueError:
+    DEMO_RESET_INTERVAL_HOURS = 6.0
 # pgvector RAG read path (Phase C). Default OFF: reads keep the JSONB/numpy
 # path; writes always dual-write JSONB + vector(768). Rollback = flag off.
 RAG_PGVECTOR = os.getenv("RAG_PGVECTOR", "false").lower() == "true"
