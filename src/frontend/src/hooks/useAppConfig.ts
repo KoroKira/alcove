@@ -7,6 +7,7 @@ interface AppConfig {
   posthogKey: string;
   posthogHost: string;
   devMode: boolean;
+  demoMode?: boolean;
   registrationContactEmail: string;
 }
 

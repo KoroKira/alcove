@@ -1,0 +1,91 @@
+# docker-compose.demo.yml — public read-only demo (issue #31).
+#
+#   FRONTEND_URL=https://demo.example.org \
+#   docker compose -f docker-compose.demo.yml up -d --build
+#
+# Then put a TLS reverse proxy in front of 127.0.0.1:8001. Visitors are
+# auto-logged in as the single demo user; every write is rejected server
+# side (403), MCP/ingest/AI writes included, and the seeded fictional
+# workspace resets every ALCOVE_DEMO_RESET_INTERVAL_HOURS (default 6).
+#
+# NEVER point this at a production database: the reset deletes every pad
+# owned by the demo user. Use a dedicated host/VM or at least dedicated
+# volumes, and set a real POSTGRES_PASSWORD in a local .env.
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.6-pg16
+    container_name: alcove-demo-postgres
+    environment:
+      POSTGRES_USER: pad
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: pad
+    volumes:
+      - alcove_demo_postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks: [demo-network]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pad -d pad"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:alpine
+    container_name: alcove-demo-redis
+    volumes:
+      - alcove_demo_redis_data:/data
+    restart: unless-stopped
+    command: redis-server --save 60 1 --loglevel warning
+    networks: [demo-network]
+
+  pad:
+    build: .
+    image: alcove:demo
+    container_name: alcove-demo-pad
+    environment:
+      - PAD_DEV_MODE=true
+      - ALCOVE_DEMO_MODE=true
+      - ALCOVE_DEMO_RESET_INTERVAL_HOURS=${ALCOVE_DEMO_RESET_INTERVAL_HOURS:-6}
+      # Container listens on its bridge interface; host port is loopback
+      # only and the reverse proxy is the public entry point.
+      - PAD_DEV_HOST=0.0.0.0
+      - PAD_DEV_ALLOW_DANGEROUS_BIND=true
+      - STATIC_DIR=/app/frontend/dist
+      - ASSETS_DIR=/app/frontend/dist/assets
+      - FRONTEND_URL=${FRONTEND_URL:?set FRONTEND_URL to the public demo URL}
+      - ALLOWED_ORIGINS=${FRONTEND_URL:?set FRONTEND_URL to the public demo URL}
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=pad
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      - POSTGRES_DB=pad
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      # No Ollama in the demo stack: the AI panel shows its offline state
+      # instead of burning compute for anonymous visitors.
+      - OLLAMA_URL=http://127.0.0.1:9
+      - API_WORKERS=1
+    ports:
+      - "127.0.0.1:8001:8000"
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks: [demo-network]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/app/config')"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+networks:
+  demo-network:
+    driver: bridge
+
+volumes:
+  alcove_demo_postgres_data:
+  alcove_demo_redis_data:

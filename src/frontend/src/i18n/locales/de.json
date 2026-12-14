@@ -611,5 +611,8 @@
     "noCardsDue": "Keine Karten fällig",
     "allUpToDate": "Alle Karten sind aktuell!",
     "reviewAll": "Alles wiederholen"
+  },
+  "demo": {
+    "banner": "Öffentliche Demo — schreibgeschützt · wird regelmäßig zurückgesetzt"
   }
 }
