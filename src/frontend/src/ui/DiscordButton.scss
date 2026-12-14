@@ -11,7 +11,7 @@
   border: none;
   cursor: pointer;
   font-weight: 500;
-  transition: background 0.15s ease-in-out, border 0.15s ease-in-out;
+  transition: background var(--ap-motion-fast) ease-in-out, border 0.15s ease-in-out;
 
   &:hover,
   &:focus {

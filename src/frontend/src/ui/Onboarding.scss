@@ -9,7 +9,7 @@
   position: fixed;
   right: 0;
   top: 0;
-  z-index: 10000;
+  z-index: var(--ap-z-toast);
 }
 
 .onboarding__dots {
@@ -128,7 +128,7 @@
   font-weight: 700;
   gap: 8px;
   padding: 12px 28px;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
 
   &--primary {
     background: var(--ap-accent, var(--ap-accent));
@@ -147,7 +147,7 @@
   margin-top: 12px;
   padding: 4px 8px;
   text-decoration: underline;
-  transition: color 0.12s;
+  transition: color var(--ap-motion-fast);
 
   &:hover { color: var(--ap-text0, var(--ap-text0)); }
 }
@@ -172,7 +172,7 @@
   gap: 6px;
   padding: 20px 14px;
   text-align: center;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
 
   &:hover {
     border-color: color-mix(in srgb, var(--card-color) 50%, transparent);

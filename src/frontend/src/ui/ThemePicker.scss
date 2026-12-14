@@ -9,7 +9,7 @@
   position: fixed;
   right: 0;
   top: 0;
-  z-index: 9998;
+  z-index: var(--ap-z-modal);
 }
 
 .theme-picker {
@@ -72,7 +72,7 @@
   gap: 0;
   overflow: hidden;
   padding: 0;
-  transition: border-color 0.15s, transform 0.12s;
+  transition: border-color var(--ap-motion-fast), transform 0.12s;
 
   &:hover { border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.4); transform: translateY(-2px); }
   &--active { border-color: var(--ap-accent, var(--ap-accent)) !important; }
@@ -201,7 +201,7 @@
   font-weight: 600;
   gap: 4px;
   padding: 4px 10px;
-  transition: background 0.12s;
+  transition: background var(--ap-motion-fast);
   &:hover { background: rgba(var(--ap-accent-rgb, 203,166,247), 0.18); }
 }
 
@@ -230,7 +230,7 @@
   position: absolute;
   right: 6px;
   top: 6px;
-  transition: opacity 0.12s;
+  transition: opacity var(--ap-motion-fast);
 
   .theme-picker__card:hover & { opacity: 1; }
   &:hover { background: rgba(var(--ap-red-rgb), 0.3); }

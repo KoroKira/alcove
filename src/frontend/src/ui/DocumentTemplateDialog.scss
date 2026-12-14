@@ -1,7 +1,7 @@
 .doc-tmpl-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: var(--ap-z-overlay);
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(4px);
   display: flex;
@@ -123,7 +123,7 @@
     position: absolute;
     right: 6px;
     top: 6px;
-    transition: opacity 0.12s;
+    transition: opacity var(--ap-motion-fast);
 
     &:hover { background: rgba(var(--ap-red-rgb, 243,139,168), 0.25); }
   }

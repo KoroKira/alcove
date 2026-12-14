@@ -55,7 +55,7 @@
   
   &--fade {
     opacity: 1;
-    transition: opacity 0.15s ease-out;
+    transition: opacity var(--ap-motion-fast) ease-out;
     z-index: 1;
     background-color: #000000;
   }

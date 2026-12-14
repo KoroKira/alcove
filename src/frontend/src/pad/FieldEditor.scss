@@ -53,7 +53,7 @@
   cursor: pointer;
   display: flex;
   padding: 2px;
-  transition: color 0.12s;
+  transition: color var(--ap-motion-fast);
 
   &:hover { color: var(--ap-red); }
 }
@@ -110,7 +110,7 @@
   font-family: inherit;
   font-size: 11px;
   padding: 4px 10px;
-  transition: all 0.12s;
+  transition: all var(--ap-motion-fast);
 
   &:hover { color: var(--color-on-surface, var(--ap-text0)); }
 
@@ -135,7 +135,7 @@
   font-size: 11px;
   gap: 5px;
   padding: 6px 10px;
-  transition: all 0.12s;
+  transition: all var(--ap-motion-fast);
 
   &:hover { border-color: rgba(var(--ap-accent-rgb), 0.3); color: var(--ap-accent); }
 }
@@ -169,7 +169,7 @@
   outline: none;
   padding: 2px 4px;
   width: 100%;
-  transition: border-color 0.12s;
+  transition: border-color var(--ap-motion-fast);
 
   &:focus { border-color: rgba(var(--ap-accent-rgb), 0.5); }
   &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
@@ -276,7 +276,7 @@
   font-size: 11px;
   gap: 5px;
   padding: 5px 8px;
-  transition: all 0.12s;
+  transition: all var(--ap-motion-fast);
 
   &:hover { border-color: rgba(var(--ap-accent2-rgb), 0.3); color: var(--ap-accent2); }
 }

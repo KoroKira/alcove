@@ -67,7 +67,7 @@
     position: fixed;
     top: 16px;
     right: 20px;
-    z-index: 200;
+    z-index: var(--ap-z-sticky);
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: var(--ap-radius-sm);
@@ -78,7 +78,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: color 0.12s, background 0.12s;
+    transition: color var(--ap-motion-fast), background 0.12s;
 
     &:hover {
       color: var(--ap-text0);
@@ -141,7 +141,7 @@
     cursor: pointer;
     font-size: 11px;
     padding: 3px 7px;
-    transition: all 0.12s;
+    transition: all var(--ap-motion-fast);
 
     &:hover, &.active {
       background: var(--color-surface-mid, var(--ap-bg2));
@@ -597,7 +597,7 @@
     font-size: 12px;
     padding: 3px 10px;
     cursor: pointer;
-    transition: background 0.12s;
+    transition: background var(--ap-motion-fast);
 
     &:hover {
       background: rgba(var(--ap-accent2-rgb), 0.2);
@@ -833,7 +833,7 @@
   font-size: 12px;
   padding: 7px 16px;
   font-family: inherit;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
 
   &:hover {
     background: var(--color-surface-high, var(--ap-bg3));
@@ -856,7 +856,7 @@
   cursor: pointer;
   font-family: inherit;
   font-weight: 600;
-  transition: opacity 0.15s;
+  transition: opacity var(--ap-motion-fast);
 
   &--ok {
     background: rgba(var(--ap-green-rgb), 0.15);

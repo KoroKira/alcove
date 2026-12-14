@@ -67,7 +67,7 @@
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.12s;
+  transition: background var(--ap-motion-fast);
 
   &:hover:not(:disabled) {
     background: rgba(var(--ap-accent-rgb), 0.22);
@@ -135,7 +135,7 @@
   font-size: 22px;
   line-height: 1;
   padding-left: 4px;
-  transition: transform 0.12s, background 0.12s;
+  transition: transform var(--ap-motion-fast), background 0.12s;
 }
 
 .video-embed__chapters {
@@ -211,7 +211,7 @@ button.video-timestamp {
   cursor: pointer;
   vertical-align: baseline;
   line-height: 1.3;
-  transition: background 0.12s;
+  transition: background var(--ap-motion-fast);
 
   &:hover {
     background: rgba(var(--ap-accent-rgb), 0.22);

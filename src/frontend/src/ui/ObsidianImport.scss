@@ -9,7 +9,7 @@
   position: fixed;
   right: 0;
   top: 0;
-  z-index: 9998;
+  z-index: var(--ap-z-modal);
 }
 
 .obs-import__panel {
@@ -49,7 +49,7 @@
   color: var(--color-on-surface-low, var(--ap-text2));
   display: flex;
   padding: 2px;
-  transition: color 0.12s;
+  transition: color var(--ap-motion-fast);
 
   &:hover { color: var(--color-on-surface, var(--ap-text0)); }
   &:focus-visible { outline: 2px solid var(--ap-accent2); outline-offset: 2px; }
@@ -67,7 +67,7 @@
   margin: 20px;
   padding: 36px 24px;
   text-align: center;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
 
   &--over {
     background: rgba(var(--ap-accent2-rgb), 0.05);
@@ -118,7 +118,7 @@
   font-family: inherit;
   font-size: 12px;
   padding: 6px 14px;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-accent2-rgb), 0.18); }
 }
@@ -217,7 +217,7 @@
   font-size: 12px;
   font-weight: 600;
   padding: 5px 14px;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-accent2-rgb), 0.18); }
 }

@@ -11,7 +11,7 @@
   user-select: none;
   margin: -0.25rem 0 0 0.125rem;
   min-width: 9.5rem;
-  z-index: 1000;
+  z-index: var(--ap-z-overlay);
   background-color: var(--popup-secondary-bg-color, #fff);
   border: 1px solid var(--button-gray-3, #ccc);
   cursor: default;
@@ -136,10 +136,10 @@
   color: var(--ap-text0, #333);
   font-size: 0.85rem;
   outline: none;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--ap-motion-fast) ease;
 
   &:focus {
-    border-color: var(--ap-accent, #7c56ff);
+    border-color: var(--ap-accent);
   }
 }
 
@@ -151,7 +151,7 @@
   padding: 0.3rem 0.7rem;
   font-size: 0.85rem;
   cursor: pointer;
-  transition: filter 0.15s ease;
+  transition: filter var(--ap-motion-fast) ease;
 }
 
 .tab-context-menu form button:hover {

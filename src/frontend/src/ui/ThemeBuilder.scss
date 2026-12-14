@@ -282,7 +282,7 @@
     font-weight: 600;
     gap: 6px;
     padding: 8px 16px;
-    transition: all 0.12s;
+    transition: all var(--ap-motion-fast);
 
     &--ghost {
       background: rgba(255,255,255,0.05);
