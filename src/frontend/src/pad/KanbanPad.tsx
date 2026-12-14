@@ -1,11 +1,12 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Plus, X, GripVertical, Trash2, Bookmark, ChevronDown,
   Paperclip, Calendar,
 } from 'lucide-react';
 import { FieldValueRow, AttachmentList } from './FieldEditor';
 import type { FieldDef, FieldValue, FieldType, Attachment, Priority } from './fieldTypes';
-import { uid, PRIORITY_LABELS, PRIORITY_COLORS, FIELD_TYPE_LABELS } from './fieldTypes';
+import { uid, PRIORITY_COLORS } from './fieldTypes';
 import { snapshotDomPad } from '../lib/thumbnailSnapshot';
 import { enqueueSerializedSave } from '../lib/saveQueue';
 import { retryStructuredSaveAfterMetadataChange } from '../lib/metadataConflict';
@@ -60,16 +61,15 @@ interface Props {
 /* ─── Constants ─── */
 
 const CARD_COLORS = ['', '#f38ba8', '#fab387', '#f9e2af', '#a6e3a1', '#89dceb', '#89b4fa', '#cba6f7'];
-const CARD_COLOR_LABELS = ['Aucune', 'Rose', 'Orange', 'Jaune', 'Vert', 'Cyan', 'Bleu', 'Violet'];
 const SAVE_DEBOUNCE = 600;
 const PRIORITIES: Priority[] = ['none', 'low', 'medium', 'high', 'urgent'];
 
 /* ─── Helpers ─── */
 
-function formatDate(d: string) {
+function formatDate(d: string, locale: string) {
   if (!d) return '';
   const dt = new Date(d + 'T00:00:00');
-  return dt.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+  return dt.toLocaleDateString(locale, { day: '2-digit', month: 'short' });
 }
 
 function isOverdue(d: string) {
@@ -93,6 +93,20 @@ interface CardModalProps {
 }
 
 function CardModal({ card, columns, currentColumnId, schema, templates, onSave, onMoveColumn, onDelete, onSaveAsTemplate, onSchemaChange, onClose }: CardModalProps) {
+  const { t } = useTranslation();
+  // Local mapping of the shared labels from fieldTypes.ts (not modified here).
+  const priorityLabels: Record<Priority, string> = {
+    none: t('kanban.priorityNone'), low: t('kanban.priorityLow'), medium: t('kanban.priorityMedium'),
+    high: t('kanban.priorityHigh'), urgent: t('kanban.priorityUrgent'),
+  };
+  const fieldTypeLabels: Record<FieldType, string> = {
+    text: t('kanban.fieldTypeText'), number: t('kanban.fieldTypeNumber'), date: t('kanban.fieldTypeDate'),
+    select: t('kanban.fieldTypeSelect'), checkbox: t('kanban.fieldTypeCheckbox'), url: t('kanban.fieldTypeUrl'),
+  };
+  const cardColorLabels = [
+    t('kanban.colorNone'), t('kanban.colorPink'), t('kanban.colorOrange'), t('kanban.colorYellow'),
+    t('kanban.colorGreen'), t('kanban.colorCyan'), t('kanban.colorBlue'), t('kanban.colorPurple'),
+  ];
   const modalRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<KanbanCard>({ ...card });
   const [saveTplName, setSaveTplName] = useState('');
@@ -170,36 +184,36 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
         ref={modalRef}
         role="dialog"
         aria-modal="true"
-        aria-label={draft.title.trim() ? `Modifier la carte ${draft.title}` : 'Nouvelle carte'}
+        aria-label={draft.title.trim() ? t('kanban.editCard', { title: draft.title }) : t('kanban.newCard')}
         onClick={e => e.stopPropagation()}
       >
         {/* Header: priority + close */}
         <div className="card-modal__header">
           <select
             className="card-modal__priority-sel"
-            aria-label="Priorité de la carte"
+            aria-label={t('kanban.cardPriority')}
             value={draft.priority ?? 'none'}
             onChange={e => upd({ priority: e.target.value as Priority })}
             style={{ borderLeftColor: PRIORITY_COLORS[draft.priority ?? 'none'] }}
           >
-            {PRIORITIES.map(p => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}
+            {PRIORITIES.map(p => <option key={p} value={p}>{priorityLabels[p]}</option>)}
           </select>
-          <IconButton className="card-modal__close" label="Enregistrer et fermer la carte" size="sm" onClick={handleSave}><X size={15} /></IconButton>
+          <IconButton className="card-modal__close" label={t('kanban.saveAndCloseCard')} size="sm" onClick={handleSave}><X size={15} /></IconButton>
         </div>
 
         {/* Title */}
         <textarea
           className="card-modal__title"
-          aria-label="Titre de la carte"
+          aria-label={t('kanban.cardTitle')}
           value={draft.title}
           onChange={e => upd({ title: e.target.value })}
-          placeholder="Titre de la carte"
+          placeholder={t('kanban.cardTitle')}
           rows={2}
           autoFocus
         />
 
         <div className="card-modal__prop-row">
-          <label className="card-modal__prop-label" htmlFor="kanban-card-column">Colonne</label>
+          <label className="card-modal__prop-label" htmlFor="kanban-card-column">{t('kanban.column')}</label>
           <select
             id="kanban-card-column"
             className="card-modal__column-select"
@@ -217,7 +231,7 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
               key={c || 'none'}
               className={`card-modal__color-dot${draft.color === c ? ' card-modal__color-dot--active' : ''}`}
               type="button"
-              aria-label={`Couleur ${CARD_COLOR_LABELS[index]}`}
+              aria-label={t('kanban.colorLabel', { color: cardColorLabels[index] })}
               aria-pressed={draft.color === c || (!draft.color && !c)}
               style={{ background: c || 'var(--ap-bg3)' }}
               onClick={() => upd({ color: c || undefined })}
@@ -227,37 +241,37 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
 
         {/* Description */}
         <div className="card-modal__section">
-          <div className="card-modal__section-label">Description</div>
+          <div className="card-modal__section-label">{t('kanban.description')}</div>
           <textarea
             className="card-modal__desc"
-            aria-label="Description de la carte"
+            aria-label={t('kanban.cardDescription')}
             value={draft.desc ?? ''}
             onChange={e => upd({ desc: e.target.value })}
-            placeholder="Ajouter une description…"
+            placeholder={t('kanban.addDescriptionPlaceholder')}
             rows={3}
           />
         </div>
 
         {/* Due date */}
         <div className="card-modal__prop-row">
-          <span className="card-modal__prop-label"><Calendar size={11} /> Échéance</span>
+          <span className="card-modal__prop-label"><Calendar size={11} /> {t('kanban.dueDate')}</span>
           <div className="card-modal__due-row">
             <input
               type="date"
-              aria-label="Échéance de la carte"
+              aria-label={t('kanban.cardDueDate')}
               className={`card-modal__date-input${overdue ? ' card-modal__date-input--overdue' : ''}`}
               value={draft.dueDate ?? ''}
               onChange={e => upd({ dueDate: e.target.value || undefined })}
             />
             {draft.dueDate && (
-              <IconButton className="card-modal__date-clear" label="Effacer l’échéance" size="sm" onClick={() => upd({ dueDate: undefined })}><X size={10} /></IconButton>
+              <IconButton className="card-modal__date-clear" label={t('kanban.clearDueDate')} size="sm" onClick={() => upd({ dueDate: undefined })}><X size={10} /></IconButton>
             )}
           </div>
         </div>
 
         {/* ── Propriétés (champs custom + bouton ajouter) ── */}
         <div className="card-modal__section">
-          <div className="card-modal__section-label">Propriétés</div>
+          <div className="card-modal__section-label">{t('kanban.properties')}</div>
 
           {/* Existing fields */}
           {schema.map(field => (
@@ -274,40 +288,40 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
             <div className="card-modal__add-field-form">
               <Input
                 autoFocus
-                aria-label="Nom de la propriété"
-                placeholder="Nom de la propriété"
+                aria-label={t('kanban.propertyName')}
+                placeholder={t('kanban.propertyName')}
                 value={newFieldName}
                 onChange={e => setNewFieldName(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') commitNewField(); if (e.key === 'Escape') setAddingField(false); }}
               />
-              <select aria-label="Type de propriété" value={newFieldType} onChange={e => setNewFieldType(e.target.value as FieldType)} className="card-modal__field-type">
-                {(Object.keys(FIELD_TYPE_LABELS) as FieldType[]).map(t => (
-                  <option key={t} value={t}>{FIELD_TYPE_LABELS[t]}</option>
+              <select aria-label={t('kanban.propertyType')} value={newFieldType} onChange={e => setNewFieldType(e.target.value as FieldType)} className="card-modal__field-type">
+                {(Object.keys(fieldTypeLabels) as FieldType[]).map(ft => (
+                  <option key={ft} value={ft}>{fieldTypeLabels[ft]}</option>
                 ))}
               </select>
               {newFieldType === 'select' && (
                 <Input
-                  placeholder="Options séparées par virgule"
-                  aria-label="Options de la propriété"
+                  placeholder={t('kanban.optionsPlaceholder')}
+                  aria-label={t('kanban.propertyOptions')}
                   value={newFieldOptions}
                   onChange={e => setNewFieldOptions(e.target.value)}
                 />
               )}
               <div style={{ display: 'flex', gap: 'var(--ap-space-2)' }}>
-                <Button size="sm" onClick={commitNewField}>Ajouter</Button>
-                <Button variant="ghost" size="sm" onClick={() => setAddingField(false)}>Annuler</Button>
+                <Button size="sm" onClick={commitNewField}>{t('kanban.add')}</Button>
+                <Button variant="ghost" size="sm" onClick={() => setAddingField(false)}>{t('kanban.cancel')}</Button>
               </div>
             </div>
           ) : (
             <Button variant="ghost" size="sm" className="card-modal__add-prop-btn" onClick={() => setAddingField(true)}>
-              <Plus size={12} /> Ajouter une propriété
+              <Plus size={12} /> {t('kanban.addProperty')}
             </Button>
           )}
         </div>
 
         {/* Attachments */}
         <div className="card-modal__section">
-          <div className="card-modal__section-label"><Paperclip size={12} /> Pièces jointes</div>
+          <div className="card-modal__section-label"><Paperclip size={12} /> {t('kanban.attachments')}</div>
           <AttachmentList
             attachments={draft.attachments ?? []}
             onChange={attachments => upd({ attachments })}
@@ -320,7 +334,7 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
             {showSaveTpl ? (
               <div className="card-modal__save-tpl">
                 <Input
-                  autoFocus aria-label="Nom du modèle" placeholder="Nom du modèle" value={saveTplName}
+                  autoFocus aria-label={t('kanban.templateName')} placeholder={t('kanban.templateName')} value={saveTplName}
                   onChange={e => setSaveTplName(e.target.value)}
                   onKeyDown={e => {
                     if (e.key === 'Enter' && saveTplName.trim()) { onSaveAsTemplate(saveTplName.trim(), draft); setSaveTplName(''); setShowSaveTpl(false); }
@@ -329,17 +343,17 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
                 />
                 <Button size="sm"
                   onClick={() => { if (saveTplName.trim()) { onSaveAsTemplate(saveTplName.trim(), draft); setSaveTplName(''); setShowSaveTpl(false); } }}>
-                  Enregistrer
+                  {t('kanban.save')}
                 </Button>
               </div>
             ) : (
               <Button variant="ghost" size="sm" onClick={() => setShowSaveTpl(true)}>
-                <Bookmark size={12} /> Enregistrer comme modèle
+                <Bookmark size={12} /> {t('kanban.saveAsTemplate')}
               </Button>
             )}
           </div>
           <Button variant="danger" size="sm" onClick={() => { onDelete(); onClose(); }}>
-            <Trash2 size={12} /> Supprimer
+            <Trash2 size={12} /> {t('kanban.delete')}
           </Button>
         </div>
       </div>
@@ -360,6 +374,7 @@ function Card({
   onDragEnd: () => void;
   schema: FieldDef[];
 }) {
+  const { t, i18n } = useTranslation();
   const priority = card.priority ?? 'none';
   const priorityColor = PRIORITY_COLORS[priority];
   const overdue = card.dueDate && isOverdue(card.dueDate);
@@ -368,7 +383,7 @@ function Card({
     <div
       className="kanban__card"
       role="group"
-      aria-label={`Carte : ${card.title || 'Sans titre'}`}
+      aria-label={t('kanban.cardLabel', { title: card.title || t('kanban.untitled') })}
       style={{
         borderLeftColor: card.color || (priority !== 'none' ? priorityColor : 'transparent'),
       }}
@@ -381,15 +396,15 @@ function Card({
         <button
           type="button"
           className="kanban__card-title kanban__card-title-button"
-          aria-label={`Modifier la carte ${card.title || 'Sans titre'}`}
+          aria-label={t('kanban.editCard', { title: card.title || t('kanban.untitled') })}
           onClick={onEdit}
-        >{card.title || 'Sans titre'}</button>
+        >{card.title || t('kanban.untitled')}</button>
         <IconButton
           className="kanban__card-del"
           size="sm"
-          label={`Supprimer la carte ${card.title || 'Sans titre'}`}
+          label={t('kanban.deleteCard', { title: card.title || t('kanban.untitled') })}
           onClick={e => { e.stopPropagation(); onDelete(); }}
-          title="Supprimer"
+          title={t('kanban.delete')}
         >
           <X size={11} />
         </IconButton>
@@ -400,7 +415,7 @@ function Card({
         <div className="kanban__card-meta">
           {card.dueDate && (
             <span className={`kanban__card-due${overdue ? ' kanban__card-due--overdue' : ''}`}>
-              <Calendar size={10} /> {formatDate(card.dueDate)}
+              <Calendar size={10} /> {formatDate(card.dueDate, i18n.language)}
             </span>
           )}
           {(card.attachments?.length ?? 0) > 0 && (
@@ -454,6 +469,7 @@ function Column({
   onDragLeave: () => void;
   onOpenCard: (card: KanbanCard) => void;
 }) {
+  const { t } = useTranslation();
   const [editTitle, setEditTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(col.title);
   const [showTplMenu, setShowTplMenu] = useState(false);
@@ -475,7 +491,7 @@ function Column({
         {editTitle ? (
           <Input
             autoFocus
-            aria-label={`Nom de la colonne ${col.title}`}
+            aria-label={t('kanban.columnName', { title: col.title })}
             className="kanban__col-title kanban__inline-input"
             value={titleDraft}
             onChange={e => setTitleDraft(e.target.value)}
@@ -486,13 +502,13 @@ function Column({
           <span className="kanban__col-title" onDoubleClick={() => setEditTitle(true)}>{col.title}</span>
         )}
         <Badge className="kanban__col-count">{col.cards.length}</Badge>
-        <IconButton className="kanban__col-del" size="sm" label={`Supprimer la colonne ${col.title}`} onClick={onDelete} title="Supprimer">
+        <IconButton className="kanban__col-del" size="sm" label={t('kanban.deleteColumn', { title: col.title })} onClick={onDelete} title={t('kanban.delete')}>
           <Trash2 size={12} />
         </IconButton>
       </div>
 
       <div className="kanban__cards">
-        {col.cards.length === 0 && <EmptyState title="Aucune carte" />}
+        {col.cards.length === 0 && <EmptyState title={t('kanban.noCards')} />}
         {col.cards.map(card => (
           <Card
             key={card.id}
@@ -509,7 +525,7 @@ function Column({
 
       <div className="kanban__add-row">
         <Button variant="ghost" size="sm" className="kanban__add-card" onClick={onAddCard}>
-          <Plus size={13} /> Ajouter
+          <Plus size={13} /> {t('kanban.add')}
         </Button>
         {templates.length > 0 && (
           <div className="kanban__tpl-wrap">
@@ -518,10 +534,10 @@ function Column({
               size="sm"
               className="kanban__tpl-btn"
               type="button"
-              aria-label={`Modèles pour la colonne ${col.title}`}
+              aria-label={t('kanban.templatesForColumn', { title: col.title })}
               aria-expanded={showTplMenu}
               onClick={() => setShowTplMenu(v => !v)}
-              title="Depuis un modèle"
+              title={t('kanban.fromTemplate')}
             >
               <Bookmark size={12} /> <ChevronDown size={10} />
             </Button>
@@ -550,6 +566,7 @@ function Column({
 /* ─── Main KanbanPad ─── */
 
 export default function KanbanPad({ padId, data, onDataChange }: Props) {
+  const { t } = useTranslation();
   const padIdRef = useRef(padId);
   padIdRef.current = padId;
   const [initialDraft] = useState(() => readStructuredPadDraftRecord<KanbanData>(padId));
@@ -639,11 +656,11 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
           if (boardRef.current) void snapshotDomPad(savePadId, boardRef.current);
         }
       } catch (e) {
-        if (padIdRef.current === savePadId) setSaveError(e instanceof Error ? e.message : 'Erreur réseau');
+        if (padIdRef.current === savePadId) setSaveError(e instanceof Error ? e.message : t('kanban.networkError'));
       }
       });
     }, SAVE_DEBOUNCE);
-  }, [padId, onDataChange]);
+  }, [padId, onDataChange, t]);
 
   useRetryOnReconnect(Boolean(saveError) && !conflict, () => save(columns, schema, templates));
 
@@ -664,7 +681,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
       setConflict(false);
       save(columns, schema, templates);
     } catch (error) {
-      if (padIdRef.current === targetPadId) setSaveError(error instanceof Error ? error.message : 'Impossible de vérifier la version serveur');
+      if (padIdRef.current === targetPadId) setSaveError(error instanceof Error ? error.message : t('kanban.serverVersionCheckError'));
     }
   };
 
@@ -676,7 +693,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
   const updateTemplates = (tpls: KanbanCardTemplate[]) => { setTemplates(tpls); save(columns, schema, tpls); };
 
   const addColumn = () => {
-    const col: KanbanColumn = { id: uid(), title: 'Nouvelle colonne', cards: [] };
+    const col: KanbanColumn = { id: uid(), title: t('kanban.newColumn'), cards: [] };
     update([...columns, col]);
   };
 
@@ -684,7 +701,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
   const deleteColumn = (colId: string) => update(columns.filter(c => c.id !== colId));
 
   const addCard = (colId: string) => {
-    const card: KanbanCard = { id: uid(), title: 'Nouvelle carte', priority: 'none', fields: [], attachments: [] };
+    const card: KanbanCard = { id: uid(), title: t('kanban.newCard'), priority: 'none', fields: [], attachments: [] };
     update(columns.map(c => c.id === colId ? { ...c, cards: [...c.cards, card] } : c));
     setOpenCard(card);
     setOpenCardColId(colId);
@@ -744,13 +761,13 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
     <div className="kanban" ref={boardRef}>
       {conflict && (
         <div role="alert" style={{ background: 'var(--ap-yellow)', color: '#000', padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>
-          {draftBaselineUnknown ? '⚠️ Ce brouillon ancien ne contient pas la version serveur de référence.' : '⚠️ Ce tableau a été modifié sur un autre appareil.'}
-          {' '}<Button variant="danger" size="sm" onClick={overwriteServerWithDraft}>Écraser la version serveur avec ce brouillon</Button>
-          <Button variant="ghost" size="sm" onClick={discardDraftAndLoadServer}>Abandonner le brouillon et charger la version serveur</Button>
+          {draftBaselineUnknown ? t('kanban.draftNoBaseline') : t('kanban.boardModifiedElsewhere')}
+          {' '}<Button variant="danger" size="sm" onClick={overwriteServerWithDraft}>{t('kanban.overwriteServerWithDraft')}</Button>
+          <Button variant="ghost" size="sm" onClick={discardDraftAndLoadServer}>{t('kanban.discardDraftLoadServer')}</Button>
         </div>
       )}
-      {draftRestored && !conflict && <div role="status" style={{ padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>Brouillon local récupéré. <Button size="sm" onClick={() => save(columns, schema, templates)}>Enregistrer maintenant</Button></div>}
-      {saveError && <div role="alert" style={{ padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>⚠️ Échec de sauvegarde ({saveError}). {draftAvailable ? 'Brouillon conservé sur cet appareil.' : 'Échec de la copie locale : garde cette page ouverte et réessaie.'} <Button size="sm" onClick={() => save(columns, schema, templates)}>Réessayer</Button></div>}
+      {draftRestored && !conflict && <div role="status" style={{ padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>{t('kanban.draftRecovered')} <Button size="sm" onClick={() => save(columns, schema, templates)}>{t('kanban.saveNow')}</Button></div>}
+      {saveError && <div role="alert" style={{ padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>{t('kanban.saveFailed', { error: saveError })} {draftAvailable ? t('kanban.draftKeptOnDevice') : t('kanban.localCopyFailed')} <Button size="sm" onClick={() => save(columns, schema, templates)}>{t('kanban.retry')}</Button></div>}
       <div className="kanban__main">
         {/* Board */}
         <div className="kanban__board">
@@ -777,7 +794,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
           ))}
 
           <Button variant="ghost" className="kanban__add-col" onClick={addColumn}>
-            <Plus size={16} /> Ajouter une colonne
+            <Plus size={16} /> {t('kanban.addColumn')}
           </Button>
         </div>
       </div>
