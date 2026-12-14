@@ -15,7 +15,7 @@ an audit trail, and deliberately **no delete tool**.
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/guilhemdl)
 
 [Quick start](#quick-start) · [Agents & MCP](#agents-first-native-mcp) ·
-[Comparison](#how-it-compares) · [Setup guide](SETUP.md) ·
+[Comparison](#how-it-compares) · [Landing page](docs/landing/) · [Setup guide](SETUP.md) ·
 [Français](README.fr.md)
 
 <picture>
