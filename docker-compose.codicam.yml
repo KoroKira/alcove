@@ -78,7 +78,9 @@ services:
     healthcheck:
       # KC_HEALTH_ENABLED=true serves /health/ready on management port 9000;
       # the image has no curl/wget, probe with bash /dev/tcp.
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && head -1 <&3 | grep -q 200"]
+      # Double backslashes: YAML must pass literal \r\n escapes to printf,
+      # single \r in a double-quoted YAML string becomes a raw CR byte.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"]
       interval: 15s
       timeout: 5s
       retries: 10
