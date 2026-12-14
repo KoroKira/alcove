@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { scheduleTokenRefresh, AUTH_STATUS_KEY } from '../lib/authRefreshManager';
+import { api } from '../api/client';
 
 export interface UserInfo {
   id?: string;
@@ -18,13 +19,8 @@ interface AuthStatusResponse {
 }
 
 // API function for getting status
-const getAuthStatus = async (): Promise<AuthStatusResponse> => {
-  const response = await fetch('/api/auth/status');
-  if (!response.ok) {
-    throw new Error('Failed to fetch authentication status');
-  }
-  return response.json();
-};
+const getAuthStatus = ({ signal }: { signal: AbortSignal }): Promise<AuthStatusResponse> =>
+  api.get('/api/auth/status', { signal });
 
 export const useAuthStatus = () => {
   const queryClient = useQueryClient();

@@ -1,4 +1,5 @@
 // Auth refresh singleton manager
+import { api } from '../api/client';
 interface UserInfo {
     username?: string;
     email?: string;
@@ -13,16 +14,7 @@ interface AuthStatusResponse {
 }
 
 // Refresh API function
-const refreshAuth = async (): Promise<AuthStatusResponse> => {
-    const response = await fetch('/api/auth/refresh', {
-        method: 'POST',
-        credentials: 'include',
-    });
-    if (!response.ok) {
-        throw new Error('Failed to refresh session');
-    }
-    return response.json();
-};
+const refreshAuth = (): Promise<AuthStatusResponse> => api.post('/api/auth/refresh');
 
 // Singleton state
 let refreshTimer: NodeJS.Timeout | null = null;

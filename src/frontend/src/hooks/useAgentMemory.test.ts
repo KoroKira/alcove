@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createElement, type ReactNode } from 'react';
+
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }, children);
 import { useAgentMemory } from './useAgentMemory';
 import { memoryExtract } from '../lib/aiPrompts';
 
@@ -36,12 +41,12 @@ describe('useAgentMemory', () => {
       }),
     ]);
 
-    const { result } = renderHook(() => useAgentMemory());
+    const { result } = renderHook(() => useAgentMemory(), { wrapper });
 
     expect(result.current.loading).toBe(true);
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(fetchMock).toHaveBeenCalledWith('/api/ai/memory');
+    expect(fetchMock).toHaveBeenCalledWith('/api/ai/memory', expect.objectContaining({ credentials: 'include' }));
     expect(result.current.slots).toHaveLength(2);
     expect(result.current.slots[1].content).toContain('Aime les listes');
   });
@@ -56,7 +61,7 @@ describe('useAgentMemory', () => {
       jsonResponse({ slots: [{ slug: 'profile', display_name: 'Profil', content: 'new', pad_id: 'p1', updated_at: null }] }),
     ]);
 
-    const { result } = renderHook(() => useAgentMemory());
+    const { result } = renderHook(() => useAgentMemory(), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     let ok = false;
@@ -91,7 +96,7 @@ describe('useAgentMemory', () => {
       jsonResponse({ slots: [] }),
     ]);
 
-    const { result } = renderHook(() => useAgentMemory());
+    const { result } = renderHook(() => useAgentMemory(), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     let proposal: Awaited<ReturnType<typeof result.current.extract>> = null;
@@ -109,7 +114,7 @@ describe('useAgentMemory', () => {
       jsonResponse({ slots: [] }),
     ]);
 
-    const { result } = renderHook(() => useAgentMemory());
+    const { result } = renderHook(() => useAgentMemory(), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     let proposal: Awaited<ReturnType<typeof result.current.extract>> = null;
@@ -125,7 +130,7 @@ describe('useAgentMemory', () => {
       jsonResponse({ detail: 'nope' }, { status: 400 }),
     ]);
 
-    const { result } = renderHook(() => useAgentMemory());
+    const { result } = renderHook(() => useAgentMemory(), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     let ok = true;

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { clearPrivateApiCaches } from '../lib/privateApiCache';
+import { api } from '../api/client';
 
 interface LogoutResponse {
   status: string;
@@ -8,27 +9,7 @@ interface LogoutResponse {
 
 interface LogoutError extends Error {}
 
-const logoutUser = async (): Promise<LogoutResponse> => {
-  const response = await fetch('/api/auth/logout', {
-    method: 'POST',
-    credentials: 'include',
-  });
-
-  if (!response.ok) {
-    let errorMessage = `Logout failed with status: ${response.status}`;
-    try {
-      const errorData = await response.json();
-      if (errorData && (errorData.detail || errorData.message)) {
-        errorMessage = errorData.detail || errorData.message;
-      }
-    } catch (e) {
-      console.warn('[alcove] Could not parse JSON from logout error response.');
-    }
-    throw new Error(errorMessage);
-  }
-
-  return response.json();
-};
+const logoutUser = (): Promise<LogoutResponse> => api.post('/api/auth/logout');
 
 export const useLogout = () => {
   const queryClient = useQueryClient();
