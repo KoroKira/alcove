@@ -34,6 +34,8 @@ from database.models.pad_model import PadStore
 from database.models.embedding_model import PadEmbedding
 from application.pads import PadQueryService
 
+from config import RAG_PGVECTOR
+from database.models.embedding_model import valid_vector
 from services.rag_indexer import extract_text_from_pad, rank_rows
 
 
@@ -141,6 +143,22 @@ async def knn(
     session: AsyncSession = Depends(get_session),
 ):
     """Return top-k owner-scoped chunks matching the caller's query embedding."""
+    if RAG_PGVECTOR and valid_vector(body.query_embedding):
+        rows = await PadEmbedding.knn(
+            session, user.id, body.query_embedding, max(body.top_k * 4, body.top_k)
+        )
+        top = [r for r in rows if r.score > body.min_score][:body.top_k]
+        return {
+            "results": [
+                {
+                    "score": round(float(r.score), 4),
+                    "pad_id": str(r.pad_id),
+                    "pad_name": r.display_name,
+                    "chunk_text": r.chunk_text,
+                }
+                for r in top
+            ]
+        }
     rows = await PadEmbedding.get_all_for_owner(session, user.id)
     if not rows:
         return {"results": []}

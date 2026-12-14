@@ -541,9 +541,10 @@ async def _search_candidates(
     return list(by_id.values())
 
 
-def _rank_candidates(query: str, emb: Optional[List[float]], candidates, top_k: int):
+def _rank_candidates(query: str, emb: Optional[List[float]], candidates, top_k: int,
+                     semantic_done: bool = False):
     from services.hybrid_search import fuse, query_terms, score_lexical, score_semantic
-    if emb:
+    if emb and not semantic_done:
         score_semantic(emb, candidates)
     score_lexical(query_terms(query), candidates)
     return fuse(candidates, top_k)
@@ -564,14 +565,33 @@ async def _tool_search_pads(
     from fastapi.concurrency import run_in_threadpool
     filters = _search_filters(args)
     emb = await _embed_query(query)
-    candidates = await _search_candidates(user_id, session, filters, with_vectors=bool(emb))
+    from config import RAG_PGVECTOR
+    from database.models.embedding_model import valid_vector
+    use_pgvector = bool(emb) and RAG_PGVECTOR and valid_vector(emb)
+    candidates = await _search_candidates(
+        user_id, session, filters, with_vectors=bool(emb) and not use_pgvector
+    )
+    if use_pgvector:
+        # Semantic half from pgvector (best chunk per pad); lexical + fuse
+        # below are unchanged, chunk_texts already loaded without vectors.
+        by_id = {c.pad_id: c for c in candidates}
+        for row in await PadEmbedding.semantic_top_chunks(
+            session, user_id, emb, filters, limit=200
+        ):
+            cand = by_id.get(row.pad_id)
+            if cand is not None and float(row.score) > cand.semantic:
+                cand.semantic = float(row.score)
+                cand.best_chunk = row.chunk_text
     has_index = any(c.chunks for c in candidates)
     notice = None
     if not emb:
         notice = "Semantic search is unavailable (embedding service unreachable); showing keyword matches."
     elif not has_index:
         notice = "The workspace has no semantic index yet (open pads in Alcove to index them); showing keyword matches."
-    top = await run_in_threadpool(_rank_candidates, query, emb if has_index else None, candidates, top_k)
+    top = await run_in_threadpool(
+        _rank_candidates, query, emb if has_index else None, candidates, top_k,
+        use_pgvector,
+    )
     if top:
         return {
             "mode": "hybrid" if emb and has_index else "text",

@@ -16,6 +16,11 @@ ASSETS_DIR = os.getenv("ASSETS_DIR")
 FRONTEND_URL = os.getenv("FRONTEND_URL")
 # When true: auto-login as local@localhost, no Keycloak required, Vite proxy active
 PAD_DEV_MODE = os.getenv("PAD_DEV_MODE", "false").lower() == "true"
+# pgvector RAG read path (Phase C). Default OFF: reads keep the JSONB/numpy
+# path; writes always dual-write JSONB + vector(768). Rollback = flag off.
+RAG_PGVECTOR = os.getenv("RAG_PGVECTOR", "false").lower() == "true"
+EMBEDDING_DIM = 768
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
 DEV_FRONTEND_URL = os.getenv("DEV_FRONTEND_URL", "http://localhost:3003")
 
 
