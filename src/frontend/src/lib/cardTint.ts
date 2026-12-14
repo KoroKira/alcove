@@ -9,5 +9,5 @@ const CARD_TINTS = [
 export function cardTint(id: string): string {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return CARD_TINTS[h % CARD_TINTS.length];
+  return CARD_TINTS[h % CARD_TINTS.length] ?? '245,194,231';
 }

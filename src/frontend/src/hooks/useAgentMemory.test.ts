@@ -48,7 +48,7 @@ describe('useAgentMemory', () => {
 
     expect(fetchMock).toHaveBeenCalledWith('/api/ai/memory', expect.objectContaining({ credentials: 'include' }));
     expect(result.current.slots).toHaveLength(2);
-    expect(result.current.slots[1].content).toContain('Aime les listes');
+    expect(result.current.slots[1]!.content).toContain('Aime les listes');
   });
 
   it('write posts the correct payload and refreshes', async () => {
@@ -73,8 +73,8 @@ describe('useAgentMemory', () => {
     // 3 calls total: initial fetch + write + refresh
     expect((globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(3);
     const writeCall = (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[1];
-    expect(writeCall[0]).toBe('/api/ai/memory/write');
-    const body = JSON.parse((writeCall[1] as RequestInit).body as string);
+    expect(writeCall![0]).toBe('/api/ai/memory/write');
+    const body = JSON.parse((writeCall![1] as RequestInit).body as string);
     expect(body).toEqual({
       slug: 'profile',
       op: 'append',

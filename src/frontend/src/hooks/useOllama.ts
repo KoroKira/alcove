@@ -43,7 +43,7 @@ export function pickChatModel(modelNames: string[], preferred = 'llama3.2'): str
   if (!chatModels.length) return null;
   if (chatModels.includes(preferred)) return preferred;
   const canonical = (name: string) => name.replace(/:latest$/i, '');
-  return chatModels.find(name => canonical(name) === canonical(preferred)) ?? chatModels[0];
+  return chatModels.find(name => canonical(name) === canonical(preferred)) ?? chatModels[0] ?? null;
 }
 
 /**
@@ -140,7 +140,7 @@ export async function streamLocalOllamaChat(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ model, messages, stream: true }),
-    signal,
+    signal: signal ?? null,
   });
 
   if (!resp.ok || !resp.body) {

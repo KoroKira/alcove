@@ -16,7 +16,7 @@ function parseHex(hex: string): [number, number, number] | null {
 export function mixHex(a: string, b: string, t: number): string {
   const ca = parseHex(a); const cb = parseHex(b);
   if (!ca || !cb) return a;
-  const out = ca.map((v, i) => Math.round(v + (cb[i] - v) * t));
+  const out = ca.map((v, i) => Math.round(v + ((cb[i] ?? v) - v) * t));
   return '#' + out.map(v => v.toString(16).padStart(2, '0')).join('');
 }
 

@@ -28,7 +28,7 @@ describe('Obsidian import', () => {
 
     expect(results).toHaveLength(1);
     expect(results[0]).toMatchObject({ name: 'Overview', sourceKey: 'My vault/Projects/Launch/Overview.MD', id: 'pad-123' });
-    expect(results[0].idempotencyKey).toBeTruthy();
+    expect(results[0]!.idempotencyKey).toBeTruthy();
     expect(request).toHaveBeenCalledTimes(1);
     expect(request).toHaveBeenCalledWith('/api/pad/new', expect.objectContaining({
       method: 'POST',
@@ -104,7 +104,7 @@ describe('Obsidian import', () => {
       return new Headers(init.headers).get('Idempotency-Key');
     };
     const calls = (request as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown[][];
-    expect(idempotencyHeader(calls[0])).toBeTruthy();
-    expect(idempotencyHeader(calls[1])).toBe(idempotencyHeader(calls[0]));
+    expect(idempotencyHeader(calls[0]!)).toBeTruthy();
+    expect(idempotencyHeader(calls[1]!)).toBe(idempotencyHeader(calls[0]!));
   });
 });

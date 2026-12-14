@@ -26,7 +26,7 @@ function clusterElements(elements: readonly ExcalidrawElement[]): ExcalidrawElem
   const xs = sorted.map(el => el.x);
   const ys = sorted.map(el => el.y);
   const minX = Math.min(...xs);
-  const maxX = Math.max(...xs.map((x, i) => x + (sorted[i].width || 0)));
+  const maxX = Math.max(...xs.map((x, i) => x + (sorted[i]?.width || 0)));
   const totalW = maxX - minX;
 
   // If everything fits in one screen worth (~1600px) → single slide
@@ -77,6 +77,7 @@ export default function PresentationMode({ excalidrawAPI, onClose }: Props) {
   const goTo = useCallback((idx: number) => {
     if (idx < 0 || idx >= slides.length) return;
     const slide = slides[idx];
+    if (!slide) return;
     setCurrent(idx);
     // Use all elements if slide has none (shouldn't happen)
     const targets = slide.elements.length ? slide.elements : excalidrawAPI.getSceneElements();

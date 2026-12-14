@@ -102,8 +102,9 @@ export async function indexPad(
   onProgress?.({ padId, displayName, chunks: chunks.length, status: 'embedding' });
   const payload: { index: number; text: string; embedding: number[] }[] = [];
   for (let i = 0; i < chunks.length; i++) {
-    const vec = await embedText(chunks[i], model);
-    payload.push({ index: i, text: chunks[i], embedding: vec });
+    const chunk = chunks[i] ?? '';
+    const vec = await embedText(chunk, model);
+    payload.push({ index: i, text: chunk, embedding: vec });
   }
 
   onProgress?.({ padId, displayName, chunks: chunks.length, status: 'storing' });
@@ -160,8 +161,9 @@ export async function indexAll(
     try {
       const payload: { index: number; text: string; embedding: number[] }[] = [];
       for (let i = 0; i < chunks.length; i++) {
-        const vec = await embedText(chunks[i], model);
-        payload.push({ index: i, text: chunks[i], embedding: vec });
+        const chunk = chunks[i] ?? '';
+        const vec = await embedText(chunk, model);
+        payload.push({ index: i, text: chunk, embedding: vec });
       }
       await storeChunks(p.pad_id, payload);
       indexedPads += 1;
@@ -228,7 +230,7 @@ export async function ragChat(
   const knn = await apiFetch('/api/ai/rag/knn', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
     body: JSON.stringify({ query_embedding: q, top_k: topK }),
-    signal,
+    ...(signal ? { signal } : {}),
   });
   if (!knn.ok) throw new Error(`rag/knn ${knn.status}`);
   const matches: RagMatch[] = (await knn.json()).results || [];
@@ -326,13 +328,14 @@ function extractTimestamp(chunkText: string): { seconds: number | null; label: s
   // Scoped to the head so a stray timestamp deep inside a long chunk doesn't
   // hijack the citation.
   const m = chunkText.slice(0, 200).match(TIMESTAMP_RE);
-  if (!m) return { seconds: null, label: null };
-  const parts = m[1].split(':').map(p => parseInt(p, 10));
+  const label = m?.[1];
+  if (!label) return { seconds: null, label: null };
+  const parts = label.split(':').map(p => parseInt(p, 10));
   if (parts.some(n => Number.isNaN(n))) return { seconds: null, label: null };
   const seconds = parts.length === 2
-    ? parts[0] * 60 + parts[1]
-    : parts[0] * 3600 + parts[1] * 60 + parts[2];
-  return { seconds, label: m[1] };
+    ? (parts[0] ?? 0) * 60 + (parts[1] ?? 0)
+    : (parts[0] ?? 0) * 3600 + (parts[1] ?? 0) * 60 + (parts[2] ?? 0);
+  return { seconds, label };
 }
 
 function tolerantJson<T = unknown>(raw: string): T | null {
@@ -459,8 +462,9 @@ export async function agenticRagChat(
   // 1. Fanout ---------------------------------------------------------------
   const queries = await fanoutSubqueries(chatModel, question, lang, signal);
   callbacks.onSubqueries?.(queries);
-  steps[0] = {
-    ...steps[0], status: 'done',
+  const fanoutStep = steps[0];
+  if (fanoutStep) steps[0] = {
+    ...fanoutStep, status: 'done',
     detail: lang === 'fr' ? `${queries.length} sous-requêtes` : `${queries.length} sub-queries`,
   };
   callbacks.onSteps?.([...steps]);
@@ -475,7 +479,7 @@ export async function agenticRagChat(
       const r = await apiFetch('/api/ai/rag/knn', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
         body: JSON.stringify({ query_embedding: vec, top_k: topKPerSubquery }),
-        signal,
+        ...(signal ? { signal } : {}),
       });
       if (!r.ok) return [] as RagMatch[];
       return (await r.json()).results as RagMatch[] || [];
@@ -507,8 +511,9 @@ export async function agenticRagChat(
     };
   });
   callbacks.onSources?.(sources);
-  steps[1] = {
-    ...steps[1], status: 'done',
+  const retrievalStep = steps[1];
+  if (retrievalStep) steps[1] = {
+    ...retrievalStep, status: 'done',
     detail: lang === 'fr' ? `${sources.length} sources trouvées` : `${sources.length} sources found`,
   };
   callbacks.onSteps?.([...steps]);

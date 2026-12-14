@@ -10,7 +10,7 @@ describe('PersonaPicker keyboard access', () => {
     const persona = createPersona('Relecteur', 'Relis de façon critique.');
     const onChange = vi.fn();
     render(<PersonaPicker onChange={onChange} />);
-    fireEvent.click(screen.getAllByRole('button')[0]);          // open the dropdown
+    fireEvent.click(screen.getAllByRole('button')[0]!);          // open the dropdown
 
     const item = screen.getByRole('button', { name: /Relecteur/ });
     expect(item).toHaveAttribute('tabindex', '0');
@@ -19,7 +19,7 @@ describe('PersonaPicker keyboard access', () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ id: persona.id }));
     expect(getActivePersonaId()).toBe(persona.id);
 
-    fireEvent.click(screen.getAllByRole('button')[0]);          // reopen
+    fireEvent.click(screen.getAllByRole('button')[0]!);          // reopen
     const none = screen.getByRole('button', { name: /Assistant/ });
     none.focus();
     fireEvent.keyDown(none, { key: ' ' });

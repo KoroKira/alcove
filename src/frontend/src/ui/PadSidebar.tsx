@@ -42,42 +42,42 @@ import { Button, IconButton, Input, Dialog, EmptyState, Badge, useToast } from '
 
 interface PadSidebarProps {
   tabs: Tab[];
-  folders?: string[];
+  folders?: string[] | undefined;
   selectedTabId: string;
   isAuthenticated: boolean;
   isCreatingPad: boolean;
-  currentUserId?: string;
+  currentUserId?: string | undefined;
   onSelectPad: (id: string) => void;
   onNewNote: () => Promise<Tab | null | undefined>;
   onNewCanvas: () => Promise<Tab | null | undefined>;
-  onNewKanban?: () => void;
-  onNewGantt?: () => void;
-  onNewDatabase?: () => void;
+  onNewKanban?: (() => void) | undefined;
+  onNewGantt?: (() => void) | undefined;
+  onNewDatabase?: (() => void) | undefined;
   onDailyNote: () => void;
   onRename: (args: { padId: string; newName: string }) => void;
   onDelete: (padId: string) => void;
   onLeaveSharedPad: (padId: string) => void;
   onUpdateSharingPolicy: (args: { padId: string; policy: string }) => void;
   onUpdateTheme: (args: { padId: string; theme: 'light' | 'dark' | null }) => void;
-  onUpdateTags?: (args: { padId: string; tags: string[] }) => void;
-  onUpdateFolder?: (args: { padId: string; folder: string | null }) => void;
-  onCreateFolder?: (name: string) => Promise<unknown>;
+  onUpdateTags?: ((args: { padId: string; tags: string[] }) => void) | undefined;
+  onUpdateFolder?: ((args: { padId: string; folder: string | null }) => void) | undefined;
+  onCreateFolder?: ((name: string) => Promise<unknown>) | undefined;
   collapsed: boolean;
   onToggleCollapse: () => void;
-  onTogglePomodoro?: () => void;
-  pomodoroActive?: boolean;
-  onToggleSplit?: () => void;
-  splitActive?: boolean;
-  onToggleAI?: () => void;
-  aiActive?: boolean;
-  onShortcuts?: () => void;
-  onQuickCapture?: () => void;
-  onImportObsidian?: () => void;
-  onAddFromLink?: () => void;
-  onSmartResearch?: () => void;
-  onFlashcardStudio?: () => void;
-  onReviewDashboard?: () => void;
-  onNewLatex?: () => void;
+  onTogglePomodoro?: (() => void) | undefined;
+  pomodoroActive?: boolean | undefined;
+  onToggleSplit?: (() => void) | undefined;
+  splitActive?: boolean | undefined;
+  onToggleAI?: (() => void) | undefined;
+  aiActive?: boolean | undefined;
+  onShortcuts?: (() => void) | undefined;
+  onQuickCapture?: (() => void) | undefined;
+  onImportObsidian?: (() => void) | undefined;
+  onAddFromLink?: (() => void) | undefined;
+  onSmartResearch?: (() => void) | undefined;
+  onFlashcardStudio?: (() => void) | undefined;
+  onReviewDashboard?: (() => void) | undefined;
+  onNewLatex?: (() => void) | undefined;
 }
 
 interface ContextMenuState {
@@ -338,7 +338,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         const [lo, hi] = a < b ? [a, b] : [b, a];
         setSelectedIds(prev => {
           const n = new Set(prev);
-          for (let i = lo; i <= hi; i++) n.add(ids[i]);
+          for (let i = lo; i <= hi; i++) { const id = ids[i]; if (id) n.add(id); }
           return n;
         });
       }
@@ -715,10 +715,10 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           padId={contextMenu.padId}
           padName={contextMenu.padName}
           sharingPolicy={ctxTab.sharingPolicy}
-          currentUserId={currentUserId}
+          {...(currentUserId !== undefined ? { currentUserId } : {})}
           tabOwnerId={ctxTab.ownerId}
-          currentTheme={ctxTab.theme}
-          currentTags={ctxTab.tags}
+          {...(ctxTab.theme !== undefined ? { currentTheme: ctxTab.theme } : {})}
+          {...(ctxTab.tags !== undefined ? { currentTags: ctxTab.tags } : {})}
           onRename={(padId, newName) => onRename({ padId, newName })}
           onDelete={onDelete}
           onLeaveSharedPad={onLeaveSharedPad}
@@ -729,10 +729,10 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
               ctxTab.theme === undefined ? 'dark' : ctxTab.theme === 'dark' ? 'light' : null;
             onUpdateTheme({ padId, theme });
           }}
-          onUpdateTags={onUpdateTags ? (padId, tags) => onUpdateTags({ padId, tags }) : undefined}
-          onMoveToFolder={onUpdateFolder ? padId => openFolderEditor([padId]) : undefined}
-          currentFolder={ctxTab.folder}
-          onToggleReadLater={onUpdateTags ? (padId, tags) => onUpdateTags({ padId, tags }) : undefined}
+          {...(onUpdateTags ? { onUpdateTags: (padId: string, tags: string[]) => onUpdateTags({ padId, tags }) } : {})}
+          {...(onUpdateFolder ? { onMoveToFolder: (padId: string) => openFolderEditor([padId]) } : {})}
+          {...(ctxTab.folder !== undefined ? { currentFolder: ctxTab.folder } : {})}
+          {...(onUpdateTags ? { onToggleReadLater: (padId: string, tags: string[]) => onUpdateTags({ padId, tags }) } : {})}
           onClose={closeContextMenu}
         />
       )}

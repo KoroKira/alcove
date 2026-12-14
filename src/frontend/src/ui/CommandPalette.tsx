@@ -168,13 +168,13 @@ const CommandPalette: React.FC<Props> = ({
         const last = focusable[focusable.length - 1];
         if (!dialogRef.current?.contains(document.activeElement)) {
           e.preventDefault();
-          first.focus();
+          first?.focus();
         } else if (e.shiftKey && document.activeElement === first) {
           e.preventDefault();
-          last.focus();
+          last?.focus();
         } else if (!e.shiftKey && document.activeElement === last) {
           e.preventDefault();
-          first.focus();
+          first?.focus();
         }
       }
       return;

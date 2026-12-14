@@ -13,7 +13,7 @@ interface Props {
   onClose: () => void;
   /** Pre-fill the URL field and auto-start ingestion (chantier #12's
    * bookmarklet: `?add=<url>` on app load routes here). */
-  initialUrl?: string;
+  initialUrl?: string | undefined;
   /** Called with the created/updated pad id so App can refetch + select it. */
   onCreated: (id: string) => void;
   tabs: Tab[];
@@ -35,8 +35,8 @@ interface QueueItem {
   source: Source;
   label: string;
   status: 'pending' | 'running' | 'done' | 'error';
-  message?: string;
-  padId?: string;
+  message?: string | undefined;
+  padId?: string | undefined;
 }
 
 const SOURCE_ICON = {
@@ -230,7 +230,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     setLoading(true);
     try {
       const urlLines = url.split('\n').map(s => s.trim()).filter(Boolean);
-      const source: Source = file ? { kind: 'file', file } : { kind: 'url', url: urlLines[0] };
+      const source: Source = file ? { kind: 'file', file } : { kind: 'url', url: urlLines[0] ?? '' };
       const data = await ingestOne(source);
       setIngested(data);
       setStep('preview');
@@ -626,7 +626,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
             <button className="addlink__file-btn" onClick={() => fileRef.current?.click()}>
               {file && isMediaFile(file) ? <Mic size={14} /> : <FileText size={14} />}
               {files.length === 0 && 'Choisir un ou plusieurs fichiers (PDF, audio, vidéo)'}
-              {files.length === 1 && files[0].name}
+              {files.length === 1 && files[0]?.name}
               {files.length > 1 && `${files.length} fichiers sélectionnés`}
             </button>
             <input

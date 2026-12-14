@@ -50,7 +50,7 @@ function saveFSRS(cards: Card[], state: FSRSCard[]) {
     const raw = localStorage.getItem(FSRS_KEY);
     saved = raw ? JSON.parse(raw) : {};
   } catch { /* empty */ }
-  cards.forEach((c, i) => { saved[cardKey(c, i)] = state[i]; });
+  cards.forEach((c, i) => { const s = state[i]; if (s) saved[cardKey(c, i)] = s; });
   localStorage.setItem(FSRS_KEY, JSON.stringify(saved));
 }
 
@@ -73,8 +73,8 @@ function parseFlashcards(raw: string, padId = 'generated', padName = 'IA'): Card
   const pairs: Card[] = [];
   const block = /^\s*(?:[-*]\s*)?Q\s*:\s*(.+?)\r?\n\s*(?:[-*]\s*)?A\s*:\s*([\s\S]*?)(?=\r?\n\s*(?:[-*]\s*)?Q\s*:|$)/gim;
   for (const match of cleaned.matchAll(block)) {
-    const q = match[1].trim();
-    const a = match[2].trim().replace(/\n{3,}/g, '\n\n');
+    const q = (match[1] ?? '').trim();
+    const a = (match[2] ?? '').trim().replace(/\n{3,}/g, '\n\n');
     if (q && a) pairs.push({ q, a, padId, padName });
   }
   return pairs;
@@ -114,7 +114,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
     const now = today();
     const q = allCards
       .map((_, i) => i)
-      .filter(i => !dueOnly || loaded[i].due <= now)
+      .filter(i => !dueOnly || (loaded[i]?.due ?? 0) <= now)
       .sort(() => Math.random() - 0.5);
     setCards(allCards);
     setQueue(q);
@@ -162,7 +162,9 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
 
   const answer = (rating: Rating) => {
     if (currentCardIdx < 0 || !flipped) return;
-    const updatedCard = review(srsState[currentCardIdx], rating);
+    const currentSrs = srsState[currentCardIdx];
+    if (!currentSrs) return;
+    const updatedCard = review(currentSrs, rating);
     const nextState = [...srsState];
     nextState[currentCardIdx] = updatedCard;
     setSrsState(nextState);

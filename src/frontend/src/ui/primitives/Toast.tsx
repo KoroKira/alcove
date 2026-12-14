@@ -6,7 +6,7 @@ import './primitives.scss';
 export type ToastTone = 'info' | 'success' | 'error' | 'warning';
 
 export interface ToastOptions {
-  title?: string;
+  title?: string | undefined;
   message: string;
   tone?: ToastTone;
   /** ms before auto-dismiss; 0 keeps the toast until closed. */
@@ -15,7 +15,7 @@ export interface ToastOptions {
 
 interface ToastItem extends Required<Omit<ToastOptions, 'title'>> {
   id: number;
-  title?: string;
+  title?: string | undefined;
 }
 
 interface ToastApi {

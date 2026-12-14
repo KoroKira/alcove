@@ -83,21 +83,21 @@ const fetchUserPads = async (): Promise<PadResponse> => {
     const userData: UserResponse = await response.json();
 
     // Transform pads into tabs format
-    const rawTabs = userData.pads.map(pad => ({
+    const rawTabs: Tab[] = userData.pads.map(pad => ({
         id: pad.id,
         title: pad.display_name,
         ownerId: pad.owner_id,
         sharingPolicy: pad.sharing_policy as SharingPolicy,
         createdAt: pad.created_at,
         updatedAt: pad.updated_at,
-        // undefined = no per-pad override, follow the app-wide theme
-        theme: (pad.theme as 'light' | 'dark' | undefined) || undefined,
+        // omitted = no per-pad override, follow the app-wide theme
+        ...(pad.theme ? { theme: pad.theme as 'light' | 'dark' } : {}),
         isScratch: !!pad.is_scratch,
         padType: (pad.pad_type as 'canvas' | 'document' | 'kanban' | 'gantt' | 'latex' | 'database') || 'canvas',
         tags: pad.tags || [],
-        folder: pad.folder || undefined,
-        thumbnailUrl: pad.thumbnail_url || undefined,
-        sourceUrl: pad.source_url || undefined,
+        ...(pad.folder ? { folder: pad.folder } : {}),
+        ...(pad.thumbnail_url ? { thumbnailUrl: pad.thumbnail_url } : {}),
+        ...(pad.source_url ? { sourceUrl: pad.source_url } : {}),
     }));
     const scratchTabs = rawTabs.filter(t => t.isScratch);
     const otherTabs = rawTabs.filter(t => !t.isScratch);
@@ -108,7 +108,7 @@ const fetchUserPads = async (): Promise<PadResponse> => {
     if (userData.last_selected_pad && tabs.some(tab => tab.id === userData.last_selected_pad)) {
         activeTabId = userData.last_selected_pad;
     } else if (tabs.length > 0) {
-        activeTabId = tabs[0].id;
+        activeTabId = tabs[0]?.id ?? '';
     }
 
     return {
@@ -195,7 +195,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
 
         // Only set a tab if we don't have a valid selection
         if (data.tabs.length > 0 && (!selectedTabId || !data.tabs.some(tab => tab.id === selectedTabId))) {
-            updateSelectedTabId(data.tabs[0].id);
+            updateSelectedTabId(data.tabs[0]?.id ?? '');
         } else if (data.tabs.length === 0) {
             updateSelectedTabId('');
         }
@@ -229,7 +229,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             });
             updateSelectedTabId(tempTabId);
 
-            return { previousTabsResponse, tempTabId, previousSelectedTabId };
+            return { ...(previousTabsResponse ? { previousTabsResponse } : {}), tempTabId, previousSelectedTabId };
         },
         onError: (err, variables, context) => {
             if (context?.previousTabsResponse) {
@@ -299,7 +299,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
                 });
                 return { ...old, tabs: newTabs };
             });
-            return { previousTabsResponse, padId, oldName };
+            return { ...(previousTabsResponse ? { previousTabsResponse } : {}), padId, ...(oldName !== undefined ? { oldName } : {}) };
         },
         onError: (err, variables, context) => {
             if (context?.previousTabsResponse) {
@@ -337,7 +337,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
                 if (selectedTabId === padIdToDelete) {
                     if (newTabs.length > 0) {
                         const currentIndex = old.tabs.findIndex(tab => tab.id === padIdToDelete);
-                        newSelectedTabId = newTabs[Math.max(0, currentIndex - 1)]?.id || newTabs[0]?.id;
+                        newSelectedTabId = newTabs[Math.max(0, currentIndex - 1)]?.id || newTabs[0]?.id || '';
                     } else {
                         newSelectedTabId = '';
                     }
@@ -349,7 +349,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
                     activeTabId: newSelectedTabId,
                 };
             });
-            return { previousTabsResponse, previousSelectedTabId, deletedTab };
+            return { ...(previousTabsResponse ? { previousTabsResponse } : {}), previousSelectedTabId, ...(deletedTab ? { deletedTab } : {}) };
         },
         onError: (err, padId, context) => {
             if (context?.previousTabsResponse) {
@@ -393,7 +393,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
                 });
                 return { ...old, tabs: newTabs };
             });
-            return { previousTabsResponse };
+            return { ...(previousTabsResponse ? { previousTabsResponse } : {}) };
         },
         onError: (err, variables, context) => {
             if (context?.previousTabsResponse) {
@@ -437,7 +437,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
                 if (selectedTabId === padIdToLeave) {
                     if (newTabs.length > 0) {
                         const currentIndex = old.tabs.findIndex(tab => tab.id === padIdToLeave);
-                        newSelectedTabId = newTabs[Math.max(0, currentIndex - 1)]?.id || newTabs[0]?.id;
+                        newSelectedTabId = newTabs[Math.max(0, currentIndex - 1)]?.id || newTabs[0]?.id || '';
                     } else {
                         newSelectedTabId = '';
                     }
@@ -449,7 +449,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
                     activeTabId: newSelectedTabId,
                 };
             });
-            return { previousTabsResponse, previousSelectedTabId, leftPadId: padIdToLeave };
+            return { ...(previousTabsResponse ? { previousTabsResponse } : {}), previousSelectedTabId, leftPadId: padIdToLeave };
         },
         onSuccess: (data, padId, context) => {
             const tabLeft = context?.previousTabsResponse?.tabs.find(t => t.id === context.leftPadId);
@@ -491,9 +491,13 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             const previousTabsResponse = queryClient.getQueryData<PadResponse>(['padTabs']);
             queryClient.setQueryData<PadResponse>(['padTabs'], (old) => {
                 if (!old) return undefined;
-                return { ...old, tabs: old.tabs.map(t => t.id === padId ? { ...t, theme: theme ?? undefined } : t) };
+                return { ...old, tabs: old.tabs.map(t => {
+                    if (t.id !== padId) return t;
+                    const { theme: _previousTheme, ...rest } = t;
+                    return theme ? { ...rest, theme } : rest;
+                }) };
             });
-            return { previousTabsResponse };
+            return { ...(previousTabsResponse ? { previousTabsResponse } : {}) };
         },
         onError: (_err, _vars, context) => {
             if (context?.previousTabsResponse) {
@@ -523,7 +527,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
                 if (!old) return undefined;
                 return { ...old, tabs: old.tabs.map(t => t.id === padId ? { ...t, tags } : t) };
             });
-            return { previousTabsResponse };
+            return { ...(previousTabsResponse ? { previousTabsResponse } : {}) };
         },
         onError: (_err, _vars, context) => {
             if (context?.previousTabsResponse) {
@@ -549,9 +553,13 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             const previousTabsResponse = queryClient.getQueryData<PadResponse>(['padTabs']);
             queryClient.setQueryData<PadResponse>(['padTabs'], (old) => {
                 if (!old) return undefined;
-                return { ...old, tabs: old.tabs.map(t => t.id === padId ? { ...t, folder: folder ?? undefined } : t) };
+                return { ...old, tabs: old.tabs.map(t => {
+                    if (t.id !== padId) return t;
+                    const { folder: _previousFolder, ...rest } = t;
+                    return folder ? { ...rest, folder } : rest;
+                }) };
             });
-            return { previousTabsResponse };
+            return { ...(previousTabsResponse ? { previousTabsResponse } : {}) };
         },
         onError: (_err, _vars, context) => {
             if (context?.previousTabsResponse) {
@@ -586,10 +594,10 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             sharingPolicy: data.sharing_policy as SharingPolicy,
             createdAt: data.created_at,
             updatedAt: data.updated_at,
-            theme: (data.theme as 'light' | 'dark' | undefined) || undefined,
+            ...(data.theme ? { theme: data.theme as 'light' | 'dark' } : {}),
             isScratch: !!data.is_scratch,
             padType: 'document',
-            folder: data.folder || undefined,
+            ...(data.folder ? { folder: data.folder } : {}),
         };
         queryClient.setQueryData<PadResponse>(['padTabs'], (old) => {
             if (!old) return { tabs: [dailyTab], activeTabId: dailyTab.id, folders: [] };

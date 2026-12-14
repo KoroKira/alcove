@@ -124,8 +124,8 @@ describe('RAG answer evidence prompt', () => {
       onChunk: vi.fn(),
     }, { lang: 'en' });
 
-    const messages = vi.mocked(streamLocalOllamaChat).mock.calls[0][1];
-    const systemPrompt = messages[0].content;
+    const messages = vi.mocked(streamLocalOllamaChat).mock.calls[0]![1];
+    const systemPrompt = messages[0]!.content;
     expect(systemPrompt).toContain('Source titles identify a note only; they are not evidence');
     expect(systemPrompt).toContain('copy the value exactly as it appears in an EXCERPT');
     expect(systemPrompt).toContain('Titre de la note (référence uniquement, pas une preuve) : Test Alcove 24 oct — renommé');

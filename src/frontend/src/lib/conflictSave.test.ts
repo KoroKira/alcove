@@ -21,7 +21,7 @@ describe('saveDocumentAfterConflict', () => {
       '/api/pad/pad-1/versions/snapshot',
       '/api/pad/pad-1/doc',
     ]);
-    expect(JSON.parse(request.mock.calls[2][1]?.body as string)).toMatchObject({
+    expect(JSON.parse(request.mock.calls[2]![1]?.body as string)).toMatchObject({
       content: 'local draft', expected_updated_at: 'server-v2',
     });
   });

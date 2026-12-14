@@ -215,7 +215,8 @@ const SearchableLanguageSelector: React.FC<SearchableLanguageSelectorProps> = ({
         break;
       case 'Enter':
         if (highlightedIndex >= 0 && highlightedIndex < filteredOptions.length) {
-          handleOptionClick(filteredOptions[highlightedIndex].value);
+          const highlighted = filteredOptions[highlightedIndex];
+          if (highlighted) handleOptionClick(highlighted.value);
           e.preventDefault();
         }
         break;

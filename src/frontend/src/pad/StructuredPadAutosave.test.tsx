@@ -163,7 +163,7 @@ describe('KanbanPad mobile card movement', () => {
       '/api/pad/kanban-mobile/data',
       expect.objectContaining({ method: 'PUT' }),
     ), { timeout: 2000 });
-    const saved = JSON.parse(fetchMock.mock.calls[0][0] && (fetchMock.mock.calls[0][1]?.body as string)).data;
+    const saved = JSON.parse(fetchMock.mock.calls[0]![0] && (fetchMock.mock.calls[0]![1]?.body as string)).data;
     expect(saved.columns[0].cards).toHaveLength(0);
     expect(saved.columns[1].cards).toEqual([{ id: 'card-1', title: 'Préparer la démo' }]);
   });
@@ -278,6 +278,6 @@ describe.each([
       '/api/pad/pad-conflict/versions/snapshot',
       url.replace('pad-a', 'pad-conflict'),
     ]);
-    expect(JSON.parse(fetchMock.mock.calls[2][1]?.body as string).expected_updated_at).toBe('server-v2');
+    expect(JSON.parse(fetchMock.mock.calls[2]![1]?.body as string).expected_updated_at).toBe('server-v2');
   });
 });

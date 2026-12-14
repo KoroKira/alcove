@@ -31,7 +31,7 @@ export interface FSRSCard {
 // Default FSRS-5 weights (trained on a large public dataset). These can be
 // personalized per-user later by fitting on review history, but the defaults
 // already beat SM-2 comfortably.
-const W = [
+const W: readonly [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number] = [
   0.4197, 1.1869, 3.0412, 15.2441, 7.1434, 0.6477, 1.0007, 0.0674,
   1.6597, 0.1712, 1.1178, 2.0225, 0.0904, 0.3025, 2.1214, 0.2498,
   2.9466, 0.4891, 0.6468,
@@ -61,7 +61,7 @@ export function newCard(): FSRSCard {
 // ── Core formulas ───────────────────────────────────────────────────────────
 
 function initStability(rating: Rating): number {
-  return Math.max(W[rating - 1], MIN_STABILITY);
+  return Math.max(W[rating - 1] ?? 0, MIN_STABILITY);
 }
 
 function initDifficulty(rating: Rating): number {

@@ -101,7 +101,7 @@ function extractCallouts(text: string, store: string[]): string {
   return text.replace(CALLOUT_PATTERN, (block) => {
     const match = block.match(/^>[ \t]*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]/im);
     if (!match) return block;
-    const type = match[1].toUpperCase();
+    const type = (match[1] ?? '').toUpperCase();
     const id = store.length;
     const lines = block.trimEnd().split('\n');
     const bodyLines = lines.map((l, i) =>
@@ -111,6 +111,7 @@ function extractCallouts(text: string, store: string[]): string {
     );
     const body = bodyLines.join('\n').trim();
     const def = CALLOUT_DEFS[type];
+    if (!def) return block;
     const bodyHtml = DOMPurify.sanitize(marked.parse(body, { async: false }) as string);
     store.push(
       `<div class="callout callout--${type.toLowerCase()}">`
@@ -142,9 +143,9 @@ function extractToc(md: string): TocItem[] {
   const items: TocItem[] = [];
   let m: RegExpExecArray | null;
   while ((m = re.exec(md)) !== null) {
-    const text = m[2].trim().replace(/\*\*|__|\*|_|`/g, '');
+    const text = (m[2] ?? '').trim().replace(/\*\*|__|\*|_|`/g, '');
     const slug = text.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-');
-    items.push({ level: m[1].length, text, slug });
+    items.push({ level: (m[1] ?? '').length, text, slug });
   }
   return items;
 }
@@ -190,7 +191,7 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
     (block) => {
       const deckId = flashDecks.length;
       const pairs = [...block.matchAll(/^Q:[ \t]*([^\n]+)\n^A:[ \t]*([^\n]+)/gm)]
-        .map(m => ({ q: m[1].trim(), a: m[2].trim() }));
+        .map(m => ({ q: (m[1] ?? '').trim(), a: (m[2] ?? '').trim() }));
       if (pairs.length > 0) {
         flashDecks.push(pairs);
         return `FLASHDECK_${deckId}_END\n`;
@@ -243,9 +244,10 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
   processed = processed.replace(/!\[\[([^\]]+)\]\]/g, (_, name) => {
     const target = resolveWikiLink(name, tabs, sourceFolder);
     const { label } = parseWikiLink(name);
-    if (target && transcluded[target.id]) {
+    const transcludedContent = target ? transcluded[target.id] : undefined;
+    if (target && transcludedContent) {
       const targetFolder = tabs.find(tab => tab.id === target.id)?.folder;
-      const inner = renderInner(transcluded[target.id], tabs, targetFolder);
+      const inner = renderInner(transcludedContent, tabs, targetFolder);
       return `<TRANSCLUSION_${target.id}_START>${inner}</TRANSCLUSION_${target.id}_END>`;
     }
     if (target) return `<span class="transclusion transclusion--loading">↗ ${label}…</span>`;
@@ -279,10 +281,10 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
   });
 
   // Restore transclusions
-  Object.entries(transcluded).forEach(([padId]) => {
+  Object.entries(transcluded).forEach(([padId, transcludedContent]) => {
     const target = tabs.find(t => t.id === padId);
     if (!target) return;
-    const inner = renderInner(transcluded[padId], tabs, target.folder);
+    const inner = renderInner(transcludedContent, tabs, target.folder);
     const block = `<div class="transclusion"><div class="transclusion__header"><span class="transclusion__arrow">↗</span><span class="transclusion__title" data-pad-id="${padId}">${target.title}</span></div><div class="transclusion__body">${inner}</div></div>`;
     html = html.replace(new RegExp(`<p>\\s*<TRANSCLUSION_${padId}_START>[\\s\\S]*?</TRANSCLUSION_${padId}_END>\\s*</p>`, 'g'), block);
     html = html.replace(new RegExp(`<TRANSCLUSION_${padId}_START>[\\s\\S]*?</TRANSCLUSION_${padId}_END>`, 'g'), block);
@@ -703,9 +705,9 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       let regenError: string | null = null;
       await videoReport(model, {
         title: videoBundle.author ? `${videoBundle.author}` : '',
-        url: videoBundle.url ?? undefined,
+        ...(videoBundle.url ? { url: videoBundle.url } : {}),
         author: videoBundle.author ?? '',
-        duration: videoBundle.duration ?? undefined,
+        ...(videoBundle.duration != null ? { duration: videoBundle.duration } : {}),
         chapters: videoBundle.chapters ?? [],
         transcript_segments: videoBundle.transcript_segments,
         lang: 'fr',
@@ -898,7 +900,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       for (const m of text.matchAll(TS_RE)) {
         const idx = m.index ?? 0;
         if (idx > last) frag.appendChild(document.createTextNode(text.slice(last, idx)));
-        const seconds = parseTimestamp(m[1]);
+        const seconds = parseTimestamp(m[1] ?? '');
         if (seconds == null) {
           frag.appendChild(document.createTextNode(m[0]));
         } else {
@@ -906,7 +908,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
           btn.type = 'button';
           btn.className = 'video-timestamp';
           btn.dataset.seek = String(seconds);
-          btn.textContent = m[1];
+          btn.textContent = m[1] ?? '';
           btn.title = `Jump to ${m[1]}`;
           frag.appendChild(btn);
         }
@@ -1021,6 +1023,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
 
       const updateSM2 = (idx: number, quality: number /* 0-5 */) => {
         const c = sm2[idx];
+        if (!c) return;
         const ef = Math.max(1.3, c.ef + 0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
         let interval = c.n === 0 ? 1 : c.n === 1 ? 6 : Math.round(c.interval * ef);
         sm2[idx] = { n: c.n + 1, ef, interval, due: today() + interval };
@@ -1034,9 +1037,11 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       let score = { ok: 0, ko: 0 };
 
       const render = () => {
-        const { q, a } = pairs[current];
-        const total = pairs.length;
+        const pair = pairs[current];
         const card = sm2[current];
+        if (!pair || !card) return;
+        const { q, a } = pair;
+        const total = pairs.length;
         const isDue = card.due <= today();
         const dueCount = dueToday();
         node.innerHTML = `
@@ -1399,7 +1404,7 @@ ${renderedHtml}
         <HistoryPanel
           padId={padId}
           canRestore={!restoreBlockedReason}
-          restoreBlockedReason={restoreBlockedReason}
+          {...(restoreBlockedReason ? { restoreBlockedReason } : {})}
           onClose={() => setHistoryOpen(false)}
           onRestoringChange={restoring => {
             if (restoring) restoreStartContent.current = contentRef.current;
@@ -1517,7 +1522,7 @@ ${renderedHtml}
                     <VideoEmbed
                       ref={videoRef}
                       meta={videoMeta}
-                      onRegenerate={videoBundle?.transcript_segments?.length ? regenerateReport : undefined}
+                      {...(videoBundle?.transcript_segments?.length ? { onRegenerate: regenerateReport } : {})}
                       regenerateBusy={regenBusy}
                       regenerateProgress={regenProgress}
                     />

@@ -224,7 +224,7 @@ export default function AIPanel({
     if (streaming) return;
     if (messages.length < 2) return;
     const last = messages[messages.length - 1];
-    if (last.role !== 'assistant' || !last.content.trim()) return;
+    if (!last || last.role !== 'assistant' || !last.content.trim()) return;
     // Dedup: only run once per settled turn.
     const stamp = messages.length;
     if (proposalCheckRef.current === stamp) return;
@@ -295,7 +295,9 @@ export default function AIPanel({
       await streamLocalOllamaChat(model, apiMessages, (chunk) => {
         setMessages(prev => {
           const copy = [...prev];
-          copy[copy.length - 1] = { ...copy[copy.length - 1], content: copy[copy.length - 1].content + chunk };
+          const last = copy[copy.length - 1];
+          if (!last) return prev;
+          copy[copy.length - 1] = { ...last, content: last.content + chunk };
           return copy;
         });
       }, ctrl.signal);
@@ -408,12 +410,16 @@ export default function AIPanel({
 
       // Fetch Wikipedia summaries in parallel for everything not already a pad.
       await Promise.all(entities.map(async (e, i) => {
-        if (initial[i].status === 'exists') return;
+        if (initial[i]?.status === 'exists') return;
         const summary = await fetchWikipediaSummary(e.name, lang);
         setEntityResults(prev => {
           if (!prev) return prev;
           const copy = [...prev];
-          copy[i] = { ...copy[i], status: summary ? 'ready' : 'no-wiki', summary: summary ?? undefined };
+          const current = copy[i];
+          if (!current) return prev;
+          const next: EntityResult = { ...current, status: summary ? 'ready' : 'no-wiki' };
+          if (summary) next.summary = summary; else delete next.summary;
+          copy[i] = next;
           return copy;
         });
       }));
@@ -537,6 +543,7 @@ export default function AIPanel({
       setRagMessages(prev => {
         const copy = [...prev];
         const last = copy[copy.length - 1];
+        if (!last) return prev;
         copy[copy.length - 1] = { ...last, ...patch };
         return copy;
       });
@@ -551,6 +558,7 @@ export default function AIPanel({
           setRagMessages(prev => {
             const copy = [...prev];
             const last = copy[copy.length - 1];
+            if (!last) return prev;
             copy[copy.length - 1] = { ...last, content: last.content + chunk };
             return copy;
           });
@@ -1048,7 +1056,7 @@ export default function AIPanel({
                     streaming={ragStreaming}
                     onFollowup={handleFollowup}
                     onAddToNotebook={handleAddToNotebook}
-                    onInsertContent={onInsertContent}
+                    {...(onInsertContent ? { onInsertContent } : {})}
                   />
                 ))}
                 <div ref={ragBottomRef} />

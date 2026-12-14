@@ -254,7 +254,7 @@ describe('PadSidebar', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(onDelete).not.toHaveBeenCalled();
     const buttons = screen.getAllByRole('button', { name: 'sidebar.bulkDelete' });
-    await userEvent.setup().click(buttons[buttons.length - 1]);
+    await userEvent.setup().click(buttons[buttons.length - 1]!);
     expect(onDelete).toHaveBeenCalledWith('pad-1');
   });
 });

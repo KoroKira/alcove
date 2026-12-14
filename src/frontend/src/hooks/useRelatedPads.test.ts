@@ -37,7 +37,7 @@ describe('useRelatedPads', () => {
 
     await waitFor(() => expect(result.current.related).not.toBeNull());
     expect(result.current.related).toHaveLength(2);
-    expect(result.current.related![0].pad_name).toBe('A');
+    expect(result.current.related![0]!.pad_name).toBe('A');
     expect(result.current.notIndexed).toBe(false);
   });
 

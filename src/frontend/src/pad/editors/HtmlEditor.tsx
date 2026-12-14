@@ -77,7 +77,7 @@ export const useHtmlEditor = (
         width: element.width,
         height: element.height,
         htmlContent: htmlContent,
-        id: undefined, // Always create a new element
+        // No id: always create a new element
         customData: {
           editorContent: currentContent,
           editorLanguage: 'html' // Always set to html for HTML content

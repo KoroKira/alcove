@@ -172,11 +172,11 @@ export class ExcalidrawElementFactory {
     element: ExcalidrawElement,
     excalidrawAPI: ExcalidrawImperativeAPI,
     options: {
-      mode?: PlacementMode;
-      x?: number;
-      y?: number;
-      bufferPercentage?: number;
-      scrollToView?: boolean;
+      mode?: PlacementMode | undefined;
+      x?: number | undefined;
+      y?: number | undefined;
+      bufferPercentage?: number | undefined;
+      scrollToView?: boolean | undefined;
     } = {}
   ): ExcalidrawElement {
     // Default options

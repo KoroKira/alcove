@@ -11,7 +11,7 @@ import { apiFetch } from '../api/client';
 
 export interface DbColumn { id: string; name: string; }
 export interface DbRow { id: string; cells: Record<string, string>; }
-export interface DatabaseData { columns: DbColumn[]; rows: DbRow[]; groupBy?: string; updated_at?: string; }
+export interface DatabaseData { columns: DbColumn[]; rows: DbRow[]; groupBy?: string | undefined; updated_at?: string | undefined; }
 
 interface Props {
   padId: string;

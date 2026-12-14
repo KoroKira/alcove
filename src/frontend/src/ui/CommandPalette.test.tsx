@@ -86,10 +86,10 @@ describe('CommandPalette listbox semantics', () => {
 
     const options = screen.getAllByRole('option');
     expect(options[0]).toHaveAttribute('aria-selected', 'true');
-    expect(input).toHaveAttribute('aria-activedescendant', options[0].id);
+    expect(input).toHaveAttribute('aria-activedescendant', options[0]!.id);
 
     fireEvent.keyDown(input, { key: 'ArrowDown' });
-    expect(input).toHaveAttribute('aria-activedescendant', options[1].id);
+    expect(input).toHaveAttribute('aria-activedescendant', options[1]!.id);
     expect(options[1]).toHaveAttribute('aria-selected', 'true');
     expect(options[0]).toHaveAttribute('aria-selected', 'false');
     // Options are never extra Tab stops.

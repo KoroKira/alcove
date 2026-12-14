@@ -93,6 +93,7 @@ export default function BookmarksImport({ onClose, onImported }: Props) {
     const worker = async () => {
       while (cursor < bookmarks.length) {
         const bm = bookmarks[cursor++];
+        if (!bm) continue;
         const result = await importOne(bm);
         if (result.id) ids.push(result.id);
         setResults(r => [...r, result]);

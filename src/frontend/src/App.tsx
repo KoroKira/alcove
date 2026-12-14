@@ -470,7 +470,7 @@ export default function App() {
         onGraph={() => { closeGlobalViews(); setGraphOpen(true); }}
         onReview={() => { closeGlobalViews(); setReviewDashboardOpen(true); }}
         onFavorites={() => { closeGlobalViews(); setDashboardInitialView('favorites'); setDashboardOpen(true); }}
-        onTrash={isAuthenticated ? () => { closeGlobalViews(); setTrashOpen(true); } : undefined}
+        {...(isAuthenticated ? { onTrash: () => { closeGlobalViews(); setTrashOpen(true); } } : {})}
         onAdd={() => setUnifiedAddOpen(true)}
         onToggleSidebar={() => setSidebarCollapsed(v => !v)}
         onTheme={() => setThemePickerOpen(true)}
@@ -481,7 +481,7 @@ export default function App() {
         selectedTabId={selectedTabId ?? ''}
         isAuthenticated={isAuthenticated ?? false}
         isCreatingPad={isCreatingPad}
-        currentUserId={user?.id}
+        {...(user?.id !== undefined ? { currentUserId: user.id } : {})}
         onSelectPad={selectTab}
         onNewNote={() => { setDocTemplateOpen(true); return Promise.resolve(null); }}
         onNewCanvas={createNewPadAsync}
@@ -501,7 +501,7 @@ export default function App() {
         onToggleCollapse={() => setSidebarCollapsed(v => !v)}
         onTogglePomodoro={() => setPomodoroOpen(v => !v)}
         pomodoroActive={pomodoroOpen}
-        onToggleSplit={!isDocumentMode ? () => setSplitOpen(v => !v) : undefined}
+        {...(!isDocumentMode ? { onToggleSplit: () => setSplitOpen(v => !v) } : {})}
         splitActive={splitOpen}
         onToggleAI={() => setAiOpen(v => !v)}
         aiActive={aiOpen}
@@ -610,7 +610,7 @@ export default function App() {
           <Suspense fallback={<PadLoading />}>
             <DocumentPad
               padId={selectedTabId}
-              theme={selectedTab?.theme}
+              {...(selectedTab?.theme !== undefined ? { theme: selectedTab.theme } : {})}
               globalThemeDark={getTheme(currentThemeId).dark}
               tabs={tabs}
               onSelectPad={selectTab}
@@ -621,7 +621,7 @@ export default function App() {
               onContentChange={setAiDocContent}
               contentToAppend={aiContentToInsert}
               onContentAppended={() => setAiContentToInsert(null)}
-              sourceUrl={selectedTab?.sourceUrl}
+              {...(selectedTab?.sourceUrl !== undefined ? { sourceUrl: selectedTab.sourceUrl } : {})}
             />
           </Suspense>
         </div>
@@ -664,7 +664,7 @@ export default function App() {
             <DocumentPad
               padId={selectedTabId}
               format="latex"
-              theme={selectedTab?.theme}
+              {...(selectedTab?.theme !== undefined ? { theme: selectedTab.theme } : {})}
               globalThemeDark={activeTheme.dark}
             />
           </Suspense>
@@ -709,15 +709,14 @@ export default function App() {
       {aiOpen && (
         <Suspense fallback={null}><AIPanel
           onClose={() => setAiOpen(false)}
-          padId={selectedTabId ?? undefined}
-          docContext={isDocumentMode ? aiDocContent : undefined}
-          padTitle={selectedTab?.title}
+          {...(selectedTabId ? { padId: selectedTabId } : {})}
+          {...(isDocumentMode && aiDocContent !== undefined ? { docContext: aiDocContent } : {})}
+          {...(selectedTab?.title !== undefined ? { padTitle: selectedTab.title } : {})}
           padTitles={tabs.map(t => t.title)}
-          onSuggestTags={isDocumentMode && selectedTabId
-            ? (tags) => updateTags({ padId: selectedTabId, tags })
-            : undefined
-          }
-          onInsertContent={isDocumentMode ? (content) => setAiContentToInsert(content) : undefined}
+          {...(isDocumentMode && selectedTabId
+            ? { onSuggestTags: (tags: string[]) => updateTags({ padId: selectedTabId, tags }) }
+            : {})}
+          {...(isDocumentMode ? { onInsertContent: (content: string) => setAiContentToInsert(content) } : {})}
         /></Suspense>
       )}
 
@@ -871,7 +870,8 @@ export default function App() {
           onClose={() => setObsidianImportOpen(false)}
           onImported={(ids) => {
             refetchTabs();
-            if (ids.length) selectTab(ids[0]);
+            const firstId = ids[0];
+            if (firstId) selectTab(firstId);
           }}
         /></Suspense>
       )}
@@ -882,7 +882,8 @@ export default function App() {
           onClose={() => setBookmarksImportOpen(false)}
           onImported={(ids) => {
             refetchTabs();
-            if (ids.length) selectTab(ids[0]);
+            const firstId = ids[0];
+            if (firstId) selectTab(firstId);
           }}
         /></Suspense>
       )}
@@ -896,7 +897,7 @@ export default function App() {
       {addLinkOpen && (
         <Suspense fallback={null}><AddFromLink
           tabs={tabs}
-          initialUrl={bookmarkletUrl ?? undefined}
+          {...(bookmarkletUrl ? { initialUrl: bookmarkletUrl } : {})}
           onClose={() => { setAddLinkOpen(false); setBookmarkletUrl(null); }}
           onCreated={(id) => { refetchTabs(); selectTab(id); }}
         /></Suspense>

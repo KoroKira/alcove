@@ -34,8 +34,8 @@ describe('Markdown export', () => {
     const unsavedMarkdown = '# Réunion\n\nBrouillon non encore sauvegardé — déjà récupéré.';
     downloadMarkdown(unsavedMarkdown, 'Réunion');
     expect(click).toHaveBeenCalledOnce();
-    expect(createObjectURL.mock.calls[0][0].type).toBe('text/markdown;charset=utf-8');
-    await expect(createObjectURL.mock.calls[0][0].text()).resolves.toBe(unsavedMarkdown);
+    expect(createObjectURL.mock.calls[0]![0].type).toBe('text/markdown;charset=utf-8');
+    await expect(createObjectURL.mock.calls[0]![0].text()).resolves.toBe(unsavedMarkdown);
     expect(document.querySelector('a[download]')).toBeNull();
     expect(revokeObjectURL).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1000);

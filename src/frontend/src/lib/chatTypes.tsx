@@ -49,7 +49,7 @@ export function analyzeCitations(
   const valid = new Set<number>();
   const invalid = new Set<number>();
   for (const match of text.matchAll(CITATION_RE)) {
-    const n = parseInt(match[1], 10);
+    const n = parseInt(match[1] ?? '', 10);
     (known.has(n) ? valid : invalid).add(n);
   }
   return { verifiable: true, valid: [...valid].sort((a, b) => a - b), invalid: [...invalid].sort((a, b) => a - b) };
@@ -73,7 +73,7 @@ export function renderWithCitations(
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
     if (m.index > last) parts.push(text.slice(last, m.index));
-    const n = parseInt(m[1], 10);
+    const n = parseInt(m[1] ?? '', 10);
     if (knownSources && !knownSources.has(n)) {
       parts.push(
         <span

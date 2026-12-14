@@ -14,17 +14,17 @@ export interface VideoChapter {
 
 export interface VideoMeta {
   /** YouTube 11-char id when the source is YT — enables the inline player. */
-  id?: string;
+  id?: string | undefined;
   /** Canonical video URL — used as fallback when we have no id. */
-  url?: string;
+  url?: string | undefined;
   /** Best-available thumbnail URL. */
-  thumbnail?: string;
+  thumbnail?: string | undefined;
   /** Total duration in seconds. */
-  duration?: number;
+  duration?: number | undefined;
   /** Uploader / author. */
-  author?: string;
+  author?: string | undefined;
   /** YouTube chapters with start times, if the video declared them. */
-  chapters?: VideoChapter[];
+  chapters?: VideoChapter[] | undefined;
 }
 
 // Payload is JSON that may embed nested `{...}` (chapters, sub-objects). The
@@ -37,7 +37,7 @@ export function readVideoMeta(markdown: string): VideoMeta | null {
   const m = markdown.match(MARKER_RE);
   if (!m) return null;
   try {
-    const parsed = JSON.parse(m[1]);
+    const parsed = JSON.parse(m[1] ?? '');
     return typeof parsed === 'object' && parsed ? (parsed as VideoMeta) : null;
   } catch {
     return null;
@@ -61,8 +61,8 @@ export function parseTimestamp(text: string): number | null {
   const m = text.match(/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})$/);
   if (!m) return null;
   const h = m[1] ? parseInt(m[1], 10) : 0;
-  const mm = parseInt(m[2], 10);
-  const ss = parseInt(m[3], 10);
+  const mm = parseInt(m[2] ?? '', 10);
+  const ss = parseInt(m[3] ?? '', 10);
   if (mm > 59 || ss > 59) return null;
   return h * 3600 + mm * 60 + ss;
 }

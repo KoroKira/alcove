@@ -54,7 +54,7 @@ export function registerSlashCommands(monaco: typeof Monaco) {
       const match = lineToCursor.match(/(?:^|\s)\/(\w*)$/);
       if (!match) return { suggestions: [] };
 
-      const typed = match[1];
+      const typed = match[1] ?? '';
       const startColumn = position.column - typed.length - 1; // include the "/"
       const range = {
         startLineNumber: position.lineNumber,
