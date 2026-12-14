@@ -614,5 +614,35 @@
   },
   "demo": {
     "banner": "Öffentliche Demo — schreibgeschützt · wird regelmäßig zurückgesetzt"
+  },
+  "shortcuts": {
+    "title": "Hilfe & Tastaturkürzel",
+    "close": "Schließen",
+    "searchPlaceholder": "Kürzel suchen…",
+    "noResults": "Kein Kürzel gefunden",
+    "toClose": "zum Schließen",
+    "group_navigation": "Navigation",
+    "group_create": "Erstellen",
+    "group_interface": "Oberfläche",
+    "group_presentation": "Präsentation (Canvas)",
+    "commandPalette": "Suche und Befehle",
+    "commandPaletteAlias": "Befehlspalette (Alias)",
+    "dashboard": "Dashboard",
+    "home": "Start",
+    "graph": "Link-Graph",
+    "chat": "KI-Assistent im Vollbild",
+    "sidebar": "Seitenleiste ein-/ausblenden",
+    "help": "Hilfe & Kürzel",
+    "newPad": "Neues Dokument (Vorlagen)",
+    "unifiedAdd": "Hinzufügen: importieren oder erstellen",
+    "quickCapture": "Schnellerfassung → Scratch",
+    "quickCaptureSave": "Schnellerfassung speichern",
+    "dailyNote": "Tagesnotiz",
+    "focusMode": "Fokusmodus",
+    "grid": "Canvas-Raster",
+    "escape": "Schließen / Fokus verlassen",
+    "presentationNext": "Nächste Folie",
+    "presentationPrev": "Vorherige Folie",
+    "presentationExit": "Präsentation beenden"
   }
 }

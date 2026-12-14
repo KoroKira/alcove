@@ -614,5 +614,35 @@
   },
   "demo": {
     "banner": "Public demo — read-only · resets periodically"
+  },
+  "shortcuts": {
+    "title": "Help & Shortcuts",
+    "close": "Close",
+    "searchPlaceholder": "Search shortcuts…",
+    "noResults": "No shortcut found",
+    "toClose": "to close",
+    "group_navigation": "Navigation",
+    "group_create": "Create",
+    "group_interface": "Interface",
+    "group_presentation": "Presentation (canvas)",
+    "commandPalette": "Search and commands",
+    "commandPaletteAlias": "Command palette (alias)",
+    "dashboard": "Dashboard",
+    "home": "Home",
+    "graph": "Link graph",
+    "chat": "Full-screen AI assistant",
+    "sidebar": "Show / hide sidebar",
+    "help": "Help & shortcuts",
+    "newPad": "New document (templates)",
+    "unifiedAdd": "Add: ingest or create",
+    "quickCapture": "Quick capture → Scratch",
+    "quickCaptureSave": "Save quick capture",
+    "dailyNote": "Daily note",
+    "focusMode": "Focus mode",
+    "grid": "Canvas grid",
+    "escape": "Close / exit focus",
+    "presentationNext": "Next slide",
+    "presentationPrev": "Previous slide",
+    "presentationExit": "Exit presentation"
   }
 }

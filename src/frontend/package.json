@@ -83,6 +83,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:ui": "vitest --ui"
+    "test:ui": "vitest --ui",
+    "docs:shortcuts": "node ../../scripts/generate-shortcuts-doc.mjs"
   }
 }
