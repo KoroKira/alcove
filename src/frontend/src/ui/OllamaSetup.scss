@@ -58,7 +58,7 @@
   padding: 10px 12px;
   text-align: left;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
   font-family: inherit;
   width: 100%;
 
@@ -127,7 +127,7 @@
   justify-content: center;
   gap: 8px;
   font-family: inherit;
-  transition: opacity 0.15s;
+  transition: opacity var(--ap-motion-fast);
 
   &:hover:not(:disabled) { opacity: 0.88; }
   &:disabled { opacity: 0.45; cursor: not-allowed; }

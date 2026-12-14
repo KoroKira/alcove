@@ -33,7 +33,7 @@
   position: absolute;
   right: 0;
   top: 16px;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-text0-rgb), 0.1); color: var(--ap-text0, var(--ap-text0)); }
 }
@@ -89,7 +89,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 16px 14px;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
   width: 96px;
 
   &:hover {
@@ -102,7 +102,7 @@
 
 .home-hub__action-icon {
   color: var(--ap-text1, var(--ap-text1));
-  transition: color 0.15s;
+  transition: color var(--ap-motion-fast);
 }
 
 .home-hub__action-label {

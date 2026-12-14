@@ -2,7 +2,7 @@
   inset: 0;
   pointer-events: none;
   position: fixed;
-  z-index: 200;
+  z-index: var(--ap-z-sticky);
 }
 
 /* ── Slide control bar (bottom) ── */
@@ -45,7 +45,7 @@
   gap: 2px;
   min-width: 64px;
   padding: 5px 8px;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
 
   &:hover { border-color: rgba(var(--ap-accent-rgb), 0.4); background: rgba(var(--ap-accent-rgb), 0.08); }
 
@@ -90,7 +90,7 @@
   font-size: 20px;
   line-height: 1;
   padding: 4px 12px;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
 
   &:hover:not(:disabled) { border-color: var(--ap-accent); color: var(--ap-accent); }
   &:disabled { opacity: 0.3; cursor: not-allowed; }
@@ -116,7 +116,7 @@
   font-size: 12px;
   font-weight: 600;
   padding: 5px 12px;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-red-rgb), 0.2); }
 }

@@ -18,7 +18,7 @@
 
   span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  &--active { border-color: var(--ap-accent, #7c56ff); }
+  &--active { border-color: var(--ap-accent); }
   &:hover { background: var(--color-surface-lowest, var(--ap-bg0)); }
 }
 
@@ -50,7 +50,7 @@
   cursor: default;
 
   &:hover { background: var(--color-surface-mid, var(--ap-bg2)); }
-  &.active { color: var(--ap-accent, #7c56ff); font-weight: 600; }
+  &.active { color: var(--ap-accent); font-weight: 600; }
 }
 
 .persona-picker__item-main {
@@ -88,7 +88,7 @@
   padding: 7px 8px;
   border: none;
   background: transparent;
-  color: var(--ap-accent, #7c56ff);
+  color: var(--ap-accent);
   border-radius: var(--ap-radius-xs);
   font-size: 12px;
   cursor: pointer;
@@ -113,7 +113,7 @@
   padding: 6px 8px;
   font-size: 12px;
   outline: none;
-  &:focus { border-color: var(--ap-accent, #7c56ff); }
+  &:focus { border-color: var(--ap-accent); }
 }
 
 .persona-picker__editor-instructions {
@@ -126,7 +126,7 @@
   outline: none;
   resize: vertical;
   font-family: inherit;
-  &:focus { border-color: var(--ap-accent, #7c56ff); }
+  &:focus { border-color: var(--ap-accent); }
 }
 
 .persona-picker__editor-actions {
@@ -144,8 +144,8 @@
     cursor: pointer;
     &:hover { background: var(--color-surface-mid, var(--ap-bg2)); }
     &.primary {
-      background: var(--ap-accent, #7c56ff);
-      border-color: var(--ap-accent, #7c56ff);
+      background: var(--ap-accent);
+      border-color: var(--ap-accent);
       color: #fff;
       &:hover { filter: brightness(1.1); }
       &:disabled { opacity: 0.5; cursor: default; }

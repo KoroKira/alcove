@@ -87,7 +87,7 @@
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
-    transition: opacity 0.15s;
+    transition: opacity var(--ap-motion-fast);
 
     &:hover { opacity: 0.85; }
 
@@ -185,7 +185,7 @@
     padding: 3px 10px;
     border-radius: 999px;
     cursor: pointer;
-    transition: background 0.12s, color 0.12s;
+    transition: background var(--ap-motion-fast), color 0.12s;
 
     &.active {
       background: var(--color-surface, var(--ap-bg2));
@@ -512,7 +512,7 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     padding: 12px 8px;
-    transition: background 0.15s, color 0.15s;
+    transition: background var(--ap-motion-fast), color 0.15s;
 
     &:hover {
       background: color-mix(in srgb, var(--ap-accent-rgb, 124 86 255) 8%, var(--color-surface, var(--ap-bg2)));
@@ -577,7 +577,7 @@
     cursor: pointer;
     font-size: 12px;
     padding: 4px 10px;
-    transition: all 0.12s;
+    transition: all var(--ap-motion-fast);
 
     &.active {
       background: var(--color-surface-mid, var(--ap-bg2));
@@ -619,7 +619,7 @@
     padding: 16px;
     cursor: pointer;
     text-align: left;
-    transition: all 0.15s;
+    transition: all var(--ap-motion-fast);
 
     &:hover {
       border-color: var(--ap-accent2);
@@ -658,7 +658,7 @@
     cursor: pointer;
     font-size: 11px;
     padding: 3px 10px;
-    transition: all 0.12s;
+    transition: all var(--ap-motion-fast);
 
     &:hover { border-color: var(--ap-accent2); color: var(--ap-accent2); }
     &.active { background: rgba(var(--ap-accent2-rgb),0.15); border-color: var(--ap-accent2); color: var(--ap-accent2); }

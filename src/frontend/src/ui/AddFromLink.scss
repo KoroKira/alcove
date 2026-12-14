@@ -6,7 +6,7 @@
   display: flex;
   justify-content: center;
   position: fixed;
-  z-index: 9998;
+  z-index: var(--ap-z-modal);
 }
 
 .addlink__panel {
@@ -48,7 +48,7 @@
   cursor: pointer;
   display: flex;
   padding: 2px;
-  transition: color 0.12s;
+  transition: color var(--ap-motion-fast);
 
   &:hover { color: var(--color-on-surface, var(--ap-text0)); }
 }
@@ -113,7 +113,7 @@ textarea.addlink__input {
   gap: 8px;
   justify-content: center;
   padding: 10px;
-  transition: background 0.12s;
+  transition: background var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-accent2-rgb), 0.1); }
 }
@@ -174,7 +174,7 @@ textarea.addlink__input {
   gap: 6px;
   margin-top: 4px;
   padding: 7px 11px;
-  transition: background 0.12s;
+  transition: background var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-accent2-rgb), 0.2); }
   &:disabled { cursor: default; opacity: 0.6; }
@@ -197,7 +197,7 @@ textarea.addlink__input {
   cursor: pointer;
   font-size: 12.5px;
   padding: 6px 10px;
-  transition: background 0.12s, color 0.12s;
+  transition: background var(--ap-motion-fast), color 0.12s;
 
   &--on {
     background: rgba(var(--ap-accent2-rgb), 0.9);
@@ -223,7 +223,7 @@ textarea.addlink__input {
   font-size: 12.5px;
   gap: 7px;
   padding: 8px 10px;
-  transition: background 0.12s, border-color 0.12s;
+  transition: background var(--ap-motion-fast), border-color 0.12s;
 
   &--on {
     background: rgba(var(--ap-accent2-rgb), 0.12);
@@ -260,7 +260,7 @@ textarea.addlink__input {
   font-weight: 600;
   gap: 6px;
   padding: 9px 16px;
-  transition: opacity 0.12s;
+  transition: opacity var(--ap-motion-fast);
 
   &:hover { opacity: 0.9; }
   &:disabled { cursor: not-allowed; opacity: 0.4; }

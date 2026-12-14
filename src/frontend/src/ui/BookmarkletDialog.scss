@@ -70,7 +70,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px 14px;
-  background: var(--ap-accent, #7c56ff);
+  background: var(--ap-accent);
   color: #fff;
   border-radius: var(--ap-radius-md, 10px);
   font-size: 12px;
@@ -98,7 +98,7 @@
   font-size: 12px;
   color: var(--color-on-surface, var(--ap-text0));
   line-height: 1.4;
-  strong { color: var(--ap-accent, #7c56ff); margin-right: 4px; }
+  strong { color: var(--ap-accent); margin-right: 4px; }
 }
 
 .bookmarklet-dialog__note {

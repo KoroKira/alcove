@@ -80,7 +80,7 @@
   font-weight: 600;
   gap: 5px;
   padding: 5px 12px;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-accent-rgb, 203,166,247), 0.22); }
   &:disabled { cursor: not-allowed; opacity: 0.5; }

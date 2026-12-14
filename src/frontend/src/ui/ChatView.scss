@@ -45,7 +45,7 @@
   border-radius: var(--ap-radius-xs);
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background var(--ap-motion-fast) ease, color 0.15s ease;
   &:hover { background: var(--color-surface-mid, var(--ap-bg2)); color: var(--color-on-surface, var(--ap-text0)); }
 }
 
@@ -230,8 +230,8 @@
   font-size: 13px;
   outline: none;
   max-height: 200px;
-  transition: border-color 0.15s ease;
-  &:focus { border-color: var(--ap-accent, #7c56ff); }
+  transition: border-color var(--ap-motion-fast) ease;
+  &:focus { border-color: var(--ap-accent); }
 }
 
 .chatview-main__send {
@@ -242,7 +242,7 @@
   height: 40px;
   border: none;
   border-radius: var(--ap-radius-md, 10px);
-  background: var(--ap-accent, #7c56ff);
+  background: var(--ap-accent);
   color: #fff;
   font-size: 13px;
   cursor: pointer;

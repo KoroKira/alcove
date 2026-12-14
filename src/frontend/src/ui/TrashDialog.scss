@@ -60,7 +60,7 @@
     color: var(--ap-text1);
     background: var(--ap-bg1);
     cursor: pointer;
-    transition: color 0.12s, background 0.12s, border-color 0.12s;
+    transition: color var(--ap-motion-fast), background 0.12s, border-color 0.12s;
   }
 
   &__close {

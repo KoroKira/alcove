@@ -38,7 +38,7 @@
   font-weight: 600;
   gap: 5px;
   padding: 5px 11px;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-accent-rgb, 203,166,247), 0.2); }
 
@@ -73,7 +73,7 @@
   font-size: 12px;
   padding: 8px 12px;
   text-align: left;
-  transition: background 0.12s;
+  transition: background var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-accent2-rgb, 137,180,250), 0.1); }
   &:first-child { border-radius: 8px 8px 0 0; }
@@ -94,7 +94,7 @@
   font-family: inherit;
   font-size: 11px;
   padding: 4px 10px;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
 
   &:hover { border-color: var(--ap-accent2, var(--ap-accent2)); color: var(--ap-accent2, var(--ap-accent2)); }
 }
@@ -175,7 +175,7 @@
   height: 42px;
   justify-content: center;
   padding: 0 10px;
-  transition: background 0.12s;
+  transition: background var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-bg2-rgb), 0.7); }
 
@@ -379,7 +379,7 @@
   font-size: 12px;
   outline: none;
   padding: 2px 4px;
-  transition: border-color 0.12s;
+  transition: border-color var(--ap-motion-fast);
 
   &:focus { border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.4); }
   &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
@@ -429,10 +429,10 @@
   font-size: 12px;
   gap: 5px;
   padding: 3px 6px;
-  transition: all 0.12s;
+  transition: all var(--ap-motion-fast);
 
   input { display: none; }
-  svg { transition: color 0.12s; }
+  svg { transition: color var(--ap-motion-fast); }
 
   &:has(input:checked) { background: rgba(var(--ap-accent2-rgb, 137,180,250), 0.1); color: var(--ap-accent2, var(--ap-accent2)); }
   &:hover { background: rgba(var(--ap-accent2-rgb, 137,180,250), 0.07); }
@@ -449,7 +449,7 @@
   font-size: 11px;
   outline: none;
   padding: 3px 6px;
-  transition: border-color 0.12s;
+  transition: border-color var(--ap-motion-fast);
 
   &:focus { border-color: var(--ap-accent2, var(--ap-accent2)); }
   &::-webkit-calendar-picker-indicator { filter: invert(0.7); cursor: pointer; }
@@ -478,7 +478,7 @@
   font-size: 11px;
   gap: 4px;
   padding: 5px 8px;
-  transition: all 0.15s;
+  transition: all var(--ap-motion-fast);
   width: 100%;
 
   &:hover {
@@ -512,7 +512,7 @@
   gap: 4px;
   opacity: 0.7;
   padding: 4px 8px;
-  transition: all 0.12s;
+  transition: all var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-red-rgb, 243,139,168), 0.1); opacity: 1; }
 }

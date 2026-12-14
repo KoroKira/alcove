@@ -56,6 +56,62 @@
   --ap-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
   --ap-shadow-md: 0 6px 24px rgba(0, 0, 0, 0.35);
   --ap-shadow-lg: 0 12px 48px rgba(0, 0, 0, 0.5);
+
+  /* Type scale — the only font sizes new UI should use.
+     Body text target is 13-14px; 12px is for secondary/meta only. */
+  --ap-text-xs: 12px;
+  --ap-text-sm: 13px;
+  --ap-text-base: 14px;
+  --ap-text-md: 16px;
+  --ap-text-lg: 20px;
+  --ap-text-xl: 28px;
+  --ap-leading-tight: 1.25;
+  --ap-leading-normal: 1.45;
+  --ap-leading-relaxed: 1.6;
+  --ap-weight-normal: 400;
+  --ap-weight-medium: 500;
+  --ap-weight-semibold: 600;
+
+  /* Spacing — 4pt grid */
+  --ap-space-1: 4px;
+  --ap-space-2: 8px;
+  --ap-space-3: 12px;
+  --ap-space-4: 16px;
+  --ap-space-5: 20px;
+  --ap-space-6: 24px;
+  --ap-space-7: 32px;
+  --ap-space-8: 40px;
+
+  /* Motion */
+  --ap-motion-fast: 120ms;
+  --ap-motion-base: 200ms;
+  --ap-motion-slow: 300ms;
+  --ap-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ap-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Stacking — values match the historical literals they replace,
+     so tokenising existing z-indexes changes nothing visually. */
+  --ap-z-dropdown: 100;
+  --ap-z-sticky: 200;
+  --ap-z-overlay: 1000;
+  --ap-z-modal: 9998;
+  --ap-z-toast: 10000;
+
+  /* Icon sizes (Lucide `size` prop) */
+  --ap-icon-sm: 14px;
+  --ap-icon-md: 16px;
+  --ap-icon-lg: 20px;
+}
+
+/* Respect reduced-motion globally: no animation/transition should
+   be essential to understanding the UI. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* ── Global polish (all themes) ── */
