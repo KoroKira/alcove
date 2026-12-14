@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { api, ApiError } from '../api/client';
 import './McpConnections.scss';
 
 interface McpKey {
@@ -9,10 +10,14 @@ interface McpKey {
   revoked_at: string | null;
 }
 
-async function checkResponse(response: Response, fallback: string) {
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : fallback);
-  return body;
+async function withFallback<T>(promise: Promise<T>, fallback: string): Promise<T> {
+  try {
+    return await promise;
+  } catch (cause) {
+    if (cause instanceof ApiError && typeof cause.detail === 'string') throw new Error(cause.detail);
+    if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
+    throw new Error(fallback);
+  }
 }
 
 export default function McpConnections() {
@@ -44,8 +49,8 @@ export default function McpConnections() {
     setReady(false);
     setError('');
     Promise.all([
-      fetch('/api/mcp/connection', { signal: controller.signal }).then(r => checkResponse(r, 'Connexion MCP indisponible.')),
-      fetch('/api/mcp/keys', { signal: controller.signal }).then(r => checkResponse(r, 'Chargement des connexions impossible.')),
+      withFallback(api.get<any>('/api/mcp/connection', { signal: controller.signal }), 'Connexion MCP indisponible.'),
+      withFallback(api.get<any>('/api/mcp/keys', { signal: controller.signal }), 'Chargement des connexions impossible.'),
     ]).then(([connection, result]) => {
       if (controller.signal.aborted) return;
       setEndpoint(connection.endpoint);
@@ -91,9 +96,8 @@ export default function McpConnections() {
     if (busy || !name.trim()) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      const result = await checkResponse(await fetch('/api/mcp/keys', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim(), allow_write: allowWrite, expires_days: Number(expiresDays) }),
+      const result = await withFallback(api.post<any>('/api/mcp/keys', {
+        body: { name: name.trim(), allow_write: allowWrite, expires_days: Number(expiresDays) },
       }), 'Création impossible. Réessayez.');
       setToken(result.token); setVisible(false);
       setKeys(previous => [result.key, ...previous]);
@@ -107,7 +111,7 @@ export default function McpConnections() {
   const revoke = async (key: McpKey) => {
     setBusy(true); setError(''); setMessage('');
     try {
-      await checkResponse(await fetch(`/api/mcp/keys/${encodeURIComponent(key.public_id)}/revoke`, { method: 'POST' }), 'Révocation impossible.');
+      await withFallback(api.post(`/api/mcp/keys/${encodeURIComponent(key.public_id)}/revoke`), 'Révocation impossible.');
       setKeys(previous => previous.map(row => row.public_id === key.public_id ? { ...row, revoked_at: new Date().toISOString() } : row));
       connectionsTitleRef.current?.focus();
       setConfirmRevoke(null); setMessage(`La connexion « ${key.name} » est révoquée.`);

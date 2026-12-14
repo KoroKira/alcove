@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCcw, Trash2, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { api } from '../api/client';
 import './TrashDialog.scss';
 
 type TrashedPad = {
@@ -30,9 +31,7 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch('/api/pad/trash', { signal });
-      if (!response.ok) throw new Error('trash_load_failed');
-      const body = await response.json() as { pads?: TrashedPad[] };
+      const body = await api.get<{ pads?: TrashedPad[] }>('/api/pad/trash', { signal });
       setPads(Array.isArray(body.pads) ? body.pads : []);
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') return;
@@ -80,8 +79,7 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
     setError('');
     setAnnouncement('');
     try {
-      const response = await fetch(`/api/pad/${pad.id}/restore`, { method: 'POST' });
-      if (!response.ok) throw new Error('trash_restore_failed');
+      await api.post(`/api/pad/${pad.id}/restore`);
       closeRef.current?.focus();
       setPads(current => current.filter(item => item.id !== pad.id));
       setAnnouncement(t('sidebar.trashRestored', { name: pad.display_name }));

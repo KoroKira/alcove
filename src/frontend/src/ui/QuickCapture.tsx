@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Zap } from 'lucide-react';
+import { api } from '../api/client';
 import './QuickCapture.scss';
 
 interface Props {
@@ -24,17 +25,14 @@ export default function QuickCapture({ scratchPadId, onClose }: Props) {
     setStatus('saving');
     try {
       if (scratchPadId) {
-        const res = await fetch(`/api/pad/${scratchPadId}`);
-        const data = await res.json();
+        const data = await api.get<any>(`/api/pad/${scratchPadId}`);
         const current: string = data?.data?.content || '';
         const stamp = new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
         const appended = current
           ? `${current}\n\n---\n*${stamp}*\n\n${text.trim()}`
           : `*${stamp}*\n\n${text.trim()}`;
-        await fetch(`/api/pad/${scratchPadId}/doc`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ content: appended, format: 'markdown' }),
+        await api.put(`/api/pad/${scratchPadId}/doc`, {
+          body: { content: appended, format: 'markdown' },
         });
       }
       setStatus('saved');

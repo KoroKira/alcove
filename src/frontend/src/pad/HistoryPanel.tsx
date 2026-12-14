@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, RotateCcw, Clock } from 'lucide-react';
+import { api } from '../api/client';
 import './HistoryPanel.scss';
 
 interface Version {
@@ -62,11 +63,7 @@ const HistoryPanel: React.FC<Props> = ({
     setPreviewLoadingId(null);
     setConfirmation(null);
     previewRequest.current?.abort();
-    fetch(`/api/pad/${padId}/versions`)
-      .then(async r => {
-        if (!r.ok) throw new Error(`Impossible de charger l’historique (${r.status}).`);
-        return r.json();
-      })
+    api.get<any>(`/api/pad/${padId}/versions`)
       .then(d => { if (active) setVersions(Array.isArray(d.versions) ? d.versions : []); })
       .catch(cause => {
         if (!active) return;
@@ -91,9 +88,7 @@ const HistoryPanel: React.FC<Props> = ({
     setPreviewLoadingId(v.id);
     setError(null);
     try {
-      const response = await fetch(`/api/pad/${padId}/versions/${v.id}`, { signal: controller.signal });
-      if (!response.ok) throw new Error(`Impossible de charger cette version (${response.status}).`);
-      const d = await response.json();
+      const d = await api.get<any>(`/api/pad/${padId}/versions/${v.id}`, { signal: controller.signal });
       if (!d.data) throw new Error('Les données de cette version sont indisponibles.');
       if (controller.signal.aborted) return;
       setPreview(typeof d.data.content === 'string' ? d.data.content : JSON.stringify(d.data, null, 2));
@@ -116,8 +111,7 @@ const HistoryPanel: React.FC<Props> = ({
     onRestoringChange?.(true);
     setError(null);
     try {
-      const response = await fetch(`/api/pad/${padId}/versions/${versionId}/restore`, { method: 'POST' });
-      if (!response.ok) throw new Error(`Impossible de restaurer cette version (${response.status}).`);
+      await api.post(`/api/pad/${padId}/versions/${versionId}/restore`);
       await onRestore();
       setConfirmation(null);
     } catch (cause) {
