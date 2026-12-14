@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { IconButton } from './Button';
 import './primitives.scss';
@@ -17,7 +18,8 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Modal dialog: overlay token, Escape to close, focus trap + restore. */
-export function Dialog({ open, onClose, title, description, children, footer, closeLabel = 'Fermer' }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, footer, closeLabel }: DialogProps) {
+  const { t } = useTranslation();
   const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<Element | null>(null);
   // Inline onClose callbacks change identity on every parent render; keeping
@@ -90,7 +92,7 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
           <h2 className="ap-dialog__title" id={titleId}>
             {title}
           </h2>
-          <IconButton label={closeLabel} size="sm" onClick={onClose}>
+          <IconButton label={closeLabel ?? t('common.close')} size="sm" onClick={onClose}>
             <X aria-hidden="true" />
           </IconButton>
         </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { ExcalidrawImperativeAPI, AppState } from '@atyrode/excalidraw/types';
 import type { ExcalidrawElement } from '@atyrode/excalidraw/element/types';
 import './RulerPanel.scss';
@@ -26,6 +27,7 @@ interface Props {
 }
 
 const RulerPanel: React.FC<Props> = ({ excalidrawAPI }) => {
+  const { t } = useTranslation();
   const [pxPerCm, setPxPerCm] = useState(DEFAULT_PX_PER_CM);
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const [wInput, setWInput] = useState('');
@@ -98,10 +100,10 @@ const RulerPanel: React.FC<Props> = ({ excalidrawAPI }) => {
   return (
     <div className="ruler-panel">
       <div className="ruler-panel__title">
-        Mesures
+        {t('ruler.title')}
         <button
           className="ruler-panel__dpi-btn"
-          title={`Résolution : ${dpi} DPI`}
+          title={t('ruler.resolution', { dpi })}
           onClick={() => { setEditingDpi(v => !v); setDpiInput(String(dpi)); }}
         >
           {dpi} DPI
@@ -121,7 +123,7 @@ const RulerPanel: React.FC<Props> = ({ excalidrawAPI }) => {
         </div>
       )}
       <div className="ruler-panel__row">
-        <label className="ruler-panel__label">L</label>
+        <label className="ruler-panel__label">{t('ruler.width')}</label>
         <input
           className="ruler-panel__input"
           value={wInput}
@@ -132,7 +134,7 @@ const RulerPanel: React.FC<Props> = ({ excalidrawAPI }) => {
         <span className="ruler-panel__unit">cm</span>
       </div>
       <div className="ruler-panel__row">
-        <label className="ruler-panel__label">H</label>
+        <label className="ruler-panel__label">{t('ruler.height')}</label>
         <input
           className="ruler-panel__input"
           value={hInput}

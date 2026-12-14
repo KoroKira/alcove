@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
 import type { ExcalidrawElement } from '@atyrode/excalidraw/element/types';
 import './PresentationMode.scss';
@@ -52,7 +54,7 @@ function buildSlides(api: ExcalidrawImperativeAPI): Slide[] {
     const sorted = [...frames].sort((a, b) => a.x - b.x);
     return sorted.map((frame, i) => ({
       id: frame.id,
-      label: ('name' in frame ? frame.name : null) || `Slide ${i + 1}`,
+      label: ('name' in frame ? frame.name : null) || i18n.t('presentation.slide', { number: i + 1 }),
       // Include the frame itself + all elements inside it
       elements: elements.filter((el) => el.frameId === frame.id || el.id === frame.id),
     }));
@@ -61,16 +63,17 @@ function buildSlides(api: ExcalidrawImperativeAPI): Slide[] {
   // No frames — cluster elements spatially
   const clusters = clusterElements(elements);
   if (clusters.length <= 1) {
-    return [{ id: 'all', label: 'Vue complète', elements }];
+    return [{ id: 'all', label: i18n.t('presentation.fullView'), elements }];
   }
   return clusters.map((els, i) => ({
     id: `cluster-${i}`,
-    label: `Slide ${i + 1}`,
+    label: i18n.t('presentation.slide', { number: i + 1 }),
     elements: els,
   }));
 }
 
 export default function PresentationMode({ excalidrawAPI, onClose }: Props) {
+  const { t } = useTranslation();
   const [slides] = useState<Slide[]>(() => buildSlides(excalidrawAPI));
   const [current, setCurrent] = useState(0);
 
@@ -107,8 +110,8 @@ export default function PresentationMode({ excalidrawAPI, onClose }: Props) {
     return (
       <div className="pres-mode">
         <div className="pres-mode__empty">
-          <p>Canvas vide.</p>
-          <button onClick={onClose} className="pres-mode__close-btn">Fermer</button>
+          <p>{t('presentation.emptyCanvas')}</p>
+          <button onClick={onClose} className="pres-mode__close-btn">{t('common.close')}</button>
         </div>
       </div>
     );
@@ -121,7 +124,7 @@ export default function PresentationMode({ excalidrawAPI, onClose }: Props) {
       {/* Slide counter top-center */}
       <div className="pres-mode__counter-badge">
         {current + 1} / {slides.length}
-        {!hasFrames && <span className="pres-mode__counter-hint"> (mode automatique)</span>}
+        {!hasFrames && <span className="pres-mode__counter-hint"> {t('presentation.autoMode')}</span>}
       </div>
 
       {/* Controls overlay — bottom bar */}
@@ -156,12 +159,12 @@ export default function PresentationMode({ excalidrawAPI, onClose }: Props) {
           </button>
         </div>
 
-        <button className="pres-mode__exit" onClick={onClose}>✕ Quitter</button>
+        <button className="pres-mode__exit" onClick={onClose}>{t('presentation.quit')}</button>
       </div>
 
       {/* Keyboard hint */}
       <div className="pres-mode__hint-bar">
-        ← → pour naviguer · Échap pour quitter
+        {t('presentation.hint')}
       </div>
     </div>
   );

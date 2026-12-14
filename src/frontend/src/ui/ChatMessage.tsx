@@ -42,9 +42,9 @@ export default function ChatMessage({
   const citationWarning = !citations.verifiable || !settled || msg.content.trim() === ''
     ? null
     : citations.invalid.length > 0
-      ? t('ai.citationInvalid', { defaultValue: 'Certaines références (?) ne correspondent à aucune source : ne leur faites pas confiance.' })
+      ? t('ai.citationInvalid')
       : citations.valid.length === 0
-        ? t('ai.citationNone', { defaultValue: 'Cette réponse ne cite aucune source : vérifiez-la dans les notes listées.' })
+        ? t('ai.citationNone')
         : null;
 
   return (
@@ -57,8 +57,8 @@ export default function ChatMessage({
           <summary>
             <Sigma size={11} />
             {' '}{msg.steps.every(s => s.status === 'done')
-              ? t('ai.thoughtDone', { defaultValue: 'Réflexion' })
-              : t('ai.thoughtRunning', { defaultValue: 'Réflexion en cours…' })}
+              ? t('ai.thoughtDone')
+              : t('ai.thoughtRunning')}
           </summary>
           <ul className="ai-msg__steps">
             {msg.steps.map(s => (
@@ -79,7 +79,7 @@ export default function ChatMessage({
         <details className="ai-msg__subqueries">
           <summary>
             <Sigma size={11} />
-            {' '}{msg.subqueries.length} {t('ai.ragSubqueriesLabel', { defaultValue: 'sous-requêtes' })}
+            {' '}{msg.subqueries.length} {t('ai.ragSubqueriesLabel')}
           </summary>
           <ul>
             {msg.subqueries.map((s, j) => <li key={j}>{s}</li>)}
@@ -135,7 +135,7 @@ export default function ChatMessage({
                           href={`/pad/${s.pad_id}?t=${s.timestamp_seconds ?? 0}`}
                           target="_blank"
                           rel="noreferrer"
-                          title={t('ai.ragOpenAtTime', { defaultValue: 'Ouvrir à ce moment' })}
+                          title={t('ai.ragOpenAtTime')}
                         >
                           <Play size={9} /> {s.timestamp_label}
                         </a>
@@ -155,7 +155,7 @@ export default function ChatMessage({
           {msg.role === 'assistant' && msg.followups && msg.followups.length > 0 && (
             <div className="ai-msg__followups">
               <div className="ai-msg__followups-label">
-                {t('ai.ragFollowups', { defaultValue: 'À creuser ensuite' })}
+                {t('ai.ragFollowups')}
               </div>
               <div className="ai-msg__followups-list">
                 {msg.followups.map((f, j) => (
@@ -176,10 +176,10 @@ export default function ChatMessage({
               <button
                 className="ai-msg__action-btn"
                 onClick={() => onAddToNotebook(msg)}
-                title={t('ai.ragAddToNotebook', { defaultValue: 'Ajouter au notebook' })}
+                title={t('ai.ragAddToNotebook')}
               >
                 <BookmarkPlus size={11} />
-                {' '}{t('ai.ragAddToNotebook', { defaultValue: 'Ajouter au notebook' })}
+                {' '}{t('ai.ragAddToNotebook')}
               </button>
               {onInsertContent && (
                 <button

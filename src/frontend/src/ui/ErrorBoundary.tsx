@@ -1,4 +1,5 @@
 import React from 'react';
+import i18n from '../i18n';
 
 interface Props {
   children: React.ReactNode;
@@ -64,11 +65,10 @@ export default class ErrorBoundary extends React.Component<Props, State> {
         >
           <div style={{ fontSize: 40, lineHeight: 1, marginBottom: 12 }}>😵</div>
           <h1 style={{ fontSize: 18, margin: '0 0 8px' }}>
-            Une erreur a interrompu l'affichage
+            {i18n.t('errors.appTitle')}
           </h1>
           <p style={{ fontSize: 13, color: 'var(--ap-text2)', margin: '0 0 16px' }}>
-            Recharge la page pour reprendre. Les dernières modifications peuvent
-            ne pas avoir été enregistrées ; vérifie leur état après le rechargement.
+            {i18n.t('errors.appBody')}
           </p>
 
           <pre
@@ -105,7 +105,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
                 fontFamily: 'inherit',
               }}
             >
-              Recharger la page
+              {i18n.t('errors.reloadPage')}
             </button>
           </div>
         </div>

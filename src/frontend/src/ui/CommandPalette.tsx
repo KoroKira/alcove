@@ -100,19 +100,19 @@ const CommandPalette: React.FC<Props> = ({
   const commands: Command[] = [
     { id: 'new-canvas',   label: t('command.newCanvas'),    icon: <Plus size={15} />,          kbd: '⌘N',  action: wrap(onNewCanvas) },
     { id: 'new-doc',      label: t('command.newNote'),      icon: <FileText size={15} />,      action: wrap(onNewDocument) },
-    ...(onNewKanban ? [{ id: 'new-kanban', label: 'Nouveau Kanban',  icon: <Columns3 size={15} />, action: wrap(onNewKanban) }] : []),
-    ...(onNewGantt  ? [{ id: 'new-gantt',  label: 'Nouveau Gantt',   icon: <GanttChart size={15} />, action: wrap(onNewGantt) }] : []),
-    ...(onNewDatabase ? [{ id: 'new-database', label: 'Nouvelle base de données (Table / Board)', icon: <Table2 size={15} />, action: wrap(onNewDatabase) }] : []),
+    ...(onNewKanban ? [{ id: 'new-kanban', label: t('command.newKanban'),  icon: <Columns3 size={15} />, action: wrap(onNewKanban) }] : []),
+    ...(onNewGantt  ? [{ id: 'new-gantt',  label: t('command.newGantt'),   icon: <GanttChart size={15} />, action: wrap(onNewGantt) }] : []),
+    ...(onNewDatabase ? [{ id: 'new-database', label: t('command.newDatabase'), icon: <Table2 size={15} />, action: wrap(onNewDatabase) }] : []),
     { id: 'daily',        label: t('command.dailyNote'),    icon: <CalendarDays size={15} />, kbd: '⌘T',  action: wrap(onDailyNote) },
     { id: 'graph',        label: t('command.graph'),        icon: <Network size={15} />,      kbd: '⌘⇧G', action: wrap(onGraph) },
     { id: 'dashboard',    label: t('command.dashboard'),    icon: <Grid2X2 size={15} />,      kbd: '⌘D',  action: wrap(onDashboard) },
     { id: 'grid',         label: t('command.toggleGrid'),   icon: <Grid3X3 size={15} />,      kbd: '⌘G',  action: wrap(onToggleGrid) },
-    ...(onQuickCapture    ? [{ id: 'quick-capture', label: 'Capture rapide', icon: <Zap size={15} />, kbd: '⌘⇧N', action: wrap(onQuickCapture) }] : []),
-    ...(onAddFromLink     ? [{ id: 'add-from-link', label: 'Ajouter depuis un lien (web / PDF / YouTube / audio / vidéo)', icon: <Link2 size={15} />, action: wrap(onAddFromLink) }] : []),
-    ...(onSmartResearch   ? [{ id: 'smart-research', label: 'Smart Research (recherche web → note citée)', icon: <Telescope size={15} />, action: wrap(onSmartResearch) }] : []),
-    ...(onImportObsidian  ? [{ id: 'import-obsidian', label: 'Importer depuis Obsidian', icon: <Upload size={15} />, action: wrap(onImportObsidian) }] : []),
-    ...(onFlashcardStudio ? [{ id: 'flashcard-studio', label: 'Studio de révision (flashcards)', icon: <BookOpen size={15} />, action: wrap(onFlashcardStudio) }] : []),
-    ...(onOpenGuide       ? [{ id: 'open-guide', label: 'Ouvrir le guide Alcove', icon: <LifeBuoy size={15} />, action: wrap(onOpenGuide) }] : []),
+    ...(onQuickCapture    ? [{ id: 'quick-capture', label: t('command.quickCapture'), icon: <Zap size={15} />, kbd: '⌘⇧N', action: wrap(onQuickCapture) }] : []),
+    ...(onAddFromLink     ? [{ id: 'add-from-link', label: t('command.addFromLink'), icon: <Link2 size={15} />, action: wrap(onAddFromLink) }] : []),
+    ...(onSmartResearch   ? [{ id: 'smart-research', label: t('command.smartResearch'), icon: <Telescope size={15} />, action: wrap(onSmartResearch) }] : []),
+    ...(onImportObsidian  ? [{ id: 'import-obsidian', label: t('command.importObsidian'), icon: <Upload size={15} />, action: wrap(onImportObsidian) }] : []),
+    ...(onFlashcardStudio ? [{ id: 'flashcard-studio', label: t('command.flashcardStudio'), icon: <BookOpen size={15} />, action: wrap(onFlashcardStudio) }] : []),
+    ...(onOpenGuide       ? [{ id: 'open-guide', label: t('command.openGuide'), icon: <LifeBuoy size={15} />, action: wrap(onOpenGuide) }] : []),
   ];
 
   const q = query.trim();
@@ -254,7 +254,7 @@ const CommandPalette: React.FC<Props> = ({
             <div className="command-palette__empty" role="status">{t('search.loading')}</div>
           )}
           {searchError && (
-            <div className="command-palette__empty" role="alert">Recherche indisponible pour le moment. Réessaie.</div>
+            <div className="command-palette__empty" role="alert">{t('command.searchUnavailable')}</div>
           )}
           {items.length === 0 && !searching && !searchError && (
             <div className="command-palette__empty" role="status">{t('search.noResults')}</div>
@@ -317,7 +317,7 @@ const CommandPalette: React.FC<Props> = ({
                         <span className={`command-palette__item-badge command-palette__item-badge--${tab.padType || 'canvas'}`}>
                           {meta.label}
                         </span>
-                        {tab.isScratch && <span className="command-palette__item-kbd">Scratch</span>}
+                        {tab.isScratch && <span className="command-palette__item-kbd">{t('command.scratch')}</span>}
                       </span>
                     </button>
                   );

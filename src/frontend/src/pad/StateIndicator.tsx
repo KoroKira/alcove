@@ -1,47 +1,49 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import './StateIndicator.scss';
 import { useWorkspace, WorkspaceIntegrationDisabledError } from '../hooks/useWorkspace';
 
 export const StateIndicator: React.FC = () => {
+  const { t } = useTranslation();
   const { workspaceState, isLoadingState, stateError } = useWorkspace();
 
   const getState = () => {
     if (isLoadingState) {
-      return { modifier: 'starting', text: 'Loading...' }; // Orange
+      return { modifier: 'starting', text: t('common.loading') }; // Orange
     }
     if (stateError) {
       if (stateError instanceof WorkspaceIntegrationDisabledError) {
-        return { modifier: 'unknown', text: 'Workspace désactivé' };
+        return { modifier: 'unknown', text: t('workspace.disabled') };
       }
-      return { modifier: 'error', text: 'Error Loading State' }; // Light gray
+      return { modifier: 'error', text: t('workspace.loadError') }; // Light gray
     }
     if (!workspaceState) {
-      return { modifier: 'unknown', text: 'Unknown' }; // Dark gray
+      return { modifier: 'unknown', text: t('workspace.unknown') }; // Dark gray
     }
 
     switch (workspaceState.state) {
       case 'pending':
-        return { modifier: 'starting', text: 'Pending' }; // Orange
+        return { modifier: 'starting', text: t('workspace.pending') }; // Orange
       case 'starting':
-        return { modifier: 'starting', text: 'Starting' }; // Orange
+        return { modifier: 'starting', text: t('workspace.starting') }; // Orange
       case 'running':
-        return { modifier: 'running', text: 'Running' }; // Green
+        return { modifier: 'running', text: t('workspace.running') }; // Green
       case 'stopping':
-        return { modifier: 'stopping', text: 'Stopping' }; // Orange
+        return { modifier: 'stopping', text: t('workspace.stopping') }; // Orange
       case 'stopped':
-        return { modifier: 'stopped', text: 'Stopped' }; // Red
+        return { modifier: 'stopped', text: t('workspace.stopped') }; // Red
       case 'failed':
-        return { modifier: 'error', text: 'Failed' }; // Light gray
+        return { modifier: 'error', text: t('workspace.failed') }; // Light gray
       case 'canceling':
-        return { modifier: 'stopping', text: 'Canceling' }; // Orange
+        return { modifier: 'stopping', text: t('workspace.canceling') }; // Orange
       case 'canceled':
-        return { modifier: 'stopped', text: 'Canceled' }; // Red
+        return { modifier: 'stopped', text: t('workspace.canceled') }; // Red
       case 'deleting':
-        return { modifier: 'stopping', text: 'Deleting' }; // Orange
+        return { modifier: 'stopping', text: t('workspace.deleting') }; // Orange
       case 'deleted':
-        return { modifier: 'stopped', text: 'Deleted' }; // Red
+        return { modifier: 'stopped', text: t('workspace.deleted') }; // Red
       default:
-        return { modifier: 'unknown', text: `Unknown (${workspaceState.state})` }; // Dark gray
+        return { modifier: 'unknown', text: t('workspace.unknownState', { state: workspaceState.state }) }; // Dark gray
     }
   };
 

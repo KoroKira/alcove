@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface SearchableLanguageSelectorProps {
   value: string;
@@ -106,6 +107,7 @@ const SearchableLanguageSelector: React.FC<SearchableLanguageSelectorProps> = ({
   onChange,
   className = 'editor__language-selector'
 }) => {
+  const { t } = useTranslation();
   const [searchText, setSearchText] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [filteredOptions, setFilteredOptions] = useState(languageOptions);
@@ -245,12 +247,12 @@ const SearchableLanguageSelector: React.FC<SearchableLanguageSelectorProps> = ({
           onChange={handleInputChange}
           onFocus={handleInputFocus}
           onKeyDown={handleKeyDown}
-          aria-label="Search for a language"
+          aria-label={t('editorUi.searchLanguage')}
         />
         <button 
           className="editor__searchable-language-toggle"
           onClick={handleToggleDropdown}
-          aria-label="Toggle language list"
+          aria-label={t('editorUi.toggleLanguageList')}
         >
           <svg 
             width="10" 
@@ -280,7 +282,7 @@ const SearchableLanguageSelector: React.FC<SearchableLanguageSelectorProps> = ({
               </div>
             ))
           ) : (
-            <div className="editor__searchable-language-no-results">No matches found</div>
+            <div className="editor__searchable-language-no-results">{t('editorUi.noMatches')}</div>
           )}
         </div>
       )}

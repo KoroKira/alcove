@@ -48,8 +48,8 @@ export default function ListenButton({ getText, lang, className }: Props) {
   const active = isMine && state !== 'idle';
   const icon = active && state === 'playing' ? <Pause size={12} /> : active ? <Play size={12} /> : <Volume2 size={12} />;
   const label = active && state === 'playing'
-    ? t('ai.listenPause', { defaultValue: 'Pause' })
-    : t('ai.listen', { defaultValue: 'Écouter' });
+    ? t('ai.listenPause')
+    : t('ai.listen');
 
   return (
     <button className={className ?? 'document-pad__toolbar-btn'} onClick={handleClick} title={label}>
@@ -57,7 +57,7 @@ export default function ListenButton({ getText, lang, className }: Props) {
       {active && (
         <span
           onClick={handleStop}
-          title={t('ai.listenStop', { defaultValue: 'Arrêter' })}
+          title={t('ai.listenStop')}
           style={{ display: 'inline-flex', marginLeft: 2 }}
         >
           <Square size={9} />

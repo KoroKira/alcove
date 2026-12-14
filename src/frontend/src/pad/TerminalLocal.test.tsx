@@ -19,7 +19,7 @@ describe('TerminalLocal', () => {
 
     render(<TerminalLocal />);
 
-    expect(screen.getByRole('status')).toHaveTextContent('Terminal désactivé');
+    expect(screen.getByRole('status')).toHaveTextContent('terminal.disabled');
     expect(screen.queryByTitle('Terminal configuré')).not.toBeInTheDocument();
   });
 
@@ -33,7 +33,7 @@ describe('TerminalLocal', () => {
 
     render(<TerminalLocal />);
 
-    expect(screen.getByTitle('Terminal configuré')).toHaveAttribute('src', 'https://terminal.example.test/');
-    expect(screen.getByRole('status')).toHaveTextContent('Chargement du terminal');
+    expect(screen.getByTitle('terminal.configured')).toHaveAttribute('src', 'https://terminal.example.test/');
+    expect(screen.getByRole('status')).toHaveTextContent('terminal.loading');
   });
 });

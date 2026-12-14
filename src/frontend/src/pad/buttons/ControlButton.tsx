@@ -1,9 +1,11 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import './ControlButton.scss';
 import { Play, Square, LoaderCircle } from 'lucide-react';
 import { useWorkspace, WorkspaceIntegrationDisabledError } from '../../hooks/useWorkspace';
 
 export const ControlButton: React.FC = () => {
+  const { t } = useTranslation();
   const {
     workspaceState,
     isLoadingState,
@@ -61,8 +63,8 @@ export const ControlButton: React.FC = () => {
       <button
         className="control-button control-button--disabled"
         disabled={true}
-        aria-label="Workspace non configuré"
-        title="La gestion des workspaces n’est pas configurée sur cette instance."
+        aria-label={t('workspace.notConfigured')}
+        title={t('workspace.notConfiguredHint')}
       >
         <Play className="control-icon" color="black" />
       </button>
@@ -74,7 +76,7 @@ export const ControlButton: React.FC = () => {
       <button
         className="control-button control-button--disabled"
         disabled={true}
-        aria-label="Loading"
+        aria-label={t('common.loading')}
       >
         <LoaderCircle className="control-icon control-icon--loading" />
       </button>
@@ -84,7 +86,7 @@ export const ControlButton: React.FC = () => {
       <button
         onClick={handleClick}
         className="control-button"
-        aria-label="Stop VM"
+        aria-label={t('workspace.stopVm')}
       >
         <Square className="control-icon" color="black" />
       </button>
@@ -94,7 +96,7 @@ export const ControlButton: React.FC = () => {
       <button
         onClick={handleClick}
         className="control-button"
-        aria-label="Start VM"
+        aria-label={t('workspace.startVm')}
       >
         <Play className="control-icon" color="black" />
       </button>

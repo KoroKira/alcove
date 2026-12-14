@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
 import { Stack, Button, Section, Tooltip } from "@atyrode/excalidraw";
@@ -63,6 +64,7 @@ const Tabs: React.FC<TabsProps> = ({
     selectTab,
     updateTags,
 }) => {
+    const { t } = useTranslation();
     const { user: currentUser } = useAuthStatus();
     const { isLoading: isPadLoading, error: padError } = usePad(selectedTabId, excalidrawAPI);
     const [displayPadLoadingIndicator, setDisplayPadLoadingIndicator] = useState(false);
@@ -312,7 +314,7 @@ const Tabs: React.FC<TabsProps> = ({
                                     ref={tabsWrapperRef}
                                 >
                                     <div className="new-tab-button-container">
-                                        <Tooltip label={isCreatingPad ? "Creating new pad..." : "New pad"} children={
+                                        <Tooltip label={isCreatingPad ? t('tabs.creatingPad') : t('tabs.newPad')} children={
                                             <Button
                                                 onSelect={isCreatingPad ? () => { } : handleCreateNewPad}
                                                 className={isCreatingPad ? "creating-pad" : ""}
@@ -328,7 +330,7 @@ const Tabs: React.FC<TabsProps> = ({
                                     <div className="tabs-container">
                                         {isLoading && !isPadLoading && (
                                             <div className="loading-indicator">
-                                                Loading pads...
+                                                {t('tabs.loadingPads')}
                                             </div>
                                         )}
 
@@ -351,8 +353,8 @@ const Tabs: React.FC<TabsProps> = ({
                                                         label={
                                                             selectedTabId === tab.id
                                                                 ? (tab.title.length > 8
-                                                                    ? `${tab.title} (current pad)`
-                                                                    : "Current pad")
+                                                                    ? t('tabs.currentPadNamed', { title: tab.title })
+                                                                    : t('tabs.currentPad'))
                                                                 : tab.title
                                                         }
                                                         children={
@@ -405,12 +407,12 @@ const Tabs: React.FC<TabsProps> = ({
                                     {tabs && tabs.length > PADS_PER_PAGE && (
                                         <React.Fragment key={`left-tooltip-${startPadIndex}`}>
                                             <Tooltip
-                                                label={`Scroll to the left${startPadIndex > 0 ? `\n(${startPadIndex} more)` : ''}`}
+                                                label={startPadIndex > 0 ? t('tabs.scrollLeftMore', { count: startPadIndex }) : t('tabs.scrollLeft')}
                                                 children={
                                                     <button
                                                         className={`scroll-button left ${startPadIndex > 0 ? '' : 'disabled'}`}
                                                         onClick={showPreviousPads}
-                                                        aria-label="Show previous pads"
+                                                        aria-label={t('tabs.showPrevious')}
                                                         disabled={startPadIndex <= 0}
                                                     >
                                                         <ChevronLeft size={20} />
@@ -423,12 +425,12 @@ const Tabs: React.FC<TabsProps> = ({
                                     {tabs && tabs.length > PADS_PER_PAGE && (
                                         <React.Fragment key={`right-tooltip-${startPadIndex}`}>
                                             <Tooltip
-                                                label={`Scroll to the right${tabs && tabs.length - (startPadIndex + PADS_PER_PAGE) > 0 ? `\n(${Math.max(0, tabs.length - (startPadIndex + PADS_PER_PAGE))} more)` : ''}`}
+                                                label={tabs && tabs.length - (startPadIndex + PADS_PER_PAGE) > 0 ? t('tabs.scrollRightMore', { count: Math.max(0, tabs.length - (startPadIndex + PADS_PER_PAGE)) }) : t('tabs.scrollRight')}
                                                 children={
                                                     <button
                                                         className={`scroll-button right ${tabs && startPadIndex < tabs.length - PADS_PER_PAGE ? '' : 'disabled'}`}
                                                         onClick={showNextPads}
-                                                        aria-label="Show next pads"
+                                                        aria-label={t('tabs.showNext')}
                                                         disabled={!tabs || startPadIndex >= tabs.length - PADS_PER_PAGE}
                                                     >
                                                         <ChevronRight size={20} />
@@ -460,11 +462,11 @@ const Tabs: React.FC<TabsProps> = ({
                     onDelete={(padId: string) => { // This is for 'deleteOwnedPad'
                         const tabToCheck = tabs?.find((t: { id: string }) => t.id === padId);
                         if (tabToCheck?.isScratch) {
-                            alert("Cannot delete the scratch pad");
+                            alert(t('tabs.cannotDeleteScratch'));
                             return;
                         }
                         if (tabs && tabs.length <= 1) {
-                            alert("Cannot delete the last pad");
+                            alert(t('tabs.cannotDeleteLast'));
                             return;
                         }
 

@@ -16,8 +16,8 @@ describe('HistoryPanel', () => {
 
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={vi.fn()} />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de charger l’historique (503).');
-    expect(screen.queryByText('Aucune version sauvegardée')).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('history.loadErrorStatus');
+    expect(screen.queryByText('history.emptySaved')).not.toBeInTheDocument();
   });
 
   it('reports a failed preview request without displaying an empty preview', async () => {
@@ -26,10 +26,10 @@ describe('HistoryPanel', () => {
       .mockResolvedValueOnce(response(404, { detail: 'Missing' })));
 
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: /22\/10\/2026.*Manuel/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /22\/10\/2026.*history\.reasonManual/ }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de charger cette version (404).');
-    expect(screen.queryByText('Aperçu')).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('history.previewErrorStatus');
+    expect(screen.queryByText('editor.preview')).not.toBeInTheDocument();
   });
 
   it('does not report restore success when the server rejects it', async () => {
@@ -39,10 +39,10 @@ describe('HistoryPanel', () => {
       .mockResolvedValueOnce(response(403, { detail: 'Forbidden' })));
 
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={onRestore} />);
-    fireEvent.click(await screen.findByTitle('Restaurer cette version'));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmer la restauration' }));
+    fireEvent.click(await screen.findByTitle('history.restoreTitle'));
+    fireEvent.click(screen.getByRole('button', { name: 'history.confirmRestore' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de restaurer cette version (403).');
+    expect(await screen.findByRole('alert')).toHaveTextContent('history.restoreErrorStatus');
     await waitFor(() => expect(onRestore).not.toHaveBeenCalled());
   });
 
@@ -59,7 +59,7 @@ describe('HistoryPanel', () => {
     />);
 
     expect(await screen.findByRole('status')).toHaveTextContent('Attends la fin de la sauvegarde.');
-    const restoreButton = await screen.findByTitle('Restaurer cette version');
+    const restoreButton = await screen.findByTitle('history.restoreTitle');
     expect(restoreButton).toBeDisabled();
     fireEvent.click(restoreButton);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -74,8 +74,8 @@ describe('HistoryPanel', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={onRestore} />);
-    fireEvent.click(await screen.findByTitle('Restaurer cette version'));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmer la restauration' }));
+    fireEvent.click(await screen.findByTitle('history.restoreTitle'));
+    fireEvent.click(screen.getByRole('button', { name: 'history.confirmRestore' }));
 
     await waitFor(() => expect(onRestore).toHaveBeenCalledOnce());
     expect(fetchMock).toHaveBeenLastCalledWith('/api/pad/pad-1/versions/v1/restore', expect.objectContaining({ method: 'POST', credentials: 'include' }));
@@ -89,8 +89,8 @@ describe('HistoryPanel', () => {
       .mockResolvedValueOnce(response(200, { ok: true })));
 
     render(<HistoryPanel padId="pad-1" onClose={onClose} onRestore={onRestore} />);
-    fireEvent.click(await screen.findByTitle('Restaurer cette version'));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmer la restauration' }));
+    fireEvent.click(await screen.findByTitle('history.restoreTitle'));
+    fireEvent.click(screen.getByRole('button', { name: 'history.confirmRestore' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Restauration effectuée, mais rechargement impossible (503).');
     expect(onClose).not.toHaveBeenCalled();
@@ -108,9 +108,9 @@ describe('HistoryPanel', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={onRestore} />);
-    const restoreButtons = await screen.findAllByTitle('Restaurer cette version');
+    const restoreButtons = await screen.findAllByTitle('history.restoreTitle');
     fireEvent.click(restoreButtons[0]!);
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmer la restauration' }));
+    fireEvent.click(screen.getByRole('button', { name: 'history.confirmRestore' }));
 
     await waitFor(() => {
       expect(restoreButtons[0]).toBeDisabled();
@@ -125,13 +125,13 @@ describe('HistoryPanel', () => {
     const fetchMock = vi.fn().mockResolvedValue(response(200, { versions: [version] }));
     vi.stubGlobal('fetch', fetchMock);
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={vi.fn()} />);
-    const trigger = await screen.findByRole('button', { name: /Restaurer la version du/ });
+    const trigger = await screen.findByRole('button', { name: /history\.restoreLabel/ });
     fireEvent.click(trigger);
-    expect(screen.getByText(/Une copie sera conservée/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus();
+    expect(screen.getByText(/history\.confirmDescription/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'history.cancel' })).toHaveFocus();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    fireEvent.keyDown(screen.getByRole('region', { name: 'Historique des versions' }), { key: 'Escape' });
-    expect(screen.queryByRole('button', { name: 'Confirmer la restauration' })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('region', { name: 'history.panelLabel' }), { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'history.confirmRestore' })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
 
@@ -141,7 +141,7 @@ describe('HistoryPanel', () => {
     document.body.appendChild(opener);
     opener.focus();
     const { unmount } = render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Fermer l’historique' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'history.closeLabel' })).toHaveFocus();
     unmount();
     expect(opener).toHaveFocus();
     opener.remove();
@@ -155,8 +155,8 @@ describe('HistoryPanel', () => {
       .mockReturnValueOnce(new Promise<Response>(resolve => { finishFirst = resolve; }))
       .mockResolvedValueOnce(response(200, { data: { content: 'Selected preview' } })));
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: /22\/10\/2026.*Manuel/ }));
-    fireEvent.click(screen.getByRole('button', { name: /21\/10\/2026.*Manuel/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /22\/10\/2026.*history\.reasonManual/ }));
+    fireEvent.click(screen.getByRole('button', { name: /21\/10\/2026.*history\.reasonManual/ }));
     expect(await screen.findByText('Selected preview')).toBeInTheDocument();
     finishFirst(response(200, { data: { content: 'Stale preview' } }));
     await waitFor(() => expect(screen.queryByText('Stale preview')).not.toBeInTheDocument());
@@ -168,8 +168,8 @@ describe('HistoryPanel', () => {
       .mockResolvedValueOnce(response(200, { versions: [version] }))
       .mockResolvedValueOnce(response(200, { data: { content: '', format: 'markdown' } })));
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: /22\/10\/2026.*Manuel/ }));
-    expect(await screen.findByText('Cette version est vide.')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /22\/10\/2026.*history\.reasonManual/ }));
+    expect(await screen.findByText('history.emptyVersion')).toBeInTheDocument();
   });
 
 });

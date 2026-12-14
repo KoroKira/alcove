@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import MonacoEditor from '@monaco-editor/react';
 import { Tooltip, updateTooltipPosition, getTooltipDiv } from '@atyrode/excalidraw';
 import SearchableLanguageSelector from './SearchableLanguageSelector';
@@ -67,6 +68,7 @@ const Editor: React.FC<EditorProps> = ({
   excalidrawAPI,
   autoSaveInterval = 2000 // Default to 2 seconds
 }) => {
+  const { t } = useTranslation();
   const editorRef = useRef<any>(null);
   // Initialize currentLanguage from element's customData if available, otherwise use the prop
   const [currentLanguage, setCurrentLanguage] = useState(
@@ -347,11 +349,11 @@ const Editor: React.FC<EditorProps> = ({
           
           {/* Group format button and language selector together on the right */}
           <div className="editor__toolbar-right">
-            <TopTooltip label="Format" children={
+            <TopTooltip label={t('editorUi.format')} children={
               <button 
                 className="editor__format-button" 
                 onClick={formatDocument}
-                aria-label="Format Document"
+                aria-label={t('editorUi.formatDocument')}
               >
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <path d="M2 4H14M4 8H12M6 12H10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>

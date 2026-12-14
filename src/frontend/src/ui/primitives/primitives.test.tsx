@@ -123,7 +123,7 @@ describe('Toast', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Notifier' }));
     expect(screen.getByText('Pad enregistré.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Fermer la notification' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.closeNotification' }));
     expect(screen.queryByText('Pad enregistré.')).not.toBeInTheDocument();
   });
 });

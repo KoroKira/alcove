@@ -15,6 +15,7 @@
  * bookmarks don't fire a fetch storm at arbitrary external sites).
  */
 import React, { useState, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X, Upload, Bookmark, CheckCircle, AlertCircle, SkipForward } from 'lucide-react';
 import { api } from '../api/client';
 import './ObsidianImport.scss'; // shared modal chrome (backdrop/panel/drop-zone) — see class names below
@@ -54,6 +55,7 @@ function parseNetscapeBookmarks(html: string): ParsedBookmark[] {
 const CONCURRENCY = 3;
 
 export default function BookmarksImport({ onClose, onImported }: Props) {
+  const { t } = useTranslation();
   const [results, setResults] = useState<ImportResult[]>([]);
   const [progress, setProgress] = useState(0);
   const [total, setTotal] = useState(0);
@@ -132,7 +134,7 @@ export default function BookmarksImport({ onClose, onImported }: Props) {
     <div className="obs-import__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="obs-import__panel" role="dialog">
         <div className="obs-import__header">
-          <span className="obs-import__header-title"><Bookmark size={13} /> Importer des favoris</span>
+          <span className="obs-import__header-title"><Bookmark size={13} /> {t('bookmarks.title')}</span>
           <button className="obs-import__close" onClick={onClose}><X size={14} /></button>
         </div>
 
@@ -145,9 +147,9 @@ export default function BookmarksImport({ onClose, onImported }: Props) {
             onClick={() => fileRef.current?.click()}
           >
             <Upload size={36} className="obs-import__drop-icon" />
-            <div className="obs-import__drop-title">Glisse ton export de favoris ici</div>
+            <div className="obs-import__drop-title">{t('bookmarks.dropTitle')}</div>
             <div className="obs-import__drop-sub">
-              Chrome/Firefox/Safari : Favoris → Exporter les favoris (fichier .html)
+              {t('bookmarks.dropSub')}
             </div>
             <input ref={fileRef} type="file" accept=".html,.htm" style={{ display: 'none' }} onChange={handleFiles} />
           </div>
@@ -157,7 +159,7 @@ export default function BookmarksImport({ onClose, onImported }: Props) {
               <div className="obs-import__prog-fill" style={{ width: `${pct}%` }} />
             </div>
             <div className="obs-import__counter">
-              {progress} / {total} favoris traités
+              {t('bookmarks.processed', { progress, total })}
             </div>
             <div className="obs-import__results">
               {results.map((r, i) => (
@@ -176,10 +178,10 @@ export default function BookmarksImport({ onClose, onImported }: Props) {
         {done && (
           <div className="obs-import__footer">
             <span className="obs-import__summary">
-              {successCount} favori{successCount > 1 ? 's' : ''} importé{successCount > 1 ? 's' : ''} ✓
-              {errorCount > 0 && <> · <SkipForward size={11} style={{ verticalAlign: 'middle' }} /> {errorCount} échec{errorCount > 1 ? 's' : ''}</>}
+              {t('bookmarks.summary', { count: successCount })}
+              {errorCount > 0 && <> · <SkipForward size={11} style={{ verticalAlign: 'middle' }} /> {t('bookmarks.failures', { count: errorCount })}</>}
             </span>
-            <button className="obs-import__btn" onClick={onClose}>Fermer</button>
+            <button className="obs-import__btn" onClick={onClose}>{t('common.close')}</button>
           </div>
         )}
       </div>

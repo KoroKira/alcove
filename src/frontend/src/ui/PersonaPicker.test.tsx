@@ -20,7 +20,7 @@ describe('PersonaPicker keyboard access', () => {
     expect(getActivePersonaId()).toBe(persona.id);
 
     fireEvent.click(screen.getAllByRole('button')[0]!);          // reopen
-    const none = screen.getByRole('button', { name: /Assistant/ });
+    const none = screen.getByRole('button', { name: /ai\.personaNone/ });
     none.focus();
     fireEvent.keyDown(none, { key: ' ' });
     expect(onChange).toHaveBeenLastCalledWith(null);

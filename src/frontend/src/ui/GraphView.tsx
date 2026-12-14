@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { X, Network, Search, SlidersHorizontal } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
 import { searchRag } from '../lib/rag';
 import { api, apiV1 } from '../api/client';
 import './GraphView.scss';
@@ -55,9 +56,9 @@ function getNodeColors(): Record<GraphNode['type'], string> {
   };
 }
 
-const TYPE_LABELS: Record<GraphNode['type'], string> = {
-  canvas: 'Canvas', document: 'Document', kanban: 'Kanban',
-  gantt: 'Gantt', latex: 'LaTeX', database: 'Database',
+const TYPE_LABEL_KEYS: Record<GraphNode['type'], string> = {
+  canvas: 'command.typeCanvas', document: 'command.typeDocument', kanban: 'command.typeKanban',
+  gantt: 'command.typeGantt', latex: 'command.typeLatex', database: 'command.typeDatabase',
 };
 
 // ── Color groups ─────────────────────────────────────────────────────────────
@@ -93,6 +94,7 @@ const SEMANTIC_MIN_SCORE = 0.55;
 const GROUP_PRESETS_KEY = 'alcove-graph-group-presets';
 
 const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
+  const { t, i18n } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nodesRef  = useRef<GraphNode[]>([]);
   const edgesRef  = useRef<GraphEdge[]>([]);
@@ -178,7 +180,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
           if (groupReqIdRef.current[g.id] !== reqId) return;
           setGroupErrors(prev => ({
             ...prev,
-            [g.id]: raw.startsWith('~') ? 'Ollama local indisponible' : 'Recherche indisponible',
+            [g.id]: raw.startsWith('~') ? t('graph.ollamaUnavailable') : t('graph.searchUnavailable'),
           }));
         }
       }, 400);
@@ -638,28 +640,29 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       {(presentTypes.length ? presentTypes : ['canvas', 'document'] as const).map(type => (
         <div key={type} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--ap-text2)' }}>
           <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: '50%', background: nodeColors[type] }} />
-          {TYPE_LABELS[type]}
+          {t(TYPE_LABEL_KEYS[type])}
         </div>
       ))}
     </div>
   );
 
-  const rangeFmt = (ts: number) => new Date(ts).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+  const rangeFmt = (ts: number) => new Date(ts).toLocaleDateString(i18n.language, { day: '2-digit', month: 'short', year: 'numeric' });
 
   return (
     <div className="graph-overlay">
       <div className="graph-header">
         <div className="graph-header__title">
           <Network size={16} />
-          Knowledge Graph
-          {!loading && <small>{graphStats.nodes} notes · {graphStats.edges} liens</small>}
+          {t('sidebar.graph')}
+          {!loading && <small>{t('graph.stats', { nodes: graphStats.nodes, edges: graphStats.edges })}</small>}
         </div>
         <div className="graph-header__actions">
           <Legend />
           <div className="graph-search">
             <Search size={12} />
             <input
-              placeholder="Filtrer par titre…"
+              placeholder={t('graph.searchPlaceholder')}
+              aria-label={t('graph.searchPlaceholder')}
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -667,11 +670,12 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
           <button
             className={`graph-header__filters-btn${showControls ? ' active' : ''}`}
             onClick={() => setShowControls(v => !v)}
-            title="Filtres et réglages"
+            title={t('graph.filters')}
+            aria-label={t('graph.filters')}
           >
             <SlidersHorizontal size={14} />
           </button>
-          <button className="graph-header__close" onClick={onClose}><X size={18} /></button>
+          <button className="graph-header__close" onClick={onClose} aria-label={t('graph.close')}><X size={18} /></button>
         </div>
       </div>
 
@@ -679,38 +683,42 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         <div className="graph-controls">
           <label className="graph-controls__row">
             <input type="checkbox" checked={showUnconnected} onChange={e => setShowUnconnected(e.target.checked)} />
-            Afficher les nœuds non connectés
+            {t('graph.showUnconnected')}
           </label>
 
           <div className="graph-controls__row graph-controls__row--slider">
-            <span>Espacement</span>
+            <span>{t('graph.spacing')}</span>
             <input
               type="range" min={800} max={8000} step={100}
+              aria-label={t('graph.spacing')}
               value={spacing}
               onChange={e => setSpacing(Number(e.target.value))}
             />
           </div>
 
           <div className="graph-controls__row graph-controls__row--slider">
-            <span>Longueur des liens</span>
+            <span>{t('graph.linkLength')}</span>
             <input
               type="range" min={60} max={400} step={10}
+              aria-label={t('graph.linkLength')}
               value={linkLength}
               onChange={e => setLinkLength(Number(e.target.value))}
             />
           </div>
 
           <div className="graph-controls__row graph-controls__row--timeline">
-            <span>Période — {rangeFmt(timelineRange[0])} → {rangeFmt(timelineRange[1])}</span>
+            <span>{t('graph.period', { from: rangeFmt(timelineRange[0]), to: rangeFmt(timelineRange[1]) })}</span>
             <div className="graph-controls__timeline">
               <input
                 type="range"
+                aria-label={t('graph.periodStart')}
                 min={dataRange[0]} max={dataRange[1]} step={3_600_000}
                 value={timelineRange[0]}
                 onChange={e => setTimelineRange([Math.min(Number(e.target.value), timelineRange[1]), timelineRange[1]])}
               />
               <input
                 type="range"
+                aria-label={t('graph.periodEnd')}
                 min={dataRange[0]} max={dataRange[1]} step={3_600_000}
                 value={timelineRange[1]}
                 onChange={e => setTimelineRange([timelineRange[0], Math.max(Number(e.target.value), timelineRange[0])])}
@@ -718,26 +726,27 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
             </div>
             {(timelineRange[0] !== dataRange[0] || timelineRange[1] !== dataRange[1]) && (
               <button className="graph-controls__reset" onClick={() => setTimelineRange(dataRange)}>
-                Réinitialiser la période
+                {t('graph.resetPeriod')}
               </button>
             )}
           </div>
 
           <div className="graph-controls__row graph-controls__groups">
             <span>
-              Groupes de couleur
+              {t('graph.colorGroups')}
               <span className="graph-controls__groups-hint">
-                {' '}— texte (titre+contenu) · tag:xxx · ~similaire à…
+                {' '}{t('graph.colorGroupsHint')}
               </span>
             </span>
 
             <div className="graph-controls__presets">
               <select
                 className="graph-controls__preset-select"
+                aria-label={t('graph.presetLabel')}
                 value={selectedPreset}
                 onChange={e => loadPreset(e.target.value)}
               >
-                <option value="">Preset…</option>
+                <option value="">{t('graph.presetPlaceholder')}</option>
                 {Object.keys(presets).map(name => (
                   <option key={name} value={name}>{name}</option>
                 ))}
@@ -746,7 +755,8 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
                 <button
                   className="graph-controls__preset-delete"
                   onClick={() => deletePreset(selectedPreset)}
-                  title="Supprimer ce preset"
+                  title={t('graph.deletePreset')}
+                  aria-label={t('graph.deletePreset')}
                 >
                   <X size={11} />
                 </button>
@@ -759,21 +769,22 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
                   <input
                     autoFocus
                     type="text"
-                    placeholder="Nom du preset…"
+                    placeholder={t('graph.presetNamePlaceholder')}
+                    aria-label={t('graph.presetNamePlaceholder')}
                     value={newPresetName}
                     onChange={e => setNewPresetName(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Escape') setShowPresetInput(false); }}
                   />
-                  <button type="submit">OK</button>
+                  <button type="submit">{t('contextMenu.confirm')}</button>
                 </form>
               ) : (
                 <button
                   className="graph-controls__preset-save"
                   onClick={() => setShowPresetInput(true)}
                   disabled={groups.length === 0}
-                  title={groups.length === 0 ? 'Ajoute au moins un groupe avant de sauvegarder' : 'Sauvegarder les groupes actuels comme preset'}
+                  title={groups.length === 0 ? t('graph.savePresetDisabledTitle') : t('graph.savePresetTitle')}
                 >
-                  Sauvegarder comme preset
+                  {t('graph.savePreset')}
                 </button>
               )}
             </div>
@@ -785,18 +796,21 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
                     type="color"
                     value={g.color}
                     onChange={e => updateGroup(g.id, { color: e.target.value })}
-                    title="Couleur du groupe"
+                    title={t('graph.groupColor')}
+                    aria-label={t('graph.groupColor')}
                   />
                   <input
                     type="text"
-                    placeholder="ex: tag:esat, ~conditions de travail…"
+                    placeholder={t('graph.groupQueryPlaceholder')}
+                    aria-label={t('graph.groupQueryLabel')}
                     value={g.query}
                     onChange={e => updateGroup(g.id, { query: e.target.value })}
                   />
                   <button
                     className="graph-controls__group-remove"
                     onClick={() => removeGroup(g.id)}
-                    title="Supprimer ce groupe"
+                    title={t('graph.deleteGroup')}
+                    aria-label={t('graph.deleteGroup')}
                   >
                     <X size={12} />
                   </button>
@@ -807,7 +821,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
               </div>
             ))}
             <button className="graph-controls__add-group" onClick={addGroup}>
-              + Nouveau groupe
+              {t('graph.newGroup')}
             </button>
           </div>
         </div>
@@ -815,21 +829,23 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
 
       {loading && (
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ap-overlay0)', fontSize: 14 }}>
-          Chargement du graph…
+          {t('graph.loading')}
         </div>
       )}
 
       {!loading && loadError && (
-        <div className="graph-empty">Impossible de charger le graphe · {loadError}</div>
+        <div className="graph-empty">{t('graph.loadError', { error: loadError })}</div>
       )}
       {!loading && !loadError && graphStats.nodes > 0 && graphStats.edges === 0 && (
         <div className="graph-empty graph-empty--hint">
-          Les notes sont visibles, mais aucun lien n'existe encore. Réindexe la bibliothèque pour créer les proximités IA, ou ajoute des liens <code>[[Nom de note]]</code>.
+          <Trans i18nKey="graph.noLinksHint" components={{ code: <code /> }} />
         </div>
       )}
 
       <canvas
         ref={canvasRef}
+        role="img"
+        aria-label={t('graph.canvasLabel')}
         className="graph-canvas"
         style={{ display: loading ? 'none' : 'block' }}
         onMouseDown={onMouseDown}
