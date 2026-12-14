@@ -8,6 +8,7 @@ import { enqueueSerializedSave } from '../lib/saveQueue';
 import { retryStructuredSaveAfterMetadataChange } from '../lib/metadataConflict';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { advanceStructuredPadDraftVersion, clearStructuredPadDraft, fetchAndSnapshotStructuredPadVersion, hasStructuredPadDraft, isStructuredPadDraftStale, readStructuredPadDraftRecord, removeStructuredPadDraft, UNKNOWN_STRUCTURED_DRAFT_BASELINE, writeStructuredPadDraft } from '../lib/structuredPadDraft';
+import { Button, EmptyState, IconButton, Input } from '../ui/primitives';
 import './GanttPad.scss';
 
 /* ─── Types ─── */
@@ -244,12 +245,12 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
     <div className="gantt__detail" role="region" aria-label={`Détails de la tâche ${draft.name || 'sans nom'}`}>
       <div className="gantt__detail-header">
         <span className="gantt__detail-label">Détail</span>
-        <button className="gantt__detail-close" type="button" aria-label="Fermer les détails de la tâche" onClick={onClose}><X size={14} /></button>
+        <IconButton className="gantt__detail-close" size="sm" label="Fermer les détails de la tâche" onClick={onClose}><X size={14} /></IconButton>
       </div>
 
       <div className="gantt__detail-body">
         {/* Name */}
-        <input
+        <Input
           className="gantt__detail-title"
           aria-label="Nom de la tâche"
           value={draft.name}
@@ -314,7 +315,7 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
         {/* Assignee */}
         <label className="gantt__detail-field">
           <span className="gantt__detail-field-label">Assigné à</span>
-          <input className="gantt__detail-input" value={draft.assignee ?? ''}
+          <Input className="gantt__detail-input" value={draft.assignee ?? ''}
             onChange={e => upd({ assignee: e.target.value || undefined })}
             placeholder="Nom…" />
         </label>
@@ -382,7 +383,7 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
             ))}
             {addingField ? (
               <div className="gantt__add-field-form">
-                <input autoFocus aria-label="Nom de la propriété" placeholder="Nom de la propriété"
+                <Input autoFocus aria-label="Nom de la propriété" placeholder="Nom de la propriété"
                   value={newFieldName} onChange={e => setNewFieldName(e.target.value)}
                   className="gantt__detail-input"
                   onKeyDown={e => { if (e.key === 'Enter') commitNewField(); if (e.key === 'Escape') setAddingField(false); }} />
@@ -393,19 +394,19 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
                   ))}
                 </select>
                 {newFieldType === 'select' && (
-                  <input aria-label="Options de la propriété" placeholder="Options, séparées par virgule"
+                  <Input aria-label="Options de la propriété" placeholder="Options, séparées par virgule"
                     value={newFieldOptions} onChange={e => setNewFieldOptions(e.target.value)}
                     className="gantt__detail-input" />
                 )}
-                <div style={{ display: 'flex', gap: 5 }}>
-                  <button className="gantt__btn" style={{ fontSize: 11, padding: '3px 8px' }} onClick={commitNewField}>Ajouter</button>
-                  <button className="gantt__btn gantt__btn--ghost" style={{ fontSize: 11, padding: '3px 8px' }} onClick={() => setAddingField(false)}>Annuler</button>
+                <div style={{ display: 'flex', gap: 'var(--ap-space-2)' }}>
+                  <Button size="sm" onClick={commitNewField}>Ajouter</Button>
+                  <Button variant="ghost" size="sm" onClick={() => setAddingField(false)}>Annuler</Button>
                 </div>
               </div>
             ) : (
-              <button className="gantt__add-prop-btn" onClick={() => setAddingField(true)}>
+              <Button variant="ghost" size="sm" className="gantt__add-prop-btn" onClick={() => setAddingField(true)}>
                 <Plus size={11} /> Ajouter une propriété
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -422,21 +423,21 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
       {/* Footer */}
       <div className="gantt__detail-footer">
         {showSaveTpl ? (
-          <div style={{ display: 'flex', gap: 5, flex: 1 }}>
-            <input autoFocus aria-label="Nom du modèle" placeholder="Nom du modèle" value={tplName}
+          <div style={{ display: 'flex', gap: 'var(--ap-space-2)', flex: 1 }}>
+            <Input autoFocus aria-label="Nom du modèle" placeholder="Nom du modèle" value={tplName}
               onChange={e => setTplName(e.target.value)} className="gantt__detail-input"
               style={{ flex: 1 }}
               onKeyDown={e => { if (e.key === 'Enter') saveTpl(); if (e.key === 'Escape') setShowSaveTpl(false); }} />
-            <button className="gantt__btn gantt__btn--ghost" onClick={saveTpl}>OK</button>
+            <Button variant="ghost" size="sm" onClick={saveTpl}>OK</Button>
           </div>
         ) : (
-          <button className="gantt__btn gantt__btn--ghost" onClick={() => setShowSaveTpl(true)}>
+          <Button variant="ghost" size="sm" onClick={() => setShowSaveTpl(true)}>
             <Bookmark size={11} /> Modèle
-          </button>
+          </Button>
         )}
-        <button className="gantt__del-btn" onClick={onDelete}>
+        <Button variant="danger" size="sm" onClick={onDelete}>
           <Trash2 size={12} /> Supprimer
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -607,32 +608,32 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
   return (
     <div className="gantt" ref={boardRef}>
       {conflict && (
-        <div role="alert" style={{ background: '#f5a623', color: '#000', padding: '8px 12px', fontSize: 13, textAlign: 'center' }}>
+        <div role="alert" style={{ background: 'var(--ap-yellow)', color: '#000', padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>
           {draftBaselineUnknown ? '⚠️ Ce brouillon ancien ne contient pas la version serveur de référence.' : '⚠️ Ce planning a été modifié sur un autre appareil.'}
-          {' '}<button onClick={overwriteServerWithDraft}>Écraser la version serveur avec ce brouillon</button>
-          <button onClick={discardDraftAndLoadServer}>Abandonner le brouillon et charger la version serveur</button>
+          {' '}<Button variant="danger" size="sm" onClick={overwriteServerWithDraft}>Écraser la version serveur avec ce brouillon</Button>
+          <Button variant="ghost" size="sm" onClick={discardDraftAndLoadServer}>Abandonner le brouillon et charger la version serveur</Button>
         </div>
       )}
-      {draftRestored && !conflict && <div role="status" style={{ padding: '8px 12px', fontSize: 13, textAlign: 'center' }}>Brouillon local récupéré. <button onClick={() => save(tasks, schema, templates)}>Enregistrer maintenant</button></div>}
-      {saveError && <div role="alert" style={{ padding: '8px 12px', fontSize: 13, textAlign: 'center' }}>⚠️ Échec de sauvegarde ({saveError}). {draftAvailable ? 'Brouillon conservé sur cet appareil.' : 'Échec de la copie locale : garde cette page ouverte et réessaie.'} <button onClick={() => save(tasks, schema, templates)}>Réessayer</button></div>}
+      {draftRestored && !conflict && <div role="status" style={{ padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>Brouillon local récupéré. <Button size="sm" onClick={() => save(tasks, schema, templates)}>Enregistrer maintenant</Button></div>}
+      {saveError && <div role="alert" style={{ padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>⚠️ Échec de sauvegarde ({saveError}). {draftAvailable ? 'Brouillon conservé sur cet appareil.' : 'Échec de la copie locale : garde cette page ouverte et réessaie.'} <Button size="sm" onClick={() => save(tasks, schema, templates)}>Réessayer</Button></div>}
       {/* Toolbar */}
       <div className="gantt__toolbar">
         <div className="gantt__toolbar-left">
-          <button className="gantt__btn" onClick={addTask}><Plus size={13} /> Tâche</button>
-          <button className="gantt__btn gantt__btn--ghost" onClick={addMilestone}><Flag size={12} /> Jalon</button>
+          <Button size="sm" onClick={addTask}><Plus size={13} /> Tâche</Button>
+          <Button variant="ghost" size="sm" onClick={addMilestone}><Flag size={12} /> Jalon</Button>
           {templates.length > 0 && (
             <div style={{ position: 'relative' }}>
-              <button className="gantt__btn gantt__btn--ghost"
+              <Button variant="ghost" size="sm"
                 onClick={() => setShowTplMenu(v => !v)}>
                 <Bookmark size={12} /> Modèles <ChevronDown size={10} />
-              </button>
+              </Button>
               {showTplMenu && (
                 <div className="gantt__tpl-menu">
                   {templates.map(tpl => (
-                    <button key={tpl.id} className="gantt__tpl-item"
+                    <Button key={tpl.id} variant="ghost" size="sm" className="gantt__tpl-item"
                       onClick={() => { addFromTemplate(tpl); setShowTplMenu(false); }}>
                       {tpl.name}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -640,9 +641,9 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
           )}
         </div>
         <div className="gantt__toolbar-nav">
-          <button className="gantt__nav-btn" onClick={() => setViewOffset(v => v - 30)}>‹‹ -30j</button>
-          <button className="gantt__nav-btn" onClick={() => setViewOffset(0)}>Aujourd'hui</button>
-          <button className="gantt__nav-btn" onClick={() => setViewOffset(v => v + 30)}>+30j ››</button>
+          <Button variant="ghost" size="sm" onClick={() => setViewOffset(v => v - 30)}>‹‹ -30j</Button>
+          <Button variant="ghost" size="sm" onClick={() => setViewOffset(0)}>Aujourd'hui</Button>
+          <Button variant="ghost" size="sm" onClick={() => setViewOffset(v => v + 30)}>+30j ››</Button>
         </div>
       </div>
 
@@ -684,7 +685,11 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
             </div>
           ))}
           {tasks.length === 0 && (
-            <div className="gantt__empty">Cliquez "+ Tâche" pour commencer</div>
+            <EmptyState
+              title="Aucune tâche"
+              description="Créez une première tâche pour commencer le planning."
+              action={<Button size="sm" onClick={addTask}><Plus size={13} /> Ajouter une tâche</Button>}
+            />
           )}
         </div>
 

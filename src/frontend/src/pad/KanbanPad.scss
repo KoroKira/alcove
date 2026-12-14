@@ -14,12 +14,12 @@
   display: flex;
   flex-shrink: 0;
   justify-content: space-between;
-  padding: 8px 16px;
+  padding: var(--ap-space-2) var(--ap-space-4);
 }
 
 .kanban__toolbar-title {
   color: var(--color-on-surface-low, var(--ap-text2));
-  font-size: 12px;
+  font-size: var(--ap-text-xs);
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -28,12 +28,12 @@
 .kanban__toolbar-actions {
   align-items: center;
   display: flex;
-  gap: 8px;
+  gap: var(--ap-space-2);
 }
 
 .kanban__toolbar-hint {
   color: var(--color-on-surface-low, var(--ap-text2));
-  font-size: 11px;
+  font-size: var(--ap-text-xs);
 }
 
 .kanban__toolbar-btn {
@@ -45,9 +45,9 @@
   cursor: pointer;
   display: flex;
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--ap-text-xs);
   gap: 5px;
-  padding: 4px 10px;
+  padding: var(--ap-space-1) 10px;
   transition: all var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-accent-rgb, 203,166,247), 0.16); }
@@ -74,11 +74,11 @@
   align-items: center;
   border-bottom: 1px solid var(--color-surface-high, var(--ap-bg3));
   display: flex;
-  font-size: 12px;
+  font-size: var(--ap-text-xs);
   font-weight: 700;
   color: var(--color-on-surface, var(--ap-text0));
   justify-content: space-between;
-  padding: 10px 12px;
+  padding: 10px var(--ap-space-3);
 }
 
 .schema-panel__close {
@@ -108,7 +108,7 @@
   gap: 14px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 18px 20px;
+  padding: 18px var(--ap-space-5);
 
   &::-webkit-scrollbar { height: 6px; }
   &::-webkit-scrollbar-track { background: transparent; }
@@ -124,8 +124,8 @@
   flex-direction: column;
   flex-shrink: 0;
   max-height: calc(100vh - 140px);
-  padding: 12px;
-  transition: border-color var(--ap-motion-fast), box-shadow 0.15s;
+  padding: var(--ap-space-3);
+  transition: border-color var(--ap-motion-fast), box-shadow var(--ap-motion-fast);
   width: 280px;
 
   &--drag-over {
@@ -146,43 +146,23 @@
   color: var(--color-on-surface, var(--ap-text0));
   cursor: default;
   flex: 1;
-  font-size: 13px;
+  font-size: var(--ap-text-sm);
   font-weight: 700;
 
   &.kanban__inline-input {
-    background: var(--color-surface-lowest, var(--ap-bg0));
-    border: 1px solid var(--ap-accent, var(--ap-accent));
-    border-radius: var(--ap-radius-sm);
-    color: var(--color-on-surface, var(--ap-text0));
-    font-family: inherit;
-    font-size: 13px;
     font-weight: 700;
-    outline: none;
-    padding: 3px 7px;
-    width: 100%;
+    min-height: 30px;
+    padding: var(--ap-space-1) var(--ap-space-2);
   }
 }
 
 .kanban__col-count {
-  background: var(--color-surface-high, var(--ap-bg3));
-  border-radius: var(--ap-radius-lg);
-  color: var(--color-on-surface-low, var(--ap-text2));
-  font-size: 11px;
-  font-weight: 600;
+  justify-content: center;
   min-width: 18px;
-  padding: 1px 6px;
-  text-align: center;
 }
 
 .kanban__col-del {
-  background: none;
-  border: none;
-  border-radius: var(--ap-radius-sm);
   color: var(--color-on-surface-low, var(--ap-text2));
-  cursor: pointer;
-  display: flex;
-  padding: 4px;
-  transition: all var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-red-rgb, 243,139,168), 0.12); color: var(--ap-red, var(--ap-red)); }
 }
@@ -194,11 +174,19 @@
   flex-direction: column;
   gap: 7px;
   overflow-y: auto;
-  padding-bottom: 4px;
+  padding-bottom: var(--ap-space-1);
 
   &::-webkit-scrollbar { width: 4px; }
   &::-webkit-scrollbar-track { background: transparent; }
   &::-webkit-scrollbar-thumb { background: var(--color-surface-high, var(--ap-bg3)); border-radius: 2px; }
+}
+
+.kanban__cards .ap-empty {
+  padding: var(--ap-space-4) var(--ap-space-3);
+}
+
+.kanban__cards .ap-empty__title {
+  font-size: var(--ap-text-sm);
 }
 
 /* ── Card (compact) ── */
@@ -209,7 +197,7 @@
   border-radius: var(--ap-radius-md);
   cursor: pointer;
   padding: 9px 10px;
-  transition: border-color var(--ap-motion-fast), box-shadow 0.12s, transform 0.1s;
+  transition: border-color var(--ap-motion-fast), box-shadow var(--ap-motion-fast), transform var(--ap-motion-fast);
 
   &:hover {
     border-color: rgba(var(--ap-text0-rgb), 0.15);
@@ -239,7 +227,7 @@
 .kanban__card-title {
   color: var(--color-on-surface, var(--ap-text0));
   flex: 1;
-  font-size: 12px;
+  font-size: var(--ap-text-xs);
   line-height: 1.4;
   word-break: break-word;
 }
@@ -256,21 +244,16 @@
 
   &:focus-visible {
     border-radius: 2px;
-    outline: 2px solid var(--ap-accent, #cba6f7);
+    outline: 2px solid var(--ap-accent);
     outline-offset: 2px;
   }
 }
 
 .kanban__card-del {
-  background: none;
-  border: none;
-  border-radius: var(--ap-radius-xs);
   color: transparent;
-  cursor: pointer;
-  display: flex;
   flex-shrink: 0;
-  padding: 1px;
-  transition: all var(--ap-motion-fast);
+  height: 18px;
+  width: 18px;
 
   .kanban__card:hover & { color: var(--color-on-surface-low, var(--ap-text2)); }
   &:hover { background: rgba(var(--ap-red-rgb, 243,139,168), 0.15); color: var(--ap-red, var(--ap-red)) !important; }
@@ -288,7 +271,7 @@
   align-items: center;
   color: var(--color-on-surface-low, var(--ap-text2));
   display: flex;
-  font-size: 10px;
+  font-size: var(--ap-text-xs);
   gap: 3px;
 
   &--overdue { color: var(--ap-red, var(--ap-red)); }
@@ -298,24 +281,24 @@
   align-items: center;
   color: var(--color-on-surface-low, var(--ap-text2));
   display: flex;
-  font-size: 10px;
+  font-size: var(--ap-text-xs);
   gap: 3px;
 }
 
 .kanban__card-field {
   display: flex;
-  gap: 4px;
-  margin-top: 4px;
+  gap: var(--ap-space-1);
+  margin-top: var(--ap-space-1);
 }
 
 .kanban__card-field-name {
   color: var(--color-on-surface-low, var(--ap-text2));
-  font-size: 10px;
+  font-size: var(--ap-text-xs);
 }
 
 .kanban__card-field-val {
   color: var(--color-on-surface, var(--ap-text0));
-  font-size: 10px;
+  font-size: var(--ap-text-xs);
   font-weight: 500;
 }
 
@@ -324,24 +307,16 @@
   align-items: center;
   display: flex;
   flex-shrink: 0;
-  gap: 4px;
-  margin-top: 8px;
+  gap: var(--ap-space-1);
+  margin-top: var(--ap-space-2);
 }
 
 .kanban__add-card {
-  align-items: center;
-  background: none;
-  border: 1px dashed transparent;
-  border-radius: var(--ap-radius-sm);
+  border-color: transparent;
+  border-style: dashed;
   color: var(--color-on-surface-low, var(--ap-text2));
-  cursor: pointer;
-  display: flex;
   flex: 1;
-  font-family: inherit;
-  font-size: 12px;
-  gap: 5px;
-  padding: 6px 8px;
-  transition: all var(--ap-motion-fast);
+  justify-content: flex-start;
 
   &:hover {
     background: rgba(var(--ap-accent-rgb, 203,166,247), 0.07);
@@ -355,16 +330,7 @@
 }
 
 .kanban__tpl-btn {
-  align-items: center;
-  background: none;
-  border: 1px solid rgba(var(--ap-text0-rgb), 0.1);
-  border-radius: var(--ap-radius-sm);
   color: var(--color-on-surface-low, var(--ap-text2));
-  cursor: pointer;
-  display: flex;
-  gap: 2px;
-  padding: 5px 7px;
-  transition: all var(--ap-motion-fast);
 
   &:hover { border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.3); color: var(--ap-accent, var(--ap-accent)); }
 }
@@ -384,38 +350,26 @@
 }
 
 .kanban__tpl-item {
-  background: none;
-  border: none;
+  border: 0;
+  border-radius: 0;
   color: var(--color-on-surface, var(--ap-text0));
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 12px;
-  padding: 8px 12px;
-  text-align: left;
-  transition: background var(--ap-motion-fast);
+  justify-content: flex-start;
+  min-height: 0;
+  width: 100%;
 
   &:hover { background: rgba(var(--ap-accent-rgb, 203,166,247), 0.1); }
-  &:first-child { border-radius: 8px 8px 0 0; }
-  &:last-child { border-radius: 0 0 8px 8px; }
+  &:first-child { border-radius: var(--ap-radius-md) var(--ap-radius-md) 0 0; }
+  &:last-child { border-radius: 0 0 var(--ap-radius-md) var(--ap-radius-md); }
 }
 
 .kanban__add-col {
-  align-items: center;
   background: var(--color-surface-mid, var(--ap-bg2));
   border: 2px dashed var(--color-surface-high, var(--ap-bg3));
   border-radius: var(--ap-radius-lg);
   color: var(--color-on-surface-low, var(--ap-text2));
-  cursor: pointer;
-  display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  font-family: inherit;
-  font-size: 13px;
-  gap: 8px;
   height: 100px;
-  justify-content: center;
-  padding: 20px;
-  transition: all var(--ap-motion-fast);
   width: 200px;
 
   &:hover { border-color: var(--ap-accent, var(--ap-accent)); color: var(--ap-accent, var(--ap-accent)); }
@@ -469,7 +423,7 @@
   color: var(--color-on-surface-low, var(--ap-text2));
   cursor: pointer;
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--ap-text-xs);
   font-weight: 600;
   outline: none;
   padding: 3px 6px;
@@ -480,14 +434,7 @@
 }
 
 .card-modal__close {
-  background: none;
-  border: none;
-  border-radius: var(--ap-radius-sm);
   color: var(--color-on-surface-low, var(--ap-text2));
-  cursor: pointer;
-  display: flex;
-  padding: 4px;
-  transition: all var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-text0-rgb), 0.1); color: var(--color-on-surface, var(--ap-text0)); }
 }
@@ -498,12 +445,12 @@
   border-bottom: 1px solid rgba(var(--ap-text0-rgb), 0.1);
   color: var(--color-on-surface, var(--ap-text0));
   font-family: inherit;
-  font-size: 17px;
+  font-size: var(--ap-text-md);
   font-weight: 700;
   line-height: 1.4;
-  margin-bottom: 12px;
+  margin-bottom: var(--ap-space-3);
   outline: none;
-  padding: 4px 0 8px;
+  padding: var(--ap-space-1) 0 var(--ap-space-2);
   resize: none;
   width: 100%;
 
@@ -524,7 +471,7 @@
   cursor: pointer;
   height: 18px;
   padding: 0;
-  transition: transform var(--ap-motion-fast), border-color 0.12s;
+  transition: transform var(--ap-motion-fast), border-color var(--ap-motion-fast);
   width: 18px;
 
   &:hover { transform: scale(1.2); }
@@ -534,18 +481,18 @@
 .card-modal__section {
   border-top: 1px solid rgba(var(--ap-text0-rgb), 0.07);
   margin-top: 0;
-  padding: 12px 0;
+  padding: var(--ap-space-3) 0;
 }
 
 .card-modal__section-label {
   align-items: center;
   color: var(--color-on-surface-low, var(--ap-text2));
   display: flex;
-  font-size: 11px;
+  font-size: var(--ap-text-xs);
   font-weight: 700;
   gap: 5px;
   letter-spacing: 0.06em;
-  margin-bottom: 8px;
+  margin-bottom: var(--ap-space-2);
   text-transform: uppercase;
 }
 
@@ -555,10 +502,10 @@
   border-radius: var(--ap-radius-md);
   color: var(--color-on-surface, var(--ap-text0));
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--ap-text-sm);
   line-height: 1.6;
   outline: none;
-  padding: 8px 10px;
+  padding: var(--ap-space-2) 10px;
   resize: vertical;
   width: 100%;
   transition: border-color var(--ap-motion-fast);
@@ -580,9 +527,9 @@
   color: var(--color-on-surface, var(--ap-text0));
   cursor: pointer;
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--ap-text-xs);
   outline: none;
-  padding: 4px 8px;
+  padding: var(--ap-space-1) var(--ap-space-2);
   transition: border-color var(--ap-motion-fast);
 
   &:focus { border-color: var(--ap-accent2, var(--ap-accent2)); }
@@ -591,20 +538,17 @@
 }
 
 .card-modal__date-clear {
-  background: none;
-  border: none;
   color: var(--color-on-surface-low, var(--ap-text2));
-  cursor: pointer;
-  display: flex;
-  padding: 2px;
+  height: 20px;
+  width: 20px;
 
-  &:hover { color: var(--ap-red, var(--ap-red)); }
+  &:hover { background: transparent; color: var(--ap-red, var(--ap-red)); }
 }
 
 .card-modal__fields {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ap-space-2);
 }
 
 .card-modal__footer {
@@ -612,8 +556,8 @@
   border-top: 1px solid rgba(var(--ap-text0-rgb), 0.07);
   display: flex;
   justify-content: space-between;
-  margin-top: 4px;
-  padding-top: 12px;
+  margin-top: var(--ap-space-1);
+  padding-top: var(--ap-space-3);
 }
 
 .card-modal__footer-left {
@@ -627,49 +571,8 @@
   max-width: 260px;
 }
 
-.card-modal__tpl-input {
-  background: var(--color-surface-high, var(--ap-bg3));
-  border: 1px solid rgba(var(--ap-text0-rgb), 0.1);
-  border-radius: var(--ap-radius-sm);
-  color: var(--color-on-surface, var(--ap-text0));
-  font-family: inherit;
-  font-size: 12px;
-  outline: none;
-  padding: 5px 8px;
 
-  &:focus { border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.4); }
-}
 
-.card-modal__tpl-btn {
-  background: rgba(var(--ap-accent-rgb, 203,166,247), 0.1);
-  border: 1px solid rgba(var(--ap-accent-rgb, 203,166,247), 0.3);
-  border-radius: var(--ap-radius-sm);
-  color: var(--ap-accent, var(--ap-accent));
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 11px;
-  padding: 3px 10px;
-  transition: all var(--ap-motion-fast);
-
-  &:hover { background: rgba(var(--ap-accent-rgb, 203,166,247), 0.2); }
-}
-
-.card-modal__action-btn {
-  align-items: center;
-  background: none;
-  border: 1px solid rgba(var(--ap-text0-rgb), 0.1);
-  border-radius: var(--ap-radius-sm);
-  color: var(--color-on-surface-low, var(--ap-text2));
-  cursor: pointer;
-  display: flex;
-  font-family: inherit;
-  font-size: 11px;
-  gap: 5px;
-  padding: 5px 10px;
-  transition: all var(--ap-motion-fast);
-
-  &:hover { border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.3); color: var(--ap-accent, var(--ap-accent)); }
-}
 
 /* Prop row (inline field in modal) */
 .card-modal__prop-row {
@@ -677,7 +580,7 @@
   border-top: 1px solid rgba(var(--ap-text0-rgb), 0.07);
   display: flex;
   gap: 10px;
-  padding: 8px 0;
+  padding: var(--ap-space-2) 0;
 }
 
 .card-modal__prop-label {
@@ -685,8 +588,8 @@
   color: var(--color-on-surface-low, var(--ap-text2));
   display: flex;
   flex-shrink: 0;
-  font-size: 11px;
-  gap: 4px;
+  font-size: var(--ap-text-xs);
+  gap: var(--ap-space-1);
   min-width: 80px;
 }
 
@@ -698,7 +601,7 @@
   flex: 1;
   font: inherit;
   min-height: 40px;
-  padding: 6px 8px;
+  padding: 6px var(--ap-space-2);
 }
 
 .card-modal__column-select option {
@@ -713,23 +616,10 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-top: 4px;
+  margin-top: var(--ap-space-1);
   padding: 10px;
 }
 
-.card-modal__field-input {
-  background: var(--color-surface-lowest, var(--ap-bg0));
-  border: 1px solid rgba(var(--ap-text0-rgb), 0.1);
-  border-radius: var(--ap-radius-sm);
-  color: var(--color-on-surface, var(--ap-text0));
-  font-family: inherit;
-  font-size: 12px;
-  outline: none;
-  padding: 5px 8px;
-
-  &:focus { border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.4); }
-  &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
-}
 
 .card-modal__field-type {
   background: var(--color-surface-lowest, var(--ap-bg0));
@@ -738,28 +628,20 @@
   color: var(--color-on-surface-low, var(--ap-text2));
   cursor: pointer;
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--ap-text-xs);
   outline: none;
-  padding: 4px 8px;
+  padding: var(--ap-space-1) var(--ap-space-2);
 
   option { background: var(--color-surface-mid, var(--ap-bg2)); }
 }
 
 /* Add property button */
 .card-modal__add-prop-btn {
-  align-items: center;
-  background: none;
-  border: 1px dashed rgba(var(--ap-accent-rgb, 203,166,247), 0.2);
-  border-radius: var(--ap-radius-sm);
+  border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.2);
+  border-style: dashed;
   color: rgba(var(--ap-accent-rgb, 203,166,247), 0.6);
-  cursor: pointer;
-  display: flex;
-  font-family: inherit;
-  font-size: 11px;
-  gap: 5px;
-  margin-top: 4px;
-  padding: 6px 10px;
-  transition: all var(--ap-motion-fast);
+  justify-content: flex-start;
+  margin-top: var(--ap-space-1);
   width: 100%;
 
   &:hover {
@@ -769,20 +651,3 @@
   }
 }
 
-.card-modal__delete-btn {
-  align-items: center;
-  background: none;
-  border: 1px solid rgba(var(--ap-red-rgb, 243,139,168), 0.2);
-  border-radius: var(--ap-radius-sm);
-  color: var(--ap-red, var(--ap-red));
-  cursor: pointer;
-  display: flex;
-  font-family: inherit;
-  font-size: 11px;
-  gap: 5px;
-  opacity: 0.7;
-  padding: 5px 10px;
-  transition: all var(--ap-motion-fast);
-
-  &:hover { background: rgba(var(--ap-red-rgb, 243,139,168), 0.1); opacity: 1; }
-}

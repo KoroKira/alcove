@@ -15,7 +15,7 @@
   flex-shrink: 0;
   gap: 10px;
   justify-content: space-between;
-  padding: 8px 14px;
+  padding: var(--ap-space-2) 14px;
 }
 
 .gantt__toolbar-left {
@@ -25,30 +25,6 @@
   position: relative;
 }
 
-.gantt__btn {
-  align-items: center;
-  background: rgba(var(--ap-accent-rgb, 203,166,247), 0.1);
-  border: 1px solid rgba(var(--ap-accent-rgb, 203,166,247), 0.3);
-  border-radius: var(--ap-radius-sm);
-  color: var(--ap-accent, var(--ap-accent));
-  cursor: pointer;
-  display: flex;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  gap: 5px;
-  padding: 5px 11px;
-  transition: all var(--ap-motion-fast);
-
-  &:hover { background: rgba(var(--ap-accent-rgb, 203,166,247), 0.2); }
-
-  &--ghost {
-    background: rgba(var(--ap-accent2-rgb, 137,180,250), 0.07);
-    border-color: rgba(var(--ap-accent2-rgb, 137,180,250), 0.25);
-    color: var(--ap-accent2, var(--ap-accent2));
-    &:hover { background: rgba(var(--ap-accent2-rgb, 137,180,250), 0.15); }
-  }
-}
 
 .gantt__tpl-menu {
   background: var(--color-surface-mid, var(--ap-bg2));
@@ -65,19 +41,16 @@
 }
 
 .gantt__tpl-item {
-  background: none;
-  border: none;
+  border: 0;
+  border-radius: 0;
   color: var(--color-on-surface, var(--ap-text0));
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 12px;
-  padding: 8px 12px;
-  text-align: left;
-  transition: background var(--ap-motion-fast);
+  justify-content: flex-start;
+  min-height: 0;
+  width: 100%;
 
   &:hover { background: rgba(var(--ap-accent2-rgb, 137,180,250), 0.1); }
-  &:first-child { border-radius: 8px 8px 0 0; }
-  &:last-child { border-radius: 0 0 8px 8px; }
+  &:first-child { border-radius: var(--ap-radius-md) var(--ap-radius-md) 0 0; }
+  &:last-child { border-radius: 0 0 var(--ap-radius-md) var(--ap-radius-md); }
 }
 
 .gantt__toolbar-nav {
@@ -85,19 +58,6 @@
   gap: 5px;
 }
 
-.gantt__nav-btn {
-  background: none;
-  border: 1px solid var(--color-surface-high, var(--ap-bg3));
-  border-radius: var(--ap-radius-sm);
-  color: var(--color-on-surface-low, var(--ap-text2));
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 11px;
-  padding: 4px 10px;
-  transition: all var(--ap-motion-fast);
-
-  &:hover { border-color: var(--ap-accent2, var(--ap-accent2)); color: var(--ap-accent2, var(--ap-accent2)); }
-}
 
 /* ── Schema bar ── */
 .gantt__schema-bar {
@@ -106,16 +66,16 @@
   border-bottom: 1px solid var(--color-surface-high, var(--ap-bg3));
   display: flex;
   flex-shrink: 0;
-  gap: 12px;
+  gap: var(--ap-space-3);
   padding: 10px 14px;
 }
 
 .gantt__schema-label {
   color: var(--color-on-surface-low, var(--ap-text2));
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--ap-text-xs);
   font-weight: 700;
-  margin-top: 4px;
+  margin-top: var(--ap-space-1);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -148,7 +108,7 @@
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--ap-text-xs);
   font-weight: 700;
   height: 56px;
   letter-spacing: 0.06em;
@@ -156,12 +116,10 @@
   text-transform: uppercase;
 }
 
-.gantt__empty {
-  color: var(--color-on-surface-low, var(--ap-text2));
-  font-size: 13px;
-  padding: 32px;
-  text-align: center;
+.gantt__labels .ap-empty {
+  padding: var(--ap-space-7) var(--ap-space-4);
 }
+
 
 /* ── Task row (left panel) ── */
 .gantt__row {
@@ -180,7 +138,7 @@
   &:hover { background: rgba(var(--ap-bg2-rgb), 0.7); }
 
   &:focus-visible {
-    outline: 2px solid var(--ap-accent, #cba6f7);
+    outline: 2px solid var(--ap-accent);
     outline-offset: -2px;
   }
 
@@ -206,7 +164,7 @@
 .gantt__row-name-text {
   color: var(--color-on-surface, var(--ap-text0));
   flex: 1;
-  font-size: 12px;
+  font-size: var(--ap-text-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -215,7 +173,7 @@
 .gantt__row-priority {
   border-radius: var(--ap-radius-xs);
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--ap-text-xs);
   font-weight: 700;
   padding: 1px 5px;
   text-transform: uppercase;
@@ -225,7 +183,7 @@
   align-items: center;
   color: var(--color-on-surface-low, var(--ap-text2));
   display: flex;
-  font-size: 10px;
+  font-size: var(--ap-text-xs);
   gap: 3px;
 }
 
@@ -258,27 +216,21 @@
   display: flex;
   flex-shrink: 0;
   justify-content: space-between;
-  padding: 10px 12px;
+  padding: 10px var(--ap-space-3);
 }
 
 .gantt__detail-label {
   color: var(--color-on-surface-low, var(--ap-text2));
-  font-size: 11px;
+  font-size: var(--ap-text-xs);
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
 
 .gantt__detail-close {
-  background: none;
-  border: none;
-  border-radius: var(--ap-radius-xs);
   color: var(--color-on-surface-low, var(--ap-text2));
-  cursor: pointer;
-  display: flex;
-  padding: 2px;
 
-  &:hover { color: var(--color-on-surface, var(--ap-text0)); }
+  &:hover { background: transparent; color: var(--color-on-surface, var(--ap-text0)); }
 }
 
 .gantt__detail-body {
@@ -287,7 +239,7 @@
   flex-direction: column;
   gap: 0;
   overflow-y: auto;
-  padding: 10px 12px;
+  padding: 10px var(--ap-space-3);
 
   &::-webkit-scrollbar { width: 4px; }
   &::-webkit-scrollbar-thumb { background: var(--color-surface-high, var(--ap-bg3)); border-radius: 2px; }
@@ -297,16 +249,15 @@
   background: none;
   border: none;
   border-bottom: 2px solid rgba(var(--ap-text0-rgb), 0.1);
-  color: var(--color-on-surface, var(--ap-text0));
-  font-family: inherit;
-  font-size: 15px;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: var(--ap-text-md);
   font-weight: 700;
-  margin-bottom: 12px;
-  outline: none;
-  padding: 4px 2px 8px;
-  width: 100%;
+  margin-bottom: var(--ap-space-3);
+  min-height: 0;
+  padding: var(--ap-space-1) 2px var(--ap-space-2);
 
-  &:focus { border-bottom-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.4); }
+  &:focus-visible { border-bottom-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.4); box-shadow: none; }
   &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
 }
 
@@ -315,7 +266,7 @@
   border-top: 1px solid rgba(var(--ap-text0-rgb), 0.06);
   cursor: default;
   display: flex;
-  gap: 8px;
+  gap: var(--ap-space-2);
   min-height: 36px;
   padding: 6px 0;
 
@@ -329,7 +280,7 @@
 .gantt__detail-field-label {
   color: var(--color-on-surface-low, var(--ap-text2));
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--ap-text-xs);
   min-width: 70px;
 }
 
@@ -348,7 +299,7 @@
 
 .gantt__progress-label {
   color: var(--color-on-surface-low, var(--ap-text2));
-  font-size: 10px;
+  font-size: var(--ap-text-xs);
   min-width: 28px;
   text-align: right;
 }
@@ -362,7 +313,7 @@
   cursor: pointer;
   flex: 1;
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--ap-text-xs);
   outline: none;
   padding: 3px 6px;
 
@@ -373,15 +324,14 @@
   background: none;
   border: none;
   border-bottom: 1px solid rgba(var(--ap-text0-rgb), 0.1);
-  color: var(--color-on-surface, var(--ap-text0));
+  border-radius: 0;
+  box-shadow: none;
   flex: 1;
-  font-family: inherit;
-  font-size: 12px;
-  outline: none;
-  padding: 2px 4px;
-  transition: border-color var(--ap-motion-fast);
+  font-size: var(--ap-text-xs);
+  min-height: 0;
+  padding: 2px var(--ap-space-1);
 
-  &:focus { border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.4); }
+  &:focus-visible { border-bottom-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.4); box-shadow: none; }
   &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
 }
 
@@ -391,10 +341,10 @@
   border-radius: var(--ap-radius-sm);
   color: var(--color-on-surface, var(--ap-text0));
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--ap-text-xs);
   line-height: 1.5;
   outline: none;
-  padding: 6px 8px;
+  padding: 6px var(--ap-space-2);
   resize: vertical;
   width: 100%;
 
@@ -405,7 +355,7 @@
 .gantt__detail-deps {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--ap-space-1);
 }
 
 .gantt__detail-dep {
@@ -413,7 +363,7 @@
   color: var(--color-on-surface, var(--ap-text0));
   cursor: pointer;
   display: flex;
-  font-size: 11px;
+  font-size: var(--ap-text-xs);
   gap: 6px;
 
   input { accent-color: var(--ap-accent2, var(--ap-accent2)); cursor: pointer; }
@@ -426,7 +376,7 @@
   color: var(--color-on-surface-low, var(--ap-text2));
   cursor: pointer;
   display: flex;
-  font-size: 12px;
+  font-size: var(--ap-text-xs);
   gap: 5px;
   padding: 3px 6px;
   transition: all var(--ap-motion-fast);
@@ -446,7 +396,7 @@
   cursor: pointer;
   flex: 1;
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--ap-text-xs);
   outline: none;
   padding: 3px 6px;
   transition: border-color var(--ap-motion-fast);
@@ -463,22 +413,14 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px;
+  padding: var(--ap-space-2);
 }
 
 .gantt__add-prop-btn {
-  align-items: center;
-  background: none;
-  border: 1px dashed rgba(var(--ap-accent2-rgb, 137,180,250), 0.2);
-  border-radius: var(--ap-radius-sm);
+  border-color: rgba(var(--ap-accent2-rgb, 137,180,250), 0.2);
+  border-style: dashed;
   color: rgba(var(--ap-accent2-rgb, 137,180,250), 0.6);
-  cursor: pointer;
-  display: flex;
-  font-family: inherit;
-  font-size: 11px;
-  gap: 4px;
-  padding: 5px 8px;
-  transition: all var(--ap-motion-fast);
+  justify-content: flex-start;
   width: 100%;
 
   &:hover {
@@ -496,26 +438,9 @@
   flex-shrink: 0;
   gap: 6px;
   justify-content: space-between;
-  padding: 8px 12px;
+  padding: var(--ap-space-2) var(--ap-space-3);
 }
 
-.gantt__del-btn {
-  align-items: center;
-  background: none;
-  border: 1px solid rgba(var(--ap-red-rgb, 243,139,168), 0.2);
-  border-radius: var(--ap-radius-sm);
-  color: var(--ap-red, var(--ap-red));
-  cursor: pointer;
-  display: flex;
-  font-family: inherit;
-  font-size: 11px;
-  gap: 4px;
-  opacity: 0.7;
-  padding: 4px 8px;
-  transition: all var(--ap-motion-fast);
-
-  &:hover { background: rgba(var(--ap-red-rgb, 243,139,168), 0.1); opacity: 1; }
-}
 
 /* Phones: the toolbar did not wrap, so the timeline navigation buttons
    (-30d / Today / +30d) were pushed off-screen with no way to scroll to them. */
