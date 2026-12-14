@@ -46,6 +46,11 @@ Alcove started as a hardened fork of [pad.ws](https://github.com/coderamp-labs/p
 and keeps its history and attribution; the MCP agent layer, local-AI stack,
 design system and production hardening are Alcove's own.
 
+<div align="center">
+  <img alt="An AI agent writing a note in Alcove through MCP" src="docs/assets/mcp-agent.gif" width="100%">
+  <br><em>An agent files a note through the MCP server — it appears in the workspace, audited, with no delete tool.</em>
+</div>
+
 ## Quick start
 
 You need Docker (Desktop, or Engine with Compose v2 on Linux). Then:
