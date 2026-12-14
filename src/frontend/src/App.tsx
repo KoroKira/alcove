@@ -21,7 +21,6 @@ import { MainMenuConfig } from './ui/MainMenu';
 import CanvasErrorBoundary from './ui/CanvasErrorBoundary';
 import AuthDialog from './ui/AuthDialog';
 import Collab from './lib/collab/Collab';
-import SearchDialog from './ui/SearchDialog';
 import RulerPanel from './ui/RulerPanel';
 import Dashboard from './ui/Dashboard';
 // Heavy pad editors are lazy-loaded — they pull Monaco / Mermaid / KaTeX /
@@ -130,7 +129,6 @@ export default function App() {
   } = usePadTabs(isAuthenticated);
 
   const [excalidrawAPI, excalidrawRefCallback] = useCallbackRefState<ExcalidrawImperativeAPI>();
-  const [searchOpen, setSearchOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   // Landing view — Alcove ouvre par défaut sur le dashboard "bibliothèque" (grille
   // masonry de tous les pads). L'utilisateur peut basculer via localStorage
@@ -408,7 +406,7 @@ export default function App() {
 
   useKeyboardShortcuts({
     onNewPad: () => { if (isAuthenticated) setDocTemplateOpen(true); },
-    onSearch: () => { if (isAuthenticated) setSearchOpen(true); },
+    onSearch: () => { if (isAuthenticated) setCommandPaletteOpen(v => !v); },
     onDashboard: () => { if (isAuthenticated) setDashboardOpen(v => !v); },
     onToggleGrid: handleToggleGrid,
     onCommandPalette: () => { if (isAuthenticated) setCommandPaletteOpen(v => !v); },
@@ -450,7 +448,6 @@ export default function App() {
     setGraphOpen(false);
     setChatViewOpen(false);
     setReviewDashboardOpen(false);
-    setSearchOpen(false);
     setTrashOpen(false);
   };
 
@@ -458,10 +455,10 @@ export default function App() {
     <>
       {/* Navigation globale persistante + sidebar contextuelle des fichiers. */}
       {!focusMode && <AppRail
-        active={dashboardOpen ? (dashboardInitialView === 'favorites' ? 'favorites' : 'home') : trashOpen ? 'trash' : graphOpen ? 'graph' : chatViewOpen ? 'chat' : reviewDashboardOpen ? 'review' : searchOpen ? 'search' : null}
+        active={dashboardOpen ? (dashboardInitialView === 'favorites' ? 'favorites' : 'home') : trashOpen ? 'trash' : graphOpen ? 'graph' : chatViewOpen ? 'chat' : reviewDashboardOpen ? 'review' : commandPaletteOpen ? 'search' : null}
         sidebarCollapsed={sidebarCollapsed}
         onHome={() => { closeGlobalViews(); setDashboardInitialView('pads'); setDashboardOpen(true); }}
-        onSearch={() => { closeGlobalViews(); setSearchOpen(true); }}
+        onSearch={() => setCommandPaletteOpen(true)}
         onChat={() => { closeGlobalViews(); setChatViewOpen(true); }}
         onGraph={() => { closeGlobalViews(); setGraphOpen(true); }}
         onReview={() => { closeGlobalViews(); setReviewDashboardOpen(true); }}
@@ -469,7 +466,6 @@ export default function App() {
         onTrash={isAuthenticated ? () => { closeGlobalViews(); setTrashOpen(true); } : undefined}
         onAdd={() => setUnifiedAddOpen(true)}
         onToggleSidebar={() => setSidebarCollapsed(v => !v)}
-        onCommands={() => setCommandPaletteOpen(true)}
         onTheme={() => setThemePickerOpen(true)}
       />}
       {!focusMode && <PadSidebar
@@ -739,13 +735,6 @@ export default function App() {
       )}
 
       {/* ── Global overlays ── */}
-      {searchOpen && (
-        <SearchDialog
-          onClose={() => setSearchOpen(false)}
-          onSelectPad={(padId) => { selectTab(padId); setSearchOpen(false); }}
-        />
-      )}
-
       {trashOpen && isAuthenticated && (
         <TrashDialog onClose={() => setTrashOpen(false)} />
       )}
@@ -795,7 +784,6 @@ export default function App() {
           onDailyNote={() => createDailyNote()}
           onGraph={() => setGraphOpen(true)}
           onDashboard={() => setDashboardOpen(true)}
-          onSearch={() => setSearchOpen(true)}
           onToggleGrid={handleToggleGrid}
           onQuickCapture={() => { setCommandPaletteOpen(false); setQuickCaptureOpen(true); }}
           onImportObsidian={() => { setCommandPaletteOpen(false); setObsidianImportOpen(true); }}

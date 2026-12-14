@@ -100,6 +100,7 @@
     "resultsCount": "{{count}} Ergebnis(se)",
     "groupCommands": "Befehle",
     "groupPads": "Pads",
+    "groupResults": "Ergebnisse",
     "newNote": "Neue Notiz",
     "newCanvas": "Neues Canvas",
     "dailyNote": "Tagesnotiz",

@@ -1,7 +1,12 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import CommandPalette from './CommandPalette';
+import { apiV1 } from '../api/client';
+
+vi.mock('../api/client', () => ({
+  apiV1: { search: vi.fn().mockResolvedValue([]) },
+}));
 
 const callbacks = {
   onSelectPad: vi.fn(),
@@ -11,7 +16,6 @@ const callbacks = {
   onDailyNote: vi.fn(),
   onGraph: vi.fn(),
   onDashboard: vi.fn(),
-  onSearch: vi.fn(),
   onToggleGrid: vi.fn(),
 };
 
@@ -101,6 +105,30 @@ describe('CommandPalette listbox semantics', () => {
     expect(screen.getAllByRole('group').length).toBeGreaterThan(0);
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onSelectPad).toHaveBeenCalledWith('p-kan');
+    expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('CommandPalette unified ⌘K full-text search', () => {
+  it('shows full-text results with excerpts and opens the pad on Enter', async () => {
+    vi.mocked(apiV1.search).mockResolvedValue([
+      {
+        pad_id: 'p-hidden',
+        pad_name: 'Journal secret',
+        name_match: false,
+        matches: [{ element_id: 'e1', text: 'le mot marmotte', excerpt: 'le mot marmotte' }],
+      },
+    ]);
+    const onSelectPad = vi.fn();
+    const onClose = vi.fn();
+    render(<CommandPalette tabs={[]} {...callbacks} onSelectPad={onSelectPad} onClose={onClose} />);
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'marmotte' } });
+    const option = await screen.findByRole('option', { name: /Journal secret/ });
+    expect(option.textContent).toContain('marmotte');
+    await waitFor(() => expect(apiV1.search).toHaveBeenCalledWith('marmotte'));
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSelectPad).toHaveBeenCalledWith('p-hidden');
     expect(onClose).toHaveBeenCalled();
   });
 });

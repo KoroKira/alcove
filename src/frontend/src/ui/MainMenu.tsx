@@ -300,7 +300,7 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
 
       <MainMenu.Group title="Knowledge">
         <MainMenu.Item icon={<Command />} onClick={() => onCommandPalette?.()}>
-          Command Palette (⌘P)
+          Recherche et commandes (⌘K)
         </MainMenu.Item>
         <MainMenu.Item icon={<Sparkles />} onClick={() => onChat?.()}>
           AI Chat (⌘⇧O)
