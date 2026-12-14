@@ -58,6 +58,7 @@
     "addTags": "Tags hinzufügen…",
     "hasTags": "Tags: {{tags}}",
     "tagsPrompt": "Tags (kommagetrennt):",
+    "confirm": "OK",
     "delete": "In den Papierkorb",
     "leave": "Geteiltes Pad verlassen",
     "aiRename": "✨ Mit KI umbenennen",

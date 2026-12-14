@@ -58,6 +58,7 @@
     "addTags": "Añadir etiquetas…",
     "hasTags": "Etiquetas: {{tags}}",
     "tagsPrompt": "Etiquetas (separadas por comas):",
+    "confirm": "Aceptar",
     "delete": "Mover a la papelera",
     "leave": "Abandonar pad compartido",
     "aiRename": "✨ Renombrar con IA",
