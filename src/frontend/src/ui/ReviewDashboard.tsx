@@ -33,7 +33,7 @@ export default function ReviewDashboard({ onClose, onStartReview }: Props) {
   const streakDays = activity.map(a => {
     const jsDay = new Date(a.day * 86_400_000).getDay();
     const mondayFirst = (jsDay + 6) % 7;
-    return { ...a, label: t(WEEKDAY_LABEL_KEYS[mondayFirst]) };
+    return { ...a, label: t(WEEKDAY_LABEL_KEYS[mondayFirst]!) };
   });
 
   return (
