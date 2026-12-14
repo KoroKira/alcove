@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { NonDeleted, ExcalidrawEmbeddableElement } from '@atyrode/excalidraw/element/types';
 import { ExcalidrawElementFactory } from '../../lib/elementFactory';
 import HtmlPreview from './HtmlPreview';
@@ -137,6 +138,7 @@ export const HtmlEditorControls: React.FC<{
   showPreview?: boolean;
   togglePreview?: () => void;
 }> = ({ createNew, setCreateNew, applyHtml, showPreview, togglePreview }) => {
+  const { t } = useTranslation();
   return (
     <>
       <label className="html-editor__label">
@@ -145,10 +147,10 @@ export const HtmlEditorControls: React.FC<{
           checked={createNew} 
           onChange={(e) => setCreateNew(e.target.checked)} 
         /> 
-        Create new element
+        {t('editorUi.createNewElement')}
       </label>
       <button className="html-editor__button" onClick={applyHtml}>
-        {createNew ? "Apply HTML" : "Update Preview"}
+        {createNew ? t('editorUi.applyHtml') : t('editorUi.updatePreview')}
       </button>
       
       {!createNew && togglePreview && (
@@ -156,7 +158,7 @@ export const HtmlEditorControls: React.FC<{
           className={`html-editor__button ${showPreview ? 'html-editor__button--active' : ''}`} 
           onClick={togglePreview}
         >
-          {showPreview ? "Hide Preview" : "Show Preview"}
+          {showPreview ? t('editorUi.hidePreview') : t('editorUi.showPreview')}
         </button>
       )}
     </>

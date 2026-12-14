@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   X, Link2, FileText, Presentation, KanbanSquare, GanttChartSquare,
   Sigma, Table2, CalendarDays, StickyNote, Import, Mic, Bookmark, MousePointerClick,
@@ -49,46 +50,47 @@ export default function UnifiedAddModal({
   onCreateCanvas, onCreateDocument, onCreateKanban, onCreateGantt,
   onCreateLatex, onCreateDatabase, onCreateDaily,
 }: Props) {
+  const { t } = useTranslation();
   const closeAfter = (fn: () => void) => () => { fn(); onClose(); };
 
   const ingestTiles: Tile[] = [
     {
       key: 'link',
       icon: <Link2 size={20} />,
-      title: 'Ajouter depuis un lien',
-      hint: 'Web, YouTube, PDF, audio, vidéo — l\'IA résume, tague et indexe',
+      title: t('add.link'),
+      hint: t('add.linkHint'),
       onClick: closeAfter(onIngest),
       accent: 'ingest',
     },
     {
       key: 'note',
       icon: <StickyNote size={20} />,
-      title: 'Capture rapide',
-      hint: 'Une note flash dans le pad Scratch',
+      title: t('add.quickCapture'),
+      hint: t('add.quickCaptureHint'),
       onClick: closeAfter(onQuickCapture),
       accent: 'ingest',
     },
     {
       key: 'obsidian',
       icon: <Import size={20} />,
-      title: 'Importer un vault Obsidian',
-      hint: 'Notes Markdown importées avec leurs dossiers',
+      title: t('add.obsidian'),
+      hint: t('add.obsidianHint'),
       onClick: closeAfter(onImportObsidian),
       accent: 'ingest',
     },
     {
       key: 'bookmarks',
       icon: <Bookmark size={20} />,
-      title: 'Importer des favoris',
-      hint: 'Export .html Chrome/Firefox/Safari — chaque favori devient un pad',
+      title: t('add.bookmarks'),
+      hint: t('add.bookmarksHint'),
       onClick: closeAfter(onImportBookmarks),
       accent: 'ingest',
     },
     {
       key: 'bookmarklet',
       icon: <MousePointerClick size={20} />,
-      title: 'Bookmarklet "Enregistrer"',
-      hint: 'Un clic depuis n\'importe quel site pour l\'envoyer dans Alcove',
+      title: t('add.bookmarklet'),
+      hint: t('add.bookmarkletHint'),
       onClick: closeAfter(onShowBookmarklet),
       accent: 'ingest',
     },
@@ -98,56 +100,56 @@ export default function UnifiedAddModal({
     {
       key: 'document',
       icon: <FileText size={20} />,
-      title: 'Document',
-      hint: 'Markdown · wikilinks · KaTeX · Mermaid',
+      title: t('command.typeDocument'),
+      hint: t('add.documentHint'),
       onClick: closeAfter(onCreateDocument),
       accent: 'create',
     },
     {
       key: 'canvas',
       icon: <Presentation size={20} />,
-      title: 'Canvas',
-      hint: 'Tableau blanc Excalidraw',
+      title: t('command.typeCanvas'),
+      hint: t('add.canvasHint'),
       onClick: closeAfter(onCreateCanvas),
       accent: 'create',
     },
     {
       key: 'kanban',
       icon: <KanbanSquare size={20} />,
-      title: 'Kanban',
-      hint: 'À faire · En cours · Terminé',
+      title: t('command.typeKanban'),
+      hint: t('add.kanbanHint'),
       onClick: closeAfter(onCreateKanban),
       accent: 'create',
     },
     {
       key: 'gantt',
       icon: <GanttChartSquare size={20} />,
-      title: 'Gantt',
-      hint: 'Diagramme de projet interactif',
+      title: t('command.typeGantt'),
+      hint: t('add.ganttHint'),
       onClick: closeAfter(onCreateGantt),
       accent: 'create',
     },
     {
       key: 'database',
       icon: <Table2 size={20} />,
-      title: 'Database',
-      hint: 'Vue Table ⇄ Board avec propriétés typées',
+      title: t('add.database'),
+      hint: t('add.databaseHint'),
       onClick: closeAfter(onCreateDatabase),
       accent: 'create',
     },
     {
       key: 'latex',
       icon: <Sigma size={20} />,
-      title: 'LaTeX',
-      hint: 'Éditeur avec compilation PDF',
+      title: t('command.typeLatex'),
+      hint: t('add.latexHint'),
       onClick: closeAfter(onCreateLatex),
       accent: 'create',
     },
     {
       key: 'daily',
       icon: <CalendarDays size={20} />,
-      title: 'Note du jour',
-      hint: 'Journal quotidien auto-généré',
+      title: t('add.daily'),
+      hint: t('add.dailyHint'),
       onClick: closeAfter(onCreateDaily),
       accent: 'create',
     },
@@ -162,18 +164,18 @@ export default function UnifiedAddModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const renderTile = (t: Tile, idx: number, section: 'ingest' | 'create') => (
+  const renderTile = (tile: Tile, idx: number, section: 'ingest' | 'create') => (
     <button
-      key={t.key}
+      key={tile.key}
       ref={section === 'ingest' && idx === 0 ? firstTileRef : undefined}
-      className={`unified-add__tile unified-add__tile--${t.accent}`}
-      onClick={t.onClick}
+      className={`unified-add__tile unified-add__tile--${tile.accent}`}
+      onClick={tile.onClick}
       type="button"
     >
-      <span className="unified-add__tile-icon">{t.icon}</span>
+      <span className="unified-add__tile-icon">{tile.icon}</span>
       <span className="unified-add__tile-body">
-        <span className="unified-add__tile-title">{t.title}</span>
-        <span className="unified-add__tile-hint">{t.hint}</span>
+        <span className="unified-add__tile-title">{tile.title}</span>
+        <span className="unified-add__tile-hint">{tile.hint}</span>
       </span>
     </button>
   );
@@ -188,27 +190,27 @@ export default function UnifiedAddModal({
     >
       <div className="unified-add">
         <header className="unified-add__header">
-          <h2 id="unified-add-title" className="unified-add__title">Ajouter à Alcove</h2>
-          <button className="unified-add__close" onClick={onClose} aria-label="Fermer">
+          <h2 id="unified-add-title" className="unified-add__title">{t('add.title')}</h2>
+          <button className="unified-add__close" onClick={onClose} aria-label={t('common.close')}>
             <X size={18} />
           </button>
         </header>
 
         <section className="unified-add__section">
           <div className="unified-add__section-label">
-            <Mic size={12} /> Ingérer un contenu <span className="unified-add__section-hint">l'IA travaille pour vous</span>
+            <Mic size={12} /> {t('add.ingest')} <span className="unified-add__section-hint">{t('add.ingestHint')}</span>
           </div>
           <div className="unified-add__grid unified-add__grid--ingest">
-            {ingestTiles.map((t, i) => renderTile(t, i, 'ingest'))}
+            {ingestTiles.map((tile, i) => renderTile(tile, i, 'ingest'))}
           </div>
         </section>
 
         <section className="unified-add__section">
           <div className="unified-add__section-label">
-            <FileText size={12} /> Créer un pad <span className="unified-add__section-hint">un nouvel espace vide</span>
+            <FileText size={12} /> {t('add.create')} <span className="unified-add__section-hint">{t('add.createHint')}</span>
           </div>
           <div className="unified-add__grid unified-add__grid--create">
-            {createTiles.map((t, i) => renderTile(t, i, 'create'))}
+            {createTiles.map((tile, i) => renderTile(tile, i, 'create'))}
           </div>
         </section>
       </div>

@@ -72,10 +72,10 @@ export default function PersonaPicker({ onChange }: Props) {
       <button
         className={`persona-picker__trigger${active ? ' persona-picker__trigger--active' : ''}`}
         onClick={() => { setOpen(v => !v); setEditing(null); }}
-        title={t('ai.personaTitle', { defaultValue: 'Persona' })}
+        title={t('ai.personaTitle')}
       >
         <User size={12} />
-        <span>{active?.name ?? t('ai.personaNone', { defaultValue: 'Assistant' })}</span>
+        <span>{active?.name ?? t('ai.personaNone')}</span>
         <ChevronDown size={11} />
       </button>
 
@@ -85,7 +85,7 @@ export default function PersonaPicker({ onChange }: Props) {
             <div className="persona-picker__editor">
               <input
                 className="persona-picker__editor-name"
-                placeholder={t('ai.personaNamePlaceholder', { defaultValue: 'Nom (ex : Rédacteur concis)' })}
+                placeholder={t('ai.personaNamePlaceholder')}
                 value={draftName}
                 onChange={e => setDraftName(e.target.value)}
                 maxLength={40}
@@ -93,16 +93,16 @@ export default function PersonaPicker({ onChange }: Props) {
               />
               <textarea
                 className="persona-picker__editor-instructions"
-                placeholder={t('ai.personaInstructionsPlaceholder', { defaultValue: 'Instructions : comment l\'assistant doit se comporter…' })}
+                placeholder={t('ai.personaInstructionsPlaceholder')}
                 value={draftInstructions}
                 onChange={e => setDraftInstructions(e.target.value)}
                 rows={4}
                 maxLength={4000}
               />
               <div className="persona-picker__editor-actions">
-                <button onClick={() => setEditing(null)}>{t('ai.personaCancel', { defaultValue: 'Annuler' })}</button>
+                <button onClick={() => setEditing(null)}>{t('ai.personaCancel')}</button>
                 <button className="primary" onClick={saveDraft} disabled={!draftName.trim()}>
-                  {t('ai.personaSave', { defaultValue: 'Enregistrer' })}
+                  {t('ai.personaSave')}
                 </button>
               </div>
             </div>
@@ -115,7 +115,7 @@ export default function PersonaPicker({ onChange }: Props) {
                 aria-current={!activeId ? 'true' : undefined}
               >
                 {!activeId && <Check size={12} />}
-                <span>{t('ai.personaNone', { defaultValue: 'Assistant' })}</span>
+                <span>{t('ai.personaNone')}</span>
               </div>
               {personas.map(p => (
                 <div key={p.id} className={`persona-picker__item${p.id === activeId ? ' active' : ''}`}>
@@ -128,16 +128,16 @@ export default function PersonaPicker({ onChange }: Props) {
                     {p.id === activeId && <Check size={12} />}
                     <span>{p.name}</span>
                   </div>
-                  <button className="persona-picker__item-action" onClick={() => startEdit(p)} title={t('ai.personaEdit', { defaultValue: 'Modifier' })}>
+                  <button className="persona-picker__item-action" onClick={() => startEdit(p)} title={t('ai.personaEdit')}>
                     <Pencil size={11} />
                   </button>
-                  <button className="persona-picker__item-action persona-picker__item-action--danger" onClick={() => removePersona(p.id)} title={t('ai.personaDelete', { defaultValue: 'Supprimer' })}>
+                  <button className="persona-picker__item-action persona-picker__item-action--danger" onClick={() => removePersona(p.id)} title={t('ai.personaDelete')}>
                     <Trash2 size={11} />
                   </button>
                 </div>
               ))}
               <button className="persona-picker__add" onClick={startCreate}>
-                <Plus size={12} /> {t('ai.personaAdd', { defaultValue: 'Ajouter une persona' })}
+                <Plus size={12} /> {t('ai.personaAdd')}
               </button>
             </>
           )}

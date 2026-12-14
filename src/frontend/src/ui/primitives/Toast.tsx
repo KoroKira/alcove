@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { IconButton } from './Button';
 import './primitives.scss';
@@ -30,6 +31,7 @@ const ToastContext = createContext<ToastApi | null>(null);
  * `const { toast } = useToast()` anywhere below.
  */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
@@ -84,7 +86,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               {item.title ? <div className="ap-toast__title">{item.title}</div> : null}
               <div className="ap-toast__message">{item.message}</div>
             </div>
-            <IconButton label="Fermer la notification" size="sm" onClick={() => dismiss(item.id)}>
+            <IconButton label={t('common.closeNotification')} size="sm" onClick={() => dismiss(item.id)}>
               <X aria-hidden="true" />
             </IconButton>
           </div>

@@ -137,9 +137,9 @@ describe('PadSidebar', () => {
     const onCreateFolder = vi.fn().mockRejectedValue(new Error('Dossier indisponible'));
     render(<PadSidebar {...baseProps({ onCreateFolder })} />);
 
-    await user.click(screen.getByRole('button', { name: 'Nouveau dossier' }));
-    await user.type(screen.getByRole('textbox', { name: 'Nom du dossier' }), 'Projets');
-    await user.click(screen.getByRole('button', { name: 'Créer le dossier' }));
+    await user.click(screen.getByRole('button', { name: 'sidebar.newFolder' }));
+    await user.type(screen.getByRole('textbox', { name: 'sidebar.folderName' }), 'Projets');
+    await user.click(screen.getByRole('button', { name: 'sidebar.createFolderAction' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Dossier indisponible');
     await waitFor(() => expect(onCreateFolder).toHaveBeenCalledWith('Projets'));

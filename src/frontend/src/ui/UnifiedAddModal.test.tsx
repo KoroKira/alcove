@@ -28,9 +28,9 @@ function renderModal() {
 describe('UnifiedAddModal', () => {
   it('describes the current Obsidian Markdown and folder import accurately', () => {
     const { onImportObsidian, onClose } = renderModal();
-    const importButton = screen.getByRole('button', { name: /Importer un vault Obsidian/ });
+    const importButton = screen.getByRole('button', { name: /add\.obsidian/ });
 
-    expect(importButton).toHaveTextContent('Notes Markdown importées avec leurs dossiers');
+    expect(importButton).toHaveTextContent('add.obsidianHint');
     fireEvent.click(importButton);
     expect(onImportObsidian).toHaveBeenCalledOnce();
     expect(onClose).toHaveBeenCalledOnce();

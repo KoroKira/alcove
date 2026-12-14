@@ -45,23 +45,23 @@ export default function QuizModal({ questions, onClose }: Props) {
       <div className="quiz-modal" role="dialog" aria-modal="true" aria-label={t('ai.quizTitle', { defaultValue: 'Test de compréhension' })} onClick={e => e.stopPropagation()}>
         <div className="quiz-modal__header">
           <div className="quiz-modal__title">
-            {t('ai.quizTitle', { defaultValue: 'Test de compréhension' })}
+            {t('ai.quizTitle')}
           </div>
-          <button className="quiz-modal__close" onClick={onClose} aria-label="Fermer"><X size={16} /></button>
+          <button className="quiz-modal__close" onClick={onClose} aria-label={t('common.close')}><X size={16} /></button>
         </div>
 
         {total === 0 ? (
           <div className="quiz-modal__empty">
-            {t('ai.quizEmpty', { defaultValue: 'Impossible de générer un quiz pour cette note.' })}
+            {t('ai.quizEmpty')}
           </div>
         ) : done ? (
           <div className="quiz-modal__result">
             <div className="quiz-modal__score">{correctCount} / {total}</div>
             <div className="quiz-modal__score-label">
-              {t('ai.quizScoreLabel', { defaultValue: 'bonnes réponses' })}
+              {t('ai.quizScoreLabel')}
             </div>
             <button className="quiz-modal__restart" onClick={restart}>
-              <RotateCcw size={13} /> {t('ai.quizRestart', { defaultValue: 'Recommencer' })}
+              <RotateCcw size={13} /> {t('ai.quizRestart')}
             </button>
           </div>
         ) : (
@@ -73,16 +73,16 @@ export default function QuizModal({ questions, onClose }: Props) {
                 <div className="quiz-modal__answer">{current!.a}</div>
                 <div className="quiz-modal__mark-actions">
                   <button className="quiz-modal__mark quiz-modal__mark--wrong" onClick={() => mark(false)}>
-                    {t('ai.quizReview', { defaultValue: 'À revoir' })}
+                    {t('ai.quizReview')}
                   </button>
                   <button className="quiz-modal__mark quiz-modal__mark--right" onClick={() => mark(true)}>
-                    <Check size={13} /> {t('ai.quizCorrect', { defaultValue: 'Bonne réponse' })}
+                    <Check size={13} /> {t('ai.quizCorrect')}
                   </button>
                 </div>
               </>
             ) : (
               <button className="quiz-modal__reveal" onClick={() => setRevealed(true)}>
-                <Eye size={13} /> {t('ai.quizReveal', { defaultValue: 'Voir la réponse' })}
+                <Eye size={13} /> {t('ai.quizReveal')}
               </button>
             )}
           </>

@@ -1,4 +1,5 @@
 import React from 'react';
+import i18n from '../i18n';
 
 interface Props {
   children: React.ReactNode;
@@ -39,19 +40,17 @@ export default class CanvasErrorBoundary extends React.Component<Props, State> {
         <section className="canvas-error" role="alert" aria-labelledby="canvas-error-title">
           <div className="canvas-error__card">
             <div className="canvas-error__mark" aria-hidden="true">😵</div>
-            <h1 id="canvas-error-title">Le canevas ne peut pas s’afficher</h1>
+            <h1 id="canvas-error-title">{i18n.t('errors.canvasTitle')}</h1>
             <p>
-              La navigation reste disponible. Réessaie de charger ce canevas ou
-              ouvre l’accueil pour continuer avec un autre pad. Les dernières
-              modifications peuvent ne pas avoir été enregistrées.
+              {i18n.t('errors.canvasBody')}
             </p>
             <details>
-              <summary>Détail technique</summary>
+              <summary>{i18n.t('errors.technicalDetail')}</summary>
               <pre>{error.message}{componentStack ? `\n${componentStack.trim()}` : ''}</pre>
             </details>
             <div className="canvas-error__actions">
-              <button type="button" onClick={this.retryCanvas}>Réessayer le canevas</button>
-              <button type="button" onClick={this.props.onOpenLibrary}>Ouvrir l’accueil</button>
+              <button type="button" onClick={this.retryCanvas}>{i18n.t('errors.retryCanvas')}</button>
+              <button type="button" onClick={this.props.onOpenLibrary}>{i18n.t('errors.openHome')}</button>
             </div>
           </div>
         </section>

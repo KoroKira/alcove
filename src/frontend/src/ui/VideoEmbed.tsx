@@ -1,4 +1,5 @@
 import React, { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Youtube, ExternalLink, ChevronDown, ChevronUp, RefreshCw, Loader2 } from 'lucide-react';
 import type { VideoMeta } from '../lib/videoMeta';
 import './VideoEmbed.scss';
@@ -62,6 +63,7 @@ function seekIframe(iframe: HTMLIFrameElement, seconds: number) {
 const VideoEmbed = forwardRef<VideoEmbedHandle, Props>(function VideoEmbed(
   { meta, onChapterClick, onRegenerate, regenerateBusy, regenerateProgress }, ref,
 ) {
+  const { t } = useTranslation();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   // Deferred load: browsers ding you for auto-embedding a YT iframe on every
   // pad open (~600KB of JS + tracking). We show the thumbnail first, load the
@@ -106,13 +108,13 @@ const VideoEmbed = forwardRef<VideoEmbedHandle, Props>(function VideoEmbed(
             className="video-embed__regen"
             onClick={onRegenerate}
             disabled={regenerateBusy}
-            title={regenerateBusy ? (regenerateProgress || 'Régénération…') : 'Régénérer le rapport avec l\'IA'}
+            title={regenerateBusy ? (regenerateProgress || t('video.regenerating')) : t('video.regenerateTitle')}
             type="button"
           >
             {regenerateBusy
               ? <Loader2 size={12} className="video-embed__regen-spin" />
               : <RefreshCw size={12} />}
-            <span>{regenerateBusy ? (regenerateProgress || 'Régénère…') : 'Régénérer'}</span>
+            <span>{regenerateBusy ? (regenerateProgress || t('video.regenerateShort')) : t('video.regenerate')}</span>
           </button>
         )}
         {meta.url && (
@@ -121,7 +123,7 @@ const VideoEmbed = forwardRef<VideoEmbedHandle, Props>(function VideoEmbed(
             href={meta.url}
             target="_blank"
             rel="noreferrer"
-            title="Ouvrir sur la source"
+            title={t('video.openSource')}
           >
             <ExternalLink size={12} />
           </a>
@@ -129,7 +131,7 @@ const VideoEmbed = forwardRef<VideoEmbedHandle, Props>(function VideoEmbed(
         <button
           className="video-embed__collapse"
           onClick={() => setCollapsed(c => !c)}
-          title={collapsed ? 'Déplier' : 'Replier'}
+          title={collapsed ? t('video.expand') : t('video.collapse')}
           type="button"
         >
           {collapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
@@ -144,7 +146,7 @@ const VideoEmbed = forwardRef<VideoEmbedHandle, Props>(function VideoEmbed(
                 ref={iframeRef}
                 className="video-embed__iframe"
                 src={buildEmbedSrc(meta.id!, true)}
-                title="Vidéo source"
+                title={t('video.sourceVideo')}
                 allow="accelerometer; autoplay; encrypted-media; picture-in-picture; web-share"
                 allowFullScreen
               />
@@ -153,7 +155,7 @@ const VideoEmbed = forwardRef<VideoEmbedHandle, Props>(function VideoEmbed(
                 type="button"
                 className="video-embed__thumb"
                 onClick={() => hasVideo ? setActivated(true) : meta.url && window.open(meta.url, '_blank')}
-                title={hasVideo ? 'Lire la vidéo' : 'Ouvrir la source'}
+                title={hasVideo ? t('video.play') : t('video.openSourceShort')}
                 style={thumb ? { backgroundImage: `url("${thumb}")` } : undefined}
               >
                 <span className="video-embed__play">▶</span>
@@ -163,7 +165,7 @@ const VideoEmbed = forwardRef<VideoEmbedHandle, Props>(function VideoEmbed(
 
           {meta.chapters && meta.chapters.length > 0 && (
             <details className="video-embed__chapters">
-              <summary>{meta.chapters.length} chapitre(s)</summary>
+              <summary>{t('video.chapters', { count: meta.chapters.length })}</summary>
               <ol className="video-embed__chapters-list">
                 {meta.chapters.map((c, i) => (
                   <li key={i}>

@@ -69,7 +69,7 @@ const DocumentTemplateDialog: React.FC<Props> = ({ onSelect, onSelectUser, onClo
         {/* User templates */}
         {userTpls.length > 0 && (
           <>
-            <p className="doc-tmpl__section-label">Mes templates</p>
+            <p className="doc-tmpl__section-label">{t('templates.myTemplates')}</p>
             <div className="doc-tmpl__grid">
               {userTpls.map(tpl => (
                 <button
@@ -83,7 +83,7 @@ const DocumentTemplateDialog: React.FC<Props> = ({ onSelect, onSelectUser, onClo
                   <button
                     className="doc-tmpl__card-del"
                     onClick={e => handleDeleteUser(e, tpl.id)}
-                    title="Supprimer ce template"
+                    title={t('templates.deleteTemplate')}
                   >
                     <Trash2 size={12} />
                   </button>

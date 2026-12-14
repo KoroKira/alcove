@@ -272,13 +272,13 @@ class TabActionManager implements ActionManager {
       this.aiRename();
     } else if (action.name === 'deleteOwnedPad') {
       console.debug('[alcove] Attempting to delete owned pad:', this.padId, this.padName);
-      if (window.confirm(`Are you sure you want to delete "${this.padName}"?`)) {
+      if (window.confirm(i18n.t('contextMenu.deleteConfirm', { name: this.padName }))) {
         console.debug('[alcove] User confirmed delete, calling onDelete');
         this.onDelete(this.padId);
       }
     } else if (action.name === 'leaveSharedPad') {
       console.debug('[alcove] Attempting to leave shared pad:', this.padId, this.padName);
-      if (window.confirm(`Are you sure you want to leave "${this.padName}"? This will remove it from your list of open pads.`)) {
+      if (window.confirm(i18n.t('contextMenu.leaveConfirm', { name: this.padName }))) {
         this.onLeaveSharedPad(this.padId);
       }
     } else if (action.name === 'toggleSharingPolicy') {

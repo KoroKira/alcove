@@ -43,7 +43,7 @@ const SAVED_MODEL_KEY = 'pad-ws-ai-model';
 
 /** Section label: "Aujourd'hui" / "Hier" / weekday+date / full date —
  * mirrors Dashboard.tsx's sectionLabel so the two surfaces read the same. */
-function sectionLabel(iso: string, t: (k: string) => string): string {
+function sectionLabel(iso: string, t: (k: string) => string, language: string): string {
   const d = new Date(iso);
   const day = new Date(d); day.setHours(0, 0, 0, 0);
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -51,7 +51,7 @@ function sectionLabel(iso: string, t: (k: string) => string): string {
   if (day.getTime() === today.getTime()) return t('dashboard.today');
   if (day.getTime() === yesterday.getTime()) return t('dashboard.yesterday');
   const sameYear = d.getFullYear() === today.getFullYear();
-  return d.toLocaleDateString('fr-FR', sameYear
+  return d.toLocaleDateString(language, sameYear
     ? { weekday: 'long', day: 'numeric', month: 'long' }
     : { day: 'numeric', month: 'long', year: 'numeric' });
 }
@@ -227,12 +227,12 @@ export default function ChatView({ onClose }: Props) {
     const prev = idx > 0 ? messages[idx - 1] : null;
     const question = prev?.role === 'user' ? prev.content : '';
     const now = new Date().toISOString().slice(0, 10);
-    const title = question ? question.slice(0, 60) + (question.length > 60 ? '…' : '') : `Chat ${now}`;
+    const title = question ? question.slice(0, 60) + (question.length > 60 ? '…' : '') : t('ai.chatTitle', { date: now });
     const parts: string[] = [];
     if (question) parts.push(`# ${title}\n\n> ${question}\n`);
     parts.push(msg.content.trim());
     if (msg.sources && msg.sources.length) {
-      parts.push('\n\n---\n\n## Sources\n');
+      parts.push(`\n\n---\n\n## ${t('ai.notebookSources')}\n`);
       msg.sources.forEach((s, i) => {
         const label = `[[${s.pad_name}]]`;
         const ts = s.timestamp_label ? ` — ▶ ${s.timestamp_label}` : '';
@@ -248,7 +248,7 @@ export default function ChatView({ onClose }: Props) {
       const data = await resp.json();
       if (data?.id) window.open(`/pad/${data.id}`, '_blank');
     } catch { /* noise not worth wiring a toast for this button */ }
-  }, [messages]);
+  }, [messages, t]);
 
   const filteredConvs = historyFilter.trim()
     ? conversations.filter(c => c.title.toLowerCase().includes(historyFilter.toLowerCase()))
@@ -280,7 +280,7 @@ export default function ChatView({ onClose }: Props) {
           )}
           {grouped.map(([dateKey, convs]) => (
             <div key={dateKey} className="chatview-sidebar__group">
-              <div className="chatview-sidebar__group-label">{sectionLabel(dateKey, t)}</div>
+              <div className="chatview-sidebar__group-label">{sectionLabel(dateKey, t, i18n.language)}</div>
               {convs.map(c => (
                 <div
                   key={c.id}

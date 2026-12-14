@@ -44,27 +44,27 @@ const PomodoroTimer: React.FC<Props> = ({ onClose }) => {
   useEffect(() => {
     if (running) {
       intervalRef.current = setInterval(() => {
-        setTimeLeft(t => {
-          if (t <= 1) {
+        setTimeLeft(prev => {
+          if (prev <= 1) {
             clearInterval(intervalRef.current!);
             setRunning(false);
             // Notification
             if (Notification.permission === 'granted') {
-              new Notification(phase === 'work' ? '🍅 Pause !' : '💪 Au travail !', {
-                body: phase === 'work' ? 'Temps de faire une pause.' : 'C\'est reparti !',
+              new Notification(phase === 'work' ? t('pomodoro.breakTitle') : t('pomodoro.workTitle'), {
+                body: phase === 'work' ? t('pomodoro.breakBody') : t('pomodoro.workBody'),
               });
             }
             skipPhase();
             return 0;
           }
-          return t - 1;
+          return prev - 1;
         });
       }, 1000);
     } else {
       if (intervalRef.current) clearInterval(intervalRef.current);
     }
     return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
-  }, [running, phase, skipPhase]);
+  }, [running, phase, skipPhase, t]);
 
   const mins = String(Math.floor(timeLeft / 60)).padStart(2, '0');
   const secs = String(timeLeft % 60).padStart(2, '0');

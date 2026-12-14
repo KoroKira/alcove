@@ -5,6 +5,7 @@
  * the same ~150 lines of JSX in two places.
  */
 import React from 'react';
+import i18n from '../i18n';
 import type { AgenticSource, AgenticStep } from './rag';
 
 export interface Message {
@@ -80,8 +81,8 @@ export function renderWithCitations(
           key={`c${m.index}`}
           className="ai-msg__cite ai-msg__cite--invalid"
           role="img"
-          aria-label={`Citation ${n} sans source correspondante`}
-          title={`Citation ${n} : aucune source correspondante`}
+          aria-label={i18n.t('ai.citationNoSourceLabel', { number: n })}
+          title={i18n.t('ai.citationNoSourceTitle', { number: n })}
         >
           ?
         </span>
@@ -93,8 +94,8 @@ export function renderWithCitations(
           type="button"
           className="ai-msg__cite"
           onClick={() => onCite(n)}
-          title={`Source ${n}`}
-          aria-label={`Source ${n}`}
+          title={i18n.t('ai.sourceNumber', { number: n })}
+          aria-label={i18n.t('ai.sourceNumber', { number: n })}
         >
           {n}
         </button>

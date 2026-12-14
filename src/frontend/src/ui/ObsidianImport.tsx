@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X, Upload, FolderOpen, CheckCircle, AlertCircle } from 'lucide-react';
 import { expandVaultZip, importObsidianFiles, type ObsidianImportResult } from '../lib/obsidianImport';
 import './ObsidianImport.scss';
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export default function ObsidianImport({ onClose, onImported }: Props) {
+  const { t } = useTranslation();
   const [results, setResults] = useState<ObsidianImportResult[]>([]);
   const [failedFiles, setFailedFiles] = useState<File[]>([]);
   const [progress, setProgress] = useState(0);
@@ -69,7 +71,7 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
         const expanded = await Promise.all(zips.map(zip => expandVaultZip(zip)));
         files = [...files.filter(file => !/\.zip$/i.test(file.name)), ...expanded.flat()];
       } catch (cause) {
-        setEmptyError(cause instanceof Error ? cause.message : "Archive illisible.");
+        setEmptyError(cause instanceof Error ? cause.message : t('obsidian.archiveError'));
         return;
       }
     }
@@ -79,7 +81,7 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
       return !path.split(/[\\/]/).some(part => part === '.obsidian' || part === '.trash');
     });
     if (!mdFiles.length) {
-      setEmptyError('Aucune note Markdown trouvée dans cette sélection.');
+      setEmptyError(t('obsidian.emptyError'));
       return;
     }
 
@@ -134,14 +136,14 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
     <div className="obs-import__backdrop" onClick={e => { if (e.target === e.currentTarget) close(); }}>
       <div ref={dialogRef} onKeyDown={handleDialogKeyDown} className="obs-import__panel" role="dialog" aria-modal="true" aria-busy={importing} aria-labelledby="obs-import-title">
         <div className="obs-import__header">
-          <span id="obs-import-title" className="obs-import__header-title"><Upload size={13} /> Importer depuis Obsidian</span>
+          <span id="obs-import-title" className="obs-import__header-title"><Upload size={13} /> {t('obsidian.title')}</span>
           <button
             ref={closeRef}
             className="obs-import__close"
             type="button"
-            aria-label={importing ? 'Import en cours, fermeture indisponible' : 'Fermer l’import'}
+            aria-label={importing ? t('obsidian.closeBusy') : t('obsidian.close')}
             aria-disabled={importing}
-            title={importing ? 'Attends la fin de l’import pour fermer cette fenêtre.' : undefined}
+            title={importing ? t('obsidian.closeWait') : undefined}
             onClick={close}
           ><X size={14} /></button>
         </div>
@@ -154,16 +156,16 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
             onDrop={handleDrop}
           >
             <FolderOpen size={36} className="obs-import__drop-icon" />
-            <div className="obs-import__drop-title">Glisse ton vault <code>.zip</code> ou tes fichiers <code>.md</code> ici</div>
-            <div className="obs-import__drop-sub">Archive zip du vault, fichiers individuels ou tout un dossier. Frontmatter, tags et wikilinks sont convertis.</div>
-            <div className="obs-import__drop-sub">Les notes sont importées avec leurs dossiers; les images et pièces jointes ne le sont pas encore.</div>
+            <div className="obs-import__drop-title">{t('obsidian.dropTitle')}</div>
+            <div className="obs-import__drop-sub">{t('obsidian.dropSub')}</div>
+            <div className="obs-import__drop-sub">{t('obsidian.dropNote')}</div>
             {emptyError && <div className="obs-import__empty-error" role="alert">{emptyError}</div>}
             <div className="obs-import__selection-actions">
               <button className="obs-import__folder-btn" onClick={() => fileRef.current?.click()}>
-                Sélectionner des fichiers
+                {t('obsidian.selectFiles')}
               </button>
               <button className="obs-import__folder-btn" onClick={() => folderRef.current?.click()}>
-                Sélectionner un dossier
+                {t('obsidian.selectFolder')}
               </button>
             </div>
 
@@ -184,16 +186,16 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
             <div
               className="obs-import__prog-bar"
               role="progressbar"
-              aria-label="Progression de l’import Obsidian"
+              aria-label={t('obsidian.progressLabel')}
               aria-valuemin={0}
               aria-valuemax={total}
               aria-valuenow={progress}
-              aria-valuetext={`${progress} / ${total} fichiers traités`}
+              aria-valuetext={t('obsidian.processed', { progress, total })}
             >
               <div className="obs-import__prog-fill" style={{ width: `${pct}%` }} />
             </div>
             <div className="obs-import__counter" role="status" aria-live="polite" aria-atomic="true">
-              {progress} / {total} fichiers traités
+              {t('obsidian.processed', { progress, total })}
             </div>
             <div className="obs-import__results">
               {results.map((r, i) => (
@@ -213,14 +215,14 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
         {done && (
           <div className="obs-import__footer">
             <span className="obs-import__summary">
-              {successCount} note{successCount > 1 ? 's' : ''} importée{successCount > 1 ? 's' : ''} ✓
+              {t('obsidian.summary', { count: successCount })}
             </span>
             {failedFiles.length > 0 && (
               <button className="obs-import__btn" onClick={() => void runImport(failedFiles, true)}>
-                Réessayer les {failedFiles.length} échec{failedFiles.length > 1 ? 's' : ''}
+                {t('obsidian.retryFailures', { count: failedFiles.length })}
               </button>
             )}
-            <button className="obs-import__btn" type="button" onClick={close}>Fermer</button>
+            <button className="obs-import__btn" type="button" onClick={close}>{t('common.close')}</button>
           </div>
         )}
       </div>

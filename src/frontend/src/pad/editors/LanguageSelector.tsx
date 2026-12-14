@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface LanguageSelectorProps {
   value: string;
@@ -8,7 +9,7 @@ interface LanguageSelectorProps {
 
 // Language options based on Monaco editor supported languages
 const languageOptions = [
-  { value: '', label: 'Select an example...', disabled: true, hidden: true },
+  { value: '', label: '', labelKey: 'editorUi.selectExample', disabled: true, hidden: true },
   { value: 'plaintext', label: 'plaintext' },
   { value: 'abap', label: 'abap' },
   { value: 'apex', label: 'apex' },
@@ -107,6 +108,7 @@ const LanguageSelector: React.FC<LanguageSelectorProps> = ({
   onChange,
   className = 'editor__language-selector'
 }) => {
+  const { t } = useTranslation();
   return (
     <div className={className}>
       <select 
@@ -121,7 +123,7 @@ const LanguageSelector: React.FC<LanguageSelectorProps> = ({
             disabled={option.disabled}
             hidden={option.hidden}
           >
-            {option.label}
+            {'labelKey' in option && option.labelKey ? t(option.labelKey) : option.label}
           </option>
         ))}
       </select>

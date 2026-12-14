@@ -1,9 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import CanvasErrorBoundary from './CanvasErrorBoundary';
 import ErrorBoundary from './ErrorBoundary';
+import i18n from '../i18n';
 
 afterEach(() => vi.restoreAllMocks());
+// Error boundaries read the real i18n instance (class components);
+// jsdom reports en-US, so pin French for these assertions.
+beforeAll(async () => { await i18n.changeLanguage('fr'); });
 
 describe('CanvasErrorBoundary', () => {
   it('keeps global navigation available and remounts the canvas on retry', () => {

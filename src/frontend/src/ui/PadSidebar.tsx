@@ -272,9 +272,9 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     try {
       await onCreateFolder(name);
       setNewFolderName(''); setNewFolderOpen(false);
-      toast({ message: `Dossier « ${name} » créé`, tone: 'success' });
+      toast({ message: t('sidebar.folderCreated', { name }), tone: 'success' });
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Impossible de créer ce dossier';
+      const message = e instanceof Error ? e.message : t('sidebar.folderCreateError');
       setFolderError(message);
       toast({ message, tone: 'error' });
     } finally { setCreatingFolder(false); }
@@ -382,7 +382,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     selectedIds.forEach(id => onDelete(id));
     clearSelection();
     setBulkDeleteOpen(false);
-    toast({ message: t('sidebar.bulkDeleted', { count, defaultValue: `${count} pad(s) supprimé(s)` }), tone: 'success' });
+    toast({ message: t('sidebar.bulkDeleted', { count }), tone: 'success' });
   };
 
   const openContextMenu = (e: React.MouseEvent, tab: Tab) => {
@@ -501,7 +501,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           <span className="pad-sidebar__section-label">{t('sidebar.files').toUpperCase()}</span>
           {isAuthenticated && (
             <div className="pad-sidebar__section-actions">
-              {onCreateFolder && <IconButton size="sm" label="Nouveau dossier" onClick={() => setNewFolderOpen(v => !v)}><FolderPlus size={14} /></IconButton>}
+              {onCreateFolder && <IconButton size="sm" label={t('sidebar.newFolder')} onClick={() => setNewFolderOpen(v => !v)}><FolderPlus size={14} /></IconButton>}
               <IconButton size="sm" label={t('sidebar.newNote')}
                 onClick={() => onNewNote()}
                 disabled={isCreatingPad}
@@ -519,11 +519,11 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         </div>
 
         {newFolderOpen && (
-          <div className="pad-sidebar__new-folder" role="group" aria-label="Créer un dossier">
+          <div className="pad-sidebar__new-folder" role="group" aria-label={t('sidebar.createFolder')}>
             <Folder size={13} />
-            <Input autoFocus value={newFolderName} onChange={e => setNewFolderName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') submitFolder(); if (e.key === 'Escape') setNewFolderOpen(false); }} placeholder="Nom du dossier" aria-label="Nom du dossier" maxLength={80} />
-            <IconButton size="sm" label="Créer le dossier" onClick={submitFolder} disabled={!newFolderName.trim() || creatingFolder}><Check size={14} /></IconButton>
-            <IconButton size="sm" label="Annuler la création du dossier" onClick={() => setNewFolderOpen(false)}><X size={14} /></IconButton>
+            <Input autoFocus value={newFolderName} onChange={e => setNewFolderName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') submitFolder(); if (e.key === 'Escape') setNewFolderOpen(false); }} placeholder={t('sidebar.folderName')} aria-label={t('sidebar.folderName')} maxLength={80} />
+            <IconButton size="sm" label={t('sidebar.createFolderAction')} onClick={submitFolder} disabled={!newFolderName.trim() || creatingFolder}><Check size={14} /></IconButton>
+            <IconButton size="sm" label={t('sidebar.cancelFolderCreation')} onClick={() => setNewFolderOpen(false)}><X size={14} /></IconButton>
             {folderError && <span role="alert">{folderError}</span>}
           </div>
         )}
@@ -582,7 +582,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
             <EmptyState
               icon={<FileText size={20} />}
               title={t('sidebar.noFiles')}
-              action={query ? <Button variant="ghost" size="sm" onClick={() => setQuery('')}>Effacer le filtre</Button> : undefined}
+              action={query ? <Button variant="ghost" size="sm" onClick={() => setQuery('')}>{t('sidebar.clearFilter')}</Button> : undefined}
             />
           )}
           {rows.map(row => {
