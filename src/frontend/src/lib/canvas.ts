@@ -6,50 +6,56 @@ export function ensureCanvasCollaborators(appState: Partial<AppState>): Partial<
   return { ...appState, collaborators: appState.collaborators ?? new Map() };
 }
 
-function lightness(hex: string): number | null {
+function parseHex(hex: string): [number, number, number] | null {
   const m = hex.replace('#', '').match(/.{2}/g);
   if (!m || m.length < 3) return null;
-  const [r, g, b] = m.map(x => parseInt(x, 16) / 255);
-  return ((Math.max(r, g, b) + Math.min(r, g, b)) / 2) * 100;
+  return m.slice(0, 3).map(x => parseInt(x, 16)) as [number, number, number];
+}
+
+/** Linear blend of two hex colours; `t` is the weight of `b`. */
+export function mixHex(a: string, b: string, t: number): string {
+  const ca = parseHex(a); const cb = parseHex(b);
+  if (!ca || !cb) return a;
+  const out = ca.map((v, i) => Math.round(v + (cb[i] - v) * t));
+  return '#' + out.map(v => v.toString(16).padStart(2, '0')).join('');
 }
 
 /**
- * Adapt a scene to the active app theme.
- * The canvas always renders with Excalidraw theme "light" (WYSIWYG — the dark
- * mode invert() filter would flip our custom backgrounds), so we set the
- * background and default ink directly, and rescue any element stroke that
- * would be invisible against the new background (e.g. black strokes from
- * scenes authored on a white canvas).
+ * Paper colour for the canvas, derived from the active theme's --ap-bg0.
+ *
+ * Drawings are authored against Excalidraw's palette, which assumes the
+ * near-neutral paper of pad.ws (#fafafa / #1a1a1a). Painting the canvas with
+ * a theme's raw, often saturated --ap-bg0 (Catppuccin mauve-grey, Nord blue,
+ * Gruvbox brown…) makes every pastel fill and coloured stroke clash — the
+ * "ewww" effect outside the official theme. So we keep only a whisper of the
+ * theme tint: 30% of --ap-bg0 blended into neutral paper. The canvas still
+ * belongs to the theme, but drawings keep the contrast they were drawn with.
+ */
+export function canvasPaperColor(bg0: string, dark: boolean): string {
+  return mixHex(dark ? '#16161a' : '#fafafa', bg0, 0.3);
+}
+
+/**
+ * Adapt a scene's *chrome* to the active app theme: paper colour, Excalidraw
+ * light/dark contrast model and default ink for new elements.
+ *
+ * Existing elements are NEVER recoloured here. Earlier versions "rescued"
+ * strokes that were close to the background lightness, but updateScene feeds
+ * autosave/collab, so that rescue was silently persisted into the user's
+ * drawing — switching themes permanently repainted their work. The paper is
+ * now neutralised (canvasPaperColor) so authored colours stay legible, and
+ * what the user drew is what stays saved.
  */
 export function adaptSceneToTheme(scene: any, bg: string, ink: string, dark: boolean) {
   if (!scene) return scene;
-  const bgL = lightness(bg) ?? 15;
-
-  const rescue = (color: string | undefined) => {
-    if (!color || color === 'transparent' || !color.startsWith('#')) return color;
-    const l = lightness(color);
-    if (l === null) return color;
-    return Math.abs(l - bgL) < 22 ? ink : color;
-  };
-
-  const elements = Array.isArray(scene.elements)
-    ? scene.elements.map((el: any) => {
-        const sc = rescue(el.strokeColor);
-        return sc !== el.strokeColor ? { ...el, strokeColor: sc } : el;
-      })
-    : scene.elements;
-
   return {
     ...scene,
-    elements,
     appState: {
       ...(scene.appState ?? {}),
-      // Keep Excalidraw's own contrast model in sync with the paper. Alcove
-      // disables Excalidraw's legacy canvas invert filter in CSS, so dark mode
-      // now gives us its pleasantly subtle grid without changing our colours.
       theme: dark ? 'dark' : 'light',
       viewBackgroundColor: bg,
-      currentItemStrokeColor: rescue(scene.appState?.currentItemStrokeColor) ?? ink,
+      currentItemStrokeColor: ink,
+      currentItemBackgroundColor: 'transparent',
     },
   };
 }
