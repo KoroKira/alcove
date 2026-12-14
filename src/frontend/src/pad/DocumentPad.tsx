@@ -27,6 +27,7 @@ import { downloadMarkdown, escapeHtmlText } from '../lib/exportUtils';
 import { reloadRestoredDocument } from '../lib/restoredDocument';
 import VideoEmbed, { VideoEmbedHandle } from '../ui/VideoEmbed';
 import ListenButton from '../ui/ListenButton';
+import { Button, Dialog, EmptyState, IconButton, Input, Skeleton } from '../ui/primitives';
 
 /** Server-persisted video block: transcript segments + chapters + language.
  * Distinct from `readVideoMeta` (which parses the inline HTML comment): this
@@ -733,8 +734,11 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
 
   // Web clipper: fetch a URL server-side and append its content as Markdown
   const [clipping, setClipping] = useState(false);
-  const clipUrl = useCallback(async () => {
-    const url = window.prompt(t('editor.clipPrompt'));
+  const [clipOpen, setClipOpen] = useState(false);
+  const [clipValue, setClipValue] = useState('');
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [templateName, setTemplateName] = useState('');
+  const clipUrl = useCallback(async (url: string) => {
     if (!url?.trim()) return;
     setClipping(true);
     try {
@@ -752,7 +756,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         return next;
       });
     } catch (e) {
-      window.alert(t('editor.clipFailed') + (e instanceof Error ? `\n${e.message}` : ''));
+      setExportError(t('editor.clipFailed') + (e instanceof Error ? ` ${e.message}` : ''));
     } finally {
       setClipping(false);
     }
@@ -1194,27 +1198,34 @@ ${renderedHtml}
     <>
       <span className={`document-pad__status document-pad__status--${saveStatus}`}>{statusLabel}</span>
       {saveStatus === 'unsaved' && (
-        <button className="document-pad__retry-save" onClick={() => scheduleSave(contentRef.current)}>
+        <Button variant="ghost" size="sm" className="document-pad__retry-save" onClick={() => scheduleSave(contentRef.current)}>
           Réessayer
-        </button>
+        </Button>
       )}
     </>
   );
 
   if (loading) {
-    return <div className="document-pad document-pad--loading">{t('editor.loading')}</div>;
+    return (
+      <div className="document-pad document-pad--loading" aria-busy="true" aria-label={t('editor.loading')}>
+        <Skeleton height={28} width="45%" />
+        <Skeleton height={14} />
+        <Skeleton height={14} width="92%" />
+        <Skeleton height={14} width="78%" />
+      </div>
+    );
   }
 
   if (loadError) {
     return (
       <div className="document-pad document-pad--loading document-pad__load-error" role="alert">
-        <p>{loadError}. Le contenu du document n’a pas été remplacé.</p>
+        <EmptyState title={loadError} description="Le contenu du document n’a pas été remplacé." />
         {recoveryDraft && (
-          <button className="document-pad__retry-save" onClick={recoverLocalDraft}>Restaurer le brouillon local</button>
+          <Button variant="ghost" size="sm" className="document-pad__retry-save" onClick={recoverLocalDraft}>Restaurer le brouillon local</Button>
         )}
-        <button className="document-pad__retry-save" onClick={() => setLoadAttempt(attempt => attempt + 1)}>
+        <Button variant="ghost" size="sm" className="document-pad__retry-save" onClick={() => setLoadAttempt(attempt => attempt + 1)}>
           Réessayer le chargement
-        </button>
+        </Button>
       </div>
     );
   }
@@ -1225,8 +1236,8 @@ ${renderedHtml}
         <div className="document-pad__recovery" role="status">
           <span>Un brouillon local non sauvegardé a été retrouvé. La version serveur reste intacte.</span>
           <div className="document-pad__recovery-actions">
-            <button onClick={recoverLocalDraft}>Restaurer le brouillon</button>
-            <button onClick={discardLocalDraft}>Ignorer</button>
+            <Button variant="ghost" size="sm" onClick={recoverLocalDraft}>Restaurer le brouillon</Button>
+            <Button variant="ghost" size="sm" onClick={discardLocalDraft}>Ignorer</Button>
           </div>
         </div>
       )}
@@ -1234,9 +1245,9 @@ ${renderedHtml}
         <div className="document-pad__recovery" role="status">
           <span>Une autre version existe sur le serveur. Ton brouillon local est conservé.</span>
           <div className="document-pad__recovery-actions">
-            <button onClick={() => void resolveSaveConflict()} disabled={conflictResolving}>
+            <Button variant="ghost" size="sm" onClick={() => void resolveSaveConflict()} disabled={conflictResolving}>
               {conflictResolving ? 'Protection et enregistrement…' : 'Garder mon brouillon'}
-            </button>
+            </Button>
           </div>
           {conflictResolutionError && <span className="document-pad__recovery-error" role="alert">{conflictResolutionError}</span>}
         </div>
@@ -1250,36 +1261,36 @@ ${renderedHtml}
       <div className="document-pad__toolbar" inert={versionRestoring}>
         <div className="document-pad__view-btns">
           {(['edit', 'split', 'preview'] as ViewMode[]).map(mode => (
-            <button
+            <Button variant="ghost" size="sm"
               key={mode}
               className={`document-pad__view-btn ${viewMode === mode ? 'active' : ''}`}
               onClick={() => setViewMode(mode)}
               aria-pressed={viewMode === mode}
             >
               {mode === 'edit' ? t('editor.edit') : mode === 'split' ? t('editor.split') : t('editor.preview')}
-            </button>
+            </Button>
           ))}
         </div>
         <div className="document-pad__toolbar-right">
           {isLatex ? (
             <>
-              <button
+              <Button variant="ghost" size="sm"
                 className="document-pad__toolbar-btn document-pad__toolbar-btn--compile"
                 onClick={() => compileLatex(content)}
                 disabled={latexStatus === 'compiling'}
                 title="Compiler le LaTeX (PDF)"
               >
                 <Play size={13} /> Compiler
-              </button>
+              </Button>
               {latexStatus !== 'idle' && (
                 <span className={`document-pad__status document-pad__status--${latexStatus === 'ok' ? 'saved' : latexStatus === 'err' ? 'unsaved' : 'saving'}`}>
                   {latexStatus === 'compiling' ? 'Compilation…' : latexStatus === 'ok' ? '✓ PDF prêt' : '✗ Erreur'}
                 </span>
               )}
               {saveStatusControl}
-              <button className="document-pad__toolbar-btn" onClick={onToggleFocus} title={t('editor.focus')} aria-label={t('editor.focus')}>
+              <IconButton size="sm" label={t('editor.focus')} className="document-pad__toolbar-btn" onClick={onToggleFocus}>
                 <Maximize2 size={14} />
-              </button>
+              </IconButton>
             </>
           ) : (
             <>
@@ -1295,38 +1306,34 @@ ${renderedHtml}
                 />
               )}
               {flashcardCount > 0 && (
-                <button
+                <Button variant="ghost" size="sm"
                   className={`document-pad__toolbar-btn document-pad__toolbar-btn--flash${viewMode !== 'edit' ? ' active' : ''}`}
                   onClick={() => setViewMode(viewMode === 'edit' ? 'split' : viewMode)}
                   title={`${flashcardCount} carte${flashcardCount > 1 ? 's' : ''} — passe en Preview pour réviser`}
                 >
                   <BookOpen size={14} />
-                  <span style={{ fontSize: 11, fontWeight: 700 }}>{flashcardCount}</span>
-                </button>
+                  <span className="document-pad__flash-count">{flashcardCount}</span>
+                </Button>
               )}
               {tocItems.length > 0 && viewMode !== 'edit' && (
-                <button
+                <IconButton size="sm" label={t('editor.toc')}
                   className={`document-pad__toolbar-btn ${tocOpen ? 'active' : ''}`}
                   onClick={() => setTocOpen(v => !v)}
-                  title={t('editor.toc')}
-                  aria-label={t('editor.toc')}
                   aria-expanded={tocOpen}
                 >
                   <List size={14} />
-                </button>
+                </IconButton>
               )}
-              <button
+              <IconButton size="sm" label={vimMode ? 'Désactiver le mode Vim' : 'Activer le mode Vim'}
                 className={`document-pad__toolbar-btn${vimMode ? ' active' : ''}`}
                 onClick={toggleVim}
-                title={vimMode ? 'Mode Vim activé' : 'Activer le mode Vim'}
-                aria-label={vimMode ? 'Désactiver le mode Vim' : 'Activer le mode Vim'}
                 aria-pressed={vimMode}
               >
                 <Terminal size={14} />
-              </button>
-              <button className="document-pad__toolbar-btn" onClick={() => setHistoryOpen(v => !v)} title={t('editor.history')} aria-label={t('editor.history')} aria-expanded={historyOpen}>
+              </IconButton>
+              <IconButton size="sm" label={t('editor.history')} className="document-pad__toolbar-btn" onClick={() => setHistoryOpen(v => !v)} aria-expanded={historyOpen}>
                 <History size={14} />
-              </button>
+              </IconButton>
               {sourceUrl && (
                 <a
                   className="document-pad__toolbar-btn document-pad__source-link"
@@ -1338,15 +1345,13 @@ ${renderedHtml}
                   <ExternalLink size={14} /> Source
                 </a>
               )}
-              <button
+              <IconButton size="sm" label={snapshotBlockedReason || (snapshotStatus === 'saving' ? t('editor.snapshotSaving') : t('editor.snapshot'))}
                 className="document-pad__toolbar-btn"
                 onClick={manualSnapshot}
                 disabled={Boolean(snapshotBlockedReason) || snapshotStatus === 'saving'}
-                title={snapshotBlockedReason || (snapshotStatus === 'saving' ? t('editor.snapshotSaving') : t('editor.snapshot'))}
-                aria-label={snapshotBlockedReason || (snapshotStatus === 'saving' ? t('editor.snapshotSaving') : t('editor.snapshot'))}
               >
                 <Bookmark size={14} />
-              </button>
+              </IconButton>
               {snapshotMessage && (
                 <span
                   className="document-pad__status"
@@ -1356,31 +1361,25 @@ ${renderedHtml}
                   {snapshotMessage}
                 </span>
               )}
-              <button className="document-pad__toolbar-btn" onClick={clipUrl} disabled={clipping} title={t('editor.clipTitle')} aria-label={t('editor.clipTitle')}>
+              <IconButton size="sm" label={t('editor.clipTitle')} className="document-pad__toolbar-btn" onClick={() => setClipOpen(true)} disabled={clipping}>
                 <Globe size={14} />{clipping ? '…' : ''}
-              </button>
-              <button className="document-pad__toolbar-btn" onClick={exportMarkdown} title={t('editor.exportMd')} aria-label={t('editor.exportMd')}>
+              </IconButton>
+              <Button variant="ghost" size="sm" className="document-pad__toolbar-btn" onClick={exportMarkdown} title={t('editor.exportMd')} aria-label={t('editor.exportMd')}>
                 <Download size={14} /> .md
-              </button>
-              <button className="document-pad__toolbar-btn" onClick={exportPdf} title={t('editor.exportPdf')} aria-label={t('editor.exportPdf')}>
+              </Button>
+              <Button variant="ghost" size="sm" className="document-pad__toolbar-btn" onClick={exportPdf} title={t('editor.exportPdf')} aria-label={t('editor.exportPdf')}>
                 <FileText size={14} /> PDF
-              </button>
-              <button
+              </Button>
+              <IconButton size="sm" label="Enregistrer comme template"
                 className="document-pad__toolbar-btn"
-                title="Enregistrer comme template"
-                aria-label="Enregistrer comme template"
-                onClick={() => {
-                  const name = prompt('Nom du template ?', '');
-                  if (!name?.trim()) return;
-                  saveUserTemplate({ icon: '📝', title: name.trim(), content });
-                }}
+                onClick={() => setTemplateOpen(true)}
               >
                 <Save size={14} />
-              </button>
+              </IconButton>
               {saveStatusControl}
-              <button className="document-pad__toolbar-btn" onClick={onToggleFocus} title={t('editor.focus')} aria-label={t('editor.focus')}>
+              <IconButton size="sm" label={t('editor.focus')} className="document-pad__toolbar-btn" onClick={onToggleFocus}>
                 <Maximize2 size={14} />
-              </button>
+              </IconButton>
             </>
           )}
         </div>
@@ -1388,9 +1387,9 @@ ${renderedHtml}
       )}
 
       {focusMode && (
-        <button className="document-pad__focus-exit" onClick={onToggleFocus} title={t('editor.exitFocus')} aria-label={t('editor.exitFocus')}>
+        <IconButton size="sm" label={t('editor.exitFocus')} className="document-pad__focus-exit" onClick={onToggleFocus}>
           <Minimize2 size={15} />
-        </button>
+        </IconButton>
       )}
 
       {exportError && <div className="document-pad__recovery-error" role="alert">{exportError}</div>}
@@ -1497,17 +1496,17 @@ ${renderedHtml}
                   <div className="document-pad__toc">
                     <div className="document-pad__toc-header">
                       <span>Sommaire</span>
-                      <button type="button" onClick={() => setTocOpen(false)} aria-label="Fermer le sommaire">×</button>
+                      <IconButton size="sm" label="Fermer le sommaire" onClick={() => setTocOpen(false)}>×</IconButton>
                     </div>
                     <nav className="document-pad__toc-list">
                       {tocItems.map((item, i) => (
-                        <button
+                        <Button variant="ghost" size="sm"
                           key={i}
                           className={`document-pad__toc-item document-pad__toc-item--h${item.level}`}
                           onClick={() => scrollToHeading(item.slug)}
                         >
                           {item.text}
-                        </button>
+                        </Button>
                       ))}
                     </nav>
                   </div>
@@ -1536,13 +1535,13 @@ ${renderedHtml}
                     </div>
                     <div className="document-pad__backlinks-list">
                       {backlinks.map(bl => (
-                        <button
+                        <Button variant="ghost" size="sm"
                           key={bl.id}
                           className="document-pad__backlink-item"
                           onClick={() => onSelectPad?.(bl.id)}
                         >
                           {bl.display_name}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   </div>
@@ -1555,7 +1554,7 @@ ${renderedHtml}
                     </div>
                     <div className="document-pad__backlinks-list">
                       {related.map(r => (
-                        <button
+                        <Button variant="ghost" size="sm"
                           key={r.pad_id}
                           className="document-pad__backlink-item document-pad__related-item"
                           onClick={() => onSelectPad?.(r.pad_id)}
@@ -1565,7 +1564,7 @@ ${renderedHtml}
                           <span className="document-pad__related-score">
                             {Math.round(r.score * 100)}%
                           </span>
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   </div>
@@ -1581,6 +1580,21 @@ ${renderedHtml}
           </div>
         )}
       </div>
+
+      <Dialog open={clipOpen} onClose={() => setClipOpen(false)} title={t('editor.clipTitle')}>
+        <Input label={t('editor.clipPrompt')} value={clipValue} onChange={e => setClipValue(e.target.value)} placeholder="https://…" autoFocus />
+        <div className="document-pad__dialog-actions">
+          <Button variant="ghost" onClick={() => setClipOpen(false)}>Annuler</Button>
+          <Button loading={clipping} disabled={!clipValue.trim()} onClick={() => { setClipOpen(false); void clipUrl(clipValue); }}>Importer</Button>
+        </div>
+      </Dialog>
+      <Dialog open={templateOpen} onClose={() => setTemplateOpen(false)} title="Enregistrer comme template">
+        <Input label="Nom du template" value={templateName} onChange={e => setTemplateName(e.target.value)} autoFocus />
+        <div className="document-pad__dialog-actions">
+          <Button variant="ghost" onClick={() => setTemplateOpen(false)}>Annuler</Button>
+          <Button disabled={!templateName.trim()} onClick={() => { saveUserTemplate({ icon: '📝', title: templateName.trim(), content }); setTemplateName(''); setTemplateOpen(false); }}>Enregistrer</Button>
+        </div>
+      </Dialog>
     </div>
   );
 };

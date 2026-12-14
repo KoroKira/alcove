@@ -21,6 +21,7 @@ import OllamaSetup from './OllamaSetup';
 import ModelManager from './ModelManager';
 import './AIPanel.scss';
 import { pressable } from '../lib/a11y';
+import { Badge, Button, Dialog, EmptyState, IconButton, Input, Skeleton } from './primitives';
 
 /* ─── Types ─── */
 
@@ -195,9 +196,9 @@ export default function AIPanel({
     } catch { /* ignore */ }
   }, [activeConvId, loadConversations]);
 
-  const renameConversation = useCallback(async (id: string, current: string) => {
-    const title = window.prompt(t('ai.convRename'), current);
-    if (title === null || !title.trim()) return;
+  const [renameTarget, setRenameTarget] = useState<{ id: string; title: string } | null>(null);
+  const renameConversation = useCallback(async (id: string, title: string) => {
+    if (!title.trim()) return;
     try {
       await fetch(`/api/ai/conversations/${id}`, {
         method: 'PUT',
@@ -621,21 +622,18 @@ export default function AIPanel({
           <Sparkles size={14} />
           {t('ai.title')}
         </div>
-        <span className={`ai-panel__header-badge${!isAvailable ? (starting ? ' ai-panel__header-badge--starting' : ' ai-panel__header-badge--offline') : ''}`}>
-          {available === null ? '…' : isAvailable ? 'Ollama' : starting ? 'Démarrage…' : t('ai.offline')}
-        </span>
+        <Badge tone={!isAvailable && !starting ? 'danger' : 'accent'}>{available === null ? '…' : isAvailable ? 'Ollama' : starting ? 'Démarrage…' : t('ai.offline')}</Badge>
         {isAvailable && (
-          <button
+          <IconButton size="sm" label="Gérer les modèles"
             className={`ai-panel__mgr-btn${showModelMgr ? ' ai-panel__mgr-btn--active' : ''}`}
             onClick={() => setShowModelMgr(v => !v)}
-            title="Gérer les modèles"
           >
             <Settings size={13} />
-          </button>
+          </IconButton>
         )}
-        <button className="ai-panel__close" onClick={onClose} title={t('pomodoro.close')}>
+        <IconButton size="sm" label={t('pomodoro.close')} className="ai-panel__close" onClick={onClose}>
           <X size={15} />
-        </button>
+        </IconButton>
       </div>
 
       {/* Auto-starting state */}
@@ -663,25 +661,24 @@ export default function AIPanel({
         <>
           {/* Mode tabs */}
           <div className="ai-panel__mode-tabs">
-            <button
+            <Button variant="ghost" size="sm"
               className={`ai-panel__mode-tab${panelMode === 'chat' ? ' ai-panel__mode-tab--active' : ''}`}
               onClick={() => setPanelMode('chat')}
             >
               <Bot size={12} /> Chat
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost" size="sm"
               className={`ai-panel__mode-tab${panelMode === 'rag' ? ' ai-panel__mode-tab--active' : ''}`}
               onClick={() => setPanelMode('rag')}
             >
               <Search size={12} /> {t('ai.ragMode')}
-            </button>
-            <button
+            </Button>
+            <IconButton size="sm" label={t('ai.memoryTabTitle', 'Mémoire persistante de l\'assistant')}
               className={`ai-panel__mode-tab${panelMode === 'memory' ? ' ai-panel__mode-tab--active' : ''}`}
               onClick={() => setPanelMode('memory')}
-              title={t('ai.memoryTabTitle', 'Mémoire persistante de l\'assistant')}
             >
               <Brain size={12} /> {t('ai.memoryMode', 'Mémoire')}
-            </button>
+            </IconButton>
           </div>
 
           {/* ── CHAT MODE ── */}
@@ -689,7 +686,7 @@ export default function AIPanel({
             <>
               {/* Conversation bar — history + new thread */}
               <div className="ai-panel__conv-bar">
-                <button
+                <Button variant="ghost" size="sm"
                   className={`ai-panel__conv-btn${showHistory ? ' ai-panel__conv-btn--active' : ''}`}
                   onClick={() => setShowHistory(v => !v)}
                   title={t('ai.convHistory')}
@@ -697,22 +694,21 @@ export default function AIPanel({
                   <MessageSquare size={13} />
                   <span>{t('ai.convHistory')}</span>
                   {conversations.length > 0 && <span className="ai-panel__conv-count">{conversations.length}</span>}
-                </button>
-                <button
+                </Button>
+                <IconButton size="sm" label={t('ai.convNew')}
                   className="ai-panel__conv-btn"
                   onClick={newConversation}
                   disabled={messages.length === 0 && !activeConvId}
-                  title={t('ai.convNew')}
                 >
                   <Plus size={13} />
                   <span>{t('ai.convNew')}</span>
-                </button>
+                </IconButton>
               </div>
 
               {showHistory && (
                 <div className="ai-panel__conv-list">
                   {conversations.length === 0 && (
-                    <div className="ai-panel__conv-empty">{t('ai.convEmpty')}</div>
+                    <EmptyState title={t('ai.convEmpty')} />
                   )}
                   {conversations.map(c => (
                     <div
@@ -727,20 +723,18 @@ export default function AIPanel({
                         aria-current={c.id === activeConvId ? 'true' : undefined}
                       >{c.title}</span>
                       <span className="ai-panel__conv-item-count">{c.message_count}</span>
-                      <button
+                      <IconButton size="sm" label={t('ai.convRename')}
                         className="ai-panel__conv-item-action"
-                        onClick={e => { e.stopPropagation(); renameConversation(c.id, c.title); }}
-                        title={t('ai.convRename')}
+                        onClick={e => { e.stopPropagation(); setRenameTarget({ id: c.id, title: c.title }); }}
                       >
                         <Pencil size={11} />
-                      </button>
-                      <button
+                      </IconButton>
+                      <IconButton size="sm" label={t('ai.convDelete')}
                         className="ai-panel__conv-item-action ai-panel__conv-item-action--danger"
                         onClick={e => { e.stopPropagation(); deleteConversation(c.id); }}
-                        title={t('ai.convDelete')}
                       >
                         <Trash2 size={11} />
-                      </button>
+                      </IconButton>
                     </div>
                   ))}
                 </div>
@@ -755,13 +749,12 @@ export default function AIPanel({
                     : models.map(m => <option key={m} value={m}>{m}</option>)
                   }
                 </select>
-                <button
+                <IconButton size="sm" label={t('ai.customPromptTitle', 'Instructions personnalisées')}
                   className={`ai-panel__prompt-btn${showPromptSettings ? ' ai-panel__prompt-btn--active' : ''}${customPrompt.trim() ? ' ai-panel__prompt-btn--set' : ''}`}
                   onClick={() => setShowPromptSettings(v => !v)}
-                  title={t('ai.customPromptTitle', 'Instructions personnalisées')}
                 >
                   <Pencil size={12} />
-                </button>
+                </IconButton>
               </div>
 
               {/* Custom prompt settings */}
@@ -778,9 +771,9 @@ export default function AIPanel({
                     maxLength={2000}
                   />
                   {customPrompt.trim() && (
-                    <button className="ai-panel__prompt-clear" onClick={() => saveCustomPrompt('')}>
+                    <Button variant="ghost" size="sm" className="ai-panel__prompt-clear" onClick={() => saveCustomPrompt('')}>
                       {t('ai.customPromptClear', 'Effacer')}
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
@@ -788,37 +781,37 @@ export default function AIPanel({
               {/* Quick actions */}
               {hasDoc && (
                 <div className="ai-panel__quick-actions">
-                  <button className="ai-panel__quick-btn" onClick={handleSummarize} disabled={streaming}>
+                  <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={handleSummarize} disabled={streaming}>
                     <FileText size={12} /> {t('ai.summarize')}
-                  </button>
+                  </Button>
                   {onSuggestTags && (
-                    <button className="ai-panel__quick-btn" onClick={handleSuggestTags} disabled={streaming}>
+                    <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={handleSuggestTags} disabled={streaming}>
                       <Tag size={12} /> {t('ai.suggestTags')}
-                    </button>
+                    </Button>
                   )}
-                  <button className="ai-panel__quick-btn" onClick={handleImprove} disabled={streaming}>
+                  <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={handleImprove} disabled={streaming}>
                     <Pencil size={12} /> {t('ai.improve')}
-                  </button>
-                  <button className="ai-panel__quick-btn" onClick={handleSuggestLinks} disabled={streaming || suggestingLinks}>
+                  </Button>
+                  <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={handleSuggestLinks} disabled={streaming || suggestingLinks}>
                     {suggestingLinks ? <Loader size={12} className="ai-spin" /> : <Link size={12} />} {t('ai.suggestLinks')}
-                  </button>
+                  </Button>
                   {onInsertContent && (
-                    <button className="ai-panel__quick-btn" onClick={handleGenerateFlashcards} disabled={streaming || generatingFlashcards}>
+                    <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={handleGenerateFlashcards} disabled={streaming || generatingFlashcards}>
                       {generatingFlashcards ? <Loader size={12} className="ai-spin" /> : <Zap size={12} />} {t('ai.generateFlashcards')}
-                    </button>
+                    </Button>
                   )}
                   {onInsertContent && (
-                    <button className="ai-panel__quick-btn" onClick={handleGenerateDiagram} disabled={streaming || generatingDiagram}>
+                    <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={handleGenerateDiagram} disabled={streaming || generatingDiagram}>
                       {generatingDiagram ? <Loader size={12} className="ai-spin" /> : <Workflow size={12} />} {t('ai.generateDiagram')}
-                    </button>
+                    </Button>
                   )}
-                  <button className="ai-panel__quick-btn" onClick={handleGenerateQuiz} disabled={streaming || generatingQuiz}>
+                  <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={handleGenerateQuiz} disabled={streaming || generatingQuiz}>
                     {generatingQuiz ? <Loader size={12} className="ai-spin" /> : <HelpCircle size={12} />} {t('ai.generateQuiz', { defaultValue: 'Quiz' })}
-                  </button>
+                  </Button>
                   {onInsertContent && (
-                    <button className="ai-panel__quick-btn" onClick={handleExtractEntities} disabled={streaming || extractingEntities}>
+                    <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={handleExtractEntities} disabled={streaming || extractingEntities}>
                       {extractingEntities ? <Loader size={12} className="ai-spin" /> : <Users size={12} />} {t('ai.extractEntities', { defaultValue: 'Entités' })}
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
@@ -829,9 +822,9 @@ export default function AIPanel({
                   <div className="ai-panel__link-suggestions-title">
                     {t('ai.entitiesTitle', { defaultValue: 'Entités détectées' })}
                     {entityResults.some(r => r.status === 'ready') && (
-                      <button className="ai-panel__entities-createall" onClick={createAllEntityPads}>
+                      <Button variant="ghost" size="sm" className="ai-panel__entities-createall" onClick={createAllEntityPads}>
                         {t('ai.entitiesCreateAll', { defaultValue: 'Tout créer' })}
-                      </button>
+                      </Button>
                     )}
                   </div>
                   {entityResults.map((r, i) => (
@@ -855,9 +848,9 @@ export default function AIPanel({
                       {r.status === 'ready' && r.summary && (
                         <>
                           <p className="ai-panel__entity-excerpt">{r.summary.extract.slice(0, 160)}{r.summary.extract.length > 160 ? '…' : ''}</p>
-                          <button className="ai-panel__entity-create" onClick={() => createEntityPad(i)}>
+                          <Button variant="ghost" size="sm" className="ai-panel__entity-create" onClick={() => createEntityPad(i)}>
                             {t('ai.entitiesCreate', { defaultValue: 'Créer la fiche' })}
-                          </button>
+                          </Button>
                         </>
                       )}
                     </div>
@@ -883,8 +876,8 @@ export default function AIPanel({
                       <span className="ai-panel__link-name">[[{l.name}]]</span>
                       {l.accepted === null && (
                         <div className="ai-panel__link-actions">
-                          <button onClick={() => acceptLink(l.name)} title="Insérer">✓</button>
-                          <button onClick={() => rejectLink(l.name)} title="Ignorer">✕</button>
+                          <IconButton size="sm" label="Insérer" onClick={() => acceptLink(l.name)}>✓</IconButton>
+                          <IconButton size="sm" label="Ignorer" onClick={() => rejectLink(l.name)}>✕</IconButton>
                         </div>
                       )}
                       {l.accepted === true && <span className="ai-panel__link-status">✓ inséré</span>}
@@ -902,10 +895,7 @@ export default function AIPanel({
               {/* Messages */}
               <div className="ai-panel__messages">
                 {messages.length === 0 && (
-                  <div className="ai-panel__empty">
-                    <Bot size={32} />
-                    <div>{t('ai.placeholder')}</div>
-                  </div>
+                  <EmptyState icon={<Bot size={32} />} title={t('ai.placeholder')} />
                 )}
                 {messages.map((msg, i) => {
                   const displayed = msg.role === 'assistant' ? filterThinkBlocks(msg.content) : msg.content;
@@ -921,13 +911,12 @@ export default function AIPanel({
                         <>
                           <div className="ai-msg__content">{displayed}</div>
                           {msg.role === 'assistant' && displayed && onInsertContent && (
-                            <button
+                            <IconButton size="sm" label={t('ai.insertIntoPad')}
                               className="ai-msg__insert-btn"
                               onClick={() => onInsertContent(displayed)}
-                              title={t('ai.insertIntoPad')}
                             >
                               <ArrowDownToLine size={11} /> {t('ai.insertIntoPad')}
-                            </button>
+                            </IconButton>
                           )}
                         </>
                       )}
@@ -958,7 +947,7 @@ export default function AIPanel({
                     </div>
                   )}
                   <div className="ai-panel__memory-proposal-actions">
-                    <button
+                    <Button variant="ghost" size="sm"
                       className="ai-panel__memory-btn ai-panel__memory-btn--primary"
                       onClick={acceptProposal}
                       disabled={proposalSaving}
@@ -967,14 +956,14 @@ export default function AIPanel({
                         ? <Loader size={11} className="ai-spin" />
                         : <Check size={11} />}
                       {' '}{t('ai.memoryAccept', 'Mémoriser')}
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="ghost" size="sm"
                       className="ai-panel__memory-btn"
                       onClick={dismissProposal}
                       disabled={proposalSaving}
                     >
                       {t('ai.memoryDismiss', 'Ignorer')}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -990,14 +979,13 @@ export default function AIPanel({
                   onKeyDown={handleKeyDown}
                   rows={1}
                 />
-                <button
+                <IconButton size="sm" label={streaming ? t('ai.stop') : t('ai.send')}
                   className="ai-panel__send"
                   onClick={handleSubmit}
                   disabled={!streaming && !input.trim()}
-                  title={streaming ? t('ai.stop') : t('ai.send')}
                 >
                   {streaming ? '■' : <Send size={14} />}
-                </button>
+                </IconButton>
               </div>
             </>
           )}
@@ -1010,7 +998,7 @@ export default function AIPanel({
                 <div className="ai-panel__rag-desc">{t('ai.ragDesc')}</div>
                 <PersonaPicker />
                 {padId && (
-                  <button
+                  <Button variant="ghost" size="sm"
                     className="ai-panel__rag-index-btn"
                     onClick={handleIndexCurrentPad}
                     disabled={indexing}
@@ -1019,9 +1007,9 @@ export default function AIPanel({
                       ? <><Loader size={11} className="ai-spin" /> {t('ai.ragIndexing')}</>
                       : t('ai.ragIndexCurrent', 'Indexer ce pad')
                     }
-                  </button>
+                  </Button>
                 )}
-                <button
+                <Button variant="ghost" size="sm"
                   className="ai-panel__rag-index-btn"
                   onClick={handleIndexAll}
                   disabled={indexing}
@@ -1030,12 +1018,12 @@ export default function AIPanel({
                     ? <><Loader size={11} className="ai-spin" /> {t('ai.ragIndexing')}</>
                     : t('ai.ragIndexAll')
                   }
-                </button>
+                </Button>
                 {indexLogs.length > 0 && (
                   <div className="ai-panel__rag-index-logs">
-                    <button className="ai-panel__logs-toggle" onClick={() => setShowIndexLogs(v => !v)}>
+                    <Button variant="ghost" size="sm" className="ai-panel__logs-toggle" onClick={() => setShowIndexLogs(v => !v)}>
                       Logs {showIndexLogs ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-                    </button>
+                    </Button>
                     {showIndexLogs && (
                       <div className="ai-panel__rag-log-box" role="status" aria-live="polite" aria-atomic="true">
                         {indexLogs.map((l, i) => <div key={i} className="ai-panel__rag-log-line">{l}</div>)}
@@ -1048,10 +1036,7 @@ export default function AIPanel({
               {/* RAG messages */}
               <div className="ai-panel__messages">
                 {ragMessages.length === 0 && (
-                  <div className="ai-panel__empty">
-                    <Search size={32} />
-                    <div>{t('ai.ragPlaceholder')}</div>
-                  </div>
+                  <EmptyState icon={<Search size={32} />} title={t('ai.ragPlaceholder')} />
                 )}
                 {ragMessages.map((msg, i) => (
                   <ChatMessage
@@ -1078,13 +1063,13 @@ export default function AIPanel({
                   onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleRagSend(); } }}
                   rows={1}
                 />
-                <button
+                <Button variant="ghost" size="sm"
                   className="ai-panel__send"
                   onClick={() => handleRagSend()}
                   disabled={!ragQuery.trim() || ragStreaming}
                 >
                   {ragStreaming ? '■' : <Search size={14} />}
-                </button>
+                </Button>
               </div>
             </>
           )}
@@ -1099,8 +1084,9 @@ export default function AIPanel({
                 )}
               </div>
               {memory.loading && memory.slots.length === 0 && (
-                <div className="ai-panel__memory-loading">
-                  <Loader size={14} className="ai-spin" />
+                <div className="ai-panel__memory-loading" aria-busy="true">
+                  <Skeleton height={14} />
+                  <Skeleton height={14} width="80%" />
                 </div>
               )}
               {memory.slots.map(slot => {
@@ -1143,6 +1129,14 @@ export default function AIPanel({
           )}
         </>
       )}
+
+      <Dialog open={renameTarget !== null} onClose={() => setRenameTarget(null)} title={t('ai.convRename')}>
+        <Input label={t('ai.convRename')} value={renameTarget?.title ?? ''} onChange={e => setRenameTarget(prev => prev ? { ...prev, title: e.target.value } : prev)} autoFocus />
+        <div className="ai-panel__dialog-actions">
+          <Button variant="ghost" onClick={() => setRenameTarget(null)}>Annuler</Button>
+          <Button disabled={!renameTarget?.title.trim()} onClick={() => { if (renameTarget) void renameConversation(renameTarget.id, renameTarget.title); setRenameTarget(null); }}>Renommer</Button>
+        </div>
+      </Dialog>
     </div>
   );
 }
