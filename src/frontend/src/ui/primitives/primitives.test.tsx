@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Button, Dialog, IconButton, Input, ToastProvider, useToast } from './index';
+import { Button, Dialog, IconButton, Input, Menu, Select, ToastProvider, useToast } from './index';
 
 describe('Button', () => {
   it('renders variants and forwards clicks', () => {
@@ -155,5 +155,75 @@ describe('Toast timers', () => {
     expect(clearSpy).toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
     clearSpy.mockRestore();
+  });
+});
+
+
+describe('Select', () => {
+  const options = [
+    { value: 'document', label: 'Document' },
+    { value: 'canvas', label: 'Canvas' },
+    { value: 'kanban', label: 'Kanban', disabled: true },
+    { value: 'latex', label: 'LaTeX' },
+  ];
+
+  it('opens, moves with arrows skipping disabled options, selects and restores focus', () => {
+    const onChange = vi.fn();
+    render(<Select label="Type de pad" value="document" onChange={onChange} options={options} />);
+    const trigger = screen.getByRole('button', { name: /Document/ });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('listbox', { name: 'Type de pad' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Document' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(screen.getByRole('option', { name: 'Document' }), { key: 'ArrowDown' });
+    expect(screen.getByRole('option', { name: 'Canvas' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('option', { name: 'Canvas' }), { key: 'ArrowDown' });
+    expect(screen.getByRole('option', { name: 'LaTeX' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('option', { name: 'LaTeX' }), { key: 'Enter' });
+    expect(onChange).toHaveBeenCalledWith('latex');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('supports typeahead and Escape without changing the value', () => {
+    const onChange = vi.fn();
+    render(<Select aria-label="Type" value="document" onChange={onChange} options={options} />);
+    fireEvent.click(screen.getByRole('button', { name: /Document/ }));
+    fireEvent.keyDown(screen.getByRole('option', { name: 'Document' }), { key: 'c' });
+    expect(screen.getByRole('option', { name: 'Canvas' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('option', { name: 'Canvas' }), { key: 'Escape' });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+});
+
+describe('Menu', () => {
+  it('opens with keyboard, navigates, activates an item and closes on Escape', () => {
+    const rename = vi.fn();
+    const remove = vi.fn();
+    render(
+      <Menu
+        label="Actions"
+        ariaLabel="Actions du pad"
+        items={[
+          { id: 'rename', label: 'Renommer', onSelect: rename },
+          { id: 'archive', label: 'Archiver', disabled: true, onSelect: vi.fn() },
+          { id: 'delete', label: 'Supprimer', danger: true, onSelect: remove },
+        ]}
+      />,
+    );
+    const trigger = screen.getByRole('button', { name: /Actions/ });
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    expect(screen.getByRole('menu', { name: 'Actions du pad' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Renommer' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Renommer' }), { key: 'ArrowDown' });
+    expect(screen.getByRole('menuitem', { name: 'Supprimer' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Supprimer' }), { key: 'Escape' });
+    expect(remove).not.toHaveBeenCalled();
+    expect(trigger).toHaveFocus();
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Renommer' }));
+    expect(rename).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });
