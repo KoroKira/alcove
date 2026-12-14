@@ -128,12 +128,16 @@ def test_latex_runs_with_paranoid_file_access(monkeypatch):
     from routers import latex_router
     seen = {}
 
-    def fake_run(cmd, **kwargs):
+    class FakeProc:
+        async def communicate(self):
+            return b"", b""
+
+    async def fake_exec(*cmd, **kwargs):
         seen["env"] = kwargs["env"]
         seen["cmd"] = cmd
-        return SimpleNamespace(stdout="", stderr="", returncode=1)
+        return FakeProc()
 
-    monkeypatch.setattr(latex_router.subprocess, "run", fake_run)
+    monkeypatch.setattr(latex_router.asyncio, "create_subprocess_exec", fake_exec)
     asyncio.run(latex_router.compile_latex(latex_router.LatexCompileRequest(source="\\input{/etc/passwd}"), object()))
     assert seen["env"]["openin_any"] == "p" and seen["env"]["openout_any"] == "p" and seen["env"]["shell_escape"] == "f"
     assert "-no-shell-escape" in seen["cmd"]
