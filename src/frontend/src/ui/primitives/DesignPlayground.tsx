@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Inbox, Moon, Plus, Search, Settings, Sun, Trash2 } from 'lucide-react';
 import { applyTheme, getTheme } from '../../themes';
-import { Badge, Button, Dialog, EmptyState, IconButton, Input, Kbd, Skeleton, ToastProvider, useToast } from './index';
+import { Badge, Button, Dialog, EmptyState, IconButton, Input, Kbd, Menu, Select, Skeleton, ToastProvider, useToast } from './index';
 import './primitives.scss';
 
 /**
@@ -11,6 +11,7 @@ import './primitives.scss';
 function PlaygroundBody() {
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [padType, setPadType] = useState('document');
   const [dark, setDark] = useState(() => document.documentElement.getAttribute('data-dark') === '1');
 
   const toggleTheme = () => {
@@ -95,6 +96,34 @@ function PlaygroundBody() {
           <Input label="Titre du pad" placeholder="Ex. Notes de réunion" hint="Visible par les membres du workspace." />
           <Input label="Email" type="email" defaultValue="pas-un-email" error="Adresse email invalide." />
           <Input label="Désactivé" disabled defaultValue="Lecture seule" />
+        </section>
+
+        <section style={section}>
+          <h2 style={heading}>Select &amp; Menu</h2>
+          <div style={row}>
+            <div style={{ minWidth: 240 }}>
+              <Select
+                label="Type de pad"
+                value={padType}
+                onChange={setPadType}
+                options={[
+                  { value: 'document', label: 'Document' },
+                  { value: 'canvas', label: 'Canvas' },
+                  { value: 'kanban', label: 'Kanban' },
+                  { value: 'latex', label: 'LaTeX' },
+                ]}
+              />
+            </div>
+            <Menu
+              label="Actions"
+              ariaLabel="Actions du pad"
+              items={[
+                { id: 'rename', label: 'Renommer', shortcut: 'F2', onSelect: () => toast({ message: 'Renommer' }) },
+                { id: 'duplicate', label: 'Dupliquer', shortcut: '⌘D', onSelect: () => toast({ message: 'Dupliquer' }) },
+                { id: 'delete', label: 'Supprimer', danger: true, onSelect: () => toast({ message: 'Supprimer', tone: 'error' }) },
+              ]}
+            />
+          </div>
         </section>
 
         <section style={section}>

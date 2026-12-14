@@ -9,7 +9,7 @@ import { CANVAS_TEMPLATES, CanvasTemplate } from '../constants/templates';
 import { cardTint } from '../lib/cardTint';
 import './Dashboard.scss';
 import { pressable } from '../lib/a11y';
-import { Button, IconButton, Input, EmptyState, Skeleton, useToast } from './primitives';
+import { Button, IconButton, Input, EmptyState, Skeleton, Select, useToast } from './primitives';
 import { apiFetch } from '../api/client';
 
 interface Props {
@@ -478,24 +478,38 @@ const Dashboard: React.FC<Props> = ({
                 </div>
               </div>
               <div className="dashboard__sort">
-                <select value={sortKey} onChange={e => setSortKey(e.target.value as SortKey)} aria-label={t('dashboard.sortLabel')}>
-                  <option value="updated">{t('dashboard.sortUpdatedRecent')}</option><option value="created">{t('dashboard.sortCreatedRecent')}</option><option value="name">{t('dashboard.sort.name')}</option><option value="type">{t('dashboard.sort.type')}</option>
-                </select>
+                <Select size="sm" value={sortKey} onChange={value => setSortKey(value as SortKey)} aria-label={t('dashboard.sortLabel')} options={[
+                  { value: 'updated', label: t('dashboard.sortUpdatedRecent') },
+                  { value: 'created', label: t('dashboard.sortCreatedRecent') },
+                  { value: 'name', label: t('dashboard.sort.name') },
+                  { value: 'type', label: t('dashboard.sort.type') },
+                ]} />
                 <IconButton size="sm" label={t('dashboard.layoutGrid')} className={layoutMode === 'grid' ? 'active' : ''} onClick={() => setLayoutMode('grid')} aria-pressed={layoutMode === 'grid'}><Grid2X2 size={14} /></IconButton>
                 <IconButton size="sm" label={t('dashboard.layoutList')} className={layoutMode === 'list' ? 'active' : ''} onClick={() => setLayoutMode('list')} aria-pressed={layoutMode === 'list'}><List size={14} /></IconButton>
               </div>
             </div>
             <div className="dashboard__filters">
               <span><SlidersHorizontal size={13} /> {t('dashboard.filter')}</span>
-              <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} aria-label={t('dashboard.filterTypeLabel')}>
-                <option value="all">{t('dashboard.filterTypeAll')}</option><option value="document">{t('dashboard.filterTypeDocuments')}</option><option value="canvas">{t('dashboard.typeCanvas')}</option><option value="kanban">{t('dashboard.typeKanban')}</option><option value="gantt">{t('dashboard.typeGantt')}</option><option value="latex">{t('dashboard.typeLatex')}</option><option value="database">{t('dashboard.filterTypeDatabases')}</option>
-              </select>
-              <select value={folderFilter} onChange={e => setFolderFilter(e.target.value)} aria-label={t('dashboard.filterFolderLabel')}>
-                <option value="all">{t('dashboard.filterFolderAll')}</option><option value="__none">{t('dashboard.filterFolderNone')}</option>{folderList.map(folder => <option key={folder} value={folder}>{folder}</option>)}
-              </select>
-              <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as StatusFilter)} aria-label={t('dashboard.filterStatusLabel')}>
-                <option value="all">{t('dashboard.filterStatusAll')}</option><option value="ready">{t('dashboard.filterStatusReady')}</option><option value="empty">{t('dashboard.filterStatusEmpty')}</option><option value="saved">{t('dashboard.filterStatusSaved')}</option>
-              </select>
+              <Select size="sm" value={typeFilter} onChange={setTypeFilter} aria-label={t('dashboard.filterTypeLabel')} options={[
+                { value: 'all', label: t('dashboard.filterTypeAll') },
+                { value: 'document', label: t('dashboard.filterTypeDocuments') },
+                { value: 'canvas', label: t('dashboard.typeCanvas') },
+                { value: 'kanban', label: t('dashboard.typeKanban') },
+                { value: 'gantt', label: t('dashboard.typeGantt') },
+                { value: 'latex', label: t('dashboard.typeLatex') },
+                { value: 'database', label: t('dashboard.filterTypeDatabases') },
+              ]} />
+              <Select size="sm" value={folderFilter} onChange={setFolderFilter} aria-label={t('dashboard.filterFolderLabel')} options={[
+                { value: 'all', label: t('dashboard.filterFolderAll') },
+                { value: '__none', label: t('dashboard.filterFolderNone') },
+                ...folderList.map(folder => ({ value: folder, label: folder })),
+              ]} />
+              <Select size="sm" value={statusFilter} onChange={value => setStatusFilter(value as StatusFilter)} aria-label={t('dashboard.filterStatusLabel')} options={[
+                { value: 'all', label: t('dashboard.filterStatusAll') },
+                { value: 'ready', label: t('dashboard.filterStatusReady') },
+                { value: 'empty', label: t('dashboard.filterStatusEmpty') },
+                { value: 'saved', label: t('dashboard.filterStatusSaved') },
+              ]} />
               {(typeFilter !== 'all' || folderFilter !== 'all' || statusFilter !== 'all' || activeTag) && <Button variant="ghost" size="sm" onClick={() => { setTypeFilter('all'); setFolderFilter('all'); setStatusFilter('all'); setActiveTag(null); }}>{t('dashboard.resetFilters')}</Button>}
             </div>
             {tagList.length > 0 && (

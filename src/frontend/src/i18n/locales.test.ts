@@ -32,7 +32,7 @@ describe('locale parity', () => {
       expect(Object.keys(flat).sort()).toEqual(Object.keys(reference).sort());
       for (const [key, value] of Object.entries(flat)) {
         const placeholders = (s: string) => [...s.matchAll(/\{\{(\w+)\}\}/g)].map(m => m[1]).sort();
-        expect(placeholders(value), `${code}:${key}`).toEqual(placeholders(reference[key]??''));
+        expect(placeholders(value), `${code}:${key}`).toEqual(placeholders(reference[key] ?? ''));
         expect(value.trim(), `${code}:${key}`).not.toBe('');
       }
     });
