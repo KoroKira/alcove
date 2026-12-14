@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { writeStructuredPadDraft } from '../lib/structuredPadDraft';
 import DatabasePad from './DatabasePad';
@@ -147,18 +147,18 @@ describe('KanbanPad mobile card movement', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Modifier la carte Préparer la démo' }));
-    expect(screen.getByRole('dialog', { name: 'Modifier la carte Préparer la démo' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Enregistrer et fermer la carte' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Couleur Rose' })).toHaveAttribute('aria-pressed', 'false');
-    const dialog = screen.getByRole('dialog', { name: 'Modifier la carte Préparer la démo' });
-    const lastAction = screen.getByRole('button', { name: 'Supprimer la carte Préparer la démo' });
+    fireEvent.click(screen.getByRole('button', { name: 'kanban.editCard' }));
+    expect(screen.getByRole('dialog', { name: 'kanban.editCard' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'kanban.saveAndCloseCard' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'kanban.colorLabel' })[1]).toHaveAttribute('aria-pressed', 'false');
+    const dialog = screen.getByRole('dialog', { name: 'kanban.editCard' });
+    const lastAction = within(dialog).getByRole('button', { name: 'kanban.delete' });
     lastAction.focus();
     fireEvent.keyDown(lastAction, { key: 'Tab' });
     expect(dialog.querySelector('select')).toHaveFocus();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Colonne' }), { target: { value: 'done' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'kanban.column' }), { target: { value: 'done' } });
 
-    expect(screen.queryByRole('combobox', { name: 'Colonne' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'kanban.column' })).not.toBeInTheDocument();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       '/api/pad/kanban-mobile/data',
       expect.objectContaining({ method: 'PUT' }),
@@ -182,18 +182,18 @@ describe('GanttPad keyboard access', () => {
       />,
     );
 
-    const task = screen.getByRole('button', { name: 'Ouvrir les détails de la tâche Préparer la démo' });
+    const task = screen.getByRole('button', { name: 'gantt.openTaskDetailsAria' });
     fireEvent.keyDown(task, { key: 'Enter' });
 
-    expect(screen.getByRole('region', { name: 'Détails de la tâche Préparer la démo' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Fermer les détails de la tâche' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'gantt.detailRegionAria' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'gantt.closeDetails' })).toBeInTheDocument();
   });
 });
 
 describe.each([
   { name: 'database', Component: DatabasePad, data: firstPad, trigger: 'Nouvelle ligne' },
-  { name: 'kanban', Component: KanbanPad, data: { columns: [{ id: 'todo', title: 'Todo', cards: [] }], fieldSchema: [], updated_at: 'version-a' }, trigger: 'Ajouter' },
-  { name: 'gantt', Component: GanttPad, data: { tasks: [], fieldSchema: [], updated_at: 'version-a' }, trigger: 'Tâche' },
+  { name: 'kanban', Component: KanbanPad, data: { columns: [{ id: 'todo', title: 'Todo', cards: [] }], fieldSchema: [], updated_at: 'version-a' }, trigger: 'kanban.add' },
+  { name: 'gantt', Component: GanttPad, data: { tasks: [], fieldSchema: [], updated_at: 'version-a' }, trigger: 'gantt.task' },
 ])('$name metadata changes', ({ Component, data, trigger }) => {
   it('saves the edit after a metadata-only rename', async () => {
     const { updated_at: _version, ...serverData } = data;
@@ -228,7 +228,7 @@ describe.each([
     first: { columns: [{ id: 'todo', title: 'Todo', cards: [] }], fieldSchema: [] },
     second: { columns: [{ id: 'doing', title: 'Second pad', cards: [] }], fieldSchema: [] },
     Component: KanbanPad,
-    trigger: 'Ajouter',
+    trigger: 'kanban.add',
   },
   {
     name: 'GanttPad',
@@ -236,7 +236,7 @@ describe.each([
     first: { tasks: [], fieldSchema: [] },
     second: { tasks: [], fieldSchema: [] },
     Component: GanttPad,
-    trigger: 'Tâche',
+    trigger: 'gantt.task',
   },
 ])('$name autosave', ({ url, first, second, Component, trigger }) => {
   it('ignores a stale save conflict after switching to another pad', async () => {
@@ -270,7 +270,7 @@ describe.each([
     const Pad = Component as React.ComponentType<{ padId: string; data: any; onDataChange: (data: any) => void }>;
     render(<Pad padId="pad-conflict" data={{ ...first, updated_at: 'server-v2' }} onDataChange={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Écraser la version serveur avec ce brouillon' }));
+    fireEvent.click(screen.getByRole('button', { name: /overwriteServer/ }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3), { timeout: 2000 });
     expect(fetchMock.mock.calls.map(([input]) => input)).toEqual([
