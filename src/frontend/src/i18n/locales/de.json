@@ -90,6 +90,7 @@
     "textTooltip": "Textsuche in Titeln.", "aiTooltip": "Semantische Suche nach Bedeutung.", "text": "Text", "ai": "KI"
   },
   "command": {
+    "keyboardShortcuts": "Tastenkürzel",
     "placeholder": "Suchen oder Befehl ausführen…",
     "typeCanvas": "Canvas",
     "typeDocument": "Dokument",

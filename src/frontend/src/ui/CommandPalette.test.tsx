@@ -20,6 +20,20 @@ const callbacks = {
 };
 
 describe('CommandPalette accessibility', () => {
+  it('opens the keyboard shortcut reference from the palette', () => {
+    const onOpenShortcuts = vi.fn();
+    const onClose = vi.fn();
+    render(<CommandPalette tabs={[]} {...callbacks} onOpenShortcuts={onOpenShortcuts} onClose={onClose} />);
+
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'keyboardShortcuts' } });
+    expect(screen.getByRole('option', { name: 'command.keyboardShortcuts' })).toBeInTheDocument();
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(onOpenShortcuts).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('announces itself as a modal and keeps focus inside until it closes', () => {
     function Harness() {
       const [open, setOpen] = React.useState(false);

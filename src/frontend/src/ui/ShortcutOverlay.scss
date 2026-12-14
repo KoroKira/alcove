@@ -21,7 +21,7 @@
   flex-direction: column;
   max-height: 80vh;
   overflow: hidden;
-  width: 480px;
+  width: min(640px, calc(100% - 24px));
 }
 
 .shortcut__header {
@@ -58,6 +58,10 @@
 
   &::-webkit-scrollbar { width: 4px; }
   &::-webkit-scrollbar-thumb { background: var(--ap-bg3); border-radius: 2px; }
+
+  @media (max-width: 560px) {
+    column-count: 1;
+  }
 }
 
 .shortcut__group {

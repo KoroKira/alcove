@@ -110,6 +110,7 @@
     "ai": "IA"
   },
   "command": {
+    "keyboardShortcuts": "Raccourcis clavier",
     "placeholder": "Rechercher ou lancer une commande…",
     "typeCanvas": "Canvas",
     "typeDocument": "Document",

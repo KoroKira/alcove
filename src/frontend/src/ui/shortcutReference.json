@@ -1,0 +1,47 @@
+[
+  {
+    "title": "Global",
+    "titleFr": "Global",
+    "shortcuts": [
+      {"keys": ["Mod", "P"], "action": "Open or close the command palette", "actionFr": "Ouvrir ou fermer la palette de commandes"},
+      {"keys": ["Mod", "K"], "action": "Search pads in the command palette", "actionFr": "Chercher des pads dans la palette"},
+      {"keys": ["Mod", "D"], "action": "Toggle the dashboard", "actionFr": "Afficher ou masquer le tableau de bord"},
+      {"keys": ["Mod", "Shift", "H"], "action": "Toggle Home (the dashboard’s pads view)", "actionFr": "Afficher ou masquer l’accueil (vue des pads)"},
+      {"keys": ["Mod", "Shift", "G"], "action": "Toggle the knowledge graph", "actionFr": "Afficher ou masquer le graphe de liens"},
+      {"keys": ["Mod", "\\"], "action": "Collapse or expand the sidebar", "actionFr": "Réduire ou déployer la barre latérale"},
+      {"keys": ["Mod", "Shift", "O"], "action": "Toggle AI Chat", "actionFr": "Afficher ou masquer le chat IA"},
+      {"keys": ["Mod", "Shift", "A"], "action": "Open or close the Add dialog", "actionFr": "Ouvrir ou fermer la boîte Ajouter"},
+      {"keys": ["Mod", "N"], "action": "Open the note template picker when not typing", "actionFr": "Ouvrir les modèles de notes hors saisie"},
+      {"keys": ["Mod", "T"], "action": "Open today’s daily note", "actionFr": "Ouvrir la note du jour"},
+      {"keys": ["Mod", "Shift", "N"], "action": "Open Quick Capture", "actionFr": "Ouvrir la capture rapide"},
+      {"keys": ["Mod", "/"], "action": "Show or hide this shortcut reference", "actionFr": "Afficher ou masquer les raccourcis"}
+    ]
+  },
+  {
+    "title": "Canvas",
+    "titleFr": "Canvas",
+    "shortcuts": [
+      {"keys": ["Mod", "G"], "action": "Toggle the grid", "actionFr": "Afficher ou masquer la grille"},
+      {"keys": ["→ / ↓ / Space"], "action": "Next presentation slide", "actionFr": "Diapositive suivante en présentation"},
+      {"keys": ["← / ↑"], "action": "Previous presentation slide", "actionFr": "Diapositive précédente en présentation"},
+      {"keys": ["Esc"], "action": "Exit presentation mode", "actionFr": "Quitter le mode présentation"}
+    ]
+  },
+  {
+    "title": "Document",
+    "titleFr": "Document",
+    "shortcuts": [
+      {"keys": ["Mod", "Shift", "F"], "action": "Toggle focus mode", "actionFr": "Activer ou désactiver le mode focus"},
+      {"keys": ["Esc"], "action": "Exit focus mode", "actionFr": "Quitter le mode focus"}
+    ]
+  },
+  {
+    "title": "Kanban",
+    "titleFr": "Kanban",
+    "shortcuts": [
+      {"keys": ["Esc"], "action": "Save and close the card editor", "actionFr": "Enregistrer et fermer la carte"},
+      {"keys": ["Tab"], "action": "Move focus to the next field in the card editor", "actionFr": "Passer au champ suivant dans la carte"},
+      {"keys": ["Shift", "Tab"], "action": "Move focus to the previous field in the card editor", "actionFr": "Revenir au champ précédent dans la carte"}
+    ]
+  }
+]
