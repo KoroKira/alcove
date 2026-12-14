@@ -63,7 +63,7 @@ const fetchWorkspaceState = async (): Promise<WorkspaceState> => {
 };
 
 // API function to start the workspace
-const callStartWorkspace = async (): Promise<any> => {
+const callStartWorkspace = async (): Promise<unknown> => {
   const response = await fetch('/api/workspace/start', {
     method: 'POST',
   });
@@ -83,7 +83,7 @@ const callStartWorkspace = async (): Promise<any> => {
 };
 
 // API function to stop the workspace
-const callStopWorkspace = async (): Promise<any> => {
+const callStopWorkspace = async (): Promise<unknown> => {
   const response = await fetch('/api/workspace/stop', {
     method: 'POST',
   });

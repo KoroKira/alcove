@@ -21,7 +21,7 @@
  */
 
 // Define the interface for the debounced function
-export interface DebouncedFunction<T extends any[]> {
+export interface DebouncedFunction<T extends unknown[]> {
   (...args: T): void;
   /**
    * Immediately executes the debounced function with the last provided arguments
@@ -34,7 +34,7 @@ export interface DebouncedFunction<T extends any[]> {
   cancel: () => void;
 }
 
-export const debounce = <T extends any[]>(
+export const debounce = <T extends unknown[]>(
   fn: (...args: T) => void,
   delayMs: number,
 ): DebouncedFunction<T> => {

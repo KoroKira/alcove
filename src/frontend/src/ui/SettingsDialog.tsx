@@ -3,11 +3,12 @@ import { Dialog } from "@atyrode/excalidraw";
 import { Range } from "./Range";
 import { UserSettings } from "./types";
 import { DEFAULT_SETTINGS } from "../constants";
+import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
 
 import "./SettingsDialog.scss";
 
 interface SettingsDialogProps {
-  excalidrawAPI?: any;
+  excalidrawAPI?: ExcalidrawImperativeAPI | null;
   onClose?: () => void;
 }
 

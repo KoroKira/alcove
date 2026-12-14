@@ -5,6 +5,8 @@
  * so keyboard nav + filtering come for free.
  */
 
+import type * as Monaco from 'monaco-editor';
+
 let registered = false;
 
 interface SlashDef {
@@ -35,13 +37,13 @@ const SLASH_COMMANDS: SlashDef[] = [
   },
 ];
 
-export function registerSlashCommands(monaco: any) {
+export function registerSlashCommands(monaco: typeof Monaco) {
   if (registered) return;
   registered = true;
 
   monaco.languages.registerCompletionItemProvider('markdown', {
     triggerCharacters: ['/'],
-    provideCompletionItems(model: any, position: any) {
+    provideCompletionItems(model: Monaco.editor.ITextModel, position: Monaco.Position) {
       const lineToCursor: string = model.getValueInRange({
         startLineNumber: position.lineNumber,
         startColumn: 1,

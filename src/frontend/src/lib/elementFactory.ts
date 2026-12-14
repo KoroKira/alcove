@@ -30,10 +30,10 @@ interface BaseElementOptions {
   roundness?: { type: RoundnessType; value?: number };
   roughness?: number;
   opacity?: number;
-  boundElements?: any[] | null;
+  boundElements?: ExcalidrawElement["boundElements"];
   id?: string;
   locked?: boolean;
-  customData?: Record<string, any>;
+  customData?: Record<string, unknown>;
 }
 
 // Interface for embeddable element options
@@ -71,12 +71,12 @@ export class ExcalidrawElementFactory {
     version: number;
     versionNonce: number;
     isDeleted: boolean;
-    boundElements: any[] | null;
+    boundElements: ExcalidrawElement["boundElements"];
     id: string;
     locked: boolean;
     updated: number;
     index: null;
-    customData: Record<string, any>;
+    customData: Record<string, unknown>;
   } {
     return {
       x: options.x ?? defaults.x ?? 0,

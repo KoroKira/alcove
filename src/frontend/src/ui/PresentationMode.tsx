@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
+import type { ExcalidrawElement } from '@atyrode/excalidraw/element/types';
 import './PresentationMode.scss';
 
 interface Slide {
   id: string;
   label: string;
-  elements: any[];
+  elements: readonly ExcalidrawElement[];
 }
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
 }
 
 /* Group non-frame elements into clusters by proximity (simple grid bucketing) */
-function clusterElements(elements: any[]): any[][] {
+function clusterElements(elements: readonly ExcalidrawElement[]): ExcalidrawElement[][] {
   if (!elements.length) return [];
 
   // Sort by x position to cluster left→right
@@ -33,7 +34,7 @@ function clusterElements(elements: any[]): any[][] {
 
   // Bucket into columns of ~1200px
   const BUCKET = 1400;
-  const buckets = new Map<number, any[]>();
+  const buckets = new Map<number, ExcalidrawElement[]>();
   for (const el of sorted) {
     const key = Math.floor((el.x - minX) / BUCKET);
     if (!buckets.has(key)) buckets.set(key, []);
@@ -43,17 +44,17 @@ function clusterElements(elements: any[]): any[][] {
 }
 
 function buildSlides(api: ExcalidrawImperativeAPI): Slide[] {
-  const elements = api.getSceneElements().filter((el: any) => !el.isDeleted);
-  const frames = elements.filter((el: any) => el.type === 'frame');
+  const elements = api.getSceneElements().filter((el) => !el.isDeleted);
+  const frames = elements.filter((el) => el.type === 'frame');
 
   if (frames.length > 0) {
     // Sort frames by x position (left→right)
-    const sorted = [...frames].sort((a: any, b: any) => a.x - b.x);
-    return sorted.map((frame: any, i: number) => ({
+    const sorted = [...frames].sort((a, b) => a.x - b.x);
+    return sorted.map((frame, i) => ({
       id: frame.id,
-      label: frame.name || `Slide ${i + 1}`,
+      label: ('name' in frame ? frame.name : null) || `Slide ${i + 1}`,
       // Include the frame itself + all elements inside it
-      elements: elements.filter((el: any) => el.frameId === frame.id || el.id === frame.id),
+      elements: elements.filter((el) => el.frameId === frame.id || el.id === frame.id),
     }));
   }
 
@@ -112,7 +113,7 @@ export default function PresentationMode({ excalidrawAPI, onClose }: Props) {
     );
   }
 
-  const hasFrames = excalidrawAPI.getSceneElements().some((el: any) => el.type === 'frame' && !el.isDeleted);
+  const hasFrames = excalidrawAPI.getSceneElements().some((el) => el.type === 'frame' && !el.isDeleted);
 
   return (
     <div className="pres-mode">
