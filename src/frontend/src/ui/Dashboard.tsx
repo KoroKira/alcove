@@ -96,15 +96,15 @@ const Dashboard: React.FC<Props> = ({
   onClose,
   leftOffset = 0,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const typeLabels: Record<string, string> = {
     canvas: t('dashboard.typeCanvas'),
     document: t('dashboard.typeDocument'),
-    kanban: 'Kanban',
-    gantt: 'Gantt',
-    latex: 'LaTeX',
-    database: 'Database',
+    kanban: t('dashboard.typeKanban'),
+    gantt: t('dashboard.typeGantt'),
+    latex: t('dashboard.typeLatex'),
+    database: t('dashboard.typeDatabase'),
   };
   const [query, setQuery] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('updated');
@@ -150,7 +150,7 @@ const Dashboard: React.FC<Props> = ({
         setAiHits(new Set(results.map(r => r.pad_id)));
       } catch {
         setAiHits(new Set());
-        toast({ message: t('search.aiError', 'Recherche IA indisponible'), tone: 'error' });
+        toast({ message: t('dashboard.aiSearchError'), tone: 'error' });
       } finally {
         setAiSearching(false);
       }
@@ -210,7 +210,7 @@ const Dashboard: React.FC<Props> = ({
         setContentImages(data.images || {});
         setEmptyPadIds(new Set(data.empty || []));
       })
-      .catch(() => toast({ message: t('dashboard.previewsError', 'Impossible de charger les aperçus'), tone: 'error' }))
+      .catch(() => toast({ message: t('dashboard.previewsError'), tone: 'error' }))
       .finally(() => setPreviewsLoading(false));
   }, [tabs.length]);
 
@@ -259,7 +259,7 @@ const Dashboard: React.FC<Props> = ({
 
   const formatDate = (iso: string) => {
     const d = new Date(iso);
-    return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+    return d.toLocaleDateString(i18n.language, { day: '2-digit', month: 'short', year: 'numeric' });
   };
 
   /** Label de section pour une date : "Aujourd'hui" / "Hier" / date longue.
@@ -273,7 +273,7 @@ const Dashboard: React.FC<Props> = ({
     if (d.getTime() === today.getTime()) return t('dashboard.today');
     if (d.getTime() === y.getTime()) return t('dashboard.yesterday');
     const sameYear = d.getFullYear() === today.getFullYear();
-    return d.toLocaleDateString('fr-FR', sameYear
+    return d.toLocaleDateString(i18n.language, sameYear
       ? { weekday: 'long', day: 'numeric', month: 'long' }
       : { day: 'numeric', month: 'long', year: 'numeric' });
   };
@@ -346,8 +346,8 @@ const Dashboard: React.FC<Props> = ({
             {iconForType(tab.padType, 11)}
             {typeLabel}
           </span>
-          {tab.isScratch && <span className="dashboard__card-scratch">Scratch</span>}
-          {(tab.tags || []).includes('read-later') && <span className="dashboard__card-saved" title="À lire / favori"><Bookmark size={13} fill="currentColor" /></span>}
+          {tab.isScratch && <span className="dashboard__card-scratch">{t('dashboard.scratchBadge')}</span>}
+          {(tab.tags || []).includes('read-later') && <span className="dashboard__card-saved" title={t('dashboard.savedBadgeTitle')}><Bookmark size={13} fill="currentColor" /></span>}
         </div>
         <div className="dashboard__card-body">
           {sourceHost && (
@@ -370,7 +370,7 @@ const Dashboard: React.FC<Props> = ({
             <div className="dashboard__card-preview">{preview}</div>
           )}
           {emptyPadIds.has(tab.id) && (
-            <div className="dashboard__card-empty">Document vide · ouvre-le pour commencer</div>
+            <div className="dashboard__card-empty">{t('dashboard.emptyDocumentHint')}</div>
           )}
           {(tab.tags || []).some(tag => tag !== 'read-later') && (
             <div className="dashboard__card-tags">
@@ -381,7 +381,7 @@ const Dashboard: React.FC<Props> = ({
                   onClick={e => { e.stopPropagation(); setActiveTag(t => t === tag ? null : tag); }}
                   {...pressable(() => setActiveTag(t => t === tag ? null : tag))}
                   aria-pressed={activeTag === tag}
-                  title={`Filtrer par #${tag}`}
+                  title={t('dashboard.filterByTag', { tag })}
                 >{tag}</span>
               ))}
             </div>
@@ -401,7 +401,7 @@ const Dashboard: React.FC<Props> = ({
             <span className="dashboard__brand-mark"><LinkIcon size={17} /></span>
             <span>
               <strong>Alcove</strong>
-              <small>Ta mémoire personnelle, retrouvable.</small>
+              <small>{t('dashboard.tagline')}</small>
             </span>
           </div>
           <div className="dashboard__actions">
@@ -445,10 +445,10 @@ const Dashboard: React.FC<Props> = ({
           <>
             <div className="dashboard__capture">
               <div>
-                <strong>Garde ce qui compte.</strong>
-                <span>Ajoute un lien, une vidéo, un PDF ou une idée. Alcove résume, organise et te permet de tout retrouver.</span>
+                <strong>{t('dashboard.captureTitle')}</strong>
+                <span>{t('dashboard.captureDescription')}</span>
               </div>
-              <Button onClick={onUnifiedAdd}><Plus size={16} /> Ajouter une source</Button>
+              <Button onClick={onUnifiedAdd}><Plus size={16} /> {t('dashboard.addSource')}</Button>
             </div>
             <div className="dashboard__controls">
               <div className="dashboard__search-wrap">
@@ -478,25 +478,25 @@ const Dashboard: React.FC<Props> = ({
                 </div>
               </div>
               <div className="dashboard__sort">
-                <select value={sortKey} onChange={e => setSortKey(e.target.value as SortKey)} aria-label="Trier la bibliothèque">
-                  <option value="updated">Modifiés récemment</option><option value="created">Créés récemment</option><option value="name">Nom</option><option value="type">Type</option>
+                <select value={sortKey} onChange={e => setSortKey(e.target.value as SortKey)} aria-label={t('dashboard.sortLabel')}>
+                  <option value="updated">{t('dashboard.sortUpdatedRecent')}</option><option value="created">{t('dashboard.sortCreatedRecent')}</option><option value="name">{t('dashboard.sort.name')}</option><option value="type">{t('dashboard.sort.type')}</option>
                 </select>
-                <IconButton size="sm" label="Grille" className={layoutMode === 'grid' ? 'active' : ''} onClick={() => setLayoutMode('grid')} aria-pressed={layoutMode === 'grid'}><Grid2X2 size={14} /></IconButton>
-                <IconButton size="sm" label="Liste" className={layoutMode === 'list' ? 'active' : ''} onClick={() => setLayoutMode('list')} aria-pressed={layoutMode === 'list'}><List size={14} /></IconButton>
+                <IconButton size="sm" label={t('dashboard.layoutGrid')} className={layoutMode === 'grid' ? 'active' : ''} onClick={() => setLayoutMode('grid')} aria-pressed={layoutMode === 'grid'}><Grid2X2 size={14} /></IconButton>
+                <IconButton size="sm" label={t('dashboard.layoutList')} className={layoutMode === 'list' ? 'active' : ''} onClick={() => setLayoutMode('list')} aria-pressed={layoutMode === 'list'}><List size={14} /></IconButton>
               </div>
             </div>
             <div className="dashboard__filters">
-              <span><SlidersHorizontal size={13} /> Filtrer</span>
-              <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} aria-label="Type de pad">
-                <option value="all">Tous les types</option><option value="document">Documents</option><option value="canvas">Canvas</option><option value="kanban">Kanban</option><option value="gantt">Gantt</option><option value="latex">LaTeX</option><option value="database">Bases de données</option>
+              <span><SlidersHorizontal size={13} /> {t('dashboard.filter')}</span>
+              <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} aria-label={t('dashboard.filterTypeLabel')}>
+                <option value="all">{t('dashboard.filterTypeAll')}</option><option value="document">{t('dashboard.filterTypeDocuments')}</option><option value="canvas">{t('dashboard.typeCanvas')}</option><option value="kanban">{t('dashboard.typeKanban')}</option><option value="gantt">{t('dashboard.typeGantt')}</option><option value="latex">{t('dashboard.typeLatex')}</option><option value="database">{t('dashboard.filterTypeDatabases')}</option>
               </select>
-              <select value={folderFilter} onChange={e => setFolderFilter(e.target.value)} aria-label="Collection">
-                <option value="all">Toutes les collections</option><option value="__none">Sans collection</option>{folderList.map(folder => <option key={folder} value={folder}>{folder}</option>)}
+              <select value={folderFilter} onChange={e => setFolderFilter(e.target.value)} aria-label={t('dashboard.filterFolderLabel')}>
+                <option value="all">{t('dashboard.filterFolderAll')}</option><option value="__none">{t('dashboard.filterFolderNone')}</option>{folderList.map(folder => <option key={folder} value={folder}>{folder}</option>)}
               </select>
-              <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as StatusFilter)} aria-label="Statut">
-                <option value="all">Tous les statuts</option><option value="ready">Avec contenu</option><option value="empty">À compléter</option><option value="saved">À lire / favoris</option>
+              <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as StatusFilter)} aria-label={t('dashboard.filterStatusLabel')}>
+                <option value="all">{t('dashboard.filterStatusAll')}</option><option value="ready">{t('dashboard.filterStatusReady')}</option><option value="empty">{t('dashboard.filterStatusEmpty')}</option><option value="saved">{t('dashboard.filterStatusSaved')}</option>
               </select>
-              {(typeFilter !== 'all' || folderFilter !== 'all' || statusFilter !== 'all' || activeTag) && <Button variant="ghost" size="sm" onClick={() => { setTypeFilter('all'); setFolderFilter('all'); setStatusFilter('all'); setActiveTag(null); }}>Réinitialiser</Button>}
+              {(typeFilter !== 'all' || folderFilter !== 'all' || statusFilter !== 'all' || activeTag) && <Button variant="ghost" size="sm" onClick={() => { setTypeFilter('all'); setFolderFilter('all'); setStatusFilter('all'); setActiveTag(null); }}>{t('dashboard.resetFilters')}</Button>}
             </div>
             {tagList.length > 0 && (
               <div className="dashboard__tag-filter">
@@ -513,7 +513,7 @@ const Dashboard: React.FC<Props> = ({
                 ))}
                 {tagList.length > 12 && (
                   <Button variant="ghost" size="sm" className="dashboard__tag-chip" onClick={() => setTagsExpanded(v => !v)} aria-expanded={tagsExpanded}>
-                    {tagsExpanded ? 'Réduire' : `+${tagList.length - 12}`}
+                    {tagsExpanded ? t('dashboard.tagsCollapse') : `+${tagList.length - 12}`}
                   </Button>
                 )}
               </div>
@@ -521,7 +521,7 @@ const Dashboard: React.FC<Props> = ({
             <div className="dashboard__library">
               {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && !activeTag && resumeTabs.length > 0 && (
                 <section className="dashboard__resume">
-                  <div className="dashboard__resume-head"><span><Clock3 size={15} /> À reprendre</span><small>Ta lecture en attente et tes derniers espaces actifs</small></div>
+                  <div className="dashboard__resume-head"><span><Clock3 size={15} /> {t('dashboard.resumeTitle')}</span><small>{t('dashboard.resumeSubtitle')}</small></div>
                   <div className="dashboard__grid dashboard__grid--resume">{resumeTabs.map(tab => renderCard(tab))}</div>
                 </section>
               )}
@@ -534,8 +534,8 @@ const Dashboard: React.FC<Props> = ({
                 <EmptyState
                   icon={<Search size={20} />}
                   title={t('search.noResults')}
-                  description={query ? `« ${query} »` : undefined}
-                  action={query ? <Button variant="ghost" size="sm" onClick={() => setQuery('')}>Effacer la recherche</Button> : undefined}
+                  description={query ? t('dashboard.quotedQuery', { query }) : undefined}
+                  action={query ? <Button variant="ghost" size="sm" onClick={() => setQuery('')}>{t('dashboard.clearSearch')}</Button> : undefined}
                 />
               )}
               {filtered.length > 0 && useDateGrouping && groupedByDate().map(([iso, group]) => (

@@ -1,8 +1,9 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Plus, Trash2, Flag, Bookmark, X, ChevronDown } from 'lucide-react';
 import { FieldValueRow, AttachmentList } from './FieldEditor';
 import type { FieldDef, FieldValue, FieldType, Attachment, Priority } from './fieldTypes';
-import { uid, PRIORITY_LABELS, PRIORITY_COLORS, FIELD_TYPE_LABELS } from './fieldTypes';
+import { uid, PRIORITY_COLORS } from './fieldTypes';
 import { snapshotDomPad } from '../lib/thumbnailSnapshot';
 import { enqueueSerializedSave } from '../lib/saveQueue';
 import { retryStructuredSaveAfterMetadataChange } from '../lib/metadataConflict';
@@ -61,7 +62,6 @@ const parseDate = (d: string) => new Date(d + 'T00:00:00').getTime();
 const daysBetween = (a: string, b: string) => Math.round((parseDate(b) - parseDate(a)) / 86400000);
 
 const TASK_COLORS = ['#89b4fa', '#cba6f7', '#a6e3a1', '#f9e2af', '#fab387', '#f38ba8', '#89dceb'];
-const TASK_COLOR_LABELS = ['Bleu', 'Violet', 'Vert', 'Jaune', 'Orange', 'Rose', 'Cyan'];
 const SAVE_DEBOUNCE = 600;
 const ROW_H = 42;
 const DAY_W = 28;
@@ -77,6 +77,7 @@ function GanttChart({ tasks, viewStart, viewDays, selectedId, onSelect }: {
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
+  const { i18n } = useTranslation();
   const svgW = viewDays * DAY_W;
   const svgH = HEADER_H + tasks.length * ROW_H;
 
@@ -90,7 +91,7 @@ function GanttChart({ tasks, viewStart, viewDays, selectedId, onSelect }: {
     const offsetDays = daysBetween(viewStart, cur.toISOString().slice(0, 10));
     const widthDays = Math.ceil((clippedEnd.getTime() - cur.getTime()) / 86400000);
     months.push({
-      label: cur.toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' }),
+      label: cur.toLocaleDateString(i18n.language, { month: 'short', year: 'numeric' }),
       x: offsetDays * DAY_W,
       w: widthDays * DAY_W,
     });
@@ -210,6 +211,19 @@ interface TaskPanelProps {
 }
 
 function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSaveAsTemplate, onSchemaChange, onClose }: TaskPanelProps) {
+  const { t } = useTranslation();
+  const priorityLabels: Record<Priority, string> = {
+    none: t('gantt.priority.none'), low: t('gantt.priority.low'), medium: t('gantt.priority.medium'),
+    high: t('gantt.priority.high'), urgent: t('gantt.priority.urgent'),
+  };
+  const fieldTypeLabels: Record<FieldType, string> = {
+    text: t('gantt.fieldType.text'), number: t('gantt.fieldType.number'), date: t('gantt.fieldType.date'),
+    select: t('gantt.fieldType.select'), checkbox: t('gantt.fieldType.checkbox'), url: t('gantt.fieldType.url'),
+  };
+  const colorLabels = [
+    t('gantt.color.blue'), t('gantt.color.violet'), t('gantt.color.green'), t('gantt.color.yellow'),
+    t('gantt.color.orange'), t('gantt.color.pink'), t('gantt.color.cyan'),
+  ];
   const [draft, setDraft] = useState<GanttTask>({ ...task });
   const [showSaveTpl, setShowSaveTpl] = useState(false);
   const [tplName, setTplName] = useState('');
@@ -250,29 +264,29 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
   const otherTasks = allTasks.filter(t => t.id !== task.id);
 
   return (
-    <div className="gantt__detail" role="region" aria-label={`Détails de la tâche ${draft.name || 'sans nom'}`}>
+    <div className="gantt__detail" role="region" aria-label={t('gantt.detailRegionAria', { name: draft.name || t('gantt.unnamedTask') })}>
       <div className="gantt__detail-header">
-        <span className="gantt__detail-label">Détail</span>
-        <IconButton className="gantt__detail-close" size="sm" label="Fermer les détails de la tâche" onClick={onClose}><X size={14} /></IconButton>
+        <span className="gantt__detail-label">{t('gantt.detail')}</span>
+        <IconButton className="gantt__detail-close" size="sm" label={t('gantt.closeDetails')} onClick={onClose}><X size={14} /></IconButton>
       </div>
 
       <div className="gantt__detail-body">
         {/* Name */}
         <Input
           className="gantt__detail-title"
-          aria-label="Nom de la tâche"
+          aria-label={t('gantt.taskName')}
           value={draft.name}
           onChange={e => upd({ name: e.target.value })}
-          placeholder="Nom de la tâche"
+          placeholder={t('gantt.taskName')}
         />
 
         {/* Milestone toggle */}
         <div className="gantt__detail-field">
-          <span className="gantt__detail-field-label">Type</span>
+          <span className="gantt__detail-field-label">{t('gantt.type')}</span>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <label className="gantt__milestone-toggle">
               <input type="checkbox" checked={!!draft.milestone} onChange={e => upd({ milestone: e.target.checked })} />
-              <Flag size={12} /> Jalon
+              <Flag size={12} /> {t('gantt.milestone')}
             </label>
           </div>
         </div>
@@ -281,19 +295,19 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
         {!draft.milestone && (
           <>
             <label className="gantt__detail-field">
-              <span className="gantt__detail-field-label">Début</span>
+              <span className="gantt__detail-field-label">{t('gantt.start')}</span>
               <input type="date" className="gantt__date-input"
                 value={draft.start} onChange={e => upd({ start: e.target.value })} />
             </label>
             <label className="gantt__detail-field">
-              <span className="gantt__detail-field-label">Fin</span>
+              <span className="gantt__detail-field-label">{t('gantt.end')}</span>
               <input type="date" className="gantt__date-input"
                 value={draft.end} onChange={e => upd({ end: e.target.value })} />
             </label>
             <label className="gantt__detail-field">
-              <span className="gantt__detail-field-label">Avancement</span>
+              <span className="gantt__detail-field-label">{t('gantt.progress')}</span>
               <div className="gantt__detail-progress">
-                <input type="range" min={0} max={100} step={5} aria-label="Avancement de la tâche"
+                <input type="range" min={0} max={100} step={5} aria-label={t('gantt.progressAria')}
                   value={draft.progress} onChange={e => upd({ progress: Number(e.target.value) })}
                   className="gantt__progress-range" />
                 <span className="gantt__progress-label">{draft.progress}%</span>
@@ -303,7 +317,7 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
         )}
         {draft.milestone && (
           <label className="gantt__detail-field">
-            <span className="gantt__detail-field-label">Date</span>
+            <span className="gantt__detail-field-label">{t('gantt.date')}</span>
             <input type="date" className="gantt__date-input"
               value={draft.start} onChange={e => upd({ start: e.target.value, end: e.target.value })} />
           </label>
@@ -311,38 +325,38 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
 
         {/* Priority */}
         <label className="gantt__detail-field">
-          <span className="gantt__detail-field-label">Priorité</span>
+          <span className="gantt__detail-field-label">{t('gantt.priorityLabel')}</span>
           <select className="gantt__detail-sel"
             value={draft.priority ?? 'none'}
             onChange={e => upd({ priority: e.target.value as Priority })}
             style={{ borderLeftColor: PRIORITY_COLORS[draft.priority ?? 'none'] }}>
-            {PRIORITIES.map(p => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}
+            {PRIORITIES.map(p => <option key={p} value={p}>{priorityLabels[p]}</option>)}
           </select>
         </label>
 
         {/* Assignee */}
         <label className="gantt__detail-field">
-          <span className="gantt__detail-field-label">Assigné à</span>
+          <span className="gantt__detail-field-label">{t('gantt.assignee')}</span>
           <Input className="gantt__detail-input" value={draft.assignee ?? ''}
             onChange={e => upd({ assignee: e.target.value || undefined })}
-            placeholder="Nom…" />
+            placeholder={t('gantt.assigneePlaceholder')} />
         </label>
 
         {/* Color */}
         <label className="gantt__detail-field">
-          <span className="gantt__detail-field-label">Couleur</span>
+          <span className="gantt__detail-field-label">{t('gantt.colorLabel')}</span>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {TASK_COLORS.map((c, index) => (
               <button key={c}
                 type="button"
-                aria-label={`Couleur ${TASK_COLOR_LABELS[index]}`}
+                aria-label={t('gantt.colorAria', { color: colorLabels[index] })}
                 aria-pressed={draft.color === c}
                 style={{ background: c, width: 18, height: 18, border: draft.color === c ? '2px solid white' : '2px solid transparent', borderRadius: '50%', cursor: 'pointer', padding: 0 }}
                 onClick={() => upd({ color: c })} />
             ))}
             <button
               type="button"
-              aria-label="Sans couleur"
+              aria-label={t('gantt.noColor')}
               aria-pressed={!draft.color}
               style={{ background: 'var(--ap-bg3)', width: 18, height: 18, border: !draft.color ? '2px solid white' : '2px solid transparent', borderRadius: '50%', cursor: 'pointer', padding: 0, fontSize: 10, color: 'var(--ap-text2)' }}
               onClick={() => upd({ color: undefined })}>
@@ -354,7 +368,7 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
         {/* Dependencies */}
         {otherTasks.length > 0 && (
           <div className="gantt__detail-field gantt__detail-field--col">
-            <span className="gantt__detail-field-label">Dépendances</span>
+            <span className="gantt__detail-field-label">{t('gantt.dependencies')}</span>
             <div className="gantt__detail-deps">
               {otherTasks.map(t => (
                 <label key={t.id} className="gantt__detail-dep">
@@ -373,16 +387,16 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
 
         {/* Description */}
         <div className="gantt__detail-field gantt__detail-field--col">
-          <span className="gantt__detail-field-label">Description</span>
-          <textarea className="gantt__detail-textarea" aria-label="Description de la tâche"
+          <span className="gantt__detail-field-label">{t('gantt.description')}</span>
+          <textarea className="gantt__detail-textarea" aria-label={t('gantt.descriptionAria')}
             value={draft.desc ?? ''}
             onChange={e => upd({ desc: e.target.value || undefined })}
-            placeholder="Notes…" rows={3} />
+            placeholder={t('gantt.descriptionPlaceholder')} rows={3} />
         </div>
 
         {/* Custom fields + inline add */}
         <div className="gantt__detail-field gantt__detail-field--col">
-          <span className="gantt__detail-field-label">Propriétés</span>
+          <span className="gantt__detail-field-label">{t('gantt.properties')}</span>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {schema.map(field => (
               <FieldValueRow key={field.id} field={field}
@@ -391,29 +405,29 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
             ))}
             {addingField ? (
               <div className="gantt__add-field-form">
-                <Input autoFocus aria-label="Nom de la propriété" placeholder="Nom de la propriété"
+                <Input autoFocus aria-label={t('gantt.propertyName')} placeholder={t('gantt.propertyName')}
                   value={newFieldName} onChange={e => setNewFieldName(e.target.value)}
                   className="gantt__detail-input"
                   onKeyDown={e => { if (e.key === 'Enter') commitNewField(); if (e.key === 'Escape') setAddingField(false); }} />
-                <select aria-label="Type de propriété" value={newFieldType} onChange={e => setNewFieldType(e.target.value as FieldType)}
+                <select aria-label={t('gantt.propertyType')} value={newFieldType} onChange={e => setNewFieldType(e.target.value as FieldType)}
                   className="gantt__detail-sel" style={{ borderLeft: 'none' }}>
-                  {(Object.keys(FIELD_TYPE_LABELS) as FieldType[]).map(t => (
-                    <option key={t} value={t}>{FIELD_TYPE_LABELS[t]}</option>
+                  {(Object.keys(fieldTypeLabels) as FieldType[]).map(ft => (
+                    <option key={ft} value={ft}>{fieldTypeLabels[ft]}</option>
                   ))}
                 </select>
                 {newFieldType === 'select' && (
-                  <Input aria-label="Options de la propriété" placeholder="Options, séparées par virgule"
+                  <Input aria-label={t('gantt.propertyOptions')} placeholder={t('gantt.propertyOptionsPlaceholder')}
                     value={newFieldOptions} onChange={e => setNewFieldOptions(e.target.value)}
                     className="gantt__detail-input" />
                 )}
                 <div style={{ display: 'flex', gap: 'var(--ap-space-2)' }}>
-                  <Button size="sm" onClick={commitNewField}>Ajouter</Button>
-                  <Button variant="ghost" size="sm" onClick={() => setAddingField(false)}>Annuler</Button>
+                  <Button size="sm" onClick={commitNewField}>{t('gantt.add')}</Button>
+                  <Button variant="ghost" size="sm" onClick={() => setAddingField(false)}>{t('gantt.cancel')}</Button>
                 </div>
               </div>
             ) : (
               <Button variant="ghost" size="sm" className="gantt__add-prop-btn" onClick={() => setAddingField(true)}>
-                <Plus size={11} /> Ajouter une propriété
+                <Plus size={11} /> {t('gantt.addProperty')}
               </Button>
             )}
           </div>
@@ -421,7 +435,7 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
 
         {/* Attachments */}
         <div className="gantt__detail-field gantt__detail-field--col">
-          <span className="gantt__detail-field-label">Pièces jointes</span>
+          <span className="gantt__detail-field-label">{t('gantt.attachments')}</span>
           <AttachmentList
             attachments={draft.attachments ?? []}
             onChange={attachments => upd({ attachments })} />
@@ -432,19 +446,19 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
       <div className="gantt__detail-footer">
         {showSaveTpl ? (
           <div style={{ display: 'flex', gap: 'var(--ap-space-2)', flex: 1 }}>
-            <Input autoFocus aria-label="Nom du modèle" placeholder="Nom du modèle" value={tplName}
+            <Input autoFocus aria-label={t('gantt.templateName')} placeholder={t('gantt.templateName')} value={tplName}
               onChange={e => setTplName(e.target.value)} className="gantt__detail-input"
               style={{ flex: 1 }}
               onKeyDown={e => { if (e.key === 'Enter') saveTpl(); if (e.key === 'Escape') setShowSaveTpl(false); }} />
-            <Button variant="ghost" size="sm" onClick={saveTpl}>OK</Button>
+            <Button variant="ghost" size="sm" onClick={saveTpl}>{t('gantt.ok')}</Button>
           </div>
         ) : (
           <Button variant="ghost" size="sm" onClick={() => setShowSaveTpl(true)}>
-            <Bookmark size={11} /> Modèle
+            <Bookmark size={11} /> {t('gantt.template')}
           </Button>
         )}
         <Button variant="danger" size="sm" onClick={onDelete}>
-          <Trash2 size={12} /> Supprimer
+          <Trash2 size={12} /> {t('gantt.delete')}
         </Button>
       </div>
     </div>
@@ -454,6 +468,11 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
 /* ─── Main GanttPad ─── */
 
 export default function GanttPad({ padId, data, onDataChange }: Props) {
+  const { t } = useTranslation();
+  const priorityLabels: Record<Priority, string> = {
+    none: t('gantt.priority.none'), low: t('gantt.priority.low'), medium: t('gantt.priority.medium'),
+    high: t('gantt.priority.high'), urgent: t('gantt.priority.urgent'),
+  };
   const padIdRef = useRef(padId);
   padIdRef.current = padId;
   const [initialDraft] = useState(() => readStructuredPadDraftRecord<GanttData>(padId));
@@ -497,10 +516,10 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
     setDraftBaselineUnknown(isBaselineUnknown);
   }, [padId]);
 
-  const save = useCallback((t: GanttTask[], sc: FieldDef[], tpls: GanttTaskTemplate[]) => {
+  const save = useCallback((nextTasks: GanttTask[], sc: FieldDef[], tpls: GanttTaskTemplate[]) => {
     const savePadId = padId;
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    const d: GanttData = { tasks: t, fieldSchema: sc, taskTemplates: tpls };
+    const d: GanttData = { tasks: nextTasks, fieldSchema: sc, taskTemplates: tpls };
     setDraftAvailable(writeStructuredPadDraft(padId, d, lastUpdatedAt.current, !baselineUnknownRef.current));
     setSaveError(null);
     saveTimer.current = setTimeout(() => {
@@ -540,11 +559,11 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
           if (boardRef.current) void snapshotDomPad(savePadId, boardRef.current);
         }
       } catch (e) {
-        if (padIdRef.current === savePadId) setSaveError(e instanceof Error ? e.message : 'Erreur réseau');
+        if (padIdRef.current === savePadId) setSaveError(e instanceof Error ? e.message : t('gantt.networkError'));
       }
       });
     }, SAVE_DEBOUNCE);
-  }, [padId, onDataChange]);
+  }, [padId, onDataChange, t]);
 
   useRetryOnReconnect(Boolean(saveError) && !conflict, () => save(tasks, schema, templates));
 
@@ -565,7 +584,7 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
       setConflict(false);
       save(tasks, schema, templates);
     } catch (error) {
-      if (padIdRef.current === targetPadId) setSaveError(error instanceof Error ? error.message : 'Impossible de vérifier la version serveur');
+      if (padIdRef.current === targetPadId) setSaveError(error instanceof Error ? error.message : t('gantt.serverVersionCheckError'));
     }
   };
 
@@ -574,24 +593,24 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
   const updateTemplates = (tpls: GanttTaskTemplate[]) => { setTemplates(tpls); save(tasks, schema, tpls); };
 
   const addTask = () => {
-    const t: GanttTask = {
-      id: uid(), name: 'Nouvelle tâche',
+    const task: GanttTask = {
+      id: uid(), name: t('gantt.defaultTaskName'),
       start: addDays(today(), viewOffset + 7),
       end: addDays(today(), viewOffset + 14),
       progress: 0, priority: 'none', fields: [], attachments: [],
     };
-    update([...tasks, t]);
-    setSelectedId(t.id);
+    update([...tasks, task]);
+    setSelectedId(task.id);
   };
 
   const addMilestone = () => {
     const d = addDays(today(), viewOffset + 14);
-    const t: GanttTask = {
-      id: uid(), name: 'Jalon', start: d, end: d,
+    const task: GanttTask = {
+      id: uid(), name: t('gantt.defaultMilestoneName'), start: d, end: d,
       progress: 0, milestone: true, priority: 'none', fields: [], attachments: [],
     };
-    update([...tasks, t]);
-    setSelectedId(t.id);
+    update([...tasks, task]);
+    setSelectedId(task.id);
   };
 
   const addFromTemplate = (tpl: GanttTaskTemplate) => {
@@ -617,23 +636,23 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
     <div className="gantt" ref={boardRef}>
       {conflict && (
         <div role="alert" style={{ background: 'var(--ap-yellow)', color: '#000', padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>
-          {draftBaselineUnknown ? '⚠️ Ce brouillon ancien ne contient pas la version serveur de référence.' : '⚠️ Ce planning a été modifié sur un autre appareil.'}
-          {' '}<Button variant="danger" size="sm" onClick={overwriteServerWithDraft}>Écraser la version serveur avec ce brouillon</Button>
-          <Button variant="ghost" size="sm" onClick={discardDraftAndLoadServer}>Abandonner le brouillon et charger la version serveur</Button>
+          {draftBaselineUnknown ? t('gantt.conflictUnknownBaseline') : t('gantt.conflictModifiedElsewhere')}
+          {' '}<Button variant="danger" size="sm" onClick={overwriteServerWithDraft}>{t('gantt.overwriteServer')}</Button>
+          <Button variant="ghost" size="sm" onClick={discardDraftAndLoadServer}>{t('gantt.discardDraft')}</Button>
         </div>
       )}
-      {draftRestored && !conflict && <div role="status" style={{ padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>Brouillon local récupéré. <Button size="sm" onClick={() => save(tasks, schema, templates)}>Enregistrer maintenant</Button></div>}
-      {saveError && <div role="alert" style={{ padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>⚠️ Échec de sauvegarde ({saveError}). {draftAvailable ? 'Brouillon conservé sur cet appareil.' : 'Échec de la copie locale : garde cette page ouverte et réessaie.'} <Button size="sm" onClick={() => save(tasks, schema, templates)}>Réessayer</Button></div>}
+      {draftRestored && !conflict && <div role="status" style={{ padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>{t('gantt.draftRestored')} <Button size="sm" onClick={() => save(tasks, schema, templates)}>{t('gantt.saveNow')}</Button></div>}
+      {saveError && <div role="alert" style={{ padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>{t('gantt.saveFailed', { error: saveError })} {draftAvailable ? t('gantt.draftKept') : t('gantt.draftLocalFailed')} <Button size="sm" onClick={() => save(tasks, schema, templates)}>{t('gantt.retry')}</Button></div>}
       {/* Toolbar */}
       <div className="gantt__toolbar">
         <div className="gantt__toolbar-left">
-          <Button size="sm" onClick={addTask}><Plus size={13} /> Tâche</Button>
-          <Button variant="ghost" size="sm" onClick={addMilestone}><Flag size={12} /> Jalon</Button>
+          <Button size="sm" onClick={addTask}><Plus size={13} /> {t('gantt.task')}</Button>
+          <Button variant="ghost" size="sm" onClick={addMilestone}><Flag size={12} /> {t('gantt.milestone')}</Button>
           {templates.length > 0 && (
             <div style={{ position: 'relative' }}>
               <Button variant="ghost" size="sm"
                 onClick={() => setShowTplMenu(v => !v)}>
-                <Bookmark size={12} /> Modèles <ChevronDown size={10} />
+                <Bookmark size={12} /> {t('gantt.templates')} <ChevronDown size={10} />
               </Button>
               {showTplMenu && (
                 <div className="gantt__tpl-menu">
@@ -649,9 +668,9 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
           )}
         </div>
         <div className="gantt__toolbar-nav">
-          <Button variant="ghost" size="sm" onClick={() => setViewOffset(v => v - 30)}>‹‹ -30j</Button>
-          <Button variant="ghost" size="sm" onClick={() => setViewOffset(0)}>Aujourd'hui</Button>
-          <Button variant="ghost" size="sm" onClick={() => setViewOffset(v => v + 30)}>+30j ››</Button>
+          <Button variant="ghost" size="sm" onClick={() => setViewOffset(v => v - 30)}>{t('gantt.prev30Days')}</Button>
+          <Button variant="ghost" size="sm" onClick={() => setViewOffset(0)}>{t('gantt.today')}</Button>
+          <Button variant="ghost" size="sm" onClick={() => setViewOffset(v => v + 30)}>{t('gantt.next30Days')}</Button>
         </div>
       </div>
 
@@ -659,14 +678,14 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
       <div className="gantt__body">
         {/* Left: task list */}
         <div className="gantt__labels">
-          <div className="gantt__labels-header">Tâches</div>
+          <div className="gantt__labels-header">{t('gantt.tasks')}</div>
           {tasks.map(task => (
             <div
               key={task.id}
               className={`gantt__row${selectedId === task.id ? ' gantt__row--selected' : ''}`}
               role="button"
               tabIndex={0}
-              aria-label={`Ouvrir les détails de la tâche ${task.name}`}
+              aria-label={t('gantt.openTaskDetailsAria', { name: task.name })}
               aria-pressed={selectedId === task.id}
               onClick={() => setSelectedId(task.id === selectedId ? null : task.id)}
               onKeyDown={event => {
@@ -682,7 +701,7 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
                 {task.priority && task.priority !== 'none' && (
                   <span className="gantt__row-priority"
                     style={{ background: PRIORITY_COLORS[task.priority] + '33', color: PRIORITY_COLORS[task.priority] }}>
-                    {PRIORITY_LABELS[task.priority]}
+                    {priorityLabels[task.priority]}
                   </span>
                 )}
               </div>
@@ -694,9 +713,9 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
           ))}
           {tasks.length === 0 && (
             <EmptyState
-              title="Aucune tâche"
-              description="Créez une première tâche pour commencer le planning."
-              action={<Button size="sm" onClick={addTask}><Plus size={13} /> Ajouter une tâche</Button>}
+              title={t('gantt.emptyTitle')}
+              description={t('gantt.emptyDescription')}
+              action={<Button size="sm" onClick={addTask}><Plus size={13} /> {t('gantt.addTask')}</Button>}
             />
           )}
         </div>
