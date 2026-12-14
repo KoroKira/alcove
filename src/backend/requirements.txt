@@ -15,7 +15,7 @@ alembic==1.18.5
 greenlet==3.5.4
 posthog==7.35.5
 redis==8.1.0
-psycopg2-binary==2.9.12
+# Single PostgreSQL driver: asyncpg (SQLAlchemy async + Alembic async env).
 python-multipart==0.0.32
 websockets==17.0.1
 cryptography==50.0.0
