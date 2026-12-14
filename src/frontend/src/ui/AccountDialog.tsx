@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { Dialog } from "@atyrode/excalidraw";
-import md5 from 'crypto-js/md5';
+import { useGravatarUrl } from "../lib/gravatar";
 import "./AccountDialog.scss";
 import McpConnections from './McpConnections';
 
@@ -12,11 +12,6 @@ interface AccountDialogProps {
   onClose?: () => void;
 }
 
-// Function to generate gravatar URL
-const getGravatarUrl = (email: string, size = 100) => {
-  const hash = md5(email.toLowerCase().trim()).toString();
-  return `https://www.gravatar.com/avatar/${hash}?s=${size}&d=identicon`;
-};
 
 const AccountDialog: React.FC<AccountDialogProps> = ({
   onClose,
@@ -24,6 +19,7 @@ const AccountDialog: React.FC<AccountDialogProps> = ({
   const [modalIsShown, setModalIsShown] = useState(true);
 
   const { user: profile, isLoading, isError } = useAuthStatus();
+  const gravatarSrc = useGravatarUrl(profile?.email, 100);
 
   const handleClose = useCallback(() => {
     setModalIsShown(false);
@@ -52,7 +48,7 @@ const AccountDialog: React.FC<AccountDialogProps> = ({
         <div className="account-dialog__profile">
           <div className="account-dialog__avatar">
             <img 
-              src={getGravatarUrl(profile.email)} 
+              src={gravatarSrc} 
               alt=""
               className="account-dialog__gravatar" 
             />
