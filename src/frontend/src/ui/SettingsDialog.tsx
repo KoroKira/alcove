@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from "react";
-import { Dialog } from "@atyrode/excalidraw";
+import { Dialog } from "./primitives";
 import { Range } from "./Range";
 import { UserSettings } from "./types";
 import { DEFAULT_SETTINGS } from "../constants";
@@ -98,24 +98,9 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
   );
 
   return (
-    <>
-      {modalIsShown && (
-        <div className="settings-dialog__wrapper">
-          <Dialog
-            className="settings-dialog"
-            size="small"
-            onCloseRequest={handleClose}
-            title={
-              <div className="settings-dialog__title-container">
-                <h2 className="settings-dialog__title">Settings</h2>
-              </div>
-            }
-            closeOnClickOutside={true}
-            children={dialogContent}
-          />
-        </div>
-      )}
-    </>
+    <Dialog open={modalIsShown} onClose={handleClose} title="Settings">
+      {dialogContent}
+    </Dialog>
   );
 };
 

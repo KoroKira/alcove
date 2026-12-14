@@ -7,6 +7,14 @@ export interface Theme {
   vars: Record<string, string>;
 }
 
+/** Brand identity: the two Alcove themes, shown first in the picker.
+ *  Every other preset stays available as a community option. */
+export const BRAND_THEME_IDS = ['pad-light', 'pad-dark'] as const;
+
+export function isBrandTheme(theme: Theme): boolean {
+  return (BRAND_THEME_IDS as readonly string[]).includes(theme.id);
+}
+
 export const THEMES: Theme[] = [
   {
     // Faithful reproduction of the original pad.ws dark palette: neutral
@@ -14,7 +22,7 @@ export const THEMES: Theme[] = [
     // (hsl(26, 100%, 47%) = #f06800). Kept close to upstream so users who
     // remember pad.ws feel at home.
     id: 'pad-dark',
-    name: 'pad.ws (dark)',
+    name: 'Alcove Sombre',
     emoji: '🍊',
     dark: true,
     swatches: ['#1a1a1a', '#f06800', '#ff9747', '#eeeeee'],
@@ -49,7 +57,7 @@ export const THEMES: Theme[] = [
   {
     // Light counterpart of the original pad.ws look.
     id: 'pad-light',
-    name: 'pad.ws (light)',
+    name: 'Alcove Clair',
     emoji: '🧡',
     dark: false,
     swatches: ['#fafafa', '#f06800', '#e06100', '#333333'],
