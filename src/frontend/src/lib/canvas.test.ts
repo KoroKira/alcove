@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adaptSceneToTheme, canvasPaperColor, ensureCanvasCollaborators, mixHex, normalizeCanvasData } from './canvas';
+import { adaptSceneToTheme, canvasPaperColor, ensureCanvasCollaborators, mixHex, normalizeCanvasData, resolveCanvasItemColors } from './canvas';
 import { INITIAL_APP_DATA } from '../constants';
 
 describe('initial canvas data', () => {
@@ -67,5 +67,33 @@ describe('adaptSceneToTheme', () => {
     expect(adapted.appState.viewBackgroundColor).toBe('#17171a');
     expect(adapted.appState.currentItemStrokeColor).toBe('#fafafa');
     expect(adapted.appState.currentItemBackgroundColor).toBe('transparent');
+  });
+});
+
+describe('user-chosen canvas colours', () => {
+  it('preserves stroke and fill picked by the user across theme changes', () => {
+    const scene = {
+      elements: [],
+      appState: { currentItemStrokeColor: '#e03131', currentItemBackgroundColor: '#a5d8ff' },
+    };
+    const adapted = adaptSceneToTheme(scene, '#17171a', '#fafafa', true, '#1f2328');
+    expect(adapted.appState.currentItemStrokeColor).toBe('#e03131');
+    expect(adapted.appState.currentItemBackgroundColor).toBe('#a5d8ff');
+  });
+
+  it('only the previous default ink follows the theme', () => {
+    expect(
+      resolveCanvasItemColors({ currentItemStrokeColor: '#4c4f69' }, '#cdd6f4', '#4c4f69'),
+    ).toEqual({ currentItemStrokeColor: '#cdd6f4', currentItemBackgroundColor: 'transparent' });
+    // Factory default and unset both take the theme ink.
+    expect(resolveCanvasItemColors({ currentItemStrokeColor: '#1e1e1e' }, '#fafafa').currentItemStrokeColor).toBe('#fafafa');
+    expect(resolveCanvasItemColors(undefined, '#fafafa').currentItemStrokeColor).toBe('#fafafa');
+    // A deliberate transparent fill is a user choice too.
+    expect(
+      resolveCanvasItemColors(
+        { currentItemStrokeColor: '#e03131', currentItemBackgroundColor: 'transparent' },
+        '#fafafa',
+      ).currentItemBackgroundColor,
+    ).toBe('transparent');
   });
 });

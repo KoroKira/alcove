@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { IconButton } from './Button';
 import './primitives.scss';
@@ -57,6 +57,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     },
     [dismiss],
   );
+
+  // Clear every pending auto-dismiss on unmount so no timer fires into an
+  // unmounted provider.
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      pending.forEach(timer => clearTimeout(timer));
+      pending.clear();
+    };
+  }, []);
 
   const api = useMemo<ToastApi>(() => ({ toast, dismiss }), [toast, dismiss]);
 

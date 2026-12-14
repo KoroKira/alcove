@@ -10,6 +10,38 @@ from dependencies import UserSession, require_auth
 
 latex_router = APIRouter(prefix="/api/latex")
 
+# Only the tail of pdflatex output is ever returned (<=4k chars); cap what we
+# read back so a runaway log cannot balloon memory.
+_LOG_TAIL_BYTES = 64 * 1024
+
+
+def _read_tail(path: str, limit: int = _LOG_TAIL_BYTES) -> str:
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(max(0, size - limit))
+            return f.read(limit).decode(errors="replace")
+    except FileNotFoundError:
+        return ""
+
+
+async def _terminate(proc) -> None:
+    """Kill pdflatex and reap it, even while our own task is being cancelled."""
+    if proc.returncode is not None:
+        return
+    try:
+        proc.kill()
+    except ProcessLookupError:
+        pass
+    # Awaiting wait() under cancellation raises immediately; keep reaping
+    # until the child is actually gone so no zombie/orphan pdflatex remains.
+    while proc.returncode is None:
+        try:
+            await proc.wait()
+        except asyncio.CancelledError:
+            continue
+
 
 class LatexCompileRequest(BaseModel):
     source: str
@@ -31,30 +63,37 @@ async def compile_latex(
 
             # Async subprocess: a synchronous subprocess.run here froze the
             # whole event loop (API + WebSockets) for the compile duration.
-            proc = await asyncio.create_subprocess_exec(
-                "pdflatex",
-                "-no-shell-escape",
-                "-interaction=nonstopmode",
-                "-halt-on-error",
-                "-output-directory",
-                tmpdir,
-                src,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                cwd=tmpdir,
-                # Paranoid file access: TeX may only read files under the
-                # working directory (default texmf.cnf allows any readable file,
-                # e.g. \input{/etc/passwd}) and write only below it.
-                env={**os.environ, "openin_any": "p", "openout_any": "p", "shell_escape": "f"},
-            )
-            try:
-                stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=30)
-            except asyncio.TimeoutError:
-                proc.kill()
-                await proc.wait()
-                raise
-            stdout = stdout_b.decode(errors="replace")
-            stderr = stderr_b.decode(errors="replace")
+            # Redirect output to files instead of PIPE: communicate() would
+            # buffer the whole log in memory, unbounded. We read back only a
+            # capped tail (_read_tail).
+            stdout_path = os.path.join(tmpdir, "pdflatex.stdout")
+            stderr_path = os.path.join(tmpdir, "pdflatex.stderr")
+            with open(stdout_path, "wb") as stdout_f, open(stderr_path, "wb") as stderr_f:
+                proc = await asyncio.create_subprocess_exec(
+                    "pdflatex",
+                    "-no-shell-escape",
+                    "-interaction=nonstopmode",
+                    "-halt-on-error",
+                    "-output-directory",
+                    tmpdir,
+                    src,
+                    stdout=stdout_f,
+                    stderr=stderr_f,
+                    cwd=tmpdir,
+                    # Paranoid file access: TeX may only read files under the
+                    # working directory (default texmf.cnf allows any readable file,
+                    # e.g. \input{/etc/passwd}) and write only below it.
+                    env={**os.environ, "openin_any": "p", "openout_any": "p", "shell_escape": "f"},
+                )
+                try:
+                    await asyncio.wait_for(proc.communicate(), timeout=30)
+                except (asyncio.TimeoutError, asyncio.CancelledError):
+                    # Timeout or client disconnect/cancellation: never leave
+                    # pdflatex running behind us.
+                    await _terminate(proc)
+                    raise
+            stdout = _read_tail(stdout_path)
+            stderr = _read_tail(stderr_path)
 
             pdf_path = os.path.join(tmpdir, "doc.pdf")
             if os.path.exists(pdf_path):

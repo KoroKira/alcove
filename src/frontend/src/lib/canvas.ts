@@ -46,7 +46,32 @@ export function canvasPaperColor(bg0: string, dark: boolean): string {
  * now neutralised (canvasPaperColor) so authored colours stay legible, and
  * what the user drew is what stays saved.
  */
-export function adaptSceneToTheme(scene: any, bg: string, ink: string, dark: boolean) {
+// Inks that mean "no explicit user choice": Excalidraw's factory default and
+// the fixed paper inks App.tsx uses for opposite-polarity pad overrides.
+const DEFAULT_INKS = new Set(['#1e1e1e', '#cdd6f4', '#1f2328']);
+
+/**
+ * Default colours for *new* elements, without stomping the user's pick.
+ * The stroke only follows the theme when it is unset, still the factory
+ * default, or still the previous theme's default ink (`previousInk`, tracked
+ * by callers across theme changes). A colour the user chose in the picker —
+ * stroke or fill, including a deliberate 'transparent' — is preserved across
+ * tab and theme switches.
+ */
+export function resolveCanvasItemColors(
+  appState: { currentItemStrokeColor?: string; currentItemBackgroundColor?: string } | undefined,
+  ink: string,
+  previousInk?: string,
+): { currentItemStrokeColor: string; currentItemBackgroundColor: string } {
+  const stroke = appState?.currentItemStrokeColor;
+  const followsTheme = !stroke || DEFAULT_INKS.has(stroke) || stroke === previousInk;
+  return {
+    currentItemStrokeColor: followsTheme ? ink : stroke,
+    currentItemBackgroundColor: appState?.currentItemBackgroundColor ?? 'transparent',
+  };
+}
+
+export function adaptSceneToTheme(scene: any, bg: string, ink: string, dark: boolean, previousInk?: string) {
   if (!scene) return scene;
   return {
     ...scene,
@@ -54,8 +79,7 @@ export function adaptSceneToTheme(scene: any, bg: string, ink: string, dark: boo
       ...(scene.appState ?? {}),
       theme: dark ? 'dark' : 'light',
       viewBackgroundColor: bg,
-      currentItemStrokeColor: ink,
-      currentItemBackgroundColor: 'transparent',
+      ...resolveCanvasItemColors(scene.appState, ink, previousInk),
     },
   };
 }

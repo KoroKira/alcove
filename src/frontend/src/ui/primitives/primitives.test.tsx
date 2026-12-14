@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button, Dialog, IconButton, Input, ToastProvider, useToast } from './index';
 
 describe('Button', () => {
@@ -44,6 +44,20 @@ describe('Input', () => {
   });
 });
 
+describe('Input aria-describedby', () => {
+  it('merges an external aria-describedby with hint/error ids', () => {
+    render(
+      <>
+        <p id="external-note">Note externe</p>
+        <Input label="Email" hint="Jamais partagé." aria-describedby="external-note" />
+      </>,
+    );
+    const describedBy = screen.getByLabelText('Email').getAttribute('aria-describedby') ?? '';
+    expect(describedBy.split(' ')).toContain('external-note');
+    expect(describedBy.split(' ')).toContain(screen.getByText('Jamais partagé.').id);
+  });
+});
+
 describe('Dialog', () => {
   it('closes on Escape and on overlay click, not on inner click', () => {
     const onClose = vi.fn();
@@ -57,6 +71,30 @@ describe('Dialog', () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('keeps focus when re-rendered with a new inline onClose', () => {
+    const firstClose = vi.fn();
+    const secondClose = vi.fn();
+    const { rerender } = render(
+      <Dialog open onClose={() => firstClose()} title="Titre">
+        <button type="button">Action</button>
+      </Dialog>,
+    );
+    const action = screen.getByRole('button', { name: 'Action' });
+    action.focus();
+    expect(action).toHaveFocus();
+
+    rerender(
+      <Dialog open onClose={() => secondClose()} title="Titre">
+        <button type="button">Action</button>
+      </Dialog>,
+    );
+    expect(screen.getByRole('button', { name: 'Action' })).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(firstClose).not.toHaveBeenCalled();
+    expect(secondClose).toHaveBeenCalledOnce();
   });
 
   it('renders nothing when closed', () => {
@@ -87,5 +125,35 @@ describe('Toast', () => {
     expect(screen.getByText('Pad enregistré.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Fermer la notification' }));
     expect(screen.queryByText('Pad enregistré.')).not.toBeInTheDocument();
+  });
+});
+
+describe('Toast timers', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('clears pending auto-dismiss timers on unmount', () => {
+    vi.useFakeTimers();
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout');
+    function TimedTrigger() {
+      const { toast } = useToast();
+      return (
+        <button type="button" onClick={() => toast({ message: 'Éphémère', duration: 5000 })}>
+          Notifier
+        </button>
+      );
+    }
+    const { unmount } = render(
+      <ToastProvider>
+        <TimedTrigger />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Notifier' }));
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(clearSpy).toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    clearSpy.mockRestore();
   });
 });
