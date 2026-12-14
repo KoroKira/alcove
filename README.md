@@ -1,136 +1,183 @@
-![Alcove](docs/brand/alcove-illustration.jpg)
+<div align="center">
+
+# Alcove
+
+### The visual workspace your AI agents can actually work in.
+
+Canvas, Markdown docs, kanban, Gantt, LaTeX and FSRS flashcards — self-hosted,
+with local AI via Ollama and a **native MCP server** so Claude, Codex or your
+own agents can search, read, write and organize your notes. With scoped keys,
+an audit trail, and deliberately **no delete tool**.
 
 [![CI](https://github.com/KoroKira/alcove/actions/workflows/ci.yml/badge.svg)](https://github.com/KoroKira/alcove/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/KoroKira/alcove?style=flat)](https://github.com/KoroKira/alcove/stargazers)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/guilhemdl)
 
-**Alcove** est un espace de travail personnel open source : documents Markdown,
-canvas Excalidraw, Kanban, Gantt et LaTeX, reliés par la recherche et les
-wikilinks. L'assistant utilise Ollama sur la machine configurée par l'opérateur.
-En hébergement, les notes et les requêtes IA transitent par votre serveur Alcove.
+[Quick start](#quick-start) · [Agents & MCP](#agents-first-native-mcp) ·
+[Comparison](#how-it-compares) · [Setup guide](SETUP.md) ·
+[Français](README.fr.md)
 
-Initialement dérivé de [pad.ws](https://github.com/coderamp-labs/pad.ws), Alcove
-conserve l'historique et l'attribution du projet d'origine.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png">
+  <img alt="Alcove dashboard" src="docs/assets/dashboard-light.png" width="100%">
+</picture>
 
-## Choisir son installation
+</div>
 
-| Besoin | Procédure |
-|---|---|
-| Essayer sur son ordinateur, sans compte | [Docker local](#essayer-en-local-avec-docker) |
-| Développer avec rechargement automatique | [Mode développement](SETUP.md#développement-local) |
-| Héberger avec HTTPS et comptes privés | [Guide serveur](SETUP.md#serveur-https-avec-comptes) |
-| Relier un assistant à ses pads | [Guide MCP](docs/MCP.md) |
-| Mettre à jour, sauvegarder et revenir en arrière | [Exploitation](SETUP.md#mise-à-jour-et-retour-en-arrière) |
+## Why Alcove
 
-Le mode local contourne l'authentification : il reste limité à votre ordinateur.
-Pour une URL publique ou plusieurs utilisateurs, utiliser le guide serveur.
-`docker-compose.yml` et `.env.template` sont des fichiers historiques avec
-Coder, conservés pour les installations existantes; ils ne sont pas le point
-de départ recommandé.
+- **Agents first.** A native [MCP](https://modelcontextprotocol.io) server
+  (Streamable HTTP) lets your agents work *in* your workspace, not just chat
+  about it. Scoped, revocable keys, OAuth for hosted clients, optimistic
+  locking, versioned edits, full audit — and no way for an agent to delete or
+  overwrite your content.
+- **Visual and typed.** Pads are typed: Excalidraw canvas, Markdown document
+  with `[[wikilinks]]`, kanban, Gantt, database, LaTeX, dashboard. Folders,
+  tags, favorites, daily note, command palette (`Cmd/Ctrl+K`), graph view.
+- **Local AI.** Chat, summaries, flashcards, quizzes and hybrid RAG search run
+  through [Ollama](https://ollama.com) on your own machine. Your notes and
+  your prompts stay on your server.
+- **Self-hosted, MIT.** One Docker command to try it locally with no account;
+  Keycloak OIDC, HTTPS and private accounts for a real server. Backups,
+  restore checks and rollback are documented, not an afterthought.
 
-## Essayer en local avec Docker
+Alcove started as a hardened fork of [pad.ws](https://github.com/coderamp-labs/pad.ws)
+and keeps its history and attribution; the MCP agent layer, local-AI stack,
+design system and production hardening are Alcove's own.
 
-Installer et démarrer Docker Desktop (ou Docker Engine avec Compose v2 sous
-Linux), puis :
+<div align="center">
+  <img alt="An AI agent writing a note in Alcove through MCP" src="docs/assets/mcp-agent.gif" width="100%">
+  <br><em>An agent files a note through the MCP server — it appears in the workspace, audited, with no delete tool.</em>
+</div>
+
+## Quick start
+
+You need Docker (Desktop, or Engine with Compose v2 on Linux). Then:
 
 ```sh
-git clone https://github.com/KoroKira/alcove.git
-cd alcove
-docker compose -f docker-compose.friends.yml up -d --build
+git clone https://github.com/KoroKira/alcove.git && cd alcove && docker compose -f docker-compose.friends.yml up -d --build
 ```
 
-Ouvrir [http://localhost:8000](http://localhost:8000). La connexion au compte
-local est automatique. L'application, PostgreSQL, Redis et Ollama tournent en
-conteneurs. Le premier téléchargement du modèle IA peut durer plusieurs
-minutes; les pads restent utilisables pendant ce temps.
+Open [http://localhost:8000](http://localhost:8000) — local sign-in is
+automatic. App, PostgreSQL, Redis and Ollama run as containers; pads are
+usable while the first AI model downloads in the background. On macOS and
+Windows, `scripts/start-for-friends.command` / `.bat` run the same flow.
 
-Sur macOS et Windows, les lanceurs `scripts/start-for-friends.command` et
-`scripts/start-for-friends.bat` exécutent ce même parcours.
+> Local mode bypasses authentication and is meant for your own computer only.
+> For a public URL or several users, follow the
+> [server guide](SETUP.md) (HTTPS + Keycloak accounts).
 
-```sh
-# Voir l'état et les erreurs éventuelles
-docker compose -f docker-compose.friends.yml ps
-docker compose -f docker-compose.friends.yml logs --tail=80 pad
-
-# Arrêter sans effacer les données
-docker compose -f docker-compose.friends.yml stop
-```
-
-Les bases et les modèles sont conservés dans les volumes Docker; les fichiers
-synchronisés sont sous `./pads`. Un export ZIP des pads facilite leur transfert,
-mais ne remplace pas une sauvegarde complète de l'installation. Ne pas utiliser
-`down -v` pour une mise à jour : cette option supprime les volumes.
-
-## Ce qu'on peut faire
-
-| Domaine | Fonctions |
-|---|---|
-| Pads | Canvas Excalidraw, document Markdown avec aperçu, Kanban, Gantt, LaTeX |
-| Organisation | Dossiers, tags, favoris, onglets, note du jour, dashboard |
-| Connaissances | `[[wikilinks]]`, `![[transclusion]]`, graphe, recherche titres/contenu |
-| Écriture | Callouts, formules KaTeX, images, table des matières |
-| Données | Autosauvegarde, historique de révisions, corbeille, export, import Obsidian |
-| IA | Chat contextuel, résumé, tags, liens suggérés, flashcards, quiz, recherche RAG |
-| Navigation | Palette de commandes, raccourcis, thèmes clair/sombre, interface installable PWA |
-
-Les sauvegardes doivent être vérifiées avant toute restauration. L'installation
-PWA n'est pas une sauvegarde et ne garantit pas que toutes les fonctions
-marchent hors connexion. La compilation LaTeX dépend du moteur configuré;
-l'historique, les importations et le RAG doivent être vérifiés avec des données
-de test sur votre installation.
-
-## IA avec Ollama
-
-Le navigateur passe par `/api/ai/ollama` sur son serveur Alcove. Il n'a pas besoin
-d'un Ollama local ni de modifier des autorisations CORS. `OLLAMA_URL` est
-l'adresse vue par le **backend**, pas par votre navigateur.
-
-Dans les stacks Docker local et serveur, Ollama reste accessible sur le réseau
-interne. Installer explicitement le modèle de chat et celui des embeddings pour
-le RAG :
+Pull the AI models when you're ready (chat works without embeddings; RAG
+needs them):
 
 ```sh
-# Pour la stack locale; voir SETUP.md pour la commande serveur
 docker compose -f docker-compose.friends.yml exec ollama ollama pull llama3.2
 docker compose -f docker-compose.friends.yml exec ollama ollama pull nomic-embed-text
 ```
 
-Le chat fonctionne sans le modèle d'embeddings. La première indexation RAG
-nécessite que ce dernier soit présent et que le serveur ait assez de mémoire.
+## Agents first: native MCP
 
-## Navigation et accessibilité
+Create a personal key in **Account & connections → Connect an assistant**
+(read-only first, one key per agent, each revocable separately), then point
+any MCP client at your instance:
 
-Les actions fréquentes sont accessibles depuis les boutons et la palette de
-commandes. Les raccourcis utilisent `Cmd` sur macOS et `Ctrl` ailleurs.
+```json
+{
+  "mcpServers": {
+    "alcove": {
+      "url": "https://YOUR-ALCOVE/mcp",
+      "headers": { "Authorization": "Bearer ${ALCOVE_MCP_TOKEN}" }
+    }
+  }
+}
+```
 
-| Raccourci | Action |
+Nine tools, least-privilege by design:
+
+| Tool | What it does | Permission |
+|---|---|---|
+| `workspace_overview` | Pad types, folders, tags — the shape of your workspace | Read |
+| `search_pads` | Hybrid search (semantic + exact terms), one result per pad, folder/tag filters | Read |
+| `read_pad` | Read any pad type, wikilinks resolved | Read |
+| `list_pads` / `list_recent` | Browse by folder, tag, type; recent pads | Read |
+| `write_note` | Create a document, optional folder and tags | Write, opt-in |
+| `append_to_pad` | Append to a document, guarded by `updated_at` (conflict = re-read) | Write, opt-in |
+| `edit_pad` | Exact, unique replacements with `confirm: true`; previous version kept | Write, opt-in |
+| `organize_pad` | File a pad: folder and/or added tags, metadata only, never removes | Write, opt-in |
+
+There is **no delete or rewrite tool**, on purpose. A key only ever sees its
+owner's pads (plus shared ones, at the owner's rights); trash is invisible.
+Notes written by agents are indexed server-side for semantic search. Full
+guide: [docs/MCP.md](docs/MCP.md).
+
+## Screenshots
+
+| Command palette (`Cmd/Ctrl+K`) | Canvas, themed per workspace theme |
 |---|---|
-| `Cmd/Ctrl + K` | Palette de commandes |
-| `Cmd/Ctrl + N` | Nouveau canvas |
-| `Cmd/Ctrl + Shift + F` | Recherche globale |
-| `Cmd/Ctrl + D` | Dashboard |
-| `Cmd/Ctrl + G` | Graphe de connaissances |
-| `Cmd/Ctrl + J` | Note du jour |
+| ![Command palette](docs/assets/command-palette.png) | ![Canvas themes](docs/assets/canvas-themes.png) |
 
-Les contrôles au clavier, le focus visible, la lisibilité et les messages de
-sauvegarde font partie des parcours à vérifier lors d'une mise à jour. Signaler
-les problèmes d'accès avec le navigateur, le type de pad et les étapes de
-reproduction, sans joindre de contenu privé.
+| Kanban | Mobile |
+|---|---|
+| ![Kanban pad](docs/assets/kanban.png) | ![Alcove on mobile](docs/assets/mobile-dashboard.png) |
 
-## Développement et contribution
+## How it compares
 
-Frontend React 19 / TypeScript / Vite, backend FastAPI / SQLAlchemy,
-PostgreSQL 16, Redis, authentification OIDC avec Keycloak pour l'hébergement.
-Le terminal optionnel hérité de Coder/ttyd n'est pas activé par la stack serveur
-recommandée.
+Honest version — the others win where they win:
 
-Voir [SETUP.md](SETUP.md), [CONTRIBUTING.md](CONTRIBUTING.md),
-[SECURITY.md](SECURITY.md) et [l'administration des comptes](docs/ACCOUNT_ADMINISTRATION.md).
-Les mots de passe, fichiers `.env` et clés MCP ne doivent jamais être commités.
+|  | Alcove | Notion | Obsidian | pad.ws |
+|---|---|---|---|---|
+| Self-hosted / your data | ✅ MIT, Docker | ❌ SaaS | ⚠️ local files, sync is paid | ✅ |
+| Native MCP for agents | ✅ scoped, audited, no delete | ⚠️ hosted integrations | ⚠️ community plugins | ❌ |
+| Visual canvas | ✅ Excalidraw | ⚠️ whiteboard add-ons | ⚠️ plugin | ✅ |
+| Kanban / Gantt / database | ✅ typed pads | ✅ | ⚠️ plugins | ⚠️ partial |
+| LaTeX + FSRS flashcards | ✅ built in | ❌ | ⚠️ plugins | ❌ |
+| Local AI (Ollama) + RAG | ✅ | ❌ cloud AI | ⚠️ plugins | ❌ |
+| Plugin ecosystem | ❌ young | ✅ | ✅ huge | ❌ |
+| Real-time collaboration | ⚠️ Yjs, younger | ✅ mature | ⚠️ limited | ⚠️ |
 
-## Crédits
+## Features
 
-- [pad.ws](https://github.com/coderamp-labs/pad.ws) — projet d'origine
-- [Excalidraw](https://github.com/excalidraw/excalidraw) — moteur de canvas
-- [Ollama](https://ollama.com) — inférence locale
+| Area | What's in |
+|---|---|
+| Pads | Excalidraw canvas, Markdown + preview, kanban, Gantt, database, LaTeX, dashboard |
+| Organization | Folders, tags, favorites, tabs, daily note, trash, revision history |
+| Knowledge | `[[wikilinks]]`, `![[transclusion]]`, graph view, hybrid search, Obsidian import |
+| Writing | Callouts, KaTeX, images, table of contents, templates |
+| AI | Contextual chat with citations, summaries, suggested tags/links, flashcards, quizzes, RAG |
+| Interface | Command palette, keyboard shortcuts, 14 themes (Alcove Clair/Sombre first), installable PWA, mobile layouts |
+
+## Architecture
+
+React 19 + TypeScript (strict) frontend with an in-house design system;
+FastAPI + SQLAlchemy async backend; PostgreSQL 16 (pgvector support behind a
+feature flag), Redis, Keycloak OIDC for hosted installs. CI runs backend
+tests, database integration with backup-restore verification, frontend
+typecheck/tests/build, dependency audit and secret scanning on every change.
+Alcove is maintained in production by its author — a personal workspace and
+a small team of agents run on it daily.
+
+## Roadmap
+
+- Public demo instance with seeded data
+- pgvector RAG enabled by default after production soak
+- Select/Menu design-system primitives, remaining secondary screens
+- Rail/sidebar navigation unification
+- More MCP clients tested and documented
+
+## Contributing & security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SETUP.md](SETUP.md) and
+[SECURITY.md](SECURITY.md). Never commit passwords, `.env` files or MCP keys.
+Alcove is a single-maintainer project: issues and honest feedback are very
+welcome, response times are human.
+
+## Credits
+
+- [pad.ws](https://github.com/coderamp-labs/pad.ws) — the original project
+- [Excalidraw](https://github.com/excalidraw/excalidraw) — canvas engine
+- [Ollama](https://ollama.com) — local inference
 - [Alexandrie](https://github.com/Smaug6739/Alexandrie) — inspiration
+
+MIT licensed. If Alcove is useful to you, a star helps other agent-keepers
+find it.
