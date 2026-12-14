@@ -126,6 +126,12 @@ async def _cas_save_pad_data(
     """
     from database.models import PadStore  # local import; module-level is already imported below
 
+    # Tolerant schema check (phase D): warn on shape mismatch, accept
+    # unknown keys, stamp content version. Never rejects the write.
+    from domain.pad_schema import stamp_schema_version, validate_pad_data
+    validate_pad_data(getattr(pad, "pad_type", None), new_data, pad_id=pad.id)
+    new_data = stamp_schema_version(new_data)
+
     if expected_updated_at is None:
         # Targeted UPDATE plutôt que pad.save() : ce dernier reserialize
         # toutes les colonnes depuis le domaine, dont thumbnail_url et
