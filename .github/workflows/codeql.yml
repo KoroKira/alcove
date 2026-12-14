@@ -6,6 +6,8 @@ on:
 permissions: {contents: read, security-events: write}
 jobs:
   analyze:
+    # CodeQL upload is GitHub-only; skip on the Gitea mirror runner.
+    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     strategy: {fail-fast: false, matrix: {language: [python, javascript-typescript]}}
     steps:
