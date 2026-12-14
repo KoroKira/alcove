@@ -1,3 +1,9 @@
+# Codicam production compose. This file is the source of truth for prod:
+# deploy it unchanged (issue #78) — instance-specific values (domains,
+# ports, image pin, secrets) come from the central /srv/alcove/.env via
+# ${...} interpolation, never from edits in the release copy. The pad
+# image is pinned per release through ALCOVE_IMAGE in that .env so a
+# rollback stays a pure symlink switch.
 services:
   postgres:
     image: pgvector/pgvector:0.8.6-pg16@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
@@ -19,7 +25,7 @@ services:
     networks: [backend]
 
   keycloak-postgres:
-    image: postgres:16
+    image: postgres:16@sha256:f1c3376c26f2609ab9f29f71f824103fe2fcd8ee0346485cb6122a4f93df6f94
     environment:
       POSTGRES_USER: ${KEYCLOAK_DB_USER:-keycloak}
       POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?required}
@@ -38,7 +44,7 @@ services:
     networks: [backend]
 
   redis:
-    image: redis:7-alpine
+    image: redis:8.2-alpine@sha256:30abb90e62f14b737010746def3ba99cc79fe19dcdb3d37b41f21fc62e7da19d
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?required}
     command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
@@ -53,6 +59,12 @@ services:
     mem_limit: 768m
     cpus: 1
     networks: [backend]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
 
   keycloak:
     # Pinned to the version actually running in prod (drift found 2026-12-14:
@@ -88,32 +100,52 @@ services:
     restart: unless-stopped
     mem_limit: 2g
     cpus: 2
-    networks: [backend, ingress]
+    networks:
+      backend:
+      ingress:
+        aliases: [alcove-keycloak]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
 
   ollama:
-    image: ollama/ollama:0.11.7
+    image: ollama/ollama:0.34.0@sha256:684d8674b4315fa18f4f0e973a118ec2652ed96f67563277839985175858e0ba
+    user: "10001:10001"
     environment:
+      HOME: /tmp/ollama
+      OLLAMA_MODELS: /models
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
       OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-1}
       OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
       OLLAMA_MAX_QUEUE: ${OLLAMA_MAX_QUEUE:-8}
     volumes:
-      - ${DATA_DIR:-/srv/appdata/alcove}/ollama:/root/.ollama
+      - ${DATA_DIR:-/srv/appdata/alcove}/ollama:/models
     restart: unless-stopped
-    mem_limit: 16g
-    cpus: 10
+    mem_limit: 4g
+    cpus: 2
     networks: [backend]
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
 
   pad:
     image: ${ALCOVE_IMAGE:-ghcr.io/korokira/alcove:main}
+    user: "10001:10001"
     environment:
       PAD_DEV_MODE: "false"
       STATIC_DIR: /app/frontend/dist
       ASSETS_DIR: /app/frontend/dist/assets
       FRONTEND_URL: ${FRONTEND_URL:?required}
       REGISTRATION_CONTACT_EMAIL: ${REGISTRATION_CONTACT_EMAIL:-}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://alcove.codicam.fr,https://app.alcove.codicam.fr}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-alcove.codicam.fr,app.alcove.codicam.fr,localhost,127.0.0.1,pad}
+      # Explicitly off until pgvector activation (migration + backfill);
+      # flip via the central .env, not by editing this file in a release.
+      RAG_PGVECTOR: "${RAG_PGVECTOR:-false}"
+      LATEX_ENABLED: ${LATEX_ENABLED:-false}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_USER: ${POSTGRES_USER:-pad}
@@ -147,9 +179,12 @@ services:
       AI_MAX_CONTEXT_CHARS: ${AI_MAX_CONTEXT_CHARS:-120000}
       AI_MAX_EMBED_CHARS: ${AI_MAX_EMBED_CHARS:-16000}
       SYNC_DIR: /data/pads
-      API_WORKERS: ${API_WORKERS:-2}
+      API_WORKERS: ${API_WORKERS:-1}
+      DOCUMENT_MAX_MB: ${DOCUMENT_MAX_MB:-50}
+      MEDIA_MAX_MB: ${MEDIA_MAX_MB:-2048}
     volumes:
       - ${DATA_DIR:-/srv/appdata/alcove}/pads:/data/pads
+      - ${DATA_DIR:-/srv/appdata/alcove}/cache:/home/alcove/.cache
     ports:
       - "127.0.0.1:${APP_PORT:-8000}:8000"
     depends_on:
@@ -164,11 +199,21 @@ services:
     restart: unless-stopped
     mem_limit: 4g
     cpus: 4
-    networks: [backend, ingress]
+    networks:
+      backend:
+      ingress:
+        aliases: [alcove-pad]
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
 
 networks:
   backend:
     driver: bridge
+    internal: true
   ingress:
     external: true
-    name: ${INGRESS_NETWORK:-cloudflared_default}
+    name: ${INGRESS_NETWORK:-alcove_ingress}
