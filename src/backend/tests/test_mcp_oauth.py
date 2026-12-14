@@ -59,6 +59,17 @@ def test_verified_token_maps_subject_and_read_only_scope(configured):
     db.execute.assert_awaited_once()
 
 
+def test_legacy_resource_audience_remains_accepted_during_hostname_migration(configured, monkeypatch):
+    monkeypatch.setenv("MCP_OAUTH_RESOURCE", "https://app.alcove.example/mcp")
+    monkeypatch.setenv("MCP_OAUTH_LEGACY_RESOURCES", "https://alcove.example/mcp")
+    settings = oauth.oauth_settings()
+
+    assert settings.resource == "https://app.alcove.example/mcp"
+    assert settings.legacy_resources == frozenset({"https://alcove.example/mcp"})
+    claims = oauth._verified_claims(token(configured), settings)
+    assert claims["aud"] == "https://alcove.example/mcp"
+
+
 @pytest.mark.parametrize("changes", [
     {"aud": "alcove"}, {"iss": "https://attacker.example/realms/alcove"},
     {"azp": "alcove"}, {"azp": "unregistered-client"}, {"typ": "ID"},
@@ -102,6 +113,8 @@ def test_oauth_is_disabled_by_default(monkeypatch):
 
 @pytest.mark.parametrize("key,value", [("MCP_OAUTH_RESOURCE", "http://alcove.example/mcp"),
     ("MCP_OAUTH_RESOURCE", "https://alcove.example/mcp?access_token=bad"),
+    ("MCP_OAUTH_LEGACY_RESOURCES", "http://alcove.example/mcp"),
+    ("MCP_OAUTH_LEGACY_RESOURCES", "https://alcove.example/api/mcp"),
     ("MCP_OAUTH_CLIENT_IDS", "alcove"), ("MCP_OAUTH_CLIENT_IDS", "")])
 def test_bad_enabled_configuration_fails_closed(configured, monkeypatch, key, value):
     monkeypatch.setenv(key, value)

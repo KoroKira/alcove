@@ -74,7 +74,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-    networks: [demo-network]
+    networks: [demo-network, ingress]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/app/config')"]
       interval: 30s
@@ -85,6 +85,9 @@ services:
 networks:
   demo-network:
     driver: bridge
+  ingress:
+    external: true
+    name: ${INGRESS_NETWORK:-alcove_ingress}
 
 volumes:
   alcove_demo_postgres_data:

@@ -31,6 +31,10 @@ class McpOAuthSettings:
     jwks_url: str
     client_ids: frozenset[str]
     allow_write: bool = False
+    # Keep accepting tokens issued for the previous canonical resource while
+    # a self-hosted deployment moves to a new hostname. Discovery advertises
+    # only ``resource`` so newly issued tokens use the new audience.
+    legacy_resources: frozenset[str] = frozenset()
 
     @property
     def metadata_url(self) -> str:
@@ -46,13 +50,22 @@ def _https_url(value: str, name: str) -> str:
     return value.rstrip("/")
 
 
+def _mcp_resource(value: str, name: str) -> str:
+    resource = _https_url(value, name)
+    if urlsplit(resource).path != "/mcp":
+        raise ValueError(f"{name} must end in /mcp")
+    return resource
+
+
 def oauth_settings() -> McpOAuthSettings | None:
     if os.getenv("MCP_OAUTH_ENABLED", "false").lower() != "true":
         return None
-    resource = _https_url(os.getenv("MCP_OAUTH_RESOURCE", ""), "MCP_OAUTH_RESOURCE")
-    # Pin discovery and token audience to the canonical MCP resource.
-    if urlsplit(resource).path != "/mcp":
-        raise ValueError("MCP_OAUTH_RESOURCE must end in /mcp")
+    resource = _mcp_resource(os.getenv("MCP_OAUTH_RESOURCE", ""), "MCP_OAUTH_RESOURCE")
+    legacy_resources = frozenset(
+        _mcp_resource(part.strip(), "MCP_OAUTH_LEGACY_RESOURCES")
+        for part in os.getenv("MCP_OAUTH_LEGACY_RESOURCES", "").split(",")
+        if part.strip()
+    ) - {resource}
     server = _https_url(os.getenv("OIDC_SERVER_URL", ""), "OIDC_SERVER_URL")
     realm = os.getenv("OIDC_REALM", "")
     if not realm or any(char in realm for char in '/?#"\\\r\n'):
@@ -67,8 +80,14 @@ def oauth_settings() -> McpOAuthSettings | None:
     parsed = urlsplit(internal)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("OIDC_INTERNAL_URL must be an HTTP(S) origin")
-    return McpOAuthSettings(resource, issuer, f"{internal}/realms/{realm}/protocol/openid-connect/certs", client_ids,
-                            os.getenv("MCP_OAUTH_WRITE_ENABLED", "false").lower() == "true")
+    return McpOAuthSettings(
+        resource,
+        issuer,
+        f"{internal}/realms/{realm}/protocol/openid-connect/certs",
+        client_ids,
+        os.getenv("MCP_OAUTH_WRITE_ENABLED", "false").lower() == "true",
+        legacy_resources,
+    )
 
 
 def oauth_connection_info() -> dict:
@@ -91,7 +110,8 @@ def _jwks_client(url: str) -> PyJWKClient:
 def _verified_claims(token: str, settings: McpOAuthSettings) -> dict:
     signing_key = _jwks_client(settings.jwks_url).get_signing_key_from_jwt(token)
     claims = jwt.decode(
-        token, signing_key.key, algorithms=["RS256"], audience=settings.resource,
+        token, signing_key.key, algorithms=["RS256"],
+        audience=[settings.resource, *settings.legacy_resources],
         issuer=settings.issuer,
         options={"require": ["exp", "iat", "sub", "iss", "aud", "azp", "scope"]},
     )
