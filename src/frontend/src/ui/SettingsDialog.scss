@@ -1,58 +1,35 @@
 .settings-dialog {
-  
-  &__wrapper {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: var(--ap-z-overlay);
-  }
-
-  &__title-container {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  &__title {
-    margin: 0;
-    font-size: 1.2rem;
-    font-weight: 600;
-  }
-
   &__content {
-    padding: 1rem;
-    min-height: 200px;
     display: flex;
     flex-direction: column;
+    min-height: 200px;
   }
 
   &__section {
-    margin-bottom: 1.5rem;
+    margin-bottom: var(--ap-space-6);
   }
 
   &__section-title {
-    margin: 0 0 1rem 0;
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--text-primary-color);
+    color: var(--ap-text0);
+    font-size: var(--ap-text-md);
+    font-weight: var(--ap-weight-semibold);
+    margin: 0 0 var(--ap-space-4);
   }
 
   &__setting {
-    padding: 0.5rem;
-    border-radius: var(--ap-radius-xs);
-    background-color: var(--dialog-bg-color);
+    background-color: var(--ap-bg1);
+    border-radius: var(--ap-radius-md);
+    padding: var(--ap-space-3);
   }
 
   &__label {
+    color: var(--ap-text1);
     display: block;
-    margin-bottom: 0.5rem;
-    font-size: 0.9rem;
-    color: var(--text-primary-color);
+    font-size: var(--ap-text-base);
+    margin-bottom: var(--ap-space-2);
   }
 
   &__range-container {
-    margin: 1rem 0;
+    margin: var(--ap-space-4) 0;
   }
 }
