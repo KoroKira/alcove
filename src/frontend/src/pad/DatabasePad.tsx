@@ -7,6 +7,7 @@ import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { advanceStructuredPadDraftVersion, clearStructuredPadDraft, fetchAndSnapshotStructuredPadVersion, hasStructuredPadDraft, isStructuredPadDraftStale, readStructuredPadDraftRecord, removeStructuredPadDraft, UNKNOWN_STRUCTURED_DRAFT_BASELINE, writeStructuredPadDraft } from '../lib/structuredPadDraft';
 import { Badge, Button, EmptyState, IconButton, Input } from '../ui/primitives';
 import './DatabasePad.scss';
+import { apiFetch } from '../api/client';
 
 export interface DbColumn { id: string; name: string; }
 export interface DbRow { id: string; cells: Record<string, string>; }
@@ -74,7 +75,7 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
       // not part of pad.data. Sending it inside `data` would poison the DB.
       const { updated_at: _u, ...payload } = next;
       try {
-        let res = await fetch(`/api/pad/${savePadId}/data`, {
+        let res = await apiFetch(`/api/pad/${savePadId}/data`, {
           method: 'PUT', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ data: payload, expected_updated_at: expectedUpdatedAt }),
         });

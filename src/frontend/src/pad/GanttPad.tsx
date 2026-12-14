@@ -10,6 +10,7 @@ import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { advanceStructuredPadDraftVersion, clearStructuredPadDraft, fetchAndSnapshotStructuredPadVersion, hasStructuredPadDraft, isStructuredPadDraftStale, readStructuredPadDraftRecord, removeStructuredPadDraft, UNKNOWN_STRUCTURED_DRAFT_BASELINE, writeStructuredPadDraft } from '../lib/structuredPadDraft';
 import { Button, EmptyState, IconButton, Input } from '../ui/primitives';
 import './GanttPad.scss';
+import { apiFetch } from '../api/client';
 
 /* ─── Types ─── */
 
@@ -501,7 +502,7 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
       const expectedUpdatedAt = lastUpdatedAt.current;
       onDataChange(d);
       try {
-        let res = await fetch(`/api/pad/${savePadId}/data`, {
+        let res = await apiFetch(`/api/pad/${savePadId}/data`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ data: d, expected_updated_at: expectedUpdatedAt }),

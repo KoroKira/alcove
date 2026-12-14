@@ -13,6 +13,7 @@ import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { advanceStructuredPadDraftVersion, clearStructuredPadDraft, fetchAndSnapshotStructuredPadVersion, hasStructuredPadDraft, isStructuredPadDraftStale, readStructuredPadDraftRecord, removeStructuredPadDraft, UNKNOWN_STRUCTURED_DRAFT_BASELINE, writeStructuredPadDraft } from '../lib/structuredPadDraft';
 import { Badge, Button, EmptyState, IconButton, Input } from '../ui/primitives';
 import './KanbanPad.scss';
+import { apiFetch } from '../api/client';
 
 /* ─── Data types ─── */
 
@@ -594,7 +595,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
       const expectedUpdatedAt = lastUpdatedAt.current;
       onDataChange(d);
       try {
-        let res = await fetch(`/api/pad/${savePadId}/data`, {
+        let res = await apiFetch(`/api/pad/${savePadId}/data`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ data: d, expected_updated_at: expectedUpdatedAt }),

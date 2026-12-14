@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Trash2, Download, CheckCircle, XCircle, AlertCircle, Loader, RefreshCw } from 'lucide-react';
 import type { OllamaModel } from '../hooks/useOllama';
 import './ModelManager.scss';
+import { apiFetch } from '../api/client';
 
 /* ───────────────── Catalogue ───────────────── */
 
@@ -184,7 +185,7 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
     setDeleting(name);
     setDeleteError(null);
     try {
-      const resp = await fetch('/api/ai/models', {
+      const resp = await apiFetch('/api/ai/models', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Telescope, Loader2, CheckCircle, Sparkles, AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import './AddFromLink.scss';
+import { apiFetch } from '../api/client';
 
 interface Props {
   onClose: () => void;
@@ -75,13 +76,13 @@ export default function SmartResearch({ onClose, onCreated }: Props) {
       const content = [`# Recherche : ${t}`, header, res.content, `## Sources\n\n${res.sources_md}`].join('\n\n');
 
       log('📄 Création de la note…');
-      const cr = await fetch('/api/pad/new', {
+      const cr = await apiFetch('/api/pad/new', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pad_type: 'document', display_name: `Recherche : ${t}`.slice(0, 100) }),
       });
       if (!cr.ok) throw new Error('Création de la note échouée');
       const padId = (await cr.json()).id;
-      await fetch(`/api/pad/${padId}/doc`, {
+      await apiFetch(`/api/pad/${padId}/doc`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content, format: 'markdown' }),
       });
@@ -92,7 +93,7 @@ export default function SmartResearch({ onClose, onCreated }: Props) {
         const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
         const tags = await suggestTags(model, res.content, t, lang);
         if (tags.length) {
-          await fetch(`/api/pad/${padId}/tags`, {
+          await apiFetch(`/api/pad/${padId}/tags`, {
             method: 'PUT', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tags }),
           });

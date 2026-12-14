@@ -10,6 +10,7 @@ import { cardTint } from '../lib/cardTint';
 import './Dashboard.scss';
 import { pressable } from '../lib/a11y';
 import { Button, IconButton, Input, EmptyState, Skeleton, useToast } from './primitives';
+import { apiFetch } from '../api/client';
 
 interface Props {
   initialView?: 'pads' | 'templates' | 'favorites';
@@ -40,7 +41,7 @@ const ActivityHeatmap: React.FC = () => {
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
 
   useEffect(() => {
-    fetch('/api/pad/activity')
+    apiFetch('/api/pad/activity')
       .then(r => r.json())
       .then(d => setCounts(d.counts || {}))
       .catch(() => setCounts({}));
@@ -179,7 +180,7 @@ const Dashboard: React.FC<Props> = ({
   // One batched request instead of one DB-backed fetch per document. The old
   // fan-out was enough to exhaust PostgreSQL on a real Recall-sized library.
   useEffect(() => {
-    fetch('/api/pad/previews', { credentials: 'include' })
+    apiFetch('/api/pad/previews', { credentials: 'include' })
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(data => {
         const next: Record<string, string> = {};

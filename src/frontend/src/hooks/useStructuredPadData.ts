@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../api/client';
 
 type LoadState<T> =
   | { padId: string; status: 'idle' | 'loading' }
@@ -22,7 +23,7 @@ export function useStructuredPadData<T>(padId: string, enabled: boolean) {
     const controller = new AbortController();
     setState({ padId, status: 'loading' });
 
-    fetch(`/api/pad/${encodeURIComponent(padId)}`, { signal: controller.signal })
+    apiFetch(`/api/pad/${encodeURIComponent(padId)}`, { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.json() as Promise<T>;

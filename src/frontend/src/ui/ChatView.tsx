@@ -26,6 +26,7 @@ import PersonaPicker from './PersonaPicker';
 import './AIPanel.scss'; // ai-msg__* / ai-panel__empty rules — shared with ChatMessage
 import './ChatView.scss';
 import { pressable } from '../lib/a11y';
+import { apiFetch } from '../api/client';
 
 interface ConvSummary {
   id: string;
@@ -94,7 +95,7 @@ export default function ChatView({ onClose }: Props) {
 
   const loadConversations = useCallback(async () => {
     try {
-      const r = await fetch('/api/ai/conversations');
+      const r = await apiFetch('/api/ai/conversations');
       const d = await r.json();
       setConversations(d.conversations || []);
     } catch { /* offline — non-fatal */ }
@@ -112,13 +113,13 @@ export default function ChatView({ onClose }: Props) {
       const payload = messages.map(m => ({ role: m.role, content: m.content }));
       try {
         if (activeConvId) {
-          await fetch(`/api/ai/conversations/${activeConvId}`, {
+          await apiFetch(`/api/ai/conversations/${activeConvId}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ messages: payload }),
           });
         } else {
-          const r = await fetch('/api/ai/conversations', {
+          const r = await apiFetch('/api/ai/conversations', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ messages: payload }),
@@ -140,7 +141,7 @@ export default function ChatView({ onClose }: Props) {
 
   const loadConversation = useCallback(async (id: string) => {
     try {
-      const r = await fetch(`/api/ai/conversations/${id}`);
+      const r = await apiFetch(`/api/ai/conversations/${id}`);
       const d = await r.json();
       setMessages((d.messages || []) as Message[]);
       setActiveConvId(id);
@@ -150,7 +151,7 @@ export default function ChatView({ onClose }: Props) {
 
   const deleteConversation = useCallback(async (id: string) => {
     try {
-      await fetch(`/api/ai/conversations/${id}`, { method: 'DELETE' });
+      await apiFetch(`/api/ai/conversations/${id}`, { method: 'DELETE' });
       if (id === activeConvId) newConversation();
       loadConversations();
     } catch { /* ignore */ }
@@ -160,7 +161,7 @@ export default function ChatView({ onClose }: Props) {
     const title = window.prompt(t('ai.convRename'), current);
     if (title === null || !title.trim()) return;
     try {
-      await fetch(`/api/ai/conversations/${id}`, {
+      await apiFetch(`/api/ai/conversations/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: title.trim() }),
@@ -238,7 +239,7 @@ export default function ChatView({ onClose }: Props) {
       });
     }
     try {
-      const resp = await fetch('/api/pad/new', {
+      const resp = await apiFetch('/api/pad/new', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pad_type: 'document', display_name: title, content: parts.join('\n') }),
       });

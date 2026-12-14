@@ -158,6 +158,52 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
 const withMethod = (method: string) =>
   <T>(path: string, options: ApiRequestOptions = {}) => apiRequest<T>(path, { ...options, method });
 
+
+export interface ApiFetchOptions extends RequestInit {
+  /** Extra attempts on transient failures. Default 0: raw callers keep exact legacy semantics unless they opt in. */
+  retries?: number;
+  retryDelayMs?: number;
+  timeoutMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/**
+ * Raw-Response variant for call sites that need status/body semantics the
+ * JSON client intentionally hides (409 conflict handling, blobs, streams
+ * of non-JSON payloads). Same credentials/timeout/retry policy as `api`.
+ * Prefer `api.get/post/...` for plain JSON endpoints.
+ */
+export async function apiFetch(path: string, options: ApiFetchOptions = {}): Promise<Response> {
+  const { retries, retryDelayMs, timeoutMs, sleep, signal, ...init } = options;
+  const method = (init.method ?? 'GET').toUpperCase();
+  const maxRetries = retries ?? 0;
+  const baseDelay = retryDelayMs ?? 300;
+  const doSleep = sleep ?? defaultSleep;
+  let attempt = 0;
+  for (;;) {
+    const combined = combineSignal(signal, timeoutMs);
+    try {
+      const response = await fetch(path, {
+        ...init,
+        signal: combined.signal,
+        credentials: init.credentials ?? 'include',
+      });
+      const transient = response.status === 408 || response.status === 429 || response.status >= 500;
+      if (!transient || attempt >= maxRetries || signal?.aborted) return response;
+    } catch (error) {
+      if (combined.timedOut()) {
+        if (attempt >= maxRetries) throw new ApiError(`Request timed out after ${timeoutMs}ms`, 0, 'timeout', 'timeout');
+      } else if (isAbortError(error) || attempt >= maxRetries) {
+        throw error;
+      }
+    } finally {
+      combined.cleanup();
+    }
+    attempt += 1;
+    await doSleep(baseDelay * 2 ** (attempt - 1) + Math.random() * 100);
+  }
+}
+
 /** Unified JSON API client. Prefer this over direct `fetch` everywhere. */
 export const api = {
   get: withMethod('GET'),

@@ -156,7 +156,7 @@ describe('LatexPad persistence', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Garder le brouillon local' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       '/api/pad/latex-stale/versions/snapshot',
-      { method: 'POST' },
+      expect.objectContaining({ method: 'POST', credentials: 'include' }),
     ));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       '/api/pad/latex-stale/data',

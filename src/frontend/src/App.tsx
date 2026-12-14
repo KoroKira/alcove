@@ -32,6 +32,7 @@ const GanttPad = lazy(() => import('./pad/GanttPad'));
 import type { GanttData } from './pad/GanttPad';
 const DatabasePad = lazy(() => import('./pad/DatabasePad'));
 import type { DatabaseData } from './pad/DatabasePad';
+import { apiFetch } from './api/client';
 const PresentationMode = lazy(() => import('./ui/PresentationMode'));
 const CommandPalette = lazy(() => import('./ui/CommandPalette'));
 const GraphView = lazy(() => import('./ui/GraphView'));
@@ -319,7 +320,7 @@ export default function App() {
     createNewDocumentAsync().then(tab => {
       if (!tab) return;
       // Also persist to backend (fire-and-forget — DocumentPad already has the content)
-      fetch(`/api/pad/${tab.id}/doc`, {
+      apiFetch(`/api/pad/${tab.id}/doc`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content, format: 'markdown' }),
@@ -346,12 +347,12 @@ export default function App() {
       // Sequence, don't race: /doc's save() rewrites the whole row (incl.
       // display_name), so the rename MUST land after the content save — fire
       // them concurrently and the doc save clobbers the title back to default.
-      await fetch(`/api/pad/${tab.id}/doc`, {
+      await apiFetch(`/api/pad/${tab.id}/doc`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: WELCOME_DOC_CONTENT, format: 'markdown' }),
       });
-      await fetch(`/api/pad/${tab.id}/rename`, {
+      await apiFetch(`/api/pad/${tab.id}/rename`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ display_name: WELCOME_DOC_TITLE }),
@@ -729,7 +730,7 @@ export default function App() {
             setPendingDocContent(tpl.content);
             createNewDocumentAsync().then(tab => {
               if (!tab) return;
-              fetch(`/api/pad/${tab.id}/doc`, {
+              apiFetch(`/api/pad/${tab.id}/doc`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ content: tpl.content, format: 'markdown' }),

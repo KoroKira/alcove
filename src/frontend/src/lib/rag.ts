@@ -11,6 +11,7 @@
  */
 
 import { getOllamaUrl, streamLocalOllamaChat, oneShotLocalOllama } from '../hooks/useOllama';
+import { apiFetch } from '../api/client';
 
 export const EMBED_MODEL_DEFAULT = 'nomic-embed-text';
 const CHUNK_SIZE = 400;      // words
@@ -33,7 +34,7 @@ async function storeChunks(
   padId: string,
   chunks: { index: number; text: string; embedding: number[] }[],
 ): Promise<void> {
-  const resp = await fetch('/api/ai/rag/index-chunks', {
+  const resp = await apiFetch('/api/ai/rag/index-chunks', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
     body: JSON.stringify({ pad_id: padId, chunks }),
   });
@@ -85,7 +86,7 @@ export async function indexPad(
   onProgress?: (p: IndexProgress) => void,
   model = EMBED_MODEL_DEFAULT,
 ): Promise<number> {
-  const meta = await fetch(`/api/ai/rag/indexable-text/${padId}`, { credentials: 'include' })
+  const meta = await apiFetch(`/api/ai/rag/indexable-text/${padId}`, { credentials: 'include' })
     .then(r => { if (!r.ok) throw new Error(`indexable-text ${r.status}`); return r.json(); });
   const displayName = meta.display_name || '';
 
@@ -118,7 +119,7 @@ export async function indexAll(
   onProgress?: (p: IndexProgress & { current: number; total: number }) => void,
   model = EMBED_MODEL_DEFAULT,
 ): Promise<{ pads: number; totalChunks: number }> {
-  const list = await fetch('/api/ai/rag/indexable-list', { credentials: 'include' })
+  const list = await apiFetch('/api/ai/rag/indexable-list', { credentials: 'include' })
     .then(r => { if (!r.ok) throw new Error(`indexable-list ${r.status}`); return r.json(); });
   const pads: { pad_id: string; display_name: string; text: string }[] = list.pads || [];
   const total = pads.length;
@@ -197,7 +198,7 @@ export async function searchRag(
   query: string, topK = 5, model = EMBED_MODEL_DEFAULT,
 ): Promise<RagMatch[]> {
   const q = await embedText(query, model);
-  const r = await fetch('/api/ai/rag/knn', {
+  const r = await apiFetch('/api/ai/rag/knn', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
     body: JSON.stringify({ query_embedding: q, top_k: topK }),
   });
@@ -224,7 +225,7 @@ export async function ragChat(
 
   // 1. Retrieve context
   const q = await embedText(question, embedModel);
-  const knn = await fetch('/api/ai/rag/knn', {
+  const knn = await apiFetch('/api/ai/rag/knn', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
     body: JSON.stringify({ query_embedding: q, top_k: topK }),
     signal,
@@ -471,7 +472,7 @@ export async function agenticRagChat(
   const perQuery = await Promise.all(queries.map(async (q) => {
     try {
       const vec = await embedText(q, embedModel);
-      const r = await fetch('/api/ai/rag/knn', {
+      const r = await apiFetch('/api/ai/rag/knn', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
         body: JSON.stringify({ query_embedding: vec, top_k: topKPerSubquery }),
         signal,

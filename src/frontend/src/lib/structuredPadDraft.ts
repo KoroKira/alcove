@@ -1,3 +1,4 @@
+import { apiFetch } from '../api/client';
 /** Best-effort local recovery for structured pad edits that have not reached the server. */
 const keyFor = (padId: string) => `alcove:structured-pad-draft:${padId}`;
 
@@ -90,7 +91,7 @@ export function advanceStructuredPadDraftVersion<T>(
 }
 
 export async function fetchStructuredPadUpdatedAt(padId: string): Promise<string | null> {
-  const response = await fetch(`/api/pad/${encodeURIComponent(padId)}`);
+  const response = await apiFetch(`/api/pad/${encodeURIComponent(padId)}`);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const pad = await response.json() as { updated_at?: unknown };
   return typeof pad.updated_at === 'string' ? pad.updated_at : null;
@@ -102,7 +103,7 @@ export async function fetchStructuredPadUpdatedAt(padId: string): Promise<string
 export async function fetchAndSnapshotStructuredPadVersion(padId: string): Promise<string> {
   const updatedAt = await fetchStructuredPadUpdatedAt(padId);
   if (!updatedAt) throw new Error('Version serveur indisponible');
-  const response = await fetch(`/api/pad/${encodeURIComponent(padId)}/versions/snapshot`, { method: 'POST' });
+  const response = await apiFetch(`/api/pad/${encodeURIComponent(padId)}/versions/snapshot`, { method: 'POST' });
   if (!response.ok) throw new Error(`Impossible de protéger la version serveur (HTTP ${response.status})`);
   return updatedAt;
 }

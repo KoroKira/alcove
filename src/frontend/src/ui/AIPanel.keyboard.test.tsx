@@ -50,6 +50,6 @@ describe('AI panel conversation history keyboard access', () => {
     expect(row).toHaveAttribute('tabindex', '0');
     row.focus();
     fireEvent.keyDown(row, { key: 'Enter' });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/ai/conversations/c2'));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/ai/conversations/c2', expect.objectContaining({ credentials: 'include' })));
   });
 });
