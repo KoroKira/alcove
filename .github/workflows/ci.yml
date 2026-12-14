@@ -74,6 +74,9 @@ jobs:
         working-directory: src/backend
         run: pip install -r requirements.txt -r requirements-dev.txt
 
+      - name: Install psql client (absent from the act runner image)
+        run: apt-get update -qq && apt-get install -y -qq postgresql-client
+
       - name: Create isolated migration databases
         env:
           PGPASSWORD: postgres
@@ -144,6 +147,8 @@ jobs:
           node-version: "22"
           cache: yarn
           cache-dependency-path: src/frontend/yarn.lock
+      - name: Enable yarn via corepack (absent from the act runner image)
+        run: corepack enable
       - run: yarn install --frozen-lockfile
       - name: Typecheck
         run: yarn typecheck
@@ -165,6 +170,11 @@ jobs:
         run: |
           pip install pip-audit
           pip-audit -r src/backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Enable yarn via corepack (absent from the act runner image)
+        run: corepack enable
       - name: Frontend production dependencies
         working-directory: src/frontend
         run: yarn audit --groups dependencies --level high
@@ -176,7 +186,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Gitleaks
-        uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Gitleaks (binary directly; the action's artifact upload crashes on Gitea)
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks detect --source . --config .gitleaks.toml --redact --verbose
