@@ -5,6 +5,7 @@ import { enqueueSerializedSave } from '../lib/saveQueue';
 import { retryStructuredSaveAfterMetadataChange } from '../lib/metadataConflict';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { advanceStructuredPadDraftVersion, clearStructuredPadDraft, fetchAndSnapshotStructuredPadVersion, hasStructuredPadDraft, isStructuredPadDraftStale, readStructuredPadDraftRecord, removeStructuredPadDraft, UNKNOWN_STRUCTURED_DRAFT_BASELINE, writeStructuredPadDraft } from '../lib/structuredPadDraft';
+import { Badge, Button, EmptyState, IconButton, Input } from '../ui/primitives';
 import './DatabasePad.scss';
 
 export interface DbColumn { id: string; name: string; }
@@ -182,22 +183,22 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
   return (
     <div className="dbpad" ref={boardRef}>
       {conflict && (
-        <div role="alert" style={{ background: '#f5a623', color: '#000', padding: '8px 12px', fontSize: 13, textAlign: 'center' }}>
-          {draftBaselineUnknown ? '⚠️ Ce brouillon ancien ne contient pas la version serveur de référence.' : '⚠️ Cette base a été modifiée sur un autre appareil.'}
-          {' '}<button onClick={overwriteServerWithDraft}>Écraser la version serveur avec ce brouillon</button>
-          <button onClick={discardDraftAndLoadServer}>Abandonner le brouillon et charger la version serveur</button>
+        <div role="alert" className="dbpad__banner dbpad__banner--warning">
+          <span>{draftBaselineUnknown ? '⚠️ Ce brouillon ancien ne contient pas la version serveur de référence.' : '⚠️ Cette base a été modifiée sur un autre appareil.'}</span>
+          <Button variant="danger" size="sm" onClick={overwriteServerWithDraft}>Écraser la version serveur avec ce brouillon</Button>
+          <Button variant="ghost" size="sm" onClick={discardDraftAndLoadServer}>Abandonner le brouillon et charger la version serveur</Button>
         </div>
       )}
-      {draftRestored && !conflict && <div role="status" style={{ padding: '8px 12px', fontSize: 13, textAlign: 'center' }}>Brouillon local récupéré. <button onClick={() => commit(local)}>Enregistrer maintenant</button></div>}
-      {saveError && <div role="alert" style={{ padding: '8px 12px', fontSize: 13, textAlign: 'center' }}>⚠️ Échec de sauvegarde ({saveError}). {draftAvailable ? 'Brouillon conservé sur cet appareil.' : 'Échec de la copie locale : garde cette page ouverte et réessaie.'} <button onClick={() => commit(local)}>Réessayer</button></div>}
+      {draftRestored && !conflict && <div role="status" className="dbpad__banner">Brouillon local récupéré. <Button size="sm" onClick={() => commit(local)}>Enregistrer maintenant</Button></div>}
+      {saveError && <div role="alert" className="dbpad__banner dbpad__banner--error">⚠️ Échec de sauvegarde ({saveError}). {draftAvailable ? 'Brouillon conservé sur cet appareil.' : 'Échec de la copie locale : garde cette page ouverte et réessaie.'} <Button size="sm" onClick={() => commit(local)}>Réessayer</Button></div>}
       <div className="dbpad__toolbar">
         <div className="dbpad__views">
-          <button className={`dbpad__view-btn${view === 'table' ? ' active' : ''}`} onClick={() => setView('table')}>
+          <Button variant={view === 'table' ? 'primary' : 'ghost'} size="sm" className={`dbpad__view-btn${view === 'table' ? ' active' : ''}`} aria-pressed={view === 'table'} onClick={() => setView('table')}>
             <Table2 size={13} /> Table
-          </button>
-          <button className={`dbpad__view-btn${view === 'board' ? ' active' : ''}`} onClick={() => setView('board')}>
+          </Button>
+          <Button variant={view === 'board' ? 'primary' : 'ghost'} size="sm" className={`dbpad__view-btn${view === 'board' ? ' active' : ''}`} aria-pressed={view === 'board'} onClick={() => setView('board')}>
             <Columns3 size={13} /> Board
-          </button>
+          </Button>
         </div>
         {view === 'board' && (
           <label className="dbpad__groupby">
@@ -208,7 +209,7 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
           </label>
         )}
         <div className="dbpad__spacer" />
-        <button className="dbpad__add" onClick={addRow}><Plus size={13} /> Ligne</button>
+        <Button size="sm" className="dbpad__add" onClick={addRow}><Plus size={13} /> Ligne</Button>
       </div>
 
       {view === 'table' ? (
@@ -220,21 +221,22 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
                 {local.columns.map(col => (
                   <th key={col.id}>
                     <div className="dbpad__col-head">
-                      <input
+                      <Input
                         className="dbpad__col-name"
+                        aria-label="Nom de la colonne"
                         value={col.name}
                         onChange={e => renameCol(col.id, e.target.value)}
                       />
                       {local.columns.length > 1 && (
-                        <button className="dbpad__col-del" title="Supprimer la colonne" onClick={() => deleteColumn(col.id)}>
+                        <IconButton label="Supprimer la colonne" size="sm" className="dbpad__col-del" onClick={() => deleteColumn(col.id)}>
                           <X size={11} />
-                        </button>
+                        </IconButton>
                       )}
                     </div>
                   </th>
                 ))}
                 <th className="dbpad__th-add">
-                  <button className="dbpad__add-col" title="Ajouter une colonne" onClick={addColumn}><Plus size={13} /></button>
+                  <IconButton label="Ajouter une colonne" size="sm" className="dbpad__add-col" onClick={addColumn}><Plus size={13} /></IconButton>
                 </th>
               </tr>
             </thead>
@@ -243,14 +245,15 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
                 <tr key={row.id}>
                   <td className="dbpad__td-num">
                     <span>{i + 1}</span>
-                    <button className="dbpad__row-del" title="Supprimer la ligne" onClick={() => deleteRow(row.id)}>
+                    <IconButton label="Supprimer la ligne" size="sm" className="dbpad__row-del" onClick={() => deleteRow(row.id)}>
                       <Trash2 size={12} />
-                    </button>
+                    </IconButton>
                   </td>
                   {local.columns.map(col => (
                     <td key={col.id}>
-                      <input
+                      <Input
                         className="dbpad__cell"
+                        aria-label={`${col.name}, ligne ${i + 1}`}
                         value={row.cells[col.id] ?? ''}
                         onChange={e => setCell(row.id, col.id, e.target.value)}
                       />
@@ -261,7 +264,16 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
               ))}
             </tbody>
           </table>
-          <button className="dbpad__add-row" onClick={addRow}><Plus size={14} /> Nouvelle ligne</button>
+          {local.rows.length === 0 ? (
+            <EmptyState
+              icon={<Table2 aria-hidden="true" />}
+              title="Aucune ligne"
+              description="Ajoute une première ligne pour commencer à remplir cette base."
+              action={<Button size="sm" onClick={addRow}><Plus size={14} /> Nouvelle ligne</Button>}
+            />
+          ) : (
+            <Button variant="ghost" size="sm" className="dbpad__add-row" onClick={addRow}><Plus size={14} /> Nouvelle ligne</Button>
+          )}
         </div>
       ) : (
         <div className="dbpad__board">
@@ -271,7 +283,7 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
               <div key={g || '__empty'} className="dbpad__board-col">
                 <div className="dbpad__board-col-head">
                   {g || <span className="dbpad__board-empty-label">Sans valeur</span>}
-                  <span className="dbpad__board-count">{rows.length}</span>
+                  <Badge className="dbpad__board-count">{rows.length}</Badge>
                 </div>
                 <div className="dbpad__board-cards">
                   {rows.map(row => (

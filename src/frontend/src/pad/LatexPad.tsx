@@ -5,6 +5,7 @@ import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { retryStructuredSaveAfterMetadataChange } from '../lib/metadataConflict';
 import { advanceStructuredPadDraftVersion, clearStructuredPadDraft, fetchAndSnapshotStructuredPadVersion, hasStructuredPadDraft, isStructuredPadDraftStale, readStructuredPadDraftRecord, removeStructuredPadDraft, writeStructuredPadDraft } from '../lib/structuredPadDraft';
 import { enqueueSerializedSave } from '../lib/saveQueue';
+import { Badge, Button, EmptyState, IconButton, Input, Skeleton } from '../ui/primitives';
 import './LatexPad.scss';
 
 const DEFAULT_SOURCE = `\\documentclass[12pt,a4paper]{article}
@@ -298,32 +299,40 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
       <div className="latex-pad__toolbar">
         <div className="latex-pad__toolbar-left">
           <span className="latex-pad__title">LaTeX</span>
-          <button className="latex-pad__compile-btn" onClick={() => compile(source)} disabled={!loaded || status === 'compiling' || conflict}>
-            <Play size={12} /> Compiler
-          </button>
+          <Button size="sm" className="latex-pad__compile-btn" onClick={() => compile(source)} loading={status === 'compiling'} disabled={!loaded || conflict}>
+            {status !== 'compiling' && <Play size={12} />} Compiler
+          </Button>
           <label className="latex-pad__auto-label">
-            <input type="checkbox" checked={autoCompile} onChange={e => setAutoCompile(e.target.checked)} />
+            <Input type="checkbox" className="latex-pad__auto-input" checked={autoCompile} onChange={e => setAutoCompile(e.target.checked)} />
             Auto
           </label>
         </div>
         <div className="latex-pad__toolbar-right">
           {status !== 'idle' && (
-            <span className={`latex-pad__status latex-pad__status${statusMod}`} role="status" aria-live="polite">{statusLabel}</span>
+            <span role="status" aria-live="polite">
+              <Badge tone={status === 'ok' ? 'success' : status === 'err' ? 'danger' : 'accent'} className={`latex-pad__status latex-pad__status${statusMod}`}>{statusLabel}</Badge>
+            </span>
           )}
           {saveState !== 'idle' && <span role="status" aria-live="polite">{saveState === 'saving' ? 'Enregistrement…' : 'Enregistré'}</span>}
         </div>
       </div>
 
-      {loadError && <div role="alert" className="latex-pad__save-alert">Impossible de charger ce document ({loadError}). <button type="button" onClick={() => void loadPad()}>Réessayer</button></div>}
-      {draftRestored && !conflict && <div role="status" className="latex-pad__save-alert">Brouillon local récupéré. <button type="button" onClick={() => save(source, true)}>Enregistrer maintenant</button></div>}
-      {saveError && !conflict && <div role="alert" className="latex-pad__save-alert">Échec de sauvegarde ({saveError}). {draftAvailable ? 'Brouillon conservé sur cet appareil.' : draftStorageError ? 'Impossible de conserver une copie locale.' : ''} <button type="button" onClick={() => save(source, true)}>Réessayer</button></div>}
+      {loadError && <div role="alert" className="latex-pad__save-alert">Impossible de charger ce document ({loadError}). <Button size="sm" onClick={() => void loadPad()}>Réessayer</Button></div>}
+      {draftRestored && !conflict && <div role="status" className="latex-pad__save-alert">Brouillon local récupéré. <Button size="sm" onClick={() => save(source, true)}>Enregistrer maintenant</Button></div>}
+      {saveError && !conflict && <div role="alert" className="latex-pad__save-alert">Échec de sauvegarde ({saveError}). {draftAvailable ? 'Brouillon conservé sur cet appareil.' : draftStorageError ? 'Impossible de conserver une copie locale.' : ''} <Button size="sm" onClick={() => save(source, true)}>Réessayer</Button></div>}
       {conflict && <div role="alert" className="latex-pad__save-alert">
         Ce pad a changé depuis la création du brouillon local. La version serveur est protégée avant tout remplacement.
         {saveError && <span>{saveError}</span>}
-        <button type="button" onClick={() => void keepLocalDraft()}>Garder le brouillon local</button>
-        <button type="button" onClick={() => void useServerVersion()}>Utiliser la version serveur</button>
+        <Button size="sm" onClick={() => void keepLocalDraft()}>Garder le brouillon local</Button>
+        <Button variant="ghost" size="sm" onClick={() => void useServerVersion()}>Utiliser la version serveur</Button>
       </div>}
-      {!loaded && !loadError && <div role="status" className="latex-pad__save-alert">Chargement du document…</div>}
+      {!loaded && !loadError && (
+        <div role="status" className="latex-pad__save-alert latex-pad__loading">
+          <span>Chargement du document…</span>
+          <Skeleton width="55%" height="var(--ap-space-3)" />
+          <Skeleton width="80%" height="var(--ap-space-3)" />
+        </div>
+      )}
 
       <div className="latex-pad__body">
         <div className="latex-pad__editor">
@@ -350,18 +359,28 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
           {pdfUrl ? (
             <iframe className="latex-pad__pdf-frame" src={pdfUrl} title="Aperçu PDF" />
           ) : (
-            <div className="latex-pad__placeholder">
-              <FileCode2 size={40} />
-              <span>Clique sur <strong>Compiler</strong> pour générer le PDF</span>
-              <span style={{ fontSize: 11, opacity: 0.6 }}>Nécessite pdflatex (MacTeX / TeX Live)</span>
-            </div>
+            status === 'compiling' ? (
+              <div className="latex-pad__placeholder latex-pad__placeholder--compiling" aria-hidden="true">
+                <Skeleton width="70%" height="var(--ap-space-4)" />
+                <Skeleton width="85%" height="var(--ap-space-4)" />
+                <Skeleton width="60%" height="var(--ap-space-4)" />
+              </div>
+            ) : (
+              <div className="latex-pad__placeholder">
+                <EmptyState
+                  icon={<FileCode2 aria-hidden="true" />}
+                  title="Aucun PDF pour le moment"
+                  description="Clique sur Compiler pour générer le PDF. Nécessite pdflatex (MacTeX / TeX Live)."
+                />
+              </div>
+            )
           )}
 
           {logOpen && log && (
             <div className="latex-pad__log">
               <div className="latex-pad__log-header">
                 <span>Log de compilation</span>
-                <button className="latex-pad__log-close" type="button" aria-label="Fermer le journal de compilation" onClick={() => setLogOpen(false)}><X size={13} /></button>
+                <IconButton label="Fermer le journal de compilation" size="sm" className="latex-pad__log-close" onClick={() => setLogOpen(false)}><X size={13} /></IconButton>
               </div>
               <div className="latex-pad__log-body">{log}</div>
             </div>

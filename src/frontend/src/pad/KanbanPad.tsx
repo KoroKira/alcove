@@ -11,6 +11,7 @@ import { enqueueSerializedSave } from '../lib/saveQueue';
 import { retryStructuredSaveAfterMetadataChange } from '../lib/metadataConflict';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { advanceStructuredPadDraftVersion, clearStructuredPadDraft, fetchAndSnapshotStructuredPadVersion, hasStructuredPadDraft, isStructuredPadDraftStale, readStructuredPadDraftRecord, removeStructuredPadDraft, UNKNOWN_STRUCTURED_DRAFT_BASELINE, writeStructuredPadDraft } from '../lib/structuredPadDraft';
+import { Badge, Button, EmptyState, IconButton, Input } from '../ui/primitives';
 import './KanbanPad.scss';
 
 /* ─── Data types ─── */
@@ -171,7 +172,7 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
           >
             {PRIORITIES.map(p => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}
           </select>
-          <button className="card-modal__close" aria-label="Enregistrer et fermer la carte" onClick={handleSave}><X size={15} /></button>
+          <IconButton className="card-modal__close" label="Enregistrer et fermer la carte" size="sm" onClick={handleSave}><X size={15} /></IconButton>
         </div>
 
         {/* Title */}
@@ -237,7 +238,7 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
               onChange={e => upd({ dueDate: e.target.value || undefined })}
             />
             {draft.dueDate && (
-              <button className="card-modal__date-clear" aria-label="Effacer l’échéance" onClick={() => upd({ dueDate: undefined })}><X size={10} /></button>
+              <IconButton className="card-modal__date-clear" label="Effacer l’échéance" size="sm" onClick={() => upd({ dueDate: undefined })}><X size={10} /></IconButton>
             )}
           </div>
         </div>
@@ -259,13 +260,12 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
           {/* Inline add field form */}
           {addingField ? (
             <div className="card-modal__add-field-form">
-              <input
+              <Input
                 autoFocus
                 aria-label="Nom de la propriété"
                 placeholder="Nom de la propriété"
                 value={newFieldName}
                 onChange={e => setNewFieldName(e.target.value)}
-                className="card-modal__field-input"
                 onKeyDown={e => { if (e.key === 'Enter') commitNewField(); if (e.key === 'Escape') setAddingField(false); }}
               />
               <select aria-label="Type de propriété" value={newFieldType} onChange={e => setNewFieldType(e.target.value as FieldType)} className="card-modal__field-type">
@@ -274,23 +274,22 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
                 ))}
               </select>
               {newFieldType === 'select' && (
-                <input
+                <Input
                   placeholder="Options séparées par virgule"
                   aria-label="Options de la propriété"
                   value={newFieldOptions}
                   onChange={e => setNewFieldOptions(e.target.value)}
-                  className="card-modal__field-input"
                 />
               )}
-              <div style={{ display: 'flex', gap: 5 }}>
-                <button className="card-modal__tpl-btn" onClick={commitNewField}>Ajouter</button>
-                <button className="card-modal__action-btn" onClick={() => setAddingField(false)}>Annuler</button>
+              <div style={{ display: 'flex', gap: 'var(--ap-space-2)' }}>
+                <Button size="sm" onClick={commitNewField}>Ajouter</Button>
+                <Button variant="ghost" size="sm" onClick={() => setAddingField(false)}>Annuler</Button>
               </div>
             </div>
           ) : (
-            <button className="card-modal__add-prop-btn" onClick={() => setAddingField(true)}>
+            <Button variant="ghost" size="sm" className="card-modal__add-prop-btn" onClick={() => setAddingField(true)}>
               <Plus size={12} /> Ajouter une propriété
-            </button>
+            </Button>
           )}
         </div>
 
@@ -308,29 +307,28 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
           <div className="card-modal__footer-left">
             {showSaveTpl ? (
               <div className="card-modal__save-tpl">
-                <input
+                <Input
                   autoFocus aria-label="Nom du modèle" placeholder="Nom du modèle" value={saveTplName}
                   onChange={e => setSaveTplName(e.target.value)}
-                  className="card-modal__tpl-input"
                   onKeyDown={e => {
                     if (e.key === 'Enter' && saveTplName.trim()) { onSaveAsTemplate(saveTplName.trim(), draft); setSaveTplName(''); setShowSaveTpl(false); }
                     if (e.key === 'Escape') setShowSaveTpl(false);
                   }}
                 />
-                <button className="card-modal__tpl-btn"
+                <Button size="sm"
                   onClick={() => { if (saveTplName.trim()) { onSaveAsTemplate(saveTplName.trim(), draft); setSaveTplName(''); setShowSaveTpl(false); } }}>
                   Enregistrer
-                </button>
+                </Button>
               </div>
             ) : (
-              <button className="card-modal__action-btn" onClick={() => setShowSaveTpl(true)}>
+              <Button variant="ghost" size="sm" onClick={() => setShowSaveTpl(true)}>
                 <Bookmark size={12} /> Enregistrer comme modèle
-              </button>
+              </Button>
             )}
           </div>
-          <button className="card-modal__delete-btn" onClick={() => { onDelete(); onClose(); }}>
+          <Button variant="danger" size="sm" onClick={() => { onDelete(); onClose(); }}>
             <Trash2 size={12} /> Supprimer
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -374,15 +372,15 @@ function Card({
           aria-label={`Modifier la carte ${card.title || 'Sans titre'}`}
           onClick={onEdit}
         >{card.title || 'Sans titre'}</button>
-        <button
+        <IconButton
           className="kanban__card-del"
-          type="button"
-          aria-label={`Supprimer la carte ${card.title || 'Sans titre'}`}
+          size="sm"
+          label={`Supprimer la carte ${card.title || 'Sans titre'}`}
           onClick={e => { e.stopPropagation(); onDelete(); }}
           title="Supprimer"
         >
           <X size={11} />
-        </button>
+        </IconButton>
       </div>
 
       {/* Meta row: due date, attachment count, desc indicator */}
@@ -463,7 +461,7 @@ function Column({
     >
       <div className="kanban__col-header">
         {editTitle ? (
-          <input
+          <Input
             autoFocus
             aria-label={`Nom de la colonne ${col.title}`}
             className="kanban__col-title kanban__inline-input"
@@ -475,13 +473,14 @@ function Column({
         ) : (
           <span className="kanban__col-title" onDoubleClick={() => setEditTitle(true)}>{col.title}</span>
         )}
-        <span className="kanban__col-count">{col.cards.length}</span>
-        <button className="kanban__col-del" type="button" aria-label={`Supprimer la colonne ${col.title}`} onClick={onDelete} title="Supprimer">
+        <Badge className="kanban__col-count">{col.cards.length}</Badge>
+        <IconButton className="kanban__col-del" size="sm" label={`Supprimer la colonne ${col.title}`} onClick={onDelete} title="Supprimer">
           <Trash2 size={12} />
-        </button>
+        </IconButton>
       </div>
 
       <div className="kanban__cards">
+        {col.cards.length === 0 && <EmptyState title="Aucune carte" />}
         {col.cards.map(card => (
           <Card
             key={card.id}
@@ -497,12 +496,14 @@ function Column({
       </div>
 
       <div className="kanban__add-row">
-        <button className="kanban__add-card" onClick={onAddCard}>
+        <Button variant="ghost" size="sm" className="kanban__add-card" onClick={onAddCard}>
           <Plus size={13} /> Ajouter
-        </button>
+        </Button>
         {templates.length > 0 && (
           <div className="kanban__tpl-wrap">
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               className="kanban__tpl-btn"
               type="button"
               aria-label={`Modèles pour la colonne ${col.title}`}
@@ -511,17 +512,19 @@ function Column({
               title="Depuis un modèle"
             >
               <Bookmark size={12} /> <ChevronDown size={10} />
-            </button>
+            </Button>
             {showTplMenu && (
               <div className="kanban__tpl-menu">
                 {templates.map(tpl => (
-                  <button
+                  <Button
                     key={tpl.id}
+                    variant="ghost"
+                    size="sm"
                     className="kanban__tpl-item"
                     onClick={() => { onAddFromTemplate(tpl); setShowTplMenu(false); }}
                   >
                     {tpl.name}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -728,14 +731,14 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
   return (
     <div className="kanban" ref={boardRef}>
       {conflict && (
-        <div role="alert" style={{ background: '#f5a623', color: '#000', padding: '8px 12px', fontSize: 13, textAlign: 'center' }}>
+        <div role="alert" style={{ background: 'var(--ap-yellow)', color: '#000', padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>
           {draftBaselineUnknown ? '⚠️ Ce brouillon ancien ne contient pas la version serveur de référence.' : '⚠️ Ce tableau a été modifié sur un autre appareil.'}
-          {' '}<button onClick={overwriteServerWithDraft}>Écraser la version serveur avec ce brouillon</button>
-          <button onClick={discardDraftAndLoadServer}>Abandonner le brouillon et charger la version serveur</button>
+          {' '}<Button variant="danger" size="sm" onClick={overwriteServerWithDraft}>Écraser la version serveur avec ce brouillon</Button>
+          <Button variant="ghost" size="sm" onClick={discardDraftAndLoadServer}>Abandonner le brouillon et charger la version serveur</Button>
         </div>
       )}
-      {draftRestored && !conflict && <div role="status" style={{ padding: '8px 12px', fontSize: 13, textAlign: 'center' }}>Brouillon local récupéré. <button onClick={() => save(columns, schema, templates)}>Enregistrer maintenant</button></div>}
-      {saveError && <div role="alert" style={{ padding: '8px 12px', fontSize: 13, textAlign: 'center' }}>⚠️ Échec de sauvegarde ({saveError}). {draftAvailable ? 'Brouillon conservé sur cet appareil.' : 'Échec de la copie locale : garde cette page ouverte et réessaie.'} <button onClick={() => save(columns, schema, templates)}>Réessayer</button></div>}
+      {draftRestored && !conflict && <div role="status" style={{ padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>Brouillon local récupéré. <Button size="sm" onClick={() => save(columns, schema, templates)}>Enregistrer maintenant</Button></div>}
+      {saveError && <div role="alert" style={{ padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>⚠️ Échec de sauvegarde ({saveError}). {draftAvailable ? 'Brouillon conservé sur cet appareil.' : 'Échec de la copie locale : garde cette page ouverte et réessaie.'} <Button size="sm" onClick={() => save(columns, schema, templates)}>Réessayer</Button></div>}
       <div className="kanban__main">
         {/* Board */}
         <div className="kanban__board">
@@ -761,9 +764,9 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
             />
           ))}
 
-          <button className="kanban__add-col" onClick={addColumn}>
+          <Button variant="ghost" className="kanban__add-col" onClick={addColumn}>
             <Plus size={16} /> Ajouter une colonne
-          </button>
+          </Button>
         </div>
       </div>
 
