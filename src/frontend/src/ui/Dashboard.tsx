@@ -9,6 +9,7 @@ import { CANVAS_TEMPLATES, CanvasTemplate } from '../constants/templates';
 import { cardTint } from '../lib/cardTint';
 import './Dashboard.scss';
 import { pressable } from '../lib/a11y';
+import { Button, IconButton, Input, EmptyState, Skeleton, useToast } from './primitives';
 
 interface Props {
   initialView?: 'pads' | 'templates' | 'favorites';
@@ -45,7 +46,7 @@ const ActivityHeatmap: React.FC = () => {
       .catch(() => setCounts({}));
   }, []);
 
-  if (!counts) return null;
+  if (!counts) return <Skeleton width={26 * 13} height={7 * 13} />;
 
   const WEEKS = 26;
   const today = new Date();
@@ -95,6 +96,7 @@ const Dashboard: React.FC<Props> = ({
   leftOffset = 0,
 }) => {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const typeLabels: Record<string, string> = {
     canvas: t('dashboard.typeCanvas'),
     document: t('dashboard.typeDocument'),
@@ -115,6 +117,7 @@ const Dashboard: React.FC<Props> = ({
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [contentImages, setContentImages] = useState<Record<string, string>>({});
   const [emptyPadIds, setEmptyPadIds] = useState<Set<string>>(new Set());
+  const [previewsLoading, setPreviewsLoading] = useState(true);
   const searchRef = useRef<HTMLInputElement>(null);
   // Toggle Text ⇄ AI dans la barre de recherche — le geste Recall qui
   // bascule la même input entre plein-texte (matching titre) et sémantique
@@ -146,6 +149,7 @@ const Dashboard: React.FC<Props> = ({
         setAiHits(new Set(results.map(r => r.pad_id)));
       } catch {
         setAiHits(new Set());
+        toast({ message: t('search.aiError', 'Recherche IA indisponible'), tone: 'error' });
       } finally {
         setAiSearching(false);
       }
@@ -205,7 +209,8 @@ const Dashboard: React.FC<Props> = ({
         setContentImages(data.images || {});
         setEmptyPadIds(new Set(data.empty || []));
       })
-      .catch(() => {});
+      .catch(() => toast({ message: t('dashboard.previewsError', 'Impossible de charger les aperçus'), tone: 'error' }))
+      .finally(() => setPreviewsLoading(false));
   }, [tabs.length]);
 
   const sorted = [...tabs].sort((a, b) => {
@@ -400,21 +405,17 @@ const Dashboard: React.FC<Props> = ({
           </div>
           <div className="dashboard__actions">
             <div className="dashboard__tabs">
-              <button className={`dashboard__tab-btn ${activeView === 'pads' ? 'active' : ''}`} onClick={() => setActiveView('pads')}>
-                <Grid2X2 size={13} /> {t('dashboard.pads')}
-              </button>
-              <button className={`dashboard__tab-btn ${activeView === 'templates' ? 'active' : ''}`} onClick={() => setActiveView('templates')}>
-                <Layers size={13} /> {t('dashboard.templates')}
-              </button>
+              <Button variant="ghost" size="sm" className={`dashboard__tab-btn ${activeView === 'pads' ? 'active' : ''}`} onClick={() => setActiveView('pads')} aria-pressed={activeView === 'pads'}>
+                <Grid2X2 size={14} /> {t('dashboard.pads')}
+              </Button>
+              <Button variant="ghost" size="sm" className={`dashboard__tab-btn ${activeView === 'templates' ? 'active' : ''}`} onClick={() => setActiveView('templates')} aria-pressed={activeView === 'templates'}>
+                <Layers size={14} /> {t('dashboard.templates')}
+              </Button>
             </div>
-            <button
-              className="dashboard__create-btn dashboard__create-btn--primary"
-              onClick={onUnifiedAdd}
-              title={t('dashboard.addTitle')}
-            >
+            <Button size="sm" onClick={onUnifiedAdd} title={t('dashboard.addTitle')}>
               <Plus size={14} /> {t('dashboard.add')}
-            </button>
-            <button className="dashboard__close" onClick={onClose} aria-label={t('dashboard.close')} title={t('dashboard.close')}><X size={18} /></button>
+            </Button>
+            <IconButton label={t('dashboard.close')} className="dashboard__close" onClick={onClose}><X size={18} /></IconButton>
           </div>
         </div>
 
@@ -446,12 +447,12 @@ const Dashboard: React.FC<Props> = ({
                 <strong>Garde ce qui compte.</strong>
                 <span>Ajoute un lien, une vidéo, un PDF ou une idée. Alcove résume, organise et te permet de tout retrouver.</span>
               </div>
-              <button onClick={onUnifiedAdd}><Plus size={16} /> Ajouter une source</button>
+              <Button onClick={onUnifiedAdd}><Plus size={16} /> Ajouter une source</Button>
             </div>
             <div className="dashboard__controls">
               <div className="dashboard__search-wrap">
                 <Search size={14} className="dashboard__search-icon" />
-                <input
+                <Input
                   ref={searchRef}
                   className="dashboard__search"
                   placeholder={searchMode === 'ai' ? t('search.aiPlaceholder') : t('search.placeholder')}
@@ -459,28 +460,28 @@ const Dashboard: React.FC<Props> = ({
                   onChange={e => setQuery(e.target.value)}
                 />
                 <div className="dashboard__search-mode" role="tablist" aria-label={t('search.mode')}>
-                  <button
+                  <Button variant="ghost" size="sm"
                     className={`dashboard__search-mode-btn ${searchMode === 'text' ? 'active' : ''}`}
                     onClick={() => setSearchMode('text')}
                     role="tab"
                     aria-selected={searchMode === 'text'}
                     title={t('search.textTooltip')}
-                  >{t('search.text')}</button>
-                  <button
+                  >{t('search.text')}</Button>
+                  <Button variant="ghost" size="sm"
                     className={`dashboard__search-mode-btn ${searchMode === 'ai' ? 'active' : ''}`}
                     onClick={() => setSearchMode('ai')}
                     role="tab"
                     aria-selected={searchMode === 'ai'}
                     title={t('search.aiTooltip')}
-                  >{t('search.ai')}{aiSearching ? '…' : ''}</button>
+                  >{t('search.ai')}{aiSearching ? '…' : ''}</Button>
                 </div>
               </div>
               <div className="dashboard__sort">
                 <select value={sortKey} onChange={e => setSortKey(e.target.value as SortKey)} aria-label="Trier la bibliothèque">
                   <option value="updated">Modifiés récemment</option><option value="created">Créés récemment</option><option value="name">Nom</option><option value="type">Type</option>
                 </select>
-                <button className={layoutMode === 'grid' ? 'active' : ''} onClick={() => setLayoutMode('grid')} title="Grille"><Grid2X2 size={14} /></button>
-                <button className={layoutMode === 'list' ? 'active' : ''} onClick={() => setLayoutMode('list')} title="Liste"><List size={15} /></button>
+                <IconButton size="sm" label="Grille" className={layoutMode === 'grid' ? 'active' : ''} onClick={() => setLayoutMode('grid')} aria-pressed={layoutMode === 'grid'}><Grid2X2 size={14} /></IconButton>
+                <IconButton size="sm" label="Liste" className={layoutMode === 'list' ? 'active' : ''} onClick={() => setLayoutMode('list')} aria-pressed={layoutMode === 'list'}><List size={14} /></IconButton>
               </div>
             </div>
             <div className="dashboard__filters">
@@ -494,25 +495,25 @@ const Dashboard: React.FC<Props> = ({
               <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as StatusFilter)} aria-label="Statut">
                 <option value="all">Tous les statuts</option><option value="ready">Avec contenu</option><option value="empty">À compléter</option><option value="saved">À lire / favoris</option>
               </select>
-              {(typeFilter !== 'all' || folderFilter !== 'all' || statusFilter !== 'all' || activeTag) && <button onClick={() => { setTypeFilter('all'); setFolderFilter('all'); setStatusFilter('all'); setActiveTag(null); }}>Réinitialiser</button>}
+              {(typeFilter !== 'all' || folderFilter !== 'all' || statusFilter !== 'all' || activeTag) && <Button variant="ghost" size="sm" onClick={() => { setTypeFilter('all'); setFolderFilter('all'); setStatusFilter('all'); setActiveTag(null); }}>Réinitialiser</Button>}
             </div>
             {tagList.length > 0 && (
               <div className="dashboard__tag-filter">
-                <button
+                <Button variant="ghost" size="sm"
                   className={`dashboard__tag-chip ${!activeTag ? 'active' : ''}`}
                   onClick={() => setActiveTag(null)}
-                >{t('sidebar.files')}</button>
+                >{t('sidebar.files')}</Button>
                 {(tagsExpanded ? tagList : tagList.slice(0, 12)).map(tag => (
-                  <button
+                  <Button variant="ghost" size="sm"
                     key={tag}
                     className={`dashboard__tag-chip ${activeTag === tag ? 'active' : ''}`}
                     onClick={() => setActiveTag(t => t === tag ? null : tag)}
-                  >#{tag}</button>
+                  >#{tag}</Button>
                 ))}
                 {tagList.length > 12 && (
-                  <button className="dashboard__tag-chip" onClick={() => setTagsExpanded(v => !v)}>
+                  <Button variant="ghost" size="sm" className="dashboard__tag-chip" onClick={() => setTagsExpanded(v => !v)} aria-expanded={tagsExpanded}>
                     {tagsExpanded ? 'Réduire' : `+${tagList.length - 12}`}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
@@ -523,8 +524,18 @@ const Dashboard: React.FC<Props> = ({
                   <div className="dashboard__grid dashboard__grid--resume">{resumeTabs.map(tab => renderCard(tab))}</div>
                 </section>
               )}
+              {previewsLoading && filtered.length > 0 && (
+                <div className="dashboard__grid" aria-busy="true">
+                  {[0, 1, 2].map(i => <Skeleton key={i} height={180} />)}
+                </div>
+              )}
               {filtered.length === 0 && (
-                <div className="dashboard__empty">{t('search.noResults')}</div>
+                <EmptyState
+                  icon={<Search size={20} />}
+                  title={t('search.noResults')}
+                  description={query ? `« ${query} »` : undefined}
+                  action={query ? <Button variant="ghost" size="sm" onClick={() => setQuery('')}>Effacer la recherche</Button> : undefined}
+                />
               )}
               {filtered.length > 0 && useDateGrouping && groupedByDate().map(([iso, group]) => (
                 <section key={iso} className="dashboard__section">
