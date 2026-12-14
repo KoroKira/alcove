@@ -59,6 +59,30 @@ describe('Dialog', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('keeps focus when re-rendered with a new inline onClose', () => {
+    const firstClose = vi.fn();
+    const secondClose = vi.fn();
+    const { rerender } = render(
+      <Dialog open onClose={() => firstClose()} title="Titre">
+        <button type="button">Action</button>
+      </Dialog>,
+    );
+    const action = screen.getByRole('button', { name: 'Action' });
+    action.focus();
+    expect(action).toHaveFocus();
+
+    rerender(
+      <Dialog open onClose={() => secondClose()} title="Titre">
+        <button type="button">Action</button>
+      </Dialog>,
+    );
+    expect(screen.getByRole('button', { name: 'Action' })).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(firstClose).not.toHaveBeenCalled();
+    expect(secondClose).toHaveBeenCalledOnce();
+  });
+
   it('renders nothing when closed', () => {
     render(
       <Dialog open={false} onClose={() => {}} title="Titre" />,

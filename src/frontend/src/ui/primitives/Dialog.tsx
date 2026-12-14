@@ -20,6 +20,11 @@ const FOCUSABLE =
 export function Dialog({ open, onClose, title, description, children, footer, closeLabel = 'Fermer' }: DialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<Element | null>(null);
+  // Inline onClose callbacks change identity on every parent render; keeping
+  // the latest in a ref lets the effect depend on `open` alone, so focus and
+  // scroll lock are not torn down/rebuilt while the dialog stays open.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const titleId = useId();
   const descriptionId = useId();
 
@@ -33,7 +38,7 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab' || !node) return;
@@ -61,7 +66,7 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
       document.body.style.overflow = previousOverflow;
       if (previouslyFocused.current instanceof HTMLElement) previouslyFocused.current.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
