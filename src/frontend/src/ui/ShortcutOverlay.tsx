@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { SHORTCUTS, SHORTCUT_GROUPS } from '../constants/shortcuts';
@@ -14,6 +14,11 @@ interface Props {
 export default function ShortcutOverlay({ onClose }: Props) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', handler, true); // capture: Excalidraw swallows Escape otherwise
+    return () => document.removeEventListener('keydown', handler, true);
+  }, [onClose]);
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
