@@ -137,7 +137,7 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
           <p className="onboarding__p">Quelques raccourcis pour bien démarrer :</p>
           <div className="onboarding__tips">
             {[
->>>>>>> 65e91fa (feat(ui): onboarding sur primitives et tokens, fini Catppuccin en dur)
+              { kbd: '⌘K', desc: 'Recherche et commandes — accès rapide à tout' },
               { kbd: '⌘N', desc: 'Nouveau pad' },
               { kbd: '⌘⇧N', desc: 'Capture rapide vers le pad Scratch' },
               { kbd: '⌘/', desc: 'Tous les raccourcis' },
