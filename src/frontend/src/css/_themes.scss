@@ -1,4 +1,4 @@
-/* ── Global CSS variables (defaults = pad.ws light) ──
+/* ── Global CSS variables (defaults = Alcove Clair (brand violet)) ──
    applyTheme() in themes/index.ts overwrites these at runtime and auto-derives
    every "-rgb" companion; the values here only cover the first paint. */
 :root {
@@ -11,8 +11,8 @@
   --ap-text0: #333333;
   --ap-text1: #595959;
   --ap-text2: #666666;
-  --ap-accent: #f06800;
-  --ap-accent2: #e06100;
+  --ap-accent: #534ab7;
+  --ap-accent2: #6c5fd6;
   --ap-green: #4d8b31;
   --ap-red: #d20f39;
   --ap-yellow: #cc7700;
@@ -28,8 +28,8 @@
   --ap-text0-rgb: 51,51,51;
   --ap-text1-rgb: 89,89,89;
   --ap-text2-rgb: 102,102,102;
-  --ap-accent-rgb: 240,104,0;
-  --ap-accent2-rgb: 224,97,0;
+  --ap-accent-rgb: 83,74,183;
+  --ap-accent2-rgb: 108,95,214;
   --ap-green-rgb: 77,139,49;
   --ap-red-rgb: 210,15,57;
   --ap-yellow-rgb: 204,119,0;
