@@ -17,15 +17,14 @@ export function isBrandTheme(theme: Theme): boolean {
 
 export const THEMES: Theme[] = [
   {
-    // Faithful reproduction of the original pad.ws dark palette: neutral
-    // greyscale surfaces with the signature warm orange accent
-    // (hsl(26, 100%, 47%) = #f06800). Kept close to upstream so users who
-    // remember pad.ws feel at home.
+    // Alcove brand dark: neutral surfaces with the original violet logo
+    // accent (#534AB7 / #AFA9EC, see public/favicon.svg), lightened for
+    // dark surfaces. On-accent ink keeps AA contrast on the light violet.
     id: 'pad-dark',
     name: 'Alcove Sombre',
-    emoji: '🍊',
+    emoji: '💜',
     dark: true,
-    swatches: ['#1a1a1a', '#f06800', '#ff9747', '#eeeeee'],
+    swatches: ['#1a1a1a', '#8b82e8', '#afa9ec', '#eeeeee'],
     vars: {
       '--ap-sidebar-bg': '#111111',
       '--ap-bg0': '#1a1a1a',
@@ -36,10 +35,11 @@ export const THEMES: Theme[] = [
       '--ap-text0': '#fafafa',
       '--ap-text1': '#eeeeee',
       '--ap-text2': '#999999',
-      '--ap-accent': '#f06800',
-      '--ap-accent-rgb': '240,104,0',
-      '--ap-accent2': '#ff7d1a',
-      '--ap-accent2-rgb': '255,125,26',
+      '--ap-accent': '#8b82e8',
+      '--ap-accent-rgb': '139,130,232',
+      '--ap-accent2': '#afa9ec',
+      '--ap-accent2-rgb': '175,169,236',
+      '--ap-on-accent': '#16161a',
       '--ap-green': '#7fb069',
       '--ap-red': '#e56b6f',
       '--ap-red-rgb': '229,107,111',
@@ -49,12 +49,12 @@ export const THEMES: Theme[] = [
     },
   },
   {
-    // Light counterpart of the original pad.ws look.
+    // Alcove brand light: original violet logo accent on neutral surfaces.
     id: 'pad-light',
     name: 'Alcove Clair',
-    emoji: '🧡',
+    emoji: '💜',
     dark: false,
-    swatches: ['#fafafa', '#f06800', '#e06100', '#333333'],
+    swatches: ['#fafafa', '#534ab7', '#6c5fd6', '#333333'],
     vars: {
       '--ap-sidebar-bg': '#eeeeee',
       '--ap-bg0': '#fafafa',
@@ -65,10 +65,11 @@ export const THEMES: Theme[] = [
       '--ap-text0': '#333333',
       '--ap-text1': '#595959',
       '--ap-text2': '#666666',
-      '--ap-accent': '#f06800',
-      '--ap-accent-rgb': '240,104,0',
-      '--ap-accent2': '#e06100',
-      '--ap-accent2-rgb': '224,97,0',
+      '--ap-accent': '#534ab7',
+      '--ap-accent-rgb': '83,74,183',
+      '--ap-accent2': '#6c5fd6',
+      '--ap-accent2-rgb': '108,95,214',
+      '--ap-on-accent': '#ffffff',
       '--ap-green': '#4d8b31',
       '--ap-red': '#d20f39',
       '--ap-red-rgb': '210,15,57',
