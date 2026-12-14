@@ -1,21 +1,7 @@
 import { useEffect } from 'react';
+import { GLOBAL_SHORTCUTS, type ShortcutHandlerName } from '../constants/shortcuts';
 
-type ShortcutHandlers = {
-  onNewPad?: () => void;
-  onSearch?: () => void;
-  onToggleGrid?: () => void;
-  onDashboard?: () => void;
-  onCommandPalette?: () => void;
-  onDailyNote?: () => void;
-  onGraph?: () => void;
-  onToggleSidebar?: () => void;
-  onFocusMode?: () => void;
-  onQuickCapture?: () => void;
-  onShortcuts?: () => void;
-  onHome?: () => void;
-  onUnifiedAdd?: () => void;
-  onChat?: () => void;
-};
+export type ShortcutHandlers = Partial<Record<ShortcutHandlerName, () => void>>;
 
 const isTyping = () => {
   const el = document.activeElement;
@@ -24,102 +10,24 @@ const isTyping = () => {
   return tag === 'input' || tag === 'textarea' || (el as HTMLElement).isContentEditable;
 };
 
+/**
+ * Global keyboard shortcuts, driven by the registry in
+ * constants/shortcuts.ts (also rendered by ShortcutOverlay and
+ * docs/SHORTCUTS.md). Cmd on macOS, Ctrl elsewhere.
+ */
 export const useKeyboardShortcuts = (handlers: ShortcutHandlers) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey;
-
-      if (mod && e.key === 'n' && !e.shiftKey) {
-        if (isTyping()) return;
+      if (!e.metaKey && !e.ctrlKey) return;
+      for (const def of GLOBAL_SHORTCUTS) {
+        if (e.key !== def.key) continue;
+        if (def.shift !== undefined && e.shiftKey !== def.shift) continue;
+        if (def.skipWhenTyping && isTyping()) return;
         e.preventDefault();
-        handlers.onNewPad?.();
-        return;
-      }
-
-      if (mod && e.key === 'k') {
-        e.preventDefault();
-        handlers.onSearch?.();
-        return;
-      }
-
-      if (mod && e.key === 'g') {
-        e.preventDefault();
-        handlers.onToggleGrid?.();
-        return;
-      }
-
-      if (mod && e.key === 'd') {
-        e.preventDefault();
-        handlers.onDashboard?.();
-        return;
-      }
-
-      if (mod && e.key === 'p') {
-        e.preventDefault();
-        handlers.onCommandPalette?.();
-        return;
-      }
-
-      if (mod && e.key === 't') {
-        e.preventDefault();
-        handlers.onDailyNote?.();
-        return;
-      }
-
-      if (mod && e.shiftKey && e.key === 'G') {
-        e.preventDefault();
-        handlers.onGraph?.();
-        return;
-      }
-
-      if (mod && e.key === '\\') {
-        e.preventDefault();
-        handlers.onToggleSidebar?.();
-        return;
-      }
-
-      if (mod && e.shiftKey && e.key === 'F') {
-        e.preventDefault();
-        handlers.onFocusMode?.();
-        return;
-      }
-
-      if (mod && e.shiftKey && e.key === 'N') {
-        e.preventDefault();
-        handlers.onQuickCapture?.();
-        return;
-      }
-
-      if (mod && e.key === '/') {
-        e.preventDefault();
-        handlers.onShortcuts?.();
-        return;
-      }
-
-      if (mod && e.shiftKey && e.key === 'H') {
-        e.preventDefault();
-        handlers.onHome?.();
-        return;
-      }
-
-      // Cmd+Shift+A / Ctrl+Shift+A → modale unifiée d'ajout (ingérer + créer)
-      // Accessible depuis n'importe où — pad, canvas, dashboard.
-      if (mod && e.shiftKey && e.key === 'A') {
-        e.preventDefault();
-        handlers.onUnifiedAdd?.();
-        return;
-      }
-
-      // Cmd+Shift+O / Ctrl+Shift+O → full-page AI Chat view.
-      // NOT Ctrl+Shift+C — Chrome reserves that for "Inspect Element" and
-      // eats the keystroke before page JS ever sees it.
-      if (mod && e.shiftKey && e.key === 'O') {
-        e.preventDefault();
-        handlers.onChat?.();
+        handlers[def.handler]?.();
         return;
       }
     };
-
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [handlers]);
