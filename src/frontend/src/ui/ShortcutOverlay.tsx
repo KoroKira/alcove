@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import './ShortcutOverlay.scss';
 
@@ -55,12 +55,18 @@ interface Props {
 }
 
 export default function ShortcutOverlay({ onClose }: Props) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
     <div className="shortcut__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="shortcut__panel" role="dialog">
+      <div className="shortcut__panel" role="dialog" aria-modal="true" aria-label="Aide et raccourcis">
         <div className="shortcut__header">
           <span className="shortcut__title">Aide & Raccourcis</span>
-          <button className="shortcut__close" onClick={onClose}><X size={14} /></button>
+          <button className="shortcut__close" onClick={onClose} aria-label="Fermer" autoFocus><X size={14} /></button>
         </div>
         <div className="shortcut__body">
           {GROUPS.map(group => (
