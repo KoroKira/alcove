@@ -53,6 +53,8 @@ design system and production hardening are Alcove's own.
 
 ## Quick start
 
+> Running a public read-only demo for visitors? See [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md).
+
 You need Docker (Desktop, or Engine with Compose v2 on Linux). Then:
 
 ```sh

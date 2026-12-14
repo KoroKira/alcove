@@ -9,7 +9,7 @@ import time
 
 logger = logging.getLogger(__name__)
 
-from config import (FRONTEND_URL, STATIC_DIR, PAD_DEV_MODE)
+from config import (FRONTEND_URL, STATIC_DIR, PAD_DEV_MODE, ALCOVE_DEMO_MODE)
 from dependencies import get_session_domain
 from dependencies import optional_auth, require_admin, UserSession
 from domain.session import Session
@@ -73,7 +73,8 @@ async def login(
             except Exception as e:
                 if "duplicate key" not in str(e) and "already exists" not in str(e):
                     raise
-        await _ensure_scratch_pad(DEV_USER_ID)
+        if not ALCOVE_DEMO_MODE:
+            await _ensure_scratch_pad(DEV_USER_ID)
         response = RedirectResponse('/')
         # Match main.py's pending_pad_id cookie: set Secure whenever we're served
         # over HTTPS (e.g. a Tailscale-fronted deployment). Without this, iOS

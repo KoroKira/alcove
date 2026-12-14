@@ -611,5 +611,8 @@
     "noCardsDue": "没有待复习的卡片",
     "allUpToDate": "所有卡片都已复习完毕！",
     "reviewAll": "复习全部"
+  },
+  "demo": {
+    "banner": "公开演示 — 只读 · 定期重置"
   }
 }
