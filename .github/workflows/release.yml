@@ -1,0 +1,13 @@
+name: Release
+on:
+  push: {tags: ['v*']}
+permissions: {contents: write, packages: write}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Draft GitHub release with generated notes
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh release create "$GITHUB_REF_NAME" --draft --generate-notes --title "Alcove $GITHUB_REF_NAME"

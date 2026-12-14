@@ -1,0 +1,12 @@
+# Reference list to create in GitHub repo settings (no API tool available to Muse).
+# name: color / description
+- {name: bug, color: d73a4a, description: Something is broken}
+- {name: enhancement, color: a2eeef, description: New feature or request}
+- {name: question, color: d876e3, description: Further information is requested}
+- {name: good first issue, color: 7057ff, description: Good for newcomers}
+- {name: help wanted, color: 008672, description: Extra attention is needed}
+- {name: mcp, color: 0e8a16, description: MCP server and agent tooling}
+- {name: ui, color: fbca04, description: Interface and design system}
+- {name: self-hosting, color: 1d76db, description: Docker, compose, deployment}
+- {name: security, color: b60205, description: Security hardening}
+- {name: dependencies, color: 0366d6, description: Dependency updates}
