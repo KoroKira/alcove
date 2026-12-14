@@ -36,12 +36,12 @@ describe('workspace UI when the integration is disabled', () => {
   it('explains that workspace status is unavailable by configuration', () => {
     render(<StateIndicator />);
 
-    expect(screen.getByText('Workspace désactivé')).toBeTruthy();
+    expect(screen.getByText('workspace.disabled')).toBeTruthy();
   });
 
   it('does not offer an actionable start/stop control', () => {
     render(<ControlButton />);
-    const button = screen.getByRole('button', { name: 'Workspace non configuré' });
+    const button = screen.getByRole('button', { name: 'workspace.notConfigured' });
 
     expect(button).toBeDisabled();
     fireEvent.click(button);

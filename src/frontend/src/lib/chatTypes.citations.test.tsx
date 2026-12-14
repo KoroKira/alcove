@@ -20,7 +20,7 @@ describe('citation verification', () => {
     render(<p>{renderWithCitations('Vrai [[2]] faux [[9]]', onCite as any, new Set([1, 2, 3]))}</p>);
     expect(screen.getByRole('button', { name: 'Source 2' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Source 9' })).not.toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /Citation 9 sans source correspondante/ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Citation 9 with no matching source/ })).toBeInTheDocument();
   });
 
   it('keeps legacy behaviour when no source list is given', () => {

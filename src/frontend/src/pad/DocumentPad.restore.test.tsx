@@ -129,8 +129,8 @@ describe('DocumentPad restored revision', () => {
     render(<DocumentPad padId="isolated-pad" onContentChange={onContentChange} />);
     await screen.findByDisplayValue('Current document');
     fireEvent.click(screen.getByRole('button', { name: 'editor.history' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Restaurer la version du/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmer la restauration' }));
+    fireEvent.click(await screen.findByRole('button', { name: /history.restoreLabel/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'history.confirmRestore' }));
     const editor = await screen.findByDisplayValue('Restored document');
     expect(onContentChange).toHaveBeenLastCalledWith('Restored document');
     fireEvent.change(editor, { target: { value: 'Restored document, edited' } });
@@ -163,8 +163,8 @@ describe('DocumentPad restored revision', () => {
     render(<DocumentPad padId="isolated-pad" />);
     const editor = await screen.findByDisplayValue('Isolated document');
     fireEvent.click(screen.getByRole('button', { name: 'editor.history' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Restaurer la version du/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmer la restauration' }));
+    fireEvent.click(await screen.findByRole('button', { name: /history.restoreLabel/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'history.confirmRestore' }));
     expect(editor).toHaveAttribute('readonly');
     expect(editor.closest('.document-pad__body')).toHaveAttribute('inert');
     finishRestore(response({ success: true }));
