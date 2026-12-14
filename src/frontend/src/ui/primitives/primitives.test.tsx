@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button, Dialog, IconButton, Input, ToastProvider, useToast } from './index';
 
 describe('Button', () => {
@@ -111,5 +111,35 @@ describe('Toast', () => {
     expect(screen.getByText('Pad enregistré.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Fermer la notification' }));
     expect(screen.queryByText('Pad enregistré.')).not.toBeInTheDocument();
+  });
+});
+
+describe('Toast timers', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('clears pending auto-dismiss timers on unmount', () => {
+    vi.useFakeTimers();
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout');
+    function TimedTrigger() {
+      const { toast } = useToast();
+      return (
+        <button type="button" onClick={() => toast({ message: 'Éphémère', duration: 5000 })}>
+          Notifier
+        </button>
+      );
+    }
+    const { unmount } = render(
+      <ToastProvider>
+        <TimedTrigger />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Notifier' }));
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(clearSpy).toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    clearSpy.mockRestore();
   });
 });
