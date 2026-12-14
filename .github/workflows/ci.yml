@@ -74,6 +74,9 @@ jobs:
         working-directory: src/backend
         run: pip install -r requirements.txt -r requirements-dev.txt
 
+      - name: Install psql client (absent from the act runner image)
+        run: apt-get update -qq && apt-get install -y -qq postgresql-client
+
       - name: Create isolated migration databases
         env:
           PGPASSWORD: postgres
@@ -117,10 +120,12 @@ jobs:
           docker run --rm --network host -e PGPASSWORD=postgres postgres:16 \
             pg_dump -Fc --no-owner --no-acl -h 127.0.0.1 -U postgres alcove_existing > "$RUNNER_TEMP/backup/alcove.dump"
           (cd "$RUNNER_TEMP/backup" && sha256sum alcove.dump > SHA256SUMS)
-          docker run --rm --network host \
-            -e VERIFY_PG_HOST=127.0.0.1 -e VERIFY_PG_PASSWORD=postgres \
-            -v "$GITHUB_WORKSPACE/scripts:/scripts:ro" -v "$RUNNER_TEMP/backup:/backup:ro" \
-            postgres:16 sh /scripts/verify-restore.sh /backup
+          # Bind-mount paths are job-container paths the host daemon cannot
+          # see on the Gitea runner; stream scripts+backup in via tar instead.
+          tar -cf - -C "$GITHUB_WORKSPACE" scripts -C "$RUNNER_TEMP" backup | \
+            docker run --rm -i --network host \
+              -e VERIFY_PG_HOST=127.0.0.1 -e VERIFY_PG_PASSWORD=postgres \
+              postgres:16 sh -c 'tar -xf - && sh scripts/verify-restore.sh backup'
 
       - name: Verify migration rollback and re-upgrade
         working-directory: src/backend
@@ -144,6 +149,8 @@ jobs:
           node-version: "22"
           cache: yarn
           cache-dependency-path: src/frontend/yarn.lock
+      - name: Enable yarn via corepack (absent from the act runner image)
+        run: corepack enable
       - run: yarn install --frozen-lockfile
       - name: Typecheck
         run: yarn typecheck
@@ -165,6 +172,11 @@ jobs:
         run: |
           pip install pip-audit
           pip-audit -r src/backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Enable yarn via corepack (absent from the act runner image)
+        run: corepack enable
       - name: Frontend production dependencies
         working-directory: src/frontend
         run: yarn audit --groups dependencies --level high
@@ -176,7 +188,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Gitleaks
-        uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Gitleaks (binary directly; the action's artifact upload crashes on Gitea)
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks detect --source . --config .gitleaks.toml --redact --verbose

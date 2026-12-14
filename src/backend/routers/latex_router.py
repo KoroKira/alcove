@@ -1,6 +1,6 @@
+import asyncio
 import base64
 import os
-import subprocess
 import tempfile
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -29,33 +29,40 @@ async def compile_latex(
             with open(src, "w", encoding="utf-8") as f:
                 f.write(req.source)
 
-            result = subprocess.run(
-                [
-                    "pdflatex",
-                    "-no-shell-escape",
-                    "-interaction=nonstopmode",
-                    "-halt-on-error",
-                    "-output-directory",
-                    tmpdir,
-                    src,
-                ],
-                capture_output=True,
-                text=True,
-                timeout=30,
+            # Async subprocess: a synchronous subprocess.run here froze the
+            # whole event loop (API + WebSockets) for the compile duration.
+            proc = await asyncio.create_subprocess_exec(
+                "pdflatex",
+                "-no-shell-escape",
+                "-interaction=nonstopmode",
+                "-halt-on-error",
+                "-output-directory",
+                tmpdir,
+                src,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
                 cwd=tmpdir,
                 # Paranoid file access: TeX may only read files under the
                 # working directory (default texmf.cnf allows any readable file,
                 # e.g. \input{/etc/passwd}) and write only below it.
                 env={**os.environ, "openin_any": "p", "openout_any": "p", "shell_escape": "f"},
             )
+            try:
+                stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=30)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await proc.wait()
+                raise
+            stdout = stdout_b.decode(errors="replace")
+            stderr = stderr_b.decode(errors="replace")
 
             pdf_path = os.path.join(tmpdir, "doc.pdf")
             if os.path.exists(pdf_path):
                 with open(pdf_path, "rb") as f:
                     pdf_b64 = base64.b64encode(f.read()).decode()
-                return {"success": True, "pdf": pdf_b64, "log": result.stdout[-3000:]}
+                return {"success": True, "pdf": pdf_b64, "log": stdout[-3000:]}
             else:
-                log = (result.stdout + "\n" + result.stderr)[-4000:]
+                log = (stdout + "\n" + stderr)[-4000:]
                 return JSONResponse(
                     status_code=422,
                     content={"success": False, "pdf": None, "log": log},
@@ -74,7 +81,7 @@ async def compile_latex(
                 ),
             },
         )
-    except subprocess.TimeoutExpired:
+    except asyncio.TimeoutError:
         return JSONResponse(
             status_code=408,
             content={"success": False, "pdf": None, "log": "Timeout de compilation (30 s)."},

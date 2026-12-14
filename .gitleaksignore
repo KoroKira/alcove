@@ -1,0 +1,2 @@
+# False positive: SM2_KEY is a localStorage key name, not a credential.
+d4b58d31ade3ee33b1ed1d0a87e2db54c67ac1dc:src/frontend/src/ui/FlashcardStudio.tsx:generic-api-key:11
