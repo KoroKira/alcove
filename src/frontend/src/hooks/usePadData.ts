@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ExcalidrawImperativeAPI, AppState } from "@atyrode/excalidraw/types";
 import type { ExcalidrawElement } from "@atyrode/excalidraw/element/types";
 import { normalizeCanvasData, adaptSceneToTheme } from '../lib/canvas';
@@ -23,6 +23,7 @@ export const usePad = (
     themeColors?: { bg: string; ink: string; dark: boolean },
 ) => {
     const isTemporaryPad = padId?.startsWith('temp-');
+    const previousInkRef = useRef<string | undefined>(undefined);
 
     const { data, isLoading, error, isError } = useQuery<PadData, Error>({
         queryKey: ['pad', padId],
@@ -35,7 +36,7 @@ export const usePad = (
 
     useEffect(() => {
         const applyThemeOverride = (scene: PadData) =>
-            themeColors ? adaptSceneToTheme(scene, themeColors.bg, themeColors.ink, themeColors.dark) : scene;
+            themeColors ? adaptSceneToTheme(scene, themeColors.bg, themeColors.ink, themeColors.dark, previousInkRef.current) : scene;
 
         if (isTemporaryPad && excalidrawAPI) {
             console.debug(`[alcove] Initializing new temporary pad ${padId}`);
@@ -44,8 +45,11 @@ export const usePad = (
             // runtime. Cast is safe — this has been the behavior forever.
             const normalizedData = normalizeCanvasData(applyThemeOverride(INITIAL_APP_DATA as unknown as PadData));
             excalidrawAPI.updateScene(normalizedData);
+            if (themeColors) previousInkRef.current = themeColors.ink;
             return;
         }
+
+        if (themeColors) previousInkRef.current = themeColors.ink;
 
         if (data && excalidrawAPI && !isTemporaryPad) {
             const normalizedData = normalizeCanvasData(applyThemeOverride(data));

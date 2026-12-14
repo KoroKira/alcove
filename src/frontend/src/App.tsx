@@ -14,7 +14,7 @@ import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { usePad } from "./hooks/usePadData";
 import { useStructuredPadData } from "./hooks/useStructuredPadData";
 import { snapshotCanvasPad } from "./lib/thumbnailSnapshot";
-import { ensureCanvasCollaborators, canvasPaperColor } from "./lib/canvas";
+import { ensureCanvasCollaborators, canvasPaperColor, resolveCanvasItemColors } from "./lib/canvas";
 
 // Components
 import { MainMenuConfig } from './ui/MainMenu';
@@ -235,19 +235,23 @@ export default function App() {
   // and pad selection. Only chrome (paper, contrast model, default ink) is
   // updated — existing elements are never recoloured, because updateScene
   // feeds autosave and a "helpful" remap would be persisted into the drawing.
+  const previousCanvasInkRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!excalidrawAPI || isDocumentMode) return;
     const tab = tabs.find(tb => tb.id === selectedTabId);
     const { bg, ink, dark } = canvasColors(tab?.theme);
+    const current = excalidrawAPI.getAppState();
     excalidrawAPI.updateScene({
       appState: ensureCanvasCollaborators({
         theme: dark ? 'dark' : 'light',
         viewBackgroundColor: bg,
-        currentItemStrokeColor: ink,
-        currentItemBackgroundColor: 'transparent',
-        collaborators: excalidrawAPI.getAppState().collaborators,
+        // Preserve a stroke/fill the user picked; only the theme default
+        // ink follows theme/tab switches.
+        ...resolveCanvasItemColors(current, ink, previousCanvasInkRef.current),
+        collaborators: current.collaborators,
       }),
     } as any);
+    previousCanvasInkRef.current = ink;
   }, [currentThemeId, selectedTabId, excalidrawAPI, isDocumentMode, canvasColors, tabs]);
 
   // Track whether the current canvas has meaningful content. This powers the
