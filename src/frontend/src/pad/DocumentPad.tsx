@@ -28,6 +28,7 @@ import { reloadRestoredDocument } from '../lib/restoredDocument';
 import VideoEmbed, { VideoEmbedHandle } from '../ui/VideoEmbed';
 import ListenButton from '../ui/ListenButton';
 import { Button, Dialog, EmptyState, IconButton, Input, Skeleton } from '../ui/primitives';
+import { apiFetch } from '../api/client';
 
 /** Server-persisted video block: transcript segments + chapters + language.
  * Distinct from `readVideoMeta` (which parses the inline HTML comment): this
@@ -436,7 +437,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     targets.forEach(target => {
       if (transcluded[target.id] !== undefined) return;
       setTranscluded(prev => ({ ...prev, [target.id]: '' }));
-      fetch(`/api/pad/${target.id}`)
+      apiFetch(`/api/pad/${target.id}`)
         .then(r => r.json())
         .then(d => setTranscluded(prev => ({ ...prev, [target.id]: d.content || '' })))
         .catch(() => setTranscluded(prev => ({ ...prev, [target.id]: '' })));
@@ -461,11 +462,11 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     setDraftStorageFailed(false);
     lastUpdatedAt.current = null;
     Promise.all([
-      fetch(`/api/pad/${padId}`).then(async r => {
+      apiFetch(`/api/pad/${padId}`).then(async r => {
         if (!r.ok) throw new Error(`Chargement du document impossible (${r.status}).`);
         return r.json();
       }),
-      isLatex ? Promise.resolve({ backlinks: [] }) : fetch(`/api/pad/${padId}/backlinks`).then(r => r.json()).catch(() => ({ backlinks: [] })),
+      isLatex ? Promise.resolve({ backlinks: [] }) : apiFetch(`/api/pad/${padId}/backlinks`).then(r => r.json()).catch(() => ({ backlinks: [] })),
     ])
       .then(([padData, blData]) => {
         if (!active) return;
@@ -517,7 +518,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     const yesterdayId = m[1];
     (async () => {
       try {
-        const resp = await fetch(`/api/pad/${yesterdayId}`);
+        const resp = await apiFetch(`/api/pad/${yesterdayId}`);
         const yContent: string = (await resp.json())?.content || '';
         if (!yContent.trim()) throw new Error('empty');
         const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
@@ -544,7 +545,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const compileLatex = useCallback(async (src: string) => {
     setLatexStatus('compiling');
     try {
-      const res = await fetch('/api/latex/compile', {
+      const res = await apiFetch('/api/latex/compile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ source: src }),
@@ -583,20 +584,20 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
           const body = isLatex
             ? { data: { source: text }, expected_updated_at: lastUpdatedAt.current }
             : { content: text, format: 'markdown', expected_updated_at: lastUpdatedAt.current };
-          let res = await fetch(url, {
+          let res = await apiFetch(url, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
           });
           if (res.status === 409 && padIdRef.current === padId) {
-            const latestResponse = await fetch(`/api/pad/${padId}`);
+            const latestResponse = await apiFetch(`/api/pad/${padId}`);
             if (!latestResponse.ok) throw new Error(`Impossible de relire le document (${latestResponse.status}).`);
             const latest = await latestResponse.json();
             const latestContent = isLatex
               ? (latest?.data?.source || latest?.content || '')
               : (latest?.content || '');
             if (latestContent === persistedContent.current && typeof latest?.updated_at === 'string') {
-              res = await fetch(url, {
+              res = await apiFetch(url, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ...body, expected_updated_at: latest.updated_at }),
@@ -742,7 +743,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     if (!url?.trim()) return;
     setClipping(true);
     try {
-      const resp = await fetch('/api/ai/clip', {
+      const resp = await apiFetch('/api/ai/clip', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: url.trim() }),

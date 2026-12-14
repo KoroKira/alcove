@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiFetch } from '../api/client';
 
 // Matches the Pydantic model in workspace_router.py
 export interface WorkspaceState {
@@ -33,7 +34,7 @@ const WORKSPACE_QUERY_KEY = ['workspaceState'];
 // API function to fetch workspace state (https://pkg.go.dev/github.com/coder/coder/codersdk#WorkspaceStatus)
 const fetchWorkspaceState = async (): Promise<WorkspaceState> => {
   try {
-    const response = await fetch('/api/workspace/state');
+    const response = await apiFetch('/api/workspace/state');
 
     if (!response.ok) {
       let errorMessage = `Failed to fetch workspace state. Status: ${response.status}`;
@@ -64,7 +65,7 @@ const fetchWorkspaceState = async (): Promise<WorkspaceState> => {
 
 // API function to start the workspace
 const callStartWorkspace = async (): Promise<unknown> => {
-  const response = await fetch('/api/workspace/start', {
+  const response = await apiFetch('/api/workspace/start', {
     method: 'POST',
   });
   if (!response.ok) {
@@ -84,7 +85,7 @@ const callStartWorkspace = async (): Promise<unknown> => {
 
 // API function to stop the workspace
 const callStopWorkspace = async (): Promise<unknown> => {
-  const response = await fetch('/api/workspace/stop', {
+  const response = await apiFetch('/api/workspace/stop', {
     method: 'POST',
   });
   if (!response.ok) {

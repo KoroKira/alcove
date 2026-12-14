@@ -22,6 +22,7 @@ import ModelManager from './ModelManager';
 import './AIPanel.scss';
 import { pressable } from '../lib/a11y';
 import { Badge, Button, Dialog, EmptyState, IconButton, Input, Skeleton } from './primitives';
+import { apiFetch } from '../api/client';
 
 /* ─── Types ─── */
 
@@ -133,7 +134,7 @@ export default function AIPanel({
   const loadConversations = useCallback(async () => {
     try {
       const url = padId ? `/api/ai/conversations?pad_id=${padId}` : '/api/ai/conversations';
-      const r = await fetch(url);
+      const r = await apiFetch(url);
       const d = await r.json();
       setConversations(d.conversations || []);
     } catch { /* offline — non-fatal */ }
@@ -152,13 +153,13 @@ export default function AIPanel({
     const timer = setTimeout(async () => {
       try {
         if (activeConvId) {
-          await fetch(`/api/ai/conversations/${activeConvId}`, {
+          await apiFetch(`/api/ai/conversations/${activeConvId}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ messages }),
           });
         } else {
-          const r = await fetch('/api/ai/conversations', {
+          const r = await apiFetch('/api/ai/conversations', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ messages, pad_id: padId ?? null }),
@@ -180,7 +181,7 @@ export default function AIPanel({
 
   const loadConversation = useCallback(async (id: string) => {
     try {
-      const r = await fetch(`/api/ai/conversations/${id}`);
+      const r = await apiFetch(`/api/ai/conversations/${id}`);
       const d = await r.json();
       setMessages((d.messages || []) as Message[]);
       setActiveConvId(id);
@@ -190,7 +191,7 @@ export default function AIPanel({
 
   const deleteConversation = useCallback(async (id: string) => {
     try {
-      await fetch(`/api/ai/conversations/${id}`, { method: 'DELETE' });
+      await apiFetch(`/api/ai/conversations/${id}`, { method: 'DELETE' });
       if (id === activeConvId) { setMessages([]); setActiveConvId(null); }
       loadConversations();
     } catch { /* ignore */ }
@@ -200,7 +201,7 @@ export default function AIPanel({
   const renameConversation = useCallback(async (id: string, title: string) => {
     if (!title.trim()) return;
     try {
-      await fetch(`/api/ai/conversations/${id}`, {
+      await apiFetch(`/api/ai/conversations/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: title.trim() }),
@@ -431,7 +432,7 @@ export default function AIPanel({
       `Source : [${it.summary.title} sur Wikipédia](${it.summary.url})`,
     ];
     try {
-      await fetch('/api/pad/new', {
+      await apiFetch('/api/pad/new', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pad_type: 'document', display_name: it.summary.title, content: parts.join('\n') }),
       });
@@ -589,7 +590,7 @@ export default function AIPanel({
       });
     }
     try {
-      const resp = await fetch('/api/pad/new', {
+      const resp = await apiFetch('/api/pad/new', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           pad_type: 'document',
@@ -606,7 +607,7 @@ export default function AIPanel({
   const handleSetupDone = () => {
     setSetupDone(true);
     setAvailable(true);
-    fetch('/api/ai/models').then(r => r.json()).then(d => {
+    apiFetch('/api/ai/models').then(r => r.json()).then(d => {
       if (d.models?.length) saveModel(typeof d.models[0] === 'string' ? d.models[0] : d.models[0].name);
     }).catch(() => {});
   };

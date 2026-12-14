@@ -37,11 +37,11 @@ describe('ChatView conversation list keyboard access', () => {
 
     row.focus();
     fireEvent.keyDown(row, { key: 'Enter' });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/ai/conversations/c2'));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/ai/conversations/c2', expect.objectContaining({ credentials: 'include' })));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Idées de tags' })).toHaveAttribute('aria-current', 'true'));
     expect(screen.getByRole('button', { name: 'Plan du projet' })).not.toHaveAttribute('aria-current');
 
     fireEvent.keyDown(screen.getByRole('button', { name: 'Plan du projet' }), { key: ' ' });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/ai/conversations/c1'));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/ai/conversations/c1', expect.objectContaining({ credentials: 'include' })));
   });
 });

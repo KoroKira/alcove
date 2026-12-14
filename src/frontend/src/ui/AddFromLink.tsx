@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Tab } from '../hooks/usePadTabs';
 import { serializeVideoMeta, VideoMeta } from '../lib/videoMeta';
 import './AddFromLink.scss';
+import { apiFetch } from '../api/client';
 
 interface Props {
   onClose: () => void;
@@ -168,7 +169,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
   const [diarizeAvailable, setDiarizeAvailable] = useState<null | { on: boolean; reason?: string }>(null);
   const [diarize, setDiarize] = useState(false);
   React.useEffect(() => {
-    fetch('/api/ai/diarization-status')
+    apiFetch('/api/ai/diarization-status')
       .then(r => r.json())
       .then(d => setDiarizeAvailable({ on: !!d.available, reason: d.reason }))
       .catch(() => setDiarizeAvailable({ on: false, reason: 'offline' }));
@@ -372,17 +373,17 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     onStep('🗂️ Note source (transcript)…');
     const sourceTitle = `${ing.title} — source`.slice(0, 100);
     try {
-      const sr = await fetch('/api/pad/new', {
+      const sr = await apiFetch('/api/pad/new', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pad_type: 'document', display_name: sourceTitle }),
       });
       if (sr.ok) {
         const sourceId = (await sr.json()).id;
-        await fetch(`/api/pad/${sourceId}/doc`, {
+        await apiFetch(`/api/pad/${sourceId}/doc`, {
           method: 'PUT', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ content: buildSourceNote(ing), format: 'markdown' }),
         });
-        await fetch(`/api/pad/${sourceId}/folder`, {
+        await apiFetch(`/api/pad/${sourceId}/folder`, {
           method: 'PUT', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ folder: 'Sources' }),
         });
@@ -425,7 +426,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
         const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
         const tags = await suggestTags(model, ing.markdown, ing.title, lang as 'fr' | 'en');
         if (tags.length) {
-          await fetch(`/api/pad/${padId}/tags`, {
+          await apiFetch(`/api/pad/${padId}/tags`, {
             method: 'PUT', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tags }),
           });
@@ -453,22 +454,22 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       let padId: string;
       if (target === 'new') {
         log('📄 Création du pad…');
-        const cr = await fetch('/api/pad/new', {
+        const cr = await apiFetch('/api/pad/new', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ pad_type: 'document', display_name: ingested.title.slice(0, 100) }),
         });
         if (!cr.ok) throw new Error('Création du pad échouée');
         padId = (await cr.json()).id;
-        await fetch(`/api/pad/${padId}/doc`, {
+        await apiFetch(`/api/pad/${padId}/doc`, {
           method: 'PUT', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ content, format: 'markdown' }),
         });
       } else {
         log('📄 Ajout au pad existant…');
         padId = target;
-        const cur = await fetch(`/api/pad/${padId}`).then(r => r.json()).catch(() => ({}));
+        const cur = await apiFetch(`/api/pad/${padId}`).then(r => r.json()).catch(() => ({}));
         const prev = (cur?.data?.content ?? cur?.content ?? '') as string;
-        await fetch(`/api/pad/${padId}/doc`, {
+        await apiFetch(`/api/pad/${padId}/doc`, {
           method: 'PUT', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ content: `${prev}\n\n${content}`, format: 'markdown' }),
         });
@@ -502,7 +503,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     if (thumbnail_url !== undefined) body.thumbnail_url = thumbnail_url;
     if (source_url !== undefined) body.source_url = source_url;
     try {
-      await fetch(`/api/pad/${padId}/card-meta`, {
+      await apiFetch(`/api/pad/${padId}/card-meta`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -519,7 +520,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     if (ing.source_type !== 'youtube' && ing.source_type !== 'media') return;
     if (!hasSegments && !md.video_id) return;
     try {
-      await fetch(`/api/pad/${padId}/video-meta`, {
+      await apiFetch(`/api/pad/${padId}/video-meta`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -543,13 +544,13 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
   ): Promise<string> => {
     const content = await buildContent(ing, actions, length, onStep);
     onStep('📄 Création du pad…');
-    const cr = await fetch('/api/pad/new', {
+    const cr = await apiFetch('/api/pad/new', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pad_type: 'document', display_name: ing.title.slice(0, 100) }),
     });
     if (!cr.ok) throw new Error('Création du pad échouée');
     const padId = (await cr.json()).id;
-    await fetch(`/api/pad/${padId}/doc`, {
+    await apiFetch(`/api/pad/${padId}/doc`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content, format: 'markdown' }),
     });

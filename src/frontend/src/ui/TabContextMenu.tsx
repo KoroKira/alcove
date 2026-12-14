@@ -4,6 +4,7 @@ import i18n from '../i18n';
 import clsx from 'clsx';
 
 import './TabContextMenu.scss';
+import { apiFetch } from '../api/client';
 
 const CONTEXT_MENU_SEPARATOR = "separator";
 
@@ -306,7 +307,7 @@ class TabActionManager implements ActionManager {
   /** Fetch the pad's text and ask Ollama for a title, then rename. */
   private async aiRename() {
     try {
-      const resp = await fetch(`/api/pad/${this.padId}`);
+      const resp = await apiFetch(`/api/pad/${this.padId}`);
       if (!resp.ok) throw new Error(`fetch pad ${resp.status}`);
       const pad = await resp.json();
       const data = pad.data ?? {};

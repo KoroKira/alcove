@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect, useRef } from 'react';
 import { capture } from "../lib/posthog";
+import { apiFetch } from '../api/client';
 
 export enum SharingPolicy {
     PRIVATE = 'private',
@@ -68,7 +69,7 @@ const fetchUserPads = async (): Promise<PadResponse> => {
     // Keep the historical endpoint here for now: it consumes the
     // pending_pad_id cookie and opens a shared pad as a deliberate side
     // effect. The v1 /me contract stays read-only for external clients.
-    const response = await fetch('/api/users/me');
+    const response = await apiFetch('/api/users/me');
     if (!response.ok) {
         let errorMessage = 'Failed to fetch user pads.';
         try {
@@ -133,7 +134,7 @@ const PAD_DEFAULT_NAMES: Record<PadType, string> = {
 };
 
 const createNewPad = async (padType: PadType = 'canvas'): Promise<Tab> => {
-    const response = await fetch('/api/pad/new', {
+    const response = await apiFetch('/api/pad/new', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pad_type: padType, display_name: PAD_DEFAULT_NAMES[padType] }),
@@ -268,7 +269,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
     });
 
     const renamePadAPI = async ({ padId, newName }: { padId: string, newName: string }): Promise<void> => {
-        const response = await fetch(`/api/pad/${padId}/rename`, {
+        const response = await apiFetch(`/api/pad/${padId}/rename`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
@@ -311,7 +312,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
     });
 
     const deletePadAPI = async (padId: string): Promise<void> => {
-        const response = await fetch(`/api/pad/${padId}`, {
+        const response = await apiFetch(`/api/pad/${padId}`, {
             method: 'DELETE',
         });
         if (!response.ok) {
@@ -364,7 +365,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
     });
 
     const updateSharingPolicyAPI = async ({ padId, policy }: { padId: string, policy: string }): Promise<void> => {
-        const response = await fetch(`/api/pad/${padId}/sharing`, {
+        const response = await apiFetch(`/api/pad/${padId}/sharing`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
@@ -405,7 +406,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
     });
 
     const leaveSharedPadAPI = async (padId: string): Promise<void> => {
-        const response = await fetch(`/api/users/close/${padId}`, {
+        const response = await apiFetch(`/api/users/close/${padId}`, {
             method: 'DELETE',
             // Add headers if necessary, e.g., Authorization
         });
@@ -475,7 +476,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
     };
 
     const updateThemeAPI = async ({ padId, theme }: { padId: string; theme: 'light' | 'dark' | null }): Promise<void> => {
-        const res = await fetch(`/api/pad/${padId}/theme`, {
+        const res = await apiFetch(`/api/pad/${padId}/theme`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ theme }),
@@ -505,7 +506,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
     });
 
     const updateTagsAPI = async ({ padId, tags }: { padId: string; tags: string[] }): Promise<void> => {
-        const res = await fetch(`/api/pad/${padId}/tags`, {
+        const res = await apiFetch(`/api/pad/${padId}/tags`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tags }),
@@ -533,7 +534,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
     });
 
     const updateFolderAPI = async ({ padId, folder }: { padId: string; folder: string | null }): Promise<void> => {
-        const res = await fetch(`/api/pad/${padId}/folder`, {
+        const res = await apiFetch(`/api/pad/${padId}/folder`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ folder }),
@@ -562,7 +563,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
 
     const createFolderMutation = useMutation<{ folders: string[] }, Error, string>({
         mutationFn: async (name) => {
-            const res = await fetch('/api/users/folders', {
+            const res = await apiFetch('/api/users/folders', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ name }),
             });
@@ -575,7 +576,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
     });
 
     const createDailyNote = async () => {
-        const res = await fetch('/api/pad/daily');
+        const res = await apiFetch('/api/pad/daily');
         if (!res.ok) return;
         const data = await res.json();
         const dailyTab: Tab = {

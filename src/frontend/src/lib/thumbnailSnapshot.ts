@@ -20,6 +20,7 @@
  * cover thumbnails already do at scale (see HANDOVER doc note on that).
  */
 import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
+import { apiFetch } from '../api/client';
 
 // Matches the Dashboard card's rendered thumb width closely enough that we
 // aren't storing pixels nobody will ever see, while staying sharp on 2x
@@ -75,7 +76,7 @@ async function blobToCanvas(blob: Blob): Promise<HTMLCanvasElement> {
  * a missed thumbnail refresh is never worth surfacing to the user. */
 async function persistThumbnail(padId: string, dataUri: string): Promise<void> {
   try {
-    await fetch(`/api/pad/${padId}/card-meta`, {
+    await apiFetch(`/api/pad/${padId}/card-meta`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ thumbnail_url: dataUri }),

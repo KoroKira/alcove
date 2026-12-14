@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { apiFetch } from '../api/client';
 
 // Same-origin Ollama proxy; an operator can opt into a device-local URL by setting
 // `localStorage.setItem('alcove_ollama_url', 'http://...')`.
@@ -68,7 +69,7 @@ export function useOllamaModels(): OllamaStatus {
     // the preferred model from an env var without touching client code.
     if (defaultRef.current === null) {
       try {
-        const r = await fetch('/api/ai/chat/preamble');
+        const r = await apiFetch('/api/ai/chat/preamble');
         if (r.ok) {
           const j = await r.json();
           defaultRef.current = j.default_model || 'llama3.2';
@@ -182,7 +183,7 @@ export async function streamLocalOllamaChat(
  * before sending it as a system message to Ollama.
  */
 export async function fetchChatPreamble(): Promise<{ system: string; defaultModel: string }> {
-  const r = await fetch('/api/ai/chat/preamble');
+  const r = await apiFetch('/api/ai/chat/preamble');
   if (!r.ok) throw new Error(`Preamble fetch failed (${r.status})`);
   const j = await r.json();
   return { system: j.system || '', defaultModel: j.default_model || 'llama3.2' };

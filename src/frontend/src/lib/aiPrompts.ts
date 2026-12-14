@@ -12,6 +12,7 @@
  */
 
 import { streamLocalOllamaChat, oneShotLocalOllama } from '../hooks/useOllama';
+import { apiFetch } from '../api/client';
 
 type Lang = 'fr' | 'en';
 
@@ -328,7 +329,7 @@ export async function generateDiagram(
 export async function quizGenerate(
   model: string, padIds: string[], topic: string | undefined, n: number, lang: Lang,
 ): Promise<string> {
-  const cr = await fetch('/api/ai/quiz/collect-content', {
+  const cr = await apiFetch('/api/ai/quiz/collect-content', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ pad_ids: padIds }),
   });

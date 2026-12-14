@@ -7,6 +7,7 @@ import { advanceStructuredPadDraftVersion, clearStructuredPadDraft, fetchAndSnap
 import { enqueueSerializedSave } from '../lib/saveQueue';
 import { Badge, Button, EmptyState, IconButton, Input, Skeleton } from '../ui/primitives';
 import './LatexPad.scss';
+import { apiFetch } from '../api/client';
 
 const DEFAULT_SOURCE = `\\documentclass[12pt,a4paper]{article}
 \\usepackage[utf8]{inputenc}
@@ -94,7 +95,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
     setConflict(false);
     setPendingDraft(null);
     try {
-      const response = await fetch(`/api/pad/${encodeURIComponent(padId)}`);
+      const response = await apiFetch(`/api/pad/${encodeURIComponent(padId)}`);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const rawData = await response.json();
       if (padIdRef.current !== padId) return;
@@ -160,7 +161,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
       void enqueueSerializedSave(saveQueue, async () => {
         if (padIdRef.current !== savePadId) return;
         try {
-          let response = await fetch(`/api/pad/${encodeURIComponent(savePadId)}/data`, {
+          let response = await apiFetch(`/api/pad/${encodeURIComponent(savePadId)}/data`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ data: payload, expected_updated_at: lastUpdatedAt.current }),
@@ -204,7 +205,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
 
   const useServerVersion = async () => {
     try {
-      const response = await fetch(`/api/pad/${encodeURIComponent(padId)}`);
+      const response = await apiFetch(`/api/pad/${encodeURIComponent(padId)}`);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const rawData = await response.json();
       if (padIdRef.current !== padId) return;
@@ -246,7 +247,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
   const compile = useCallback(async (src: string) => {
     setStatus('compiling');
     try {
-      const res = await fetch('/api/latex/compile', {
+      const res = await apiFetch('/api/latex/compile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ source: src }),

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, apiV1, ApiError } from './client';
+import { api, apiFetch, apiV1, ApiError } from './client';
 
 const json = (body: unknown, status = 200) => new Response(
   JSON.stringify(body),
@@ -92,5 +92,31 @@ describe('unified api client', () => {
       })));
     await expect(api.get('/api/slow', { timeoutMs: 5, retries: 0 }))
       .rejects.toMatchObject({ kind: 'timeout', code: 'timeout' });
+  });
+});
+
+describe('apiFetch raw variant', () => {
+  it('returns the raw Response for non-2xx so callers keep status semantics', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ detail: 'conflict' }, 409)));
+    const res = await apiFetch('/api/pad/x/data', { method: 'PUT', body: '{}' });
+    expect(res.status).toBe(409);
+    expect(fetch).toHaveBeenCalledWith('/api/pad/x/data', expect.objectContaining({
+      credentials: 'include',
+    }));
+  });
+
+  it('retries transient GET 5xx only when opted in, never POST by default', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({}, 503))
+      .mockResolvedValueOnce(json({ ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await apiFetch('/api/flaky', { retries: 2, sleep: async () => {} });
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fetchMock.mockClear().mockResolvedValue(json({}, 503));
+    const post = await apiFetch('/api/thing', { method: 'POST', sleep: async () => {} });
+    expect(post.status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
