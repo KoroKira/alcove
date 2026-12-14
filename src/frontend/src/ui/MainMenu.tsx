@@ -208,7 +208,7 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
       }
     });
 
-    excalidrawAPI.updateScene(INITIAL_APP_DATA);
+    excalidrawAPI?.updateScene(INITIAL_APP_DATA);
     
   };
 

@@ -75,7 +75,7 @@ export class ExcalidrawElementFactory {
     id: string;
     locked: boolean;
     updated: number;
-    index: undefined;
+    index: null;
     customData: Record<string, any>;
   } {
     return {
@@ -102,7 +102,7 @@ export class ExcalidrawElementFactory {
       id: options.id ?? Math.random().toString(36).substring(2, 15),
       locked: options.locked ?? defaults.locked ?? false,
       updated: Date.now(),
-      index: undefined,
+      index: null,
       customData: options.customData ?? defaults.customData ?? {}
     };
   }

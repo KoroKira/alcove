@@ -837,8 +837,8 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       };
       reader.readAsDataURL(file);
     };
-    container.addEventListener('paste', handler as EventListener, true);
-    return () => container.removeEventListener('paste', handler as EventListener, true);
+    container.addEventListener('paste', handler as unknown as EventListener, true);
+    return () => container.removeEventListener('paste', handler as unknown as EventListener, true);
   }, [viewMode]);
 
   const scrollToHeading = (slug: string) => {

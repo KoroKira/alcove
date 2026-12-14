@@ -254,8 +254,9 @@ const Tabs: React.FC<TabsProps> = ({
                     }
                 });
 
-                if (targetFeFuncA) {
-                    targetFeFuncA.setAttribute('slope', opacitySlope);
+                const feFuncTarget = targetFeFuncA as SVGFEFuncAElement | null;
+                if (feFuncTarget) {
+                    feFuncTarget.setAttribute('slope', opacitySlope);
                 }
             }
         }
