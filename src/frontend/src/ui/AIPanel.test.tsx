@@ -134,9 +134,9 @@ describe('AIPanel', () => {
     render(<AIPanel onClose={vi.fn()} padId="qa-pad" padTitle="QA RAG" />);
     await waitFor(() => expect(document.querySelectorAll('.ai-panel__mode-tab')).toHaveLength(3));
     await user.click(document.querySelectorAll('.ai-panel__mode-tab')[1] as HTMLElement);
-    await user.click(screen.getByRole('button', { name: /Indexer ce pad|Index this pad/ }));
+    await user.click(screen.getByRole('button', { name: /ai\.ragIndexCurrent/ }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('QA RAG — 1 chunks');
+    expect(await screen.findByRole('status')).toHaveTextContent('ai.indexedPad');
     expect(fetchMock).toHaveBeenCalledWith('/api/ai/rag/indexable-text/qa-pad', { credentials: 'include' });
     const indexCall = fetchMock.mock.calls.find(([input]) => String(input) === '/api/ai/rag/index-chunks');
     expect(indexCall).toBeDefined();

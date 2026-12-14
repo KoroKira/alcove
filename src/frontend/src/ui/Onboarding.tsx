@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { PenLine, FileText, Columns3, GanttChart, ArrowRight, Zap, BookOpen, CheckCircle2, Loader } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useOllamaModels } from '../hooks/useOllama';
 import OllamaSetup from './OllamaSetup';
 import { Button, Kbd } from './primitives';
@@ -18,6 +19,7 @@ interface Props {
 const STEPS = 4;
 
 export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props) {
+  const { t } = useTranslation();
   const [step, setStep] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const ollama = useOllamaModels();
@@ -40,7 +42,7 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
   return (
     <div className="onboarding">
       {/* Progress dots */}
-      <div className="onboarding__dots">
+      <div className="onboarding__dots" role="img" aria-label={t('onboarding.stepLabel', { current: step + 1, total: STEPS })}>
         {Array.from({ length: STEPS }).map((_, i) => (
           <span key={i} className={`onboarding__dot${i === step ? ' onboarding__dot--active' : i < step ? ' onboarding__dot--done' : ''}`} />
         ))}
@@ -52,12 +54,12 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
           <div className="onboarding__logo">
             <Zap size={48} />
           </div>
-          <h1 className="onboarding__h1">Bienvenue sur<br /><span className="onboarding__accent">Alcove</span></h1>
-          <p className="onboarding__p">Ton espace de travail tout-en-un — canvas, notes, kanban, gantt, IA. Tout au même endroit.</p>
+          <h1 className="onboarding__h1">{t('onboarding.welcomeTitle')}<br /><span className="onboarding__accent">Alcove</span></h1>
+          <p className="onboarding__p">{t('onboarding.welcomeSubtitle')}</p>
           <Button variant="primary" size="lg" onClick={next}>
-            Commencer <ArrowRight size={16} />
+            {t('onboarding.start')} <ArrowRight size={16} />
           </Button>
-          <Button variant="ghost" size="sm" className="onboarding__skip" onClick={skip}>Passer</Button>
+          <Button variant="ghost" size="sm" className="onboarding__skip" onClick={skip}>{t('onboarding.skip')}</Button>
         </div>
       )}
 
@@ -72,8 +74,8 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
               <div className="onboarding__logo">
                 <Loader size={40} className="onboarding__spin" />
               </div>
-              <h2 className="onboarding__h2">Vérification de l'IA locale…</h2>
-              <p className="onboarding__p">On regarde si Ollama tourne déjà sur ta machine.</p>
+              <h2 className="onboarding__h2">{t('onboarding.checkingAi')}</h2>
+              <p className="onboarding__p">{t('onboarding.checkingAiSubtitle')}</p>
             </>
           )}
           {ollama.available === true && (
@@ -81,21 +83,21 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
               <div className="onboarding__logo onboarding__logo--done">
                 <CheckCircle2 size={40} />
               </div>
-              <h2 className="onboarding__h2">IA locale détectée ✓</h2>
+              <h2 className="onboarding__h2">{t('onboarding.aiDetected')}</h2>
               <p className="onboarding__p">
-                Ollama tourne avec {ollama.modelNames.length} modèle{ollama.modelNames.length > 1 ? 's' : ''} installé{ollama.modelNames.length > 1 ? 's' : ''}
-                {ollama.modelNames.length > 0 && <> (<strong>{ollama.modelNames.slice(0, 3).join(', ')}</strong>{ollama.modelNames.length > 3 ? '…' : ''})</>}.
-                Le chat, les résumés et la génération de flashcards sont prêts à l'emploi.
+                {t('onboarding.aiModels', { count: ollama.modelNames.length })}
+                {ollama.modelNames.length > 0 && <> (<strong>{ollama.modelNames.slice(0, 3).join(', ')}</strong>{ollama.modelNames.length > 3 ? '…' : ''})</>}.{' '}
+                {t('onboarding.aiReady')}
               </p>
               <Button variant="primary" size="lg" onClick={next}>
-                Continuer <ArrowRight size={16} />
+                {t('onboarding.continue')} <ArrowRight size={16} />
               </Button>
             </>
           )}
           {ollama.available === false && (
             <>
               <OllamaSetup onDone={next} />
-              <Button variant="ghost" size="sm" className="onboarding__skip" onClick={next}>Configurer plus tard</Button>
+              <Button variant="ghost" size="sm" className="onboarding__skip" onClick={next}>{t('onboarding.configureLater')}</Button>
             </>
           )}
         </div>
@@ -104,14 +106,14 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
       {/* Step 2: Create first pad */}
       {step === 2 && (
         <div className="onboarding__step">
-          <h2 className="onboarding__h2">Crée ton premier pad</h2>
-          <p className="onboarding__p">Choisis le type de pad que tu veux utiliser en premier.</p>
+          <h2 className="onboarding__h2">{t('onboarding.createFirstPad')}</h2>
+          <p className="onboarding__p">{t('onboarding.createFirstPadSubtitle')}</p>
           <div className="onboarding__pad-grid">
             {[
-              { type: 'canvas' as const, icon: <PenLine size={24} />, label: 'Canvas', desc: 'Dessine et brainstorme librement', color: 'var(--ap-accent)' },
-              { type: 'document' as const, icon: <FileText size={24} />, label: 'Document', desc: 'Notes, wiki, markdown', color: 'var(--ap-accent2)' },
-              { type: 'kanban' as const, icon: <Columns3 size={24} />, label: 'Kanban', desc: 'Gère tes tâches en colonnes', color: 'var(--ap-green)' },
-              { type: 'gantt' as const, icon: <GanttChart size={24} />, label: 'Gantt', desc: 'Planifie tes projets', color: 'var(--ap-orange)' },
+              { type: 'canvas' as const, icon: <PenLine size={24} />, label: t('onboarding.canvasLabel'), desc: t('onboarding.canvasDesc'), color: 'var(--ap-accent)' },
+              { type: 'document' as const, icon: <FileText size={24} />, label: t('onboarding.documentLabel'), desc: t('onboarding.documentDesc'), color: 'var(--ap-accent2)' },
+              { type: 'kanban' as const, icon: <Columns3 size={24} />, label: t('onboarding.kanbanLabel'), desc: t('onboarding.kanbanDesc'), color: 'var(--ap-green)' },
+              { type: 'gantt' as const, icon: <GanttChart size={24} />, label: t('onboarding.ganttLabel'), desc: t('onboarding.ganttDesc'), color: 'var(--ap-orange)' },
             ].map(({ type, icon, label, desc, color }) => (
               <button
                 key={type}
@@ -125,7 +127,7 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
               </button>
             ))}
           </div>
-          <Button variant="ghost" size="sm" className="onboarding__skip" onClick={next}>Décider plus tard</Button>
+          <Button variant="ghost" size="sm" className="onboarding__skip" onClick={next}>{t('onboarding.decideLater')}</Button>
         </div>
       )}
 
@@ -133,14 +135,14 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
       {step === 3 && (
         <div className="onboarding__step">
           <div className="onboarding__logo onboarding__logo--done">✓</div>
-          <h2 className="onboarding__h2">Tu es prêt !</h2>
-          <p className="onboarding__p">Quelques raccourcis pour bien démarrer :</p>
+          <h2 className="onboarding__h2">{t('onboarding.readyTitle')}</h2>
+          <p className="onboarding__p">{t('onboarding.readySubtitle')}</p>
           <div className="onboarding__tips">
             {[
-              { kbd: '⌘K', desc: 'Recherche et commandes — accès rapide à tout' },
-              { kbd: '⌘N', desc: 'Nouveau pad' },
-              { kbd: '⌘⇧N', desc: 'Capture rapide vers le pad Scratch' },
-              { kbd: '⌘/', desc: 'Tous les raccourcis' },
+              { kbd: '⌘K', desc: t('onboarding.tipSearch') },
+              { kbd: '⌘N', desc: t('onboarding.tipNewPad') },
+              { kbd: '⌘⇧N', desc: t('onboarding.tipQuickCapture') },
+              { kbd: '⌘/', desc: t('onboarding.tipShortcuts') },
             ].map(({ kbd, desc }) => (
               <div key={kbd} className="onboarding__tip">
                 <Kbd>{kbd}</Kbd>
@@ -149,10 +151,10 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
             ))}
           </div>
           <Button variant="primary" size="lg" onClick={() => finish({ open: true })}>
-            <BookOpen size={16} /> Ouvrir le guide de démarrage
+            <BookOpen size={16} /> {t('onboarding.openGuide')}
           </Button>
           <Button variant="ghost" size="sm" className="onboarding__skip" onClick={() => finish({ open: false })}>
-            Explorer par moi-même
+            {t('onboarding.exploreMyself')}
           </Button>
         </div>
       )}

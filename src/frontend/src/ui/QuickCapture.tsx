@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X, Zap } from 'lucide-react';
 import { api } from '../api/client';
 import './QuickCapture.scss';
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export default function QuickCapture({ scratchPadId, onClose }: Props) {
+  const { t, i18n } = useTranslation();
   const [text, setText] = useState('');
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -27,7 +29,7 @@ export default function QuickCapture({ scratchPadId, onClose }: Props) {
       if (scratchPadId) {
         const data = await api.get<any>(`/api/pad/${scratchPadId}`);
         const current: string = data?.data?.content || '';
-        const stamp = new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const stamp = new Date().toLocaleString(i18n.language, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
         const appended = current
           ? `${current}\n\n---\n*${stamp}*\n\n${text.trim()}`
           : `*${stamp}*\n\n${text.trim()}`;
@@ -46,13 +48,13 @@ export default function QuickCapture({ scratchPadId, onClose }: Props) {
     <div className="qc__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="qc__panel" role="dialog" aria-modal>
         <div className="qc__header">
-          <span className="qc__header-title"><Zap size={13} /> Capture rapide</span>
-          <button className="qc__close" onClick={onClose} aria-label="Fermer"><X size={14} /></button>
+          <span className="qc__header-title"><Zap size={13} /> {t('quickCapture.title')}</span>
+          <button className="qc__close" onClick={onClose} aria-label={t('common.close')}><X size={14} /></button>
         </div>
         <textarea
           ref={textareaRef}
           className="qc__textarea"
-          placeholder="Écris ta note… (Cmd+Entrée pour sauvegarder)"
+          placeholder={t('quickCapture.placeholder')}
           value={text}
           onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } }}
@@ -60,14 +62,14 @@ export default function QuickCapture({ scratchPadId, onClose }: Props) {
         />
         <div className="qc__footer">
           <span className="qc__hint">
-            {scratchPadId ? 'Ajouté au pad Scratch' : 'Aucun pad Scratch trouvé'}
+            {scratchPadId ? t('quickCapture.addedToScratch') : t('quickCapture.noScratch')}
           </span>
           <button
             className={`qc__save-btn${status === 'saved' ? ' qc__save-btn--ok' : ''}`}
             onClick={save}
             disabled={status === 'saving' || !scratchPadId}
           >
-            {status === 'saving' ? '…' : status === 'saved' ? '✓ Sauvegardé' : 'Sauvegarder'}
+            {status === 'saving' ? '…' : status === 'saved' ? t('common.saved') : t('common.save')}
           </button>
         </div>
       </div>

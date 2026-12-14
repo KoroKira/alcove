@@ -1,4 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X, ChevronDown } from 'lucide-react';
 import type { Tab } from '../hooks/usePadTabs';
 import DocumentPad from '../pad/DocumentPad';
@@ -12,6 +13,7 @@ interface Props {
 }
 
 const SplitDocPanel: React.FC<Props> = ({ tabs, docTabId, onChangeDoc, onClose }) => {
+  const { t } = useTranslation();
   const [width, setWidth] = useState(400);
   const [pickerOpen, setPickerOpen] = useState(false);
   const dragStartX = useRef<number | null>(null);
@@ -45,7 +47,7 @@ const SplitDocPanel: React.FC<Props> = ({ tabs, docTabId, onChangeDoc, onClose }
           className="split-panel__tab-btn"
           onClick={() => setPickerOpen(v => !v)}
         >
-          <span className="split-panel__tab-title">{currentTab?.title || 'Document'}</span>
+          <span className="split-panel__tab-title">{currentTab?.title || t('split.document')}</span>
           <ChevronDown size={12} />
         </button>
         {pickerOpen && (
@@ -60,7 +62,7 @@ const SplitDocPanel: React.FC<Props> = ({ tabs, docTabId, onChangeDoc, onClose }
               </button>
             ))}
             {docTabs.length === 0 && (
-              <span className="split-panel__picker-empty">Aucun document</span>
+              <span className="split-panel__picker-empty">{t('split.noDocument')}</span>
             )}
           </div>
         )}

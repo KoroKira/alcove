@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { Dialog } from "./primitives";
 import { Range } from "./Range";
 import { UserSettings } from "./types";
@@ -16,6 +17,7 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
   excalidrawAPI,
   onClose,
 }) => {
+  const { t } = useTranslation();
   const [modalIsShown, setModalIsShown] = useState(true);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
 
@@ -72,10 +74,10 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const dialogContent = (
     <div className="settings-dialog__content">
       <div className="settings-dialog__section">
-        <h3 className="settings-dialog__section-title">Embed Settings</h3>
+        <h3 className="settings-dialog__section-title">{t('settings.embed')}</h3>
         <div className="settings-dialog__setting">
           <label className="settings-dialog__label">
-            Embed Lock Time: {settings.embedLockDebounceTime}ms
+            {t('settings.embedLockTime', { ms: settings.embedLockDebounceTime })}
           </label>
           <div className="settings-dialog__range-container">
           <Range
@@ -99,7 +101,7 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
   );
 
   return (
-    <Dialog open={modalIsShown} onClose={handleClose} title="Settings">
+    <Dialog open={modalIsShown} onClose={handleClose} title={t('settings.title')}>
       {dialogContent}
     </Dialog>
   );

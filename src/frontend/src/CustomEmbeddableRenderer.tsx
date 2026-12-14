@@ -15,6 +15,7 @@ const MarkdownViewer = lazy(() => import('./pad/MarkdownViewer'));
 const TerminalLocal = lazy(() => import('./pad/TerminalLocal'));
 import { ActionButton } from './pad/buttons';
 import "./CustomEmbeddableRenderer.scss";
+import i18n from './i18n';
 
 export const renderCustomEmbeddable = (
   element: NonDeleted<ExcalidrawEmbeddableElement>,
@@ -35,23 +36,23 @@ export const renderCustomEmbeddable = (
           language="html" 
           excalidrawAPI={excalidrawAPI} 
         />;
-        title = "HTML Editor";
+        title = i18n.t('embed.htmlEditor');
         break;
       case 'editor':
         content = <Editor element={element} excalidrawAPI={excalidrawAPI} />;
-        title = "Code Editor";
+        title = i18n.t('embed.codeEditor');
         break;
       case 'terminal':
         content = <Terminal element={element} appState={appState} excalidrawAPI={excalidrawAPI} />;
-        title = "Terminal";
+        title = i18n.t('terminal.title');
         break;
       case 'state':
         content = <StateIndicator />;
-        title = "State Indicator";
+        title = i18n.t('embed.stateIndicator');
         break;
       case 'control':
         content = <ControlButton />;
-        title = "Control Button";
+        title = i18n.t('embed.controlButton');
         break;
       case 'button':
         content = <ActionButton
@@ -60,22 +61,22 @@ export const renderCustomEmbeddable = (
           excalidrawAPI={excalidrawAPI}
           settingsEnabled={true}
         />;
-        title = "Action Button";
+        title = i18n.t('embed.actionButton');
         break;
       case 'dashboard':
         content = <Dashboard element={element} appState={appState} excalidrawAPI={excalidrawAPI} />;
-        title = "Dashboard";
+        title = i18n.t('embed.dashboard');
         break;
       case 'markdown':
         content = <MarkdownViewer element={element} excalidrawAPI={excalidrawAPI} />;
-        title = "Markdown";
+        title = i18n.t('embed.markdown');
         break;
       case 'terminal-local':
         content = <TerminalLocal />;
-        title = "Terminal";
+        title = i18n.t('terminal.title');
         break;
       default:
-        title = "Untitled";
+        title = i18n.t('common.untitled');
         return null;
     }
 
@@ -95,7 +96,7 @@ export const renderCustomEmbeddable = (
       </div>
     );
   } else {
-    const title = element.customData?.title || element.link || "Untitled";
+    const title = element.customData?.title || element.link || i18n.t('common.untitled');
 
     return (
       <div className="custom-embed">
@@ -164,7 +165,7 @@ const LockIndicator = ({ appState }: { appState?: AppState }) => {
       <Lock size={16} />
       {isHandToolActive && (
         <span className="custom-embed__lock-icon__text visible">
-          (Hand tool)
+          {i18n.t('embed.handTool')}
         </span>
       )}
     </div>

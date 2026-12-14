@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Plus, Trash2, Table2, Columns3, X } from 'lucide-react';
 import { snapshotDomPad } from '../lib/thumbnailSnapshot';
 import { enqueueSerializedSave } from '../lib/saveQueue';
@@ -22,6 +23,7 @@ interface Props {
 const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 8)}`;
 
 export default function DatabasePad({ padId, data, onDataChange }: Props) {
+  const { t } = useTranslation();
   const padIdRef = useRef(padId);
   padIdRef.current = padId;
   const [view, setView] = useState<'table' | 'board'>('table');
@@ -105,7 +107,7 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
           if (boardRef.current) void snapshotDomPad(savePadId, boardRef.current);
         }
       } catch (error) {
-        if (padIdRef.current === savePadId) setSaveError(error instanceof Error ? error.message : 'Erreur réseau');
+        if (padIdRef.current === savePadId) setSaveError(error instanceof Error ? error.message : t('database.networkError'));
       }
       });
     }, 400);
@@ -130,7 +132,7 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
       setConflict(false);
       commit(local);
     } catch (error) {
-      if (padIdRef.current === targetPadId) setSaveError(error instanceof Error ? error.message : 'Impossible de vérifier la version serveur');
+      if (padIdRef.current === targetPadId) setSaveError(error instanceof Error ? error.message : t('database.verifyServerError'));
     }
   };
 
@@ -143,7 +145,7 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
     const id = uid('c');
     commit({
       ...local,
-      columns: [...local.columns, { id, name: 'Colonne' }],
+      columns: [...local.columns, { id, name: t('database.defaultColumn') }],
       rows: local.rows.map(r => ({ ...r, cells: { ...r.cells, [id]: '' } })),
     });
   };
@@ -185,32 +187,32 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
     <div className="dbpad" ref={boardRef}>
       {conflict && (
         <div role="alert" className="dbpad__banner dbpad__banner--warning">
-          <span>{draftBaselineUnknown ? '⚠️ Ce brouillon ancien ne contient pas la version serveur de référence.' : '⚠️ Cette base a été modifiée sur un autre appareil.'}</span>
-          <Button variant="danger" size="sm" onClick={overwriteServerWithDraft}>Écraser la version serveur avec ce brouillon</Button>
-          <Button variant="ghost" size="sm" onClick={discardDraftAndLoadServer}>Abandonner le brouillon et charger la version serveur</Button>
+          <span>{draftBaselineUnknown ? t('database.conflictUnknownBaseline') : t('database.conflictModified')}</span>
+          <Button variant="danger" size="sm" onClick={overwriteServerWithDraft}>{t('database.overwriteServer')}</Button>
+          <Button variant="ghost" size="sm" onClick={discardDraftAndLoadServer}>{t('database.discardDraft')}</Button>
         </div>
       )}
-      {draftRestored && !conflict && <div role="status" className="dbpad__banner">Brouillon local récupéré. <Button size="sm" onClick={() => commit(local)}>Enregistrer maintenant</Button></div>}
-      {saveError && <div role="alert" className="dbpad__banner dbpad__banner--error">⚠️ Échec de sauvegarde ({saveError}). {draftAvailable ? 'Brouillon conservé sur cet appareil.' : 'Échec de la copie locale : garde cette page ouverte et réessaie.'} <Button size="sm" onClick={() => commit(local)}>Réessayer</Button></div>}
+      {draftRestored && !conflict && <div role="status" className="dbpad__banner">{t('database.draftRecovered')} <Button size="sm" onClick={() => commit(local)}>{t('database.saveNow')}</Button></div>}
+      {saveError && <div role="alert" className="dbpad__banner dbpad__banner--error">{t('database.saveFailed', { error: saveError })} {draftAvailable ? t('database.draftKept') : t('database.draftCopyFailed')} <Button size="sm" onClick={() => commit(local)}>{t('database.retry')}</Button></div>}
       <div className="dbpad__toolbar">
         <div className="dbpad__views">
           <Button variant={view === 'table' ? 'primary' : 'ghost'} size="sm" className={`dbpad__view-btn${view === 'table' ? ' active' : ''}`} aria-pressed={view === 'table'} onClick={() => setView('table')}>
-            <Table2 size={13} /> Table
+            <Table2 size={13} /> {t('database.tableView')}
           </Button>
           <Button variant={view === 'board' ? 'primary' : 'ghost'} size="sm" className={`dbpad__view-btn${view === 'board' ? ' active' : ''}`} aria-pressed={view === 'board'} onClick={() => setView('board')}>
-            <Columns3 size={13} /> Board
+            <Columns3 size={13} /> {t('database.boardView')}
           </Button>
         </div>
         {view === 'board' && (
           <label className="dbpad__groupby">
-            Grouper par
+            {t('database.groupBy')}
             <select value={groupCol} onChange={e => setGroupBy(e.target.value)}>
               {local.columns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
         )}
         <div className="dbpad__spacer" />
-        <Button size="sm" className="dbpad__add" onClick={addRow}><Plus size={13} /> Ligne</Button>
+        <Button size="sm" className="dbpad__add" onClick={addRow}><Plus size={13} /> {t('database.addRow')}</Button>
       </div>
 
       {view === 'table' ? (
@@ -224,12 +226,12 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
                     <div className="dbpad__col-head">
                       <Input
                         className="dbpad__col-name"
-                        aria-label="Nom de la colonne"
+                        aria-label={t('database.columnName')}
                         value={col.name}
                         onChange={e => renameCol(col.id, e.target.value)}
                       />
                       {local.columns.length > 1 && (
-                        <IconButton label="Supprimer la colonne" size="sm" className="dbpad__col-del" onClick={() => deleteColumn(col.id)}>
+                        <IconButton label={t('database.deleteColumn')} size="sm" className="dbpad__col-del" onClick={() => deleteColumn(col.id)}>
                           <X size={11} />
                         </IconButton>
                       )}
@@ -237,7 +239,7 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
                   </th>
                 ))}
                 <th className="dbpad__th-add">
-                  <IconButton label="Ajouter une colonne" size="sm" className="dbpad__add-col" onClick={addColumn}><Plus size={13} /></IconButton>
+                  <IconButton label={t('database.addColumn')} size="sm" className="dbpad__add-col" onClick={addColumn}><Plus size={13} /></IconButton>
                 </th>
               </tr>
             </thead>
@@ -246,7 +248,7 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
                 <tr key={row.id}>
                   <td className="dbpad__td-num">
                     <span>{i + 1}</span>
-                    <IconButton label="Supprimer la ligne" size="sm" className="dbpad__row-del" onClick={() => deleteRow(row.id)}>
+                    <IconButton label={t('database.deleteRow')} size="sm" className="dbpad__row-del" onClick={() => deleteRow(row.id)}>
                       <Trash2 size={12} />
                     </IconButton>
                   </td>
@@ -254,7 +256,7 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
                     <td key={col.id}>
                       <Input
                         className="dbpad__cell"
-                        aria-label={`${col.name}, ligne ${i + 1}`}
+                        aria-label={t('database.cellLabel', { column: col.name, row: i + 1 })}
                         value={row.cells[col.id] ?? ''}
                         onChange={e => setCell(row.id, col.id, e.target.value)}
                       />
@@ -268,12 +270,12 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
           {local.rows.length === 0 ? (
             <EmptyState
               icon={<Table2 aria-hidden="true" />}
-              title="Aucune ligne"
-              description="Ajoute une première ligne pour commencer à remplir cette base."
-              action={<Button size="sm" onClick={addRow}><Plus size={14} /> Nouvelle ligne</Button>}
+              title={t('database.emptyTitle')}
+              description={t('database.emptyDescription')}
+              action={<Button size="sm" onClick={addRow}><Plus size={14} /> {t('database.newRow')}</Button>}
             />
           ) : (
-            <Button variant="ghost" size="sm" className="dbpad__add-row" onClick={addRow}><Plus size={14} /> Nouvelle ligne</Button>
+            <Button variant="ghost" size="sm" className="dbpad__add-row" onClick={addRow}><Plus size={14} /> {t('database.newRow')}</Button>
           )}
         </div>
       ) : (
@@ -283,13 +285,13 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
             return (
               <div key={g || '__empty'} className="dbpad__board-col">
                 <div className="dbpad__board-col-head">
-                  {g || <span className="dbpad__board-empty-label">Sans valeur</span>}
+                  {g || <span className="dbpad__board-empty-label">{t('database.noValue')}</span>}
                   <Badge className="dbpad__board-count">{rows.length}</Badge>
                 </div>
                 <div className="dbpad__board-cards">
                   {rows.map(row => (
                     <div key={row.id} className="dbpad__card">
-                      <div className="dbpad__card-title">{row.cells[titleCol!] || <em>Sans titre</em>}</div>
+                      <div className="dbpad__card-title">{row.cells[titleCol!] || <em>{t('database.untitled')}</em>}</div>
                       {local.columns.filter(c => c.id !== titleCol && c.id !== groupCol).map(c => (
                         row.cells[c.id] ? (
                           <div key={c.id} className="dbpad__card-field">
@@ -299,10 +301,11 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
                       ))}
                       <select
                         className="dbpad__card-move"
+                        aria-label={t('database.moveCard')}
                         value={g}
                         onChange={e => setCell(row.id, groupCol!, e.target.value)}
                       >
-                        {groups.map(gv => <option key={gv || '__e'} value={gv}>{gv || 'Sans valeur'}</option>)}
+                        {groups.map(gv => <option key={gv || '__e'} value={gv}>{gv || t('database.noValue')}</option>)}
                       </select>
                     </div>
                   ))}

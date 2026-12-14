@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { NewPadIcon } from '../icons';
 import './TabBar.scss';
 
@@ -15,6 +16,7 @@ interface TabBarProps {
 }
 
 const TabBar: React.FC<TabBarProps> = ({ tabs, activeTabId, onTabSelect, onNewTab }) => {
+    const { t } = useTranslation();
     return (
         <div className="tabs-bar">
             {tabs.map((tab) => (
@@ -30,7 +32,7 @@ const TabBar: React.FC<TabBarProps> = ({ tabs, activeTabId, onTabSelect, onNewTa
                 <button
                     className="tab new-tab"
                     onClick={onNewTab}
-                    title="New Pad"
+                    title={t('tabs.newPad')}
                 >
                     <NewPadIcon />
                 </button>

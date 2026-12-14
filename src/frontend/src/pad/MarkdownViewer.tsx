@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import type { NonDeleted, ExcalidrawEmbeddableElement } from '@atyrode/excalidraw/element/types';
@@ -26,6 +27,7 @@ const saveSource = (element: NonDeleted<ExcalidrawEmbeddableElement>, excalidraw
 };
 
 export const MarkdownViewer: React.FC<MarkdownViewerProps> = ({ element, excalidrawAPI }) => {
+  const { t } = useTranslation();
   const [source, setSource] = useState<string>(element.customData?.markdownSource || '');
   const [html, setHtml] = useState<string>('');
   const [editing, setEditing] = useState(!element.customData?.markdownSource);
@@ -68,13 +70,13 @@ export const MarkdownViewer: React.FC<MarkdownViewerProps> = ({ element, excalid
           className="md-viewer__input"
           value={source}
           onChange={e => setSource(e.target.value)}
-          placeholder="Colle du markdown ou une URL (GitHub, raw…)"
+          placeholder={t('markdownViewer.placeholder')}
           autoFocus
         />
         <div className="md-viewer__toolbar">
-          <button className="md-viewer__btn md-viewer__btn--primary" onClick={handleApply}>Afficher</button>
+          <button className="md-viewer__btn md-viewer__btn--primary" onClick={handleApply}>{t('markdownViewer.show')}</button>
           {element.customData?.markdownSource && (
-            <button className="md-viewer__btn" onClick={() => setEditing(false)}>Annuler</button>
+            <button className="md-viewer__btn" onClick={() => setEditing(false)}>{t('common.cancel')}</button>
           )}
         </div>
       </div>
@@ -83,15 +85,15 @@ export const MarkdownViewer: React.FC<MarkdownViewerProps> = ({ element, excalid
 
   return (
     <div className="md-viewer md-viewer--render">
-      {loading && <div className="md-viewer__loading">Chargement…</div>}
-      {error && <div className="md-viewer__error">Erreur : {error}</div>}
+      {loading && <div className="md-viewer__loading">{t('common.loading')}</div>}
+      {error && <div className="md-viewer__error">{t('common.errorPrefix', { message: error })}</div>}
       {!loading && !error && (
         <div
           className="md-viewer__content"
           dangerouslySetInnerHTML={{ __html: html }}
         />
       )}
-      <button className="md-viewer__edit-btn" onClick={() => setEditing(true)} title="Modifier la source">✏️</button>
+      <button className="md-viewer__edit-btn" onClick={() => setEditing(true)} title={t('markdownViewer.editSource')}>✏️</button>
     </div>
   );
 };

@@ -50,7 +50,7 @@ async function runResearch(
 }
 
 export default function SmartResearch({ onClose, onCreated }: Props) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith('fr') ? 'fr' : 'en';
 
   const [topic, setTopic] = useState('');
@@ -62,36 +62,36 @@ export default function SmartResearch({ onClose, onCreated }: Props) {
   const log = (s: string) => setLogs(l => [...l, s]);
 
   const run = async () => {
-    const t = topic.trim();
-    if (!t) return;
+    const topicText = topic.trim();
+    if (!topicText) return;
     setStep('processing');
     setLogs([]);
     setError(null);
     try {
-      const res = await runResearch(t, lang, length, depth, log);
-      if (!res || !res.content) throw new Error('Aucune synthèse produite.');
+      const res = await runResearch(topicText, lang, length, depth, log);
+      if (!res || !res.content) throw new Error(t('smartResearch.noSynthesis'));
 
-      const date = new Date().toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US');
-      const header = `> [!NOTE] Recherche · ${date} · ${res.sources.length} sources · moteur : DuckDuckGo${res.intent ? `\n> 🎯 ${res.intent}` : ''}`;
-      const content = [`# Recherche : ${t}`, header, res.content, `## Sources\n\n${res.sources_md}`].join('\n\n');
+      const date = new Date().toLocaleDateString(i18n.language);
+      const header = `${t('smartResearch.noteHeader', { date, count: res.sources.length })}${res.intent ? `\n> 🎯 ${res.intent}` : ''}`;
+      const content = [`# ${t('smartResearch.noteTitle', { topic: topicText })}`, header, res.content, `${t('smartResearch.sourcesHeading')}\n\n${res.sources_md}`].join('\n\n');
 
-      log('📄 Création de la note…');
+      log(t('smartResearch.creatingNote'));
       const cr = await apiFetch('/api/pad/new', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pad_type: 'document', display_name: `Recherche : ${t}`.slice(0, 100) }),
+        body: JSON.stringify({ pad_type: 'document', display_name: t('smartResearch.noteTitle', { topic: topicText }).slice(0, 100) }),
       });
-      if (!cr.ok) throw new Error('Création de la note échouée');
+      if (!cr.ok) throw new Error(t('smartResearch.createNoteFailed'));
       const padId = (await cr.json()).id;
       await apiFetch(`/api/pad/${padId}/doc`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content, format: 'markdown' }),
       });
 
-      log('🏷️ Tags automatiques…');
+      log(t('smartResearch.autoTags'));
       try {
         const { suggestTags } = await import('../lib/aiPrompts');
         const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
-        const tags = await suggestTags(model, res.content, t, lang);
+        const tags = await suggestTags(model, res.content, topicText, lang);
         if (tags.length) {
           await apiFetch(`/api/pad/${padId}/tags`, {
             method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -100,13 +100,13 @@ export default function SmartResearch({ onClose, onCreated }: Props) {
         }
       } catch { /* non-blocking */ }
 
-      log('📇 Indexation RAG…');
+      log(t('smartResearch.ragIndexing'));
       try {
         const { indexPad } = await import('../lib/rag');
         await indexPad(padId);
       } catch { /* non-blocking — user can retry via "Réindexer tout" */ }
 
-      log('✅ Terminé');
+      log(t('smartResearch.doneLog'));
       setStep('done');
       onCreated(padId);
     } catch (e: any) {
@@ -119,42 +119,42 @@ export default function SmartResearch({ onClose, onCreated }: Props) {
     <div className="addlink__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="addlink__panel" role="dialog">
         <div className="addlink__header">
-          <span className="addlink__title"><Telescope size={14} /> Smart Research</span>
-          <button className="addlink__close" onClick={onClose}><X size={14} /></button>
+          <span className="addlink__title"><Telescope size={14} /> {t('smartResearch.title')}</span>
+          <button className="addlink__close" onClick={onClose} aria-label={t('smartResearch.close')}><X size={14} /></button>
         </div>
 
         {step === 'input' && (
           <div className="addlink__body">
-            <label className="addlink__label">Sur quoi veux-tu une note ?</label>
+            <label className="addlink__label">{t('smartResearch.topicLabel')}</label>
             <textarea
               className="addlink__input"
               rows={3}
               autoFocus
-              placeholder="ex : les ESATs en France en 2025-2026"
+              placeholder={t('smartResearch.topicPlaceholder')}
+              aria-label={t('smartResearch.topicLabel')}
               value={topic}
               onChange={e => setTopic(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && topic.trim()) run(); }}
             />
-            <label className="addlink__label">Profondeur</label>
+            <label className="addlink__label">{t('smartResearch.depth')}</label>
             <div className="addlink__seg">
-              <button className={`addlink__seg-btn${depth === 1 ? ' addlink__seg-btn--on' : ''}`} onClick={() => setDepth(1)}>Rapide</button>
-              <button className={`addlink__seg-btn${depth === 2 ? ' addlink__seg-btn--on' : ''}`} onClick={() => setDepth(2)}>Approfondi</button>
-              <button className={`addlink__seg-btn${depth === 3 ? ' addlink__seg-btn--on' : ''}`} onClick={() => setDepth(3)}>Exhaustif</button>
+              <button className={`addlink__seg-btn${depth === 1 ? ' addlink__seg-btn--on' : ''}`} onClick={() => setDepth(1)}>{t('smartResearch.depthQuick')}</button>
+              <button className={`addlink__seg-btn${depth === 2 ? ' addlink__seg-btn--on' : ''}`} onClick={() => setDepth(2)}>{t('smartResearch.depthThorough')}</button>
+              <button className={`addlink__seg-btn${depth === 3 ? ' addlink__seg-btn--on' : ''}`} onClick={() => setDepth(3)}>{t('smartResearch.depthExhaustive')}</button>
             </div>
 
-            <label className="addlink__label">Longueur</label>
+            <label className="addlink__label">{t('smartResearch.length')}</label>
             <div className="addlink__seg">
-              <button className={`addlink__seg-btn${length === 'short' ? ' addlink__seg-btn--on' : ''}`} onClick={() => setLength('short')}>Court</button>
-              <button className={`addlink__seg-btn${length === 'long' ? ' addlink__seg-btn--on' : ''}`} onClick={() => setLength('long')}>Détaillé</button>
+              <button className={`addlink__seg-btn${length === 'short' ? ' addlink__seg-btn--on' : ''}`} onClick={() => setLength('short')}>{t('smartResearch.lengthShort')}</button>
+              <button className={`addlink__seg-btn${length === 'long' ? ' addlink__seg-btn--on' : ''}`} onClick={() => setLength('long')}>{t('smartResearch.lengthDetailed')}</button>
             </div>
             <div className="addlink__hint-row">
-              🌐 Recherche via DuckDuckGo ; lecture + synthèse en local. « Approfondi » / « Exhaustif » creusent plusieurs
-              niveaux de sous-questions — plus complet, mais compte plusieurs minutes (voire beaucoup) sur un petit modèle.
+              {t('smartResearch.hint')}
             </div>
             {error && <div className="addlink__error"><AlertCircle size={12} /> {error}</div>}
             <div className="addlink__footer">
               <button className="addlink__primary" disabled={!topic.trim()} onClick={run}>
-                <Sparkles size={14} /> Rechercher
+                <Sparkles size={14} /> {t('smartResearch.search')}
               </button>
             </div>
           </div>
@@ -174,8 +174,8 @@ export default function SmartResearch({ onClose, onCreated }: Props) {
             </div>
             {step === 'done' && (
               <div className="addlink__footer">
-                <span className="addlink__done-msg">Note créée ✓</span>
-                <button className="addlink__primary" onClick={onClose}>Ouvrir</button>
+                <span className="addlink__done-msg">{t('smartResearch.noteCreated')}</span>
+                <button className="addlink__primary" onClick={onClose}>{t('smartResearch.open')}</button>
               </div>
             )}
           </div>

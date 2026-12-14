@@ -74,21 +74,23 @@ import { INITIAL_APP_DATA, HIDDEN_UI_ELEMENTS } from "./constants";
 
 // Fallback shown while a lazy-loaded pad editor's chunk is fetched.
 function PadLoading() {
+  const { t } = useTranslation();
   return (
     <div style={{
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       height: '100%', color: 'var(--ap-text2)', fontSize: 14,
     }}>
-      Chargement…
+      {t('app.padLoading')}
     </div>
   );
 }
 
 function PadLoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useTranslation();
   return (
     <div role="alert" style={{ display: 'grid', placeContent: 'center', gap: 10, height: '100%', textAlign: 'center' }}>
-      <span>Impossible de charger ce pad ({message}).</span>
-      <button onClick={onRetry}>Réessayer</button>
+      <span>{t('app.padLoadError', { message })}</span>
+      <button onClick={onRetry}>{t('common.retry')}</button>
     </div>
   );
 }

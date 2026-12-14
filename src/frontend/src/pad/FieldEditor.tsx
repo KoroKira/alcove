@@ -2,9 +2,12 @@
  * Reusable field components: schema editor + value editor
  */
 import React, { useState } from 'react';
-import { Plus, Trash2, ChevronDown, GripVertical, ExternalLink } from 'lucide-react';
+import { Plus, Trash2, GripVertical, ExternalLink } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { FieldDef, FieldValue, FieldType, Attachment } from './fieldTypes';
-import { uid, FIELD_TYPE_LABELS, getFieldValue, setFieldValue } from './fieldTypes';
+import { uid, getFieldValue, setFieldValue } from './fieldTypes';
+
+const FIELD_TYPES: FieldType[] = ['text', 'number', 'date', 'select', 'checkbox', 'url'];
 import './FieldEditor.scss';
 
 /* ── Schema editor (board-level: add/remove/rename fields) ── */
@@ -15,6 +18,7 @@ interface SchemaEditorProps {
 }
 
 export function SchemaEditor({ schema, onChange }: SchemaEditorProps) {
+  const { t } = useTranslation();
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<{ name: string; type: FieldType; options: string }>({
     name: '', type: 'text', options: '',
@@ -46,11 +50,12 @@ export function SchemaEditor({ schema, onChange }: SchemaEditorProps) {
             <GripVertical size={12} className="schema-editor__grip" />
             <input
               className="schema-editor__name"
+              aria-label={t('fieldEditor.fieldNamePlaceholder')}
               value={field.name}
               onChange={e => renameField(field.id, e.target.value)}
             />
-            <span className="schema-editor__type">{FIELD_TYPE_LABELS[field.type]}</span>
-            <button className="schema-editor__del" onClick={() => removeField(field.id)}>
+            <span className="schema-editor__type">{t(`fieldEditor.types.${field.type}`)}</span>
+            <button className="schema-editor__del" aria-label={t('fieldEditor.deleteField')} title={t('fieldEditor.deleteField')} onClick={() => removeField(field.id)}>
               <Trash2 size={11} />
             </button>
           </div>
@@ -61,24 +66,27 @@ export function SchemaEditor({ schema, onChange }: SchemaEditorProps) {
         <div className="schema-editor__add-form">
           <input
             autoFocus
-            placeholder="Nom du champ"
+            placeholder={t('fieldEditor.fieldNamePlaceholder')}
+            aria-label={t('fieldEditor.fieldNamePlaceholder')}
             value={draft.name}
             onChange={e => setDraft(d => ({ ...d, name: e.target.value }))}
             className="schema-editor__input"
             onKeyDown={e => { if (e.key === 'Enter') addField(); if (e.key === 'Escape') setAdding(false); }}
           />
           <select
+            aria-label={t('fieldEditor.fieldTypeLabel')}
             value={draft.type}
             onChange={e => setDraft(d => ({ ...d, type: e.target.value as FieldType }))}
             className="schema-editor__type-sel"
           >
-            {(Object.keys(FIELD_TYPE_LABELS) as FieldType[]).map(t => (
-              <option key={t} value={t}>{FIELD_TYPE_LABELS[t]}</option>
+            {FIELD_TYPES.map(type => (
+              <option key={type} value={type}>{t(`fieldEditor.types.${type}`)}</option>
             ))}
           </select>
           {draft.type === 'select' && (
             <input
-              placeholder="Options (séparées par virgule)"
+              placeholder={t('fieldEditor.optionsPlaceholder')}
+              aria-label={t('fieldEditor.optionsPlaceholder')}
               value={draft.options}
               onChange={e => setDraft(d => ({ ...d, options: e.target.value }))}
               className="schema-editor__input"
@@ -86,16 +94,16 @@ export function SchemaEditor({ schema, onChange }: SchemaEditorProps) {
           )}
           <div className="schema-editor__add-actions">
             <button className="schema-editor__btn schema-editor__btn--primary" onClick={addField}>
-              Ajouter
+              {t('fieldEditor.add')}
             </button>
             <button className="schema-editor__btn" onClick={() => setAdding(false)}>
-              Annuler
+              {t('fieldEditor.cancel')}
             </button>
           </div>
         </div>
       ) : (
         <button className="schema-editor__new" onClick={() => setAdding(true)}>
-          <Plus size={12} /> Nouveau champ
+          <Plus size={12} /> {t('fieldEditor.newField')}
         </button>
       )}
     </div>
@@ -111,6 +119,7 @@ interface FieldValueRowProps {
 }
 
 export function FieldValueRow({ field, values, onChange }: FieldValueRowProps) {
+  const { t } = useTranslation();
   const val = getFieldValue(values, field.id);
   const set = (v: string | number | boolean | null) =>
     onChange(setFieldValue(values, field.id, v));
@@ -122,6 +131,7 @@ export function FieldValueRow({ field, values, onChange }: FieldValueRowProps) {
       input = (
         <input
           className="field-val__input"
+          aria-label={field.name}
           value={(val as string) ?? ''}
           placeholder="—"
           onChange={e => set(e.target.value)}
@@ -132,6 +142,7 @@ export function FieldValueRow({ field, values, onChange }: FieldValueRowProps) {
       input = (
         <input
           className="field-val__input field-val__input--num"
+          aria-label={field.name}
           type="number"
           value={(val as number) ?? ''}
           placeholder="—"
@@ -143,6 +154,7 @@ export function FieldValueRow({ field, values, onChange }: FieldValueRowProps) {
       input = (
         <input
           className="field-val__input field-val__input--date"
+          aria-label={field.name}
           type="date"
           value={(val as string) ?? ''}
           onChange={e => set(e.target.value || null)}
@@ -154,6 +166,7 @@ export function FieldValueRow({ field, values, onChange }: FieldValueRowProps) {
         <input
           type="checkbox"
           className="field-val__checkbox"
+          aria-label={field.name}
           checked={!!val}
           onChange={e => set(e.target.checked)}
         />
@@ -163,6 +176,7 @@ export function FieldValueRow({ field, values, onChange }: FieldValueRowProps) {
       input = (
         <select
           className="field-val__select"
+          aria-label={field.name}
           value={(val as string) ?? ''}
           onChange={e => set(e.target.value || null)}
         >
@@ -178,12 +192,13 @@ export function FieldValueRow({ field, values, onChange }: FieldValueRowProps) {
         <div className="field-val__url-row">
           <input
             className="field-val__input"
+            aria-label={field.name}
             value={(val as string) ?? ''}
             placeholder="https://…"
             onChange={e => set(e.target.value || null)}
           />
           {val && (
-            <a href={val as string} target="_blank" rel="noreferrer" className="field-val__url-open">
+            <a href={val as string} target="_blank" rel="noreferrer" className="field-val__url-open" aria-label={t('fieldEditor.openLink')} title={t('fieldEditor.openLink')}>
               <ExternalLink size={12} />
             </a>
           )}
@@ -208,6 +223,7 @@ interface AttachmentListProps {
 }
 
 export function AttachmentList({ attachments, onChange }: AttachmentListProps) {
+  const { t } = useTranslation();
   const [adding, setAdding] = useState(false);
   const [url, setUrl] = useState('');
   const [name, setName] = useState('');
@@ -226,7 +242,7 @@ export function AttachmentList({ attachments, onChange }: AttachmentListProps) {
           <a href={a.url} target="_blank" rel="noreferrer" className="attach-list__link">
             <ExternalLink size={11} /> {a.name}
           </a>
-          <button className="attach-list__del" onClick={() => onChange(attachments.filter(x => x.id !== a.id))}>
+          <button className="attach-list__del" aria-label={t('fieldEditor.deleteAttachment')} title={t('fieldEditor.deleteAttachment')} onClick={() => onChange(attachments.filter(x => x.id !== a.id))}>
             <Trash2 size={11} />
           </button>
         </div>
@@ -234,18 +250,18 @@ export function AttachmentList({ attachments, onChange }: AttachmentListProps) {
 
       {adding ? (
         <div className="attach-list__form">
-          <input autoFocus placeholder="URL" value={url} onChange={e => setUrl(e.target.value)}
+          <input autoFocus placeholder={t('fieldEditor.urlPlaceholder')} aria-label={t('fieldEditor.urlPlaceholder')} value={url} onChange={e => setUrl(e.target.value)}
             className="attach-list__input" onKeyDown={e => { if (e.key === 'Enter') add(); if (e.key === 'Escape') setAdding(false); }} />
-          <input placeholder="Nom (optionnel)" value={name} onChange={e => setName(e.target.value)}
+          <input placeholder={t('fieldEditor.nameOptionalPlaceholder')} aria-label={t('fieldEditor.nameOptionalPlaceholder')} value={name} onChange={e => setName(e.target.value)}
             className="attach-list__input" onKeyDown={e => { if (e.key === 'Enter') add(); }} />
           <div style={{ display: 'flex', gap: 6 }}>
-            <button className="schema-editor__btn schema-editor__btn--primary" onClick={add}>Ajouter</button>
-            <button className="schema-editor__btn" onClick={() => setAdding(false)}>Annuler</button>
+            <button className="schema-editor__btn schema-editor__btn--primary" onClick={add}>{t('fieldEditor.add')}</button>
+            <button className="schema-editor__btn" onClick={() => setAdding(false)}>{t('fieldEditor.cancel')}</button>
           </div>
         </div>
       ) : (
         <button className="attach-list__new" onClick={() => setAdding(true)}>
-          <Plus size={11} /> Ajouter un lien
+          <Plus size={11} /> {t('fieldEditor.addLink')}
         </button>
       )}
     </div>

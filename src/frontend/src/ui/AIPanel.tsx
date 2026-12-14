@@ -435,7 +435,7 @@ export default function AIPanel({
       it.summary.extract,
       '',
       '---',
-      `Source : [${it.summary.title} sur Wikipédia](${it.summary.url})`,
+      t('ai.entitySource', { title: it.summary.title, url: it.summary.url }),
     ];
     try {
       await apiFetch('/api/pad/new', {
@@ -495,14 +495,14 @@ export default function AIPanel({
     try {
       const { pads, totalChunks } = await indexAll((p) => {
         if (p.status === 'chunking') {
-          setIndexLogs(prev => [...prev, `[${p.current + 1}/${p.total}] ${p.displayName} — analyse…`]);
+          setIndexLogs(prev => [...prev, t('ai.indexAnalyzing', { current: p.current + 1, total: p.total, name: p.displayName })]);
         } else if (p.status === 'done') {
-          setIndexLogs(prev => [...prev, `  ✓ ${p.chunks} chunks`]);
+          setIndexLogs(prev => [...prev, t('ai.indexChunks', { count: p.chunks })]);
         } else if (p.status === 'error') {
           setIndexLogs(prev => [...prev, `  ⚠️ ${p.error}`]);
         }
       });
-      setIndexLogs(prev => [...prev, `✅ ${pads} pads indexés (${totalChunks} chunks)`]);
+      setIndexLogs(prev => [...prev, t('ai.indexedSummary', { pads, chunks: totalChunks })]);
     } catch (e) {
       setIndexLogs(prev => [...prev, `❌ ${e instanceof Error ? e.message : String(e)}`]);
     } finally { setIndexing(false); }
@@ -514,14 +514,14 @@ export default function AIPanel({
     setIndexLogs([]);
     setShowIndexLogs(true);
     try {
-      let displayName = padTitle || t('ai.ragCurrentPad', 'Ce pad');
+      let displayName = padTitle || t('ai.ragCurrentPad');
       const chunks = await indexPad(padId, (progress) => {
         if (progress.displayName) displayName = progress.displayName;
         if (progress.status === 'embedding' || progress.status === 'storing') {
           setIndexLogs([`${displayName} — ${t('ai.ragIndexing')}`]);
         }
       });
-      setIndexLogs([`✅ ${displayName} — ${chunks} chunks`]);
+      setIndexLogs([t('ai.indexedPad', { name: displayName, chunks })]);
     } catch (e) {
       setIndexLogs([`❌ ${e instanceof Error ? e.message : String(e)}`]);
     } finally { setIndexing(false); }
@@ -584,12 +584,12 @@ export default function AIPanel({
     const now = new Date().toISOString().slice(0, 10);
     const title = question
       ? question.slice(0, 60) + (question.length > 60 ? '…' : '')
-      : `Chat ${now}`;
+      : t('ai.chatTitle', { date: now });
     const parts: string[] = [];
     if (question) parts.push(`# ${title}\n\n> ${question}\n`);
     parts.push(msg.content.trim());
     if (msg.sources && msg.sources.length) {
-      parts.push('\n\n---\n\n## Sources\n');
+      parts.push(`\n\n---\n\n## ${t('ai.notebookSources')}\n`);
       msg.sources.forEach((s, i) => {
         const label = `[[${s.pad_name}]]`;
         const ts = s.timestamp_label ? ` — ▶ ${s.timestamp_label}` : '';
@@ -609,7 +609,7 @@ export default function AIPanel({
       const data = await resp.json();
       if (data?.id) window.open(`/pad/${data.id}`, '_blank');
     } catch { /* noise not worth wiring a toast for this button */ }
-  }, [ragMessages]);
+  }, [ragMessages, t]);
 
   /* ── Setup handlers ── */
   const handleSetupDone = () => {
@@ -631,9 +631,9 @@ export default function AIPanel({
           <Sparkles size={14} />
           {t('ai.title')}
         </div>
-        <Badge tone={!isAvailable && !starting ? 'danger' : 'accent'}>{available === null ? '…' : isAvailable ? 'Ollama' : starting ? 'Démarrage…' : t('ai.offline')}</Badge>
+        <Badge tone={!isAvailable && !starting ? 'danger' : 'accent'}>{available === null ? '…' : isAvailable ? 'Ollama' : starting ? t('ai.ollamaStarting') : t('ai.offline')}</Badge>
         {isAvailable && (
-          <IconButton size="sm" label="Gérer les modèles"
+          <IconButton size="sm" label={t('ai.manageModels')}
             className={`ai-panel__mgr-btn${showModelMgr ? ' ai-panel__mgr-btn--active' : ''}`}
             onClick={() => setShowModelMgr(v => !v)}
           >
@@ -649,7 +649,7 @@ export default function AIPanel({
       {!isAvailable && starting && (
         <div className="ai-panel__starting">
           <div className="ai-panel__starting-spinner" />
-          <span>Démarrage d'Ollama…</span>
+          <span>{t('ai.ollamaStartingLong')}</span>
         </div>
       )}
 
@@ -674,7 +674,7 @@ export default function AIPanel({
               className={`ai-panel__mode-tab${panelMode === 'chat' ? ' ai-panel__mode-tab--active' : ''}`}
               onClick={() => setPanelMode('chat')}
             >
-              <Bot size={12} /> Chat
+              <Bot size={12} /> {t('ai.chatMode')}
             </Button>
             <Button variant="ghost" size="sm"
               className={`ai-panel__mode-tab${panelMode === 'rag' ? ' ai-panel__mode-tab--active' : ''}`}
@@ -682,11 +682,11 @@ export default function AIPanel({
             >
               <Search size={12} /> {t('ai.ragMode')}
             </Button>
-            <IconButton size="sm" label={t('ai.memoryTabTitle', 'Mémoire persistante de l\'assistant')}
+            <IconButton size="sm" label={t('ai.memoryTabTitle')}
               className={`ai-panel__mode-tab${panelMode === 'memory' ? ' ai-panel__mode-tab--active' : ''}`}
               onClick={() => setPanelMode('memory')}
             >
-              <Brain size={12} /> {t('ai.memoryMode', 'Mémoire')}
+              <Brain size={12} /> {t('ai.memoryMode')}
             </IconButton>
           </div>
 
@@ -758,7 +758,7 @@ export default function AIPanel({
                     : models.map(m => <option key={m} value={m}>{m}</option>)
                   }
                 </select>
-                <IconButton size="sm" label={t('ai.customPromptTitle', 'Instructions personnalisées')}
+                <IconButton size="sm" label={t('ai.customPromptTitle')}
                   className={`ai-panel__prompt-btn${showPromptSettings ? ' ai-panel__prompt-btn--active' : ''}${customPrompt.trim() ? ' ai-panel__prompt-btn--set' : ''}`}
                   onClick={() => setShowPromptSettings(v => !v)}
                 >
@@ -770,18 +770,18 @@ export default function AIPanel({
               {showPromptSettings && (
                 <div className="ai-panel__prompt-settings">
                   <div className="ai-panel__prompt-settings-label">
-                    {t('ai.customPromptLabel', 'Instructions personnalisées (ajoutées à chaque conversation)')}
+                    {t('ai.customPromptLabel')}
                   </div>
                   <textarea
                     value={customPrompt}
                     onChange={e => saveCustomPrompt(e.target.value)}
-                    placeholder={t('ai.customPromptPlaceholder', 'Ex : Réponds toujours en français. Tutoie-moi. Sois très concis…')}
+                    placeholder={t('ai.customPromptPlaceholder')}
                     rows={3}
                     maxLength={2000}
                   />
                   {customPrompt.trim() && (
                     <Button variant="ghost" size="sm" className="ai-panel__prompt-clear" onClick={() => saveCustomPrompt('')}>
-                      {t('ai.customPromptClear', 'Effacer')}
+                      {t('ai.customPromptClear')}
                     </Button>
                   )}
                 </div>
@@ -815,11 +815,11 @@ export default function AIPanel({
                     </Button>
                   )}
                   <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={handleGenerateQuiz} disabled={streaming || generatingQuiz}>
-                    {generatingQuiz ? <Loader size={12} className="ai-spin" /> : <HelpCircle size={12} />} {t('ai.generateQuiz', { defaultValue: 'Quiz' })}
+                    {generatingQuiz ? <Loader size={12} className="ai-spin" /> : <HelpCircle size={12} />} {t('ai.generateQuiz')}
                   </Button>
                   {onInsertContent && (
                     <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={handleExtractEntities} disabled={streaming || extractingEntities}>
-                      {extractingEntities ? <Loader size={12} className="ai-spin" /> : <Users size={12} />} {t('ai.extractEntities', { defaultValue: 'Entités' })}
+                      {extractingEntities ? <Loader size={12} className="ai-spin" /> : <Users size={12} />} {t('ai.extractEntities')}
                     </Button>
                   )}
                 </div>
@@ -829,10 +829,10 @@ export default function AIPanel({
               {entityResults !== null && entityResults.length > 0 && (
                 <div className="ai-panel__link-suggestions">
                   <div className="ai-panel__link-suggestions-title">
-                    {t('ai.entitiesTitle', { defaultValue: 'Entités détectées' })}
+                    {t('ai.entitiesTitle')}
                     {entityResults.some(r => r.status === 'ready') && (
                       <Button variant="ghost" size="sm" className="ai-panel__entities-createall" onClick={createAllEntityPads}>
-                        {t('ai.entitiesCreateAll', { defaultValue: 'Tout créer' })}
+                        {t('ai.entitiesCreateAll')}
                       </Button>
                     )}
                   </div>
@@ -843,22 +843,22 @@ export default function AIPanel({
                         <span className={`ai-panel__entity-type ai-panel__entity-type--${r.type}`}>{r.type}</span>
                       </div>
                       {r.status === 'checking' && (
-                        <span className="ai-panel__entity-status"><Loader size={11} className="ai-spin" /> {t('ai.entitiesChecking', { defaultValue: 'Recherche Wikipédia…' })}</span>
+                        <span className="ai-panel__entity-status"><Loader size={11} className="ai-spin" /> {t('ai.entitiesChecking')}</span>
                       )}
                       {r.status === 'exists' && (
-                        <span className="ai-panel__entity-status">✓ {t('ai.entitiesExists', { defaultValue: 'Fiche déjà existante' })}</span>
+                        <span className="ai-panel__entity-status">✓ {t('ai.entitiesExists')}</span>
                       )}
                       {r.status === 'no-wiki' && (
-                        <span className="ai-panel__entity-status ai-panel__entity-status--muted">{t('ai.entitiesNoWiki', { defaultValue: 'Aucun article Wikipédia trouvé' })}</span>
+                        <span className="ai-panel__entity-status ai-panel__entity-status--muted">{t('ai.entitiesNoWiki')}</span>
                       )}
                       {r.status === 'created' && (
-                        <span className="ai-panel__entity-status">✓ {t('ai.entitiesCreated', { defaultValue: 'Fiche créée' })}</span>
+                        <span className="ai-panel__entity-status">✓ {t('ai.entitiesCreated')}</span>
                       )}
                       {r.status === 'ready' && r.summary && (
                         <>
                           <p className="ai-panel__entity-excerpt">{r.summary.extract.slice(0, 160)}{r.summary.extract.length > 160 ? '…' : ''}</p>
                           <Button variant="ghost" size="sm" className="ai-panel__entity-create" onClick={() => createEntityPad(i)}>
-                            {t('ai.entitiesCreate', { defaultValue: 'Créer la fiche' })}
+                            {t('ai.entitiesCreate')}
                           </Button>
                         </>
                       )}
@@ -868,7 +868,7 @@ export default function AIPanel({
               )}
               {entityResults !== null && entityResults.length === 0 && !extractingEntities && (
                 <div className="ai-panel__link-suggestions ai-panel__link-suggestions--empty">
-                  {t('ai.entitiesEmpty', { defaultValue: 'Aucune entité notable détectée.' })}
+                  {t('ai.entitiesEmpty')}
                 </div>
               )}
 
@@ -885,12 +885,12 @@ export default function AIPanel({
                       <span className="ai-panel__link-name">[[{l.name}]]</span>
                       {l.accepted === null && (
                         <div className="ai-panel__link-actions">
-                          <IconButton size="sm" label="Insérer" onClick={() => acceptLink(l.name)}>✓</IconButton>
-                          <IconButton size="sm" label="Ignorer" onClick={() => rejectLink(l.name)}>✕</IconButton>
+                          <IconButton size="sm" label={t('common.insert')} onClick={() => acceptLink(l.name)}>✓</IconButton>
+                          <IconButton size="sm" label={t('common.ignore')} onClick={() => rejectLink(l.name)}>✕</IconButton>
                         </div>
                       )}
-                      {l.accepted === true && <span className="ai-panel__link-status">✓ inséré</span>}
-                      {l.accepted === false && <span className="ai-panel__link-status ai-panel__link-status--ko">ignoré</span>}
+                      {l.accepted === true && <span className="ai-panel__link-status">{t('common.inserted')}</span>}
+                      {l.accepted === false && <span className="ai-panel__link-status ai-panel__link-status--ko">{t('common.ignored')}</span>}
                     </div>
                   ))}
                 </div>
@@ -942,7 +942,7 @@ export default function AIPanel({
                   <div className="ai-panel__memory-proposal-head">
                     <Brain size={12} />
                     <span>
-                      {t('ai.memoryProposeIntro', 'À ajouter à')}{' '}
+                      {t('ai.memoryProposeIntro')}{' '}
                       <strong>[[{proposal.target}]]</strong>
                       {proposal.section && <> · <em>{proposal.section}</em></>}
                     </span>
@@ -964,14 +964,14 @@ export default function AIPanel({
                       {proposalSaving
                         ? <Loader size={11} className="ai-spin" />
                         : <Check size={11} />}
-                      {' '}{t('ai.memoryAccept', 'Mémoriser')}
+                      {' '}{t('ai.memoryAccept')}
                     </Button>
                     <Button variant="ghost" size="sm"
                       className="ai-panel__memory-btn"
                       onClick={dismissProposal}
                       disabled={proposalSaving}
                     >
-                      {t('ai.memoryDismiss', 'Ignorer')}
+                      {t('ai.memoryDismiss')}
                     </Button>
                   </div>
                 </div>
@@ -1014,7 +1014,7 @@ export default function AIPanel({
                   >
                     {indexing
                       ? <><Loader size={11} className="ai-spin" /> {t('ai.ragIndexing')}</>
-                      : t('ai.ragIndexCurrent', 'Indexer ce pad')
+                      : t('ai.ragIndexCurrent')
                     }
                   </Button>
                 )}
@@ -1031,7 +1031,7 @@ export default function AIPanel({
                 {indexLogs.length > 0 && (
                   <div className="ai-panel__rag-index-logs">
                     <Button variant="ghost" size="sm" className="ai-panel__logs-toggle" onClick={() => setShowIndexLogs(v => !v)}>
-                      Logs {showIndexLogs ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+                      {t('ai.logs')} {showIndexLogs ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
                     </Button>
                     {showIndexLogs && (
                       <div className="ai-panel__rag-log-box" role="status" aria-live="polite" aria-atomic="true">
@@ -1087,10 +1087,7 @@ export default function AIPanel({
           {panelMode === 'memory' && (
             <div className="ai-panel__memory-pane">
               <div className="ai-panel__memory-intro">
-                {t(
-                  'ai.memoryIntro',
-                  "Notes durables que l'assistant garde d'une conversation à l'autre. Chaque entrée est un pad Markdown dans le dossier _agent — modifiable à la main, versionné, jamais synchronisé ailleurs.",
-                )}
+                {t('ai.memoryIntro')}
               </div>
               {memory.loading && memory.slots.length === 0 && (
                 <div className="ai-panel__memory-loading" aria-busy="true">
@@ -1118,7 +1115,7 @@ export default function AIPanel({
                           href={`/pad/${slot.pad_id}`}
                           target="_blank"
                           rel="noreferrer"
-                          title={t('ai.memoryOpen', 'Ouvrir le pad')}
+                          title={t('ai.memoryOpen')}
                         >
                           <ArrowDownToLine size={11} />
                         </a>
@@ -1127,7 +1124,7 @@ export default function AIPanel({
                     <div className="ai-panel__memory-slot-body">
                       {body || (
                         <span className="ai-panel__memory-slot-empty">
-                          {t('ai.memoryEmpty', '(vide — sera rempli par l\'assistant au fil des conversations)')}
+                          {t('ai.memoryEmpty')}
                         </span>
                       )}
                     </div>
@@ -1142,8 +1139,8 @@ export default function AIPanel({
       <Dialog open={renameTarget !== null} onClose={() => setRenameTarget(null)} title={t('ai.convRename')}>
         <Input label={t('ai.convRename')} value={renameTarget?.title ?? ''} onChange={e => setRenameTarget(prev => prev ? { ...prev, title: e.target.value } : prev)} autoFocus />
         <div className="ai-panel__dialog-actions">
-          <Button variant="ghost" onClick={() => setRenameTarget(null)}>Annuler</Button>
-          <Button disabled={!renameTarget?.title.trim()} onClick={() => { if (renameTarget) void renameConversation(renameTarget.id, renameTarget.title); setRenameTarget(null); }}>Renommer</Button>
+          <Button variant="ghost" onClick={() => setRenameTarget(null)}>{t('common.cancel')}</Button>
+          <Button disabled={!renameTarget?.title.trim()} onClick={() => { if (renameTarget) void renameConversation(renameTarget.id, renameTarget.title); setRenameTarget(null); }}>{t('common.rename')}</Button>
         </div>
       </Dialog>
     </div>

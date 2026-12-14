@@ -16,7 +16,7 @@ interface Props {
   onStartReview: () => void;
 }
 
-const WEEKDAY_LABELS_FR = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+const WEEKDAY_LABEL_KEYS = ['review.weekdayMon', 'review.weekdayTue', 'review.weekdayWed', 'review.weekdayThu', 'review.weekdayFri', 'review.weekdaySat', 'review.weekdaySun'];
 
 export default function ReviewDashboard({ onClose, onStartReview }: Props) {
   const { t } = useTranslation();
@@ -33,7 +33,7 @@ export default function ReviewDashboard({ onClose, onStartReview }: Props) {
   const streakDays = activity.map(a => {
     const jsDay = new Date(a.day * 86_400_000).getDay();
     const mondayFirst = (jsDay + 6) % 7;
-    return { ...a, label: WEEKDAY_LABELS_FR[mondayFirst] };
+    return { ...a, label: t(WEEKDAY_LABEL_KEYS[mondayFirst]!) };
   });
 
   return (
@@ -41,7 +41,7 @@ export default function ReviewDashboard({ onClose, onStartReview }: Props) {
       <div className="review-dashboard">
         <div className="review-dashboard__header">
           <div className="review-dashboard__title">
-            <GraduationCap size={16} /> {t('review.title', { defaultValue: 'Révision' })}
+            <GraduationCap size={16} /> {t('review.title')}
           </div>
           <button className="review-dashboard__close" onClick={onClose}><X size={16} /></button>
         </div>
@@ -49,36 +49,36 @@ export default function ReviewDashboard({ onClose, onStartReview }: Props) {
         <div className="review-dashboard__hero">
           <div className="review-dashboard__hero-text">
             <div className="review-dashboard__hero-title">
-              {t('review.heroTitle', { defaultValue: 'Répétition espacée' })}
+              {t('review.heroTitle')}
             </div>
             <div className="review-dashboard__hero-sub">
-              {t('review.heroSub', { defaultValue: 'Retiens plus longtemps grâce à des révisions programmées de façon optimale.' })}
+              {t('review.heroSub')}
             </div>
           </div>
           <button className="review-dashboard__start" onClick={onStartReview}>
-            {t('review.start', { defaultValue: 'Démarrer une révision' })}
+            {t('review.start')}
           </button>
         </div>
 
         <div className="review-dashboard__stats">
           <div className="review-dashboard__stat">
             <div className="review-dashboard__stat-icon"><GraduationCap size={14} /></div>
-            <div className="review-dashboard__stat-label">{t('review.readyToday', { defaultValue: 'Prêtes aujourd\'hui' })}</div>
+            <div className="review-dashboard__stat-label">{t('review.readyToday')}</div>
             <div className="review-dashboard__stat-value">{due.today}</div>
           </div>
           <div className="review-dashboard__stat">
-            <div className="review-dashboard__stat-label">{t('review.dueThisWeek', { defaultValue: 'Cette semaine' })}</div>
+            <div className="review-dashboard__stat-label">{t('review.dueThisWeek')}</div>
             <div className="review-dashboard__stat-value">{due.thisWeek}</div>
           </div>
           <div className="review-dashboard__stat">
-            <div className="review-dashboard__stat-label">{t('review.dueNextWeek', { defaultValue: 'Semaine prochaine' })}</div>
+            <div className="review-dashboard__stat-label">{t('review.dueNextWeek')}</div>
             <div className="review-dashboard__stat-value">{due.nextWeek}</div>
           </div>
         </div>
 
         <div className="review-dashboard__section">
           <div className="review-dashboard__section-title">
-            {t('review.streakTitle', { defaultValue: 'Série & activité' })}
+            {t('review.streakTitle')}
           </div>
           <div className="review-dashboard__streak">
             <div className="review-dashboard__streak-grid">
@@ -91,38 +91,38 @@ export default function ReviewDashboard({ onClose, onStartReview }: Props) {
             </div>
             <div className="review-dashboard__streak-count">
               <Flame size={14} className={streak > 0 ? 'review-dashboard__streak-flame--on' : ''} />
-              {streak} {t('review.streakDays', { defaultValue: streak === 1 ? 'jour' : 'jours' })}
+              {streak} {t(streak === 1 ? 'review.streakDay' : 'review.streakDays')}
             </div>
           </div>
         </div>
 
         <div className="review-dashboard__stats">
           <div className="review-dashboard__stat">
-            <div className="review-dashboard__stat-label">{t('review.answered', { defaultValue: 'Répondu' })}</div>
+            <div className="review-dashboard__stat-label">{t('review.answered')}</div>
             <div className="review-dashboard__stat-value">{totals.answered}</div>
           </div>
           <div className="review-dashboard__stat">
-            <div className="review-dashboard__stat-label">{t('review.correct', { defaultValue: 'Correct' })}</div>
+            <div className="review-dashboard__stat-label">{t('review.correct')}</div>
             <div className="review-dashboard__stat-value">{totals.correct}</div>
           </div>
           <div className="review-dashboard__stat">
-            <div className="review-dashboard__stat-label">{t('review.accuracy', { defaultValue: 'Précision' })}</div>
+            <div className="review-dashboard__stat-label">{t('review.accuracy')}</div>
             <div className="review-dashboard__stat-value">{accuracy}%</div>
           </div>
         </div>
 
         <div className="review-dashboard__section">
           <div className="review-dashboard__section-title">
-            {t('review.activityTitle', { defaultValue: 'Activité — 7 derniers jours' })}
+            {t('review.activityTitle')}
           </div>
           {totals.answered === 0 ? (
             <div className="review-dashboard__no-activity">
-              {t('review.noActivity', { defaultValue: 'Aucune activité pour l\'instant.' })}
+              {t('review.noActivity')}
             </div>
           ) : (
             <div className="review-dashboard__chart">
               {activity.map(a => (
-                <div key={a.day} className="review-dashboard__chart-col" title={`${a.answered} · ${a.correct} ✓`}>
+                <div key={a.day} className="review-dashboard__chart-col" title={t('review.chartTitle', { answered: a.answered, correct: a.correct })}>
                   <div
                     className="review-dashboard__chart-bar"
                     style={{ height: `${Math.max(4, (a.answered / maxAnswered) * 100)}%` }}

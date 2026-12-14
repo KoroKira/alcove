@@ -108,7 +108,7 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
             <Trash2 size={18} aria-hidden="true" />
             <h2 id="trash-dialog-title">{t('sidebar.trashTitle')}</h2>
           </div>
-          <button ref={closeRef} className="trash-dialog__close" type="button" onClick={onClose} aria-label={t('dashboard.close')}>
+          <button ref={closeRef} className="trash-dialog__close" type="button" onClick={onClose} aria-label={t('common.close')}>
             <X size={17} />
           </button>
         </header>

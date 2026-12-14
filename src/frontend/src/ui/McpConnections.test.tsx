@@ -18,33 +18,33 @@ describe('MCP connections', () => {
   it('creates an expiring read-only key by default and shows its secret only once', async () => {
     const fetchMock = setup();
     fetchMock.mockResolvedValueOnce(response({ key, token: 'amk_test_secret' }, 201));
-    fireEvent.change(await screen.findByLabelText('Nom de la connexion'), { target: { value: 'Codex personnel' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Créer la clé' }));
-    const secret = await screen.findByLabelText('Clé personnelle — affichée une seule fois');
+    fireEvent.change(await screen.findByLabelText('mcpConnections.nameLabel'), { target: { value: 'Codex personnel' } });
+    fireEvent.click(screen.getByRole('button', { name: 'mcpConnections.createKey' }));
+    const secret = await screen.findByLabelText('mcpConnections.tokenLabel');
     expect(secret).toHaveAttribute('type', 'password');
     expect(fetchMock).toHaveBeenLastCalledWith('/api/mcp/keys', expect.objectContaining({
       method: 'POST', body: JSON.stringify({ name: 'Codex personnel', allow_write: false, expires_days: 90 }),
     }));
-    expect(screen.getByRole('button', { name: 'Créer la clé' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'J’ai enregistré la clé' }));
+    expect(screen.getByRole('button', { name: 'mcpConnections.createKey' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'mcpConnections.savedKey' }));
     expect(screen.queryByDisplayValue('amk_test_secret')).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText('Nom de la connexion')).toHaveFocus());
+    await waitFor(() => expect(screen.getByLabelText('mcpConnections.nameLabel')).toHaveFocus());
   });
 
   it('tells the user exactly what the write permission allows', async () => {
     setup([{ ...key, scopes: ['read', 'write'] }]);
-    expect(await screen.findByLabelText(/création de notes et l’ajout de texte à la fin d’un document existant/)).not.toBeChecked();
-    expect(screen.getByText(/ne peut ni supprimer ni réécrire/)).toBeInTheDocument();
-    expect(screen.getByText(/Lecture, création et ajout/)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/mcpConnections\.allowWrite/)).not.toBeChecked();
+    expect(screen.getByText('mcpConnections.readIncluded')).toBeInTheDocument();
+    expect(screen.getByText(/mcpConnections\.scopeWrite/)).toBeInTheDocument();
   });
 
   it('requires confirmation before revoking a connection', async () => {
     const fetchMock = setup([key]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Révoquer Codex personnel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'mcpConnections.revoke' }));
     expect(fetchMock).toHaveBeenCalledTimes(2);
     fetchMock.mockResolvedValueOnce(response({ revoked: true }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmer la révocation de Codex personnel' }));
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('est révoquée'));
+    fireEvent.click(screen.getByRole('button', { name: 'mcpConnections.confirmRevoke' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('mcpConnections.revokedMessage'));
     expect(fetchMock).toHaveBeenLastCalledWith('/api/mcp/keys/key-1/revoke', expect.objectContaining({ method: 'POST', credentials: 'include' }));
   });
 
@@ -53,21 +53,21 @@ describe('MCP connections', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<McpConnections />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Reconnectez-vous à Alcove.');
-    expect(screen.queryByText('Aucune clé personnelle.')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Créer la clé' })).not.toBeInTheDocument();
+    expect(screen.queryByText('mcpConnections.noKeys')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'mcpConnections.createKey' })).not.toBeInTheDocument();
     fetchMock.mockResolvedValueOnce(response({ endpoint: 'https://alcove.example/mcp' }))
       .mockResolvedValueOnce(response({ keys: [key] }));
-    fireEvent.click(screen.getByRole('button', { name: 'Recharger les connexions' }));
-    expect(await screen.findByRole('button', { name: 'Révoquer Codex personnel' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'mcpConnections.reload' }));
+    expect(await screen.findByRole('button', { name: 'mcpConnections.revoke' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('focuses the safe cancellation action and supports Escape without revoking', async () => {
     const fetchMock = setup([key]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Révoquer Codex personnel' }));
-    expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus();
-    fireEvent.keyDown(screen.getByRole('group', { name: 'Révoquer Codex personnel' }), { key: 'Escape' });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Révoquer Codex personnel' })).toHaveFocus());
+    fireEvent.click(await screen.findByRole('button', { name: 'mcpConnections.revoke' }));
+    expect(screen.getByRole('button', { name: 'sidebar.bulkCancel' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('group', { name: 'mcpConnections.revoke' }), { key: 'Escape' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'mcpConnections.revoke' })).toHaveFocus());
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

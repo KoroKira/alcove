@@ -47,7 +47,7 @@ describe('ObsidianImport', () => {
       },
     });
 
-    expect(await screen.findByText('2 notes importées ✓')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary')).toBeInTheDocument();
     expect(screen.getByText('Overview')).toBeInTheDocument();
     expect(screen.getByText('Design')).toBeInTheDocument();
     expect(screen.queryByText('workspace')).not.toBeInTheDocument();
@@ -76,10 +76,10 @@ describe('ObsidianImport', () => {
   it('provides an accessible dialog and explicit file and folder selection controls', () => {
     render(<ObsidianImport onClose={vi.fn()} onImported={vi.fn()} />);
 
-    expect(screen.getByRole('dialog', { name: 'Importer depuis Obsidian' })).toHaveAttribute('aria-modal', 'true');
-    expect(screen.getByRole('button', { name: 'Sélectionner des fichiers' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sélectionner un dossier' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Fermer l’import' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'obsidian.title' })).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('button', { name: 'obsidian.selectFiles' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'obsidian.selectFolder' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'obsidian.close' })).toBeInTheDocument();
   });
 
   it('keeps keyboard focus inside the dialog and restores the opener when closed', () => {
@@ -88,9 +88,9 @@ describe('ObsidianImport', () => {
     opener.focus();
     const onClose = vi.fn();
     const { unmount } = render(<ObsidianImport onClose={onClose} onImported={vi.fn()} />);
-    const close = screen.getByRole('button', { name: 'Fermer l’import' });
-    const folder = screen.getByRole('button', { name: 'Sélectionner un dossier' });
-    const dialog = screen.getByRole('dialog', { name: 'Importer depuis Obsidian' });
+    const close = screen.getByRole('button', { name: 'obsidian.close' });
+    const folder = screen.getByRole('button', { name: 'obsidian.selectFolder' });
+    const dialog = screen.getByRole('dialog', { name: 'obsidian.title' });
 
     expect(close).toHaveFocus();
     fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true });
@@ -113,7 +113,7 @@ describe('ObsidianImport', () => {
     opener.focus();
     const { unmount } = render(<ObsidianImport onClose={vi.fn()} onImported={vi.fn()} />);
 
-    expect(screen.getByRole('button', { name: 'Fermer l’import' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'obsidian.close' })).toHaveFocus();
     opener.remove();
     unmount();
 
@@ -129,7 +129,7 @@ describe('ObsidianImport', () => {
     expect(document.activeElement).toBe(document.body);
     const { unmount } = render(<ObsidianImport onClose={vi.fn()} onImported={vi.fn()} />);
 
-    expect(screen.getByRole('button', { name: 'Fermer l’import' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'obsidian.close' })).toHaveFocus();
     unmount();
 
     expect(fallback).toHaveFocus();
@@ -147,8 +147,8 @@ describe('ObsidianImport', () => {
       target: { files: [note('Vault/Only.md', '# Test')] },
     });
 
-    const dialog = screen.getByRole('dialog', { name: 'Importer depuis Obsidian' });
-    const close = await screen.findByRole('button', { name: 'Import en cours, fermeture indisponible' });
+    const dialog = screen.getByRole('dialog', { name: 'obsidian.title' });
+    const close = await screen.findByRole('button', { name: 'obsidian.closeBusy' });
     expect(dialog).toHaveAttribute('aria-busy', 'true');
     expect(close).toHaveAttribute('aria-disabled', 'true');
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
@@ -159,9 +159,9 @@ describe('ObsidianImport', () => {
     expect(onClose).not.toHaveBeenCalled();
 
     resolveFetch?.(response('pad-only'));
-    expect(await screen.findByText('1 note importée ✓')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary')).toBeInTheDocument();
     expect(dialog).toHaveAttribute('aria-busy', 'false');
-    expect(screen.getByRole('button', { name: 'Fermer l’import' })).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.getByRole('button', { name: 'obsidian.close' })).toHaveAttribute('aria-disabled', 'false');
   });
 
   it('continues after a failed note and shows the per-note error', async () => {
@@ -181,7 +181,7 @@ describe('ObsidianImport', () => {
       target: { files: [note('Vault/First.md', 'first'), note('Vault/Second.md', 'second')] },
     });
 
-    expect(await screen.findByText('1 note importée ✓')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary')).toBeInTheDocument();
     expect(screen.getByText('Storage temporarily unavailable')).toBeInTheDocument();
     expect(onImported).toHaveBeenCalledWith(['pad-second']);
   });
@@ -199,14 +199,14 @@ describe('ObsidianImport', () => {
       target: { files: [note('Vault/First.md', 'first'), note('Vault/Second.md', 'second')] },
     });
 
-    const progress = await screen.findByRole('progressbar', { name: 'Progression de l’import Obsidian' });
+    const progress = await screen.findByRole('progressbar', { name: 'obsidian.progressLabel' });
     await waitFor(() => expect(progress).toHaveAttribute('aria-valuenow', '1'));
     expect(progress).toHaveAttribute('aria-valuemax', '2');
-    expect(progress).toHaveAttribute('aria-valuetext', '1 / 2 fichiers traités');
-    expect(screen.getByRole('status')).toHaveTextContent('1 / 2 fichiers traités');
+    expect(progress).toHaveAttribute('aria-valuetext', 'obsidian.processed');
+    expect(screen.getByRole('status')).toHaveTextContent('obsidian.processed');
 
     resolveSecond?.(response('pad-second'));
-    expect(await screen.findByText('2 notes importées ✓')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary')).toBeInTheDocument();
   });
 
   it('retries only failed notes without recreating notes that already imported', async () => {
@@ -227,10 +227,10 @@ describe('ObsidianImport', () => {
       target: { files: [note('Vault/First.md', 'first'), note('Vault/Second.md', 'second')] },
     });
 
-    expect(await screen.findByText('1 note importée ✓')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Réessayer les 1 échec' }));
+    expect(await screen.findByText('obsidian.summary')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'obsidian.retryFailures' }));
 
-    expect(await screen.findByText('2 notes importées ✓')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock).toHaveBeenLastCalledWith('/api/pad/new', expect.objectContaining({
       body: JSON.stringify({ pad_type: 'document', display_name: 'First', content: 'first' }),

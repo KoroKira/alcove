@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { NonDeleted, ExcalidrawEmbeddableElement } from '@atyrode/excalidraw/element/types';
 import type { AppState } from '@atyrode/excalidraw/types';
 import './Terminal.scss';
@@ -24,7 +25,7 @@ export const Terminal: React.FC<TerminalProps> = ({
   appState,
   excalidrawAPI
 }) => {
-
+  const { t } = useTranslation();
   const { workspaceState } = useWorkspace();
   
   const [terminalId, setTerminalId] = useState<string | null>(null);
@@ -200,13 +201,13 @@ export const Terminal: React.FC<TerminalProps> = ({
           <iframe 
             className={`terminal-iframe ${iframeLoaded ? 'terminal-iframe--loaded' : 'terminal-iframe--loading-fade'}`}
             src={terminalUrl} 
-            title="Terminal"
+            title={t('terminal.title')}
             onLoad={handleIframeLoad}
           />
           <div className={`terminal-loading-animation terminal-loading-animation--fade ${iframeLoaded ? 'terminal-loading-animation--hidden' : ''}`}>
             <img 
               src="/assets/images/favicon.png" 
-              alt="Alcove logo" 
+              alt={t('common.alcoveLogo')} 
               className="terminal-loading-logo" 
             />
           </div>
@@ -216,7 +217,7 @@ export const Terminal: React.FC<TerminalProps> = ({
           <div className="terminal-loading-animation">
             <img 
               src="/assets/images/favicon.png" 
-              alt="Alcove logo" 
+              alt={t('common.alcoveLogo')} 
               className="terminal-loading-logo" 
             />
           </div>

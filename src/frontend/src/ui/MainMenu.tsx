@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
 import type { MainMenu as MainMenuType } from '@atyrode/excalidraw';
@@ -41,6 +42,7 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
   onGraph,
   onChat,
 }) => {
+  const { t } = useTranslation();
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
 
@@ -50,9 +52,9 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
   let username = "";
   let email = "";
   if (isLoading) {
-    username = "Loading...";
+    username = t('mainMenu.loadingUser');
   } else if (isError || !user?.username) {
-    username = "Unknown";
+    username = t('mainMenu.unknownUser');
   } else {
     username = user.username;
     email = user.email || "";
@@ -244,7 +246,7 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
         </div>
       <MainMenu.Separator />
 
-      <MainMenu.Group title="Files">
+      <MainMenu.Group title={t('sidebar.files')}>
         <MainMenu.DefaultItems.LoadScene />
         <MainMenu.DefaultItems.Export />
         <MainMenu.DefaultItems.SaveAsImage />
@@ -253,78 +255,78 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
           icon={<Archive />}
           onClick={() => { const a = document.createElement('a'); a.href = '/api/pad/export/zip'; a.download = 'alcove-export.zip'; a.click(); }}
         >
-          Export all (ZIP)
+          {t('mainMenu.exportAllZip')}
         </MainMenu.Item>
       </MainMenu.Group>
       
       <MainMenu.Separator />
     
-      <MainMenu.Group title="Tools">
+      <MainMenu.Group title={t('sidebar.tools')}>
         <MainMenu.Item
           icon={<Text />}
           onClick={handleEditorClick}
         >
-          Code Editor
+          {t('mainMenu.codeEditor')}
         </MainMenu.Item>
         <MainMenu.Item
           icon={<Terminal />}
           onClick={handleTerminalClick}
         >
-          Terminal
+          {t('mainMenu.terminal')}
         </MainMenu.Item>
         <MainMenu.Item
           icon={<LayoutDashboard />}
           onClick={handleDashboardButtonClick}
         >
-          Dashboard
+          {t('mainMenu.dashboard')}
         </MainMenu.Item>
         <MainMenu.Item
           icon={<SquarePlus />}
           onClick={handleInsertButtonClick}
         >
-          Action Button
+          {t('mainMenu.actionButton')}
         </MainMenu.Item>
         <MainMenu.Item
           icon={<MonitorPlay />}
           onClick={handleLocalTerminalClick}
         >
-          Local Terminal
+          {t('mainMenu.localTerminal')}
         </MainMenu.Item>
         <MainMenu.Item
           icon={<FileCode />}
           onClick={handleMarkdownClick}
         >
-          Markdown
+          {t('mainMenu.markdown')}
         </MainMenu.Item>
       </MainMenu.Group>
 
-      <MainMenu.Group title="Knowledge">
+      <MainMenu.Group title={t('mainMenu.knowledge')}>
         <MainMenu.Item icon={<Command />} onClick={() => onCommandPalette?.()}>
-          Recherche et commandes (⌘K)
+          {t('mainMenu.searchCommands')}
         </MainMenu.Item>
         <MainMenu.Item icon={<Sparkles />} onClick={() => onChat?.()}>
-          AI Chat (⌘⇧O)
+          {t('mainMenu.aiChat')}
         </MainMenu.Item>
         <MainMenu.Item icon={<BookOpen />} onClick={() => onOpenDashboard?.()}>
-          Knowledge Hub (⌘D)
+          {t('mainMenu.knowledgeHub')}
         </MainMenu.Item>
         <MainMenu.Item icon={<Network />} onClick={() => onGraph?.()}>
-          Knowledge Graph (⌘⇧G)
+          {t('mainMenu.knowledgeGraph')}
         </MainMenu.Item>
         <MainMenu.Item icon={<CalendarDays />} onClick={() => onDailyNote?.()}>
-          Daily Note (⌘T)
+          {t('mainMenu.dailyNote')}
         </MainMenu.Item>
         <MainMenu.Item icon={<PenLine />} onClick={() => onNewDocument?.()}>
-          New Document
+          {t('mainMenu.newDocument')}
         </MainMenu.Item>
       </MainMenu.Group>
 
-      <MainMenu.Group title="View">
+      <MainMenu.Group title={t('mainMenu.view')}>
         <MainMenu.Item
           icon={<Grid3X3 />}
           onClick={handleToggleGrid}
         >
-          Toggle Grid (⌘G)
+          {t('mainMenu.toggleGrid')}
         </MainMenu.Item>
       </MainMenu.Group>
 
@@ -334,14 +336,14 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
           icon={<User />}
           onClick={handleAccountClick}
         >
-          Account
+          {t('mainMenu.account')}
         </MainMenu.Item>
       
       <MainMenu.Item
           icon={<Settings />}
           onClick={handleSettingsClick}
         >
-          Settings
+          {t('mainMenu.settings')}
         </MainMenu.Item>
       
       <MainMenu.Item
@@ -349,7 +351,7 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
           onClick={handleLogout}
           disabled={isLoggingOut} // Disable button while logout is in progress
         >
-          {isLoggingOut ? "Logging out..." : "Logout"}
+          {isLoggingOut ? t('mainMenu.loggingOut') : t('mainMenu.logout')}
         </MainMenu.Item>
       
     </MainMenu>

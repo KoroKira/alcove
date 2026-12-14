@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import './HtmlPreview.scss';
 import { DEFAULT_HTML_PREVIEW_API_PATHS, isAllowedHtmlApiRequest } from './htmlPreviewSecurity';
 
@@ -50,6 +51,7 @@ const HtmlPreview: React.FC<HtmlPreviewProps> = ({
   className = 'html-preview__container',
   allowedApiPaths = DEFAULT_HTML_PREVIEW_API_PATHS,
 }) => {
+  const { t } = useTranslation();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   
   // Handle API requests from the iframe
@@ -116,7 +118,7 @@ const HtmlPreview: React.FC<HtmlPreviewProps> = ({
         className="html-preview__iframe"
         sandbox="allow-scripts"
         srcDoc={prepareHtmlContent()}
-        title="HTML Preview"
+        title={t('editorUi.htmlPreview')}
       />
     </div>
   );

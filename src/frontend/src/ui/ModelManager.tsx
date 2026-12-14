@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Trash2, Download, CheckCircle, XCircle, AlertCircle, Loader, RefreshCw } from 'lucide-react';
 import type { OllamaModel } from '../hooks/useOllama';
 import './ModelManager.scss';
@@ -11,140 +12,140 @@ interface CatalogEntry {
   name: string;
   params: string;
   category: string;
-  badge: string;
+  badgeKey: string;
   badgeColor: string;
   ram: string;
   dlSize: string;
-  desc: string;
+  descKey: string;
 }
 
 const CATALOG: CatalogEntry[] = [
   /* ─── Distillés (vedettes) ─── */
   {
     id: 'deepseek-r1:1.5b', name: 'DeepSeek-R1', params: '1.5B',
-    category: 'distillé', badge: '🧠 Distillé', badgeColor: '#cba6f7',
+    category: 'distilled', badgeKey: 'models.badgeDistilled', badgeColor: '#cba6f7',
     ram: '~1.5 GB', dlSize: '1.1 GB',
-    desc: 'Distillé du modèle R1 671B de DeepSeek. Raisonnement chaîne-de-pensée exceptionnel pour 1.5B params.',
+    descKey: 'models.descDeepseekR1_1_5b',
   },
   {
     id: 'deepseek-r1:7b', name: 'DeepSeek-R1', params: '7B',
-    category: 'distillé', badge: '🧠 Distillé', badgeColor: '#cba6f7',
+    category: 'distilled', badgeKey: 'models.badgeDistilled', badgeColor: '#cba6f7',
     ram: '~5 GB', dlSize: '4.7 GB',
-    desc: 'Distillé sur architecture Qwen. Bat GPT-4o sur plusieurs benchmarks de raisonnement.',
+    descKey: 'models.descDeepseekR1_7b',
   },
   {
     id: 'deepseek-r1:8b', name: 'DeepSeek-R1', params: '8B',
-    category: 'distillé', badge: '🧠 Distillé', badgeColor: '#cba6f7',
+    category: 'distilled', badgeKey: 'models.badgeDistilled', badgeColor: '#cba6f7',
     ram: '~6 GB', dlSize: '4.9 GB',
-    desc: 'Distillé sur Llama 3.1. Excellente alternative open-weight avec raisonnement avancé.',
+    descKey: 'models.descDeepseekR1_8b',
   },
   {
     id: 'phi4', name: 'Phi 4', params: '14B',
-    category: 'distillé', badge: '🔬 Microsoft', badgeColor: '#89b4fa',
+    category: 'distilled', badgeKey: 'models.badgeMicrosoft', badgeColor: '#89b4fa',
     ram: '~10 GB', dlSize: '9.1 GB',
-    desc: 'Modèle Microsoft entraîné sur des données synthétiques de qualité. Surclasse bien des 70B sur les benchmarks académiques.',
+    descKey: 'models.descPhi4',
   },
   {
     id: 'phi4-mini', name: 'Phi 4 Mini', params: '3.8B',
-    category: 'distillé', badge: '🔬 Microsoft', badgeColor: '#89b4fa',
+    category: 'distilled', badgeKey: 'models.badgeMicrosoft', badgeColor: '#89b4fa',
     ram: '~3 GB', dlSize: '2.5 GB',
-    desc: 'Version compacte de Phi 4. Qualité remarquable pour sa taille — idéal pour des Macs avec 8 GB de RAM.',
+    descKey: 'models.descPhi4Mini',
   },
 
   /* ─── Ultra-légers ─── */
   {
     id: 'gemma3:1b', name: 'Gemma 3', params: '1B',
-    category: 'léger', badge: '⚡ Ultra-léger', badgeColor: '#89dceb',
+    category: 'light', badgeKey: 'models.badgeUltraLight', badgeColor: '#89dceb',
     ram: '~1 GB', dlSize: '815 MB',
-    desc: 'Le plus petit modèle utilisable. Google Gemma 3. Pour les Macs très contraints en RAM.',
+    descKey: 'models.descGemma3_1b',
   },
   {
     id: 'llama3.2:1b', name: 'Llama 3.2', params: '1B',
-    category: 'léger', badge: '⚡ Ultra-léger', badgeColor: '#89dceb',
+    category: 'light', badgeKey: 'models.badgeUltraLight', badgeColor: '#89dceb',
     ram: '~1.5 GB', dlSize: '1.3 GB',
-    desc: 'Meta Llama 3.2 ultra-compact. Réponses basiques rapides.',
+    descKey: 'models.descLlama32_1b',
   },
   {
     id: 'gemma3:4b', name: 'Gemma 3', params: '4B',
-    category: 'léger', badge: '⚡ Compact', badgeColor: '#a6e3a1',
+    category: 'light', badgeKey: 'models.badgeCompact', badgeColor: '#a6e3a1',
     ram: '~3 GB', dlSize: '2.5 GB',
-    desc: 'Gemma 3 compact. Très bon pour sa taille, multimodal (images) sur certains front-ends.',
+    descKey: 'models.descGemma3_4b',
   },
   {
     id: 'gemma2:2b', name: 'Gemma 2', params: '2B',
-    category: 'léger', badge: '⚡ Compact', badgeColor: '#a6e3a1',
+    category: 'light', badgeKey: 'models.badgeCompact', badgeColor: '#a6e3a1',
     ram: '~2 GB', dlSize: '1.6 GB',
-    desc: 'Gemma 2 de Google. Surprenant pour sa taille, bonne qualité de génération.',
+    descKey: 'models.descGemma2_2b',
   },
 
   /* ─── Équilibrés ─── */
   {
     id: 'llama3.2', name: 'Llama 3.2', params: '3B',
-    category: 'équilibré', badge: '⭐ Recommandé', badgeColor: '#f9e2af',
+    category: 'balanced', badgeKey: 'models.badgeRecommended', badgeColor: '#f9e2af',
     ram: '~3 GB', dlSize: '2.0 GB',
-    desc: 'Meilleur point d\'entrée. Vitesse et qualité bien balancées pour usage quotidien.',
+    descKey: 'models.descLlama32_3b',
   },
   {
     id: 'qwen2.5:3b', name: 'Qwen 2.5', params: '3B',
-    category: 'équilibré', badge: '🇫🇷 FR/EN', badgeColor: '#cba6f7',
+    category: 'balanced', badgeKey: 'models.badgeFrEn', badgeColor: '#cba6f7',
     ram: '~2.5 GB', dlSize: '2.0 GB',
-    desc: 'Alibaba Qwen 2.5, multilingue natif. Très bon en français et dans de nombreuses langues.',
+    descKey: 'models.descQwen25_3b',
   },
   {
     id: 'mistral', name: 'Mistral', params: '7B',
-    category: 'équilibré', badge: '🇫🇷 Mistral AI', badgeColor: '#f9e2af',
+    category: 'balanced', badgeKey: 'models.badgeMistralAi', badgeColor: '#f9e2af',
     ram: '~5 GB', dlSize: '4.1 GB',
-    desc: 'Modèle phare de Mistral AI (français). Fort en raisonnement et logique, fenêtre contextuelle importante.',
+    descKey: 'models.descMistral7b',
   },
   {
     id: 'qwen2.5', name: 'Qwen 2.5', params: '7B',
-    category: 'équilibré', badge: '🇫🇷 FR/EN', badgeColor: '#cba6f7',
+    category: 'balanced', badgeKey: 'models.badgeFrEn', badgeColor: '#cba6f7',
     ram: '~6 GB', dlSize: '4.7 GB',
-    desc: 'Meilleur modèle multilingue de cette gamme. Recommandé si vous travaillez principalement en français.',
+    descKey: 'models.descQwen25_7b',
   },
   {
     id: 'llama3.1:8b', name: 'Llama 3.1', params: '8B',
-    category: 'équilibré', badge: '🏆 Performant', badgeColor: '#f38ba8',
+    category: 'balanced', badgeKey: 'models.badgePerformant', badgeColor: '#f38ba8',
     ram: '~7 GB', dlSize: '4.7 GB',
-    desc: 'Meta Llama 3.1 — la meilleure qualité dans la gamme 8B. Contexte 128k tokens.',
+    descKey: 'models.descLlama31_8b',
   },
 
   /* ─── Code ─── */
   {
     id: 'qwen2.5-coder:7b', name: 'Qwen 2.5 Coder', params: '7B',
-    category: 'code', badge: '💻 Code', badgeColor: '#a6e3a1',
+    category: 'code', badgeKey: 'models.badgeCode', badgeColor: '#a6e3a1',
     ram: '~6 GB', dlSize: '4.7 GB',
-    desc: 'Spécialisé code. Completion, debug, refactoring sur >80 langages. Parmi les meilleurs locaux pour le code.',
+    descKey: 'models.descQwenCoder7b',
   },
   {
     id: 'qwen2.5-coder:1.5b', name: 'Qwen 2.5 Coder', params: '1.5B',
-    category: 'code', badge: '💻 Code léger', badgeColor: '#a6e3a1',
+    category: 'code', badgeKey: 'models.badgeCodeLight', badgeColor: '#a6e3a1',
     ram: '~1.5 GB', dlSize: '1.0 GB',
-    desc: 'Version compacte du Coder. Utile pour la complétion de code rapide sur machine contrainte.',
+    descKey: 'models.descQwenCoder1_5b',
   },
 
   /* ─── Puissants ─── */
   {
     id: 'gemma3:12b', name: 'Gemma 3', params: '12B',
-    category: 'puissant', badge: '🏆 Haut de gamme', badgeColor: '#f38ba8',
+    category: 'powerful', badgeKey: 'models.badgeHighEnd', badgeColor: '#f38ba8',
     ram: '~10 GB', dlSize: '8.1 GB',
-    desc: 'Gemma 3 12B de Google. Nécessite 16+ GB de RAM. Qualité très élevée avec support multimodal.',
+    descKey: 'models.descGemma3_12b',
   },
   {
     id: 'mistral-small', name: 'Mistral Small', params: '22B',
-    category: 'puissant', badge: '🏆 Expert', badgeColor: '#f38ba8',
+    category: 'powerful', badgeKey: 'models.badgeExpert', badgeColor: '#f38ba8',
     ram: '~14 GB', dlSize: '12 GB',
-    desc: 'Le "petit" de Mistral AI reste un modèle très puissant. Nécessite 16-32 GB de RAM.',
+    descKey: 'models.descMistralSmall',
   },
 ];
 
-const CATEGORIES: { id: string; label: string }[] = [
-  { id: 'all', label: 'Tous' },
-  { id: 'distillé', label: '🧠 Distillés' },
-  { id: 'léger', label: '⚡ Légers' },
-  { id: 'équilibré', label: '⭐ Équilibrés' },
-  { id: 'code', label: '💻 Code' },
-  { id: 'puissant', label: '🏆 Puissants' },
+const CATEGORIES: { id: string; labelKey: string }[] = [
+  { id: 'all', labelKey: 'models.catAll' },
+  { id: 'distilled', labelKey: 'models.catDistilled' },
+  { id: 'light', labelKey: 'models.catLight' },
+  { id: 'balanced', labelKey: 'models.catBalanced' },
+  { id: 'code', labelKey: 'models.catCode' },
+  { id: 'powerful', labelKey: 'models.catPowerful' },
 ];
 
 /* ───────────────── Utils ───────────────── */
@@ -166,6 +167,7 @@ interface Props {
 }
 
 export default function ModelManager({ installedModels, onModelsChanged, onRefresh }: Props) {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<'installed' | 'catalog'>('installed');
   const [catFilter, setCatFilter] = useState('all');
   const [pulling, setPulling] = useState<string | null>(null);
@@ -181,7 +183,7 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
   const installedNames = installedModels.map(m => m.name);
 
   const handleDelete = async (name: string) => {
-    if (!confirm(`Supprimer le modèle "${name}" ?`)) return;
+    if (!confirm(t('models.deleteConfirm', { name }))) return;
     setDeleting(name);
     setDeleteError(null);
     try {
@@ -192,17 +194,17 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
       });
       if (!resp.ok) {
         const data = await resp.json().catch(() => ({}));
-        setDeleteError(data.detail ?? `Erreur ${resp.status}`);
+        setDeleteError(data.detail ?? t('models.errorStatus', { status: resp.status }));
         return;
       }
       const data = await resp.json();
       if (!data.ok) {
-        setDeleteError('Ollama a refusé la suppression.');
+        setDeleteError(t('models.deleteRefused'));
         return;
       }
       onRefresh();
     } catch (e: unknown) {
-      setDeleteError((e as Error).message ?? 'Erreur réseau');
+      setDeleteError((e as Error).message ?? t('models.networkError'));
     } finally {
       setDeleting(null);
     }
@@ -267,13 +269,13 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
           className={`model-mgr__tab${tab === 'installed' ? ' model-mgr__tab--active' : ''}`}
           onClick={() => setTab('installed')}
         >
-          Installés ({installedModels.length})
+          {t('models.installedTab', { count: installedModels.length })}
         </button>
         <button
           className={`model-mgr__tab${tab === 'catalog' ? ' model-mgr__tab--active' : ''}`}
           onClick={() => setTab('catalog')}
         >
-          Catalogue
+          {t('models.catalogTab')}
         </button>
       </div>
 
@@ -286,7 +288,7 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
             </div>
           )}
           {installedModels.length === 0 ? (
-            <div className="model-mgr__empty">Aucun modèle installé</div>
+            <div className="model-mgr__empty">{t('models.noneInstalled')}</div>
           ) : (
             installedModels.map(m => (
               <div key={m.name} className="model-mgr__installed-row">
@@ -298,7 +300,7 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
                   className="model-mgr__delete-btn"
                   onClick={() => handleDelete(m.name)}
                   disabled={deleting === m.name}
-                  title="Supprimer ce modèle"
+                  title={t('models.deleteTitle')}
                 >
                   {deleting === m.name
                     ? <Loader size={13} className="model-mgr__spin" />
@@ -322,7 +324,7 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
                 className={`model-mgr__filter${catFilter === c.id ? ' model-mgr__filter--active' : ''}`}
                 onClick={() => setCatFilter(c.id)}
               >
-                {c.label}
+                {t(c.labelKey)}
               </button>
             ))}
           </div>
@@ -340,19 +342,19 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
                       <span className="model-mgr__entry-params">{m.params}</span>
                     </div>
                     <span className="model-mgr__entry-badge" style={{ color: m.badgeColor }}>
-                      {m.badge}
+                      {t(m.badgeKey)}
                     </span>
                   </div>
                   <div className="model-mgr__entry-meta">
-                    <span>{m.ram} RAM</span>
+                    <span>{t('models.ram', { size: m.ram })}</span>
                     <span>·</span>
-                    <span>{m.dlSize} à télécharger</span>
+                    <span>{t('models.toDownload', { size: m.dlSize })}</span>
                   </div>
-                  <div className="model-mgr__entry-desc">{m.desc}</div>
+                  <div className="model-mgr__entry-desc">{t(m.descKey)}</div>
                   <div className="model-mgr__entry-actions">
                     {installed ? (
                       <span className="model-mgr__installed-chip">
-                        <CheckCircle size={11} /> Installé
+                        <CheckCircle size={11} /> {t('models.installed')}
                       </span>
                     ) : (
                       <button
@@ -361,8 +363,8 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
                         disabled={pulling !== null}
                       >
                         {isPulling
-                          ? <><Loader size={11} className="model-mgr__spin" /> Téléchargement…</>
-                          : <><Download size={11} /> Installer</>
+                          ? <><Loader size={11} className="model-mgr__spin" /> {t('models.downloading')}</>
+                          : <><Download size={11} /> {t('models.install')}</>
                         }
                       </button>
                     )}

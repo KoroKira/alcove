@@ -13,6 +13,7 @@
  * ingests, strips the query param).
  */
 import React, { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X, Bookmark, MousePointerClick } from 'lucide-react';
 import './BookmarkletDialog.scss';
 
@@ -28,6 +29,7 @@ function buildBookmarkletHref(): string {
 }
 
 export default function BookmarkletDialog({ onClose }: Props) {
+  const { t } = useTranslation();
   const linkRef = useRef<HTMLAnchorElement>(null);
   const href = buildBookmarkletHref();
 
@@ -35,14 +37,13 @@ export default function BookmarkletDialog({ onClose }: Props) {
     <div className="bookmarklet-dialog__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bookmarklet-dialog__panel" role="dialog">
         <div className="bookmarklet-dialog__header">
-          <span className="bookmarklet-dialog__title"><Bookmark size={14} /> Enregistrer depuis n'importe quel site</span>
+          <span className="bookmarklet-dialog__title"><Bookmark size={14} /> {t('bookmarklet.title')}</span>
           <button className="bookmarklet-dialog__close" onClick={onClose}><X size={14} /></button>
         </div>
 
         <div className="bookmarklet-dialog__body">
           <p className="bookmarklet-dialog__intro">
-            Glisse ce bouton dans ta barre de favoris. Depuis n'importe quelle page,
-            un clic dessus l'envoie directement dans Alcove.
+            {t('bookmarklet.intro')}
           </p>
 
           <div className="bookmarklet-dialog__drag-row">
@@ -53,26 +54,25 @@ export default function BookmarkletDialog({ onClose }: Props) {
               onClick={e => e.preventDefault()}
               draggable
             >
-              <MousePointerClick size={13} /> Enregistrer dans Alcove
+              <MousePointerClick size={13} /> {t('bookmarklet.button')}
             </a>
-            <span className="bookmarklet-dialog__drag-hint">← glisse-moi dans tes favoris</span>
+            <span className="bookmarklet-dialog__drag-hint">{t('bookmarklet.dragHint')}</span>
           </div>
 
           <div className="bookmarklet-dialog__steps">
             <div className="bookmarklet-dialog__step">
-              <strong>1.</strong> Affiche ta barre de favoris (Ctrl+Maj+B / Cmd+Maj+B)
+              <strong>1.</strong> {t('bookmarklet.step1')}
             </div>
             <div className="bookmarklet-dialog__step">
-              <strong>2.</strong> Glisse le bouton ci-dessus dedans
+              <strong>2.</strong> {t('bookmarklet.step2')}
             </div>
             <div className="bookmarklet-dialog__step">
-              <strong>3.</strong> Sur n'importe quelle page, clique-le — Alcove s'ouvre avec la page prête à ingérer
+              <strong>3.</strong> {t('bookmarklet.step3')}
             </div>
           </div>
 
           <div className="bookmarklet-dialog__note">
-            Fonctionne dans l'onglet où tu es déjà connecté à Alcove. Une vraie extension
-            Chrome (avec clé API) fait partie de la roadmap pour un usage cross-appareil.
+            {t('bookmarklet.note')}
           </div>
         </div>
       </div>

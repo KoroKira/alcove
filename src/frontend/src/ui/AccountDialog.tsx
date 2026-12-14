@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { Dialog } from "@atyrode/excalidraw";
 import { useGravatarUrl } from "../lib/gravatar";
 import "./AccountDialog.scss";
@@ -16,6 +17,7 @@ interface AccountDialogProps {
 const AccountDialog: React.FC<AccountDialogProps> = ({
   onClose,
 }) => {
+  const { t } = useTranslation();
   const [modalIsShown, setModalIsShown] = useState(true);
 
   const { user: profile, isLoading, isError } = useAuthStatus();
@@ -33,13 +35,13 @@ const AccountDialog: React.FC<AccountDialogProps> = ({
     <div className="account-dialog__content">
       {isLoading && (
         <div className="account-dialog__loading" role="status">
-          Chargement du compte…
+          {t('account.loading')}
         </div>
       )}
       
       {isError && (
         <div className="account-dialog__error" role="alert">
-          Impossible de charger le compte. Réessayez dans quelques instants.
+          {t('account.error')}
         </div>
       )}
       {profile && !isLoading && !isError && <McpConnections />}
@@ -60,11 +62,11 @@ const AccountDialog: React.FC<AccountDialogProps> = ({
             <p className="account-dialog__username">{profile.username}</p>
             <p className="account-dialog__user-id">{profile.id}</p>
             <a href="/api/auth/account" target="_blank" rel="noreferrer">
-              Gérer le profil et le mot de passe (nouvel onglet)
+              {t('account.manageProfile')}
             </a>
             {profile.isAdmin && (
               <a href="/api/auth/admin" target="_blank" rel="noreferrer">
-                Gérer les comptes utilisateurs (nouvel onglet)
+                {t('account.manageUsers')}
               </a>
             )}
           </div>
@@ -83,7 +85,7 @@ const AccountDialog: React.FC<AccountDialogProps> = ({
             onCloseRequest={handleClose}
             title={
               <div className="account-dialog__title-container">
-                <h2 className="account-dialog__title">Compte et connexions</h2>
+                <h2 className="account-dialog__title">{t('account.title')}</h2>
               </div>
             }
             closeOnClickOutside={true}

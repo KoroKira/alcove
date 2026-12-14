@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Terminal, Braces, Settings, Plus, ExternalLink, Monitor } from 'lucide-react';
 import { useWorkspace } from '../../hooks/useWorkspace';
 import { ActionType, TargetType, CodeVariant, ActionButtonProps } from './types';
@@ -27,6 +28,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   settingsEnabled = true, // Default to enabled for backward compatibility
   backgroundColor // Custom background color
 }) => {
+  const { t } = useTranslation();
   const { workspaceState } = useWorkspace();
   
   // Parse settings from parent element's customData if available
@@ -259,19 +261,19 @@ const ActionButton: React.FC<ActionButtonProps> = ({
     if (label) return { mainText: label, actionText: '' };
     
     const selectedCodeVariantName = selectedCodeVariant === 'vscode' ? 'VSCode' : 'Cursor';
-    const targetName = selectedTarget === 'terminal' ? 'Terminal' : 
-                       (selectedTarget === 'code' ? selectedCodeVariantName : 'Code');
+    const targetName = selectedTarget === 'terminal' ? t('actionButton.terminal') :
+                       (selectedTarget === 'code' ? selectedCodeVariantName : t('actionButton.code'));
     
     let actionText = '';
     switch (selectedAction) {
       case 'embed':
-        actionText = `(in pad)`;
+        actionText = t('actionButton.inPadShort');
         break;
       case 'open-tab':
-        actionText = `(new tab)`;
+        actionText = t('actionButton.newTabShort');
         break;
       case 'magnet':
-        actionText = `(desktop)`;
+        actionText = t('actionButton.desktopShort');
         break;
     }
     
@@ -484,13 +486,13 @@ const ActionButton: React.FC<ActionButtonProps> = ({
             className={`action-tabs__item ${isTabSelected('target', 'terminal') ? 'action-tabs__item--selected' : ''}`}
             onClick={() => handleTabClick('target', 'terminal')}
           >
-            Terminal
+            {t('actionButton.terminal')}
           </div>
           <div 
             className={`action-tabs__item ${isTabSelected('target', 'code') ? 'action-tabs__item--selected' : ''}`}
             onClick={() => handleTabClick('target', 'code')}
           >
-            Code
+            {t('actionButton.code')}
           </div>
         </div>
         
@@ -525,8 +527,8 @@ const ActionButton: React.FC<ActionButtonProps> = ({
               return null;
             }
             
-            const label = action === 'embed' ? 'In Pad' : 
-                         action === 'open-tab' ? 'New Tab' : 'Desktop';
+            const label = action === 'embed' ? t('actionButton.inPad') :
+                         action === 'open-tab' ? t('actionButton.newTab') : t('actionButton.desktop');
             
             return (
               <div 
@@ -547,7 +549,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
               className={`action-tabs__item ${selectedAction === 'magnet' ? 'action-tabs__item--selected' : ''}`}
               onClick={() => handleTabClick('action', 'magnet')}
             >
-              Desktop
+              {t('actionButton.desktop')}
             </div>
           )}
         </div>

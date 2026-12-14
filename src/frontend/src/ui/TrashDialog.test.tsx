@@ -82,7 +82,7 @@ describe('TrashDialog', () => {
     document.body.appendChild(opener);
     opener.focus();
     const { unmount } = renderDialog();
-    const close = screen.getByRole('button', { name: 'dashboard.close' });
+    const close = screen.getByRole('button', { name: 'common.close' });
     expect(close).toHaveFocus();
     const restore = await screen.findByRole('button', { name: 'sidebar.trashRestore Pad de test isolé' });
     const dialog = screen.getByRole('dialog');
@@ -105,7 +105,7 @@ describe('TrashDialog', () => {
     fireEvent.click(restore);
     await waitFor(() => expect(screen.queryByText('Pad de test isolé')).not.toBeInTheDocument());
     expect(screen.getByRole('status')).toHaveTextContent('sidebar.trashRestored');
-    expect(screen.getByRole('button', { name: 'dashboard.close' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'common.close' })).toHaveFocus();
   });
 
 });
