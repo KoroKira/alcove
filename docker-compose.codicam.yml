@@ -55,7 +55,9 @@ services:
     networks: [backend]
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.3.3
+    # Pinned to the version actually running in prod (drift found 2026-12-14:
+    # prod was 26.8.2 from an October release while the repo said 26.3.3).
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:3879c623248408de29a5303178b5816c77e8dfef3890c361f8c0bbeaa979ba3b
     command: ["start", "--http-enabled=true"]
     environment:
       KC_DB: postgres
@@ -73,6 +75,14 @@ services:
     depends_on:
       keycloak-postgres:
         condition: service_healthy
+    healthcheck:
+      # KC_HEALTH_ENABLED=true serves /health/ready on management port 9000;
+      # the image has no curl/wget, probe with bash /dev/tcp.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && head -1 <&3 | grep -q 200"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     restart: unless-stopped
     mem_limit: 2g
     cpus: 2
