@@ -765,3 +765,5 @@
 .dashboard__card-cover-fallback svg { width: 42%; height: 42%; }
 
 .dashboard__search { padding-left: var(--ap-space-7); }
+
+@media (max-width: 768px) { .dashboard__search-wrap { min-width: 0; } .dashboard__sort { flex-wrap: wrap; } }
