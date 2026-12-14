@@ -308,8 +308,23 @@ export default function App() {
     setDashboardOpen(false);
   };
 
+  const handleSelectUserTemplate = (tpl: { content: string }) => {
+    setDocTemplateOpen(false);
+    setDashboardOpen(false);
+    setPendingDocContent(tpl.content);
+    createNewDocumentAsync().then(tab => {
+      if (!tab) return;
+      apiFetch(`/api/pad/${tab.id}/doc`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: tpl.content, format: 'markdown' }),
+      }).catch(console.error);
+    });
+  };
+
   const handleNewNoteFromTemplate = (template: DocumentTemplate) => {
     setDocTemplateOpen(false);
+    setDashboardOpen(false);
     const content = template.content();
     if (!content) {
       createNewDocumentAsync();
@@ -738,18 +753,7 @@ export default function App() {
       {docTemplateOpen && (
         <Suspense fallback={null}><DocumentTemplateDialog
           onSelect={handleNewNoteFromTemplate}
-          onSelectUser={(tpl) => {
-            setDocTemplateOpen(false);
-            setPendingDocContent(tpl.content);
-            createNewDocumentAsync().then(tab => {
-              if (!tab) return;
-              apiFetch(`/api/pad/${tab.id}/doc`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ content: tpl.content, format: 'markdown' }),
-              }).catch(console.error);
-            });
-          }}
+          onSelectUser={handleSelectUserTemplate}
           onClose={() => setDocTemplateOpen(false)}
         /></Suspense>
       )}
@@ -769,6 +773,8 @@ export default function App() {
           onSelectPad={(padId) => { selectTab(padId); setDashboardOpen(false); }}
           onUnifiedAdd={() => setUnifiedAddOpen(true)}
           onCreateFromTemplate={handleCreateFromTemplate}
+          onCreateDocumentTemplate={handleNewNoteFromTemplate}
+          onCreateUserTemplate={handleSelectUserTemplate}
           onClose={() => setDashboardOpen(false)}
         />
       )}

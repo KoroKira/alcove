@@ -5,7 +5,10 @@ import {
   Kanban, GanttChart, Sigma, Database, List, SlidersHorizontal, Clock3, Bookmark,
 } from 'lucide-react';
 import { Tab } from '../hooks/usePadTabs';
-import { CANVAS_TEMPLATES, CanvasTemplate } from '../constants/templates';
+import { CanvasTemplate } from '../constants/templates';
+import { DocumentTemplate } from '../constants/documentTemplates';
+import { UserDocTemplate } from '../constants/userTemplates';
+import TemplateGallery from './TemplateGallery';
 import { cardTint } from '../lib/cardTint';
 import './Dashboard.scss';
 import { pressable } from '../lib/a11y';
@@ -23,6 +26,8 @@ interface Props {
    *  anciens boutons Nouveau canvas / Nouveau document. */
   onUnifiedAdd: () => void;
   onCreateFromTemplate?: (template: CanvasTemplate) => void;
+  onCreateDocumentTemplate?: (template: DocumentTemplate) => void;
+  onCreateUserTemplate?: (template: UserDocTemplate) => void;
   onClose: () => void;
 }
 
@@ -93,6 +98,8 @@ const Dashboard: React.FC<Props> = ({
   onSelectPad,
   onUnifiedAdd,
   onCreateFromTemplate,
+  onCreateDocumentTemplate,
+  onCreateUserTemplate,
   onClose,
   leftOffset = 0,
 }) => {
@@ -424,19 +431,11 @@ const Dashboard: React.FC<Props> = ({
         {activeView === 'templates' && (
           <div className="dashboard__templates">
             <div className="dashboard__templates-label">{t('dashboard.newFromTemplate')}</div>
-            <div className="dashboard__templates-grid">
-              {CANVAS_TEMPLATES.map(tmpl => (
-                <button
-                  key={tmpl.id}
-                  className="dashboard__template-card"
-                  onClick={() => onCreateFromTemplate?.(tmpl)}
-                >
-                  <span className="dashboard__template-emoji">{tmpl.emoji}</span>
-                  <span className="dashboard__template-name">{tmpl.name}</span>
-                  <span className="dashboard__template-desc">{tmpl.description}</span>
-                </button>
-              ))}
-            </div>
+            <TemplateGallery
+              onCreateCanvasTemplate={onCreateFromTemplate}
+              onCreateDocumentTemplate={onCreateDocumentTemplate}
+              onCreateUserTemplate={onCreateUserTemplate}
+            />
           </div>
         )}
 

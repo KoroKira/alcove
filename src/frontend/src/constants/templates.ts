@@ -2,6 +2,9 @@ export interface CanvasTemplate {
   id: string;
   name: string;
   description: string;
+  /** i18n keys under `templates.*`; name/description are FR fallbacks. */
+  titleKey: string;
+  descKey: string;
   emoji: string;
   elements: unknown[];
   appState?: Partial<{ gridModeEnabled: boolean; viewBackgroundColor: string }>;
@@ -39,6 +42,8 @@ const rect = (x: number, y: number, w: number, h: number, bg = 'transparent', st
 export const CANVAS_TEMPLATES: CanvasTemplate[] = [
   {
     id: 'blank',
+    titleKey: 'templates.canvas_blank',
+    descKey: 'templates.canvas_blank_desc',
     name: 'Vierge',
     description: 'Canvas vide, prêt à accueillir vos idées',
     emoji: '⬜',
@@ -47,6 +52,8 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
 
   {
     id: 'meeting',
+    titleKey: 'templates.canvas_meeting',
+    descKey: 'templates.canvas_meeting_desc',
     name: 'Réunion',
     description: 'Template pour structurer une réunion : ordre du jour, notes, actions',
     emoji: '📋',
@@ -79,6 +86,8 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
 
   {
     id: 'brainstorm',
+    titleKey: 'templates.canvas_brainstorm',
+    descKey: 'templates.canvas_brainstorm_desc',
     name: 'Brainstorm',
     description: 'Carte mentale radiale pour explorer des idées librement',
     emoji: '🧠',
@@ -103,6 +112,8 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
 
   {
     id: 'kanban',
+    titleKey: 'templates.canvas_kanban',
+    descKey: 'templates.canvas_kanban_desc',
     name: 'Kanban',
     description: '3 colonnes : À faire · En cours · Terminé',
     emoji: '📊',
@@ -133,6 +144,8 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
 
   {
     id: 'architecture',
+    titleKey: 'templates.canvas_architecture',
+    descKey: 'templates.canvas_architecture_desc',
     name: 'Architecture',
     description: 'Diagramme système : frontend · backend · DB · services',
     emoji: '🏗️',

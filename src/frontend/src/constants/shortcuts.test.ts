@@ -21,7 +21,7 @@ describe('shortcut registry', () => {
   });
 
   it('has an i18n description for every shortcut and group', () => {
-    const tree = (fr as Record<string, Record<string, string>>).shortcuts ?? {};
+    const tree = (fr as unknown as Record<string, Record<string, string>>).shortcuts ?? {};
     for (const s of SHORTCUTS) {
       const key = s.descKey.replace('shortcuts.', '');
       expect(tree[key], s.descKey).toBeTruthy();
