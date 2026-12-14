@@ -31,6 +31,13 @@ import {
   ChevronDown,
   FolderPlus,
   Check,
+  Home,
+  Search,
+  MessageCircle,
+  Network,
+  Plus,
+  Palette,
+  Link as LinkIcon,
 } from 'lucide-react';
 import { LANGUAGES, setLanguage, type LangCode } from '../i18n';
 import { getDueCounts } from '../lib/reviewActivity';
@@ -40,7 +47,26 @@ import './PadSidebar.scss';
 import { pressable } from '../lib/a11y';
 import { Button, IconButton, Input, Dialog, EmptyState, Badge, useToast } from './primitives';
 
+export type NavDestination = 'home' | 'search' | 'chat' | 'graph' | 'review' | 'favorites' | 'trash' | null;
+
+/** Global destinations, formerly the separate AppRail column. They now live
+ *  at the top of the single navigation sidebar (issue #23): labelled rows
+ *  when expanded, an icon rail when collapsed. */
+export interface SidebarNav {
+  active: NavDestination;
+  onHome: () => void;
+  onSearch: () => void;
+  onChat: () => void;
+  onGraph: () => void;
+  onReview: () => void;
+  onFavorites: () => void;
+  onTrash?: (() => void) | undefined;
+  onAdd: () => void;
+  onTheme: () => void;
+}
+
 interface PadSidebarProps {
+  nav?: SidebarNav | undefined;
   tabs: Tab[];
   folders?: string[] | undefined;
   selectedTabId: string;
@@ -99,6 +125,7 @@ const PadIcon: React.FC<{ tab: Tab }> = ({ tab }) => {
 };
 
 const PadSidebar: React.FC<PadSidebarProps> = ({
+  nav,
   tabs,
   folders = [],
   selectedTabId,
@@ -388,29 +415,73 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   const closeContextMenu = () => setContextMenu(prev => ({ ...prev, visible: false }));
   const ctxTab = tabs.find(t => t.id === contextMenu.padId);
 
+  const destinations: { id: Exclude<NavDestination, null>; label: string; icon: React.ReactNode; onClick: () => void; badge?: number }[] = nav ? [
+    { id: 'home', label: t('nav.home'), icon: <Home size={19} />, onClick: nav.onHome },
+    { id: 'search', label: t('nav.search'), icon: <Search size={19} />, onClick: nav.onSearch },
+    { id: 'chat', label: t('nav.assistant'), icon: <MessageCircle size={19} />, onClick: nav.onChat },
+    { id: 'graph', label: t('nav.graph'), icon: <Network size={19} />, onClick: nav.onGraph },
+    { id: 'review', label: t('nav.review'), icon: <GraduationCap size={19} />, onClick: nav.onReview, badge: dueFlashcards },
+    { id: 'favorites', label: t('nav.favorites'), icon: <Bookmark size={19} />, onClick: nav.onFavorites },
+    ...(nav.onTrash ? [{ id: 'trash' as const, label: t('sidebar.trash'), icon: <Trash2 size={19} />, onClick: nav.onTrash }] : []),
+  ] : [];
+
   if (collapsed) {
     return (
-      <div className="pad-sidebar pad-sidebar--collapsed">
-        <IconButton size="sm" label={t('sidebar.toggleOpen')}
-          onClick={onToggleCollapse}
-        >
-          <ChevronRight size={16} />
+      <nav className="pad-sidebar pad-sidebar--collapsed" aria-label={t('nav.main')}>
+        <div className="pad-sidebar__brand" title="Alcove"><LinkIcon size={20} /></div>
+        {nav && (
+          <button className="pad-sidebar__add" onClick={nav.onAdd} title={t('nav.add')} aria-label={t('nav.add')} data-focus-return="add"><Plus size={21} /></button>
+        )}
+        <div className="pad-sidebar__nav-icons">
+          {destinations.map(d => (
+            <IconButton key={d.id} label={d.label} className={`pad-sidebar__nav-icon${nav?.active === d.id ? ' pad-sidebar__nav-icon--active' : ''}`} onClick={d.onClick} aria-current={nav?.active === d.id ? 'page' : undefined}>
+              {d.icon}
+              {d.badge ? <span className="pad-sidebar__nav-badge">{d.badge > 99 ? '99+' : d.badge}</span> : null}
+              <span className="pad-sidebar__nav-tip">{d.label}</span>
+            </IconButton>
+          ))}
+        </div>
+        <div className="pad-sidebar__spacer" />
+        {nav && (
+          <IconButton label={t('nav.appearance')} className="pad-sidebar__nav-icon" onClick={nav.onTheme}>
+            <Palette size={19} /><span className="pad-sidebar__nav-tip">{t('nav.appearance')}</span>
+          </IconButton>
+        )}
+        <IconButton label={t('sidebar.toggleOpen')} className="pad-sidebar__nav-icon" onClick={onToggleCollapse}>
+          <ChevronRight size={16} /><span className="pad-sidebar__nav-tip">{t('sidebar.files')}</span>
         </IconButton>
-      </div>
+      </nav>
     );
   }
 
   return (
     <aside className="pad-sidebar">
-      {/* Header */}
+      {/* Header : brand + add + collapse, then the global destinations.
+          One navigation column only (issue #23). */}
       <div className="pad-sidebar__header">
+        <span className="pad-sidebar__brand pad-sidebar__brand--sm" title="Alcove"><LinkIcon size={16} /></span>
         <span className="pad-sidebar__wordmark">Alcove</span>
+        {nav && (
+          <button className="pad-sidebar__add pad-sidebar__add--sm" onClick={nav.onAdd} title={t('nav.add')} aria-label={t('nav.add')} data-focus-return="add"><Plus size={17} /></button>
+        )}
         <IconButton size="sm" label={t('sidebar.toggleClose')}
           onClick={onToggleCollapse}
         >
           <ChevronLeft size={15} />
         </IconButton>
       </div>
+
+      {nav && (
+        <nav className="pad-sidebar__nav" aria-label={t('nav.main')}>
+          {destinations.map(d => (
+            <button key={d.id} className={`pad-sidebar__nav-item${nav.active === d.id ? ' pad-sidebar__nav-item--active' : ''}`} onClick={d.onClick} aria-current={nav.active === d.id ? 'page' : undefined}>
+              <span className="pad-sidebar__nav-item-icon">{d.icon}</span>
+              <span className="pad-sidebar__nav-item-label">{d.label}</span>
+              {d.badge ? <Badge tone="accent">{d.badge > 99 ? '99+' : d.badge}</Badge> : null}
+            </button>
+          ))}
+        </nav>
+      )}
 
       {/* Search */}
       <div className="pad-sidebar__search-row">
@@ -647,7 +718,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       )}
 
       {/* Outils contextuels à l'éditeur. Les destinations globales vivent
-          dans AppRail pour rester stables quelle que soit la vue ouverte. */}
+          en haut de cette même colonne, stables quelle que soit la vue. */}
       <div className="pad-sidebar__bottom">
         {onToggleSplit && (
           <IconButton size="sm" label={t('sidebar.split')} className={splitActive ? 'pad-sidebar__icon-btn--active' : undefined} onClick={onToggleSplit}>
@@ -669,7 +740,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         </IconButton>
       </div>
 
-      {/* Langue et raccourcis. L'apparence vit uniquement dans AppRail. */}
+      {/* Langue, apparence et raccourcis. */}
       <div className="pad-sidebar__bottom-bar">
         {/* Language picker (compact flags) */}
         <div className="pad-sidebar__lang-compact">
@@ -686,6 +757,12 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
             </button>
           ))}
         </div>
+
+        {nav && (
+          <IconButton size="sm" label={t('nav.appearance')} onClick={nav.onTheme}>
+            <Palette size={14} />
+          </IconButton>
+        )}
 
         {/* Shortcuts */}
         {onShortcuts && (

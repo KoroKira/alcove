@@ -1,6 +1,6 @@
 .graph-overlay {
   position: fixed;
-  inset: 0 0 0 58px;
+  inset: 0 0 0 var(--ap-nav-width, 264px);
   z-index: 120;
   background: var(--ap-bg0);
   display: flex;

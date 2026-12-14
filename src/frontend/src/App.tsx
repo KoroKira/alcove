@@ -36,7 +36,6 @@ import { apiFetch } from './api/client';
 const PresentationMode = lazy(() => import('./ui/PresentationMode'));
 const CommandPalette = lazy(() => import('./ui/CommandPalette'));
 const GraphView = lazy(() => import('./ui/GraphView'));
-import AppRail from './ui/AppRail';
 import PadSidebar from './ui/PadSidebar';
 import { ToastProvider } from './ui/primitives';
 const TrashDialog = lazy(() => import('./ui/TrashDialog'));
@@ -447,8 +446,12 @@ export default function App() {
     }
   }, [config, configError]);
 
-  const railWidth = 58;
-  const sidebarWidth = focusMode ? 0 : railWidth + (sidebarCollapsed ? 40 : 240);
+  // Single navigation column (issue #23): 264px expanded, 58px icon rail
+  // collapsed. Full-screen views offset via --ap-nav-width.
+  const sidebarWidth = focusMode ? 0 : (sidebarCollapsed ? 58 : 264);
+  useEffect(() => {
+    document.documentElement.style.setProperty('--ap-nav-width', `${sidebarWidth}px`);
+  }, [sidebarWidth]);
 
   const closeGlobalViews = () => {
     setDashboardOpen(false);
@@ -474,22 +477,20 @@ export default function App() {
           {t('demo.banner')}
         </div>
       )}
-      {/* Navigation globale persistante + sidebar contextuelle des fichiers. */}
-      {!focusMode && <AppRail
-        active={dashboardOpen ? (dashboardInitialView === 'favorites' ? 'favorites' : 'home') : trashOpen ? 'trash' : graphOpen ? 'graph' : chatViewOpen ? 'chat' : reviewDashboardOpen ? 'review' : commandPaletteOpen ? 'search' : null}
-        sidebarCollapsed={sidebarCollapsed}
-        onHome={() => { closeGlobalViews(); setDashboardInitialView('pads'); setDashboardOpen(true); }}
-        onSearch={() => setCommandPaletteOpen(true)}
-        onChat={() => { closeGlobalViews(); setChatViewOpen(true); }}
-        onGraph={() => { closeGlobalViews(); setGraphOpen(true); }}
-        onReview={() => { closeGlobalViews(); setReviewDashboardOpen(true); }}
-        onFavorites={() => { closeGlobalViews(); setDashboardInitialView('favorites'); setDashboardOpen(true); }}
-        {...(isAuthenticated ? { onTrash: () => { closeGlobalViews(); setTrashOpen(true); } } : {})}
-        onAdd={() => setUnifiedAddOpen(true)}
-        onToggleSidebar={() => setSidebarCollapsed(v => !v)}
-        onTheme={() => setThemePickerOpen(true)}
-      />}
+      {/* Navigation unique : destinations globales + fichiers, une colonne. */}
       {!focusMode && <PadSidebar
+        nav={{
+          active: dashboardOpen ? (dashboardInitialView === 'favorites' ? 'favorites' : 'home') : trashOpen ? 'trash' : graphOpen ? 'graph' : chatViewOpen ? 'chat' : reviewDashboardOpen ? 'review' : commandPaletteOpen ? 'search' : null,
+          onHome: () => { closeGlobalViews(); setDashboardInitialView('pads'); setDashboardOpen(true); },
+          onSearch: () => setCommandPaletteOpen(true),
+          onChat: () => { closeGlobalViews(); setChatViewOpen(true); },
+          onGraph: () => { closeGlobalViews(); setGraphOpen(true); },
+          onReview: () => { closeGlobalViews(); setReviewDashboardOpen(true); },
+          onFavorites: () => { closeGlobalViews(); setDashboardInitialView('favorites'); setDashboardOpen(true); },
+          ...(isAuthenticated ? { onTrash: () => { closeGlobalViews(); setTrashOpen(true); } } : {}),
+          onAdd: () => setUnifiedAddOpen(true),
+          onTheme: () => setThemePickerOpen(true),
+        }}
         tabs={tabs}
         folders={folders}
         selectedTabId={selectedTabId ?? ''}
