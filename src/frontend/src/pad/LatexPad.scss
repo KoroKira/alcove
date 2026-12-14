@@ -4,6 +4,7 @@
   height: 100%;
   overflow: hidden;
   background: var(--color-surface-lowest, var(--ap-bg0));
+  font-family: var(--ap-font-ui);
 }
 
 /* ── Toolbar ── */
@@ -13,21 +14,23 @@
   border-bottom: 1px solid var(--color-surface-high, var(--ap-bg3));
   display: flex;
   flex-shrink: 0;
-  gap: 8px;
+  gap: var(--ap-space-2);
   justify-content: space-between;
-  padding: 7px 14px;
+  padding: var(--ap-space-2) var(--ap-space-4);
 }
 
 .latex-pad__toolbar-left {
   align-items: center;
   display: flex;
-  gap: 8px;
+  gap: var(--ap-space-2);
 }
 
 .latex-pad__toolbar-right {
   align-items: center;
+  color: var(--color-on-surface-low, var(--ap-text2));
   display: flex;
-  gap: 8px;
+  font-size: var(--ap-text-xs);
+  gap: var(--ap-space-2);
 }
 
 .latex-pad__save-alert {
@@ -38,70 +41,57 @@
   display: flex;
   flex-shrink: 0;
   flex-wrap: wrap;
-  font-size: 12px;
-  gap: 8px;
-  padding: 8px 12px;
+  font-size: var(--ap-text-xs);
+  gap: var(--ap-space-2);
+  padding: var(--ap-space-2) var(--ap-space-3);
+}
 
-  button {
-    background: transparent;
-    border: 1px solid var(--color-surface-high, var(--ap-bg3));
-    border-radius: var(--ap-radius-sm);
-    color: inherit;
-    cursor: pointer;
-    font: inherit;
-    min-height: 36px;
-    padding: 5px 10px;
-
-    &:focus-visible {
-      outline: 2px solid currentColor;
-      outline-offset: 2px;
-    }
-  }
+.latex-pad__loading {
+  flex-direction: column;
+  align-items: stretch;
 }
 
 .latex-pad__title {
   color: var(--color-on-surface-low, var(--ap-text2));
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--ap-text-xs);
+  font-weight: var(--ap-weight-semibold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
-.latex-pad__compile-btn {
-  align-items: center;
-  background: rgba(var(--ap-accent-rgb, 203,166,247), 0.12);
-  border: 1px solid rgba(var(--ap-accent-rgb, 203,166,247), 0.3);
-  border-radius: var(--ap-radius-sm);
-  color: var(--ap-accent, var(--ap-accent));
-  cursor: pointer;
-  display: flex;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  gap: 5px;
-  padding: 5px 12px;
-  transition: all var(--ap-motion-fast);
-
-  &:hover { background: rgba(var(--ap-accent-rgb, 203,166,247), 0.22); }
-  &:disabled { cursor: not-allowed; opacity: 0.5; }
-}
+.latex-pad__compile-btn { flex-shrink: 0; }
 
 .latex-pad__auto-label {
   align-items: center;
   color: var(--color-on-surface-low, var(--ap-text2));
   cursor: pointer;
   display: flex;
-  font-size: 11px;
-  gap: 5px;
-  input { accent-color: var(--ap-accent, var(--ap-accent)); cursor: pointer; }
+  font-size: var(--ap-text-xs);
+  gap: var(--ap-space-1);
+}
+
+/* The auto-compile toggle composes the Input primitive as a checkbox. */
+.latex-pad__auto-input {
+  accent-color: var(--ap-accent);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  min-height: 0;
+  padding: 0;
+  width: auto;
+
+  &:hover:not(:disabled) { border-color: transparent; }
+  &:focus-visible {
+    box-shadow: 0 0 0 3px rgba(var(--ap-accent-rgb), 0.25);
+  }
 }
 
 .latex-pad__status {
-  font-size: 11px;
+  font-size: var(--ap-text-xs);
 
-  &--ok { color: var(--ap-green, var(--ap-green)); }
-  &--err { color: var(--ap-red, var(--ap-red)); }
-  &--compiling { color: var(--ap-accent2, var(--ap-accent2)); }
+  &--ok { color: var(--ap-green); }
+  &--err { color: var(--ap-red); }
+  &--compiling { color: var(--ap-accent2); }
 }
 
 /* ── Body ── */
@@ -129,7 +119,7 @@
 }
 
 .latex-pad__pdf-frame {
-  background: #fff;
+  background: var(--ap-bg0);
   border: none;
   flex: 1;
   width: 100%;
@@ -138,7 +128,7 @@
 /* ── Error / log panel ── */
 .latex-pad__log {
   background: var(--color-surface-mid, var(--ap-bg2));
-  border-top: 1px solid rgba(var(--ap-red-rgb, 243,139,168), 0.25);
+  border-top: 1px solid rgba(var(--ap-red-rgb), 0.25);
   display: flex;
   flex-direction: column;
   max-height: 200px;
@@ -146,51 +136,49 @@
 
 .latex-pad__log-header {
   align-items: center;
-  border-bottom: 1px solid rgba(255,255,255,0.05);
-  color: var(--ap-red, var(--ap-red));
+  border-bottom: 1px solid rgba(var(--ap-text0-rgb), 0.05);
+  color: var(--ap-red);
   display: flex;
-  font-size: 11px;
-  font-weight: 700;
-  gap: 6px;
+  font-size: var(--ap-text-xs);
+  font-weight: var(--ap-weight-semibold);
+  gap: var(--ap-space-2);
   justify-content: space-between;
   letter-spacing: 0.06em;
-  padding: 6px 12px;
+  padding: var(--ap-space-2) var(--ap-space-3);
   text-transform: uppercase;
 }
 
 .latex-pad__log-close {
-  background: none;
-  border: none;
   color: var(--color-on-surface-low, var(--ap-text2));
-  cursor: pointer;
-  display: flex;
-  padding: 2px;
+  flex-shrink: 0;
 }
 
 .latex-pad__log-body {
   color: var(--color-on-surface, var(--ap-text0));
   font-family: var(--ap-font-mono);
-  font-size: 11px;
-  line-height: 1.55;
+  font-size: var(--ap-text-xs);
+  line-height: var(--ap-leading-normal);
   overflow-y: auto;
-  padding: 8px 12px;
+  padding: var(--ap-space-2) var(--ap-space-3);
   white-space: pre-wrap;
 
   &::-webkit-scrollbar { width: 4px; }
-  &::-webkit-scrollbar-thumb { background: var(--color-surface-high, var(--ap-bg3)); border-radius: 2px; }
+  &::-webkit-scrollbar-thumb { background: var(--color-surface-high, var(--ap-bg3)); border-radius: var(--ap-radius-xs); }
 }
 
-/* ── No-PDF placeholder ── */
+/* ── No-PDF placeholder / compiling skeleton ── */
 .latex-pad__placeholder {
   align-items: center;
-  color: var(--color-on-surface-low, var(--ap-text2));
   display: flex;
   flex: 1;
   flex-direction: column;
-  font-size: 13px;
-  gap: 8px;
   justify-content: center;
-  opacity: 0.7;
+  padding: var(--ap-space-4);
 
-  svg { opacity: 0.4; }
+  &--compiling {
+    align-items: stretch;
+    gap: var(--ap-space-3);
+    justify-content: flex-start;
+    padding: var(--ap-space-5);
+  }
 }
