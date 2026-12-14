@@ -186,7 +186,7 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}): Pro
     try {
       const response = await fetch(path, {
         ...init,
-        signal: combined.signal,
+        ...(combined.signal !== undefined ? { signal: combined.signal } : {}),
         credentials: init.credentials ?? 'include',
       });
       const transient = response.status === 408 || response.status === 429 || response.status >= 500;
