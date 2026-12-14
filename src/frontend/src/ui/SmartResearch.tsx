@@ -109,8 +109,8 @@ export default function SmartResearch({ onClose, onCreated }: Props) {
       log(t('smartResearch.doneLog'));
       setStep('done');
       onCreated(padId);
-    } catch (e: any) {
-      setError(e.message || String(e));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
       setStep('input');
     }
   };

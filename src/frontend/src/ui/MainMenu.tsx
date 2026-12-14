@@ -145,8 +145,8 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
 
   const handleToggleGrid = () => {
     if (!excalidrawAPI) return;
-    const current = excalidrawAPI.getAppState() as any;
-    excalidrawAPI.updateScene({ appState: { gridModeEnabled: !current.gridModeEnabled } } as any);
+    const current = excalidrawAPI.getAppState();
+    excalidrawAPI.updateScene({ appState: { gridModeEnabled: !current.gridModeEnabled } });
   };
 
   const handleSettingsClick = () => {
@@ -177,7 +177,7 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
 
             let timeoutId: number | undefined;
 
-            const cleanup = (error?: any) => {
+            const cleanup = (error?: unknown) => {
               if (timeoutId) clearTimeout(timeoutId);
               if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
               if (error) reject(error); else resolve();
@@ -218,7 +218,7 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
     <>
       {showAccountModal && (
         <AccountDialog 
-          excalidrawAPI={excalidrawAPI} 
+          excalidrawAPI={excalidrawAPI ?? undefined} 
           onClose={() => setShowAccountModal(false)} 
         />
       )}

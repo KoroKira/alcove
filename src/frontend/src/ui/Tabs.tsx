@@ -493,7 +493,7 @@ const Tabs: React.FC<TabsProps> = ({
                         const tab = tabs.find(t => t.id === padId);
                         const newTheme = (tab?.theme === 'light' ? 'dark' : 'light') as 'light' | 'dark';
                         updateTheme({ padId, theme: newTheme });
-                        excalidrawAPI.updateScene({ appState: { theme: newTheme } } as any);
+                        excalidrawAPI.updateScene({ appState: { theme: newTheme } });
                     }}
                     {...(() => { const v = tabs.find(tab => tab.id === contextMenu.padId)?.theme; return v !== undefined ? { currentTheme: v } : {}; })()}
                     {...(() => { const v = tabs.find(tab => tab.id === contextMenu.padId)?.tags; return v !== undefined ? { currentTags: v } : {}; })()}
