@@ -17,16 +17,57 @@ export const LANGUAGES = {
 
 export type LangCode = keyof typeof LANGUAGES;
 
-function detectLang(): LangCode {
-  const nav = navigator.language;
-  if (nav in LANGUAGES) return nav as LangCode;
-  const prefix = nav.slice(0, 2);
+/**
+ * Normalize a BCP-47-ish tag ("fr-FR", "zh_TW", "EN") to a supported
+ * language, or null when unsupported. Any Chinese variant maps to the
+ * single Chinese locale we ship (zh-CN).
+ */
+export function normalizeLang(raw: string | null | undefined): LangCode | null {
+  if (!raw) return null;
+  const tag = raw.trim().toLowerCase().replace('_', '-');
+  if (tag in LANGUAGES) return tag as LangCode;
+  const prefix = tag.split('-')[0] ?? '';
   if (prefix === 'zh') return 'zh-CN';
-  return (prefix in LANGUAGES ? prefix : 'fr') as LangCode;
+  return prefix in LANGUAGES ? (prefix as LangCode) : null;
 }
 
-const savedRaw = localStorage.getItem('pad-ws-lang');
-const saved = (savedRaw && savedRaw in LANGUAGES ? savedRaw : null) as LangCode | null;
+/**
+ * Default language for a first visit (no saved choice): the browser's
+ * preferred languages in order (navigator.languages, i.e. the
+ * Accept-Language order), first supported one wins. Fallback is French:
+ * Alcove's home instance (codicam) is French, and fr is also the
+ * i18next fallbackLng for missing keys.
+ */
+export function detectLang(
+  browserLanguages: readonly string[] =
+    typeof navigator !== 'undefined'
+      ? navigator.languages?.length
+        ? navigator.languages
+        : [navigator.language]
+      : [],
+): LangCode {
+  for (const candidate of browserLanguages) {
+    const lang = normalizeLang(candidate);
+    if (lang) return lang;
+  }
+  return 'fr';
+}
+
+/** A saved choice always wins over browser detection (existing users). */
+export function resolveInitialLanguage(
+  savedRaw: string | null | undefined,
+  browserLanguages?: readonly string[],
+): LangCode {
+  return normalizeLang(savedRaw) ?? detectLang(browserLanguages);
+}
+
+function readSavedLang(): string | null {
+  try {
+    return localStorage.getItem('pad-ws-lang');
+  } catch {
+    return null; // storage blocked (private mode / policy): detect instead
+  }
+}
 
 i18n
   .use(initReactI18next)
@@ -38,7 +79,7 @@ i18n
       es: { translation: es },
       'zh-CN': { translation: zhCN },
     },
-    lng: saved ?? detectLang(),
+    lng: resolveInitialLanguage(readSavedLang()),
     fallbackLng: 'fr',
     interpolation: { escapeValue: false },
   });
@@ -60,7 +101,11 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') 
 
 export const setLanguage = (lang: LangCode) => {
   i18n.changeLanguage(lang);
-  localStorage.setItem('pad-ws-lang', lang);
+  try {
+    localStorage.setItem('pad-ws-lang', lang);
+  } catch {
+    // Storage blocked: the choice still applies for this session.
+  }
 };
 
 export default i18n;
