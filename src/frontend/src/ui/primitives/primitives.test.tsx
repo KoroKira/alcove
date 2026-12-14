@@ -44,6 +44,20 @@ describe('Input', () => {
   });
 });
 
+describe('Input aria-describedby', () => {
+  it('merges an external aria-describedby with hint/error ids', () => {
+    render(
+      <>
+        <p id="external-note">Note externe</p>
+        <Input label="Email" hint="Jamais partagé." aria-describedby="external-note" />
+      </>,
+    );
+    const describedBy = screen.getByLabelText('Email').getAttribute('aria-describedby') ?? '';
+    expect(describedBy.split(' ')).toContain('external-note');
+    expect(describedBy.split(' ')).toContain(screen.getByText('Jamais partagé.').id);
+  });
+});
+
 describe('Dialog', () => {
   it('closes on Escape and on overlay click, not on inner click', () => {
     const onClose = vi.fn();
