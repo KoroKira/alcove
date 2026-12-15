@@ -1,0 +1,501 @@
+# Alcove public API — v1
+
+The versioned REST API for external tools: scripts, the
+[Alcove CLI](../cli/README.md), and integrations. Everything under
+`/api/v1` is the public contract described here.
+
+> **Scope of this document.** Only `/api/v1` is a public, versioned
+> surface. The other `/api/*` routes (auth, workspace, AI, ingest, …) are
+> internal to the web app and may change or disappear without notice —
+> do not build on them. For AI agents, see the MCP server instead:
+> [docs/MCP.md](MCP.md).
+
+## Base URL and format
+
+- Base URL: your Alcove origin, e.g. `https://alcove.example.com`
+  (self-hosted) — all paths below are relative to it.
+- Requests and responses are JSON (`Content-Type: application/json`),
+  except `204` responses, which have no body.
+- IDs are UUIDs. Timestamps are ISO 8601 UTC strings
+  (e.g. `2026-12-15T08:45:00+00:00`).
+- Unknown fields in request bodies are rejected (`422`), not ignored.
+- There is no pagination today: list endpoints return the full list.
+  Search is the one exception, with an explicit `limit` (see below).
+
+The backend also serves FastAPI's generated OpenAPI schema at
+`/openapi.json` (UI at `/docs`). It covers *all* routes including
+internal ones, so it is handy for exploration but is **not** the
+stability contract — this document is.
+
+## Authentication: scoped API tokens
+
+External clients authenticate with a **scoped API token**:
+
+```http
+Authorization: Bearer alcove_at_<prefix>_<secret>
+```
+
+### Creating a token
+
+In the web app: **Settings → API tokens → Create token**. Give it a
+name, pick the scopes it needs (at least one), and an expiry
+(1–365 days, 90 by default). The secret is shown **once** at creation;
+only a hash is stored server-side, so a lost token cannot be recovered —
+revoke it and create a new one. Tokens can be listed and revoked from
+the same Settings section; revocation takes effect immediately.
+
+Token management is deliberately **session-only**: an API token can
+never create, list, or revoke tokens, even with every scope (the
+`/api/v1/tokens` endpoints return `403 session_required` for token
+auth). This bounds the blast radius of a leaked token.
+
+### Scopes
+
+Grant the minimum a tool needs:
+
+| Scope         | Grants                                                        |
+| ------------- | ------------------------------------------------------------- |
+| `me:read`     | Read your profile (`GET /api/v1/me`)                          |
+| `pads:read`   | List pads and read pad metadata/content                       |
+| `pads:write`  | Create pads, replace pad content, edit pad metadata           |
+| `pads:share`  | List/add/remove pad members, change the sharing policy        |
+| `search:read` | Search pad names and content                                  |
+
+A token only ever acts as its owner, and only on pads that owner can
+already access — scopes narrow permissions, they never widen them.
+A browser session (cookie) is also accepted on `/api/v1` and is not
+scope-limited; that is how the web app itself calls these endpoints.
+
+Keep tokens out of shell history, URLs, and source control. The CLI
+reads its token from the `ALCOVE_API_TOKEN` environment variable or a
+config file for exactly this reason (see [CLI](#the-alcove-cli)).
+
+## Conventions
+
+### Optimistic concurrency (`ETag` / `If-Match`)
+
+Pad reads and writes return an `ETag` header holding the pad's
+`updated_at` timestamp, quoted: `ETag: "2026-12-15T08:45:00+00:00"`.
+
+Writes that replace existing state — `PUT …/content` and
+`PATCH /api/v1/pads/{pad_id}` — **require** `If-Match` with the ETag
+from your last read:
+
+- Missing `If-Match` → `428 precondition_required`.
+- `If-Match: *` is not accepted → `422 validation_error`.
+- Stale `If-Match` (someone else saved first) → `409 conflict`, with
+  `details.server_updated_at` in the error body. Re-read the pad,
+  merge, and retry with the fresh ETag.
+
+### Idempotency (`Idempotency-Key`)
+
+`POST /api/v1/pads`, `PUT …/content`, and `PATCH /api/v1/pads/{pad_id}`
+accept an optional `Idempotency-Key` header (1–200 characters). Keys
+are scoped per user and per operation:
+
+- Same key + same request → the original response is replayed
+  (`POST /pads` then returns `200` instead of `201`); no duplicate pad.
+- Same key + different request → `409 conflict`.
+- Same key while the first request is still in flight → `409 conflict`.
+
+Use a fresh UUID per logical operation and reuse it only for retries
+of that operation.
+
+### Size limits
+
+Pad content is capped at **2 MB** of JSON per write (initial `content`
+on creation included). Over the limit → `422 validation_error`.
+
+### Rate limits
+
+There is **no rate limiting on `/api/v1` today**. (The AI endpoints
+have their own admission control, but they are internal surface.)
+Operators may still put a reverse proxy in front of Alcove that adds
+limits, so clients should treat `429`/`5xx` as retryable with
+exponential backoff. If first-class rate limits land, they will be
+documented here with their headers before being enforced.
+
+## Errors
+
+Errors use a consistent envelope:
+
+```json
+{
+  "detail": {
+    "code": "insufficient_scope",
+    "message": "Scope 'search:read' is required",
+    "required_scope": "search:read"
+  }
+}
+```
+
+Branch on `detail.code`, not on the human-readable `message`.
+
+| Status | `code`                  | Meaning                                                                 |
+| ------ | ----------------------- | ----------------------------------------------------------------------- |
+| 401    | `unauthenticated`       | Missing/malformed `Authorization`, or invalid/expired/revoked token. `WWW-Authenticate: Bearer` is returned. |
+| 403    | `insufficient_scope`    | Token lacks the endpoint's scope; `detail.required_scope` names it.     |
+| 403    | `session_required`      | Token auth used on a session-only endpoint (`/api/v1/tokens*`).         |
+| 403    | `forbidden`             | Authenticated, but not allowed (e.g. writing a pad you cannot edit, managing sharing on a pad you do not own). |
+| 404    | `not_found`             | Resource does not exist — or, on pad reads, is not visible to you: private pads are indistinguishable from nonexistent ones. |
+| 409    | `conflict`              | Stale `If-Match` (`details.server_updated_at` included), or idempotency-key reuse with a different/in-flight request. |
+| 422    | `validation_error`      | Semantically invalid request (bad scope name, owner added as member, over size limit, …). |
+| 428    | `precondition_required` | `If-Match` missing on a pad write.                                      |
+
+Two exceptions to the envelope, both from layers outside `/api/v1`
+itself:
+
+- Malformed request bodies (wrong types, unknown fields, missing
+  required fields) fail FastAPI/Pydantic validation before reaching
+  the handler and return `422` with `detail` as a **list** of
+  `{loc, msg, type}` objects.
+- On a read-only public demo instance, mutating requests are rejected
+  with `403` and `{"detail": "Public demo is read-only"}`.
+
+## Endpoint inventory
+
+The table between the markers is machine-checked against the FastAPI
+router by `src/backend/tests/test_api_docs_inventory.py`: adding,
+removing, or re-scoping a `/api/v1` route without updating this
+document fails CI. `session` means interactive browser session only
+(no token scope exists for it).
+
+<!-- api-v1-inventory:start -->
+| Method | Path | Scope |
+| ------ | ---- | ----- |
+| GET | `/api/v1/me` | `me:read` |
+| GET | `/api/v1/pads` | `pads:read` |
+| POST | `/api/v1/pads` | `pads:write` |
+| GET | `/api/v1/pads/{pad_id}` | `pads:read` |
+| GET | `/api/v1/pads/{pad_id}/content` | `pads:read` |
+| PUT | `/api/v1/pads/{pad_id}/content` | `pads:write` |
+| PATCH | `/api/v1/pads/{pad_id}` | `pads:write` |
+| GET | `/api/v1/pads/{pad_id}/members` | `pads:share` |
+| PUT | `/api/v1/pads/{pad_id}/members/{user_id}` | `pads:share` |
+| DELETE | `/api/v1/pads/{pad_id}/members/{user_id}` | `pads:share` |
+| PUT | `/api/v1/pads/{pad_id}/sharing` | `pads:share` |
+| GET | `/api/v1/search` | `search:read` |
+| POST | `/api/v1/tokens` | `session` |
+| GET | `/api/v1/tokens` | `session` |
+| DELETE | `/api/v1/tokens/{token_id}` | `session` |
+<!-- api-v1-inventory:end -->
+
+Shared shapes used below:
+
+**PadSummary** — pad metadata (no content):
+
+```json
+{
+  "id": "3f9c…", "owner_id": "7a1e…", "display_name": "Notes",
+  "created_at": "2026-12-01T10:00:00+00:00",
+  "updated_at": "2026-12-15T08:45:00+00:00",
+  "sharing_policy": "private", "theme": null, "is_scratch": false,
+  "pad_type": "document", "tags": [], "folder": null,
+  "thumbnail_url": null, "source_url": null
+}
+```
+
+`pad_type` is one of `canvas`, `document`, `kanban`, `gantt`,
+`latex`, `database`. `sharing_policy` is `private`, `whitelist`, or
+`public`. Nullable fields are present with `null`, never omitted.
+
+## Endpoints
+
+Examples assume:
+
+```bash
+export ALCOVE_BASE_URL="https://alcove.example.com"
+export ALCOVE_API_TOKEN="alcove_at_…"   # from Settings → API tokens
+```
+
+### GET /api/v1/me
+
+Scope: `me:read`. Your profile plus every pad you can access
+(owned, shared with you, and public pads), as PadSummary objects.
+
+```bash
+curl -s "$ALCOVE_BASE_URL/api/v1/me" \
+  -H "Authorization: Bearer $ALCOVE_API_TOKEN"
+```
+
+```json
+{
+  "id": "7a1e…", "username": "alice", "email": "alice@example.com",
+  "email_verified": true, "name": "Alice Example",
+  "given_name": "Alice", "family_name": "Example", "roles": [],
+  "last_selected_pad": null, "folders": ["Work"], "pads": [ /* PadSummary… */ ]
+}
+```
+
+### GET /api/v1/pads
+
+Scope: `pads:read`. All pads accessible to you (same visibility rule
+as `/me`), oldest first, as an array of PadSummary. No pagination.
+
+```bash
+curl -s "$ALCOVE_BASE_URL/api/v1/pads" \
+  -H "Authorization: Bearer $ALCOVE_API_TOKEN"
+```
+
+### POST /api/v1/pads
+
+Scope: `pads:write`. Create a pad you own, `private` by default.
+Supports `Idempotency-Key` (replay returns `200`, first success
+`201`). The response is the PadSummary, with an `ETag` header.
+
+| Field          | Type   | Notes                                                                 |
+| -------------- | ------ | --------------------------------------------------------------------- |
+| `display_name` | string | Required, 1–100 chars (whitespace collapsed).                         |
+| `pad_type`     | string | `canvas` (default), `document`, `kanban`, `gantt`, `latex`, `database`. |
+| `content`      | string | Optional initial content, max 2 MB. Only used for `document` pads (stored as Markdown); other types start from their empty template. |
+
+```bash
+curl -s -X POST "$ALCOVE_BASE_URL/api/v1/pads" \
+  -H "Authorization: Bearer $ALCOVE_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"display_name": "Idées", "pad_type": "document", "content": "# Idées\n"}'
+```
+
+### GET /api/v1/pads/{pad_id}
+
+Scope: `pads:read`. PadSummary plus content in one call, with an
+`ETag` header. `404 not_found` if the pad does not exist or is not
+visible to you.
+
+```bash
+curl -si "$ALCOVE_BASE_URL/api/v1/pads/$PAD_ID" \
+  -H "Authorization: Bearer $ALCOVE_API_TOKEN"
+```
+
+```json
+{
+  "pad": { /* PadSummary */ },
+  "content": {
+    "pad_id": "3f9c…", "pad_type": "document",
+    "updated_at": "2026-12-15T08:45:00+00:00",
+    "data": { "content": "# Idées\n", "format": "markdown",
+              "updated_at": "2026-12-15T08:45:00+00:00" }
+  }
+}
+```
+
+The `data` object is the pad-type-specific content (see
+`PUT …/content`).
+
+### GET /api/v1/pads/{pad_id}/content
+
+Scope: `pads:read`. Content only (the `content` object above), with
+an `ETag` header. Same `404` behaviour as the combined read.
+
+### PUT /api/v1/pads/{pad_id}/content
+
+Scope: `pads:write`. **Replaces the pad's whole content** — this is
+not a merge. Requires `If-Match` (see
+[optimistic concurrency](#optimistic-concurrency-etag--if-match));
+supports `Idempotency-Key`. You need write access to the pad
+(owner/editor), not just read.
+
+Body: `{"data": { … }}` where `data` is the pad-type-specific object,
+max 2 MB of JSON. Shapes by type (unknown extra keys are tolerated
+and preserved; the server stamps a schema version):
+
+- `document`: `{"content": "<markdown>", "format": "markdown"}`
+- `kanban`: `{"columns": [{"id": "col-1", "title": "À faire", "cards": []}, …]}`
+- `gantt`: `{"tasks": []}`
+- `latex`: `{"source": "<tex>"}`
+- `database`: `{"columns": [], "rows": [], "groupBy": null}`
+- `canvas`: `{"files": {}, "elements": [], "appState": {}}` — the
+  Excalidraw scene. Prefer reading a canvas pad and sending back a
+  modified copy of its `data` over constructing one from scratch.
+
+Response `200`: `{"ok": true, "pad_id": "…", "updated_at": "…"}` plus
+the new `ETag` header.
+
+```bash
+# 1. Read, keeping the ETag
+ETAG=$(curl -si "$ALCOVE_BASE_URL/api/v1/pads/$PAD_ID/content" \
+  -H "Authorization: Bearer $ALCOVE_API_TOKEN" \
+  | awk 'tolower($1)=="etag:"{print $2}' | tr -d '\r')
+
+# 2. Replace content, guarded by that ETag
+curl -s -X PUT "$ALCOVE_BASE_URL/api/v1/pads/$PAD_ID/content" \
+  -H "Authorization: Bearer $ALCOVE_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "If-Match: $ETAG" \
+  -d '{"data": {"content": "# Idées\n\n- scanner de briques\n", "format": "markdown"}}'
+```
+
+### PATCH /api/v1/pads/{pad_id}
+
+Scope: `pads:write`. Edit pad metadata. Requires `If-Match`;
+supports `Idempotency-Key`. At least one field is required; omitted
+fields are untouched.
+
+| Field          | Type           | Notes                                  |
+| -------------- | -------------- | -------------------------------------- |
+| `display_name` | string         | 1–100 chars; cannot be `null`.         |
+| `theme`        | string \| null | `"light"`, `"dark"`, or `null` (follow app theme). |
+| `tags`         | string[]       | Max 20 tags, each truncated to 50 chars; empty tags dropped. |
+| `folder`       | string \| null | Max 80 chars; `null`/empty clears the folder. |
+
+Response `200`: `{"ok": true, "pad_id": "…", "updated_at": "…", …changed fields}`
+plus the new `ETag` header.
+
+```bash
+curl -s -X PATCH "$ALCOVE_BASE_URL/api/v1/pads/$PAD_ID" \
+  -H "Authorization: Bearer $ALCOVE_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "If-Match: $ETAG" \
+  -d '{"tags": ["lego", "capteurs"], "folder": "Maker"}'
+```
+
+### GET /api/v1/pads/{pad_id}/members
+
+Scope: `pads:share`. Members of a pad **you own** (sharing management
+is owner-only), oldest first:
+
+```json
+[{ "id": "…", "pad_id": "…", "user_id": "…", "role": "editor",
+   "created_at": "2026-12-15T08:45:00+00:00" }]
+```
+
+`role` is `owner`, `editor`, or `viewer`.
+
+### PUT /api/v1/pads/{pad_id}/members/{user_id}
+
+Scope: `pads:share`. Add a member or change their role (upsert).
+Owner-only. Body `user_id` must match the path.
+
+```bash
+curl -s -X PUT "$ALCOVE_BASE_URL/api/v1/pads/$PAD_ID/members/$USER_ID" \
+  -H "Authorization: Bearer $ALCOVE_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d "{\"user_id\": \"$USER_ID\", \"role\": \"viewer\"}"
+```
+
+`role` is `editor` or `viewer` (the owner cannot be re-added —
+`422 validation_error`). Returns the member object.
+
+### DELETE /api/v1/pads/{pad_id}/members/{user_id}
+
+Scope: `pads:share`. Remove a member. Owner-only; the owner cannot be
+removed (`422`). Returns `204` — including when that user was not a
+member, so retries are safe.
+
+### PUT /api/v1/pads/{pad_id}/sharing
+
+Scope: `pads:share`. Set the pad's sharing policy. Owner-only.
+Returns the updated PadSummary.
+
+```bash
+curl -s -X PUT "$ALCOVE_BASE_URL/api/v1/pads/$PAD_ID/sharing" \
+  -H "Authorization: Bearer $ALCOVE_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"policy": "whitelist"}'
+```
+
+| Policy      | Effect                                                                 |
+| ----------- | ---------------------------------------------------------------------- |
+| `private`   | Only members with an explicit role can read. Editor memberships are removed when leaving `whitelist`; viewers are kept. |
+| `whitelist` | Members can access according to their role (editors write, viewers read). |
+| `public`    | Anyone can read, including anonymous visitors. Editors are removed (public pads are read-only for non-owners); viewers are kept. |
+
+### GET /api/v1/search
+
+Scope: `search:read`. Full-text search over the names and content of
+pads accessible to you.
+
+| Query param | Notes                                            |
+| ----------- | ------------------------------------------------ |
+| `q`         | Required, max 200 chars. Queries under 2 characters (after trimming) return `[]`. Case-insensitive substring match. |
+| `limit`     | Optional, 1–100, default 50.                     |
+
+```bash
+curl -s "$ALCOVE_BASE_URL/api/v1/search?q=capteur&limit=10" \
+  -H "Authorization: Bearer $ALCOVE_API_TOKEN"
+```
+
+```json
+[{ "pad_id": "3f9c…", "pad_name": "Notes", "name_match": false,
+   "matches": [{ "element_id": "", "text": "…capteur…", "excerpt": "…" }] }]
+```
+
+### POST /api/v1/tokens
+
+Session only (browser cookie; token auth → `403 session_required`).
+This is what **Settings → API tokens** calls; you should not need it
+directly, but it is documented for completeness.
+
+Body: `{"name": "CLI portable", "scopes": ["pads:read"], "expires_in_days": 90}`
+— `name` 1–120 chars, `scopes` 1–20 entries from the
+[scope table](#scopes) (unknown scope → `422 validation_error`),
+`expires_in_days` 1–365 (default 90).
+
+Response `201`: the token metadata plus the one-time secret:
+
+```json
+{ "id": "…", "name": "CLI portable", "token_prefix": "0123abcd…",
+  "scopes": ["pads:read"], "created_at": "…", "expires_at": "…",
+  "revoked_at": null, "last_used_at": null,
+  "token": "alcove_at_…" }
+```
+
+### GET /api/v1/tokens
+
+Session only. Your tokens, newest first, metadata only — the secret
+is never returned again. `revoked_at`/`last_used_at` tell you whether
+a token is dead and whether it is still in use.
+
+### DELETE /api/v1/tokens/{token_id}
+
+Session only. Revoke a token; it stops working immediately.
+`204` on success (revoking an already-revoked token also returns
+`204`), `404 not_found` if the token is not yours / does not exist.
+
+## The Alcove CLI
+
+The official CLI ([cli/README.md](../cli/README.md), Python 3.10+,
+zero dependencies) is the reference client for this API:
+
+```bash
+pipx install ./cli    # from a checkout of this repository
+export ALCOVE_BASE_URL="https://alcove.example.com"
+export ALCOVE_API_TOKEN="alcove_at_…"   # Settings → API tokens
+
+alcove whoami                          # me:read
+alcove list                            # pads:read
+alcove search capteur lego             # search:read
+alcove capture "Idée: scanner de briques"   # pads:write, idempotent
+alcove export <pad-id>                 # pads:read, Markdown or --format json
+```
+
+## Versioning policy
+
+- **`/api/v1` is stable.** Within v1, changes are additive only: new
+  endpoints, new optional request fields, new response fields, new
+  scopes, new error `code` values. Clients must ignore unknown
+  response fields and unknown error codes.
+- **Breaking changes go to `/api/v2`** (removing/renaming endpoints or
+  fields, changing types or semantics, tightening validation on
+  previously accepted requests). v1 keeps working alongside v2; a v1
+  removal would be announced here and in the release notes with a
+  migration path, never silently.
+- The pad `data` payloads are the one deliberately loose part of the
+  contract: their per-type shapes evolve with the app, unknown keys
+  must be preserved on round-trips, and the server stamps a schema
+  version into stored content. Treat `data` as opaque unless you are
+  editing a type whose shape is documented above.
+- Internal `/api/*` routes and the generated `/openapi.json` carry no
+  stability promise (see the note at the top).
+
+## Keeping this document honest
+
+`src/backend/tests/test_api_docs_inventory.py` compares the
+[inventory table](#endpoint-inventory) above against the live FastAPI
+router — method, path, and required scope/session for every
+`/api/v1` route — and checks that each route has its own section
+below. If you add or change a v1 endpoint, update this file in the
+same PR or CI fails. Routes intentionally left undocumented must be
+added to the test's explicit exclusion list with a reason; there are
+none today.

@@ -22,6 +22,7 @@ Tokens are created from a logged-in browser session, session-only by
 design: open **Settings → API tokens** in the web UI, name the token,
 tick the scopes below and copy the secret shown once. (Equivalently,
 `POST /api/v1/tokens` from the browser console on your Alcove origin:)
+Full reference: [docs/API.md](../docs/API.md).
 
 ```js
 await fetch('/api/v1/tokens', {
