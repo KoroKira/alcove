@@ -6,6 +6,14 @@ Please **do not open a public issue** for security vulnerabilities.
 
 Instead, use [GitHub's private vulnerability reporting](https://github.com/KoroKira/alcove/security/advisories/new) ("Report a vulnerability" on the Security tab). You should get a first response within a week.
 
+### Disclosure SLA
+
+- **Acknowledgement**: Within **48 hours** of report submission.
+- **Initial triage & assessment**: Within **7 calendar days**.
+- **Remediation & coordinated disclosure**: Critical/High issues targeted within **30 days**; Medium/Low issues within **90 days** (coordinated with the reporter before any public advisory).
+
+For external reviewers, see [docs/SECURITY_AUDIT_CHECKLIST.md](docs/SECURITY_AUDIT_CHECKLIST.md) for the threat model, OWASP ASVS code mapping, and CI scanning verification.
+
 ## Scope & deployment model
 
 Alcove is designed for **local, single-user use on your own machine**. If you expose it on a network or the internet, you must at minimum:
