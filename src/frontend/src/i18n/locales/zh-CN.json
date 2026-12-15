@@ -1196,6 +1196,8 @@
     "quickCaptureHint": "在 Scratch Pad 中记一条闪念",
     "obsidian": "导入 Obsidian 仓库",
     "obsidianHint": "连同文件夹一起导入 Markdown 笔记",
+    "recall": "从 Recall 导入",
+    "recallHint": "Markdown .zip 导出 — 保留标签、来源与出处",
     "bookmarks": "导入书签",
     "bookmarksHint": "Chrome/Firefox/Safari 的 .html 导出 — 每个书签都会变成一个 Pad",
     "bookmarklet": "“保存”书签小工具",
@@ -1228,6 +1230,23 @@
     "summary_plural": "已导入 {{count}} 篇笔记 ✓",
     "retryFailures": "重试 {{count}} 个失败项",
     "retryFailures_plural": "重试 {{count}} 个失败项"
+  },
+  "recall": {
+    "title": "从 Recall 导入",
+    "archiveError": "无法读取压缩包。",
+    "closeBusy": "正在导入，无法关闭",
+    "close": "关闭导入",
+    "closeWait": "请等待导入完成后再关闭此窗口。",
+    "dropTitle": "将 Recall 导出文件（.zip）拖到这里",
+    "dropSub": "在 Recall 中：菜单 → Settings → Export。标签、来源、日期和类型都会保留；重复项会被跳过。",
+    "dropNote": "没有原始标签的卡片会被标记为 recall/non-trié，以区分批量导入与精选内容。",
+    "selectFiles": "选择导出文件",
+    "progressLabel": "Recall 导入进度",
+    "processed": "已处理 {{progress}} / {{total}} 张卡片",
+    "report": "已创建 {{created}} · 重复 {{duplicates}} · 跳过 {{skipped}} · 错误 {{errors}} · 未分类 {{untriaged}}",
+    "moreResults": "… 以及另外 {{count}} 张卡片（见上方报告）",
+    "summary": "已导入 {{count}} 张卡片 ✓",
+    "summary_plural": "已导入 {{count}} 张卡片 ✓"
   },
   "bookmarks": {
     "title": "导入书签",
