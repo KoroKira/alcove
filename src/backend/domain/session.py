@@ -205,7 +205,7 @@ class Session:
             return False, token_data
             
         try:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(timeout=10) as client:
                 refresh_response = await client.post(
                     self.get_token_url(),
                     data={

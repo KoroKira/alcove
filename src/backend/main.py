@@ -242,7 +242,7 @@ async def serve_index_html(
         path = request.url.path if request else "/"
         url = f"{DEV_FRONTEND_URL}{path}"
         try:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(timeout=10) as client:
                 proxy = await client.get(url)
                 return _set_pending_pad(Response(
                     content=proxy.content,
@@ -322,7 +322,7 @@ if PAD_DEV_MODE and not HAS_STATIC_BUILD:
         if request.url.query:
             url += f"?{request.url.query}"
         try:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(timeout=10) as client:
                 resp = await client.get(url, headers={"Accept": request.headers.get("Accept", "*/*")})
                 return Response(
                     content=resp.content,
