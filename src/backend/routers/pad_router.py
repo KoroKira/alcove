@@ -28,6 +28,7 @@ from domain.pad_schema import PadContent
 from domain.user import User
 from application.pads import pad_content
 from application.pads import pad_summary
+from services.webhooks import schedule_pad_event
 # schedule_reindex was removed in Phase 3C — the browser drives reindexing
 # now (manual "Réindexer tout" button) since the server no longer has an
 # Ollama to call for embeddings.
@@ -459,6 +460,7 @@ async def create_new_pad(
                 "groupBy": "c-status",
             }
         await pad.save(session)
+        schedule_pad_event(pad.owner_id, "pad.created", pad)
         return pad.to_dict()
     except HTTPException:
         raise
@@ -535,6 +537,7 @@ async def get_or_create_daily_pad(
         pad.pad_type = "document"
         pad.data = {"content": template, "format": "markdown"}
         await pad.save(session)
+        schedule_pad_event(pad.owner_id, "pad.created", pad)
 
     return pad.to_dict()
 
@@ -934,6 +937,7 @@ async def rename_pad(
     try:
         pad, _ = pad_access
         await pad.rename(session, rename_data.display_name)
+        schedule_pad_event(pad.owner_id, "pad.updated", pad)
         return pad.to_dict()
     except Exception as e:
         raise HTTPException(
@@ -968,6 +972,7 @@ async def restore_pad(
         # and the database row remains authoritative.
         log_best_effort_failure(logger, "restore_cache_invalidate", pad_id=pad_id)
 
+    schedule_pad_event(store.owner_id, "pad.updated", store)
     return pad_summary(store)
 
 @pad_router.delete("/{pad_id}")
@@ -985,6 +990,7 @@ async def delete_pad(
                 detail="Failed to delete pad"
             )
         
+        schedule_pad_event(pad.owner_id, "pad.deleted", pad)
         return {"success": True, "message": "Pad moved to trash"}
     except Exception as e:
         if isinstance(e, HTTPException):
@@ -1004,6 +1010,7 @@ async def update_sharing_policy(
     try:
         pad, _ = pad_access
         await pad.set_sharing_policy(session, policy_update.policy)
+        schedule_pad_event(pad.owner_id, "pad.shared", pad)
         return pad.to_dict()
     except ValueError as e:
         raise HTTPException(
@@ -1026,6 +1033,7 @@ async def add_to_whitelist(
     try:
         pad, _ = pad_access
         await pad.add_to_whitelist(session, whitelist_update.user_id)
+        schedule_pad_event(pad.owner_id, "pad.shared", pad)
         return pad.to_dict()
     except Exception as e:
         raise HTTPException(
@@ -1043,6 +1051,7 @@ async def remove_from_whitelist(
     try:
         pad, _ = pad_access
         await pad.remove_from_whitelist(session, user_id)
+        schedule_pad_event(pad.owner_id, "pad.shared", pad)
         return pad.to_dict()
     except Exception as e:
         raise HTTPException(
@@ -1188,6 +1197,7 @@ async def save_doc_content(
             await _asyncio.get_running_loop().run_in_executor(None, _write_md)
     except Exception:
         log_best_effort_failure(logger, "sync_md_write", pad_id=pad.id)
+    schedule_pad_event(pad.owner_id, "pad.updated", pad)
     return {"ok": True, "updated_at": new_updated_at.isoformat() if new_updated_at else None}
 
 class PadDataSaveRequest(BaseModel):
@@ -1203,6 +1213,7 @@ async def save_pad_data(
     """Generic data save for kanban, gantt, and other structured pad types."""
     pad, _ = pad_access
     new_updated_at = await _cas_save_pad_data(session, pad, body.data, body.expected_updated_at)
+    schedule_pad_event(pad.owner_id, "pad.updated", pad)
     return {"ok": True, "updated_at": new_updated_at.isoformat() if new_updated_at else None}
 
 
@@ -1382,6 +1393,7 @@ async def update_tags(
     pad, _ = pad_access
     cleaned = [t.strip()[:50] for t in (tags_update.tags or []) if t.strip()][:20]
     await pad.update_tags(session, cleaned)
+    schedule_pad_event(pad.owner_id, "pad.updated", pad)
     return {"tags": pad.tags}
 
 
@@ -1395,6 +1407,7 @@ async def update_folder(
     pad, _ = pad_access
     folder = (folder_update.folder or "").strip()[:80] or None
     await pad.update_folder(session, folder)
+    schedule_pad_event(pad.owner_id, "pad.updated", pad)
     return {"folder": pad.folder}
 
 
