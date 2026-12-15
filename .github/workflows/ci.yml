@@ -1,5 +1,12 @@
 name: CI
 
+# Python is pinned to 3.11 in every job below: that is what production runs
+# (Dockerfile: python:3.11-slim). CI used to run 3.12, which hid the
+# 2026-12-15 boot crash (pydantic rejects typing.TypedDict on < 3.12, fixed
+# in #99). No 3.11+3.12 matrix: a single Gitea runner would pay double for
+# the backend/database jobs, and 3.12 green proves nothing about the prod
+# image. When the Dockerfile base image moves, bump these pins in the same PR.
+
 on:
   push:
     branches: [ "main" ]
@@ -15,7 +22,7 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.11"
           cache: pip
           cache-dependency-path: src/backend/requirements.txt
 
@@ -23,6 +30,13 @@ jobs:
         working-directory: src/backend
         run: |
           pip install -r requirements.txt -r requirements-dev.txt
+
+      # Fail fast on boot breakage (the 2026-12-15 incident class): import
+      # the full FastAPI app in a fresh interpreter on the prod Python and
+      # serve /openapi.json through TestClient, before the long suite.
+      - name: Boot smoke (full app import + ASGI, prod Python)
+        working-directory: src/backend
+        run: python -m pytest tests/test_app_import_smoke.py -v
 
       - name: Run tests
         working-directory: src/backend
@@ -69,7 +83,7 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.11"
           cache: pip
           cache-dependency-path: src/backend/requirements.txt
 
@@ -170,7 +184,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
       - name: Python dependencies
         run: |
           pip install pip-audit
@@ -207,7 +221,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.11"
       - name: Install numpy (only dependency of the eval harness)
         run: pip install numpy==2.4.6
       - name: RAG ranking eval (lexical / semantic / hybrid)
