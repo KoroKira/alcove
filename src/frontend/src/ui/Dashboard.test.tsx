@@ -101,6 +101,17 @@ describe('Dashboard card mini-previews (anti-slop)', () => {
     );
   });
 
+  it('shows a sober provenance line on ingested cards', async () => {
+    renderDashboard([tab({
+      id: 'doc-1', title: 'Vidéo thermo', padType: 'document',
+      sourceUrl: 'https://www.youtube.com/watch?v=abc',
+      sourceType: 'youtube', sourceAuthor: 'Arte',
+      sourceTransform: 'subtitles', ingestedAt: '2026-12-10T10:00:00Z',
+    })]);
+    await waitFor(() => expect(screen.getAllByText(/Arte/).length).toBeGreaterThan(0));
+    expect(screen.getAllByText(/provenance\.types\.youtube/).length).toBeGreaterThan(0);
+  });
+
   it('guides empty pads with a per-type hint', async () => {
     renderDashboard([tab({ id: 'kanban-empty', title: 'Vide', padType: 'kanban' })]);
     await waitFor(() => expect(screen.getByText('dashboard.emptyKanbanHint')).toBeTruthy());

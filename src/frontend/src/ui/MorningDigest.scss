@@ -1,0 +1,112 @@
+/* Morning digest: same matte violet family as the resume block.
+   Accent is a hint (icon, thin border), never a glow or gradient. */
+.morning-digest {
+  margin: 22px var(--ap-space-5) 0;
+  padding: 18px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ap-accent) 5%, var(--ap-bg1));
+  border: 1px solid color-mix(in srgb, var(--ap-accent) 16%, transparent);
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--ap-space-3);
+    margin-bottom: 14px;
+    small { color: var(--ap-text2); font-size: var(--ap-text-xs); }
+  }
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--ap-text0);
+    font-size: 15px;
+    font-weight: 600;
+    svg { color: var(--ap-accent); }
+  }
+
+  &__cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 18px 28px;
+  }
+  &__block-title {
+    color: var(--ap-text2);
+    font-size: var(--ap-text-xs);
+    font-weight: 600;
+    letter-spacing: .04em;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+
+  &__due {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    strong { color: var(--ap-text0); font-size: var(--ap-text-base); }
+    > span { color: var(--ap-text2); font-size: var(--ap-text-xs); }
+  }
+  &__cards, &__folders {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  &__cards li {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    small { color: var(--ap-text2); font-size: var(--ap-text-xs); }
+  }
+  &__cards button, &__folder-pads button {
+    background: none;
+    border: 0;
+    color: var(--ap-text0);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--ap-text-sm);
+    padding: 0;
+    text-align: left;
+    &:hover { color: var(--ap-accent); }
+  }
+  &__cards span { color: var(--ap-text0); font-size: var(--ap-text-sm); }
+
+  &__folder {
+    align-items: center;
+    background: none;
+    border: 0;
+    color: var(--ap-text0);
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    gap: 7px;
+    padding: 0;
+    text-align: left;
+    svg { color: var(--ap-accent); flex-shrink: 0; }
+    small { color: var(--ap-text2); font-size: var(--ap-text-xs); }
+    &:hover .morning-digest__folder-name { color: var(--ap-accent); }
+  }
+  &__folder-name { font-size: var(--ap-text-sm); font-weight: 600; }
+  &__folder-pads {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 4px 0 0 21px;
+    button { color: var(--ap-text2); font-size: var(--ap-text-xs); }
+  }
+  &__more { color: var(--ap-text2); display: block; font-size: var(--ap-text-xs); margin-top: 10px; }
+
+  @media (max-width: 640px) {
+    margin: 14px var(--ap-space-3) 0;
+    padding: var(--ap-space-3);
+    &__head { align-items: flex-start; flex-direction: column; gap: var(--ap-space-1); }
+    &__cards button, &__folder, &__folder-pads button {
+      align-items: center;
+      display: inline-flex;
+      min-height: 44px;
+    }
+    &__folder-pads { margin-left: 0; }
+  }
+}

@@ -9,6 +9,7 @@ truth:
 - ``POST   /api/review/cards/{id}/grade`` apply FSRS-5 + log activity
 - ``DELETE /api/review/cards/{id}``
 - ``GET    /api/review/stats``            dashboard due counts/streak/activity
+- ``GET    /api/review/digest``           morning digest: due cards + dormant folders
 - ``POST   /api/review/quiz-results``     quiz errors feed the queue (#120)
 
 Day indexes follow the frontend unit (``floor(ts/86400000)``); clients
@@ -360,6 +361,28 @@ async def get_stats(
         "activity": activity,
         "today": day,
     }
+
+
+@review_router.get("/digest")
+async def get_digest(
+    today: Optional[int] = None,
+    card_limit: int = Query(default=5, ge=1, le=50),
+    folder_limit: int = Query(default=3, ge=1, le=10),
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Morning digest (resurfacing): due cards + dormant folders.
+
+    Read-only, no streak and no overdue shaming — see
+    services.daily_digest. The MCP ``daily_digest`` tool returns the
+    same payload for agent nudges.
+    """
+    from services.daily_digest import build_daily_digest
+
+    return await build_daily_digest(
+        session, user.id, _day(today),
+        card_limit=card_limit, folder_limit=folder_limit,
+    )
 
 
 @review_router.post("/quiz-results")

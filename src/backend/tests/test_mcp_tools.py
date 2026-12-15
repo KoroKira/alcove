@@ -20,6 +20,7 @@ def test_no_tool_can_delete_and_only_edit_pad_changes_existing_text():
     assert {"confirm", "expected_updated_at"} <= set(edit["inputSchema"]["required"])
     assert edit["inputSchema"]["properties"]["confirm"]["const"] is True
     assert mcp._READ_TOOLS.isdisjoint({"write_note", "append_to_pad", "edit_pad", "organize_pad"})
+    assert "daily_digest" in mcp._READ_TOOLS  # morning nudge, never a write
     assert set(mcp._TOOL_HANDLERS) == {tool["name"] for tool in mcp._TOOLS}  # no hidden handler
 
 
@@ -46,6 +47,12 @@ def test_no_tool_can_delete_and_only_edit_pad_changes_existing_text():
     ("organize_pad", {"pad_id": str(uuid4()), "expected_updated_at": "2026-01-01T00:00:00+00:00", "content": "x"}, False),
     ("workspace_overview", {}, True),
     ("workspace_overview", {"x": 1}, False),
+    ("daily_digest", {}, True),
+    ("daily_digest", {"card_limit": 5, "folder_limit": 3}, True),
+    ("daily_digest", {"card_limit": 0}, False),
+    ("daily_digest", {"folder_limit": 11}, False),
+    ("daily_digest", {"card_limit": True}, False),
+    ("daily_digest", {"streak": 1}, False),
     ("append_to_pad", {"pad_id": str(uuid4()), "content": "hi", "expected_updated_at": "2026-01-01T00:00:00+00:00"}, True),
     ("append_to_pad", {"pad_id": str(uuid4()), "content": "hi"}, False),
     ("append_to_pad", {"pad_id": str(uuid4()), "content": "   ", "expected_updated_at": "2026-01-01T00:00:00+00:00"}, False),

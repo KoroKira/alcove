@@ -1644,5 +1644,51 @@
     "moveToFolder": "Move to \"{{folder}}\"",
     "moved": "Filed",
     "moveError": "Move failed, try again."
+  },
+  "digest": {
+    "title": "This morning",
+    "subtitle": "Due cards and folders resurfacing, at your pace",
+    "dueToday_one": "{{count}} card due",
+    "dueToday_other": "{{count}} cards due",
+    "dueThisWeek_one": "+{{count}} this week",
+    "dueThisWeek_other": "+{{count}} this week",
+    "reviewCta": "Review",
+    "dormantTitle": "Dormant folders",
+    "padCount_one": "{{count}} pad",
+    "padCount_other": "{{count}} pads",
+    "dormantDays_one": "untouched for {{count}} day",
+    "dormantDays_other": "untouched for {{count}} days",
+    "openFolder": "Open folder {{folder}}",
+    "moreDormant_one": "+{{count}} more dormant folder",
+    "moreDormant_other": "+{{count}} more dormant folders"
+  },
+  "provenance": {
+    "source": "Source:",
+    "author": "Author: {{author}}",
+    "transform": "Transform: {{transform}}",
+    "addedOn": "Added on {{date}}",
+    "types": {
+      "web": "Web",
+      "youtube": "YouTube",
+      "pdf": "PDF",
+      "reddit": "Reddit",
+      "file": "File",
+      "media": "Media",
+      "obsidian": "Obsidian",
+      "notion": "Notion",
+      "recall": "Recall",
+      "bookmarks": "Bookmarks",
+      "manual": "Manual",
+      "agent": "Agent"
+    },
+    "transforms": {
+      "subtitles": "subtitles",
+      "transcript": "transcript",
+      "extract": "extraction",
+      "import": "import",
+      "ocr": "OCR",
+      "agent": "agent",
+      "manual": "manual"
+    }
   }
 }
