@@ -10,7 +10,7 @@ export const WebSocketMessageSchema = z.object({
   timestamp: z.string().datetime({ offset: true, message: "Invalid timestamp format" }),
   user_id: z.string().optional(),
   connection_id: z.string().optional(),
-  data: z.any().optional(),
+  data: z.unknown().optional(),
 });
 export type WebSocketMessage = z.infer<typeof WebSocketMessageSchema>;
 
@@ -294,7 +294,7 @@ class Portal {
     this.socket?.send(JSON.stringify(payload));
   }
 
-  public sendMessage(type: string, data?: any): void {
+  public sendMessage(type: string, data?: unknown): void {
     const messagePayload: WebSocketMessage = {
       type,
       pad_id: this.roomId,

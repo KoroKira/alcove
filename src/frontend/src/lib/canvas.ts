@@ -71,17 +71,18 @@ export function resolveCanvasItemColors(
   };
 }
 
-export function adaptSceneToTheme(scene: any, bg: string, ink: string, dark: boolean, previousInk?: string) {
+export function adaptSceneToTheme<T extends object>(
+  scene: T & { appState?: unknown }, bg: string, ink: string, dark: boolean, previousInk?: string,
+): T & { appState: Partial<AppState> } {
   if (!scene) return scene;
-  return {
-    ...scene,
-    appState: {
-      ...(scene.appState ?? {}),
-      theme: dark ? 'dark' : 'light',
-      viewBackgroundColor: bg,
-      ...resolveCanvasItemColors(scene.appState, ink, previousInk),
-    },
+  const previousAppState = scene.appState as Partial<AppState> | undefined;
+  const appState: Partial<AppState> = {
+    ...(previousAppState ?? {}),
+    theme: dark ? 'dark' : 'light',
+    viewBackgroundColor: bg,
+    ...resolveCanvasItemColors(previousAppState, ink, previousInk),
   };
+  return { ...scene, appState };
 }
 
 /**
@@ -89,10 +90,11 @@ export function adaptSceneToTheme(scene: any, bg: string, ink: string, dark: boo
  * @param data The canvas data to normalize
  * @returns Normalized canvas data
  */
-export function normalizeCanvasData(data: any) {
+export function normalizeCanvasData<T extends object>(
+  data: T & { appState?: unknown },
+): T & { appState: Partial<AppState> } {
   if (!data) return data;
-  
-  const appState = { ...data.appState };
+  const appState: Partial<AppState> = { ...(data.appState as Partial<AppState> | undefined) };
   
   // Remove width and height properties
   if ("width" in appState) {
@@ -103,18 +105,20 @@ export function normalizeCanvasData(data: any) {
   }
 
   // Preserve existing pad settings if they exist, otherwise create new ones
-  const existingPad = appState.pad || {};
+  const existingPad: Partial<AppState['pad']> = appState.pad || {};
   const existingUserSettings = existingPad.userSettings || {};
-  
-  // Merge existing pad properties with our updates
-  appState.pad = { 
-    ...existingPad,  // Preserve all existing properties (uniqueId, displayName, etc.)
+
+  // Merge existing pad properties with our updates. The cast only asserts
+  // the shape Excalidraw expects; whatever fields the stored scene carried
+  // (uniqueId, displayName, …) are preserved verbatim by the spread.
+  appState.pad = {
+    ...existingPad,
     // Merge existing user settings with default settings
     userSettings: {
       ...DEFAULT_SETTINGS,
       ...existingUserSettings
     }
-  };
+  } as AppState['pad'];
   
   // Reset collaborators (https://github.com/excalidraw/excalidraw/issues/8637)
   appState.collaborators = new Map();

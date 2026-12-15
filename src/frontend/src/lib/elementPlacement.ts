@@ -50,7 +50,7 @@ export function findNonOverlappingPosition(
   y: number,
   width: number,
   height: number,
-  elements: readonly any[],
+  elements: readonly ExcalidrawElement[],
   bufferPercentage: number = 10
 ): { x: number; y: number } {
   const newRect = { x, y, width, height };
