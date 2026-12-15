@@ -664,6 +664,14 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
   const selectedTask = tasks.find(t => t.id === selectedId) ?? null;
   const viewStart = addDays(today(), viewOffset);
   const viewDays = 90;
+  const viewEnd = addDays(viewStart, viewDays);
+  // Tasks exist but none overlaps the visible window: the chart used to be
+  // a blank grid with no explanation. Offer a jump to the first task.
+  const hasVisibleTask = tasks.some(task => task.end >= viewStart && task.start < viewEnd);
+  const jumpToFirstTask = () => {
+    const first = [...tasks].sort((a, b) => a.start.localeCompare(b.start))[0];
+    if (first) setViewOffset(daysBetween(today(), first.start) - 7);
+  };
 
   return (
     <div className="gantt" ref={boardRef}>
@@ -757,6 +765,22 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
               onSelect={id => setSelectedId(id === selectedId ? null : id)}
             />
           </div>
+          {tasks.length > 0 && !hasVisibleTask && (
+            <div className="gantt__empty">
+              <div className="gantt__empty-card">
+                <EmptyState
+                  title={t('gantt.emptyPeriodTitle')}
+                  description={t('gantt.emptyPeriodDescription')}
+                  action={(
+                    <span className="gantt__empty-actions">
+                      <Button size="sm" onClick={jumpToFirstTask}>{t('gantt.emptyPeriodAction')}</Button>
+                      <Button variant="ghost" size="sm" onClick={() => setViewOffset(0)}>{t('gantt.today')}</Button>
+                    </span>
+                  )}
+                />
+              </div>
+            </div>
+          )}
           {tasks.length === 0 && (
             <div className="gantt__empty">
               <div className="gantt__empty-card">

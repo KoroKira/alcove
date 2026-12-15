@@ -30,7 +30,7 @@
   background: var(--ap-bg2);
   border: 1px solid var(--ap-bg3);
   border-radius: var(--ap-radius-md);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--ap-shadow-sm);
   display: flex;
   flex-direction: column;
   left: 0;
@@ -455,8 +455,9 @@
   }
 }
 
-/* Guided empty state over the (otherwise blank) chart grid: one matte
-   surface card, no glow/glass, actions = first task or first milestone. */
+/* Guided empty state over the (otherwise blank) chart grid: one compact
+   matte card, left-aligned like a tool panel (rare violet edge), no
+   glow/glass. Also used when tasks exist outside the visible period. */
 .gantt__empty {
   align-items: center;
   display: flex;
@@ -470,17 +471,22 @@
 .gantt__empty-card {
   background: var(--ap-bg1);
   border: 1px solid var(--ap-bg3);
-  border-radius: var(--ap-radius-lg);
-  max-width: 420px;
+  border-left: 3px solid var(--ap-accent);
+  border-radius: var(--ap-radius-md);
+  max-width: 380px;
   pointer-events: auto;
   width: 100%;
 
-  .ap-empty { padding: var(--ap-space-6) var(--ap-space-5); }
+  .ap-empty {
+    align-items: flex-start;
+    padding: var(--ap-space-5);
+    text-align: left;
+  }
 }
 
 .gantt__empty-actions {
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--ap-space-2);
-  justify-content: center;
+  justify-content: flex-start;
 }
