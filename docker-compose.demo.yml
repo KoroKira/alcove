@@ -37,6 +37,11 @@ services:
   redis:
     image: redis:alpine
     container_name: alcove-demo-redis
+    # The sh -c command below bypasses the image entrypoint privilege
+    # drop, so with cap_drop ALL root has no DAC_OVERRIDE and cannot read
+    # an existing 999-owned dump.rdb (mode 600) on the volume: crash-loop
+    # on restart. Run as the image's redis user (uid 999, gid 1000).
+    user: "999:1000"
     environment:
       # Required: the demo Redis must never run unauthenticated, even on
       # the internal network. Set DEMO_REDIS_PASSWORD in the demo .env
@@ -112,7 +117,13 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    networks: [demo-network]
+    networks:
+      demo-network:
+        # Demo-specific DNS name the nginx proxy targets. The bare
+        # service name "pad" also resolves to the production pad on the
+        # shared ingress network (see deploy/demo/default.conf), so it
+        # must never be used as the demo upstream.
+        aliases: [alcove-demo-pad]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/app/config')"]
       interval: 30s

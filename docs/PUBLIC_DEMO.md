@@ -53,6 +53,16 @@ nginx, Cloudflare Tunnel, …) in front of it and make sure
 `FRONTEND_URL`/`ALLOWED_ORIGINS` match the public origin exactly — the
 dev-mode host guard rejects unknown `Host` headers.
 
+Two names in this stack are load-bearing. The nginx proxy targets
+`alcove-demo-pad` (a network alias declared on the demo pad service), never
+the bare service name `pad`: the proxy also joins the shared ingress
+network, where a production pad registers the same `pad` alias, and Docker
+DNS would then resolve the demo upstream to both containers. And the demo
+Redis runs as `user: "999:1000"` (the image redis user) because its `sh -c`
+command bypasses the entrypoint privilege drop; as root with
+`cap_drop: [ALL]` it cannot read an existing 999-owned `dump.rdb` and
+crash-loops on restart.
+
 No Ollama runs in the demo stack on purpose: anonymous AI generation is a
 compute-abuse magnet, so the AI panel shows its offline state. If you
 really want it, add an Ollama service, point `OLLAMA_URL` at it, and put
