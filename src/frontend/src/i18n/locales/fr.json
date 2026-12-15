@@ -1196,6 +1196,8 @@
     "quickCaptureHint": "Une note flash dans le pad Scratch",
     "obsidian": "Importer un vault Obsidian",
     "obsidianHint": "Notes Markdown importées avec leurs dossiers",
+    "recall": "Importer depuis Recall",
+    "recallHint": "Export Markdown .zip — tags, source et provenance conservés",
     "bookmarks": "Importer des favoris",
     "bookmarksHint": "Export .html Chrome/Firefox/Safari — chaque favori devient un pad",
     "bookmarklet": "Bookmarklet « Enregistrer »",
@@ -1228,6 +1230,23 @@
     "summary_plural": "{{count}} notes importées ✓",
     "retryFailures": "Réessayer les {{count}} échec",
     "retryFailures_plural": "Réessayer les {{count}} échecs"
+  },
+  "recall": {
+    "title": "Importer depuis Recall",
+    "archiveError": "Archive illisible.",
+    "closeBusy": "Import en cours, fermeture indisponible",
+    "close": "Fermer l'import",
+    "closeWait": "Attends la fin de l'import pour fermer cette fenêtre.",
+    "dropTitle": "Glisse ton export Recall (.zip) ici",
+    "dropSub": "Dans Recall : menu → Settings → Export. Tags, source, date et type sont conservés ; les doublons sont ignorés.",
+    "dropNote": "Les cartes sans tag d'origine sont taguées recall/non-trié pour séparer le fonds importé du curé.",
+    "selectFiles": "Sélectionner l'export",
+    "progressLabel": "Progression de l'import Recall",
+    "processed": "{{progress}} / {{total}} cartes traitées",
+    "report": "{{created}} créées · {{duplicates}} doublons · {{skipped}} ignorées · {{errors}} erreurs · {{untriaged}} non triées",
+    "moreResults": "… et {{count}} autres cartes (voir le rapport ci-dessus)",
+    "summary": "{{count}} carte importée ✓",
+    "summary_plural": "{{count}} cartes importées ✓"
   },
   "bookmarks": {
     "title": "Importer des favoris",
