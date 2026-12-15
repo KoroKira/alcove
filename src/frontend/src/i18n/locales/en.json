@@ -373,24 +373,12 @@
   "auth": {
     "signIn": "Sign in",
     "signOut": "Sign out",
-    "description": "Welcome to your <strong>whiteboard IDE</strong>. <br /><br /> Open <strong>terminals</strong>, <strong>VSCode</strong>, or <strong>Cursor</strong> in your pad, and start coding right away.",
-    "warning": "This is an open-source project in beta.<br /> Back up your work!",
-    "logoMessage1": "Hello there!",
-    "logoMessage2": "Welcome to Alcove!",
-    "logoMessage3": "Ready to code?",
-    "logoMessage4": "Let's build something cool!",
-    "logoMessage5": "Code, collaborate, create!",
-    "logoMessage6": "Happy coding!",
-    "logoMessage7": "Ideas become reality here!",
-    "logoMessage8": "Let's get productive!",
-    "logoMessage9": "Let's turn ideas into code!",
+    "description": "Your <strong>visual workspace</strong>, self-hosted.<br /><br />Canvas, documents, kanban and Gantt, with AI running on your own machine. Access is by invitation only.",
+    "warning": "Alcove is in beta: remember to back up your work.",
     "verificationUnavailable": "We couldn't verify your session. You may not be signed out; check your connection and try again.",
     "retry": "Try again",
     "expired": "The sign-in expired or was already used. Start it again with the button below.",
-    "registrationContact": "To request an account, send a message to <link>{{email}}</link>.",
-    "githubStar": "Star",
-    "githubStarAria": "Star KoroKira/alcove on GitHub",
-    "logoAlt": "Alcove logo"
+    "registrationContact": "To request an account, send a message to <link>{{email}}</link>."
   },
   "ai": {
     "title": "AI Assistant",
@@ -1470,6 +1458,18 @@
     "hintFull": "← → navigate · N notes · Esc exit",
     "overview": "Overview",
     "cardsCount": "{{count}} card(s)"
+  },
+  "invitations": {
+    "title": "Invitations",
+    "hint": "Alcove is invite-only. Links are single-use and expire after 7 days.",
+    "emailLabel": "Email address of the person to invite",
+    "create": "Create invitation link",
+    "linkLabel": "Link to send (single-use, 7 days)",
+    "pendingTitle_one": "Pending request ({{count}})",
+    "pendingTitle_other": "Pending requests ({{count}})",
+    "approve": "Approve",
+    "reject": "Reject",
+    "recentTitle": "Recent invitations"
   },
   "settings": {
     "title": "Settings",

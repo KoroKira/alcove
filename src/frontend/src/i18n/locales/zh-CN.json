@@ -134,24 +134,12 @@
   "auth": {
     "signIn": "登录",
     "signOut": "退出登录",
-    "description": "欢迎使用你的<strong>白板 IDE</strong>。<br /><br />在 Pad 中打开<strong>终端</strong>、<strong>VSCode</strong> 或 <strong>Cursor</strong>，立即开始编码。",
-    "warning": "这是一个处于测试阶段的开源项目。<br />请备份你的工作！",
-    "logoMessage1": "你好！",
-    "logoMessage2": "欢迎使用 Alcove！",
-    "logoMessage3": "准备好编码了吗？",
-    "logoMessage4": "让我们打造点酷东西！",
-    "logoMessage5": "编码、协作、创造！",
-    "logoMessage6": "编码愉快！",
-    "logoMessage7": "想法在此变为现实！",
-    "logoMessage8": "让我们高效起来！",
-    "logoMessage9": "把想法变成代码！",
+    "description": "你的<strong>可视化工作区</strong>，自行托管。<br /><br />画布、文档、看板与甘特图，AI 在你自己的机器上运行。仅限受邀访问。",
+    "warning": "Alcove 处于测试阶段：请记得备份你的工作。",
     "verificationUnavailable": "无法验证您的会话。您不一定已退出登录；请检查连接后重试。",
     "retry": "重试",
     "expired": "登录已过期或已被使用。请使用下方按钮重新登录。",
-    "registrationContact": "如需申请账号，请发送邮件至 <link>{{email}}</link>。",
-    "githubStar": "Star",
-    "githubStarAria": "在 GitHub 上为 KoroKira/alcove 点星",
-    "logoAlt": "Alcove 标志"
+    "registrationContact": "如需申请账号，请发送邮件至 <link>{{email}}</link>。"
   },
   "canvas": {
     "emptySubtitle": "自由绘制，或从笔记、模板开始。",
@@ -1470,6 +1458,18 @@
     "hintFull": "← → 导航 · N 备注 · Esc 退出",
     "overview": "总览",
     "cardsCount": "{{count}} 张卡片"
+  },
+  "invitations": {
+    "title": "邀请",
+    "hint": "Alcove 仅限受邀使用。链接为一次性使用，7 天后过期。",
+    "emailLabel": "受邀者的电子邮箱",
+    "create": "创建邀请链接",
+    "linkLabel": "要发送的链接（一次性，7 天）",
+    "pendingTitle_one": "待处理请求（{{count}}）",
+    "pendingTitle_other": "待处理请求（{{count}}）",
+    "approve": "批准",
+    "reject": "拒绝",
+    "recentTitle": "最近的邀请"
   },
   "settings": {
     "title": "设置",

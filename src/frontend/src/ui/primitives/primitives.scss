@@ -257,16 +257,17 @@
   font-family: var(--ap-font-ui);
   color: var(--ap-text1);
 
+  /* Small matte mark, not a decorative tile (anti-slop lot 6). */
   &__icon {
     display: grid;
     place-items: center;
-    width: 48px;
-    height: 48px;
-    border-radius: var(--ap-radius-xl);
+    width: 36px;
+    height: 36px;
+    border-radius: var(--ap-radius-md);
     background: var(--ap-bg1);
     color: var(--ap-text2);
     margin-bottom: var(--ap-space-1);
-    svg { width: var(--ap-icon-lg); height: var(--ap-icon-lg); }
+    svg { width: var(--ap-icon-md); height: var(--ap-icon-md); }
   }
   &__title {
     margin: 0;

@@ -373,24 +373,12 @@
   "auth": {
     "signIn": "Iniciar sesión",
     "signOut": "Cerrar sesión",
-    "description": "Bienvenido a tu <strong>IDE pizarra</strong>. <br /><br /> Abre <strong>terminales</strong>, <strong>VSCode</strong> o <strong>Cursor</strong> en tu pad y empieza a programar al instante.",
-    "warning": "Este es un proyecto de código abierto en beta.<br /> ¡Haz una copia de seguridad de tu trabajo!",
-    "logoMessage1": "¡Hola!",
-    "logoMessage2": "¡Bienvenido a Alcove!",
-    "logoMessage3": "¿Listo para programar?",
-    "logoMessage4": "¡Construyamos algo genial!",
-    "logoMessage5": "¡Programa, colabora, crea!",
-    "logoMessage6": "¡Feliz programación!",
-    "logoMessage7": "¡Aquí las ideas se hacen realidad!",
-    "logoMessage8": "¡A ser productivos!",
-    "logoMessage9": "¡Convirtamos las ideas en código!",
+    "description": "Tu <strong>espacio de trabajo visual</strong>, autoalojado.<br /><br />Canvas, documentos, kanban y Gantt, con IA en tu propia máquina. Acceso solo por invitación.",
+    "warning": "Alcove está en beta: haz una copia de seguridad de tu trabajo.",
     "verificationUnavailable": "No se pudo verificar tu sesión. Puede que no hayas cerrado sesión; comprueba tu conexión e inténtalo de nuevo.",
     "retry": "Reintentar",
     "expired": "El inicio de sesión caducó o ya se utilizó. Vuelve a iniciarlo con el botón de abajo.",
-    "registrationContact": "Para solicitar una cuenta, envía un mensaje a <link>{{email}}</link>.",
-    "githubStar": "Star",
-    "githubStarAria": "Dar una estrella a KoroKira/alcove en GitHub",
-    "logoAlt": "Logotipo de Alcove"
+    "registrationContact": "Para solicitar una cuenta, envía un mensaje a <link>{{email}}</link>."
   },
   "ai": {
     "title": "Asistente IA",
@@ -1470,6 +1458,18 @@
     "hintFull": "← → navegar · N notas · Esc salir",
     "overview": "Vista general",
     "cardsCount": "{{count}} tarjeta(s)"
+  },
+  "invitations": {
+    "title": "Invitaciones",
+    "hint": "Alcove funciona solo por invitación. Los enlaces son de un solo uso y caducan a los 7 días.",
+    "emailLabel": "Correo de la persona a invitar",
+    "create": "Crear enlace de invitación",
+    "linkLabel": "Enlace para enviar (un solo uso, 7 días)",
+    "pendingTitle_one": "Solicitud pendiente ({{count}})",
+    "pendingTitle_other": "Solicitudes pendientes ({{count}})",
+    "approve": "Aprobar",
+    "reject": "Rechazar",
+    "recentTitle": "Invitaciones recientes"
   },
   "settings": {
     "title": "Ajustes",

@@ -1,6 +1,5 @@
 .theme-picker__backdrop {
   align-items: center;
-  backdrop-filter: blur(6px);
   background: rgba(0, 0, 0, 0.6);
   bottom: 0;
   display: flex;
@@ -104,7 +103,6 @@
 
 .theme-picker__fake-sidebar {
   align-items: flex-start;
-  backdrop-filter: blur(4px);
   border-radius: var(--ap-radius-sm);
   display: flex;
   flex-direction: column;
