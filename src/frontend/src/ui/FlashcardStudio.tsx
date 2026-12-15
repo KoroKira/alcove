@@ -231,17 +231,19 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
       .filter(({ index }) => kept.has(index));
     setSaving(true); setError('');
     try {
-      const payload: CardToSave[] = chosen.map(({ card, index }) => ({
-        question: card.q,
-        answer: card.a,
-        // 'generated' is a synthetic pad id, not a real pad.
-        pad_id: card.padId && card.padId !== 'generated' ? card.padId : null,
-        pad_title: card.padName ?? null,
-        origin: pendingOrigin,
-        ...(legacyFsrsState(card.padId, index, card.q)
-          ? { fsrs: legacyFsrsState(card.padId, index, card.q) }
-          : {}),
-      }));
+      const payload: CardToSave[] = chosen.map(({ card, index }) => {
+        const item: CardToSave = {
+          question: card.q,
+          answer: card.a,
+          // 'generated' is a synthetic pad id, not a real pad.
+          pad_id: card.padId && card.padId !== 'generated' ? card.padId : null,
+          pad_title: card.padName ?? null,
+          origin: pendingOrigin,
+        };
+        const legacy = legacyFsrsState(card.padId, index, card.q);
+        if (legacy) item.fsrs = legacy;
+        return item;
+      });
       const data = await saveCards(payload);
       setPending(null);
       setQueueInfo(prev => prev
