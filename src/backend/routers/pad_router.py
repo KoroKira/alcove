@@ -8,7 +8,8 @@ import json
 import re
 from uuid import UUID
 from datetime import datetime, timezone
-from typing import Dict, List, NotRequired, Optional, Tuple, TypedDict
+from typing import Dict, List, Optional, Tuple
+from typing_extensions import NotRequired, TypedDict
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import update as sa_update, select as sa_select, text as sa_text

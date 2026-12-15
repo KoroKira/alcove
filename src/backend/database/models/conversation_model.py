@@ -1,6 +1,7 @@
 from uuid import UUID
 from datetime import datetime
-from typing import List, Optional, TypedDict
+from typing import List, Optional
+from typing_extensions import TypedDict
 
 from sqlalchemy import Column, String, ForeignKey, Index, select, delete, update
 from sqlalchemy import UUID as SQLUUID

@@ -1,5 +1,6 @@
 from uuid import UUID
-from typing import TYPE_CHECKING, List, Optional, TypedDict
+from typing import TYPE_CHECKING, List, Optional
+from typing_extensions import TypedDict
 from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -1,7 +1,8 @@
 """Read-oriented pad use cases used by both legacy and versioned APIs."""
 
 from copy import deepcopy
-from typing import List, Optional, Tuple, TypedDict, Union
+from typing import List, Optional, Tuple, Union
+from typing_extensions import TypedDict
 from uuid import UUID
 
 from sqlalchemy import and_, exists, or_, select
