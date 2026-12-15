@@ -163,6 +163,18 @@
   border-radius: var(--ap-radius-lg);
   padding: 10px 12px;
   transition: border-color var(--ap-motion-fast);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+
+  > .model-mgr__entry-top,
+  > .model-mgr__entry-meta,
+  > .model-mgr__entry-desc { grid-column: 1; min-width: 0; }
+  > .model-mgr__entry-actions {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: center;
+  }
 
   &--installed {
     border-color: rgba(var(--ap-green-rgb), 0.3);
@@ -218,7 +230,11 @@
   font-size: 11px;
   color: var(--ap-text2);
   line-height: 1.45;
-  margin-bottom: 8px;
+  margin-bottom: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .model-mgr__entry-actions {

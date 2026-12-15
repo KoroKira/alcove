@@ -161,6 +161,7 @@
 }
 
 .ap-dialog {
+  box-sizing: border-box;
   z-index: var(--ap-z-modal);
   width: min(100%, 520px);
   max-height: calc(100dvh - var(--ap-space-8));
@@ -200,6 +201,12 @@
     margin-top: var(--ap-space-6);
     flex-wrap: wrap;
   }
+}
+
+/* Phones: keep a visible margin around dialogs instead of edge-to-edge. */
+@media (max-width: 768px) {
+  .ap-dialog-overlay { padding: var(--ap-space-3); }
+  .ap-dialog { padding: var(--ap-space-4); }
 }
 
 @keyframes ap-fade-in { from { opacity: 0; } }

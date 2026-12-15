@@ -182,6 +182,34 @@
   &::-webkit-scrollbar-thumb { background: var(--ap-bg3); border-radius: 2px; }
 }
 
+/* Phones (issue #117): one column plus a clear peek of the next, snap
+   scrolling, schema panel as an overlay instead of a fixed column. */
+@media (max-width: 768px) {
+  .kanban__main { position: relative; }
+  .kanban__board {
+    gap: 10px;
+    padding: 12px;
+    scroll-snap-type: x proximity;
+  }
+  .kanban__column {
+    box-sizing: border-box;
+    width: min(84vw, 300px);
+    scroll-snap-align: start;
+  }
+  .schema-panel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(84vw, 260px);
+    box-sizing: border-box;
+    z-index: 40;
+    box-shadow: var(--ap-shadow-lg);
+  }
+  .kanban__toolbar { flex-wrap: wrap; gap: 8px; }
+  .kanban__toolbar-hint { display: none; }
+}
+
 .kanban__cards .ap-empty {
   padding: var(--ap-space-4) var(--ap-space-3);
 }
