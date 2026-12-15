@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 
-import { Dialog } from "@atyrode/excalidraw";
 import { Trans, useTranslation } from "react-i18next";
 
 import { capture } from "../lib/posthog";
@@ -99,21 +98,19 @@ export const AuthDialog = ({
     </div>
   );
 
+  // Standalone gate (issue #34): this used to render Excalidraw's Dialog,
+  // which forced the ~4 MB canvas chunk to load before a signed-out
+  // visitor could even see the sign-in button. Plain markup on the app
+  // tokens instead; there is nothing to close, so no close affordance.
   return (
     <div className="auth-modal__wrapper">
-      <Dialog
-        className="auth-modal"
-        size="small"
-        onCloseRequest={() => { }}
-        title={
-          <div id="modal-title" className="auth-modal__title-container">
-            <AlcoveArch size={28} />
-            <h2 className="auth-modal__title">Alcove</h2>
-          </div>
-        }
-        closeOnClickOutside={false}
-        children={children || dialogContent}
-      />
+      <div className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div className="auth-modal__title-container">
+          <AlcoveArch size={28} />
+          <h2 id="modal-title" className="auth-modal__title">Alcove</h2>
+        </div>
+        {children || dialogContent}
+      </div>
     </div>
   );
 };

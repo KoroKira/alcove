@@ -125,10 +125,11 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 1600,
       rollupOptions: {
         output: {
-          // Split the large, self-contained vendor libs into their own chunks so
-          // they load in parallel and cache independently. Combined with the
-          // lazy-loaded pad components, the initial canvas view no longer pays
-          // for Monaco/Mermaid/KaTeX (only pulled when a document pad opens).
+          // Split the small, always-loaded vendor libs into their own chunks so
+          // they load in parallel and cache independently. The large lazy libs
+          // are deliberately NOT manual chunks (see note inside): natural
+          // splitting behind the lazy pad/canvas components keeps them out of
+          // the initial paint.
           manualChunks(id: string) {
             if (!id.includes('node_modules')) return;
             // Shared small libs first: without this, Rollup parks e.g.
@@ -139,10 +140,18 @@ export default defineConfig(({ mode }) => {
             if (id.includes('@tanstack')) return 'query-vendor';
             if (id.includes('dompurify') || id.includes('/marked/')) return 'markdown-vendor';
             if (id.includes('i18next')) return 'i18n-vendor';
-            if (id.includes('@atyrode/excalidraw')) return 'excalidraw';
-            if (id.includes('monaco')) return 'monaco';
-            if (id.includes('mermaid')) return 'mermaid';
-            if (id.includes('katex')) return 'katex';
+            // NOTE (issue #34): no manual chunks for the big lazy libs
+            // (@atyrode/excalidraw, monaco, mermaid, katex). Forcing
+            // one parks shared CJS wrappers (React, marked/DOMPurify)
+            // inside it, so initial chunks import from the multi-MB
+            // chunk and Vite modulepreloads it on the dashboard first
+            // paint — measured: excalidraw manual chunk = 1.40 MB gzip
+            // preloaded; removing only it moved the same trap to
+            // mermaid (1.47 MB gzip). Natural splitting keeps each big
+            // lib behind its dynamic import (CanvasView, DocumentPad)
+            // and shared code in small shared chunks. Trade-off: more,
+            // smaller files in the PWA precache manifest (same total
+            // bytes); see docs/CANVAS_PERFORMANCE.md.
           },
         },
       },

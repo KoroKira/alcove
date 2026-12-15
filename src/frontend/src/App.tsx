@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
-import { Download, FilePlus2, LayoutTemplate, Maximize2, MessageSquare, Play } from 'lucide-react';
+import { FilePlus2, LayoutTemplate, MessageSquare, Play } from 'lucide-react';
 import type { CanvasTemplate } from './constants/templates';
-import { Excalidraw, MainMenu } from "@atyrode/excalidraw";
-import type { ExcalidrawImperativeAPI, AppState } from "@atyrode/excalidraw/types";
-import type { ExcalidrawEmbeddableElement, NonDeleted } from "@atyrode/excalidraw/element/types";
+import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
 
 // Hooks
 import { useAuthStatus } from "./hooks/useAuthStatus";
@@ -17,10 +15,11 @@ import { snapshotCanvasPad } from "./lib/thumbnailSnapshot";
 import { ensureCanvasCollaborators, canvasPaperColor, resolveCanvasItemColors } from "./lib/canvas";
 
 // Components
-import { MainMenuConfig } from './ui/MainMenu';
 import CanvasErrorBoundary from './ui/CanvasErrorBoundary';
 import AuthDialog from './ui/AuthDialog';
-import Collab from './lib/collab/Collab';
+// Type-only: the canvas subtree (and with it the whole Excalidraw fork)
+// is loaded lazily below, see CanvasView.tsx / issue #34.
+import type { CanvasViewProps } from './ui/CanvasView';
 import RulerPanel from './ui/RulerPanel';
 import Dashboard from './ui/Dashboard';
 import AlcoveArch from './ui/AlcoveArch';
@@ -77,8 +76,6 @@ import { WELCOME_DOC_CONTENT, WELCOME_DOC_TITLE } from './constants/welcomeDoc';
 // Utils
 import { useTranslation } from 'react-i18next';
 import { initializePostHog } from "./lib/posthog";
-import { lockEmbeddables, renderCustomEmbeddable } from './CustomEmbeddableRenderer';
-import { INITIAL_APP_DATA, HIDDEN_UI_ELEMENTS } from "./constants";
 
 // Fallback shown while a lazy-loaded pad editor's chunk is fetched.
 function PadLoading() {
@@ -251,6 +248,37 @@ export default function App() {
   } = useStructuredPadData<DatabaseData>(selectedTabId, isDatabaseMode);
   const firstDocTab = tabs.find(t => t.padType === 'document');
   const splitPanelDocId = splitDocId || firstDocTab?.id || null;
+
+  // Lazy Excalidraw (issue #34): the fork is ~4 MB, so it is only fetched
+  // when a canvas is actually on screen — an authenticated user looking
+  // at a canvas pad (dashboard closed), or the split view. Landing on
+  // the dashboard, opening a document/kanban/gantt/database pad, the
+  // settings and the sign-in gate never download it. Once loaded it
+  // stays mounted (latch) so returning from the dashboard keeps the
+  // scene and the collab socket alive, exactly as before. A hand-rolled
+  // loader instead of React.lazy so a failed chunk fetch (e.g. stale
+  // index.html after a deploy) can be retried without a page reload.
+  const canvasWanted = !!isAuthenticated && !isStructuredMode && (!dashboardOpen || splitOpen);
+  const [canvasMounted, setCanvasMounted] = useState(false);
+  const [CanvasViewComp, setCanvasViewComp] =
+    useState<React.ComponentType<CanvasViewProps> | null>(null);
+  const [canvasLoadError, setCanvasLoadError] = useState<string | null>(null);
+  const [canvasLoadAttempt, setCanvasLoadAttempt] = useState(0);
+  useEffect(() => { if (canvasWanted) setCanvasMounted(true); }, [canvasWanted]);
+  useEffect(() => {
+    if ((!canvasMounted && !canvasWanted) || CanvasViewComp) return;
+    let cancelled = false;
+    import('./ui/CanvasView')
+      .then(m => {
+        if (cancelled) return;
+        setCanvasViewComp(() => m.default);
+        setCanvasLoadError(null);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setCanvasLoadError(e instanceof Error ? e.message : String(e));
+      });
+    return () => { cancelled = true; };
+  }, [canvasMounted, canvasWanted, CanvasViewComp, canvasLoadAttempt]);
 
   // Bookmarklet entry point (chantier #12): `?add=<url>` opens AddFromLink
   // pre-filled and auto-ingesting. Reuses the browser's existing Alcove
@@ -527,10 +555,6 @@ export default function App() {
     return () => document.removeEventListener('keydown', handler);
   }, [focusMode]);
 
-  const handleOnScrollChange = () => {
-    lockEmbeddables(excalidrawAPI?.getAppState());
-  };
-
   useEffect(() => {
     if (!config?.devMode && config?.posthogKey && config?.posthogHost) {
       initializePostHog({ posthogKey: config.posthogKey, posthogHost: config.posthogHost });
@@ -641,73 +665,34 @@ export default function App() {
           setDashboardInitialView('pads');
           setDashboardOpen(true);
         }}>
-        <Excalidraw
-          excalidrawAPI={excalidrawRefCallback}
-          initialData={INITIAL_APP_DATA}
-          langCode={excalidrawLang}
-          UIOptions={{ hiddenElements: HIDDEN_UI_ELEMENTS }}
-          onScrollChange={handleOnScrollChange}
-          validateEmbeddable={true}
-          renderEmbeddable={(element: NonDeleted<ExcalidrawEmbeddableElement>, appState: AppState) =>
-            renderCustomEmbeddable(element, appState, excalidrawAPI ?? undefined)
-          }
-          renderTopRightUI={() => (
-            <div className="canvas-quick-controls">
-              <button
-                onClick={() => excalidrawAPI?.scrollToContent(excalidrawAPI.getSceneElements(), { fitToViewport: true })}
-                title={t('canvas.fitToContent')}
-                aria-label={t('canvas.fitToContent')}
-              >
-                <Maximize2 size={15} />
-              </button>
-              <button
-                onClick={() => setPresentationMode(true)}
-                title={t('canvas.presentation')}
-                aria-label={t('canvas.presentation')}
-              >
-                <Play size={15} />
-              </button>
-              <button
-                onClick={exportCanvasPng}
-                title={t('canvas.exportPng')}
-                aria-label={t('canvas.exportPng')}
-              >
-                <Download size={15} /><span>PNG</span>
-              </button>
-            </div>
-          )}
-        >
-          <MainMenuConfig
-            MainMenu={MainMenu}
+        {CanvasViewComp ? (
+          <CanvasViewComp
             excalidrawAPI={excalidrawAPI}
+            excalidrawRefCallback={excalidrawRefCallback}
+            langCode={excalidrawLang}
+            user={user}
+            isAuthenticated={isAuthenticated}
+            isLoadingAuth={isLoadingAuth}
+            padId={selectedTabId}
             onOpenDashboard={() => setDashboardOpen(true)}
             onNewDocument={() => createNewDocumentAsync()}
             onCommandPalette={() => setCommandPaletteOpen(true)}
             onDailyNote={() => createDailyNote()}
             onGraph={() => setGraphOpen(true)}
             onChat={() => setChatViewOpen(true)}
+            onPresent={() => setPresentationMode(true)}
+            onExportPng={exportCanvasPng}
           />
-
-          {!isLoadingAuth && isAuthenticated === false && !isAuthStatusError && <AuthDialog />}
-          {!isLoadingAuth && isAuthStatusError && isAuthenticated !== true && (
-            <AuthDialog
-              verificationUnavailable
-              onRetryVerification={() => { void refetchAuthStatus(); }}
-            />
-          )}
-
-          {excalidrawAPI && user && (
-            <Collab
-              excalidrawAPI={excalidrawAPI}
-              user={user}
-              isOnline={!!isAuthenticated}
-              isLoadingAuth={isLoadingAuth}
-              padId={selectedTabId}
-            />
-          )}
-        </Excalidraw>
+        ) : canvasLoadError ? (
+          <PadLoadError
+            message={canvasLoadError}
+            onRetry={() => { setCanvasLoadError(null); setCanvasLoadAttempt(a => a + 1); }}
+          />
+        ) : (canvasMounted || canvasWanted) ? (
+          <PadLoading />
+        ) : null}
         </CanvasErrorBoundary>
-        {canvasEmpty && isAuthenticated && !dashboardOpen && !onboardingOpen && (
+        {excalidrawAPI && canvasEmpty && isAuthenticated && !dashboardOpen && !onboardingOpen && (
           <div className="canvas-empty" aria-live="polite">
             <div className="canvas-empty__mark"><AlcoveArch size={36} /></div>
             <div className="canvas-empty__title">{t('canvas.emptyTitle')}</div>
@@ -719,6 +704,16 @@ export default function App() {
           </div>
         )}
       </div>
+
+      {/* Sign-in gate: standalone overlay, shown without loading the
+          canvas chunk (issue #34). */}
+      {!isLoadingAuth && isAuthenticated === false && !isAuthStatusError && <AuthDialog />}
+      {!isLoadingAuth && isAuthStatusError && isAuthenticated !== true && (
+        <AuthDialog
+          verificationUnavailable
+          onRetryVerification={() => { void refetchAuthStatus(); }}
+        />
+      )}
 
       {/* ── Document pad — slides right of sidebar ── */}
       {isDocumentMode && (
