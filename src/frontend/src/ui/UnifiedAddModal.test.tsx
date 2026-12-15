@@ -10,6 +10,7 @@ function renderModal() {
       onClose={onClose}
       onIngest={vi.fn()}
       onImportObsidian={onImportObsidian}
+      onImportRecall={vi.fn()}
       onImportBookmarks={vi.fn()}
       onShowBookmarklet={vi.fn()}
       onQuickCapture={vi.fn()}
