@@ -63,12 +63,23 @@ async function initApp() {
   const CapturePage = isCapturePage
     ? (await import('./src/ui/CapturePage')).default
     : null;
+  // Guest share-link page (#63): read/comment without an account.
+  // Rendered instead of the full app, like /capture; the token lives
+  // in the URL fragment and never reaches the server.
+  const isGuestPage =
+    window.location.pathname === '/guest'
+    || window.location.pathname.startsWith('/guest/');
+  const GuestPage = isGuestPage
+    ? (await import('./src/ui/GuestPage')).default
+    : null;
   root.render(
     <StrictMode>
       <ErrorBoundary>
         <I18nextProvider i18n={i18n}>
           <QueryClientProvider client={queryClient}>
-            {CapturePage ? (
+            {GuestPage ? (
+              <GuestPage />
+            ) : CapturePage ? (
               <CapturePage />
             ) : (
               <>
