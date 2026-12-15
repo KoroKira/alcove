@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Search, FileText, CalendarDays, Network,
-  Grid2X2, Grid3X3, Plus, Columns3, GanttChart, Zap, Upload, BookOpen, LifeBuoy, Link2, Telescope, Table2, Sigma, Pencil,
+  Grid2X2, Grid3X3, Plus, Columns3, GanttChart, Zap, Upload, BookOpen, LifeBuoy, Link2, Telescope, Table2, Sigma, Pencil, Keyboard,
 } from 'lucide-react';
 import { Tab } from '../hooks/usePadTabs';
 import { fuzzyFilter } from '../lib/fuzzy';
@@ -35,6 +35,7 @@ interface Props {
   onImportObsidian?: () => void;
   onFlashcardStudio?: () => void;
   onOpenGuide?: () => void;
+  onShortcuts?: () => void;
   onAddFromLink?: () => void;
   onSmartResearch?: () => void;
 }
@@ -43,7 +44,7 @@ const CommandPalette: React.FC<Props> = ({
   tabs, onSelectPad, onClose,
   onNewCanvas, onNewDocument, onNewKanban, onNewGantt, onNewDatabase, onDailyNote, onGraph,
   onDashboard, onToggleGrid, onQuickCapture, onImportObsidian, onFlashcardStudio,
-  onOpenGuide, onAddFromLink, onSmartResearch,
+  onOpenGuide, onAddFromLink, onSmartResearch, onShortcuts,
 }) => {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
@@ -113,6 +114,7 @@ const CommandPalette: React.FC<Props> = ({
     ...(onImportObsidian  ? [{ id: 'import-obsidian', label: t('command.importObsidian'), icon: <Upload size={15} />, action: wrap(onImportObsidian) }] : []),
     ...(onFlashcardStudio ? [{ id: 'flashcard-studio', label: t('command.flashcardStudio'), icon: <BookOpen size={15} />, action: wrap(onFlashcardStudio) }] : []),
     ...(onOpenGuide       ? [{ id: 'open-guide', label: t('command.openGuide'), icon: <LifeBuoy size={15} />, action: wrap(onOpenGuide) }] : []),
+    ...(onShortcuts       ? [{ id: 'open-shortcuts', label: t('command.openShortcuts'), icon: <Keyboard size={15} />, kbd: '⌘/', action: wrap(onShortcuts) }] : []),
   ];
 
   const q = query.trim();

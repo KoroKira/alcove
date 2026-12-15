@@ -22,6 +22,7 @@ conserve l'historique et l'attribution du projet d'origine.
 | Développer avec rechargement automatique | [Mode développement](SETUP.md#développement-local) |
 | Héberger avec HTTPS et comptes privés | [Guide serveur](SETUP.md#serveur-https-avec-comptes) |
 | Relier un assistant à ses pads | [Guide MCP](docs/MCP.md) |
+| Démo lecture seule (état / l'héberger) | [Démo publique](docs/PUBLIC_DEMO.md) |
 | Mettre à jour, sauvegarder et revenir en arrière | [Exploitation](SETUP.md#mise-à-jour-et-retour-en-arrière) |
 
 Le mode local contourne l'authentification : il reste limité à votre ordinateur.
@@ -104,6 +105,15 @@ nécessite que ce dernier soit présent et que le serveur ait assez de mémoire.
 
 Les actions fréquentes sont accessibles depuis les boutons et la palette de
 commandes. Les raccourcis utilisent `Cmd` sur macOS et `Ctrl` ailleurs.
+La référence complète et à jour est [docs/SHORTCUTS.md](docs/SHORTCUTS.md)
+(générée depuis le registre de l'app, aussi affichable avec `Cmd/Ctrl+/`
+ou depuis la palette de commandes) ; le tableau ci-dessous n'en est qu'un
+aperçu.
+
+> **Démo :** la stack de démo lecture seule seedée est prête, mais la démo
+> publique hébergée n'est **pas encore en ligne** (hôte public/DNS en
+> attente) : voir [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md) pour l'état et
+> pour l'héberger soi-même.
 
 | Raccourci | Action |
 |---|---|

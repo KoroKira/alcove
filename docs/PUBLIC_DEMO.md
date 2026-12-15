@@ -59,4 +59,6 @@ rate limiting in your reverse proxy.
 - [ ] Try to edit a pad, create a pad, and call `POST /mcp`: all `403`
 - [ ] Banner visible, seed pads present after a restart
 - [ ] Reverse-proxy rate limiting on `/api/*`
-- [ ] Link the demo from the README hero
+- [ ] Link the hosted demo from the README hero (README currently links
+      this document and states the hosted demo is not live yet; swap in the
+      public URL only once the host resolves and serves the demo)

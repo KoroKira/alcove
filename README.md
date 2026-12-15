@@ -14,9 +14,10 @@ an audit trail, and deliberately **no delete tool**.
 [![GitHub stars](https://img.shields.io/github/stars/KoroKira/alcove?style=flat)](https://github.com/KoroKira/alcove/stargazers)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/guilhemdl)
 
-[Quick start](#quick-start) · [Agents & MCP](#agents-first-native-mcp) ·
-[Comparison](#how-it-compares) · [Landing page](docs/landing/) · [Setup guide](SETUP.md) ·
-[Français](README.fr.md)
+[Quick start](#quick-start) · [Demo status](docs/PUBLIC_DEMO.md) ·
+[Agents & MCP](#agents-first-native-mcp) · [Comparison](#how-it-compares) ·
+[Landing page](docs/landing/) · [Keyboard shortcuts](docs/SHORTCUTS.md) ·
+[Setup guide](SETUP.md) · [Français](README.fr.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png">
@@ -53,7 +54,12 @@ design system and production hardening are Alcove's own.
 
 ## Quick start
 
-> Running a public read-only demo for visitors? See [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md).
+> **Demo:** the seeded, read-only demo stack is ready (server-side write
+> rejection, fictional workspace, periodic reset), but the hosted public
+> demo is **not live yet** — its public host/DNS is still pending, so there
+> is no demo URL to click today. [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md)
+> documents the status and how to run the same demo yourself; this link
+> will point at the hosted demo once it is actually reachable.
 
 You need Docker (Desktop, or Engine with Compose v2 on Linux). Then:
 
@@ -147,7 +153,7 @@ Honest version — the others win where they win:
 | Knowledge | `[[wikilinks]]`, `![[transclusion]]`, graph view, hybrid search, Obsidian import |
 | Writing | Callouts, KaTeX, images, table of contents, templates |
 | AI | Contextual chat with citations, summaries, suggested tags/links, flashcards, quizzes, RAG |
-| Interface | Command palette, keyboard shortcuts, 14 themes (Alcove Clair/Sombre first), installable PWA, mobile layouts |
+| Interface | Command palette, [keyboard shortcuts](docs/SHORTCUTS.md) (`Cmd/Ctrl+/` in the app), 14 themes (Alcove Clair/Sombre first), installable PWA, mobile layouts |
 
 ## Architecture
 
@@ -161,7 +167,7 @@ a small team of agents run on it daily.
 
 ## Roadmap
 
-- Public demo instance with seeded data
+- Publish the hosted public demo (seeded read-only stack ready, public host/DNS pending — see [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md))
 - pgvector RAG enabled by default after production soak
 - Select/Menu design-system primitives, remaining secondary screens
 - Rail/sidebar navigation unification

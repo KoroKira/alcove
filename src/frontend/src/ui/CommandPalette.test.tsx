@@ -109,6 +109,24 @@ describe('CommandPalette listbox semantics', () => {
   });
 });
 
+describe('CommandPalette shortcuts reference entry', () => {
+  it('offers the keyboard shortcuts reference and opens it on click', () => {
+    const onShortcuts = vi.fn();
+    const onClose = vi.fn();
+    render(<CommandPalette tabs={[]} {...callbacks} onClose={onClose} onShortcuts={onShortcuts} />);
+    const option = screen.getByRole('option', { name: /command\.openShortcuts/ });
+    expect(option.textContent).toContain('⌘/');
+    fireEvent.click(option);
+    expect(onShortcuts).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('omits the entry when no shortcuts handler is wired', () => {
+    render(<CommandPalette tabs={[]} {...callbacks} />);
+    expect(screen.queryByRole('option', { name: /command\.openShortcuts/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('CommandPalette unified ⌘K full-text search', () => {
   it('shows full-text results with excerpts and opens the pad on Enter', async () => {
     vi.mocked(apiV1.search).mockResolvedValue([

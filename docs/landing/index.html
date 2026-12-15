@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14101f">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5ff">
 <title>Alcove — The visual workspace your AI agents can actually work in</title>
 <meta name="description" content="Canvas, Markdown docs, kanban, Gantt, LaTeX and FSRS flashcards — self-hosted, local AI via Ollama, native MCP server for your agents. MIT.">
 <meta property="og:title" content="Alcove">
@@ -11,6 +14,7 @@
 <link rel="icon" href="../brand/alcove-mark.svg" type="image/svg+xml">
 <style>
 :root{
+  color-scheme:dark;
   --violet:#534ab7; --violet-2:#6c5fd6; --violet-soft:#afa9ec;
   --bg:#14101f; --bg-2:#1c1630; --card:#211a3a; --line:#372c5e;
   --text:#f2eefc; --muted:#b9aede; --ok:#7ee2a8; --warn:#ffd479; --no:#8d84ad;
@@ -78,6 +82,20 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:center}
 footer nav{margin-left:auto;display:flex;gap:20px;flex-wrap:wrap}
 footer a{color:var(--muted);text-decoration:none}
 footer a:hover{color:var(--text)}
+@media(prefers-color-scheme:light){
+  :root{
+    color-scheme:light;
+    --violet:#534ab7; --violet-2:#6c5fd6; --violet-soft:#463da0;
+    --bg:#f7f5ff; --bg-2:#ffffff; --card:#ffffff; --line:#d9d2f2;
+    --text:#1d1733; --muted:#4f4478; --ok:#0f7a3d; --warn:#8a5a00; --no:#6b628a;
+  }
+  body{background:radial-gradient(1100px 600px at 80% -10%,#ddd3ff 0,transparent 60%),radial-gradient(800px 500px at -10% 20%,#e6defc 0,transparent 55%),var(--bg)}
+  header{background:rgba(247,245,255,.86)}
+  h1 .grad{background:linear-gradient(92deg,#463da0,#7b5cff 55%,#0077b6);-webkit-background-clip:text;background-clip:text}
+  .btn.primary{box-shadow:0 12px 34px rgba(83,74,183,.28)}
+  .shot{box-shadow:0 30px 80px rgba(60,45,140,.18)}
+  td.me{background:rgba(83,74,183,.10)}
+}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn:hover{transform:none}}
 </style>
 </head>
@@ -105,6 +123,7 @@ footer a:hover{color:var(--text)}
     <div class="cta">
       <a class="btn primary" href="#install" data-i18n="hero.cta1">Install in one command</a>
       <a class="btn" href="https://github.com/KoroKira/alcove" data-i18n="hero.cta2">Star on GitHub</a>
+      <a class="btn" href="../PUBLIC_DEMO.md" data-i18n="hero.cta3">Read-only demo: status &amp; run it</a>
     </div>
     <div class="install" id="install">
       <code id="install-cmd">git clone https://github.com/KoroKira/alcove.git &amp;&amp; cd alcove &amp;&amp; docker compose -f docker-compose.friends.yml up -d --build</code>
@@ -112,7 +131,10 @@ footer a:hover{color:var(--text)}
     </div>
     <div class="shot"><img src="../assets/mcp-agent.gif" alt="An AI agent writing a note in Alcove through MCP"></div>
     <p class="caption" data-i18n="hero.caption">An agent files a note through the MCP server — it appears in the workspace, audited, with no delete tool.</p>
-    <div class="shot"><img src="../assets/dashboard-dark.png" alt="Alcove dashboard"></div>
+    <div class="shot"><picture>
+      <source media="(prefers-color-scheme: light)" srcset="../assets/dashboard-light.png">
+      <img src="../assets/dashboard-dark.png" alt="Alcove dashboard">
+    </picture></div>
   </div>
 
   <section id="features">
@@ -199,6 +221,7 @@ footer a:hover{color:var(--text)}
     <a href="https://github.com/KoroKira/alcove">GitHub</a>
     <a href="../../SETUP.md" data-i18n="footer.setup">Setup guide</a>
     <a href="../MCP.md" data-i18n="footer.mcp">MCP guide</a>
+    <a href="../PUBLIC_DEMO.md" data-i18n="footer.demo">Demo status</a>
     <a href="https://ko-fi.com/guilhemdl">Ko-fi</a>
   </nav>
 </div></footer>
@@ -209,7 +232,7 @@ const FR = {
   "hero.badge":"Auto-hébergé · MIT · MCP natif",
   "hero.title1":"L'espace de travail visuel où vos","hero.title2":"agents IA","hero.title3":"peuvent vraiment travailler.",
   "hero.sub":"Canvas, docs Markdown, kanban, Gantt, LaTeX et flashcards FSRS — auto-hébergé, IA locale via Ollama et serveur MCP natif pour que Claude, Codex ou vos propres agents cherchent, lisent, écrivent et organisent vos notes. Clés scopées, audit complet, et volontairement aucun outil de suppression.",
-  "hero.cta1":"Installer en une commande","hero.cta2":"Star sur GitHub","hero.copy":"Copier",
+  "hero.cta1":"Installer en une commande","hero.cta2":"Star sur GitHub","hero.cta3":"Démo lecture seule : état & l’héberger","hero.copy":"Copier",
   "hero.caption":"Un agent classe une note via le serveur MCP — elle apparaît dans l'espace de travail, auditée, sans outil de suppression.",
   "features.title":"Tout dans une alcôve","features.lead":"Des pads typés plutôt qu'une page sans fin. Visuel quand vous pensez visuel, structuré quand vous planifiez, cherchable toujours.",
   "f.canvas.t":"Canvas","f.canvas.d":"Tableaux Excalidraw accordés à votre thème, dessins jamais recolorés dans votre dos.",
@@ -229,7 +252,7 @@ const FR = {
   "g.palette":"Palette de commandes (Cmd/Ctrl+K)","g.canvas":"Canvas, accordé au thème","g.kanban":"Pad kanban","g.mobile":"Dashboard mobile",
   "final.title":"Offrez un foyer à vos agents.","final.lead":"Une commande Docker pour essayer en local, sans compte. Licence MIT — une star aide les autres gardiens d'agents à le trouver.",
   "final.cta1":"Alcove sur GitHub","final.cta2":"Lire le guide MCP",
-  "footer.line":"Alcove — fork durci de pad.ws, licence MIT.","footer.setup":"Guide d'installation","footer.mcp":"Guide MCP"
+  "footer.line":"Alcove — fork durci de pad.ws, licence MIT.","footer.setup":"Guide d'installation","footer.mcp":"Guide MCP","footer.demo":"État de la démo"
 };
 const EN = {};
 document.querySelectorAll("[data-i18n]").forEach(el => EN[el.dataset.i18n] = el.textContent);
