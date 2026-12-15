@@ -151,7 +151,7 @@ describe('importRecallCards', () => {
 
   it('deduplicates identical content and already-imported titles without URL', async () => {
     const cards = await Promise.all([
-      parseRecallCard('a.md', BARE_NOTE),
+      parseRecallCard('Idée scanner.md', BARE_NOTE),
       parseRecallCard('b.md', BARE_NOTE),
       parseRecallCard('Idée scanner.md', 'Autre contenu, même titre.'),
     ]);
@@ -162,7 +162,7 @@ describe('importRecallCards', () => {
       existing: [{ display_name: 'Idée scanner', source_url: null, tags: ['recall/import'] }],
       request,
     });
-    // a.md : titre déjà importé ; b.md : contenu identique ; 3e : titre déjà importé.
+    // 1re : titre déjà importé ; b.md : contenu identique ; 3e : titre déjà importé.
     expect(report).toMatchObject({ created: 0, duplicates: 3, errors: 0 });
     expect(request).not.toHaveBeenCalled();
   });

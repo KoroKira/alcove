@@ -448,5 +448,5 @@ export async function importRecallExport(
     existing = [];
   }
 
-  return importRecallCards(cards, { existing, skipped, onProgress: options.onProgress, request });
+  return importRecallCards(cards, { existing, skipped, ...(options.onProgress ? { onProgress: options.onProgress } : {}), request });
 }
