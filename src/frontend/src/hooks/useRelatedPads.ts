@@ -5,6 +5,9 @@ export interface RelatedPad {
   pad_id: string;
   pad_name: string;
   score: number;
+  /** Provenance of the neighbour (youtube/audio/pdf/…), when known. */
+  source_type?: string | null;
+  source_author?: string | null;
 }
 
 interface RelatedPadsResponse {

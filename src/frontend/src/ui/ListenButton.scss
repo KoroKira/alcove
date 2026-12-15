@@ -1,0 +1,37 @@
+/* Listen Mode — sober inline controls, Alcove violet accent. */
+.listen-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  &__progress {
+    font-size: var(--ap-text-xs);
+    color: var(--ap-overlay0);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__rates {
+    display: inline-flex;
+    gap: 2px;
+  }
+
+  &__rate,
+  &__stop {
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--ap-radius-sm);
+    color: var(--ap-overlay0);
+    font-size: var(--ap-text-xs);
+    padding: 2px 5px;
+    cursor: pointer;
+
+    &:hover { color: var(--ap-accent); }
+  }
+
+  &__rate--on {
+    color: var(--ap-accent);
+    border-color: rgba(var(--ap-accent-rgb), 0.35);
+    background: rgba(var(--ap-accent-rgb), 0.1);
+    font-weight: 600;
+  }
+}

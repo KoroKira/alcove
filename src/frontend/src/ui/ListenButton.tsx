@@ -1,12 +1,18 @@
 /**
- * "Listen" button (chantier #13) — reads a document's visible text aloud via
- * the Web Speech API. `getText` is called lazily on click so callers don't
- * need to compute/extract text unless the user actually presses play.
+ * Listen Mode controls (chantier #13 + lot D) — reads a pad / summary aloud
+ * via the browser speechSynthesis (see lib/tts.ts for chunking). Sober by
+ * design: play/pause, stop, rate, and chunk progress, nothing else.
+ * `getText` is called lazily on click.
  */
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Volume2, Pause, Play, Square } from 'lucide-react';
-import { speak, pauseTTS, resumeTTS, stopTTS, getTTSState, onTTSStateChange, isTTSSupported, TTSState } from '../lib/tts';
+import {
+  speak, pauseTTS, resumeTTS, stopTTS, setTTSRate,
+  getTTSState, getTTSProgress, onTTSStateChange, isTTSSupported,
+  TTSState, TTSProgress,
+} from '../lib/tts';
+import './ListenButton.scss';
 
 interface Props {
   getText: () => string;
@@ -14,17 +20,20 @@ interface Props {
   className?: string;
 }
 
+const RATES = [0.75, 1, 1.25, 1.5];
+
 export default function ListenButton({ getText, lang, className }: Props) {
   const { t } = useTranslation();
   const [state, setState] = useState<TTSState>(getTTSState());
-  // Whether THIS button instance is the one currently driving playback — the
-  // module-level TTS state is global (only one utterance plays at a time
-  // across the whole app), so a different pad's button shouldn't show
-  // "playing" just because some other Listen button started it.
+  const [progress, setProgress] = useState<TTSProgress>(getTTSProgress());
+  // Whether THIS button instance drives playback — TTS state is global
+  // (one utterance at a time app-wide), so another pad's button must not
+  // show "playing" just because this one started it.
   const [isMine, setIsMine] = useState(false);
 
-  useEffect(() => onTTSStateChange(s => {
+  useEffect(() => onTTSStateChange((s, p) => {
     setState(s);
+    setProgress(p);
     if (s === 'idle') setIsMine(false);
   }), []);
 
@@ -37,32 +46,44 @@ export default function ListenButton({ getText, lang, className }: Props) {
     setIsMine(true);
   }, [isMine, state, getText, lang]);
 
-  const handleStop = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation();
-    stopTTS();
-    setIsMine(false);
-  }, []);
-
   if (!isTTSSupported()) return null;
 
   const active = isMine && state !== 'idle';
   const icon = active && state === 'playing' ? <Pause size={12} /> : active ? <Play size={12} /> : <Volume2 size={12} />;
-  const label = active && state === 'playing'
-    ? t('ai.listenPause')
-    : t('ai.listen');
+  const label = active && state === 'playing' ? t('ai.listenPause') : t('ai.listen');
 
   return (
-    <button className={className ?? 'document-pad__toolbar-btn'} onClick={handleClick} title={label}>
-      {icon} {label}
+    <span className="listen-mode">
+      <button className={className ?? 'document-pad__toolbar-btn'} onClick={handleClick} title={label}>
+        {icon} {label}
+      </button>
       {active && (
-        <span
-          onClick={handleStop}
-          title={t('ai.listenStop')}
-          style={{ display: 'inline-flex', marginLeft: 2 }}
-        >
-          <Square size={9} />
-        </span>
+        <>
+          <span className="listen-mode__progress" title={t('ai.listenProgress')}>
+            {progress.chunk}/{progress.total}
+          </span>
+          <span className="listen-mode__rates" role="group" aria-label={t('ai.listenRate')}>
+            {RATES.map(r => (
+              <button
+                key={r}
+                className={`listen-mode__rate${progress.rate === r ? ' listen-mode__rate--on' : ''}`}
+                onClick={() => setTTSRate(r)}
+                title={t('ai.listenRate')}
+              >
+                {r}×
+              </button>
+            ))}
+          </span>
+          <button
+            className="listen-mode__stop"
+            onClick={() => { stopTTS(); setIsMine(false); }}
+            title={t('ai.listenStop')}
+            aria-label={t('ai.listenStop')}
+          >
+            <Square size={10} />
+          </button>
+        </>
       )}
-    </button>
+    </span>
   );
 }

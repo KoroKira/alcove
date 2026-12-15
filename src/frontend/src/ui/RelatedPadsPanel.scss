@@ -1,0 +1,96 @@
+/* Linked context — Alcove violet, sober list, honest score bar. */
+.related-panel {
+  margin: 12px 36px 0;
+  border: 1px solid rgba(var(--ap-accent-rgb), 0.22);
+  border-radius: var(--ap-radius-md, 8px);
+  background: rgba(var(--ap-accent-rgb), 0.05);
+  flex-shrink: 0;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    background: none;
+    border: none;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: var(--ap-text-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ap-accent);
+  }
+
+  &__count {
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgba(var(--ap-accent-rgb), 0.16);
+  }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0 6px 6px;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    background: none;
+    border: none;
+    border-radius: var(--ap-radius-sm);
+    padding: 5px 6px;
+    cursor: pointer;
+    text-align: left;
+    color: inherit;
+    font-size: var(--ap-text-sm, 13px);
+
+    &:hover { background: rgba(var(--ap-accent-rgb), 0.12); }
+  }
+
+  &__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__source {
+    font-size: var(--ap-text-xs);
+    color: var(--ap-overlay0);
+    white-space: nowrap;
+  }
+
+  &__bar {
+    width: 56px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(var(--ap-accent-rgb), 0.18);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  &__bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--ap-accent);
+  }
+
+  &__score {
+    font-size: var(--ap-text-xs);
+    font-weight: 600;
+    color: var(--ap-accent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__empty {
+    margin: 0;
+    padding: 0 12px 10px;
+    font-size: var(--ap-text-xs);
+    color: var(--ap-overlay0);
+  }
+}

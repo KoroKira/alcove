@@ -18,7 +18,7 @@ import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
 import mermaid from 'mermaid';
-import { Link, History, Bookmark, Download, FileText, List, Maximize2, Minimize2, BookOpen, Save, Play, Globe, Terminal, Sparkles, ExternalLink } from 'lucide-react';
+import { Link, History, Bookmark, Download, FileText, List, Maximize2, Minimize2, BookOpen, Save, Play, Globe, Terminal, ExternalLink } from 'lucide-react';
 import { useRelatedPads } from '../hooks/useRelatedPads';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { findTransclusionTargets, parseWikiLink, resolveWikiLink } from '../lib/wikilinks';
@@ -30,6 +30,7 @@ import { downloadMarkdown, escapeHtmlText } from '../lib/exportUtils';
 import { reloadRestoredDocument } from '../lib/restoredDocument';
 import VideoEmbed, { VideoEmbedHandle } from '../ui/VideoEmbed';
 import ListenButton from '../ui/ListenButton';
+import RelatedPadsPanel from '../ui/RelatedPadsPanel';
 import { Button, Dialog, EmptyState, IconButton, Input, Skeleton } from '../ui/primitives';
 import { apiFetch } from '../api/client';
 
@@ -1543,6 +1544,7 @@ ${renderedHtml}
                     />
                   </div>
                 )}
+                <RelatedPadsPanel related={related} notIndexed={notIndexed} onSelectPad={onSelectPad} />
                 <div
                   ref={previewRef}
                   className="document-pad__preview"
@@ -1565,35 +1567,6 @@ ${renderedHtml}
                         </Button>
                       ))}
                     </div>
-                  </div>
-                )}
-                {related && related.length > 0 && (
-                  <div className="document-pad__backlinks document-pad__related">
-                    <div className="document-pad__backlinks-title">
-                      <Sparkles size={13} />
-                      {t('documentPad.relatedNotes', { count: related.length })}
-                    </div>
-                    <div className="document-pad__backlinks-list">
-                      {related.map(r => (
-                        <Button variant="ghost" size="sm"
-                          key={r.pad_id}
-                          className="document-pad__backlink-item document-pad__related-item"
-                          onClick={() => onSelectPad?.(r.pad_id)}
-                          title={t('documentPad.similarity', { percent: Math.round(r.score * 100) })}
-                        >
-                          <span>{r.pad_name}</span>
-                          <span className="document-pad__related-score">
-                            {Math.round(r.score * 100)}%
-                          </span>
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {related && related.length === 0 && notIndexed && (
-                  <div className="document-pad__backlinks document-pad__related document-pad__related--hint">
-                    <Sparkles size={13} />
-                    <span>{t('documentPad.relatedHint')}</span>
                   </div>
                 )}
               </>
