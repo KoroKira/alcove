@@ -55,6 +55,9 @@ services:
       - ASSETS_DIR=/app/frontend/dist/assets
       - FRONTEND_URL=${FRONTEND_URL:?set FRONTEND_URL to the public demo URL}
       - ALLOWED_ORIGINS=${FRONTEND_URL:?set FRONTEND_URL to the public demo URL}
+      # Optional: pin the demo nginx container IP/CIDR so app-level rate
+      # limiting keys on the real client IP (nginx already limits per IP).
+      - ALCOVE_TRUSTED_PROXY_IPS=${ALCOVE_TRUSTED_PROXY_IPS:-}
       - POSTGRES_HOST=postgres
       - POSTGRES_PORT=5432
       - POSTGRES_USER=pad
