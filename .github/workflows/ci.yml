@@ -100,8 +100,19 @@ jobs:
         working-directory: src/backend
         run: pip install --require-hashes -r requirements.lock && pip install -r requirements-dev.txt
 
-      - name: Install psql client (absent from the act runner image)
-        run: apt-get update -qq && apt-get install -y -qq postgresql-client
+      # psql is absent from the Gitea act runner image (root, apt-get works
+      # as-is) but preinstalled on GitHub-hosted runners, where the job user
+      # is not root and a bare apt-get dies with exit 100. That is exactly
+      # what kept database-integration red on public GitHub (697c2f7,
+      # db282ae) while Gitea CI stayed green. Install only when missing,
+      # with sudo when not root, so the step is portable across both.
+      - name: Install psql client if missing (act image lacks it, GitHub has it)
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            if [ "$(id -u)" -eq 0 ]; then SUDO=""; else SUDO="sudo"; fi
+            $SUDO apt-get update -qq && $SUDO apt-get install -y -qq postgresql-client
+          fi
+          psql --version
 
       - name: Create isolated migration databases
         env:
