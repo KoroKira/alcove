@@ -77,6 +77,7 @@ td.me{background:rgba(83,74,183,.18);font-weight:600}
 .gallery img{width:100%;border:1px solid var(--line);border-radius:var(--radius);display:block}
 .gallery figcaption{color:var(--muted);font-size:14px;margin-top:10px;text-align:center}
 .final{text-align:center;padding:84px 0}
+.invite{max-width:560px;margin:0 auto;text-align:left}.invite label{display:block;margin:14px 0 6px;font-size:14px;color:var(--muted)}.invite input,.invite textarea{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit}.invite button{margin-top:16px}.hp{position:absolute;left:-9999px}
 footer{border-top:1px solid var(--line);padding:34px 0 44px;color:var(--muted);font-size:14.5px}
 footer .wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:center}
 footer nav{margin-left:auto;display:flex;gap:20px;flex-wrap:wrap}
@@ -205,6 +206,18 @@ footer a:hover{color:var(--text)}
     </div>
   </section>
 
+  <section>
+    <h2 data-i18n="invite.title">Request an invitation</h2>
+    <p class="lead" data-i18n="invite.lead">Alcove is invite-only. Tell us who you are; if accepted, you will receive a single-use invitation link.</p>
+    <form class="invite" id="invite-form">
+      <label><span data-i18n="invite.email">Email</span><input name="email" type="email" required autocomplete="email"></label>
+      <label><span data-i18n="invite.message">Why Alcove? (short)</span><textarea name="message" rows="3" maxlength="1000"></textarea></label>
+      <label class="hp">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+      <button class="btn primary" type="submit" data-i18n="invite.send">Send request</button>
+      <p id="invite-msg" role="status"></p>
+    </form>
+  </section>
+
   <div class="final">
     <h2 data-i18n="final.title">Give your agents a home.</h2>
     <p class="lead" data-i18n="final.lead">One Docker command to try it locally, no account. MIT licensed — a star helps other agent-keepers find it.</p>
@@ -251,7 +264,7 @@ const FR = {
   "gallery.title":"Un coup d'œil dedans","gallery.lead":"Palette de commandes, canvas thématisé, kanban et vrai layout mobile.",
   "g.palette":"Palette de commandes (Cmd/Ctrl+K)","g.canvas":"Canvas, accordé au thème","g.kanban":"Pad kanban","g.mobile":"Dashboard mobile",
   "final.title":"Offrez un foyer à vos agents.","final.lead":"Une commande Docker pour essayer en local, sans compte. Licence MIT — une star aide les autres gardiens d'agents à le trouver.",
-  "final.cta1":"Alcove sur GitHub","final.cta2":"Lire le guide MCP",
+  "invite.title":"Demander une invitation","invite.lead":"Alcove est sur invitation uniquement. Dis-nous qui tu es ; si c'est accepté, tu recevras un lien d'invitation à usage unique.","invite.email":"Email","invite.message":"Pourquoi Alcove ? (court)","invite.send":"Envoyer la demande","final.cta1":"Alcove sur GitHub","final.cta2":"Lire le guide MCP",
   "footer.line":"Alcove — fork durci de pad.ws, licence MIT.","footer.setup":"Guide d'installation","footer.mcp":"Guide MCP","footer.demo":"Démo en lecture seule"
 };
 const EN = {};
@@ -282,6 +295,13 @@ document.getElementById("copy-btn").addEventListener("click", async (ev) => {
   catch(e) { ev.target.textContent = "…"; }
   setTimeout(() => setLang(document.documentElement.lang), 1800);
 });
+</script>
+<script>
+document.getElementById("invite-form").addEventListener("submit",async e=>{e.preventDefault();
+const f=e.target,m=document.getElementById("invite-msg");m.textContent="…";
+try{const r=await fetch("https://app-alcove.codicam.fr/api/invitations/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:f.email.value,message:f.message.value,website:f.website.value})});
+m.textContent=r.ok?"Request received. If accepted, an invitation will be sent.":"Please check your email and try again.";if(r.ok)f.reset();}
+catch(_){m.textContent="Network error, please try again.";}});
 </script>
 </body>
 </html>
