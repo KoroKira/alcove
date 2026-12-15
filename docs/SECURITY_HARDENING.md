@@ -134,3 +134,106 @@ sur le réseau ingress (`ipv4_address:`), puis poser la même valeur dans
 `DEMO_TRUSTED_PROXY_CIDR` du `.env` de la démo. Vérifier avec
 `docker network inspect alcove_ingress` que l'adresse correspond, et que
 le rate-limit démo distingue bien deux IP clientes.
+
+## Audit du 2026-12-15 après déploiement de main 9ad6e8d (issues #105 à #112)
+
+Vérifié en production, lecture seule, après le déploiement du
+2026-12-15 14:46 (main `9ad6e8d`, PR #128, #129, #130, #136, #139,
+#143 incluses) :
+
+- **#105 headers/docs/rate-limit : prouvé** sur app et démo (CSP, HSTS,
+  nosniff, frame, referrer, permissions), `/docs`, `/redoc` et
+  `/openapi.json` en 404 sur app et démo, rate-limit login actif
+  (40 requêtes rapides depuis une IP : 35×307 puis 5×429,
+  `ALCOVE_TRUSTED_PROXY_IPS` renseigné, `ALCOVE_ENABLE_API_DOCS=false`).
+  **Reste** : la landing en prod sert encore l'ancienne conf (HSTS
+  Cloudflare seul, image `nginx:stable-alpine`, conteneur non recréé
+  depuis 15 h). La conf corrigée et l'image pinnée sont dans le repo
+  (`deploy/landing/default.conf`, `docker-compose.landing.yml` durci) :
+  il faut redéployer la landing depuis le repo pour fermer #105.
+- **#106 images infra : prouvé** en prod (Postgres 16.16 des deux côtés,
+  pgvector 0.8.7 actif en base, Redis 8.2.13, Ollama 0.40.22 avec
+  healthcheck, Keycloak 26.8.2 rebuild, mount `/backups` retiré des
+  Postgres). **Restes** : (1) mismatch de collation glibc 2.41 → 2.36
+  sur les bases `pad` et `keycloak` (voir ci-dessous) ; (2) cloudflared
+  `2026.10.3` pinné par digest, hors repo, à suivre dans sa stack ;
+  (3) `ollama-cpu` 0.34.0 tourne toujours sur node-01, hors stack
+  Alcove : le mettre à jour ou l'arrêter relève de sa propre stack.
+- **#107 démo : prouvé et fermé.** Pad uid 10001, rootfs read-only,
+  cap_drop ALL, no-new-privileges, limites mémoire/pids ; Redis
+  `NOAUTH` sans mot de passe, healthcheck authentifié ; réseau démo
+  `internal: true` ; proxy seul sur l'ingress.
+- **#108 Keycloak : reste opérateur.** Console admin toujours publique
+  (302 vers le login, pas d'Access). En base : realm `alcove`
+  brute-force actif (`failureFactor=5`), inscription fermée sur les
+  deux realms, mais realm `master` brute-force **inactif**
+  (`failureFactor=30`), aucune password policy, événements login/admin
+  désactivés : le script `harden-keycloak-realm.sh` n'a pas encore été
+  appliqué. Actions 1 et 2 ci-dessus inchangées.
+- **#109 SSRF/upload : prouvé déployé** (PR #130 dans main déployé).
+  **LaTeX : décision prise et implémentée dans le repo** (voir
+  ci-dessous), reste le déploiement du sidecar.
+- **#110 backups : reste opérateur**, voir `docs/BACKUPS.md`. Le cron
+  de prune vise toujours un conteneur disparu et échoue en silence ;
+  26 Go accumulés dans `/srv/backups/alcove`.
+- **#111 ingress : reste opérateur.** `memoricam-real-test-api-1` est
+  toujours sur `alcove_ingress`. En revanche `git.codicam.fr` répond
+  désormais 200 et sert Gitea : la route n'est plus cassée, la décision
+  restante est l'exposition publique assumée de Gitea (ou sa
+  restriction). `DEMO_TRUSTED_PROXY_CIDR` est bien passé au proxy démo.
+- **#112 supply chain : repo quasi complet.** Bases pinnées digest,
+  pip/setuptools retirés de l'image runtime (vérifié en prod : uid
+  10001, imports pip en échec), `yarn --ignore-scripts`, audit de
+  dépendances bloquant. Ajoutés depuis : scan Trivy bloquant en CI
+  (HIGH/CRITICAL, binaire pinné + checksum, comme gitleaks) et
+  `pids_limit` sur tous les services prod (mesurés : pad 35 pids,
+  Keycloak 52, Postgres 9 à 11, limites posées avec marge),
+  `requirements.lock` avec hashes de toutes les transitives installé
+  en `--require-hashes` (Dockerfile et CI, régénération par
+  `scripts/regen-requirements-lock.sh`), et actions GitHub pinnées par
+  SHA dans tous les workflows (dependabot suit les mises à jour).
+  Reste connu : scan de l'image construite (le scan fs couvre
+  dépendances, Dockerfile et secrets ; l'image ajoute les paquets OS de
+  la base, déjà pinnée par digest).
+
+### Collation Postgres (#106) : correctif opérateur, fenêtre de maintenance
+
+`scripts/check-collation.sh` rapporte le mismatch en lecture seule
+(code 1 si présent). Le correctif reconstruit les index texte sous la
+nouvelle collation, base par base, après sauvegarde vérifiée :
+
+```sql
+REINDEX DATABASE pad;
+ALTER DATABASE pad REFRESH COLLATION VERSION;
+-- idem pour la base keycloak, dans son conteneur
+```
+
+Ne pas lancer pendant un déploiement ; vérifier ensuite que le warning
+a disparu des logs et que `check-collation.sh` repasse au vert.
+
+### LaTeX (#109) : sidecar isolé, pas de texlive dans l'image pad
+
+Décision : compiler du LaTeX utilisateur, c'est exécuter une entrée non
+fiable dans une grosse chaîne native. Elle ne va ni dans l'image pad
+(secrets, surface CVE, +1 Go sur chaque déploiement) ni en retrait de
+fonctionnalité (les pads LaTeX sont un usage réel). Le repo contient
+donc `deploy/latex/` : un sidecar stdlib-only qui appelle pdflatex avec
+`-no-shell-escape`, `openin_any`/`openout_any=p`, `shell_escape=f`,
+environnement minimal (jamais les secrets du pad), rlimits CPU/fichier,
+timeout 30 s, concurrence plafonnée (2 prod, 1 démo), caps source/PDF.
+Il tourne non-root, rootfs read-only, cap_drop ALL, sur le réseau
+interne uniquement (aucun egress, aucun secret). Le pad le joint via
+`LATEX_COMPILE_URL` ; `LATEX_ENABLED=false` dans le `.env` central est
+le kill switch, et le code honore enfin cette variable (elle existait
+dans le compose prod sans être lue : l'endpoint tentait toujours une
+compilation et répondait 503 sur le binaire absent, avec des
+instructions d'installation affichées à l'utilisateur). En self-host
+sans sidecar, un pdflatex local sur le PATH reste utilisé avec les
+mêmes garde-fous ; sans rien, 503 propre.
+
+Paquets TeX du sidecar : base + recommended + pictures + science +
+lang-french + fonts-recommended + lmodern. Pas de texlive-full ni
+latex-extra (multi-Go) : ajouter un paquet délibérément quand un vrai
+document le demande. Au déploiement, le sidecar se construit depuis
+l'arbre de release (`build: ./deploy/latex`) ; vérifier après coup une
+compilation réelle depuis un pad LaTeX, app et démo.

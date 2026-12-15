@@ -24,14 +24,18 @@ RUN yarn build
 FROM python:3.11.18-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
 WORKDIR /app
 
-# Copy requirements first to leverage layer caching
-COPY src/backend/requirements.txt .
+# Copy requirements first to leverage layer caching. requirements.lock
+# pins every transitive dependency with hashes (issue #112); regenerate
+# it with scripts/regen-requirements-lock.sh after editing
+# requirements.txt, never by hand.
+COPY src/backend/requirements.txt src/backend/requirements.lock ./
 # Upgrade the installer toolchain first (the slim base ships old
-# pip/setuptools with known CVEs), install, then remove pip/setuptools/
-# wheel from the runtime image entirely: nothing at runtime may install
-# packages (issue #112). Boot smoke in CI guards the imports.
+# pip/setuptools with known CVEs), install with hash verification, then
+# remove pip/setuptools/wheel from the runtime image entirely: nothing
+# at runtime may install packages (issue #112). Boot smoke in CI guards
+# the imports.
 RUN pip install --no-cache-dir --upgrade pip==26.3.1 setuptools==84.2.1 wheel==0.48.0 && \
-    pip install --no-cache-dir -r requirements.txt && \
+    pip install --no-cache-dir --require-hashes -r requirements.lock && \
     pip uninstall -y pip setuptools wheel
 
 # Install curl for healthcheck

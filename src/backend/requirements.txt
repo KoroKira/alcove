@@ -1,6 +1,8 @@
 # Pinned versions for reproducible builds. Bump deliberately; run tests +
 # ollama smoke test after any change.
-# Regenerate with `pip freeze | grep -E '^(fastapi|uvicorn|...)==' > requirements.txt`.
+# After any edit, regenerate requirements.lock (transitives + hashes)
+# with scripts/regen-requirements-lock.sh; the Dockerfile and CI install
+# from the lock with --require-hashes (issue #112).
 
 fastapi==0.141.1
 # Direct dependency: backend TypedDict/NotRequired/Required come from
