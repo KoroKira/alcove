@@ -303,7 +303,13 @@ class Portal {
       data: data,
     };
     if (messagePayload.type != 'pointer_update') {
-      console.debug(`[alcove] Sending message of type: ${messagePayload.type} for pad ${this.roomId}`, messagePayload);
+      // Type + element count only: logging the payload retains the whole
+      // scene in the console on large pads (issue #55).
+      const elementCount = (data as { elements?: unknown[] } | undefined)?.elements?.length;
+      console.debug(
+        `[alcove] Sending message of type: ${messagePayload.type} for pad ${this.roomId}` +
+        (elementCount !== undefined ? ` (${elementCount} elements)` : ''),
+      );
     }
     this.sendJsonMessage(messagePayload);
   }

@@ -372,7 +372,9 @@ class Pad:
             'id': str(self.id),
             'owner_id': str(self.owner_id),
             'display_name': self.display_name,
-            'data': json.dumps(self.data),
+            # Compact separators: this blob is rewritten on every realtime
+            # scene update; default separators pad it by ~10% (issue #55).
+            'data': json.dumps(self.data, separators=(',', ':')),
             'created_at': self.created_at.isoformat(),
             'updated_at': self.updated_at.isoformat(),
             'sharing_policy': self.sharing_policy,
