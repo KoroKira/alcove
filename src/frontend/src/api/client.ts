@@ -264,6 +264,30 @@ export interface ApiSearchResult {
   matches: Array<{ element_id: string; text: string; excerpt: string }>;
 }
 
+export type ApiTokenScope = 'me:read' | 'pads:read' | 'pads:write' | 'pads:share' | 'search:read';
+
+export interface ApiToken {
+  id: string;
+  name: string;
+  token_prefix: string;
+  scopes: string[];
+  created_at: string | null;
+  expires_at: string;
+  revoked_at: string | null;
+  last_used_at: string | null;
+}
+
+export interface ApiTokenCreated extends ApiToken {
+  /** Raw secret, returned exactly once by the creation endpoint. */
+  token: string;
+}
+
+export interface ApiTokenCreateRequest {
+  name: string;
+  scopes: ApiTokenScope[];
+  expires_in_days: number;
+}
+
 const v1 = '/api/v1';
 
 export const apiV1 = {
@@ -275,4 +299,10 @@ export const apiV1 = {
     api.get<ApiPadContent>(`${v1}/pads/${encodeURIComponent(padId)}/content`, options),
   search: (query: string, limit = 50, options?: ApiRequestOptions) =>
     api.get<ApiSearchResult[]>(`${v1}/search?q=${encodeURIComponent(query)}&limit=${limit}`, options),
+  // Token management requires an interactive browser session server-side.
+  listTokens: (options?: ApiRequestOptions) => api.get<ApiToken[]>(`${v1}/tokens`, options),
+  createToken: (body: ApiTokenCreateRequest, options?: ApiRequestOptions) =>
+    api.post<ApiTokenCreated>(`${v1}/tokens`, { ...options, body }),
+  revokeToken: (tokenId: string, options?: ApiRequestOptions) =>
+    api.delete<void>(`${v1}/tokens/${encodeURIComponent(tokenId)}`, options),
 };

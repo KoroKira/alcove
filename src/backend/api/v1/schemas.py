@@ -118,6 +118,7 @@ class ApiTokenResponse(StrictModel):
     name: str
     token_prefix: str
     scopes: List[str]
+    created_at: Optional[datetime] = None
     expires_at: datetime
     revoked_at: Optional[datetime] = None
     last_used_at: Optional[datetime] = None
