@@ -31,6 +31,16 @@ interface Props {
 }
 
 type SortKey = 'updated' | 'created' | 'name' | 'type';
+
+/** Structured real-content mini-preview from GET /api/pad/previews
+ *  (backend: services.pad_preview). One shape per non-document kind;
+ *  documents keep their text excerpt instead. */
+type PadSummary =
+  | { kind: 'kanban'; total: number; columns: { title: string; count: number; cards: string[] }[] }
+  | { kind: 'gantt'; total: number; tasks: { name: string; start: string; end: string }[] }
+  | { kind: 'canvas'; total: number; labels: string[] }
+  | { kind: 'latex'; lines: string[] }
+  | { kind: 'database'; total: number; columns: string[]; rows: string[][] };
 type StatusFilter = 'all' | 'ready' | 'empty' | 'saved';
 type LayoutMode = 'grid' | 'list';
 
@@ -122,6 +132,7 @@ const Dashboard: React.FC<Props> = ({
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('grid');
   const [tagsExpanded, setTagsExpanded] = useState(false);
   const [previews, setPreviews] = useState<Record<string, string>>({});
+  const [summaries, setSummaries] = useState<Record<string, PadSummary>>({});
   const [contentImages, setContentImages] = useState<Record<string, string>>({});
   const [emptyPadIds, setEmptyPadIds] = useState<Set<string>>(new Set());
   const [previewsLoading, setPreviewsLoading] = useState(true);
@@ -210,9 +221,10 @@ const Dashboard: React.FC<Props> = ({
             .replace(/^-{3,}$/gm, '')
             .replace(/\s+/g, ' ')
             .trim();
-          next[id] = cleaned.slice(0, 160);
+          next[id] = cleaned.length > 160 ? `${cleaned.slice(0, 159).trimEnd()}…` : cleaned;
         });
         setPreviews(next);
+        setSummaries(data.summaries || {});
         setContentImages(data.images || {});
         setEmptyPadIds(new Set(data.empty || []));
       })
@@ -317,11 +329,99 @@ const Dashboard: React.FC<Props> = ({
     }
   };
 
-  /** Rendu d'une carte de pad. Le thumb domine visuellement — soit une
-   *  image extraite (YouTube, OG, PDF cover), soit un gradient au tint
-   *  de la carte avec l'icône type au centre. Le type de pad passe en
-   *  overlay coin sur le thumb, plus en bannière au-dessus qui volait
-   *  l'attention pour rien. */
+  /** Miniature du vrai contenu du pad (anti-slop 2026-12-15) : lignes
+   *  réelles tronquées sur surface mate, jamais une grosse icône
+   *  décorative sur gradient. Purement visuelle — aria-hidden, le
+   *  titre + la méta portent l'info pour les lecteurs d'écran. */
+  const renderMiniPreview = (tab: Tab): React.ReactNode => {
+    const summary = summaries[tab.id];
+    if (tab.padType === 'document' || !tab.padType) {
+      const text = previews[tab.id];
+      return text ? <div className="dashboard__mini dashboard__mini--text">{text}</div> : null;
+    }
+    if (!summary) return null;
+    switch (summary.kind) {
+      case 'kanban':
+        return (
+          <div className="dashboard__mini dashboard__mini--kanban">
+            {summary.columns.map((col, i) => (
+              <div key={i} className="dashboard__mini-col">
+                <span className="dashboard__mini-col-head">{col.title}<em>{col.count}</em></span>
+                {col.cards.map((card, j) => <span key={j} className="dashboard__mini-line">{card}</span>)}
+              </div>
+            ))}
+          </div>
+        );
+      case 'gantt':
+        return (
+          <div className="dashboard__mini dashboard__mini--rows">
+            {summary.tasks.map((task, i) => (
+              <span key={i} className="dashboard__mini-row">
+                <span className="dashboard__mini-line">{task.name}</span>
+                {(task.start || task.end) && (
+                  <span className="dashboard__mini-dates">{task.start}{task.end ? ` → ${task.end}` : ''}</span>
+                )}
+              </span>
+            ))}
+          </div>
+        );
+      case 'canvas':
+        return summary.labels.length > 0 ? (
+          <div className="dashboard__mini dashboard__mini--rows">
+            {summary.labels.map((label, i) => <span key={i} className="dashboard__mini-line">{label}</span>)}
+          </div>
+        ) : null;
+      case 'latex':
+        return (
+          <div className="dashboard__mini dashboard__mini--mono">
+            {summary.lines.map((line, i) => <span key={i} className="dashboard__mini-line">{line}</span>)}
+          </div>
+        );
+      case 'database':
+        return (
+          <div className="dashboard__mini dashboard__mini--table">
+            <span className="dashboard__mini-thead">
+              {summary.columns.map((col, i) => <span key={i}>{col}</span>)}
+            </span>
+            {summary.rows.map((row, i) => (
+              <span key={i} className="dashboard__mini-trow">
+                {row.map((cell, j) => <span key={j}>{cell}</span>)}
+              </span>
+            ))}
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
+
+  const emptyHintKey = (padType?: string): string => {
+    switch (padType) {
+      case 'kanban': return 'dashboard.emptyKanbanHint';
+      case 'gantt': return 'dashboard.emptyGanttHint';
+      case 'latex': return 'dashboard.emptyLatexHint';
+      case 'database': return 'dashboard.emptyDatabaseHint';
+      case 'document': return 'dashboard.emptyDocumentHint';
+      default: return 'dashboard.emptyCanvasHint';
+    }
+  };
+
+  /** Compteur de contenu réel pour la ligne méta (« 12 cartes · date »). */
+  const summaryCount = (tab: Tab): string => {
+    const summary = summaries[tab.id];
+    if (!summary || !('total' in summary)) return '';
+    const key = {
+      kanban: 'dashboard.previewCards',
+      gantt: 'dashboard.previewTasks',
+      canvas: 'dashboard.previewElements',
+      database: 'dashboard.previewRows',
+    }[summary.kind];
+    return key ? t(key, { count: summary.total }) : '';
+  };
+
+  /** Rendu d'une carte de pad, compacte : miniature du contenu réel
+   *  (ou cover image quand le pad en a une), titre sans-serif, méta
+   *  compteur + date. Le type reste en pastille mate coin haut-droit. */
   const renderCard = (tab: Tab) => {
     const typeLabel = (typeLabels as Record<string, string>)[tab.padType || 'canvas']
       || (tab.padType || 'canvas');
@@ -330,27 +430,31 @@ const Dashboard: React.FC<Props> = ({
       try { sourceHost = new URL(tab.sourceUrl).hostname.replace(/^www\./, ''); } catch {}
     }
     const fav = sourceHost ? `https://www.google.com/s2/favicons?domain=${sourceHost}&sz=32` : '';
-    const preview = tab.padType === 'document' ? previews[tab.id] : '';
     const coverUrl = tab.thumbnailUrl || contentImages[tab.id];
+    const isEmpty = emptyPadIds.has(tab.id);
+    const mini = coverUrl ? null : renderMiniPreview(tab);
+    const count = summaryCount(tab);
     return (
       <button
         key={tab.id}
-        className={`dashboard__card dashboard__card--${tab.padType || 'canvas'} ${selectedTabId === tab.id ? 'active' : ''} ${tab.isScratch ? 'scratch' : ''} ${emptyPadIds.has(tab.id) ? 'empty' : ''}`}
+        className={`dashboard__card dashboard__card--${tab.padType || 'canvas'} ${selectedTabId === tab.id ? 'active' : ''} ${tab.isScratch ? 'scratch' : ''} ${isEmpty ? 'empty' : ''}`}
         onClick={() => handleSelect(tab.id)}
       >
-        <div className={`dashboard__card-thumb ${coverUrl ? 'dashboard__card-thumb--cover' : 'dashboard__card-thumb--iconic'}`}>
+        <div className={`dashboard__card-thumb ${coverUrl ? 'dashboard__card-thumb--cover' : 'dashboard__card-thumb--mini'}`} aria-hidden="true">
           {coverUrl ? (
-            <>
-              <span className="dashboard__card-cover-fallback">{iconForType(tab.padType)}</span>
-              <img src={coverUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-            </>
-          ) : (
-            iconForType(tab.padType)
+            <img src={coverUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+          ) : mini ?? (
+            <span className="dashboard__card-empty-hint">
+              {iconForType(tab.padType, 15)}
+              {isEmpty ? t(emptyHintKey(tab.padType)) : ''}
+            </span>
           )}
-          <span className="dashboard__card-type">
-            {iconForType(tab.padType, 11)}
-            {typeLabel}
-          </span>
+          {coverUrl && (
+            <span className="dashboard__card-type">
+              {iconForType(tab.padType, 11)}
+              {typeLabel}
+            </span>
+          )}
           {tab.isScratch && <Badge tone="accent" className="dashboard__card-scratch">{t('dashboard.scratchBadge')}</Badge>}
           {(tab.tags || []).includes('read-later') && <span className="dashboard__card-saved" title={t('dashboard.savedBadgeTitle')}><Bookmark size={13} fill="currentColor" /></span>}
         </div>
@@ -371,12 +475,6 @@ const Dashboard: React.FC<Props> = ({
             </div>
           )}
           <div className="dashboard__card-title">{tab.title}</div>
-          {preview && (
-            <div className="dashboard__card-preview">{preview}</div>
-          )}
-          {emptyPadIds.has(tab.id) && (
-            <div className="dashboard__card-empty">{t('dashboard.emptyDocumentHint')}</div>
-          )}
           {(tab.tags || []).some(tag => tag !== 'read-later') && (
             <div className="dashboard__card-tags">
               {(tab.tags || []).filter(tag => tag !== 'read-later').slice(0, 4).map(tag => (
@@ -391,7 +489,7 @@ const Dashboard: React.FC<Props> = ({
               ))}
             </div>
           )}
-          <div className="dashboard__card-meta">{formatDate(tab.updatedAt)}</div>
+          <div className="dashboard__card-meta">{coverUrl ? '' : `${typeLabel} · `}{count ? `${count} · ` : ''}{formatDate(tab.updatedAt)}</div>
         </div>
       </button>
     );
@@ -538,7 +636,7 @@ const Dashboard: React.FC<Props> = ({
               )}
               {previewsLoading && filtered.length > 0 && (
                 <div className="dashboard__grid" aria-busy="true">
-                  {[0, 1, 2].map(i => <Skeleton key={i} height={180} />)}
+                  {[0, 1, 2].map(i => <Skeleton key={i} height={168} />)}
                 </div>
               )}
               {filtered.length === 0 && (

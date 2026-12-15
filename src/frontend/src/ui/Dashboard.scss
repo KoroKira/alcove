@@ -61,7 +61,7 @@
     padding: 18px var(--ap-space-5);
 
     > div { display: flex; flex-direction: column; gap: var(--ap-space-1); }
-    strong { color: var(--ap-text0); font-family: ui-serif, Georgia, serif; font-size: var(--ap-text-lg); }
+    strong { color: var(--ap-text0); font-size: var(--ap-text-lg); font-weight: 650; letter-spacing: -0.01em; }
     span { color: var(--ap-text2); font-size: var(--ap-text-xs); line-height: 1.5; }
     button {
       align-items: center; background: var(--ap-accent); border: 0; border-radius: 9px;
@@ -258,20 +258,15 @@
   }
 
   // ══════════════════════════════════════════════════════════════════
-  // CARTE — hiérarchie visuelle Recall-quality
-  //
-  // Principe : le thumb est la source de couleur et d'identité. Le
-  // corps de la carte reste neutre pour ne pas rivaliser avec l'image.
-  // Le type de pad passe en overlay coin sur le thumb (petit icône
-  // sur pastille floue), plus en bannière au-dessus qui volait de
-  // l'attention pour rien.
+  // CARTE — miniature du vrai contenu, densité d'outil (anti-slop
+  // 2026-12-15). Surface mate neutre, violet accent rare, aucun
+  // gradient/glass/glow, aucune grosse icône décorative.
   // ══════════════════════════════════════════════════════════════════
   &__card {
-    // One controlled tint family: the theme accent (violet on the brand
-    // themes), never a per-card pastel. Per-type intensity below.
+    // Anti-slop (2026-12-15): matte neutral surface, violet only as a
+    // rare accent (active ring, scratch badge, tag hover). No per-type
+    // pastel tints, no gradient thumb, no glow.
     --card-tint: var(--ap-accent-rgb);
-    --thumb-tint-a: 20%;
-    --thumb-tint-b: 8%;
     position: relative;
     background: var(--ap-bg1);
     border: 1px solid var(--ap-hair, color-mix(in srgb, var(--ap-text0) 8%, transparent));
@@ -291,26 +286,17 @@
     margin: 0;
 
     &:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
       border-color: color-mix(in srgb, rgb(var(--card-tint)) 45%, transparent);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--ap-accent);
+      outline-offset: 2px;
     }
     &.active {
       border-color: rgb(var(--card-tint));
-      box-shadow: 0 0 0 2px color-mix(in srgb, rgb(var(--card-tint)) 40%, transparent),
-                  0 10px 26px rgba(0, 0, 0, 0.24);
+      box-shadow: 0 0 0 1px rgb(var(--card-tint));
     }
     &.scratch { border-style: dashed; }
-    &.empty { opacity: .72; }
-
-    // Sober per-type variations of the same violet family: canvas reads
-    // strongest, text-first pads (latex/document) stay quietest.
-    &--canvas { --thumb-tint-a: 24%; --thumb-tint-b: 10%; }
-    &--kanban { --thumb-tint-a: 20%; --thumb-tint-b: 8%; }
-    &--database { --thumb-tint-a: 18%; --thumb-tint-b: 7%; }
-    &--document { --thumb-tint-a: 15%; --thumb-tint-b: 6%; }
-    &--gantt { --thumb-tint-a: 13%; --thumb-tint-b: 5%; }
-    &--latex { --thumb-tint-a: 11%; --thumb-tint-b: 4%; }
   }
 
   &__library {
@@ -324,67 +310,106 @@
 
   &__resume { margin: 22px var(--ap-space-5) 28px; padding: 18px; border-radius: 16px; background: color-mix(in srgb, var(--ap-accent) 5%, var(--ap-bg1)); border: 1px solid color-mix(in srgb, var(--ap-accent) 16%, transparent); }
   &__resume-head { display: flex; align-items: baseline; gap: var(--ap-space-3); margin-bottom: 14px; }
-  &__resume-head > span { display: flex; align-items: center; gap: 7px; color: var(--ap-text0); font: 600 18px/1.2 ui-serif, Georgia, serif; }
+  &__resume-head > span { display: flex; align-items: center; gap: 7px; color: var(--ap-text0); font-size: 15px; font-weight: 600; }
   &__resume-head > span svg { color: var(--ap-accent); }
   &__resume-head small { color: var(--ap-text2); font-size: var(--ap-text-xs); }
   &__grid--resume { grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
   &__grid--list { display: flex; flex-direction: column; gap: var(--ap-space-2); }
   &__grid--list .dashboard__card { min-height: 94px; flex-direction: row; }
-  &__grid--list .dashboard__card-thumb { width: 150px; min-width: 150px; aspect-ratio: auto; }
+  &__grid--list .dashboard__card-thumb { width: 190px; min-width: 190px; height: auto; border-bottom: none; border-right: 1px solid var(--ap-hair, color-mix(in srgb, var(--ap-text0) 8%, transparent)); }
   &__grid--list .dashboard__card-body { flex: 1; justify-content: center; }
   &__grid--list .dashboard__card-title { -webkit-line-clamp: 1; }
 
-  &__card-empty {
-    color: var(--ap-orange);
-    font-size: var(--ap-text-xs);
-    line-height: 1.4;
-  }
 
-  // ── Zone thumb — dominante, 16:10, colle aux bords via overflow: hidden
-  //    du parent. Fallback iconique quand pas d'image : gradient au tint
-  //    de la carte + gros icône type au centre. Chaque pad, ingéré ou
-  //    natif, garde une identité visuelle.
+  // ── Zone thumb — compacte (104px), surface mate neutre. Elle montre
+  //    le vrai contenu en miniature (texte/tâches/colonnes/lignes) ou
+  //    la cover image du pad ; jamais une grosse icône décorative sur
+  //    gradient. Cartes nettement moins hautes qu'en 16:10.
   &__card-thumb {
-    aspect-ratio: 16 / 10;
+    height: 104px;
+    flex: none;
     overflow: hidden;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     position: relative;
-    background:
-      radial-gradient(circle at 30% 20%,
-        color-mix(in srgb, rgb(var(--card-tint)) var(--thumb-tint-a), var(--ap-bg1)) 0%,
-        color-mix(in srgb, rgb(var(--card-tint)) var(--thumb-tint-b), var(--ap-bg1)) 60%,
-        var(--ap-bg1) 100%);
+    background: var(--ap-bg0);
+    border-bottom: 1px solid var(--ap-hair, color-mix(in srgb, var(--ap-text0) 8%, transparent));
 
     img {
-      position: relative;
-      z-index: 1;
       width: 100%;
       height: 100%;
       object-fit: cover;
       object-position: center 35%;
       display: block;
     }
-
-    &--cover::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(to bottom, transparent 55%, rgba(5,6,9,.28)); pointer-events: none; }
-
-    // Le "iconic" fallback : gros icône type centré, semi-transparent,
-    // qui laisse voir le gradient. Recall n'a pas d'équivalent mais
-    // c'est ce qui redonne du charme aux canvas et kanban natifs qui
-    // n'ont ni cover PDF ni OG-image.
-    &--iconic {
-      color: color-mix(in srgb, rgb(var(--card-tint)) 55%, transparent);
-      svg {
-        width: 32%;
-        height: 32%;
-        opacity: 0.6;
-      }
-    }
   }
 
-  // ── Badge type — overlay coin sur le thumb, pastille flou noir semi
-  //    pour rester lisible sur toute image (light ou dark).
+  &__card-empty-hint {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 100%;
+    padding: 12px 14px;
+    color: var(--ap-text2);
+    font-size: var(--ap-text-xs);
+    line-height: 1.45;
+    svg { flex: none; }
+  }
+
+  // Miniature du contenu réel. Texte petit mais lisible, tronqué
+  // proprement ; text1/text2 = AA sur bg0 dans les thèmes brand.
+  &__mini {
+    height: 100%;
+    padding: 10px 14px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--ap-text1);
+    overflow: hidden;
+  }
+  &__mini--text {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+  }
+  &__mini--rows, &__mini--mono { display: flex; flex-direction: column; }
+  &__mini--mono { font-family: var(--ap-font-mono, ui-monospace, "SF Mono", Menlo, monospace); font-size: 11px; }
+  &__mini-line {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  &__mini-row { display: flex; justify-content: space-between; gap: 10px; min-width: 0; }
+  &__mini-row .dashboard__mini-line { min-width: 0; }
+  &__mini-dates { flex: none; color: var(--ap-text2); font-variant-numeric: tabular-nums; }
+  &__mini--kanban { display: flex; gap: 12px; }
+  &__mini-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border-left: 2px solid color-mix(in srgb, var(--ap-accent) 35%, transparent);
+    padding-left: 7px;
+  }
+  &__mini-col-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    font-weight: 600;
+    color: var(--ap-text0);
+    white-space: nowrap;
+    overflow: hidden;
+    em { font-style: normal; font-weight: 400; color: var(--ap-text2); }
+  }
+  &__mini--table { display: flex; flex-direction: column; }
+  &__mini-thead, &__mini-trow { display: flex; gap: 12px; }
+  &__mini-thead { font-weight: 600; color: var(--ap-text0); }
+  &__mini-thead > span, &__mini-trow > span {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  // ── Badge type — pastille mate opaque coin haut-droit du thumb.
   &__card-type {
     position: absolute;
     top: 10px;
@@ -395,10 +420,9 @@
     gap: 5px;
     padding: var(--ap-space-1) 9px;
     border-radius: 999px;
-    background: rgba(10, 10, 12, 0.62);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    color: rgba(255, 255, 255, 0.94);
+    background: var(--ap-bg1);
+    border: 1px solid var(--ap-hair, color-mix(in srgb, var(--ap-text0) 14%, transparent));
+    color: var(--ap-text1);
     font-size: var(--ap-text-xs);
     font-weight: 600;
     letter-spacing: 0.06em;
@@ -411,25 +435,21 @@
     }
   }
 
-  // ── Corps textuel — sous le thumb. Padding généreux, hiérarchie serif.
+  // ── Corps textuel — sous le thumb, padding resserré.
   &__card-body {
-    padding: 14px 14px var(--ap-space-3);
+    padding: 10px 14px var(--ap-space-3);
     display: flex;
     flex-direction: column;
     gap: 6px;
   }
 
   &__card-title {
-    // Titre en serif — le geste éditorial qui distingue une "bibliothèque"
-    // d'un simple "dashboard fichiers". Le weight modéré (500) évite
-    // l'effet gros gras qui écrase la source line juste au-dessus.
-    font-family: ui-serif, "New York", "Charter", "Iowan Old Style", Georgia, serif;
+    // Sans-serif tool density (anti-slop): no editorial serif titles.
     font-size: var(--ap-text-base);
     font-weight: 600;
     line-height: 1.28;
     letter-spacing: -0.005em;
     color: var(--ap-text0);
-    text-wrap: balance;
     // Line-clamp 2 pour éviter les titres à rallonge qui cassent la grille.
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -455,21 +475,6 @@
     line-height: 1.5;
   }
 
-  &__card-preview {
-    // Aperçu texte pour docs — on garde 2 lignes max, en italique subtile,
-    // pour ne pas rivaliser avec le titre. Nettoyé côté render de la
-    // syntax markdown avant affichage.
-    font-size: var(--ap-text-xs);
-    line-height: 1.45;
-    color: var(--ap-text2);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    font-style: italic;
-    opacity: 0.85;
-  }
-
   &__section {
     // Enveloppe d'un jour — le geste Recall qui redonne du rythme à
     // une longue liste : "Aujourd'hui · 12", puis "Hier · 3", puis les
@@ -485,8 +490,7 @@
     gap: var(--ap-space-3);
     margin: 0 0 var(--ap-space-3);
     padding: 0;
-    font-family: var(--serif, ui-serif, "New York", Georgia, serif);
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: -0.005em;
   }
 
@@ -574,13 +578,12 @@
   }
 
   &__card-meta {
-    // Date en bas de carte — alignée à droite, très discrète.
+    // Compteur de contenu + date, alignés à gauche comme le reste.
     font-size: var(--ap-text-xs);
-    letter-spacing: 0.04em;
+    letter-spacing: 0.02em;
     color: var(--ap-text2);
-    margin-top: 4px;
-    text-align: right;
-    opacity: 0.7;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
   }
 
   &__tabs {
@@ -789,9 +792,7 @@
   .dashboard__sort { justify-content: flex-end; }
 }
 
-.dashboard__card-saved { position: absolute; left: 10px; bottom: 10px; z-index: 2; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; color: var(--ap-yellow); background: color-mix(in srgb, var(--ap-bg0) 62%, transparent); backdrop-filter: blur(6px); }
-.dashboard__card-cover-fallback { position: absolute; inset: 0; display: grid; place-items: center; color: color-mix(in srgb, rgb(var(--card-tint)) 55%, transparent); }
-.dashboard__card-cover-fallback svg { width: 32%; height: 32%; opacity: 0.6; }
+.dashboard__card-saved { position: absolute; left: 10px; bottom: 10px; z-index: 2; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; color: var(--ap-yellow); background: var(--ap-bg1); border: 1px solid var(--ap-hair, color-mix(in srgb, var(--ap-text0) 14%, transparent)); }
 
 .dashboard__search { padding-left: var(--ap-space-7); }
 
