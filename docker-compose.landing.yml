@@ -8,6 +8,21 @@ services:
       - /srv/alcove/landing/site:/usr/share/nginx/html:ro
       - ./deploy/landing/default.conf:/etc/nginx/conf.d/default.conf:ro
     restart: unless-stopped
+    # Hardening parity with the demo proxy (issues #105/#112): the
+    # security headers live in deploy/landing/default.conf, this keeps
+    # the container itself minimal. Redeploying this compose is what
+    # puts the headers + pinned nginx into prod.
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,nosuid,nodev
+      - /var/cache/nginx:size=16m,nosuid,nodev
+      - /var/run:size=1m,nosuid,nodev
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE, CHOWN, SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 128
     networks: [tunnel]
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]

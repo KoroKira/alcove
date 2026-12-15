@@ -138,6 +138,12 @@ def test_latex_runs_with_paranoid_file_access(monkeypatch):
         return FakeProc()
 
     monkeypatch.setattr(latex_router.asyncio, "create_subprocess_exec", fake_exec)
+    # Local-compile mode explicitly (no sidecar in this test, issue #109).
+    monkeypatch.setenv("LATEX_ENABLED", "true")
+    monkeypatch.delenv("LATEX_COMPILE_URL", raising=False)
+    monkeypatch.setenv("ALCOVE_TEST_SECRET", "should-not-leak")
     asyncio.run(latex_router.compile_latex(latex_router.LatexCompileRequest(source="\\input{/etc/passwd}"), object()))
     assert seen["env"]["openin_any"] == "p" and seen["env"]["openout_any"] == "p" and seen["env"]["shell_escape"] == "f"
+    # The pad environment (secrets) is never inherited by pdflatex.
+    assert "ALCOVE_TEST_SECRET" not in seen["env"]
     assert "-no-shell-escape" in seen["cmd"]

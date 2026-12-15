@@ -21,6 +21,7 @@ services:
     restart: unless-stopped
     mem_limit: 4g
     cpus: 2
+    pids_limit: 256
     networks: [backend]
 
   keycloak-postgres:
@@ -39,6 +40,7 @@ services:
     restart: unless-stopped
     mem_limit: 2g
     cpus: 1
+    pids_limit: 256
     networks: [backend]
 
   redis:
@@ -59,6 +61,7 @@ services:
     restart: unless-stopped
     mem_limit: 768m
     cpus: 1
+    pids_limit: 128
     networks: [backend]
     read_only: true
     tmpfs:
@@ -101,6 +104,7 @@ services:
     restart: unless-stopped
     mem_limit: 2g
     cpus: 2
+    pids_limit: 512
     networks:
       backend:
       ingress:
@@ -131,6 +135,7 @@ services:
     restart: unless-stopped
     mem_limit: 4g
     cpus: 2
+    pids_limit: 256
     networks: [backend]
     read_only: true
     tmpfs:
@@ -162,7 +167,11 @@ services:
       # Explicitly off until pgvector activation (migration + backfill);
       # flip via the central .env, not by editing this file in a release.
       RAG_PGVECTOR: "${RAG_PGVECTOR:-false}"
-      LATEX_ENABLED: ${LATEX_ENABLED:-false}
+      # LaTeX compiles in the isolated sidecar below, never in the pad
+      # image (issue #109). LATEX_ENABLED=false in the central .env is
+      # the kill switch; the code honours it.
+      LATEX_ENABLED: ${LATEX_ENABLED:-true}
+      LATEX_COMPILE_URL: http://latex:8077
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_USER: ${POSTGRES_USER:-pad}
@@ -216,9 +225,12 @@ services:
         condition: service_started
       ollama:
         condition: service_started
+      latex:
+        condition: service_started
     restart: unless-stopped
     mem_limit: 4g
     cpus: 4
+    pids_limit: 512
     networks:
       backend:
       ingress:
@@ -226,6 +238,28 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=1g,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  latex:
+    # Isolated pdflatex sidecar (issue #109): untrusted input, so no
+    # secrets, no egress (backend is internal), read-only, non-root,
+    # capped. Built from the release tree at deploy time.
+    build: ./deploy/latex
+    image: alcove-latex:local
+    user: "10001:10001"
+    environment:
+      LATEX_MAX_CONCURRENT: ${LATEX_MAX_CONCURRENT:-2}
+      LATEX_TIMEOUT_SECONDS: ${LATEX_TIMEOUT_SECONDS:-30}
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 128
+    networks: [backend]
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,nosuid,nodev
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]

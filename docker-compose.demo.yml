@@ -106,6 +106,9 @@ services:
       # No Ollama in the demo stack: the AI panel shows its offline state
       # instead of burning compute for anonymous visitors.
       - OLLAMA_URL=http://127.0.0.1:9
+      # LaTeX sidecar on the internal demo network (issue #109).
+      - LATEX_ENABLED=true
+      - LATEX_COMPILE_URL=http://latex:8077
       - API_WORKERS=1
     # No published port: the proxy service (ingress network) is the only
     # entry point, and demo-network is internal (no egress).
@@ -124,6 +127,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      latex:
+        condition: service_started
     networks:
       demo-network:
         # Demo-specific DNS name the nginx proxy targets. The bare
@@ -137,6 +142,32 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+
+  latex:
+    # Isolated pdflatex sidecar (issue #109), demo-network only: the
+    # network is internal, so compiles have no egress and no secrets.
+    build: ./deploy/latex
+    image: alcove-latex:local
+    container_name: alcove-demo-latex
+    user: "10001:10001"
+    environment:
+      - LATEX_MAX_CONCURRENT=1
+      - LATEX_TIMEOUT_SECONDS=30
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 128
+    networks: [demo-network]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8077/healthz')"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
 
   proxy:
     image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
