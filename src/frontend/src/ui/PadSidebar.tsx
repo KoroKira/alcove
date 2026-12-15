@@ -38,12 +38,12 @@ import {
   Network,
   Plus,
   Palette,
-  Link as LinkIcon,
 } from 'lucide-react';
 import { LANGUAGES, setLanguage, type LangCode } from '../i18n';
 import { getDueCounts } from '../lib/reviewActivity';
 import type { Tab } from '../hooks/usePadTabs';
 import TabContextMenu from './TabContextMenu';
+import AlcoveArch from './AlcoveArch';
 import './PadSidebar.scss';
 import { pressable } from '../lib/a11y';
 import { Button, IconButton, Input, Dialog, EmptyState, Badge, useToast } from './primitives';
@@ -222,6 +222,17 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     [tabs],
   );
   const visibleTags = tagsExpanded ? allTags : allTags.slice(0, 8);
+  // Pad count per tag, shown on the chip so the filter's weight is readable
+  // at a glance (tool density, not decoration).
+  const tagCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const tab of tabs) {
+      for (const tag of tab.tags || []) {
+        if (tag !== 'read-later') counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [tabs]);
 
   const readLaterTabs = useMemo(
     () => tabs.filter(t => (t.tags || []).includes('read-later')),
@@ -431,7 +442,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   if (collapsed) {
     return (
       <nav className="pad-sidebar pad-sidebar--collapsed" aria-label={t('nav.main')}>
-        <div className="pad-sidebar__brand" title="Alcove"><LinkIcon size={20} /></div>
+        <div className="pad-sidebar__brand" title="Alcove"><AlcoveArch size={24} /></div>
         {nav && (
           <button className="pad-sidebar__add" onClick={nav.onAdd} title={t('nav.add')} aria-label={t('nav.add')} data-focus-return="add"><Plus size={21} /></button>
         )}
@@ -462,7 +473,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       {/* Header : brand + add + collapse, then the global destinations.
           One navigation column only (issue #23). */}
       <div className="pad-sidebar__header">
-        <span className="pad-sidebar__brand pad-sidebar__brand--sm" title="Alcove"><LinkIcon size={16} /></span>
+        <span className="pad-sidebar__brand pad-sidebar__brand--sm" title="Alcove"><AlcoveArch size={20} /></span>
         <span className="pad-sidebar__wordmark">Alcove</span>
         {nav && (
           <button className="pad-sidebar__add pad-sidebar__add--sm" onClick={nav.onAdd} title={t('nav.add')} aria-label={t('nav.add')} data-focus-return="add"><Plus size={17} /></button>
@@ -688,9 +699,11 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
               <button
                 key={tag}
                 className={`pad-sidebar__tag${activeTag === tag ? ' pad-sidebar__tag--active' : ''}`}
+                aria-pressed={activeTag === tag}
                 onClick={() => setActiveTag(t => t === tag ? null : tag)}
               >
-                #{tag}
+                <span className="pad-sidebar__tag-name">#{tag}</span>
+                <span className="pad-sidebar__tag-count">{tagCounts.get(tag) ?? 0}</span>
               </button>
             ))}
             {allTags.length > 8 && (
@@ -757,7 +770,8 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
               aria-pressed={i18n.language.startsWith(code)}
               onClick={() => setLanguage(code)}
             >
-              {flag}
+              <span aria-hidden="true">{flag}</span>
+              <span className="pad-sidebar__lang-code">{code === 'zh-CN' ? 'ZH' : code.toUpperCase()}</span>
             </button>
           ))}
         </div>

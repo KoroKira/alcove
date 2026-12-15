@@ -1,0 +1,64 @@
+/* Guided empty state for the assistant: concrete example prompts as matte
+   tool rows. Violet is a rare accent (hover border / focus), surfaces stay
+   neutral, no gradient, no glow, no oversized decorative icon. */
+.prompt-examples {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  text-align: left;
+
+  &__label {
+    color: var(--ap-text2);
+    font-size: var(--ap-text-xs);
+    font-weight: var(--ap-weight-semibold);
+    letter-spacing: 0.04em;
+    margin-bottom: var(--ap-space-2);
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ap-space-1);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  &__item {
+    align-items: center;
+    background: color-mix(in srgb, var(--ap-text0) 3%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ap-text0) 14%, transparent);
+    border-radius: var(--ap-radius-sm);
+    color: var(--ap-text1);
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    font-size: var(--ap-text-sm);
+    gap: var(--ap-space-2);
+    line-height: 1.4;
+    min-height: 36px;
+    padding: 7px 10px;
+    text-align: left;
+    width: 100%;
+
+    &:hover {
+      border-color: color-mix(in srgb, var(--ap-accent) 55%, transparent);
+      color: var(--ap-text0);
+    }
+
+    &:focus-visible {
+      border-color: var(--ap-accent);
+      outline: 2px solid color-mix(in srgb, var(--ap-accent) 45%, transparent);
+      outline-offset: 1px;
+    }
+  }
+
+  &__text {
+    flex: 1;
+  }
+
+  &__hint {
+    color: var(--ap-text2);
+    flex-shrink: 0;
+  }
+}

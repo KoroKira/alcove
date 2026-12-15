@@ -163,3 +163,32 @@ describe('AIPanel', () => {
     });
   });
 });
+
+describe('AIPanel guided empty state (anti-slop)', () => {
+  it('shows concrete doc examples and fills the input on click without sending', async () => {
+    const user = userEvent.setup();
+    render(<AIPanel onClose={vi.fn()} padId="p1" padTitle="Pad" docContext="contenu" />);
+    const example = await screen.findByRole('button', { name: /ai\.exampleDoc1/ });
+    expect(screen.getByRole('button', { name: /ai\.exampleDoc2/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /ai\.exampleDoc3/ })).toBeInTheDocument();
+    await user.click(example);
+    const input = document.querySelector('.ai-panel__input') as HTMLTextAreaElement;
+    expect(input.value).toBe('ai.exampleDoc1');
+    expect(document.activeElement).toBe(input);
+    // Filling is not sending: no chat request was fired.
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
+    expect(fetchMock.mock.calls.some(([input2]) => String(input2).includes('/api/ai/ollama/api/chat'))).toBe(false);
+  });
+
+  it('shows general examples without a document, and RAG examples in search mode', async () => {
+    const user = userEvent.setup();
+    render(<AIPanel onClose={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: /ai\.exampleGeneral1/ })).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelectorAll('.ai-panel__mode-tab')).toHaveLength(3));
+    await user.click(document.querySelectorAll('.ai-panel__mode-tab')[1] as HTMLElement);
+    const ragExample = await screen.findByRole('button', { name: /ai\.exampleRag1/ });
+    await user.click(ragExample);
+    const input = document.querySelector('.ai-panel__input') as HTMLTextAreaElement;
+    expect(input.value).toBe('ai.exampleRag1');
+  });
+});

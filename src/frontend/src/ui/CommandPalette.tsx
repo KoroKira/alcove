@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { Tab } from '../hooks/usePadTabs';
 import { fuzzyFilter } from '../lib/fuzzy';
+import { cleanSnippet } from '../lib/plainText';
 import { apiV1, type ApiSearchResult } from '../api/client';
 import { Kbd } from './primitives';
 import './CommandPalette.scss';
@@ -293,13 +294,14 @@ const CommandPalette: React.FC<Props> = ({
                   }
                   if (item.kind === 'result') {
                     const r = item.result;
-                    const excerpt = r.matches[0]?.excerpt;
+                    // Excerpts are raw pad Markdown; show clean prose, not syntax.
+                    const excerpt = r.matches[0]?.excerpt ? cleanSnippet(r.matches[0].excerpt) : '';
                     return (
                       <button key={r.pad_id} {...common} onClick={() => { onSelectPad(r.pad_id); onClose(); }}>
                         <span className="command-palette__item-icon"><Search size={15} /></span>
                         <span className="command-palette__item-label">
                           {r.pad_name}
-                          {excerpt && <span className="command-palette__item-excerpt">“{excerpt}”</span>}
+                          {excerpt && <span className="command-palette__item-excerpt">{excerpt}</span>}
                         </span>
                         <span className="command-palette__item-meta">
                           {r.matches.length > 1 && (

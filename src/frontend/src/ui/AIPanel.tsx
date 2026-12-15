@@ -15,6 +15,7 @@ import { indexAll, indexPad, agenticRagChat } from '../lib/rag';
 import { Message, filterThinkBlocks } from '../lib/chatTypes';
 import { getActivePersonaInstructions } from '../lib/personas';
 import ChatMessage from './ChatMessage';
+import PromptExamples from './PromptExamples';
 import PersonaPicker from './PersonaPicker';
 import { useAgentMemory, MemoryProposal } from '../hooks/useAgentMemory';
 import OllamaSetup from './OllamaSetup';
@@ -109,6 +110,7 @@ export default function AIPanel({
   const [indexLogs, setIndexLogs] = useState<string[]>([]);
   const [showIndexLogs, setShowIndexLogs] = useState(false);
   const ragBottomRef = useRef<HTMLDivElement>(null);
+  const ragInputRef = useRef<HTMLTextAreaElement>(null);
 
   /* ── Suggest links state ── */
   const [linkSuggestions, setLinkSuggestions] = useState<LinkSuggestion[] | null>(null);
@@ -904,7 +906,16 @@ export default function AIPanel({
               {/* Messages */}
               <div className="ai-panel__messages">
                 {messages.length === 0 && (
-                  <EmptyState icon={<Bot size={32} />} title={t('ai.placeholder')} />
+                  <div className="ai-panel__empty-guided">
+                    <p className="ai-panel__empty-title">{t('ai.placeholder')}</p>
+                    <PromptExamples
+                      label={t('ai.examplesLabel')}
+                      examples={hasDoc
+                        ? [t('ai.exampleDoc1'), t('ai.exampleDoc2'), t('ai.exampleDoc3')]
+                        : [t('ai.exampleGeneral1'), t('ai.exampleGeneral2'), t('ai.exampleGeneral3')]}
+                      onPick={example => { setInput(example); inputRef.current?.focus(); }}
+                    />
+                  </div>
                 )}
                 {messages.map((msg, i) => {
                   const displayed = msg.role === 'assistant' ? filterThinkBlocks(msg.content) : msg.content;
@@ -1045,7 +1056,14 @@ export default function AIPanel({
               {/* RAG messages */}
               <div className="ai-panel__messages">
                 {ragMessages.length === 0 && (
-                  <EmptyState icon={<Search size={32} />} title={t('ai.ragPlaceholder')} />
+                  <div className="ai-panel__empty-guided">
+                    <p className="ai-panel__empty-title">{t('ai.ragPlaceholder')}</p>
+                    <PromptExamples
+                      label={t('ai.examplesLabel')}
+                      examples={[t('ai.exampleRag1'), t('ai.exampleRag2'), t('ai.exampleRag3')]}
+                      onPick={example => { setRagQuery(example); ragInputRef.current?.focus(); }}
+                    />
+                  </div>
                 )}
                 {ragMessages.map((msg, i) => (
                   <ChatMessage
@@ -1065,6 +1083,7 @@ export default function AIPanel({
               {/* RAG input */}
               <div className="ai-panel__input-area">
                 <textarea
+                  ref={ragInputRef}
                   className="ai-panel__input"
                   placeholder={t('ai.ragInputPlaceholder')}
                   value={ragQuery}

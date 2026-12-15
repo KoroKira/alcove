@@ -467,7 +467,17 @@
     "quizSavedToQueue": "Añadido a tu cola de repaso.",
     "quizSaveFailed": "No se pudo guardar, inténtalo de nuevo.",
     "listenProgress": "Progreso de escucha",
-    "listenRate": "Velocidad de reproducción"
+    "listenRate": "Velocidad de reproducción",
+    "examplesLabel": "Ejemplos: haz clic para rellenar, ajusta y envía",
+    "exampleDoc1": "Resume este pad en 5 puntos, conservando las cifras y las fechas.",
+    "exampleDoc2": "Enumera las decisiones tomadas y los puntos aún abiertos en este pad.",
+    "exampleDoc3": "Convierte este pad en próximos pasos, con responsable y plazo cuando se indique.",
+    "exampleGeneral1": "Ayúdame a estructurar una nota de reunión: contexto, decisiones, acciones.",
+    "exampleGeneral2": "Haz un plan en 5 pasos para [proyecto], con los riesgos a vigilar.",
+    "exampleGeneral3": "Reformula este texto de forma más simple, sin perder las cifras: [pega tu texto]",
+    "exampleRag1": "¿Qué he anotado sobre [tema]? Cita los pads fuente.",
+    "exampleRag2": "Encuentra mis decisiones recientes sobre [tema] y di qué sigue abierto.",
+    "exampleRag3": "Compara lo que dicen mis notas sobre [opción A] y [opción B]."
   },
   "offline": "Sin conexión — los cambios se sincronizarán al reconectar",
   "gantt": {
@@ -999,7 +1009,7 @@
   "onboarding": {
     "stepLabel": "Paso {{current}} de {{total}}",
     "welcomeTitle": "Bienvenido a",
-    "welcomeSubtitle": "Tu espacio de trabajo todo en uno: canvas, notas, kanban, gantt, IA. Todo en un mismo lugar.",
+    "welcomeSubtitle": "Canvas, documentos, kanban y Gantt en pads que alojas tú mismo, con una IA que corre en tu máquina.",
     "start": "Empezar",
     "skip": "Omitir",
     "checkingAi": "Comprobando la IA local…",

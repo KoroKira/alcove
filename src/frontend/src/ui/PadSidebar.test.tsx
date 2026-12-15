@@ -293,3 +293,28 @@ describe('PadSidebar global navigation (issue #23)', () => {
     expect(nav.onTheme).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('PadSidebar tags and language flags readability (anti-slop)', () => {
+  it('shows a pad count on each tag chip and marks the active filter pressed', async () => {
+    const user = userEvent.setup();
+    render(<PadSidebar {...baseProps({
+      tabs: [
+        tab({ id: 'pad-1', title: 'Note A', tags: ['recherche', 'admin'] }),
+        tab({ id: 'pad-2', title: 'Note B', tags: ['recherche'] }),
+      ],
+    })} />);
+    const chip = screen.getByRole('button', { name: /#recherche\s*2/ });
+    expect(chip).toHaveAttribute('aria-pressed', 'false');
+    await user.click(chip);
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /#admin\s*1/ })).toBeInTheDocument();
+  });
+
+  it('shows the language code next to each flag so it stays readable', () => {
+    render(<PadSidebar {...baseProps()} />);
+    const fr = screen.getByRole('button', { name: 'Français' });
+    expect(fr.textContent).toContain('FR');
+    expect(fr).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '中文' }).textContent).toContain('ZH');
+  });
+});

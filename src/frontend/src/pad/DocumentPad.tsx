@@ -1137,10 +1137,13 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     margin: 0 auto;
     padding: 40px 0;
   }
-  h1 { font-size: 22pt; margin: 0 0 8px; color: #111; border-bottom: 2px solid #333; padding-bottom: 8px; }
+  /* Headings in the UI sans (no editorial serif titles); the print body
+     keeps a serif for long-form readability. One discreet violet rule. */
+  h1, h2, h3, h4 { font-family: -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; letter-spacing: -0.01em; }
+  h1 { font-size: 22pt; margin: 0 0 8px; color: #111; border-bottom: 2px solid #534AB7; padding-bottom: 8px; }
   h2 { font-size: 16pt; margin-top: 2em; color: #222; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
   h3 { font-size: 13pt; margin-top: 1.6em; color: #333; }
-  h4 { font-size: 11pt; margin-top: 1.4em; font-style: italic; }
+  h4 { font-size: 11pt; margin-top: 1.4em; }
   p { margin: 0.8em 0; orphans: 3; widows: 3; }
   code { font-family: 'Courier New', monospace; background: #f4f4f4; padding: 2px 5px; border-radius: 3px; font-size: 9.5pt; }
   pre { background: #f8f8f8; border: 1px solid #e0e0e0; padding: 14px 16px; border-radius: 5px; overflow: auto; page-break-inside: avoid; }

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { PenLine, FileText, Columns3, GanttChart, ArrowRight, Zap, BookOpen, CheckCircle2, Loader } from 'lucide-react';
+import { PenLine, FileText, Columns3, GanttChart, ArrowRight, BookOpen, CheckCircle2, Loader } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useOllamaModels } from '../hooks/useOllama';
 import OllamaSetup from './OllamaSetup';
+import AlcoveArch from './AlcoveArch';
 import { Button, Kbd } from './primitives';
 import './Onboarding.scss';
 
@@ -51,8 +52,8 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
       {/* Step 0: Welcome */}
       {step === 0 && (
         <div className="onboarding__step">
-          <div className="onboarding__logo">
-            <Zap size={48} />
+          <div className="onboarding__arch">
+            <AlcoveArch size={56} />
           </div>
           <h1 className="onboarding__h1">{t('onboarding.welcomeTitle')}<br /><span className="onboarding__accent">Alcove</span></h1>
           <p className="onboarding__p">{t('onboarding.welcomeSubtitle')}</p>
@@ -71,8 +72,8 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
         <div className="onboarding__step onboarding__step--wide">
           {ollama.available === null && (
             <>
-              <div className="onboarding__logo">
-                <Loader size={40} className="onboarding__spin" />
+              <div className="onboarding__status-icon">
+                <Loader size={22} className="onboarding__spin" />
               </div>
               <h2 className="onboarding__h2">{t('onboarding.checkingAi')}</h2>
               <p className="onboarding__p">{t('onboarding.checkingAiSubtitle')}</p>
@@ -80,8 +81,8 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
           )}
           {ollama.available === true && (
             <>
-              <div className="onboarding__logo onboarding__logo--done">
-                <CheckCircle2 size={40} />
+              <div className="onboarding__status-icon onboarding__status-icon--done">
+                <CheckCircle2 size={22} />
               </div>
               <h2 className="onboarding__h2">{t('onboarding.aiDetected')}</h2>
               <p className="onboarding__p">
@@ -110,15 +111,14 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
           <p className="onboarding__p">{t('onboarding.createFirstPadSubtitle')}</p>
           <div className="onboarding__pad-grid">
             {[
-              { type: 'canvas' as const, icon: <PenLine size={24} />, label: t('onboarding.canvasLabel'), desc: t('onboarding.canvasDesc'), color: 'var(--ap-accent)' },
-              { type: 'document' as const, icon: <FileText size={24} />, label: t('onboarding.documentLabel'), desc: t('onboarding.documentDesc'), color: 'var(--ap-accent2)' },
-              { type: 'kanban' as const, icon: <Columns3 size={24} />, label: t('onboarding.kanbanLabel'), desc: t('onboarding.kanbanDesc'), color: 'var(--ap-green)' },
-              { type: 'gantt' as const, icon: <GanttChart size={24} />, label: t('onboarding.ganttLabel'), desc: t('onboarding.ganttDesc'), color: 'var(--ap-orange)' },
-            ].map(({ type, icon, label, desc, color }) => (
+              { type: 'canvas' as const, icon: <PenLine size={18} />, label: t('onboarding.canvasLabel'), desc: t('onboarding.canvasDesc') },
+              { type: 'document' as const, icon: <FileText size={18} />, label: t('onboarding.documentLabel'), desc: t('onboarding.documentDesc') },
+              { type: 'kanban' as const, icon: <Columns3 size={18} />, label: t('onboarding.kanbanLabel'), desc: t('onboarding.kanbanDesc') },
+              { type: 'gantt' as const, icon: <GanttChart size={18} />, label: t('onboarding.ganttLabel'), desc: t('onboarding.ganttDesc') },
+            ].map(({ type, icon, label, desc }) => (
               <button
                 key={type}
                 className={`onboarding__pad-card${picked === type ? ' onboarding__pad-card--active' : ''}`}
-                style={{ '--card-color': color } as React.CSSProperties}
                 onClick={() => { setPicked(type); onCreatePad(type); next(); }}
               >
                 <span className="onboarding__pad-icon">{icon}</span>
@@ -134,7 +134,9 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
       {/* Step 3: Ready */}
       {step === 3 && (
         <div className="onboarding__step">
-          <div className="onboarding__logo onboarding__logo--done">✓</div>
+          <div className="onboarding__arch">
+            <AlcoveArch size={40} />
+          </div>
           <h2 className="onboarding__h2">{t('onboarding.readyTitle')}</h2>
           <p className="onboarding__p">{t('onboarding.readySubtitle')}</p>
           <div className="onboarding__tips">
