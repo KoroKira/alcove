@@ -282,7 +282,12 @@ class CommentService:
             anchor_id = None
             anchor_label = None
         mentioned = await self._resolve_mentions(pad, cleaned, mention_user_ids)
+        now = datetime.now(timezone.utc)
         row = PadCommentStore(
+            # Explicit microsecond timestamps: thread order must not depend
+            # on the database clock resolution (SQLite now() is 1s).
+            created_at=now,
+            updated_at=now,
             pad_id=pad.id,
             parent_id=root.id if root else None,
             author_id=user.id,

@@ -1773,6 +1773,10 @@
     "agentUpdated": "An agent updated “{{pad}}” ({{count}} writes)",
     "invitationRequest": "Invitation request from {{email}}",
     "invitationAccepted": "{{email}} accepted your invitation",
+    "mention": "{{actor}} mentioned you on “{{pad}}”",
+    "commentReply": "{{actor}} replied to your thread on “{{pad}}”",
+    "commentResolved": "{{actor}} resolved your thread on “{{pad}}”",
+    "commentReopened": "{{actor}} reopened your thread on “{{pad}}”",
     "role": {
       "editor": "editor",
       "viewer": "viewer"
@@ -1846,5 +1850,36 @@
       "success": "delivered",
       "failed": "failed"
     }
+  },
+  "comments": {
+    "title": "Comments",
+    "openCount": "{{count}} open thread(s)",
+    "close": "Close comments",
+    "loading": "Loading comments…",
+    "loadError": "Could not load comments.",
+    "retry": "Retry",
+    "emptyTitle": "No comments yet",
+    "emptyBody": "Start a discussion on this pad: people with access can reply and be mentioned with @.",
+    "placeholder": "Write a comment… (@ to mention)",
+    "replyPlaceholder": "Reply… (@ to mention)",
+    "post": "Comment",
+    "reply": "Reply",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "save": "Save",
+    "delete": "Delete",
+    "deleteTitle": "Delete this comment?",
+    "deleteBody": "The text will be erased; replies in the thread stay visible.",
+    "deleted": "Comment deleted",
+    "edited": "edited",
+    "resolve": "Resolve",
+    "reopen": "Reopen",
+    "resolved": "Resolved",
+    "showResolved": "Show resolved threads",
+    "readOnly": "You can read this pad's comments, but only its members can write.",
+    "mentionHint": "Mention someone with access to this pad",
+    "actionError": "That action failed. Try again.",
+    "anchor": "About: {{label}}",
+    "toggle": "Pad comments"
   }
 }

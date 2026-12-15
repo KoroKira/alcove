@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bell, Bot, CheckCheck, Settings2, Share2, UserPlus, X } from 'lucide-react';
+import { AtSign, Bell, Bot, CheckCheck, MessageSquare, Settings2, Share2, UserPlus, X } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import './NotificationCenter.scss';
 
@@ -34,6 +34,9 @@ export interface AlcoveNotification {
     email?: string;
     action?: string;
     count?: number;
+    comment_id?: string;
+    thread_id?: string;
+    excerpt?: string;
   };
   read_at: string | null;
   created_at: string | null;
@@ -200,14 +203,33 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({ onOpenPad, vari
         return t('notifications.invitationRequest', { email: p.email || '' });
       case 'invitation_accepted':
         return t('notifications.invitationAccepted', { email: p.email || '' });
+      case 'mention':
+        return t('notifications.mention', {
+          actor: p.actor_name || t('notifications.someone'),
+          pad: p.pad_name || '',
+        });
+      case 'comment':
+        return t(
+          p.action === 'resolved'
+            ? 'notifications.commentResolved'
+            : p.action === 'reopened'
+              ? 'notifications.commentReopened'
+              : 'notifications.commentReply',
+          {
+            actor: p.actor_name || t('notifications.someone'),
+            pad: p.pad_name || '',
+          },
+        );
       default:
-        return t(`notifications.type.${item.type}`);
+        return t('notifications.title');
     }
   };
 
   const iconFor = (item: AlcoveNotification) => {
     if (item.actor_type === 'agent' || item.type === 'agent_write') return <Bot size={15} />;
     if (item.type.startsWith('invitation')) return <UserPlus size={15} />;
+    if (item.type === 'mention') return <AtSign size={15} />;
+    if (item.type === 'comment') return <MessageSquare size={15} />;
     return <Share2 size={15} />;
   };
 

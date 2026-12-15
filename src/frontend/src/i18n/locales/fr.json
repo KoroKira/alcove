@@ -1773,6 +1773,10 @@
     "agentUpdated": "Un agent a modifié « {{pad}} » ({{count}} écritures)",
     "invitationRequest": "Demande d'invitation de {{email}}",
     "invitationAccepted": "{{email}} a accepté votre invitation",
+    "mention": "{{actor}} t'a mentionné sur « {{pad}} »",
+    "commentReply": "{{actor}} a répondu à ton fil sur « {{pad}} »",
+    "commentResolved": "{{actor}} a résolu ton fil sur « {{pad}} »",
+    "commentReopened": "{{actor}} a rouvert ton fil sur « {{pad}} »",
     "role": {
       "editor": "éditeur",
       "viewer": "lecteur"
@@ -1846,5 +1850,36 @@
       "success": "livré",
       "failed": "échoué"
     }
+  },
+  "comments": {
+    "title": "Commentaires",
+    "openCount": "{{count}} fil(s) ouvert(s)",
+    "close": "Fermer les commentaires",
+    "loading": "Chargement des commentaires…",
+    "loadError": "Impossible de charger les commentaires.",
+    "retry": "Réessayer",
+    "emptyTitle": "Aucun commentaire",
+    "emptyBody": "Lance une discussion sur ce pad : les personnes ayant accès pourront répondre et être mentionnées avec @.",
+    "placeholder": "Écrire un commentaire… (@ pour mentionner)",
+    "replyPlaceholder": "Répondre… (@ pour mentionner)",
+    "post": "Commenter",
+    "reply": "Répondre",
+    "cancel": "Annuler",
+    "edit": "Modifier",
+    "save": "Enregistrer",
+    "delete": "Supprimer",
+    "deleteTitle": "Supprimer ce commentaire ?",
+    "deleteBody": "Le texte sera effacé ; les réponses du fil resteront visibles.",
+    "deleted": "Commentaire supprimé",
+    "edited": "modifié",
+    "resolve": "Résoudre",
+    "reopen": "Rouvrir",
+    "resolved": "Résolu",
+    "showResolved": "Afficher les fils résolus",
+    "readOnly": "Tu peux lire les commentaires de ce pad, mais seuls ses membres peuvent en écrire.",
+    "mentionHint": "Mentionner une personne ayant accès au pad",
+    "actionError": "L'action a échoué. Réessaie.",
+    "anchor": "À propos de : {{label}}",
+    "toggle": "Commentaires du pad"
   }
 }

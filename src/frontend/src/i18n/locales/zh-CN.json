@@ -1773,6 +1773,10 @@
     "agentUpdated": "代理修改了「{{pad}}」（{{count}} 次写入）",
     "invitationRequest": "来自 {{email}} 的邀请申请",
     "invitationAccepted": "{{email}} 已接受你的邀请",
+    "mention": "{{actor}} 在「{{pad}}」中提到了你",
+    "commentReply": "{{actor}} 回复了你在「{{pad}}」中的讨论",
+    "commentResolved": "{{actor}} 解决了你在「{{pad}}」中的讨论",
+    "commentReopened": "{{actor}} 重新打开了你在「{{pad}}」中的讨论",
     "role": {
       "editor": "编辑者",
       "viewer": "查看者"
@@ -1846,5 +1850,36 @@
       "success": "已投递",
       "failed": "失败"
     }
+  },
+  "comments": {
+    "title": "评论",
+    "openCount": "{{count}} 个未解决讨论",
+    "close": "关闭评论",
+    "loading": "正在加载评论…",
+    "loadError": "无法加载评论。",
+    "retry": "重试",
+    "emptyTitle": "暂无评论",
+    "emptyBody": "在此 pad 上开始讨论：有访问权限的人可以回复，并可用 @ 提及。",
+    "placeholder": "写一条评论…（@ 提及某人）",
+    "replyPlaceholder": "回复…（@ 提及某人）",
+    "post": "发表评论",
+    "reply": "回复",
+    "cancel": "取消",
+    "edit": "编辑",
+    "save": "保存",
+    "delete": "删除",
+    "deleteTitle": "删除这条评论？",
+    "deleteBody": "文本将被清除；讨论中的回复仍会保留可见。",
+    "deleted": "评论已删除",
+    "edited": "已编辑",
+    "resolve": "标记为已解决",
+    "reopen": "重新打开",
+    "resolved": "已解决",
+    "showResolved": "显示已解决的讨论",
+    "readOnly": "你可以阅读此 pad 的评论，但只有成员可以发表。",
+    "mentionHint": "提及有此 pad 访问权限的人",
+    "actionError": "操作失败，请重试。",
+    "anchor": "关于：{{label}}",
+    "toggle": "Pad 评论"
   }
 }

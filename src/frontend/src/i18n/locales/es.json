@@ -1773,6 +1773,10 @@
     "agentUpdated": "Un agente modificó «{{pad}}» ({{count}} escrituras)",
     "invitationRequest": "Solicitud de invitación de {{email}}",
     "invitationAccepted": "{{email}} aceptó tu invitación",
+    "mention": "{{actor}} te mencionó en «{{pad}}»",
+    "commentReply": "{{actor}} respondió a tu hilo en «{{pad}}»",
+    "commentResolved": "{{actor}} resolvió tu hilo en «{{pad}}»",
+    "commentReopened": "{{actor}} reabrió tu hilo en «{{pad}}»",
     "role": {
       "editor": "editor",
       "viewer": "lector"
@@ -1846,5 +1850,36 @@
       "success": "entregado",
       "failed": "fallido"
     }
+  },
+  "comments": {
+    "title": "Comentarios",
+    "openCount": "{{count}} hilo(s) abierto(s)",
+    "close": "Cerrar comentarios",
+    "loading": "Cargando comentarios…",
+    "loadError": "No se pudieron cargar los comentarios.",
+    "retry": "Reintentar",
+    "emptyTitle": "Aún no hay comentarios",
+    "emptyBody": "Inicia una discusión en este pad: las personas con acceso pueden responder y ser mencionadas con @.",
+    "placeholder": "Escribe un comentario… (@ para mencionar)",
+    "replyPlaceholder": "Responder… (@ para mencionar)",
+    "post": "Comentar",
+    "reply": "Responder",
+    "cancel": "Cancelar",
+    "edit": "Editar",
+    "save": "Guardar",
+    "delete": "Eliminar",
+    "deleteTitle": "¿Eliminar este comentario?",
+    "deleteBody": "El texto se borrará; las respuestas del hilo seguirán visibles.",
+    "deleted": "Comentario eliminado",
+    "edited": "editado",
+    "resolve": "Resolver",
+    "reopen": "Reabrir",
+    "resolved": "Resuelto",
+    "showResolved": "Mostrar hilos resueltos",
+    "readOnly": "Puedes leer los comentarios de este pad, pero solo sus miembros pueden escribir.",
+    "mentionHint": "Mencionar a alguien con acceso a este pad",
+    "actionError": "La acción falló. Inténtalo de nuevo.",
+    "anchor": "Sobre: {{label}}",
+    "toggle": "Comentarios del pad"
   }
 }
