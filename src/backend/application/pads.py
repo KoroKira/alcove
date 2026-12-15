@@ -5,13 +5,15 @@ from typing import List, Optional, Tuple, Union
 from typing_extensions import TypedDict
 from uuid import UUID
 
+from datetime import datetime, timezone
+
 from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.authorization import authorize_read
 from application.errors import PermissionDeniedError, ResourceNotFoundError
 from application.principal import Principal
-from database.models import PadMemberStore, PadStore
+from database.models import FolderMemberStore, PadMemberStore, PadStore
 from database.pad_serialization import serialize_pad
 from domain.pad import Pad, PadSummaryDict
 from domain.pad_schema import PadContent
@@ -115,10 +117,26 @@ class PadQueryService:
         if user_id is None:
             return public
 
+        # Every grantable role can read, so the listing boundary is simply
+        # "a non-expired direct grant OR a non-expired inherited folder
+        # grant" (#63). Per-pad override only matters for write/share,
+        # which authorize() resolves; it can never remove read here because
+        # the weakest grant (viewer) still reads.
+        now = datetime.now(timezone.utc)
+        not_expired = lambda column: or_(column.is_(None), column > now)  # noqa: E731
         member = exists().where(
             PadMemberStore.pad_id == PadStore.id,
             PadMemberStore.user_id == user_id,
-            PadMemberStore.role.in_(["owner", "editor", "viewer"]),
+            PadMemberStore.role.in_(
+                ["owner", "admin", "editor", "commenter", "viewer"]
+            ),
+            not_expired(PadMemberStore.expires_at),
+        )
+        folder_member = exists().where(
+            FolderMemberStore.owner_id == PadStore.owner_id,
+            FolderMemberStore.folder == PadStore.folder,
+            FolderMemberStore.user_id == user_id,
+            not_expired(FolderMemberStore.expires_at),
         )
         any_members = exists().where(PadMemberStore.pad_id == PadStore.id)
         legacy_whitelist = and_(
@@ -128,7 +146,13 @@ class PadQueryService:
         )
         return and_(
             PadStore.deleted_at.is_(None),
-            or_(public, PadStore.owner_id == user_id, member, legacy_whitelist),
+            or_(
+                public,
+                PadStore.owner_id == user_id,
+                member,
+                folder_member,
+                legacy_whitelist,
+            ),
         )
 
     async def list_accessible_stores(

@@ -11,6 +11,7 @@ from .version_model import PadVersion
 from .embedding_model import PadEmbedding
 from .conversation_model import AIConversation
 from .pad_member_model import PadMemberStore
+from .sharing_model import FolderMemberStore, ShareLinkStore
 from .api_token_model import ApiTokenStore
 from .audit_event_model import AuditEventStore
 from .idempotency_model import IdempotencyRecordStore
@@ -30,6 +31,8 @@ __all__ = [
     'PadEmbedding',
     'AIConversation',
     'PadMemberStore',
+    'FolderMemberStore',
+    'ShareLinkStore',
     'ApiTokenStore',
     'AuditEventStore',
     'IdempotencyRecordStore',

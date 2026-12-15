@@ -6,6 +6,7 @@ import clsx from 'clsx';
 import './TabContextMenu.scss';
 import { apiFetch } from '../api/client';
 import { useConfirm, useToast } from './primitives';
+import ShareDialog from './ShareDialog';
 import type { ConfirmOptions } from './primitives';
 import type { AppState } from '@atyrode/excalidraw/types';
 
@@ -386,6 +387,7 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
   // the page's JS thread (broke browser-automation testing, and looked
   // jarring against the dark theme anyway).
   const [editMode, setEditMode] = useState<'rename' | 'tags' | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const [editValue, setEditValue] = useState('');
   const editInputRef = useRef<HTMLInputElement>(null);
 
@@ -447,6 +449,10 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
       menuItemsResult.push(CONTEXT_MENU_SEPARATOR);
     }
 
+    menuItemsResult.push({
+      name: 'sharePad',
+      label: t('contextMenu.share'),
+    });
     menuItemsResult.push({
       name: 'toggleSharingPolicy',
       label: isPadPublic ? t('contextMenu.setPrivate') : t('contextMenu.setPublic'),
@@ -519,6 +525,16 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
     );
   }
 
+  if (shareOpen) {
+    return (
+      <ShareDialog
+        open
+        onClose={onClose}
+        target={{ kind: 'pad', padId, padName }}
+      />
+    );
+  }
+
   return (
     <ContextMenu
       actionManager={actionManager}
@@ -529,6 +545,7 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
       interceptActions={{
         rename: () => { setEditValue(padName); setEditMode('rename'); },
         editTags: () => { setEditValue((currentTags || []).join(', ')); setEditMode('tags'); },
+        sharePad: () => { setShareOpen(true); },
       }}
     />
   );

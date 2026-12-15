@@ -6,19 +6,22 @@ this table through the application authorization service and legacy write
 paths can move over incrementally.
 """
 
-from sqlalchemy import CheckConstraint, Column, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, Column, DateTime, ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 
 from .base_model import Base, BaseModel, SCHEMA_NAME
 
 
 class PadMemberStore(Base, BaseModel):
-    """A user's role on a pad: owner, editor, or viewer."""
+    """A user's role on a pad: owner, admin, editor, commenter, or viewer (#63)."""
 
     __tablename__ = "pad_members"
     __table_args__ = (
         UniqueConstraint("pad_id", "user_id", name="uq_pad_members_pad_user"),
-        CheckConstraint("role IN ('owner', 'editor', 'viewer')", name="ck_pad_members_role"),
+        CheckConstraint(
+            "role IN ('owner', 'admin', 'editor', 'commenter', 'viewer')",
+            name="ck_pad_members_role",
+        ),
         Index("ix_pad_members_pad_id", "pad_id"),
         Index("ix_pad_members_user_id", "user_id"),
         {"schema": SCHEMA_NAME},
@@ -35,6 +38,8 @@ class PadMemberStore(Base, BaseModel):
         nullable=False,
     )
     role = Column(String(20), nullable=False)
+    # NULL = no expiry. An expired grant authorizes nothing (#63).
+    expires_at = Column(DateTime(timezone=True), nullable=True)
 
 
 __all__ = ["PadMemberStore"]

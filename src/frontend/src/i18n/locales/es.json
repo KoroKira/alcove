@@ -73,7 +73,8 @@
     "createFolderAction": "Crear la carpeta",
     "cancelFolderCreation": "Cancelar la creación de la carpeta",
     "clearFilter": "Borrar el filtro",
-    "libraryHealth": "Duplicados y clusters"
+    "libraryHealth": "Duplicados y clusters",
+    "shareFolder": "Compartir la carpeta {{folder}}"
   },
   "contextMenu": {
     "rename": "Renombrar",
@@ -99,7 +100,8 @@
     "moveToFolder": "📁 Mover a carpeta",
     "inFolder": "📁 Carpeta: {{folder}}",
     "deleteConfirm": "¿Seguro que quieres eliminar «{{name}}»?",
-    "leaveConfirm": "¿Seguro que quieres salir de «{{name}}»? Se eliminará de tu lista de pads abiertos."
+    "leaveConfirm": "¿Seguro que quieres salir de «{{name}}»? Se eliminará de tu lista de pads abiertos.",
+    "share": "Compartir…"
   },
   "dashboard": {
     "title": "Espacio de trabajo",
@@ -1876,10 +1878,51 @@
     "reopen": "Reabrir",
     "resolved": "Resuelto",
     "showResolved": "Mostrar hilos resueltos",
-    "readOnly": "Puedes leer los comentarios de este pad, pero solo sus miembros pueden escribir.",
+    "readOnly": "Puedes leer los comentarios de este pad, pero comentar requiere el rol de comentarista o superior.",
     "mentionHint": "Mencionar a alguien con acceso a este pad",
     "actionError": "La acción falló. Inténtalo de nuevo.",
     "anchor": "Sobre: {{label}}",
     "toggle": "Comentarios del pad"
+  },
+  "share": {
+    "titlePad": "Compartir «{{name}}»",
+    "titleFolder": "Compartir la carpeta «{{name}}»",
+    "description": "Roles finos por persona, caducidad opcional, enlaces de invitado revocables.",
+    "people": "Personas",
+    "noMembers": "Nadie más tiene acceso todavía.",
+    "loading": "Cargando accesos…",
+    "loadError": "No se pudieron cargar los accesos.",
+    "addError": "No se pudo añadir: revisa el usuario o el correo (se requiere una cuenta existente).",
+    "updateError": "No se pudo modificar.",
+    "linkError": "La operación con el enlace falló.",
+    "copyError": "No se pudo copiar.",
+    "memberAdded": "Acceso concedido.",
+    "memberRemoved": "Acceso revocado.",
+    "inherited": "vía la carpeta",
+    "expiresOn": "caduca el {{date}}",
+    "identityLabel": "Usuario o correo",
+    "identityPlaceholder": "usuario o correo",
+    "roleLabel": "Rol",
+    "roleFor": "Rol de {{name}}",
+    "revokeFor": "Revocar el acceso de {{name}}",
+    "expiryLabel": "Caduca el (opcional)",
+    "add": "Añadir",
+    "guestLinks": "Enlaces de invitado",
+    "linkNote": "Lectura o comentarios sin cuenta, con caducidad. La página de invitado llega en un lote posterior; el token ya se resuelve por la API.",
+    "linkRoleLabel": "Rol del enlace",
+    "linkExpiryLabel": "Caducidad del enlace (opcional)",
+    "createLink": "Crear enlace",
+    "revokeLink": "Revocar enlace",
+    "revoked": "revocado",
+    "copyLink": "Copiar token",
+    "linkCopied": "Token copiado.",
+    "tokenOnce": "Este token no se mostrará de nuevo. Guárdalo como una contraseña.",
+    "role": {
+      "owner": "Propietario",
+      "admin": "Admin",
+      "editor": "Editar",
+      "commenter": "Comentar",
+      "viewer": "Ver"
+    }
   }
 }

@@ -1,18 +1,22 @@
 """Pad comments service (issue #73): threads, mentions, resolution.
 
-Permission model, reusing pad sharing as-is:
+Permission model, on the fine-grained roles from #63:
 
 - Reading threads needs pad read access (public pads included).
-- Commenting needs a durable role (owner/editor/viewer): viewers may
-  discuss without editing the pad, while a public-pad stranger who
-  only holds read access cannot post.
-- Editing/deleting is author-only; deletion is soft so replies keep
-  their context.
+- Commenting (posting, replying, editing your own comment) needs the
+  ``comment`` action: commenter, editor, admin or owner, by direct
+  grant or folder inheritance, expiry respected. ``viewer`` is
+  read-only; viewers from before #63 were promoted to commenter by
+  the migration, since they could already comment under #73. A
+  public-pad stranger who only holds read access cannot post.
+- Deleting is author-only (a downgraded author may still retract);
+  deletion is soft so replies keep their context.
 - Resolving/reopening a thread is open to the thread author and to
-  anyone who can write the pad (owner/editor).
+  anyone who can write the pad (editor, admin, owner).
 
-Mentions only ever target users with pad access (owner + members, or
-the legacy whitelist on pre-membership pads). They arrive either as
+Mentions only ever target users with pad access (owner, direct and
+inherited folder grants, or the legacy whitelist on pre-membership
+pads); expired grants are not mentionable. They arrive either as
 explicit ids from the UI autocomplete or as ``@username`` tokens in
 the body; both are validated against that participant set, unknown
 tokens are plain text, unknown explicit ids are rejected.
@@ -31,11 +35,18 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from application.authorization import PadAction, PadRole, authorize, pad_role
+from application.authorization import (
+    PadAction,
+    PadRole,
+    authorize,
+    pad_role,
+    role_allows,
+)
 from application.errors import PermissionDeniedError, ResourceNotFoundError, ValidationError
 from application.notifications import notify, publish_many
 from database.models.pad_comment_model import PadCommentStore
 from database.models.pad_member_model import PadMemberStore
+from database.models.sharing_model import FolderMemberStore
 from database.models.pad_model import PadStore
 from database.models.user_model import UserStore
 
@@ -69,25 +80,60 @@ class CommentService:
             raise ResourceNotFoundError("Pad not found")
 
     async def _require_commenter(self, user: Any, pad: PadStore) -> PadRole:
+        """The #63 ``comment`` action: commenter and above may post."""
         role = await pad_role(self.session, user, pad)
-        if role is None:
-            if await authorize(self.session, user, pad, PadAction.READ):
-                raise PermissionDeniedError("Only pad members can comment")
-            raise ResourceNotFoundError("Pad not found")
-        return role
+        if role_allows(role, PadAction.COMMENT):
+            return role  # type: ignore[return-value]
+        if await authorize(self.session, user, pad, PadAction.READ):
+            raise PermissionDeniedError(
+                "Only pad commenters, editors, admins and the owner can comment"
+            )
+        raise ResourceNotFoundError("Pad not found")
 
     async def participants(self, pad: PadStore) -> list[dict[str, Any]]:
-        """Users who can be mentioned: owner + members (legacy whitelist
-        only while the pad has no durable membership rows, mirroring
-        ``application.authorization``)."""
+        """Users who can be mentioned, mirroring effective-role
+        resolution in ``application.authorization``: owner, inherited
+        folder grants, direct grants overriding them, expired grants
+        excluded, legacy whitelist only while the pad has no durable
+        membership rows."""
+        now = datetime.now(timezone.utc)
+
+        def live(expires_at) -> bool:
+            if expires_at is None:
+                return True
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            return expires_at > now
+
+        roles: dict[UUID, str] = {pad.owner_id: "owner"}
+        if pad.folder:
+            folder_rows = (await self.session.execute(
+                select(
+                    FolderMemberStore.user_id,
+                    FolderMemberStore.role,
+                    FolderMemberStore.expires_at,
+                ).where(
+                    FolderMemberStore.owner_id == pad.owner_id,
+                    FolderMemberStore.folder == pad.folder,
+                )
+            )).all()
+            for user_id, role, expires_at in folder_rows:
+                if live(expires_at) and user_id != pad.owner_id:
+                    roles.setdefault(user_id, role)
         member_rows = (await self.session.execute(
-            select(PadMemberStore.user_id, PadMemberStore.role)
+            select(
+                PadMemberStore.user_id,
+                PadMemberStore.role,
+                PadMemberStore.expires_at,
+            )
             .where(PadMemberStore.pad_id == pad.id)
             .order_by(PadMemberStore.created_at)
         )).all()
-        roles: dict[UUID, str] = {pad.owner_id: "owner"}
-        for user_id, role in member_rows:
-            roles.setdefault(user_id, role)
+        for user_id, role, expires_at in member_rows:
+            if live(expires_at) and user_id != pad.owner_id:
+                # Direct grant overrides inheritance, up or down. An
+                # expired direct grant falls through to the folder one.
+                roles[user_id] = role
         if not member_rows and pad.sharing_policy == "whitelist":
             for user_id in pad.whitelist or []:
                 try:
@@ -178,7 +224,7 @@ class CommentService:
         return {
             "threads": threads,
             "participants": await self.participants(pad),
-            "can_comment": role is not None,
+            "can_comment": role_allows(role, PadAction.COMMENT),
             "role": role.value if role else None,
             "current_user_id": str(user.id),
             "open_count": sum(1 for t in threads if not t["resolved_at"]),
@@ -333,7 +379,7 @@ class CommentService:
         mention_user_ids: Optional[list[UUID]] = None,
     ) -> dict[str, Any]:
         pad = await self._get_pad(pad_id)
-        await self._require_read(user, pad)
+        await self._require_commenter(user, pad)
         row = await self._get_comment(pad, comment_id)
         if row.author_id != user.id:
             raise PermissionDeniedError("Only the author can edit this comment")
@@ -378,10 +424,12 @@ class CommentService:
         row = await self._get_comment(pad, comment_id)
         if row.parent_id is not None:
             raise ValidationError("Only a thread root can be resolved")
-        role = await pad_role(self.session, user, pad)
-        if row.author_id != user.id and role not in (PadRole.OWNER, PadRole.EDITOR):
+        if row.author_id != user.id and not await authorize(
+            self.session, user, pad, PadAction.WRITE
+        ):
             raise PermissionDeniedError(
-                "Only the thread author or a pad editor can resolve this thread"
+                "Only the thread author or someone who can edit this pad "
+                "can resolve this thread"
             )
         notifications = []
         changed = (row.resolved_at is not None) != resolved

@@ -21,7 +21,13 @@ API_DOC = REPO_ROOT / "docs" / "API.md"
 # docs/API.md, as {(method, path): "reason"}. Keep this empty unless a
 # route is genuinely not part of the public contract; every entry needs
 # a reason a reviewer can challenge.
-EXCLUDED_ROUTES: dict[tuple[str, str], str] = {}
+EXCLUDED_ROUTES: dict[tuple[str, str], str] = {
+    ("GET", "/api/v1/share-links/resolve"): (
+        "guest share-link resolution (#63): authenticated by the link "
+        "token itself, no scope or session; documented in the Guest "
+        "share links section of docs/API.md"
+    ),
+}
 
 _INVENTORY_RE = re.compile(
     r"<!-- api-v1-inventory:start -->(.*?)<!-- api-v1-inventory:end -->",

@@ -20,7 +20,7 @@ from application.errors import (
 from application.capture import CaptureService
 from application.membership import MembershipService
 from application.pad_writes import PadWriteService
-from application.pads import PadQueryService, pad_summary
+from application.pads import PadQueryService, pad_content, pad_summary
 from application.principal import Principal, principal_from_session
 from database.database import get_session
 from dependencies import require_auth
@@ -34,12 +34,18 @@ from .schemas import (
     CreatePadRequest,
     PadContentResponse,
     PadDataUpdateRequest,
+    MemberByIdentityRequest,
+    MyRoleResponse,
     PadMemberRequest,
     PadMemberResponse,
     PadMetadataUpdateRequest,
     PadReadResponse,
     PadSummary,
     SearchResult,
+    ShareLinkCreatedResponse,
+    ShareLinkRequest,
+    ShareLinkResolveResponse,
+    ShareLinkResponse,
     SharingPolicyRequest,
     UserMeResponse,
 )
@@ -158,13 +164,33 @@ def _if_match(value: str | None) -> datetime:
 
 
 def _member_response(member: Any) -> dict[str, Any]:
+    if isinstance(member, dict):
+        return member
     return {
         "id": member.id,
-        "pad_id": member.pad_id,
+        "pad_id": getattr(member, "pad_id", None),
+        "folder": getattr(member, "folder", None),
         "user_id": member.user_id,
         "role": member.role,
+        "source": "folder" if getattr(member, "folder", None) else "pad",
+        "expires_at": getattr(member, "expires_at", None),
         "created_at": member.created_at,
     }
+
+
+def _share_link_response(link: Any, token: str | None = None) -> dict[str, Any]:
+    payload = {
+        "id": link.id,
+        "pad_id": link.pad_id,
+        "folder": link.folder,
+        "role": link.role,
+        "expires_at": link.expires_at,
+        "revoked_at": link.revoked_at,
+        "created_at": link.created_at,
+    }
+    if token is not None:
+        payload["token"] = token
+    return payload
 
 
 def _token_response(token: Any) -> dict[str, Any]:
@@ -336,7 +362,9 @@ async def upsert_member(
     if body.user_id != user_id:
         raise _http_error(ValidationError("Path user_id and body user_id must match"))
     try:
-        return _member_response(await service.add_member(user, pad_id, user_id, body.role))
+        return _member_response(
+            await service.add_member(user, pad_id, user_id, body.role, body.expires_at)
+        )
     except ApplicationError as error:
         raise _http_error(error) from error
 
@@ -366,6 +394,234 @@ async def update_sharing(
         return pad_summary(await service.set_policy(user, pad_id, body.policy))
     except ApplicationError as error:
         raise _http_error(error) from error
+
+
+@v1_router.post(
+    "/pads/{pad_id}/members/by-identity", response_model=PadMemberResponse
+)
+async def add_member_by_identity(
+    pad_id: UUID,
+    body: MemberByIdentityRequest,
+    user: Principal = Depends(require_v1_scope("pads:share")),
+    service: MembershipService = Depends(get_membership_service),
+):
+    try:
+        return _member_response(
+            await service.add_member_by_identity(
+                user, pad_id, body.identity, body.role, body.expires_at
+            )
+        )
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.get("/pads/{pad_id}/my-role", response_model=MyRoleResponse)
+async def my_role(
+    pad_id: UUID,
+    user: Principal = Depends(require_v1_scope("pads:read")),
+    service: MembershipService = Depends(get_membership_service),
+):
+    try:
+        role = await service.my_role(user, pad_id)
+        return {"pad_id": pad_id, "role": role.value if role else None}
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.get("/folders/{folder}/members", response_model=list[PadMemberResponse])
+async def list_folder_members(
+    folder: str,
+    user: Principal = Depends(require_v1_scope("pads:share")),
+    service: MembershipService = Depends(get_membership_service),
+):
+    try:
+        return [
+            _member_response(member)
+            for member in await service.list_folder_members(user, folder)
+        ]
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.put(
+    "/folders/{folder}/members/{user_id}", response_model=PadMemberResponse
+)
+async def upsert_folder_member(
+    folder: str,
+    user_id: UUID,
+    body: PadMemberRequest,
+    user: Principal = Depends(require_v1_scope("pads:share")),
+    service: MembershipService = Depends(get_membership_service),
+):
+    if body.user_id != user_id:
+        raise _http_error(ValidationError("Path user_id and body user_id must match"))
+    try:
+        return _member_response(
+            await service.add_folder_member(
+                user, folder, user_id, body.role, body.expires_at
+            )
+        )
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.post(
+    "/folders/{folder}/members/by-identity", response_model=PadMemberResponse
+)
+async def add_folder_member_by_identity(
+    folder: str,
+    body: MemberByIdentityRequest,
+    user: Principal = Depends(require_v1_scope("pads:share")),
+    service: MembershipService = Depends(get_membership_service),
+):
+    try:
+        return _member_response(
+            await service.add_folder_member_by_identity(
+                user, folder, body.identity, body.role, body.expires_at
+            )
+        )
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.delete(
+    "/folders/{folder}/members/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_folder_member(
+    folder: str,
+    user_id: UUID,
+    user: Principal = Depends(require_v1_scope("pads:share")),
+    service: MembershipService = Depends(get_membership_service),
+):
+    try:
+        await service.remove_folder_member(user, folder, user_id)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.post(
+    "/pads/{pad_id}/share-links",
+    response_model=ShareLinkCreatedResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_pad_share_link(
+    pad_id: UUID,
+    body: ShareLinkRequest,
+    user: Principal = Depends(require_v1_scope("pads:share")),
+    service: MembershipService = Depends(get_membership_service),
+):
+    try:
+        link, token = await service.create_share_link(
+            user, pad_id=pad_id, role=body.role, expires_at=body.expires_at
+        )
+        return _share_link_response(link, token)
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.get("/pads/{pad_id}/share-links", response_model=list[ShareLinkResponse])
+async def list_pad_share_links(
+    pad_id: UUID,
+    user: Principal = Depends(require_v1_scope("pads:share")),
+    service: MembershipService = Depends(get_membership_service),
+):
+    try:
+        return [
+            _share_link_response(link)
+            for link in await service.list_share_links(user, pad_id=pad_id)
+        ]
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.post(
+    "/folders/{folder}/share-links",
+    response_model=ShareLinkCreatedResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_folder_share_link(
+    folder: str,
+    body: ShareLinkRequest,
+    user: Principal = Depends(require_v1_scope("pads:share")),
+    service: MembershipService = Depends(get_membership_service),
+):
+    try:
+        link, token = await service.create_share_link(
+            user, folder=folder, role=body.role, expires_at=body.expires_at
+        )
+        return _share_link_response(link, token)
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.get(
+    "/folders/{folder}/share-links", response_model=list[ShareLinkResponse]
+)
+async def list_folder_share_links(
+    folder: str,
+    user: Principal = Depends(require_v1_scope("pads:share")),
+    service: MembershipService = Depends(get_membership_service),
+):
+    try:
+        return [
+            _share_link_response(link)
+            for link in await service.list_share_links(user, folder=folder)
+        ]
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.delete("/share-links/{link_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def revoke_share_link(
+    link_id: UUID,
+    user: Principal = Depends(require_v1_scope("pads:share")),
+    service: MembershipService = Depends(get_membership_service),
+):
+    try:
+        await service.revoke_share_link(user, link_id)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.get("/share-links/resolve", response_model=ShareLinkResolveResponse)
+async def resolve_share_link(
+    token: str = Query(min_length=1, max_length=200),
+    pad_id: UUID | None = Query(default=None),
+    service: MembershipService = Depends(get_membership_service),
+    session: AsyncSession = Depends(get_session),
+):
+    """Guest read access through an expiring share link (issue #63).
+
+    No account or scope: the 256-bit token is the credential. Unknown,
+    expired and revoked tokens are indistinguishable (404).
+    """
+    try:
+        resolved = await service.resolve_share_link(token, pad_id)
+    except ApplicationError as error:
+        raise _http_error(error) from error
+    pads = resolved["pads"]
+    content = None
+    if len(pads) == 1:
+        from domain.pad import Pad
+
+        domain_pad = await Pad.get_by_id(session, pads[0].id, fresh_store=pads[0])
+        if domain_pad is not None:
+            content = {
+                "pad_id": str(pads[0].id),
+                "pad_type": pads[0].pad_type,
+                "updated_at": pads[0].updated_at.isoformat() if pads[0].updated_at else None,
+                # Nil viewer id: guests get no one's per-user appState.
+                "data": pad_content(domain_pad, UUID(int=0)),
+            }
+    return {
+        "role": resolved["role"],
+        "folder": resolved["folder"],
+        "pads": [pad_summary(pad) for pad in pads],
+        "content": content,
+    }
 
 
 @v1_router.get("/search", response_model=list[SearchResult])
