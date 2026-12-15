@@ -231,4 +231,77 @@ describe('HistoryPanel', () => {
     expect(await screen.findByText('history.emptyVersion')).toBeInTheDocument();
   });
 
+
+  it('shows a line diff against the previous version and restores from the diff view', async () => {
+    const older = { ...version, id: 'v0', created_at: '2026-10-21T12:00:00Z' };
+    const onRestore = vi.fn();
+    stubFetch([
+      { url: versionsUrl, respond: () => response(200, { versions: [version, older] }) },
+      { url: previewUrl, respond: () => response(200, { data: { content: 'alpha\nBETA\ngamma' } }) },
+      { url: '/api/pad/pad-1/versions/v0', respond: () => response(200, { data: { content: 'alpha\nbeta\ngamma' } }) },
+      { method: 'POST', url: restoreUrl, respond: () => response(200, { ok: true }) },
+    ]);
+    render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={onRestore} />);
+    fireEvent.click(await screen.findByRole('button', { name: /22\/10\/2026.*history\.reasonManual/ }));
+
+    expect(await screen.findByText(/history\.diffTitle/)).toBeInTheDocument();
+    expect(screen.getByText(/history\.diffAddedLines/)).toBeInTheDocument();
+    expect(screen.getByText(/history\.diffRemovedLines/)).toBeInTheDocument();
+    expect(screen.getByLabelText('history.diffAdded: BETA')).toBeInTheDocument();
+    expect(screen.getByLabelText('history.diffRemoved: beta')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'history.diffTab' })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'history.previewTab' }));
+    expect(screen.getByText(/alpha/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'history.diffTab' }));
+
+    fireEvent.click(screen.getByRole('button', { name: /history\.restoreTitle/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'history.confirmRestore' }));
+    await waitFor(() => expect(onRestore).toHaveBeenCalledOnce());
+  });
+
+  it('summarises canvas changes element by element', async () => {
+    const canvasVersion = { ...version, pad_type: 'canvas' };
+    const older = { ...canvasVersion, id: 'v0', created_at: '2026-10-21T12:00:00Z' };
+    stubFetch([
+      { url: versionsUrl, respond: () => response(200, { versions: [canvasVersion, older] }) },
+      { url: previewUrl, respond: () => response(200, { data: { elements: [
+        { id: 'r1', type: 'rectangle', x: 40 },
+        { id: 't1', type: 'text', text: 'Nouveau titre' },
+      ] } }) },
+      { url: '/api/pad/pad-1/versions/v0', respond: () => response(200, { data: { elements: [
+        { id: 'r1', type: 'rectangle', x: 0 },
+        { id: 'e1', type: 'ellipse', x: 1 },
+      ] } }) },
+    ]);
+    render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: /22\/10\/2026.*history\.reasonManual/ }));
+
+    expect(await screen.findByText(/history\.diffElementsAdded/)).toBeInTheDocument();
+    expect(screen.getByText(/history\.diffElementsRemoved/)).toBeInTheDocument();
+    expect(screen.getByText(/history\.diffElementsModified/)).toBeInTheDocument();
+    expect(screen.getByText('Nouveau titre')).toBeInTheDocument();
+  });
+
+  it('navigates between versions with the arrow keys', async () => {
+    const older = { ...version, id: 'v0', created_at: '2026-10-21T12:00:00Z' };
+    stubFetch([
+      { url: versionsUrl, respond: () => response(200, { versions: [version, older] }) },
+      { url: previewUrl, respond: () => response(200, { data: { content: 'newer' } }) },
+      { url: '/api/pad/pad-1/versions/v0', respond: () => response(200, { data: { content: 'older' } }) },
+    ]);
+    render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={vi.fn()} />);
+    const newest = await screen.findByRole('button', { name: /22\/10\/2026.*history\.reasonManual/ });
+    const oldest = screen.getByRole('button', { name: /21\/10\/2026.*history\.reasonManual/ });
+    newest.focus();
+    fireEvent.keyDown(newest, { key: 'ArrowDown' });
+    expect(oldest).toHaveFocus();
+    expect(await screen.findByText('history.diffFirstVersion')).toBeInTheDocument();
+    expect(screen.getByText('older')).toBeInTheDocument();
+    fireEvent.keyDown(oldest, { key: 'ArrowUp' });
+    expect(newest).toHaveFocus();
+    expect(await screen.findByText(/history\.diffTitle/)).toBeInTheDocument();
+    fireEvent.keyDown(newest, { key: 'End' });
+    expect(oldest).toHaveFocus();
+  });
 });
