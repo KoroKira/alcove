@@ -1,8 +1,10 @@
 from datetime import datetime
-from typing import Annotated, Any, Dict, List, Literal, Optional
+from typing import Annotated, List, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr
+
+from domain.pad_schema import PadContent
 
 
 class StrictModel(BaseModel):
@@ -43,7 +45,7 @@ class PadContentResponse(StrictModel):
     pad_id: str
     pad_type: str
     updated_at: Optional[str] = None
-    data: Dict[str, Any] = Field(default_factory=dict)
+    data: PadContent = Field(default_factory=dict)
 
 
 class PadReadResponse(StrictModel):
@@ -76,7 +78,9 @@ class CreatePadRequest(StrictModel):
 
 
 class PadDataUpdateRequest(StrictModel):
-    data: Dict[str, Any]
+    # Free-form pad content (JSON object); per-type shape is checked
+    # tolerantly by domain.pad_schema.validate_pad_data, not here.
+    data: PadContent
 
 
 class PadMetadataUpdateRequest(StrictModel):

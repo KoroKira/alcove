@@ -1,7 +1,7 @@
 """Read-oriented pad use cases used by both legacy and versioned APIs."""
 
 from copy import deepcopy
-from typing import Any, Dict, List, Optional
+from typing import List, Optional, Tuple, TypedDict, Union
 from uuid import UUID
 
 from sqlalchemy import and_, exists, or_, select
@@ -9,27 +9,65 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.authorization import authorize_read
 from application.errors import PermissionDeniedError, ResourceNotFoundError
+from application.principal import Principal
 from database.models import PadMemberStore, PadStore
 from database.pad_serialization import serialize_pad
-from domain.pad import Pad
+from domain.pad import Pad, PadSummaryDict
+from domain.pad_schema import PadContent
 from domain.user import User
 from services.pad_search import match_pad
 
 
-def pad_summary(pad: Any) -> Dict[str, Any]:
+class MeDict(TypedDict):
+    """Wire shape returned by ``PadQueryService.get_me``."""
+
+    id: str
+    username: str
+    email: str
+    email_verified: bool
+    name: str
+    given_name: str
+    family_name: str
+    roles: Tuple[str, ...]
+    last_selected_pad: Optional[str]
+    folders: List[str]
+    pads: List[PadSummaryDict]
+
+
+class SearchMatchDict(TypedDict):
+    element_id: str
+    text: str
+    excerpt: str
+
+
+class SearchResultDict(TypedDict):
+    pad_id: str
+    pad_name: str
+    name_match: bool
+    matches: List[SearchMatchDict]
+
+
+def pad_summary(pad: Union[Pad, PadStore]) -> PadSummaryDict:
     """Return the public metadata DTO shape without cache/worker internals."""
     raw = serialize_pad(pad)
     return {
-        key: raw.get(key)
-        for key in (
-            "id", "owner_id", "display_name", "created_at", "updated_at",
-            "sharing_policy", "theme", "is_scratch", "pad_type", "tags",
-            "folder", "thumbnail_url", "source_url",
-        )
+        "id": raw.get("id"),
+        "owner_id": raw.get("owner_id"),
+        "display_name": raw.get("display_name"),
+        "created_at": raw.get("created_at"),
+        "updated_at": raw.get("updated_at"),
+        "sharing_policy": raw.get("sharing_policy"),
+        "theme": raw.get("theme"),
+        "is_scratch": raw.get("is_scratch"),
+        "pad_type": raw.get("pad_type"),
+        "tags": raw.get("tags"),
+        "folder": raw.get("folder"),
+        "thumbnail_url": raw.get("thumbnail_url"),
+        "source_url": raw.get("source_url"),
     }
 
 
-def pad_content(pad: Pad, user_id: UUID) -> Dict[str, Any]:
+def pad_content(pad: Pad, user_id: UUID) -> PadContent:
     """Build a read payload without mutating the cached domain object."""
     updated_at = pad.updated_at.isoformat() if pad.updated_at else None
     raw = deepcopy(pad.data if isinstance(pad.data, dict) else {})
@@ -116,15 +154,15 @@ class PadQueryService:
             raise ResourceNotFoundError("Pad not found")
         return pad
 
-    async def get_pad_content(self, pad_id: UUID, user_id: UUID) -> tuple[Pad, Dict[str, Any]]:
+    async def get_pad_content(self, pad_id: UUID, user_id: UUID) -> tuple[Pad, PadContent]:
         pad = await self.get_pad(pad_id, user_id)
         return pad, pad_content(pad, user_id)
 
-    async def list_pads(self, user_id: UUID) -> List[Dict[str, Any]]:
+    async def list_pads(self, user_id: UUID) -> List[PadSummaryDict]:
         stores = await self.list_accessible_stores(user_id)
         return [pad_summary(store) for store in stores]
 
-    async def get_me(self, user_id: UUID, session_user: Any) -> Dict[str, Any]:
+    async def get_me(self, user_id: UUID, session_user: Principal) -> MeDict:
         user = await User.get_by_id(self.session, user_id)
         if not user or not user._store:
             raise ResourceNotFoundError("User not found")
@@ -142,7 +180,7 @@ class PadQueryService:
             "pads": await self.list_pads(user_id),
         }
 
-    async def search(self, user_id: UUID, query: str, limit: int = 50) -> List[Dict[str, Any]]:
+    async def search(self, user_id: UUID, query: str, limit: int = 50) -> List[SearchResultDict]:
         query = query.strip().lower()
         if len(query) < 2:
             return []
