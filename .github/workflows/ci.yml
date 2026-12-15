@@ -194,3 +194,19 @@ jobs:
           echo "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  gitleaks_8.24.3_linux_x64.tar.gz" | sha256sum -c -
           tar -xzf gitleaks_8.24.3_linux_x64.tar.gz gitleaks
           ./gitleaks detect --source . --config .gitleaks.toml --redact --verbose
+
+  rag-eval:
+    runs-on: ubuntu-latest
+    # Advisory (#56): ranking-quality signal on a synthetic fixture,
+    # reported on every PR but never blocking a merge.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install numpy (only dependency of the eval harness)
+        run: pip install numpy==2.4.6
+      - name: RAG ranking eval (lexical / semantic / hybrid)
+        working-directory: src/backend
+        run: python -m rag_eval --check-baseline
