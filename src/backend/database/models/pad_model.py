@@ -69,6 +69,13 @@ class PadStore(Base, BaseModel):
     # rend chaque carte instantanément identifiable comme YouTube, article,
     # PDF, etc. Aussi utilisé pour la déduplication future des ingest.
     source_url = Column(Text, nullable=True, default=None)
+    # Provenance (#121): what kind of source, who made it, how it was
+    # transformed (transcript/subtitles/ocr/import/agent/manual…) and
+    # when it entered Alcove. NULL = unknown (legacy pads), never faked.
+    source_type = Column(String(30), nullable=True, default=None)
+    source_author = Column(String(200), nullable=True, default=None)
+    source_transform = Column(String(60), nullable=True, default=None)
+    ingested_at = Column(DateTime(timezone=True), nullable=True, default=None)
     # Soft deletion preserves pad contents and history until the owner restores it.
     deleted_at = Column(DateTime(timezone=True), nullable=True, default=None)
 

@@ -757,7 +757,10 @@
     "close": "Cerrar",
     "queueRunning": "Cola en curso…",
     "runQueue": "Iniciar la cola",
-    "padCreated": "Pad creado ✓"
+    "padCreated": "Pad creado ✓",
+    "duplicateWarning": "Ya está en tu workspace: «{{title}}».",
+    "openExisting": "Abrir el existente",
+    "ingestAnyway": "Importar igualmente"
   },
   "flashcardStudio": {
     "close": "Cerrar",

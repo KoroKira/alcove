@@ -757,7 +757,10 @@
     "close": "Close",
     "queueRunning": "Queue running…",
     "runQueue": "Run the queue",
-    "padCreated": "Pad created ✓"
+    "padCreated": "Pad created ✓",
+    "duplicateWarning": "Already in your workspace: \"{{title}}\".",
+    "openExisting": "Open existing",
+    "ingestAnyway": "Ingest anyway"
   },
   "flashcardStudio": {
     "close": "Close",

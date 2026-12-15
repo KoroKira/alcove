@@ -31,6 +31,11 @@ export interface Tab {
     // "favicon + domaine" sur la carte (le geste Recall) et à re-fetch
     // pour les actions "Regenerate".
     sourceUrl?: string;
+    // Provenance (#121): type/author/transform/ingest date, when known.
+    sourceType?: string;
+    sourceAuthor?: string;
+    sourceTransform?: string;
+    ingestedAt?: string;
 }
 
 interface PadResponse {
@@ -63,6 +68,10 @@ interface UserResponse {
         folder?: string;
         thumbnail_url?: string;
         source_url?: string;
+        source_type?: string;
+        source_author?: string;
+        source_transform?: string;
+        ingested_at?: string;
     }[];
 }
 
@@ -99,6 +108,10 @@ const fetchUserPads = async (): Promise<PadResponse> => {
         ...(pad.folder ? { folder: pad.folder } : {}),
         ...(pad.thumbnail_url ? { thumbnailUrl: pad.thumbnail_url } : {}),
         ...(pad.source_url ? { sourceUrl: pad.source_url } : {}),
+        ...(pad.source_type ? { sourceType: pad.source_type } : {}),
+        ...(pad.source_author ? { sourceAuthor: pad.source_author } : {}),
+        ...(pad.source_transform ? { sourceTransform: pad.source_transform } : {}),
+        ...(pad.ingested_at ? { ingestedAt: pad.ingested_at } : {}),
     }));
     const scratchTabs = rawTabs.filter(t => t.isScratch);
     const otherTabs = rawTabs.filter(t => !t.isScratch);

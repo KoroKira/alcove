@@ -757,7 +757,10 @@
     "close": "Fermer",
     "queueRunning": "File en cours…",
     "runQueue": "Lancer la file",
-    "padCreated": "Pad créé ✓"
+    "padCreated": "Pad créé ✓",
+    "duplicateWarning": "Déjà dans ton workspace : « {{title}} ».",
+    "openExisting": "Ouvrir l'existant",
+    "ingestAnyway": "Ingérer quand même"
   },
   "flashcardStudio": {
     "close": "Fermer",

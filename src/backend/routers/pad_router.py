@@ -150,12 +150,20 @@ class ThumbnailResponse(TypedDict):
 class CardMetaValues(TypedDict, total=False):
     thumbnail_url: Optional[str]
     source_url: Optional[str]
+    source_type: Optional[str]
+    source_author: Optional[str]
+    source_transform: Optional[str]
+    ingested_at: Optional[datetime]
 
 
 class CardMetaResponse(TypedDict):
     ok: bool
     thumbnail_url: Optional[str]
     source_url: Optional[str]
+    source_type: Optional[str]
+    source_author: Optional[str]
+    source_transform: Optional[str]
+    ingested_at: Optional[str]
 
 
 class TagsResponse(TypedDict):
@@ -801,6 +809,36 @@ async def export_all_zip(
     )
 
 
+@pad_router.get("/by-source")
+async def pad_by_source(
+    url: str,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Ingest dedupe check (#121): does the owner already have a pad from
+    this source? Canonical comparison (tracking params, youtu.be vs
+    watch?v=, trailing slash) so re-ingesting the same video/article
+    warns instead of silently duplicating."""
+    from services.provenance import canonical_url
+
+    target = canonical_url(url)
+    stmt = sa_select(PadStore).where(
+        PadStore.owner_id == user.id,
+        PadStore.source_url.is_not(None),
+        PadStore.deleted_at.is_(None),
+    )
+    for pad in (await session.execute(stmt)).scalars().all():
+        if pad.source_url and canonical_url(pad.source_url) == target:
+            return {
+                "exists": True,
+                "pad_id": str(pad.id),
+                "display_name": pad.display_name,
+                "source_type": pad.source_type,
+                "ingested_at": pad.ingested_at.isoformat() if pad.ingested_at else None,
+            }
+    return {"exists": False}
+
+
 @pad_router.get("/{pad_id}")
 async def get_pad(
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_access),
@@ -1195,6 +1233,10 @@ class CardMetaPayload(BaseModel):
     # → set the column.
     thumbnail_url: Optional[str] = "__unset__"
     source_url: Optional[str] = "__unset__"
+    # Provenance (#121): set by the ingest flow right after creation.
+    source_type: Optional[str] = "__unset__"
+    source_author: Optional[str] = "__unset__"
+    source_transform: Optional[str] = "__unset__"
 
 
 @pad_router.put("/{pad_id}/thumbnail")
@@ -1214,6 +1256,16 @@ async def save_thumbnail(
     pad.thumbnail_url = url
     await pad.invalidate_cache()
     return {"ok": True, "thumbnail_url": url}
+
+
+def _card_meta_response(pad, values: CardMetaValues) -> dict:
+    out = {}
+    for field in ("thumbnail_url", "source_url", "source_type",
+                  "source_author", "source_transform"):
+        out[field] = values.get(field, getattr(pad, field, None))
+    ingested = values.get("ingested_at", getattr(pad, "ingested_at", None))
+    out["ingested_at"] = ingested.isoformat() if ingested else None
+    return out
 
 
 @pad_router.put("/{pad_id}/card-meta")
@@ -1236,17 +1288,24 @@ async def save_card_meta(
         values["thumbnail_url"] = (body.thumbnail_url or "").strip() or None if body.thumbnail_url else None
     if body.source_url != "__unset__":
         values["source_url"] = (body.source_url or "").strip() or None if body.source_url else None
+    for field in ("source_type", "source_author", "source_transform"):
+        raw = getattr(body, field)
+        if raw != "__unset__":
+            values[field] = (raw or "").strip()[:200] or None if raw else None
+    if values.get("source_type") and not getattr(pad, "ingested_at", None):
+        # First provenance stamp = when the source entered Alcove.
+        values["ingested_at"] = datetime.now(timezone.utc)
     if not values:
-        return {"ok": True, "thumbnail_url": pad.thumbnail_url, "source_url": pad.source_url}
+        return {"ok": True, **_card_meta_response(pad, {})}
     stmt = sa_update(PadStore).where(PadStore.id == pad.id).values(**values)
     await session.execute(stmt)
     await session.commit()
-    if "thumbnail_url" in values:
-        pad.thumbnail_url = values["thumbnail_url"]
-    if "source_url" in values:
-        pad.source_url = values["source_url"]
+    for field in ("thumbnail_url", "source_url", "source_type",
+                  "source_author", "source_transform", "ingested_at"):
+        if field in values:
+            setattr(pad, field, values[field])
     await pad.invalidate_cache()
-    return {"ok": True, **{k: values.get(k, getattr(pad, k, None)) for k in ("thumbnail_url", "source_url")}}
+    return {"ok": True, **_card_meta_response(pad, values)}
 
 
 @pad_router.put("/{pad_id}/tags")

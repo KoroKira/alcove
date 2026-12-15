@@ -197,6 +197,8 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       .catch(() => setDiarizeAvailable({ on: false, reason: 'offline' }));
   }, []);
 
+  // Ingest dedupe (#121): same canonical source already in the workspace.
+  const [duplicate, setDuplicate] = useState<{ pad_id: string; display_name: string } | null>(null);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [queueRunning, setQueueRunning] = useState(false);
 
@@ -255,6 +257,16 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       const source: Source = file ? { kind: 'file', file } : { kind: 'url', url: urlLines[0] ?? '' };
       const data = await ingestOne(source);
       setIngested(data);
+      setDuplicate(null);
+      const sourceUrl = typeof data.metadata?.source_url === 'string'
+        ? data.metadata.source_url : null;
+      if (sourceUrl) {
+        try {
+          const resp = await apiFetch(`/api/pad/by-source?url=${encodeURIComponent(sourceUrl)}`);
+          const found = resp.ok ? await resp.json() : null;
+          if (found?.exists) setDuplicate(found);
+        } catch { /* dedupe check is advisory */ }
+      }
       setStep('preview');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -520,10 +532,18 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     const md = ing.metadata || {};
     const thumbnail_url = typeof md.thumbnail === 'string' ? md.thumbnail : undefined;
     const source_url = typeof md.source_url === 'string' ? md.source_url : undefined;
-    if (!thumbnail_url && !source_url) return;
     const body: Record<string, string | null> = {};
     if (thumbnail_url !== undefined) body.thumbnail_url = thumbnail_url;
     if (source_url !== undefined) body.source_url = source_url;
+    // Provenance (#121): type, author and how the text was produced —
+    // verbatim transcript vs subtitles vs extracted article stays visible.
+    if (ing.source_type) body.source_type = ing.source_type;
+    if (typeof md.author === 'string' && md.author) body.source_author = md.author;
+    body.source_transform = ing.source_type === 'youtube'
+      ? (md.has_transcript ? 'subtitles' : 'transcript')
+      : ing.source_type === 'media' ? 'transcript'
+      : ing.source_type === 'pdf' ? 'extract'
+      : 'extract';
     try {
       await apiFetch(`/api/pad/${padId}/card-meta`, {
         method: 'PUT',
@@ -689,6 +709,20 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
                 <span>{t('addFromLink.characters', { count: Math.round(ingested.markdown.length / 1000) })}</span>
               </div>
               <div className="addlink__preview-snippet">{ingested.markdown.slice(0, 240)}…</div>
+              {duplicate && (
+                <div className="addlink__duplicate" role="alert">
+                  <span>{t('addFromLink.duplicateWarning', { title: duplicate.display_name })}</span>
+                  <button
+                    className="addlink__ghost"
+                    onClick={() => { onCreated(duplicate.pad_id); onClose(); }}
+                  >
+                    {t('addFromLink.openExisting')}
+                  </button>
+                  <button className="addlink__ghost" onClick={() => setDuplicate(null)}>
+                    {t('addFromLink.ingestAnyway')}
+                  </button>
+                </div>
+              )}
               {ingested.source_type === 'youtube' && (
                 <button className="addlink__whisper" disabled={transcribing} onClick={transcribe}>
                   {transcribing

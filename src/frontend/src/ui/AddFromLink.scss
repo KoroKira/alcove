@@ -370,3 +370,19 @@ textarea.addlink__input {
 @keyframes addlink-spin {
   to { transform: rotate(360deg); }
 }
+
+// Ingest dedupe warning (#121) — violet accent, advisory not blocking.
+.addlink__duplicate {
+  align-items: center;
+  background: rgba(var(--ap-accent-rgb, 203,166,247), 0.08);
+  border: 1px solid rgba(var(--ap-accent-rgb, 203,166,247), 0.35);
+  border-radius: var(--ap-radius-md, 10px);
+  color: var(--ap-text1);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  span { flex: 1; min-width: 160px; }
+}
