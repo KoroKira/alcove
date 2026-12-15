@@ -443,7 +443,11 @@ async def _read_body(
 
 
 def _build_request(
-    target: _Target, headers: Optional[dict], params: Optional[dict]
+    target: _Target,
+    headers: Optional[dict],
+    params: Optional[dict],
+    method: str = "GET",
+    body: Optional[bytes] = None,
 ) -> bytes:
     path = quote(target.path, safe="/%:@!$&'()*+,;=~-._")
     query = target.query
@@ -453,18 +457,21 @@ def _build_request(
     if query:
         path = f"{path}?{quote(query, safe='/%:@!$&()*+,;=~-._?')}"
     lines = [
-        f"GET {path} HTTP/1.1",
+        f"{method} {path} HTTP/1.1",
         f"Host: {target.host_header}",
         "Accept-Encoding: gzip, deflate",
         "Connection: close",
     ]
+    if body is not None:
+        lines.append(f"Content-Length: {len(body)}")
     for name, value in (headers or {}).items():
         if name.lower() in _DROP_REQUEST_HEADERS:
             continue
         if not _HEADER_NAME_RE.match(name) or "\r" in value or "\n" in value:
             raise HTTPException(400, "En-tête de requête invalide")
         lines.append(f"{name}: {value}")
-    return ("\r\n".join(lines) + "\r\n\r\n").encode("utf-8", "surrogateescape")
+    head = ("\r\n".join(lines) + "\r\n\r\n").encode("utf-8", "surrogateescape")
+    return head + (body or b"")
 
 
 async def _fetch_once(
@@ -474,10 +481,15 @@ async def _fetch_once(
     max_bytes: int,
     deadline: float,
     opener: Opener,
+    method: str = "GET",
+    body: Optional[bytes] = None,
+    redirect_as_response: bool = False,
 ) -> tuple:
     """One hop: connect to a validated IP, return (status, headers, body).
 
-    Redirect bodies are not read (connection is closed instead).
+    Redirect bodies are not read (connection is closed instead), unless
+    ``redirect_as_response`` asks for the 3xx itself as the final answer
+    (webhook delivery: never follow, the receiver must answer directly).
     """
     last_error: Optional[Exception] = None
     reader = writer = None
@@ -502,7 +514,7 @@ async def _fetch_once(
             502, f"Impossible de se connecter à {target.ascii_host} : {last_error}"
         )
     try:
-        writer.write(_build_request(target, headers, params))
+        writer.write(_build_request(target, headers, params, method, body))
         remaining = deadline - asyncio.get_running_loop().time()
         if remaining <= 0:
             raise HTTPException(502, "Délai dépassé en récupérant l'URL")
@@ -536,16 +548,20 @@ async def _fetch_once(
                 f"{header_map[key]}, {value_text}" if key in header_map else value_text
             )
 
-        if status in _REDIRECT_STATUSES and header_map.get("location"):
+        if (
+            status in _REDIRECT_STATUSES
+            and header_map.get("location")
+            and not redirect_as_response
+        ):
             return status, raw_headers, header_map, None
-        body = await _read_body(
+        response_body = await _read_body(
             buffered,
             header_map,
             status,
             max_bytes,
             header_map.get("content-encoding", ""),
         )
-        return status, raw_headers, header_map, body
+        return status, raw_headers, header_map, response_body
     except HTTPException:
         raise
     except (asyncio.TimeoutError, TimeoutError) as exc:
@@ -623,3 +639,50 @@ async def get_public_url(
             request=httpx.Request("GET", current),
         )
     raise HTTPException(502, "Redirection HTTP invalide")
+
+
+async def post_public_url(
+    url: str,
+    body: bytes,
+    *,
+    timeout: float = 10,
+    headers: Optional[dict] = None,
+    max_bytes: int = 64 * 1024,
+    _resolver: Optional[Resolver] = None,
+    _opener: Optional[Opener] = None,
+) -> httpx.Response:
+    """POST to a public URL with the connection pinned to a validated IP.
+
+    Same SSRF rules as :func:`get_public_url` (scheme/port/credentials,
+    every DNS answer globally routable, no re-resolution), with two
+    webhook-specific choices: redirects are *not* followed — a 3xx is
+    returned as the final answer so a signed payload is never replayed to
+    a second host — and the response body cap defaults to 64 KiB since
+    only the status matters. Raises ``HTTPException`` on validation,
+    connection or timeout failures; any HTTP status is returned.
+    """
+    target = _Target(url)
+    await _validate_and_resolve(target, _resolver)
+    deadline = asyncio.get_running_loop().time() + timeout
+    status, raw_headers, _header_map, response_body = await _fetch_once(
+        target,
+        headers,
+        None,
+        max_bytes,
+        deadline,
+        _opener or _open_default,
+        method="POST",
+        body=body,
+        redirect_as_response=True,
+    )
+    response_headers = [
+        (name, value)
+        for name, value in raw_headers
+        if name.lower() not in _DROP_RESPONSE_HEADERS
+    ]
+    return httpx.Response(
+        status,
+        headers=response_headers,
+        content=response_body or b"",
+        request=httpx.Request("POST", url),
+    )

@@ -42,6 +42,7 @@ from routers.latex_router import latex_router
 from routers.invitations_router import invitations_router, invite_page_router
 from routers.review_router import review_router
 from routers.notifications_router import notifications_router
+from routers.webhooks_router import webhooks_router
 from database.database import get_session
 from database.models.user_model import UserStore
 from database.models import PadStore
@@ -116,6 +117,15 @@ async def lifespan(app: FastAPI):
     await CanvasWorker.get_instance()
     logger.info("Canvas worker started")
 
+    webhook_poller_task = None
+    if not ALCOVE_DEMO_MODE:
+        import asyncio
+
+        from services.webhooks import run_delivery_poller, webhooks_enabled
+
+        if webhooks_enabled():
+            webhook_poller_task = asyncio.create_task(run_delivery_poller())
+
     # Pads never indexed (written before server-side indexing, or while
     # Ollama was down) get their semantic chunks in the background.
     from services.pad_indexing import schedule_backfill
@@ -125,6 +135,8 @@ async def lifespan(app: FastAPI):
 
     if demo_reset_task is not None:
         demo_reset_task.cancel()
+    if webhook_poller_task is not None:
+        webhook_poller_task.cancel()
     await CanvasWorker.shutdown_instance()
     await RedisClient.close()
     await engine.dispose()
@@ -373,6 +385,7 @@ from routers.mcp_keys_router import mcp_keys_router
 app.include_router(mcp_router)
 app.include_router(mcp_metadata_router)
 app.include_router(mcp_keys_router)
+app.include_router(webhooks_router)
 from api.v1.router import v1_router
 app.include_router(v1_router)
 
