@@ -1615,5 +1615,51 @@
     "moveToFolder": "归入「{{folder}}」",
     "moved": "已归档",
     "moveError": "移动失败，请重试。"
+  },
+  "digest": {
+    "title": "今天早上",
+    "subtitle": "到期的卡片和重新浮现的文件夹，按你的节奏",
+    "dueToday_one": "{{count}} 张卡片到期",
+    "dueToday_other": "{{count}} 张卡片到期",
+    "dueThisWeek_one": "本周还有 {{count}} 张",
+    "dueThisWeek_other": "本周还有 {{count}} 张",
+    "reviewCta": "复习",
+    "dormantTitle": "休眠的文件夹",
+    "padCount_one": "{{count}} 个 pad",
+    "padCount_other": "{{count}} 个 pad",
+    "dormantDays_one": "{{count}} 天未打开",
+    "dormantDays_other": "{{count}} 天未打开",
+    "openFolder": "打开文件夹 {{folder}}",
+    "moreDormant_one": "还有 {{count}} 个休眠文件夹",
+    "moreDormant_other": "还有 {{count}} 个休眠文件夹"
+  },
+  "provenance": {
+    "source": "来源：",
+    "author": "作者：{{author}}",
+    "transform": "转换：{{transform}}",
+    "addedOn": "添加于 {{date}}",
+    "types": {
+      "web": "网页",
+      "youtube": "YouTube",
+      "pdf": "PDF",
+      "reddit": "Reddit",
+      "file": "文件",
+      "media": "媒体",
+      "obsidian": "Obsidian",
+      "notion": "Notion",
+      "recall": "Recall",
+      "bookmarks": "书签",
+      "manual": "手动",
+      "agent": "Agent"
+    },
+    "transforms": {
+      "subtitles": "字幕",
+      "transcript": "转录",
+      "extract": "提取",
+      "import": "导入",
+      "ocr": "OCR",
+      "agent": "Agent",
+      "manual": "手动"
+    }
   }
 }

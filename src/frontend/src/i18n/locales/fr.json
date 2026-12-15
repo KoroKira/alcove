@@ -1615,5 +1615,51 @@
     "moveToFolder": "Ranger dans « {{folder}} »",
     "moved": "Rangé",
     "moveError": "Déplacement impossible, réessaie."
+  },
+  "digest": {
+    "title": "Ce matin",
+    "subtitle": "Cartes dues et dossiers qui refont surface, à ton rythme",
+    "dueToday_one": "{{count}} carte due",
+    "dueToday_other": "{{count}} cartes dues",
+    "dueThisWeek_one": "+{{count}} cette semaine",
+    "dueThisWeek_other": "+{{count}} cette semaine",
+    "reviewCta": "Réviser",
+    "dormantTitle": "Dossiers dormants",
+    "padCount_one": "{{count}} pad",
+    "padCount_other": "{{count}} pads",
+    "dormantDays_one": "sans y toucher depuis {{count}} jour",
+    "dormantDays_other": "sans y toucher depuis {{count}} jours",
+    "openFolder": "Ouvrir le dossier {{folder}}",
+    "moreDormant_one": "+{{count}} autre dossier dormant",
+    "moreDormant_other": "+{{count}} autres dossiers dormants"
+  },
+  "provenance": {
+    "source": "Source :",
+    "author": "Auteur : {{author}}",
+    "transform": "Transformation : {{transform}}",
+    "addedOn": "Ajouté le {{date}}",
+    "types": {
+      "web": "Web",
+      "youtube": "YouTube",
+      "pdf": "PDF",
+      "reddit": "Reddit",
+      "file": "Fichier",
+      "media": "Média",
+      "obsidian": "Obsidian",
+      "notion": "Notion",
+      "recall": "Recall",
+      "bookmarks": "Favoris",
+      "manual": "Manuel",
+      "agent": "Agent"
+    },
+    "transforms": {
+      "subtitles": "sous-titres",
+      "transcript": "transcription",
+      "extract": "extraction",
+      "import": "import",
+      "ocr": "OCR",
+      "agent": "agent",
+      "manual": "manuel"
+    }
   }
 }

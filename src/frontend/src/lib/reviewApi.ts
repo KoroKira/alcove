@@ -76,6 +76,40 @@ export async function fetchStats(): Promise<ReviewStats> {
   return api.get(`/api/review/stats?today=${today()}`);
 }
 
+/** Morning digest (resurfacing): due cards + dormant folders.
+ *  Same payload as the MCP `daily_digest` tool. No streak field,
+ *  by design: counts and dates only, nothing to protect. */
+export interface DailyDigest {
+  today: number;
+  generated_at: string;
+  review: {
+    total: number;
+    due_today: number;
+    due_this_week: number;
+    next_due_day: number | null;
+    due_cards: {
+      question: string;
+      pad_id: string | null;
+      pad_title: string | null;
+      due_day: number;
+      overdue_days: number;
+      state: string;
+    }[];
+  };
+  dormant_folders: {
+    folder: string;
+    pad_count: number;
+    last_touched_at: string;
+    days_dormant: number;
+    pads: { pad_id: string; title: string; pad_type: string | null; updated_at: string }[];
+  }[];
+  dormant_folder_count: number;
+}
+
+export async function fetchDigest(): Promise<DailyDigest> {
+  return api.get(`/api/review/digest?today=${today()}`);
+}
+
 export async function saveQuizResults(
   results: { question: string; answer: string; correct: boolean }[],
   padId?: string | null,

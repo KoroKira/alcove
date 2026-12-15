@@ -31,6 +31,7 @@ import { reloadRestoredDocument } from '../lib/restoredDocument';
 import VideoEmbed, { VideoEmbedHandle } from '../ui/VideoEmbed';
 import ListenButton from '../ui/ListenButton';
 import RelatedPadsPanel from '../ui/RelatedPadsPanel';
+import ProvenanceLine from '../ui/ProvenanceLine';
 import { Button, Dialog, EmptyState, IconButton, Input, Skeleton } from '../ui/primitives';
 import { apiFetch } from '../api/client';
 
@@ -1406,6 +1407,17 @@ ${renderedHtml}
           )}
         </div>
       </div>
+      )}
+
+      {!focusMode && currentTab && (
+        <ProvenanceLine
+          variant="full"
+          sourceUrl={currentTab.sourceUrl ?? sourceUrl}
+          sourceType={currentTab.sourceType}
+          sourceAuthor={currentTab.sourceAuthor}
+          sourceTransform={currentTab.sourceTransform}
+          ingestedAt={currentTab.ingestedAt}
+        />
       )}
 
       {focusMode && (

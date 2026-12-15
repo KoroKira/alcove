@@ -789,6 +789,7 @@ export default function App() {
           onCreateFromTemplate={handleCreateFromTemplate}
           onCreateDocumentTemplate={handleNewNoteFromTemplate}
           onCreateUserTemplate={handleSelectUserTemplate}
+          onStartReview={() => { setDashboardOpen(false); setFlashcardStudioOpen(true); }}
           onClose={() => setDashboardOpen(false)}
         />
       )}

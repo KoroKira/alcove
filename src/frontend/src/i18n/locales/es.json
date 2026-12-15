@@ -1615,5 +1615,51 @@
     "moveToFolder": "Mover a «{{folder}}»",
     "moved": "Clasificado",
     "moveError": "No se pudo mover."
+  },
+  "digest": {
+    "title": "Esta mañana",
+    "subtitle": "Tarjetas pendientes y carpetas que reaparecen, a tu ritmo",
+    "dueToday_one": "{{count}} tarjeta pendiente",
+    "dueToday_other": "{{count}} tarjetas pendientes",
+    "dueThisWeek_one": "+{{count}} esta semana",
+    "dueThisWeek_other": "+{{count}} esta semana",
+    "reviewCta": "Repasar",
+    "dormantTitle": "Carpetas dormidas",
+    "padCount_one": "{{count}} pad",
+    "padCount_other": "{{count}} pads",
+    "dormantDays_one": "sin tocar desde hace {{count}} día",
+    "dormantDays_other": "sin tocar desde hace {{count}} días",
+    "openFolder": "Abrir la carpeta {{folder}}",
+    "moreDormant_one": "+{{count}} carpeta dormida más",
+    "moreDormant_other": "+{{count}} carpetas dormidas más"
+  },
+  "provenance": {
+    "source": "Fuente:",
+    "author": "Autor: {{author}}",
+    "transform": "Transformación: {{transform}}",
+    "addedOn": "Añadido el {{date}}",
+    "types": {
+      "web": "Web",
+      "youtube": "YouTube",
+      "pdf": "PDF",
+      "reddit": "Reddit",
+      "file": "Archivo",
+      "media": "Medio",
+      "obsidian": "Obsidian",
+      "notion": "Notion",
+      "recall": "Recall",
+      "bookmarks": "Marcadores",
+      "manual": "Manual",
+      "agent": "Agent"
+    },
+    "transforms": {
+      "subtitles": "subtítulos",
+      "transcript": "transcripción",
+      "extract": "extracción",
+      "import": "importación",
+      "ocr": "OCR",
+      "agent": "agente",
+      "manual": "manual"
+    }
   }
 }

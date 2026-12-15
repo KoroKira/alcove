@@ -1,0 +1,28 @@
+/* Sober provenance line: matte text, violet only on the source link.
+   No badge, no score, no gradient (anti-slop DA). */
+.provenance-line {
+  color: var(--ap-text2);
+  font-size: var(--ap-text-xs);
+  line-height: 1.45;
+
+  &--compact {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &--full {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    padding: 6px var(--ap-space-4);
+    border-bottom: 1px solid var(--ap-bg2);
+    background: color-mix(in srgb, var(--ap-accent) 4%, var(--ap-bg1));
+
+    a {
+      color: var(--ap-accent);
+      text-decoration: none;
+      &:hover { text-decoration: underline; }
+    }
+  }
+}

@@ -9,6 +9,7 @@ The user's KB becomes addressable from outside via these tools :
         · list_pads(folder, tag, ...)      — filtered, paginated listing
         · workspace_overview()             — folders, tags, pad-type counts
         · review_queue(limit)              — FSRS cards due (read-only)
+        · daily_digest()                   — due cards + dormant folders (read-only)
   write · write_note(title, content)       — create a new document pad
         · append_to_pad(pad_id, ...)       — append to a document (optimistic lock)
         · edit_pad(pad_id, edits, ...)     — targeted, versioned text edits (confirm)
@@ -269,6 +270,51 @@ class ReviewQueueResult(TypedDict):
     due_cards: List[ReviewCardSummary]
 
 
+class DailyDigestArgs(TypedDict, total=False):
+    card_limit: int
+    folder_limit: int
+
+
+class DigestDueCard(TypedDict):
+    question: str
+    pad_id: Optional[str]
+    pad_title: Optional[str]
+    due_day: int
+    overdue_days: int
+    state: str
+
+
+class DigestReview(TypedDict):
+    total: int
+    due_today: int
+    due_this_week: int
+    next_due_day: Optional[int]
+    due_cards: List[DigestDueCard]
+
+
+class DigestPad(TypedDict):
+    pad_id: str
+    title: str
+    pad_type: Optional[str]
+    updated_at: str
+
+
+class DormantFolder(TypedDict):
+    folder: str
+    pad_count: int
+    last_touched_at: str
+    days_dormant: int
+    pads: List[DigestPad]
+
+
+class DailyDigestResult(TypedDict):
+    today: int
+    generated_at: str
+    review: DigestReview
+    dormant_folders: List[DormantFolder]
+    dormant_folder_count: int
+
+
 class AppendToPadArgs(TypedDict):
     pad_id: str
     content: str
@@ -475,6 +521,26 @@ _TOOLS.extend([
         },
     },
     {
+        "name": "daily_digest",
+        "description": (
+            "Morning digest, read-only: FSRS cards due today (count, "
+            "this week's load, first due questions with source pad) "
+            "plus dormant folders resurfacing (untouched 14+ days, "
+            "rotated daily so the same folders never nag twice). Use "
+            "it for a morning nudge like '12 cartes dues, et le "
+            "dossier Thermo dort depuis 3 semaines'. There is no "
+            "streak to protect: present it as an invitation, never "
+            "as a debt. Never grades or modifies anything."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "card_limit": {"type": "integer", "default": 5, "minimum": 1, "maximum": 50},
+                "folder_limit": {"type": "integer", "default": 3, "minimum": 1, "maximum": 10},
+            },
+        },
+    },
+    {
         "name": "similar_pads",
         "description": (
             "Pads semantically closest to a given pad (centroid cosine "
@@ -574,7 +640,7 @@ _TOOLS.append({
     },
 })
 
-_READ_TOOLS = frozenset({"search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue", "similar_pads"})
+_READ_TOOLS = frozenset({"search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue", "similar_pads", "daily_digest"})
 # Tools that change existing text. Each one must be versioned and confirmed (see
 # test_no_tool_can_delete_and_only_edit_pad_changes_existing_text).
 _VERSIONED_EDIT_TOOLS = frozenset({"edit_pad"})
@@ -625,6 +691,11 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
         return True
     if name == "review_queue":
         return "limit" not in args or (type(args["limit"]) is int and 1 <= args["limit"] <= 50)
+    if name == "daily_digest":
+        return (
+            ("card_limit" not in args or (type(args["card_limit"]) is int and 1 <= args["card_limit"] <= 50))
+            and ("folder_limit" not in args or (type(args["folder_limit"]) is int and 1 <= args["folder_limit"] <= 10))
+        )
     if name == "similar_pads":
         return (
             isinstance(args.get("pad_id"), str) and len(args["pad_id"]) <= 64
@@ -1124,6 +1195,19 @@ async def _tool_review_queue(
     }
 
 
+async def _tool_daily_digest(
+    args: DailyDigestArgs, user_id: UUID, session: AsyncSession,
+) -> DailyDigestResult:
+    from services.daily_digest import build_daily_digest
+    from services.fsrs import today as _fsrs_today
+
+    return await build_daily_digest(
+        session, user_id, _fsrs_today(),
+        card_limit=int(args.get("card_limit") or 5),
+        folder_limit=int(args.get("folder_limit") or 3),
+    )
+
+
 async def _tool_similar_pads(
     args: SimilarPadsArgs, user_id: UUID, session: AsyncSession,
 ) -> SimilarPadsResult:
@@ -1406,6 +1490,7 @@ _TOOL_HANDLERS = {
     "workspace_overview": _tool_workspace_overview,
     "review_queue": _tool_review_queue,
     "similar_pads": _tool_similar_pads,
+    "daily_digest": _tool_daily_digest,
     "write_note": _tool_write_note,
     "organize_pad": _tool_organize_pad,
     "append_to_pad": _tool_append_to_pad,

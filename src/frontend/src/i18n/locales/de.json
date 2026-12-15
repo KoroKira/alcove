@@ -1615,5 +1615,51 @@
     "moveToFolder": "In „{{folder}}“ ablegen",
     "moved": "Abgelegt",
     "moveError": "Verschieben fehlgeschlagen."
+  },
+  "digest": {
+    "title": "Heute Morgen",
+    "subtitle": "Fällige Karten und Ordner, die wieder auftauchen, in deinem Tempo",
+    "dueToday_one": "{{count}} Karte fällig",
+    "dueToday_other": "{{count}} Karten fällig",
+    "dueThisWeek_one": "+{{count}} diese Woche",
+    "dueThisWeek_other": "+{{count}} diese Woche",
+    "reviewCta": "Wiederholen",
+    "dormantTitle": "Ruhende Ordner",
+    "padCount_one": "{{count}} Pad",
+    "padCount_other": "{{count}} Pads",
+    "dormantDays_one": "seit {{count}} Tag unberührt",
+    "dormantDays_other": "seit {{count}} Tagen unberührt",
+    "openFolder": "Ordner {{folder}} öffnen",
+    "moreDormant_one": "+{{count}} weiterer ruhender Ordner",
+    "moreDormant_other": "+{{count}} weitere ruhende Ordner"
+  },
+  "provenance": {
+    "source": "Quelle:",
+    "author": "Autor: {{author}}",
+    "transform": "Umwandlung: {{transform}}",
+    "addedOn": "Hinzugefügt am {{date}}",
+    "types": {
+      "web": "Web",
+      "youtube": "YouTube",
+      "pdf": "PDF",
+      "reddit": "Reddit",
+      "file": "Datei",
+      "media": "Medium",
+      "obsidian": "Obsidian",
+      "notion": "Notion",
+      "recall": "Recall",
+      "bookmarks": "Lesezeichen",
+      "manual": "Manuell",
+      "agent": "Agent"
+    },
+    "transforms": {
+      "subtitles": "Untertitel",
+      "transcript": "Transkript",
+      "extract": "Extraktion",
+      "import": "Import",
+      "ocr": "OCR",
+      "agent": "Agent",
+      "manual": "manuell"
+    }
   }
 }

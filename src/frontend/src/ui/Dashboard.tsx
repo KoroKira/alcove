@@ -13,6 +13,8 @@ import './Dashboard.scss';
 import { pressable } from '../lib/a11y';
 import { Badge, Button, IconButton, Input, EmptyState, Skeleton, Select, useToast } from './primitives';
 import { apiFetch } from '../api/client';
+import MorningDigest from './MorningDigest';
+import ProvenanceLine, { hasProvenance } from './ProvenanceLine';
 
 interface Props {
   initialView?: 'pads' | 'templates' | 'favorites';
@@ -27,6 +29,8 @@ interface Props {
   onCreateFromTemplate?: (template: CanvasTemplate) => void;
   onCreateDocumentTemplate?: (template: DocumentTemplate) => void;
   onCreateUserTemplate?: (template: UserDocTemplate) => void;
+  /** Ouvre la session de révision (digest du matin). */
+  onStartReview?: () => void;
   onClose: () => void;
 }
 
@@ -109,6 +113,7 @@ const Dashboard: React.FC<Props> = ({
   onCreateFromTemplate,
   onCreateDocumentTemplate,
   onCreateUserTemplate,
+  onStartReview,
   onClose,
   leftOffset = 0,
 }) => {
@@ -459,7 +464,7 @@ const Dashboard: React.FC<Props> = ({
           {(tab.tags || []).includes('read-later') && <span className="dashboard__card-saved" title={t('dashboard.savedBadgeTitle')}><Bookmark size={13} fill="currentColor" /></span>}
         </div>
         <div className="dashboard__card-body">
-          {sourceHost && (
+          {(sourceHost || hasProvenance(tab)) && (
             <div className="dashboard__card-source">
               {fav && (
                 <img
@@ -471,7 +476,17 @@ const Dashboard: React.FC<Props> = ({
                   onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }}
                 />
               )}
-              <span className="dashboard__card-source-host">{sourceHost}</span>
+              {hasProvenance(tab) ? (
+                <ProvenanceLine
+                  sourceUrl={tab.sourceUrl}
+                  sourceType={tab.sourceType}
+                  sourceAuthor={tab.sourceAuthor}
+                  sourceTransform={tab.sourceTransform}
+                  ingestedAt={tab.ingestedAt}
+                />
+              ) : (
+                <span className="dashboard__card-source-host">{sourceHost}</span>
+              )}
             </div>
           )}
           <div className="dashboard__card-title">{tab.title}</div>
@@ -628,6 +643,13 @@ const Dashboard: React.FC<Props> = ({
               </div>
             )}
             <div className="dashboard__library">
+              {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && !activeTag && (
+                <MorningDigest
+                  onSelectPad={handleSelect}
+                  onOpenFolder={folder => setFolderFilter(folder)}
+                  {...(onStartReview ? { onStartReview } : {})}
+                />
+              )}
               {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && !activeTag && resumeTabs.length > 0 && (
                 <section className="dashboard__resume">
                   <div className="dashboard__resume-head"><span><Clock3 size={15} /> {t('dashboard.resumeTitle')}</span><small>{t('dashboard.resumeSubtitle')}</small></div>
