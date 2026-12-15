@@ -8,11 +8,16 @@ The app crashed at import time (pad_router -> PadDict) although CI was
 green, because no test imported the whole application and 3.12 accepts
 ``typing.TypedDict``.
 
-Two guards, so this is caught on any Python version:
-1. a fresh-interpreter import of ``main`` (every router included), and
+Guards, so this is caught before deploy:
+1. a fresh-interpreter import of ``main`` (every router included) that also
+   boots the ASGI app through ``TestClient`` and serves ``/openapi.json``
+   (lifespan is not entered, so no database/Redis is needed), and
 2. a source scan forbidding ``TypedDict`` / ``NotRequired`` / ``Required``
    imports from ``typing`` anywhere in the backend — they must come from
    ``typing_extensions``.
+
+CI pins Python 3.11 (the production image) so guard 1 exercises the exact
+interpreter that crashed; see .github/workflows/ci.yml.
 """
 
 import ast
@@ -84,6 +89,11 @@ def test_full_app_imports_in_fresh_interpreter(tmp_path):
             # which is where typing.TypedDict blew up on Python 3.11.
             "paths = set(main.app.openapi()['paths']); "
             "assert any(p.startswith('/api/pad') for p in paths), paths; "
+            # Boot the ASGI stack (middleware + routing + schema serving)
+            # without entering lifespan, so no DB/Redis is contacted.
+            "from fastapi.testclient import TestClient; "
+            "resp = TestClient(main.app).get('/openapi.json'); "
+            "assert resp.status_code == 200, resp.status_code; "
             "print(f'app import OK: {len(paths)} paths')",
         ],
         cwd=BACKEND,
