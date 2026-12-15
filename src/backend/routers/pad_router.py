@@ -230,6 +230,10 @@ class NewPadRequest(BaseModel):
     # "Add to notebook" button doesn't need a second PUT).
     content: Optional[str] = None
     folder: Optional[str] = Field(default=None, max_length=80)
+    # Provenance attached at creation (Recall import): tags + source URL in
+    # the same round trip instead of create + PUT tags + PUT card-meta.
+    tags: Optional[List[str]] = Field(default=None, max_length=20)
+    source_url: Optional[str] = Field(default=None, max_length=2048)
 
 class DocSaveRequest(BaseModel):
     content: str
@@ -385,6 +389,8 @@ async def create_new_pad(
                     pad_type=pad_type,
                     content=req.content if pad_type == "document" else None,
                     folder=req.folder,
+                    tags=req.tags,
+                    source_url=req.source_url,
                     idempotency_key=idempotency_key,
                 )
             except ConflictError as error:
@@ -408,6 +414,13 @@ async def create_new_pad(
         )
         pad.pad_type = pad_type
         pad.folder = (req.folder or "").strip() or None
+        pad.tags = [t.strip().lstrip("#")[:50] for t in (req.tags or []) if t.strip()][:20]
+        if req.source_url and req.source_url.strip().lower().startswith(("http://", "https://")):
+            # Pad.save() deliberately never writes source_url from the domain
+            # object (stale-cache guard); a brand-new pad has no stale cache,
+            # so set it on the store row that save() merges.
+            pad.source_url = req.source_url.strip()
+            pad._store.source_url = pad.source_url
         if pad_type == "document":
             pad.data = {"content": req.content or "", "format": "markdown"}
         elif pad_type == "kanban":
