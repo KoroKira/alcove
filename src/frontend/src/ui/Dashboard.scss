@@ -220,6 +220,22 @@
     > button.active, > button:hover { color: var(--ap-accent); border-color: color-mix(in srgb, var(--ap-accent) 40%, transparent); }
   }
 
+  /* Filter zone wrapper: transparent on desktop (children lay out as
+     before), collapsible on phones behind the toggle (issue #117). */
+  &__filter-zone { display: contents; }
+  /* Beats the generic `.dashboard__sort > button` sizing rule. */
+  &__sort > button.dashboard__filters-toggle { display: none; position: relative; }
+  &__sort > button.dashboard__filters-toggle.has-active::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ap-accent);
+  }
+
   &__filters { display: flex; align-items: center; gap: 7px; padding: 0 var(--ap-space-4) 10px; border-bottom: 1px solid var(--ap-bg2); flex-shrink: 0; }
   &__filters > span { display: flex; align-items: center; gap: 6px; color: var(--ap-text2); font-size: var(--ap-text-xs); font-weight: 650; margin-right: 2px; }
   &__filters select, &__filters button { height: 29px; border: 1px solid var(--ap-bg3); border-radius: 8px; background: var(--ap-bg1); color: var(--ap-text1); font-size: var(--ap-text-xs); padding: 0 9px; }
@@ -746,45 +762,113 @@
   &.l4 { background: var(--ap-accent); }
 }
 
+/* ── Phone dashboard, compact (issue #117) ─────────────────────────────
+   Audit 390/360px measured ~600px of chrome before the first pad and
+   one 306x322 card per screen, squeezed beside the 52px rail. Now:
+   full width (bottom thumb bar instead of the rail), one-line header,
+   capture as a single row, filters collapsed behind a toggle, and a
+   two-column grid of compact cards so several pads are visible at
+   once. Matte surfaces, violet accent only — no bento, no glow. */
 @media (max-width: 768px) {
-  .dashboard-overlay { left: 52px !important; right: 0; overflow-x: hidden; z-index: var(--ap-z-overlay); align-items: stretch; background: var(--ap-bg0); }
+  .dashboard-overlay { left: 0 !important; right: 0; overflow-x: hidden; z-index: var(--ap-z-overlay); align-items: stretch; background: var(--ap-bg0); }
   .dashboard {
     border: 0;
     border-radius: 0;
     height: 100dvh;
     max-height: none;
-    width: calc(100vw - 52px);
+    width: 100vw;
     max-width: 100%;
     box-sizing: border-box;
 
-    &__header { align-items: flex-start; padding: var(--ap-space-3); }
-    &__title { padding-top: 7px; }
-    &__actions { flex-wrap: wrap; justify-content: flex-end; }
-    &__create-btn--primary { min-height: 44px; }
+    /* Header: one row. Tagline and the Add button go (the bottom bar
+       carries Add); tab labels shrink to icons. */
+    &__header { align-items: center; padding: 8px 12px; gap: 8px; }
+    &__title { padding-top: 0; }
+    &__title small { display: none; }
+    &__brand-mark { width: 28px; height: 28px; }
+    &__actions { flex-wrap: nowrap; gap: 6px; }
+    &__actions > button:not(.dashboard__close) { display: none; }
+    &__tabs { padding: 2px; }
+    &__tab-btn { min-width: 44px; min-height: 44px; justify-content: center; font-size: 0; padding: 0 10px; }
     &__close { align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
-    &__controls { align-items: stretch; grid-template-columns: minmax(0, 1fr); padding: var(--ap-space-3); }
-    &__search { min-height: 52px; padding-right: 108px; }
-    &__search-mode { right: 4px; border-radius: 12px; }
-    &__search-mode-btn { border-radius: 10px; padding-inline: 12px; }
-    &__filters { overflow-x: auto; padding: 0 var(--ap-space-3) 10px; }
-    &__filters > span { display: none; }
-    &__sort { padding-bottom: 2px; }
-    &__sort .ap-select { flex: 1 1 auto; min-width: 0; }
-    &__sort-btn { min-height: 44px; white-space: nowrap; }
-    &__heatmap { display: none; }
-    &__capture { align-items: stretch; flex-direction: column; gap: var(--ap-space-3); padding: var(--ap-space-4) var(--ap-space-3); }
-    &__capture button { justify-content: center; min-height: 44px; }
-    &__section { margin: 18px var(--ap-space-3) 0; }
-    &__grid { columns: 1; }
-    &__grid--resume { grid-template-columns: 1fr; }
-    &__resume { margin: 14px var(--ap-space-3) 22px; padding: var(--ap-space-3); }
-    &__resume-head { align-items: flex-start; flex-direction: column; gap: var(--ap-space-1); }
-    &__templates { padding: var(--ap-space-4) var(--ap-space-3); }
-    &__templates-grid { grid-template-columns: 1fr 1fr; }
-    &__tag-filter { flex-wrap: nowrap; overflow-x: auto; padding: 0 var(--ap-space-3) var(--ap-space-2); }
-    &__tag-chip { min-height: 44px; white-space: nowrap; }
-  }
 
+    /* Capture hero: a single compact row, description dropped. */
+    &__capture { align-items: center; flex-direction: row; gap: 10px; padding: 10px 12px; }
+    &__capture > div { min-width: 0; }
+    &__capture strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    &__capture span { display: none; }
+    &__capture button { justify-content: center; min-height: 44px; padding: 8px 12px; white-space: nowrap; }
+
+    /* Search + sort/filter row. */
+    &__controls { align-items: stretch; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 12px 8px; }
+    &__search { min-height: 48px; padding-right: 112px; }
+    &__search-mode { right: 4px; border-radius: 12px; }
+    &__search-mode-btn { border-radius: 10px; padding-inline: 12px; min-width: 44px; min-height: 40px; }
+    &__sort { padding-bottom: 0; gap: 6px; }
+    &__sort .ap-select { flex: 1 1 auto; min-width: 0; }
+    &__sort > button { width: 44px; height: 44px; }
+    &__sort > button.dashboard__filters-toggle { display: grid; }
+    &__sort-btn { min-height: 44px; white-space: nowrap; }
+
+    /* Filters + tags: collapsed until toggled. */
+    &__filter-zone { display: none; }
+    &__filter-zone--open { display: block; }
+    &__filters { overflow-x: auto; padding: 0 12px 8px; scrollbar-width: none; }
+    &__filters::-webkit-scrollbar { display: none; }
+    &__filters > span { display: none; }
+    &__tag-filter { flex-wrap: nowrap; overflow-x: auto; padding: 0 12px 8px; scrollbar-width: none; }
+    &__tag-filter::-webkit-scrollbar { display: none; }
+    &__tag-chip { min-height: 44px; white-space: nowrap; }
+    &__heatmap { display: none; }
+
+    /* Library scrolls clear of the bottom thumb bar. */
+    &__library { padding-bottom: calc(var(--ap-bottom-nav-h, 60px) + 16px); }
+
+    /* Resume: no card-inside-a-card box on a phone, just a heading. */
+    &__resume { margin: 12px 12px 4px; padding: 0; background: transparent; border: 0; }
+    &__resume-head { align-items: baseline; flex-direction: row; gap: 8px; margin-bottom: 8px; }
+    &__resume-head small { display: none; }
+
+    &__section { margin: 16px 12px 0; }
+    &__section-label { font-size: 15px; }
+    &__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    &__grid--resume { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    &__grid--flat { padding: 12px; }
+    &__grid--list { display: flex; flex-direction: column; gap: 8px; }
+    &__grid--list .dashboard__card { min-height: 72px; }
+    &__grid--list .dashboard__card-thumb { width: 84px; min-width: 84px; }
+
+    /* Compact card: short real-content thumb, tight body. */
+    &__card { border-radius: 12px; }
+    &__card-thumb { height: 62px; }
+    &__mini { padding: 7px 9px; font-size: 10.5px; line-height: 1.45; }
+    &__mini--text { -webkit-line-clamp: 3; }
+    &__card-empty-hint { padding: 8px 9px; font-size: 10.5px; }
+    &__card-body { padding: 8px 10px 9px; gap: 3px; }
+    &__card-title { font-size: 13.5px; line-height: 1.3; }
+    &__card-source { font-size: 10px; margin-bottom: 0; }
+    &__card-meta { font-size: 11px; margin-top: 0; }
+    &__card-tags { flex-wrap: nowrap; overflow: hidden; margin: 2px 0 0; }
+    /* Exception to the 44px rule, documented per issue #117: the whole
+       card is the touch target and tag filtering lives in the filter
+       zone; a 44px chip inside a compact card destroys the layout
+       (measured: a 306px-wide pill dominating the card). */
+    &__card &__card-tag {
+      display: inline-flex;
+      align-items: center;
+      min-height: 22px;
+      height: 22px;
+      padding: 0 8px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    &__card-type { top: 6px; right: 6px; padding: 3px 7px; font-size: 10px; }
+    &__card-scratch { top: 6px; left: 6px; }
+    &__card-saved { left: 6px; bottom: 6px; }
+
+    &__templates { padding: 12px 12px calc(var(--ap-bottom-nav-h, 60px) + 12px); }
+    &__templates-grid { grid-template-columns: 1fr 1fr; }
+  }
 }
 
 @media (min-width: 769px) and (max-width: 1120px) {
@@ -817,3 +901,19 @@
 .dashboard__card-body { pointer-events: none; position: relative; }
 .dashboard__card-tag { pointer-events: auto; position: relative; font-family: inherit; }
 h1.dashboard__title { margin: 0; }
+/* Compact card tag on phones: needs to outrank the global 44px
+   [role=button] rule in _responsive.scss (documented exception above). */
+@media (max-width: 768px) {
+  .dashboard .dashboard__grid .dashboard__card .dashboard__card-tags .dashboard__card-tag {
+    min-height: 22px;
+    height: 22px;
+  }
+  .dashboard .dashboard__card-meta {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dashboard .dashboard__mini--text {
+    max-height: calc(3 * 1.45em);
+  }
+}

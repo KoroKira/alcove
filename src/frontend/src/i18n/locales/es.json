@@ -3,6 +3,7 @@
     "main": "Navegación principal",
     "home": "Inicio",
     "search": "Buscar o ejecutar un comando (⌘K)",
+    "searchShort": "Buscar",
     "assistant": "Asistente",
     "graph": "Grafo",
     "review": "Repasos",

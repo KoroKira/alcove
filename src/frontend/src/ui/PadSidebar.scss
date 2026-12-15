@@ -717,3 +717,15 @@
 .pad-sidebar__bulk-btn--danger { color: var(--ap-red, var(--ap-accent)); }
 
 h2.pad-sidebar__section-label { margin: 0; }
+/* Phone drawer scrim (issue #117): only exists under 768px, where the
+   expanded sidebar overlays the content as a drawer. */
+.pad-sidebar-backdrop { display: none; }
+@media (max-width: 768px) {
+  .pad-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1090;
+    background: rgba(0, 0, 0, 0.45);
+  }
+}

@@ -153,6 +153,30 @@ export default function App() {
   // `left: sidebarWidth` (see the `app-doc-wrap` divs below), so booting
   // expanded on a ~375px viewport left only ~135px for actual content.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.innerWidth < 768);
+  // Phone layout (issue #117): navigation moves to a bottom thumb bar and
+  // the content takes the full width — no permanent 52px rail. Tracked
+  // live so rotating / resizing across the breakpoint swaps models.
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window.matchMedia === 'function'
+      && window.matchMedia('(max-width: 768px)').matches,
+  );
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 768px)');
+    const onChange = (e: MediaQueryListEvent) => {
+      setIsMobile(e.matches);
+      // Entering phone width with the drawer open would cover the whole
+      // screen; start from the bottom bar instead.
+      if (e.matches) setSidebarCollapsed(true);
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  // On a phone the expanded sidebar is a drawer over the content: any
+  // navigation from it closes it again so the destination is visible.
+  const closeDrawerOnMobile = useCallback(() => {
+    if (window.innerWidth < 768) setSidebarCollapsed(true);
+  }, []);
   const [focusMode, setFocusMode] = useState(false);
   const [pomodoroOpen, setPomodoroOpen] = useState(false);
   const [docTemplateOpen, setDocTemplateOpen] = useState(false);
@@ -269,6 +293,29 @@ export default function App() {
     sync();
     return excalidrawAPI.onChange(sync);
   }, [excalidrawAPI]);
+
+  // Canvas consultation on a phone (issue #117): a canvas composed on
+  // desktop opens wherever the last session left the viewport, often on
+  // empty grid with the content off-screen. On phone widths, fit the
+  // content once per pad opening so the drawing is readable immediately;
+  // pan/pinch afterwards is untouched. The delay lets usePad finish
+  // loading the scene; the ref keeps later re-renders from re-fitting
+  // over a viewport the user has already moved.
+  const fittedCanvasRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isMobile || !excalidrawAPI || isStructuredMode || !selectedTabId) return;
+    if (fittedCanvasRef.current === selectedTabId) return;
+    const fit = () => {
+      if (fittedCanvasRef.current === selectedTabId) return;
+      const elements = excalidrawAPI.getSceneElements();
+      if (elements.length === 0) return;
+      fittedCanvasRef.current = selectedTabId;
+      excalidrawAPI.scrollToContent(elements, { fitToViewport: true });
+    };
+    // Two attempts: the scene may still be loading at the first one.
+    const ids = [setTimeout(fit, 700), setTimeout(fit, 2000)];
+    return () => ids.forEach(clearTimeout);
+  }, [isMobile, excalidrawAPI, isStructuredMode, selectedTabId]);
 
   const pendingTemplateRef = useRef<CanvasTemplate | null>(null);
 
@@ -474,8 +521,10 @@ export default function App() {
   }, [config, configError]);
 
   // Single navigation column (issue #23): 264px expanded, 58px icon rail
-  // collapsed. Full-screen views offset via --ap-nav-width.
-  const sidebarWidth = focusMode ? 0 : (sidebarCollapsed ? 58 : 264);
+  // collapsed. Full-screen views offset via --ap-nav-width. On phones the
+  // rail is replaced by the bottom bar (issue #117), so content offsets
+  // drop to zero and reclaim the full width.
+  const sidebarWidth = focusMode || isMobile ? 0 : (sidebarCollapsed ? 58 : 264);
   useEffect(() => {
     document.documentElement.style.setProperty('--ap-nav-width', `${sidebarWidth}px`);
   }, [sidebarWidth]);
@@ -498,7 +547,7 @@ export default function App() {
         <div
           role="status"
           style={{
-            position: 'fixed', left: '50%', bottom: 16, transform: 'translateX(-50%)',
+            position: 'fixed', left: '50%', bottom: 'calc(16px + var(--ap-bottom-nav-h, 0px))', transform: 'translateX(-50%)',
             zIndex: 9999, padding: '8px 14px', borderRadius: 999,
             background: 'var(--ap-accent)', color: 'var(--ap-on-accent, #fff)',
             fontSize: 13, fontWeight: 600, boxShadow: '0 4px 24px rgba(0,0,0,.25)',
@@ -512,15 +561,15 @@ export default function App() {
       {!focusMode && <PadSidebar
         nav={{
           active: dashboardOpen ? (dashboardInitialView === 'favorites' ? 'favorites' : 'home') : trashOpen ? 'trash' : graphOpen ? 'graph' : chatViewOpen ? 'chat' : reviewDashboardOpen ? 'review' : commandPaletteOpen ? 'search' : null,
-          onHome: () => { closeGlobalViews(); setDashboardInitialView('pads'); setDashboardOpen(true); },
-          onSearch: () => setCommandPaletteOpen(true),
-          onChat: () => { closeGlobalViews(); setChatViewOpen(true); },
-          onGraph: () => { closeGlobalViews(); setGraphOpen(true); },
-          onReview: () => { closeGlobalViews(); setReviewDashboardOpen(true); },
-          onFavorites: () => { closeGlobalViews(); setDashboardInitialView('favorites'); setDashboardOpen(true); },
-          ...(isAuthenticated ? { onTrash: () => { closeGlobalViews(); setTrashOpen(true); } } : {}),
-          onAdd: () => setUnifiedAddOpen(true),
-          onTheme: () => setThemePickerOpen(true),
+          onHome: () => { closeGlobalViews(); setDashboardInitialView('pads'); setDashboardOpen(true); closeDrawerOnMobile(); },
+          onSearch: () => { setCommandPaletteOpen(true); closeDrawerOnMobile(); },
+          onChat: () => { closeGlobalViews(); setChatViewOpen(true); closeDrawerOnMobile(); },
+          onGraph: () => { closeGlobalViews(); setGraphOpen(true); closeDrawerOnMobile(); },
+          onReview: () => { closeGlobalViews(); setReviewDashboardOpen(true); closeDrawerOnMobile(); },
+          onFavorites: () => { closeGlobalViews(); setDashboardInitialView('favorites'); setDashboardOpen(true); closeDrawerOnMobile(); },
+          ...(isAuthenticated ? { onTrash: () => { closeGlobalViews(); setTrashOpen(true); closeDrawerOnMobile(); } } : {}),
+          onAdd: () => { setUnifiedAddOpen(true); closeDrawerOnMobile(); },
+          onTheme: () => { setThemePickerOpen(true); closeDrawerOnMobile(); },
         }}
         tabs={tabs}
         folders={folders}
@@ -528,7 +577,7 @@ export default function App() {
         isAuthenticated={isAuthenticated ?? false}
         isCreatingPad={isCreatingPad}
         {...(user?.id !== undefined ? { currentUserId: user.id } : {})}
-        onSelectPad={selectTab}
+        onSelectPad={(id) => { selectTab(id); closeGlobalViews(); closeDrawerOnMobile(); }}
         onNewNote={() => { setDocTemplateOpen(true); return Promise.resolve(null); }}
         onNewCanvas={createNewPadAsync}
         onNewKanban={() => createNewKanban()}
@@ -990,7 +1039,7 @@ export default function App() {
       {isOffline && (
         <div style={{
           position: 'fixed',
-          bottom: 16,
+          bottom: 'calc(16px + var(--ap-bottom-nav-h, 0px))',
           left: '50%',
           transform: 'translateX(-50%)',
           zIndex: 1000,

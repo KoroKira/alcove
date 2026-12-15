@@ -4,19 +4,31 @@
    side panels to full-width overlays and enlarge tap targets. */
 
 @media (max-width: 768px) {
-  /* Document/kanban/gantt panels: don't reserve space for the sidebar — it
-     overlays instead. `!important` beats the inline `left: sidebarWidth`. */
-  .app-doc-wrap {
-    left: 52px !important;
+  /* Thumb-first navigation (issue #117): the collapsed icon rail is
+     replaced by the bottom bar (MobileBottomNav), so content reclaims
+     the full width and only reserves space at the bottom. The bar
+     height is published for every scrollable view to pad against. */
+  :root {
+    --ap-bottom-nav-h: calc(60px + env(safe-area-inset-bottom));
   }
-  /* Single column: collapsed icon rail is 52px on mobile, expanded drawer
-     overlays from the left edge. */
 
-  /* …but a COLLAPSED sidebar stays visible (44px) and would cover the first
-     ~50px of every pad/dashboard (measured at 390px: "Table" rendered as "able").
-     Reserve its width; the expanded drawer still overlays by design. */
-  body:has(.pad-sidebar.pad-sidebar--collapsed) .app-doc-wrap {
-    left: 52px !important;
+  .pad-sidebar.pad-sidebar--collapsed {
+    display: none;
+  }
+
+  /* Document/kanban/gantt panels: full width, ending above the bottom
+     bar. `!important` beats the inline `left: sidebarWidth`. */
+  .app-doc-wrap {
+    left: 0 !important;
+    bottom: var(--ap-bottom-nav-h) !important;
+  }
+
+  /* Full-screen views offset by --ap-nav-width (0 on phones) must also
+     keep their last row clear of the bottom bar. */
+  body .chatview-overlay,
+  body .graph-overlay,
+  body .review-dashboard-overlay {
+    bottom: var(--ap-bottom-nav-h);
   }
 
   .pad-sidebar { left: 0; }
@@ -52,11 +64,6 @@
     flex-wrap: wrap;
   }
 
-  /* Component styles load after this file, so use a more specific selector
-     * to keep the touch target size in effect on phones. */
-  .pad-sidebar.pad-sidebar--collapsed {
-    width: 52px;
-  }
   .pad-sidebar__nav-item { min-height: 44px; }
   .pad-sidebar__nav-icon, .pad-sidebar__add { min-width: 44px; min-height: 44px; }
   .pad-sidebar .pad-sidebar__icon-btn {
@@ -116,7 +123,7 @@
 @media (max-width: 768px) {
   /* Primitives : dialogues et toasts pleine largeur, boutons tactiles. */
   .ap-dialog { width: calc(100vw - 24px); max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
-  .ap-toasts { left: 12px; right: 12px; bottom: 12px; }
+  .ap-toasts { left: 12px; right: 12px; bottom: calc(12px + var(--ap-bottom-nav-h, 0px)); }
   .ap-toast { width: 100%; }
   .ap-btn, .ap-icon-btn { min-height: 44px; }
   .ap-icon-btn { min-width: 44px; }
@@ -196,9 +203,25 @@
     font-size: 16px;
   }
 
-  .ap-toasts { bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .ap-toasts { bottom: calc(12px + var(--ap-bottom-nav-h, 0px)); }
   .pad-sidebar__bottom,
   .pad-sidebar__bottom-bar {
     padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* Drawer touch targets (issue #117): the drawer is now the phone's
+   secondary navigation, so its icon actions need full 44px width too,
+   not just height. */
+@media (max-width: 768px) {
+  .pad-sidebar .pad-sidebar__item-more,
+  .pad-sidebar .pad-sidebar__lang-flag {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+  body .pad-sidebar .ap-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
   }
 }

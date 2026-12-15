@@ -3,6 +3,7 @@
     "main": "主导航",
     "home": "首页",
     "search": "搜索或运行命令 (⌘K)",
+    "searchShort": "搜索",
     "assistant": "助手",
     "graph": "图谱",
     "review": "复习",
