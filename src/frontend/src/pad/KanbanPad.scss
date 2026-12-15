@@ -655,3 +655,17 @@
   }
 }
 
+
+/* Guided empty board (no column yet): centered matte card instead of a
+   lone dashed tile in an empty row. */
+.kanban__board-empty {
+  align-self: center;
+  background: var(--ap-bg1);
+  border: 1px solid var(--ap-bg3);
+  border-radius: var(--ap-radius-lg);
+  margin: auto;
+  max-width: 420px;
+  width: 100%;
+
+  .ap-empty { padding: var(--ap-space-6) var(--ap-space-5); }
+}

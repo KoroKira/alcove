@@ -477,13 +477,13 @@
     "cancel": "Abbrechen",
     "closeDetails": "Aufgabendetails schließen",
     "color": {
-      "blue": "Blau",
-      "cyan": "Cyan",
-      "green": "Grün",
-      "orange": "Orange",
-      "pink": "Rosa",
       "violet": "Violett",
-      "yellow": "Gelb"
+      "grey": "Grau",
+      "lightViolet": "Hellviolett",
+      "mutedViolet": "Mattes Violett",
+      "darkGrey": "Dunkelgrau",
+      "paleViolet": "Blassviolett",
+      "slate": "Schiefer"
     },
     "colorAria": "Farbe: {{color}}",
     "colorLabel": "Farbe",
@@ -503,7 +503,7 @@
     "draftKept": "Entwurf auf diesem Gerät gespeichert.",
     "draftLocalFailed": "Lokale Kopie fehlgeschlagen: Lass diese Seite geöffnet und versuche es erneut.",
     "draftRestored": "Lokaler Entwurf wiederhergestellt.",
-    "emptyDescription": "Erstelle eine erste Aufgabe, um den Zeitplan zu beginnen.",
+    "emptyDescription": "Füge eine erste Aufgabe mit ihren Daten hinzu oder setze einen Meilenstein für eine Frist.",
     "emptyTitle": "Keine Aufgaben",
     "end": "Ende",
     "fieldType": {
@@ -550,7 +550,8 @@
     "templates": "Vorlagen",
     "today": "Heute",
     "type": "Typ",
-    "unnamedTask": "ohne Namen"
+    "unnamedTask": "ohne Namen",
+    "addMilestone": "Meilenstein hinzufügen"
   },
   "kanban": {
     "add": "Hinzufügen",
@@ -619,7 +620,11 @@
     "serverVersionCheckError": "Serverversion konnte nicht geprüft werden",
     "templateName": "Vorlagenname",
     "templatesForColumn": "Vorlagen für Spalte {{title}}",
-    "untitled": "Ohne Titel"
+    "untitled": "Ohne Titel",
+    "emptyColumnDescription": "Ziehe eine Karte hierher oder erstelle die erste.",
+    "addCard": "Karte hinzufügen",
+    "emptyBoardTitle": "Noch keine Spalten",
+    "emptyBoardDescription": "Erstelle eine erste Spalte, um deine Karten zu organisieren — zum Beispiel Zu erledigen, In Arbeit, Fertig."
   },
   "documentPad": {
     "calloutNote": "Hinweis",

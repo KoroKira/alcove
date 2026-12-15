@@ -155,10 +155,14 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
   // device shows the same due count (#119).
   useEffect(() => {
     let cancelled = false;
-    fetchQueue()
+    const controller = new AbortController();
+    fetchQueue(false, controller.signal)
       .then(data => { if (!cancelled && typeof data?.total === 'number') setQueueInfo({ total: data.total, due: data.due }); })
       .catch(() => { /* offline/demo: extraction flow still works locally */ });
-    return () => { cancelled = true; };
+    // Abort on unmount so api.get's retry backoff cannot fire requests
+    // after the studio is closed (they leaked into other test suites
+    // sharing the worker and, in prod, hit the API for a dead view).
+    return () => { cancelled = true; controller.abort(); };
   }, []);
 
   const reviewDueQueue = async () => {

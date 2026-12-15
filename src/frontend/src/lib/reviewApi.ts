@@ -54,8 +54,11 @@ export interface ReviewStats {
   activity: { day: number; answered: number; correct: number }[];
 }
 
-export async function fetchQueue(dueOnly = false): Promise<{ cards: ReviewCard[]; total: number; due: number }> {
-  return api.get(`/api/review/queue?due_only=${dueOnly}&today=${today()}`);
+export async function fetchQueue(
+  dueOnly = false,
+  signal?: AbortSignal,
+): Promise<{ cards: ReviewCard[]; total: number; due: number }> {
+  return api.get(`/api/review/queue?due_only=${dueOnly}&today=${today()}`, { signal });
 }
 
 export async function saveCards(cards: CardToSave[]): Promise<{ cards: ReviewCard[]; created: number; existing: number }> {
