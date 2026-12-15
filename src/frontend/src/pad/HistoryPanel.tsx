@@ -11,6 +11,14 @@ interface Version {
   created_at: string;
 }
 
+interface VersionsResponse {
+  versions?: Version[];
+}
+
+interface VersionPreviewResponse {
+  data?: { content?: unknown };
+}
+
 interface Props {
   padId: string;
   onClose: () => void;
@@ -65,7 +73,7 @@ const HistoryPanel: React.FC<Props> = ({
     setPreviewLoadingId(null);
     setConfirmation(null);
     previewRequest.current?.abort();
-    api.get<any>(`/api/pad/${padId}/versions`, { retries: 0 })
+    api.get<VersionsResponse>(`/api/pad/${padId}/versions`, { retries: 0 })
       .then(d => { if (active) setVersions(Array.isArray(d.versions) ? d.versions : []); })
       .catch(cause => {
         if (!active) return;
@@ -90,7 +98,7 @@ const HistoryPanel: React.FC<Props> = ({
     setPreviewLoadingId(v.id);
     setError(null);
     try {
-      const d = await api.get<any>(`/api/pad/${padId}/versions/${v.id}`, { signal: controller.signal, retries: 0 });
+      const d = await api.get<VersionPreviewResponse>(`/api/pad/${padId}/versions/${v.id}`, { signal: controller.signal, retries: 0 });
       if (!d.data) throw new Error(t('history.previewUnavailable'));
       if (controller.signal.aborted) return;
       setPreview(typeof d.data.content === 'string' ? d.data.content : JSON.stringify(d.data, null, 2));

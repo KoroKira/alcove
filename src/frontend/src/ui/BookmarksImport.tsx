@@ -65,9 +65,9 @@ export default function BookmarksImport({ onClose, onImported }: Props) {
 
   const importOne = async (bm: ParsedBookmark): Promise<ImportResult> => {
     try {
-      const ing = await api.post<any>('/api/ingest/web', { body: { url: bm.url } });
+      const ing = await api.post<{ title?: string; markdown?: string; metadata?: { thumbnail?: string } }>('/api/ingest/web', { body: { url: bm.url } });
 
-      const pad = await api.post<any>('/api/pad/new', {
+      const pad = await api.post<{ id: string }>('/api/pad/new', {
         body: { pad_type: 'document', display_name: ing.title || bm.title, content: ing.markdown || '' },
       });
 

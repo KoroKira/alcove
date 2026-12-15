@@ -126,7 +126,7 @@ export const useWorkspace = () => {
       isWorkspaceIntegrationDisabled(query.state.error) ? false : 5000,
   });
 
-  const startMutation = useMutation<any, Error, void>({
+  const startMutation = useMutation<unknown, Error, void>({
     mutationFn: callStartWorkspace,
     onSuccess: () => {
       // Invalidate and refetch workspace state after starting
@@ -134,7 +134,7 @@ export const useWorkspace = () => {
     },
   });
 
-  const stopMutation = useMutation<any, Error, void>({
+  const stopMutation = useMutation<unknown, Error, void>({
     mutationFn: callStopWorkspace,
     onSuccess: () => {
       // Invalidate and refetch workspace state after stopping

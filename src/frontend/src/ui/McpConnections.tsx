@@ -12,6 +12,20 @@ interface McpKey {
   revoked_at: string | null;
 }
 
+interface McpConnectionResponse {
+  endpoint: string;
+  oauth?: { enabled?: boolean };
+}
+
+interface McpKeysResponse {
+  keys?: McpKey[];
+}
+
+interface McpCreateKeyResponse {
+  token: string;
+  key: McpKey;
+}
+
 async function withFallback<T>(promise: Promise<T>, fallback: string): Promise<T> {
   try {
     return await promise;
@@ -52,8 +66,8 @@ export default function McpConnections() {
     setReady(false);
     setError('');
     Promise.all([
-      withFallback(api.get<any>('/api/mcp/connection', { signal: controller.signal }), t('mcpConnections.connectionUnavailable')),
-      withFallback(api.get<any>('/api/mcp/keys', { signal: controller.signal }), t('mcpConnections.loadFailed')),
+      withFallback(api.get<McpConnectionResponse>('/api/mcp/connection', { signal: controller.signal }), t('mcpConnections.connectionUnavailable')),
+      withFallback(api.get<McpKeysResponse>('/api/mcp/keys', { signal: controller.signal }), t('mcpConnections.loadFailed')),
     ]).then(([connection, result]) => {
       if (controller.signal.aborted) return;
       setEndpoint(connection.endpoint);
@@ -99,7 +113,7 @@ export default function McpConnections() {
     if (busy || !name.trim()) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      const result = await withFallback(api.post<any>('/api/mcp/keys', {
+      const result = await withFallback(api.post<McpCreateKeyResponse>('/api/mcp/keys', {
         body: { name: name.trim(), allow_write: allowWrite, expires_days: Number(expiresDays) },
       }), t('mcpConnections.createFailedRetry'));
       setToken(result.token); setVisible(false);
