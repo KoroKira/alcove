@@ -248,3 +248,24 @@ body {
   flex-direction: column;
   transition: left 0.16s ease;
 }
+
+/* Kanban presentation entry (issue #71): matte, violet accent on hover only. */
+.kanban-present-btn {
+  align-items: center;
+  background: var(--ap-bg1);
+  border: 1px solid var(--ap-bg2);
+  border-radius: 6px;
+  color: var(--ap-text0);
+  cursor: pointer;
+  display: inline-flex;
+  height: 36px;
+  justify-content: center;
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 40px;
+  z-index: 5;
+
+  &:hover { border-color: #534ab7; }
+  &:focus-visible { outline: 3px solid #afa9ec; outline-offset: 2px; }
+}

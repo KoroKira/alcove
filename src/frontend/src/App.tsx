@@ -35,6 +35,7 @@ const DatabasePad = lazy(() => import('./pad/DatabasePad'));
 import type { DatabaseData } from './pad/DatabasePad';
 import { apiFetch } from './api/client';
 const PresentationMode = lazy(() => import('./ui/PresentationMode'));
+const PadPresentation = lazy(() => import('./ui/PadPresentation'));
 const CommandPalette = lazy(() => import('./ui/CommandPalette'));
 const GraphView = lazy(() => import('./ui/GraphView'));
 import PadSidebar from './ui/PadSidebar';
@@ -187,6 +188,8 @@ export default function App() {
   const [aiContentToInsert, setAiContentToInsert] = useState<string | null>(null);
   const [pendingDocContent, setPendingDocContent] = useState<string | null>(null);
   const [presentationMode, setPresentationMode] = useState(false);
+  // Document / kanban presentation (issue #71); canvas uses presentationMode.
+  const [padPresentation, setPadPresentation] = useState(false);
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
   const [obsidianImportOpen, setObsidianImportOpen] = useState(false);
   const [recallImportOpen, setRecallImportOpen] = useState(false);
@@ -713,6 +716,7 @@ export default function App() {
               onSelectPad={selectTab}
               focusMode={focusMode}
               onToggleFocus={() => setFocusMode(v => !v)}
+              onPresent={() => setPadPresentation(true)}
               pendingContent={pendingDocContent}
               onContentLoaded={() => setPendingDocContent(null)}
               onContentChange={setAiDocContent}
@@ -727,6 +731,17 @@ export default function App() {
       {/* ── Kanban pad ── */}
       {isKanbanMode && selectedTabId && (
         <div className="app-doc-wrap" style={{ left: sidebarWidth }}>
+          {kanbanData && (
+            <button
+              type="button"
+              className="kanban-present-btn"
+              onClick={() => setPadPresentation(true)}
+              title={t('canvas.presentation')}
+              aria-label={t('canvas.presentation')}
+            >
+              <Play size={15} aria-hidden="true" />
+            </button>
+          )}
           {kanbanData
             ? <Suspense fallback={<PadLoading />}><KanbanPad padId={selectedTabId} data={kanbanData} onDataChange={setKanbanData} /></Suspense>
             : kanbanLoadError ? <PadLoadError message={kanbanLoadError} onRetry={retryKanbanLoad} /> : <PadLoading />
@@ -784,6 +799,19 @@ export default function App() {
           excalidrawAPI={excalidrawAPI}
           onClose={() => setPresentationMode(false)}
         /></Suspense>
+      )}
+
+      {/* ── Document / kanban presentation overlay (issue #71) ── */}
+      {padPresentation && (isDocumentMode || isKanbanMode) && (
+        <Suspense fallback={null}>
+          <PadPresentationWithSlides
+            title={selectedTab?.title ?? ''}
+            isKanban={isKanbanMode}
+            documentContent={aiDocContent ?? ''}
+            kanbanData={kanbanData ?? null}
+            onClose={() => setPadPresentation(false)}
+          />
+        </Suspense>
       )}
 
       {/* ── Canvas PNG export button ── */}
@@ -1058,4 +1086,34 @@ export default function App() {
       </ConfirmProvider>
     </ToastProvider>
   );
+}
+
+// Builds presentation slides inside the lazy PadPresentation chunk so the
+// markdown/kanban slide builders stay out of the main bundle (issue #71).
+function PadPresentationWithSlides({ title, isKanban, documentContent, kanbanData, onClose }: {
+  title: string;
+  isKanban: boolean;
+  documentContent: string;
+  kanbanData: KanbanData | null;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const [slides, setSlides] = useState<import('./ui/PadPresentation').PresentationSlide[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void import('./ui/PadPresentation').then(mod => {
+      if (cancelled) return;
+      setSlides(isKanban && kanbanData
+        ? mod.buildKanbanSlides(kanbanData, {
+            overview: t('presentation.overview'),
+            cardsCount: count => t('presentation.cardsCount', { count }),
+            untitledColumn: t('kanban.untitled'),
+            untitledCard: t('kanban.untitled'),
+          })
+        : mod.buildDocumentSlides(documentContent, i => t('presentation.slide', { number: i + 1 })));
+    });
+    return () => { cancelled = true; };
+  }, [isKanban, kanbanData, documentContent, t]);
+  if (!slides) return null;
+  return <PadPresentation title={title} slides={slides} onClose={onClose} />;
 }

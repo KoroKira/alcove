@@ -79,6 +79,8 @@ interface Props {
   onSelectPad?: (padId: string) => void;
   focusMode?: boolean;
   onToggleFocus?: () => void;
+  /** Opens presentation mode for this document (issue #71). */
+  onPresent?: () => void;
   pendingContent?: string | null;
   onContentLoaded?: () => void;
   onContentChange?: (content: string) => void;
@@ -349,7 +351,7 @@ ${t('documentPad.latexWelcome')}
 \\end{document}
 `;
 
-const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark = true, format = 'markdown', tabs = [], onSelectPad, focusMode = false, onToggleFocus, pendingContent, onContentLoaded, onContentChange, contentToAppend, onContentAppended, sourceUrl }) => {
+const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark = true, format = 'markdown', tabs = [], onSelectPad, focusMode = false, onToggleFocus, onPresent, pendingContent, onContentLoaded, onContentChange, contentToAppend, onContentAppended, sourceUrl }) => {
   const currentTab = tabs.find(tab => tab.id === padId);
   const sourceFolder = currentTab ? currentTab.folder ?? '' : undefined;
   const isLatex = format === 'latex';
@@ -1403,6 +1405,11 @@ ${renderedHtml}
                 <Save size={14} />
               </IconButton>
               {saveStatusControl}
+              {onPresent && (
+                <IconButton size="sm" label={t('canvas.presentation')} className="document-pad__toolbar-btn" onClick={onPresent}>
+                  <Play size={14} />
+                </IconButton>
+              )}
               <IconButton size="sm" label={t('editor.focus')} className="document-pad__toolbar-btn" onClick={onToggleFocus}>
                 <Maximize2 size={14} />
               </IconButton>
