@@ -1,0 +1,200 @@
+/* Presentation overlay for document / kanban pads (issue #71).
+   Matte neutral surfaces, violet brand accent used sparingly (progress,
+   focus, active states). No glow, gradient or glass. */
+
+.pad-pres {
+  background: var(--ap-bg0);
+  color: var(--ap-text0);
+  display: flex;
+  flex-direction: column;
+  inset: 0;
+  outline: none;
+  position: fixed;
+  z-index: 1200;
+}
+
+.pad-pres__progress {
+  background: var(--ap-bg2);
+  height: 3px;
+  flex-shrink: 0;
+}
+
+.pad-pres__progress-fill {
+  background: #534ab7;
+  height: 100%;
+  transition: width 160ms ease;
+}
+
+.pad-pres__stage {
+  flex: 1;
+  overflow-y: auto;
+  padding: clamp(24px, 6vh, 64px) clamp(20px, 8vw, 120px);
+}
+
+.pad-pres__markdown,
+.pad-pres__column {
+  margin: 0 auto;
+  max-width: 860px;
+  font-size: clamp(17px, 2.2vw, 22px);
+  line-height: 1.55;
+
+  h1 { font-size: clamp(30px, 4.5vw, 44px); line-height: 1.15; margin: 0 0 24px; }
+  h2 { font-size: clamp(26px, 3.6vw, 36px); line-height: 1.2; margin: 0 0 20px; }
+  h3 { font-size: clamp(20px, 2.6vw, 26px); margin: 28px 0 12px; }
+  p, ul, ol { margin: 0 0 16px; }
+  li { margin-bottom: 8px; }
+  code {
+    background: var(--ap-bg2);
+    border-radius: 4px;
+    font-size: 0.85em;
+    padding: 1px 5px;
+  }
+  pre {
+    background: var(--ap-bg1);
+    border: 1px solid var(--ap-bg2);
+    border-radius: 6px;
+    overflow-x: auto;
+    padding: 16px;
+    code { background: none; padding: 0; }
+  }
+  blockquote {
+    border-left: 3px solid #afa9ec;
+    color: var(--ap-text1);
+    margin: 0 0 16px;
+    padding-left: 16px;
+  }
+  a { color: var(--ap-accent); }
+  img { max-width: 100%; }
+  table { border-collapse: collapse; margin-bottom: 16px; }
+  th, td { border: 1px solid var(--ap-bg2); padding: 6px 12px; text-align: left; }
+}
+
+.pad-pres__cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pad-pres__card {
+  align-items: baseline;
+  background: var(--ap-bg1);
+  border: 1px solid var(--ap-bg2);
+  border-radius: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 14px 18px;
+}
+
+.pad-pres__card-title { font-weight: 600; }
+
+.pad-pres__card-labels { display: inline-flex; gap: 6px; }
+
+.pad-pres__card-label {
+  border: 1px solid var(--ap-bg3);
+  border-radius: 999px;
+  color: var(--ap-text2);
+  font-size: 13px;
+  padding: 1px 10px;
+}
+
+.pad-pres__card-due {
+  color: var(--ap-text2);
+  font-size: 14px;
+  margin-left: auto;
+}
+
+.pad-pres__empty {
+  color: var(--ap-text2);
+  font-size: 18px;
+  margin: 0 auto;
+  max-width: 860px;
+}
+
+.pad-pres__notes {
+  background: var(--ap-bg1);
+  border-top: 1px solid var(--ap-bg2);
+  flex-shrink: 0;
+  max-height: 30vh;
+  overflow-y: auto;
+  padding: 14px clamp(20px, 8vw, 120px);
+
+  h3 {
+    color: var(--ap-text2);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    margin: 0 0 6px;
+    text-transform: uppercase;
+  }
+  p { margin: 0; white-space: pre-wrap; }
+}
+
+.pad-pres__bar {
+  align-items: center;
+  background: var(--ap-bg1);
+  border-top: 1px solid var(--ap-bg2);
+  display: flex;
+  flex-shrink: 0;
+  gap: 16px;
+  padding: 8px 16px;
+}
+
+.pad-pres__counter {
+  color: var(--ap-text2);
+  font-size: 13px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pad-pres__nav {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.pad-pres__btn {
+  align-items: center;
+  background: var(--ap-bg0);
+  border: 1px solid var(--ap-bg2);
+  border-radius: 6px;
+  color: var(--ap-text0);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 13px;
+  gap: 6px;
+  min-height: 36px;
+  min-width: 40px;
+  justify-content: center;
+  padding: 6px 10px;
+
+  &:hover:not(:disabled) { border-color: var(--ap-accent); }
+  &:disabled { cursor: not-allowed; opacity: 0.35; }
+  &[aria-pressed='true'] {
+    border-color: #534ab7;
+    color: var(--ap-accent);
+  }
+  &:focus-visible {
+    outline: 3px solid #afa9ec;
+    outline-offset: 2px;
+  }
+}
+
+.pad-pres__hint {
+  color: var(--ap-text2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .pad-pres__hint { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pad-pres__progress-fill { transition: none; }
+}

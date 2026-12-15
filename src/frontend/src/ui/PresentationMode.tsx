@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
 import type { ExcalidrawElement } from '@atyrode/excalidraw/element/types';
+import { usePresentationFullscreen } from '../hooks/usePresentationFullscreen';
 import './PresentationMode.scss';
 
 interface Slide {
@@ -76,6 +77,18 @@ export default function PresentationMode({ excalidrawAPI, onClose }: Props) {
   const { t } = useTranslation();
   const [slides] = useState<Slide[]>(() => buildSlides(excalidrawAPI));
   const [current, setCurrent] = useState(0);
+  const exitRef = useRef<HTMLButtonElement>(null);
+
+  // True fullscreen when the browser allows it; browser-level exit
+  // (Esc in fullscreen) closes presentation cleanly (issue #71).
+  usePresentationFullscreen(onClose);
+
+  // Focus the exit control on open, restore focus to the opener on close.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    exitRef.current?.focus();
+    return () => opener?.focus?.();
+  }, []);
 
   const goTo = useCallback((idx: number) => {
     if (idx < 0 || idx >= slides.length) return;
@@ -93,13 +106,28 @@ export default function PresentationMode({ excalidrawAPI, onClose }: Props) {
   // Keyboard navigation
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       // Don't steal events from inputs
-      if ((e.target as HTMLElement).tagName === 'INPUT') return;
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ')
+      const target = e.target as HTMLElement;
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') {
+        e.preventDefault();
         goTo(Math.min(current + 1, slides.length - 1));
-      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp')
+      } else if (e.key === ' ') {
+        // A focused button keeps its native Space activation.
+        if (target.tagName === 'BUTTON') return;
+        e.preventDefault();
+        goTo(Math.min(current + 1, slides.length - 1));
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {
+        e.preventDefault();
         goTo(Math.max(current - 1, 0));
-      else if (e.key === 'Escape')
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        goTo(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        goTo(slides.length - 1);
+      } else if (e.key === 'Escape')
         onClose();
     };
     window.addEventListener('keydown', handler);
@@ -108,7 +136,7 @@ export default function PresentationMode({ excalidrawAPI, onClose }: Props) {
 
   if (slides.length === 0) {
     return (
-      <div className="pres-mode">
+      <div className="pres-mode" role="dialog" aria-modal="true" aria-label={t('presentation.exit')}>
         <div className="pres-mode__empty">
           <p>{t('presentation.emptyCanvas')}</p>
           <button onClick={onClose} className="pres-mode__close-btn">{t('common.close')}</button>
@@ -120,9 +148,9 @@ export default function PresentationMode({ excalidrawAPI, onClose }: Props) {
   const hasFrames = excalidrawAPI.getSceneElements().some((el) => el.type === 'frame' && !el.isDeleted);
 
   return (
-    <div className="pres-mode">
+    <div className="pres-mode" role="dialog" aria-modal="true" aria-label={t('presentation.navLabel')}>
       {/* Slide counter top-center */}
-      <div className="pres-mode__counter-badge">
+      <div className="pres-mode__counter-badge" aria-live="polite">
         {current + 1} / {slides.length}
         {!hasFrames && <span className="pres-mode__counter-hint"> {t('presentation.autoMode')}</span>}
       </div>
@@ -133,8 +161,11 @@ export default function PresentationMode({ excalidrawAPI, onClose }: Props) {
           {slides.map((s, i) => (
             <button
               key={s.id}
+              type="button"
               className={`pres-mode__thumb${i === current ? ' pres-mode__thumb--active' : ''}`}
               onClick={() => goTo(i)}
+              aria-label={t('presentation.counter', { current: i + 1, total: slides.length, label: s.label })}
+              aria-current={i === current ? 'true' : undefined}
             >
               <span className="pres-mode__thumb-num">{i + 1}</span>
               <span className="pres-mode__thumb-label">{s.label}</span>
@@ -144,22 +175,26 @@ export default function PresentationMode({ excalidrawAPI, onClose }: Props) {
 
         <div className="pres-mode__nav">
           <button
+            type="button"
             className="pres-mode__nav-btn"
             onClick={() => goTo(Math.max(current - 1, 0))}
             disabled={current === 0}
+            aria-label={t('presentation.previous')}
           >
-            ‹
+            <span aria-hidden="true">‹</span>
           </button>
           <button
+            type="button"
             className="pres-mode__nav-btn"
             onClick={() => goTo(Math.min(current + 1, slides.length - 1))}
             disabled={current === slides.length - 1}
+            aria-label={t('presentation.next')}
           >
-            ›
+            <span aria-hidden="true">›</span>
           </button>
         </div>
 
-        <button className="pres-mode__exit" onClick={onClose}>{t('presentation.quit')}</button>
+        <button type="button" ref={exitRef} className="pres-mode__exit" onClick={onClose} aria-label={t('presentation.exit')}>{t('presentation.quit')}</button>
       </div>
 
       {/* Keyboard hint */}

@@ -8,8 +8,7 @@
 /* ── Slide control bar (bottom) ── */
 .pres-mode__bar {
   align-items: center;
-  background: rgba(var(--ap-sidebar-bg-rgb), 0.9);
-  backdrop-filter: blur(12px);
+  background: var(--ap-bg1);
   border-top: 1px solid rgba(var(--ap-bg3-rgb), 0.5);
   bottom: 0;
   display: flex;
@@ -123,10 +122,9 @@
 
 /* ── Counter badge top-center ── */
 .pres-mode__counter-badge {
-  background: rgba(var(--ap-sidebar-bg-rgb), 0.75);
-  backdrop-filter: blur(8px);
+  background: var(--ap-bg1);
   border: 1px solid rgba(var(--ap-bg3-rgb), 0.4);
-  border-radius: 20px;
+  border-radius: 6px;
   color: var(--ap-text0);
   font-size: 13px;
   font-weight: 700;
@@ -146,7 +144,7 @@
 
 /* ── Keyboard hint ── */
 .pres-mode__hint-bar {
-  background: rgba(var(--ap-sidebar-bg-rgb), 0.6);
+  background: var(--ap-bg1);
   bottom: 60px;
   color: rgba(var(--ap-text2-rgb), 0.5);
   font-size: 11px;
@@ -155,14 +153,13 @@
   pointer-events: none;
   position: absolute;
   transform: translateX(-50%);
-  border-radius: 20px;
+  border-radius: 6px;
 }
 
 /* ── Empty state ── */
 .pres-mode__empty {
   align-items: center;
-  background: rgba(var(--ap-sidebar-bg-rgb), 0.85);
-  backdrop-filter: blur(10px);
+  background: var(--ap-bg1);
   border: 1px solid rgba(var(--ap-bg3-rgb), 0.5);
   border-radius: var(--ap-radius-xl);
   display: flex;
@@ -200,4 +197,16 @@
   padding: 7px 20px;
 
   &:hover { background: rgba(var(--ap-accent-rgb), 0.2); }
+}
+
+.pres-mode button:focus-visible {
+  outline: 3px solid #afa9ec;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pres-mode__thumb,
+  .pres-mode__nav-btn,
+  .pres-mode__exit,
+  .pres-mode__close-btn { transition: none; }
 }

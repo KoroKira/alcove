@@ -60,10 +60,11 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'focus-mode', group: 'interface', keys: ['⌘', '⇧', 'F'], descKey: 'shortcuts.focusMode', handler: 'onFocusMode', key: 'F', shift: true },
   { id: 'grid', group: 'interface', keys: ['⌘', 'G'], descKey: 'shortcuts.grid', handler: 'onToggleGrid', key: 'g' },
   { id: 'escape', group: 'interface', keys: ['Esc'], descKey: 'shortcuts.escape' },
-  // Presentation (canvas)
+  // Presentation (canvas frames, document slides, kanban columns)
   { id: 'presentation-next', group: 'presentation', keys: ['Space', '→', '↓'], descKey: 'shortcuts.presentationNext' },
   { id: 'presentation-prev', group: 'presentation', keys: ['←', '↑'], descKey: 'shortcuts.presentationPrev' },
   { id: 'presentation-exit', group: 'presentation', keys: ['Esc'], descKey: 'shortcuts.presentationExit' },
+  { id: 'presentation-notes', group: 'presentation', keys: ['N'], descKey: 'shortcuts.presentationNotes' },
   // Kanban card editor (contextual, handled in pad/KanbanPad.tsx)
   { id: 'kanban-save-close', group: 'kanban', keys: ['Esc'], descKey: 'shortcuts.kanbanSaveClose' },
   { id: 'kanban-next-field', group: 'kanban', keys: ['Tab'], descKey: 'shortcuts.kanbanNextField' },
