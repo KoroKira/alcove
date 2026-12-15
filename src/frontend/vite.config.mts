@@ -108,11 +108,19 @@ export default defineConfig(({ mode }) => {
           name: 'Alcove',
           short_name: 'Alcove',
           description: 'Votre espace de travail visuel',
-          theme_color: '#1e1e2e',
+          theme_color: '#534ab7',
           background_color: '#1e1e2e',
           display: 'standalone',
           orientation: 'any',
           start_url: '/',
+          // Web Share Target: installed Alcove appears in the mobile share
+          // sheet; shares land on the capture page, which saves immediately.
+          share_target: {
+            action: '/capture',
+            method: 'GET',
+            enctype: 'application/x-www-form-urlencoded',
+            params: { title: 'title', text: 'text', url: 'url' },
+          },
           icons: [
             { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
             { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },

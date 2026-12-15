@@ -11,6 +11,7 @@ const SCOPES: Array<{ value: ApiTokenScope; labelKey: string }> = [
   { value: 'pads:write', labelKey: 'apiTokens.scopePadsWrite' },
   { value: 'pads:share', labelKey: 'apiTokens.scopePadsShare' },
   { value: 'search:read', labelKey: 'apiTokens.scopeSearchRead' },
+  { value: 'capture:write', labelKey: 'apiTokens.scopeCaptureWrite' },
 ];
 
 const scopeLabelKey = (scope: string): string =>

@@ -17,6 +17,7 @@ from application.errors import (
     ResourceNotFoundError,
     ValidationError,
 )
+from application.capture import CaptureService
 from application.membership import MembershipService
 from application.pad_writes import PadWriteService
 from application.pads import PadQueryService, pad_summary
@@ -28,6 +29,8 @@ from .schemas import (
     ApiTokenCreateRequest,
     ApiTokenCreatedResponse,
     ApiTokenResponse,
+    CaptureRequest,
+    CaptureResponse,
     CreatePadRequest,
     PadContentResponse,
     PadDataUpdateRequest,
@@ -55,6 +58,10 @@ def get_pad_write_service(session: AsyncSession = Depends(get_session)) -> PadWr
 
 def get_membership_service(session: AsyncSession = Depends(get_session)) -> MembershipService:
     return MembershipService(session)
+
+
+def get_capture_service(session: AsyncSession = Depends(get_session)) -> CaptureService:
+    return CaptureService(PadWriteService(session))
 
 
 async def require_v1_auth(
@@ -406,3 +413,32 @@ async def revoke_api_token(
     if not await ApiTokenService(session).revoke(user, token_id):
         raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Token not found"})
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@v1_router.post(
+    "/capture", response_model=CaptureResponse, status_code=status.HTTP_201_CREATED
+)
+async def capture(
+    body: CaptureRequest,
+    response: Response,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    user: Principal = Depends(require_v1_scope("capture:write")),
+    service: CaptureService = Depends(get_capture_service),
+):
+    """Zero-friction capture for the extension, bookmarklet page and PWA
+    share target. A ``capture:write`` token can create captured pads and
+    nothing else; a browser session works too (the /capture page)."""
+    try:
+        pad, replayed, fetched = await service.capture(
+            user,
+            url=body.url,
+            text=body.text,
+            title=body.title,
+            tags=body.tags,
+            idempotency_key=idempotency_key,
+        )
+    except ApplicationError as error:
+        raise _http_error(error) from error
+    if replayed:
+        response.status_code = status.HTTP_200_OK
+    return {"pad": pad, "fetched": fetched}

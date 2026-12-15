@@ -1307,8 +1307,8 @@
     "dragHint": "← arrástrame a tus favoritos",
     "step1": "Muestra tu barra de favoritos (Ctrl+Mayús+B / Cmd+Mayús+B)",
     "step2": "Arrastra el botón de arriba dentro",
-    "step3": "En cualquier página, haz clic: Alcove se abre con la página lista para ingerir",
-    "note": "Funciona en la pestaña donde ya has iniciado sesión en Alcove. Una verdadera extensión de Chrome (con clave API) está en la hoja de ruta para uso entre dispositivos."
+    "step3": "En cualquier página, haz clic: la página (o tu selección) se captura al instante",
+    "note": "Funciona donde ya has iniciado sesión en Alcove. Selecciona texto antes de hacer clic para capturar solo la selección. En móvil, instala la PWA: Alcove aparece en el menú Compartir. También hay una extensión de navegador en el repositorio (docs/CAPTURE.md)."
   },
   "account": {
     "title": "Cuenta y conexiones",
@@ -1322,6 +1322,25 @@
     "placeholder": "Escribe tu nota… (Cmd+Intro para guardar)",
     "addedToScratch": "Añadido al pad Scratch",
     "noScratch": "No se encontró ningún pad Scratch"
+  },
+  "capture": {
+    "title": "Capturar en Alcove",
+    "subtitle": "Un enlace, una selección, una nota: se convierte en un pad, sin fricción.",
+    "checkingAuth": "Comprobando la sesión…",
+    "loginRequired": "Inicia sesión en Alcove y vuelve a abrir este enlace de captura: no se pierde nada, los parámetros están en la URL.",
+    "openAlcove": "Abrir Alcove",
+    "saved": "Capturado en Alcove",
+    "openPad": "Abrir el pad",
+    "another": "Capturar otra cosa",
+    "urlLabel": "URL",
+    "titleLabel": "Título (opcional)",
+    "textLabel": "Texto / selección",
+    "textPlaceholder": "Pega o escribe tu nota…",
+    "hintText": "El texto se conserva tal cual; la página no se vuelve a descargar.",
+    "hintUrl": "Sin texto, Alcove descarga y extrae el contenido de la página.",
+    "saving": "Capturando…",
+    "save": "Capturar",
+    "failed": "La captura falló. Inténtalo de nuevo."
   },
   "errors": {
     "canvasTitle": "El lienzo no puede mostrarse",
@@ -1373,6 +1392,7 @@
     "scopePadsWrite": "Crear y editar pads",
     "scopePadsShare": "Compartir pads",
     "scopeSearchRead": "Buscar",
+    "scopeCaptureWrite": "Capturar (solo crear pads capturados)",
     "scopesRequired": "Elige al menos un permiso.",
     "expiryLabel": "Caduca después de",
     "expiryDays": "{{count}} días",

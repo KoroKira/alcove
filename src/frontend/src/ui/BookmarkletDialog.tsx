@@ -8,30 +8,24 @@
  * current tab's URL. It reuses the browser's existing Alcove session
  * cookie — no new auth mechanism, no extension packaging/store review.
  *
- * The bookmarklet itself just opens `{origin}/?add=<url>` in a new tab —
- * App.tsx's bookmarklet effect does the rest (opens AddFromLink, auto-
- * ingests, strips the query param).
+ * The bookmarklet opens `{origin}/capture?url=…&title=…&text=<selection>`
+ * in a new tab; the capture page saves immediately (idempotently) using
+ * the existing session. The legacy `?add=<url>` entry point still works.
  */
 import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Bookmark, MousePointerClick } from 'lucide-react';
+import { buildBookmarkletHref } from '../lib/capture';
 import './BookmarkletDialog.scss';
 
 interface Props {
   onClose: () => void;
 }
 
-function buildBookmarkletHref(): string {
-  const origin = window.location.origin;
-  // Minified inline: open a new tab at {origin}/?add={current page URL}.
-  const js = `javascript:(function(){window.open('${origin}/?add='+encodeURIComponent(location.href),'_blank');})();`;
-  return js;
-}
-
 export default function BookmarkletDialog({ onClose }: Props) {
   const { t } = useTranslation();
   const linkRef = useRef<HTMLAnchorElement>(null);
-  const href = buildBookmarkletHref();
+  const href = buildBookmarkletHref(window.location.origin);
 
   return (
     <div className="bookmarklet-dialog__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
