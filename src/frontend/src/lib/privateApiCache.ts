@@ -1,4 +1,6 @@
-const PRIVATE_API_CACHES = ['api-user', 'api-pads'] as const;
+import { OFFLINE_PAD_CACHE, OFFLINE_USER_CACHE } from './offlineCachePolicy';
+
+const PRIVATE_API_CACHES = [OFFLINE_USER_CACHE, OFFLINE_PAD_CACHE] as const;
 
 /** Remove cached authenticated API responses after the session has ended. */
 export async function clearPrivateApiCaches(

@@ -1,0 +1,30 @@
+.offline-banner {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + var(--ap-bottom-nav-h, env(safe-area-inset-bottom, 0px)));
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(92vw, 560px);
+  padding: 8px 14px;
+  border: 1px solid var(--ap-accent);
+  border-radius: var(--ap-radius-md, 8px);
+  background: var(--ap-bg1);
+  color: var(--ap-text0);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  box-shadow: var(--ap-shadow-sm);
+  pointer-events: none;
+
+  &--raised {
+    bottom: calc(64px + var(--ap-bottom-nav-h, env(safe-area-inset-bottom, 0px)));
+  }
+
+  &__icon {
+    flex: none;
+    color: var(--ap-accent);
+  }
+}

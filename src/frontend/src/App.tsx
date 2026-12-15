@@ -34,6 +34,9 @@ import type { GanttData } from './pad/GanttPad';
 const DatabasePad = lazy(() => import('./pad/DatabasePad'));
 import type { DatabaseData } from './pad/DatabasePad';
 import { apiFetch } from './api/client';
+import { useQueryClient } from '@tanstack/react-query';
+import { useNetworkStatus } from './hooks/useNetworkStatus';
+import OfflineBanner from './ui/OfflineBanner';
 const PresentationMode = lazy(() => import('./ui/PresentationMode'));
 const PadPresentation = lazy(() => import('./ui/PadPresentation'));
 const CommandPalette = lazy(() => import('./ui/CommandPalette'));
@@ -336,15 +339,15 @@ export default function App() {
     setSidebarCollapsed(!isStructuredMode || window.innerWidth < 768);
   }, [isStructuredMode]);
 
-  // Offline indicator
-  const [isOffline, setIsOffline] = useState(!navigator.onLine);
-  useEffect(() => {
-    const on = () => setIsOffline(false);
-    const off = () => setIsOffline(true);
-    window.addEventListener('online', on);
-    window.addEventListener('offline', off);
-    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
-  }, []);
+  // Offline reading (issue #53): honest banner while offline; on a real
+  // reconnect, resync the pad list and open canvas pad from the network
+  // instead of trusting reads the service worker served from cache.
+  // Conflicts still surface through the existing 409 save paths.
+  const queryClient = useQueryClient();
+  const { isOffline } = useNetworkStatus(() => {
+    void queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+    void queryClient.invalidateQueries({ queryKey: ['pad'] });
+  });
 
   // Apply pending canvas template after new pad is created
   useEffect(() => {
@@ -1064,25 +1067,7 @@ export default function App() {
         </Suspense>
       )}
 
-      {isOffline && (
-        <div style={{
-          position: 'fixed',
-          bottom: 'calc(16px + var(--ap-bottom-nav-h, 0px))',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 1000,
-          background: '#f38ba8',
-          color: '#1e1e2e',
-          padding: '6px 18px',
-          borderRadius: 8,
-          fontSize: 13,
-          fontWeight: 700,
-          boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
-          pointerEvents: 'none',
-        }}>
-          {t('offline')}
-        </div>
-      )}
+      {isOffline && <OfflineBanner raised={!!config?.demoMode} />}
       </ConfirmProvider>
     </ToastProvider>
   );

@@ -484,7 +484,7 @@
     "exampleRag2": "Encuentra mis decisiones recientes sobre [tema] y di qué sigue abierto.",
     "exampleRag3": "Compara lo que dicen mis notas sobre [opción A] y [opción B]."
   },
-  "offline": "Sin conexión — los cambios se sincronizarán al reconectar",
+  "offline": "Sin conexión: los pads ya abiertos siguen legibles, los cambios no se guardarán hasta que vuelva la red.",
   "gantt": {
     "add": "Añadir",
     "addProperty": "Añadir una propiedad",
