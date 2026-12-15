@@ -4,36 +4,62 @@ import HistoryPanel from './HistoryPanel';
 
 const version = { id: 'v1', pad_type: 'document', snapshot_reason: 'manual', created_at: '2026-10-22T12:00:00Z' };
 
+const versionsUrl = '/api/pad/pad-1/versions';
+const previewUrl = '/api/pad/pad-1/versions/v1';
+const restoreUrl = '/api/pad/pad-1/versions/v1/restore';
+
 function response(status: number, body: unknown) {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as Response;
 }
 
-// Route the fetch stub by URL. With isolate: false, an async request leaked
-// by another suite sharing this worker (e.g. FlashcardStudio's mount-time
-// GET /api/review/queue, retried by api.get with backoff after unmount) can
-// land inside these tests: unrouted, it consumes a mockResolvedValueOnce
-// slot or becomes the "last call" and fails assertions here (CI 2026-12-15,
-// PR #132). Foreign URLs get a harmless empty 200 and never touch the
-// history mock queue; call-count assertions filter to history URLs.
-type FetchImpl = (url: string, init?: RequestInit) => Promise<Response>;
+interface FetchRoute {
+  method?: string;
+  url: string;
+  respond: () => Response | Promise<Response>;
+}
 
-function stubHistoryFetch(impl: FetchImpl) {
-  const fetchMock = vi.fn((url: string, init?: RequestInit) =>
-    String(url).startsWith('/api/pad/pad-1/versions')
-      ? impl(String(url), init)
-      : Promise.resolve(response(200, {})));
+/**
+ * Route fetch by URL + method instead of by call order.
+ *
+ * The old `mockResolvedValueOnce` chains assumed HistoryPanel is the only
+ * caller of the global fetch, in exact order. Vitest runs with
+ * `isolate: false`, so a stray async call from another suite (e.g. an
+ * api.get retry backoff timer, 300/600 ms, still pending after its test
+ * ended; concretely FlashcardStudio mount-time GET /api/review/queue,
+ * PR #132) can land inside one of these tests under CI load: it either steals
+ * a stubbed response meant for versions/restore, or hits the exhausted mock,
+ * which returns `undefined` and crashes the API client on `response.status`
+ * ("Cannot read properties of undefined (reading 'status')", seen on the
+ * #125/#126 CIs). Routing by URL makes call order irrelevant, and any
+ * unexpected call gets a healthy default response instead of `undefined`,
+ * so it can neither steal a routed response nor crash the client.
+ * HistoryPanel itself only ever calls the versions/preview/restore URLs
+ * below (retries: 0, no polling), so assertions on those routes stay exact.
+ */
+function stubFetch(routes: FetchRoute[]) {
+  const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
+    (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const method = (init?.method
+        ?? (typeof input !== 'string' && !(input instanceof URL) ? input.method : 'GET')).toUpperCase();
+      const route = routes.find(r => r.url === url && (r.method ?? 'GET') === method);
+      if (route) return Promise.resolve(route.respond());
+      return Promise.resolve(response(200, { versions: [version], ok: true, data: { content: '' } }));
+    },
+  );
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
 
-const historyCalls = (fetchMock: ReturnType<typeof stubHistoryFetch>) =>
-  fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/pad/pad-1/versions'));
+function callsTo(fetchMock: ReturnType<typeof stubFetch>, url: string) {
+  return fetchMock.mock.calls.filter(([input]) => input === url).length;
+}
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('HistoryPanel', () => {
   it('shows a clear error instead of reporting a failed history request as empty', async () => {
-    stubHistoryFetch(vi.fn().mockResolvedValue(response(503, { detail: 'Unavailable' })));
+    stubFetch([{ url: versionsUrl, respond: () => response(503, { detail: 'Unavailable' }) }]);
 
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={vi.fn()} />);
 
@@ -42,9 +68,10 @@ describe('HistoryPanel', () => {
   });
 
   it('reports a failed preview request without displaying an empty preview', async () => {
-    stubHistoryFetch(vi.fn()
-      .mockResolvedValueOnce(response(200, { versions: [version] }))
-      .mockResolvedValueOnce(response(404, { detail: 'Missing' })));
+    stubFetch([
+      { url: versionsUrl, respond: () => response(200, { versions: [version] }) },
+      { url: previewUrl, respond: () => response(404, { detail: 'Missing' }) },
+    ]);
 
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: /22\/10\/2026.*history\.reasonManual/ }));
@@ -55,9 +82,10 @@ describe('HistoryPanel', () => {
 
   it('does not report restore success when the server rejects it', async () => {
     const onRestore = vi.fn();
-    stubHistoryFetch(vi.fn()
-      .mockResolvedValueOnce(response(200, { versions: [version] }))
-      .mockResolvedValueOnce(response(403, { detail: 'Forbidden' })));
+    stubFetch([
+      { url: versionsUrl, respond: () => response(200, { versions: [version] }) },
+      { method: 'POST', url: restoreUrl, respond: () => response(403, { detail: 'Forbidden' }) },
+    ]);
 
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={onRestore} />);
     fireEvent.click(await screen.findByTitle('history.restoreTitle'));
@@ -68,7 +96,9 @@ describe('HistoryPanel', () => {
   });
 
   it('blocks restore while the current document has an unsaved local state', async () => {
-    const fetchMock = stubHistoryFetch(vi.fn().mockResolvedValue(response(200, { versions: [version] })));
+    const fetchMock = stubFetch([
+      { url: versionsUrl, respond: () => response(200, { versions: [version] }) },
+    ]);
 
     render(<HistoryPanel
       padId="pad-1"
@@ -82,30 +112,35 @@ describe('HistoryPanel', () => {
     const restoreButton = await screen.findByTitle('history.restoreTitle');
     expect(restoreButton).toBeDisabled();
     fireEvent.click(restoreButton);
-    expect(historyCalls(fetchMock)).toHaveLength(1);
+    expect(callsTo(fetchMock, versionsUrl)).toBe(1);
+    expect(callsTo(fetchMock, restoreUrl)).toBe(0);
     expect(fetchMock).toHaveBeenCalledWith('/api/pad/pad-1/versions', expect.objectContaining({ credentials: 'include' }));
   });
 
   it('refreshes the document after a successful restore', async () => {
     const onRestore = vi.fn();
-    const fetchMock = stubHistoryFetch(vi.fn()
-      .mockResolvedValueOnce(response(200, { versions: [version] }))
-      .mockResolvedValueOnce(response(200, { ok: true })));
+    const fetchMock = stubFetch([
+      { url: versionsUrl, respond: () => response(200, { versions: [version] }) },
+      { method: 'POST', url: restoreUrl, respond: () => response(200, { ok: true }) },
+    ]);
 
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={onRestore} />);
     fireEvent.click(await screen.findByTitle('history.restoreTitle'));
     fireEvent.click(screen.getByRole('button', { name: 'history.confirmRestore' }));
 
     await waitFor(() => expect(onRestore).toHaveBeenCalledOnce());
-    expect(historyCalls(fetchMock).at(-1)).toEqual(['/api/pad/pad-1/versions/v1/restore', expect.objectContaining({ method: 'POST', credentials: 'include' })]);
+    expect(callsTo(fetchMock, versionsUrl)).toBe(1);
+    expect(callsTo(fetchMock, restoreUrl)).toBe(1);
+    expect(fetchMock).toHaveBeenCalledWith('/api/pad/pad-1/versions/v1/restore', expect.objectContaining({ method: 'POST', credentials: 'include' }));
   });
 
   it('keeps the history open and reports when the restored document cannot be reloaded', async () => {
     const onClose = vi.fn();
     const onRestore = vi.fn().mockRejectedValue(new Error('Restauration effectuée, mais rechargement impossible (503).'));
-    stubHistoryFetch(vi.fn()
-      .mockResolvedValueOnce(response(200, { versions: [version] }))
-      .mockResolvedValueOnce(response(200, { ok: true })));
+    stubFetch([
+      { url: versionsUrl, respond: () => response(200, { versions: [version] }) },
+      { method: 'POST', url: restoreUrl, respond: () => response(200, { ok: true }) },
+    ]);
 
     render(<HistoryPanel padId="pad-1" onClose={onClose} onRestore={onRestore} />);
     fireEvent.click(await screen.findByTitle('history.restoreTitle'));
@@ -121,9 +156,10 @@ describe('HistoryPanel', () => {
     let finishRestore!: (value: Response) => void;
     const pendingRestore = new Promise<Response>(resolve => { finishRestore = resolve; });
     const onRestore = vi.fn();
-    const fetchMock = stubHistoryFetch(vi.fn()
-      .mockResolvedValueOnce(response(200, { versions: [version, versionTwo] }))
-      .mockReturnValueOnce(pendingRestore));
+    const fetchMock = stubFetch([
+      { url: versionsUrl, respond: () => response(200, { versions: [version, versionTwo] }) },
+      { method: 'POST', url: restoreUrl, respond: () => pendingRestore },
+    ]);
 
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={onRestore} />);
     const restoreButtons = await screen.findAllByTitle('history.restoreTitle');
@@ -134,26 +170,30 @@ describe('HistoryPanel', () => {
       expect(restoreButtons[0]).toBeDisabled();
       expect(restoreButtons[1]).toBeDisabled();
     });
-    expect(historyCalls(fetchMock)).toHaveLength(2);
+    expect(callsTo(fetchMock, versionsUrl)).toBe(1);
+    expect(callsTo(fetchMock, restoreUrl)).toBe(1);
     finishRestore(response(200, { ok: true }));
     await waitFor(() => expect(onRestore).toHaveBeenCalledOnce());
   });
 
   it('asks before replacing the document and returns keyboard focus when cancelled', async () => {
-    const fetchMock = stubHistoryFetch(vi.fn().mockResolvedValue(response(200, { versions: [version] })));
+    const fetchMock = stubFetch([
+      { url: versionsUrl, respond: () => response(200, { versions: [version] }) },
+    ]);
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={vi.fn()} />);
     const trigger = await screen.findByRole('button', { name: /history\.restoreLabel/ });
     fireEvent.click(trigger);
     expect(screen.getByText(/history\.confirmDescription/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'history.cancel' })).toHaveFocus();
-    expect(historyCalls(fetchMock)).toHaveLength(1);
+    expect(callsTo(fetchMock, versionsUrl)).toBe(1);
+    expect(callsTo(fetchMock, restoreUrl)).toBe(0);
     fireEvent.keyDown(screen.getByRole('region', { name: 'history.panelLabel' }), { key: 'Escape' });
     expect(screen.queryByRole('button', { name: 'history.confirmRestore' })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
 
   it('focuses its named close button and restores focus to its opener', () => {
-    stubHistoryFetch(vi.fn().mockResolvedValue(response(200, { versions: [] })));
+    stubFetch([{ url: versionsUrl, respond: () => response(200, { versions: [] }) }]);
     const opener = document.createElement('button');
     document.body.appendChild(opener);
     opener.focus();
@@ -167,10 +207,11 @@ describe('HistoryPanel', () => {
   it('ignores a late preview response after selecting another version', async () => {
     const secondVersion = { ...version, id: 'v2', created_at: '2026-10-21T12:00:00Z' };
     let finishFirst!: (value: Response) => void;
-    stubHistoryFetch(vi.fn()
-      .mockResolvedValueOnce(response(200, { versions: [version, secondVersion] }))
-      .mockReturnValueOnce(new Promise<Response>(resolve => { finishFirst = resolve; }))
-      .mockResolvedValueOnce(response(200, { data: { content: 'Selected preview' } })));
+    stubFetch([
+      { url: versionsUrl, respond: () => response(200, { versions: [version, secondVersion] }) },
+      { url: previewUrl, respond: () => new Promise<Response>(resolve => { finishFirst = resolve; }) },
+      { url: '/api/pad/pad-1/versions/v2', respond: () => response(200, { data: { content: 'Selected preview' } }) },
+    ]);
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: /22\/10\/2026.*history\.reasonManual/ }));
     fireEvent.click(screen.getByRole('button', { name: /21\/10\/2026.*history\.reasonManual/ }));
@@ -181,9 +222,10 @@ describe('HistoryPanel', () => {
   });
 
   it('describes an empty saved version as empty instead of raw metadata', async () => {
-    stubHistoryFetch(vi.fn()
-      .mockResolvedValueOnce(response(200, { versions: [version] }))
-      .mockResolvedValueOnce(response(200, { data: { content: '', format: 'markdown' } })));
+    stubFetch([
+      { url: versionsUrl, respond: () => response(200, { versions: [version] }) },
+      { url: previewUrl, respond: () => response(200, { data: { content: '', format: 'markdown' } }) },
+    ]);
     render(<HistoryPanel padId="pad-1" onClose={vi.fn()} onRestore={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: /22\/10\/2026.*history\.reasonManual/ }));
     expect(await screen.findByText('history.emptyVersion')).toBeInTheDocument();
