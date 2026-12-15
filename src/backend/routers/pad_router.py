@@ -589,6 +589,8 @@ async def get_knowledge_graph(
     import re as _re
     from sqlalchemy import select as _sa_select
 
+    from application.pads import PadQueryService
+
     # Nodes: only the metadata columns — never pull the (potentially huge) JSONB
     # canvas scene, which we don't need to draw a node. created_at feeds the
     # graph's timeline scrubber (chantier #21) — cheap to include, no extra

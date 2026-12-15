@@ -328,7 +328,10 @@ async def read_pad(
         return await serve_index_html(request, response, pad_id)
 
 
-@app.get("/")
+# GET+HEAD explicitly: FastAPI @app.get does not implicitly add HEAD, so
+# HEAD / fell through to the StaticFiles mount below and 404ed in prod
+# while GET / served the SPA (health checks / unfurlers use HEAD).
+@app.api_route("/", methods=["GET", "HEAD"])
 async def read_root(request: Request, auth: Optional[UserSession] = Depends(optional_auth)):
     if PAD_DEV_MODE and not auth:
         return RedirectResponse("/api/auth/login")
