@@ -37,13 +37,19 @@ the demo at a production database, the reset deletes the demo user's pads.
 cat > .env <<'EOF'
 FRONTEND_URL=https://demo.example.org
 POSTGRES_PASSWORD=change-me-to-a-long-random-value
+DEMO_REDIS_PASSWORD=change-me-as-well
 ALCOVE_DEMO_RESET_INTERVAL_HOURS=6
 EOF
 docker compose -f docker-compose.demo.yml up -d --build
 ```
 
-The pad container only publishes `127.0.0.1:8001`; put your TLS reverse
-proxy (Caddy, nginx, Cloudflare Tunnel, …) in front of it and make sure
+The pad container publishes no port and runs non-root (uid 10001) with a
+read-only root filesystem, all capabilities dropped and CPU/memory/PID
+limits; Postgres and Redis live on an internal network with no internet
+egress, and Redis requires `DEMO_REDIS_PASSWORD`. The bundled nginx proxy
+is the only entry point (it joins your external `alcove_ingress` network,
+override with `INGRESS_NETWORK`); put your TLS reverse proxy (Caddy,
+nginx, Cloudflare Tunnel, …) in front of it and make sure
 `FRONTEND_URL`/`ALLOWED_ORIGINS` match the public origin exactly — the
 dev-mode host guard rejects unknown `Host` headers.
 
@@ -54,7 +60,7 @@ rate limiting in your reverse proxy.
 
 ## Checklist before going public
 
-- [ ] Dedicated database/volumes, real `POSTGRES_PASSWORD`
+- [ ] Dedicated database/volumes, real `POSTGRES_PASSWORD` and `DEMO_REDIS_PASSWORD`
 - [ ] TLS in front, `FRONTEND_URL` = public origin
 - [ ] Try to edit a pad, create a pad, and call `POST /mcp`: all `403`
 - [ ] Banner visible, seed pads present after a restart
