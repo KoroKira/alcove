@@ -926,3 +926,47 @@
   font-size: var(--ap-text-xs);
   font-weight: var(--ap-weight-semibold);
 }
+
+/* Selection-anchored comments (#73): matte violet, no glow. The arch
+   violet #534AB7 is the underline/rule, #AFA9EC the pale wash. */
+.document-pad__comment-selection {
+  position: fixed;
+  z-index: 950;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid #534ab7;
+  border-radius: var(--ap-radius-sm, 8px);
+  background: var(--ap-bg1);
+  color: var(--ap-text0);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+
+  &:hover { background: var(--ap-bg2); }
+  &:focus-visible { outline: 2px solid #534ab7; outline-offset: 1px; }
+}
+
+.document-pad {
+  mark.alcove-comment-anchor {
+    background: rgba(175, 169, 236, 0.28);
+    color: inherit;
+    border-bottom: 2px solid #534ab7;
+    border-radius: 2px;
+    padding: 0 1px;
+    cursor: pointer;
+
+    &:hover { background: rgba(175, 169, 236, 0.45); }
+    &:focus-visible { outline: 2px solid #534ab7; outline-offset: 1px; }
+    &--flash { background: rgba(175, 169, 236, 0.65); }
+  }
+
+  .alcove-comment-anchor-editor {
+    background: rgba(175, 169, 236, 0.22);
+    border-bottom: 2px solid #534ab7;
+  }
+}

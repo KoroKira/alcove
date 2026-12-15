@@ -19,7 +19,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from application.comments import MAX_BODY_CHARS, MAX_MENTIONS, CommentService
+from application.comments import (
+    MAX_ANCHOR_CONTEXT_CHARS,
+    MAX_ANCHOR_QUOTE_CHARS,
+    MAX_BODY_CHARS,
+    MAX_MENTIONS,
+    CommentService,
+)
 from application.errors import ApplicationError
 from database.database import get_session
 from dependencies import UserSession, require_auth
@@ -34,6 +40,13 @@ class CommentCreate(BaseModel):
     parent_id: Optional[UUID] = None
     anchor_id: Optional[str] = Field(default=None, max_length=200)
     anchor_label: Optional[str] = Field(default=None, max_length=200)
+    # Text-selection anchor (#73): quote + context + source offsets,
+    # validated as a whole by the service.
+    anchor_quote: Optional[str] = Field(default=None, max_length=MAX_ANCHOR_QUOTE_CHARS + 64)
+    anchor_prefix: Optional[str] = Field(default=None, max_length=MAX_ANCHOR_CONTEXT_CHARS + 64)
+    anchor_suffix: Optional[str] = Field(default=None, max_length=MAX_ANCHOR_CONTEXT_CHARS + 64)
+    anchor_start: Optional[int] = Field(default=None, ge=0)
+    anchor_end: Optional[int] = Field(default=None, ge=0)
     mention_user_ids: List[UUID] = Field(default_factory=list, max_length=MAX_MENTIONS)
 
 
@@ -84,6 +97,11 @@ async def create_comment(
             parent_id=payload.parent_id,
             anchor_id=payload.anchor_id,
             anchor_label=payload.anchor_label,
+            anchor_quote=payload.anchor_quote,
+            anchor_prefix=payload.anchor_prefix,
+            anchor_suffix=payload.anchor_suffix,
+            anchor_start=payload.anchor_start,
+            anchor_end=payload.anchor_end,
             mention_user_ids=payload.mention_user_ids,
         )
     except ApplicationError as error:

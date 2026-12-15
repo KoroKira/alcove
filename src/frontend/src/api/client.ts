@@ -388,6 +388,11 @@ export interface ApiGuestComment {
   deleted: boolean;
   anchor_id: string | null;
   anchor_label: string | null;
+  anchor_quote: string | null;
+  anchor_prefix: string | null;
+  anchor_suffix: string | null;
+  anchor_start: number | null;
+  anchor_end: number | null;
   mentioned_user_ids: string[];
   resolved_at: string | null;
   resolved_by: string | null;

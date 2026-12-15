@@ -1899,6 +1899,11 @@
     "mentionHint": "Mentionner une personne ayant accès au pad",
     "actionError": "L'action a échoué. Réessaie.",
     "anchor": "À propos de : {{label}}",
+    "commentSelection": "Commenter la sélection",
+    "anchorPending": "Fil ancré sur :",
+    "anchorRemove": "Retirer l'ancre",
+    "anchorOrphan": "Passage introuvable dans le pad (texte modifié ou supprimé).",
+    "anchorLocate": "Voir le passage dans le pad",
     "toggle": "Commentaires du pad"
   },
   "share": {

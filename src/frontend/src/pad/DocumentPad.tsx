@@ -18,7 +18,7 @@ import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
 import mermaid from 'mermaid';
-import { Link, History, Bookmark, Download, FileText, List, Maximize2, Minimize2, BookOpen, Save, Play, Globe, Terminal, ExternalLink } from 'lucide-react';
+import { Link, History, Bookmark, Download, FileText, List, Maximize2, Minimize2, BookOpen, Save, Play, Globe, Terminal, ExternalLink, MessageSquare } from 'lucide-react';
 import { useRelatedPads } from '../hooks/useRelatedPads';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { findTransclusionTargets, parseWikiLink, resolveWikiLink } from '../lib/wikilinks';
@@ -34,6 +34,10 @@ import RelatedPadsPanel from '../ui/RelatedPadsPanel';
 import ProvenanceLine from '../ui/ProvenanceLine';
 import { Button, Dialog, EmptyState, IconButton, Input, Skeleton } from '../ui/primitives';
 import { apiFetch } from '../api/client';
+import {
+  anchorFromPreviewSelection, buildAnchor, plainQuote, resolveAnchor,
+  type AnchorResolution, type TextAnchor,
+} from '../lib/commentAnchors';
 
 /** Server-persisted video block: transcript segments + chapters + language.
  * Distinct from `readVideoMeta` (which parses the inline HTML comment): this
@@ -88,6 +92,24 @@ interface Props {
   contentToAppend?: string | null;
   onContentAppended?: () => void;
   sourceUrl?: string;
+  /** Selection-anchored comments (#73): called with the anchor draft
+   * when the user asks to comment on the current selection. Providing
+   * it enables the selection button + anchor highlights. */
+  onRequestCommentAnchor?: (anchor: TextAnchor) => void;
+  /** Highlight click: open this thread in the comments panel. */
+  onOpenCommentThread?: (threadId: string) => void;
+  /** Bump to refetch anchored threads (panel mutations). */
+  commentsVersion?: number;
+  /** Panel quote click: reveal the anchored passage. */
+  locateThreadRequest?: { threadId: string; nonce: number } | null;
+  /** Anchored threads whose passage no longer exists in the source. */
+  onAnchorOrphansChange?: (orphanThreadIds: string[]) => void;
+}
+
+interface AnchoredThread {
+  threadId: string;
+  resolved: boolean;
+  anchor: TextAnchor;
 }
 
 type ViewMode = 'edit' | 'split' | 'preview';
@@ -347,7 +369,7 @@ ${t('documentPad.latexWelcome')}
 \\end{document}
 `;
 
-const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark = true, format = 'markdown', tabs = [], onSelectPad, focusMode = false, onToggleFocus, onPresent, pendingContent, onContentLoaded, onContentChange, contentToAppend, onContentAppended, sourceUrl }) => {
+const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark = true, format = 'markdown', tabs = [], onSelectPad, focusMode = false, onToggleFocus, onPresent, pendingContent, onContentLoaded, onContentChange, contentToAppend, onContentAppended, sourceUrl, onRequestCommentAnchor, onOpenCommentThread, commentsVersion = 0, locateThreadRequest, onAnchorOrphansChange }) => {
   const currentTab = tabs.find(tab => tab.id === padId);
   const sourceFolder = currentTab ? currentTab.folder ?? '' : undefined;
   const isLatex = format === 'latex';
@@ -411,6 +433,65 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const vimStatusRef = useRef<HTMLDivElement>(null);
   const [vimMode, setVimMode] = useState(() => localStorage.getItem('alcove_vim_mode') === '1');
   const [editorNonce, setEditorNonce] = useState(0);
+
+  // ── Selection-anchored comments (#73) ──────────────────────────────
+  const anchorsEnabled = !isLatex && onRequestCommentAnchor !== undefined;
+  const [anchoredThreads, setAnchoredThreads] = useState<AnchoredThread[]>([]);
+  const [selectionDraft, setSelectionDraft] = useState<{
+    anchor: TextAnchor; x: number; y: number; source: 'editor' | 'preview';
+  } | null>(null);
+  const anchorCallbacksRef = useRef({ onRequestCommentAnchor, onOpenCommentThread });
+  anchorCallbacksRef.current = { onRequestCommentAnchor, onOpenCommentThread };
+
+  useEffect(() => {
+    if (!anchorsEnabled) { setAnchoredThreads([]); return; }
+    let active = true;
+    apiFetch(`/api/pad/${padId}/comments`)
+      .then(async r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (!active || !data) return;
+        const threads = (data.threads ?? []) as Array<Record<string, unknown>>;
+        setAnchoredThreads(threads
+          .filter(th => typeof th.anchor_quote === 'string' && th.anchor_quote
+            && typeof th.anchor_start === 'number' && typeof th.anchor_end === 'number')
+          .map(th => ({
+            threadId: String(th.id),
+            resolved: th.resolved_at != null,
+            anchor: {
+              quote: String(th.anchor_quote),
+              prefix: String(th.anchor_prefix ?? ''),
+              suffix: String(th.anchor_suffix ?? ''),
+              start: Number(th.anchor_start),
+              end: Number(th.anchor_end),
+            },
+          })));
+      })
+      .catch(() => { if (active) setAnchoredThreads([]); });
+    return () => { active = false; };
+  }, [anchorsEnabled, padId, commentsVersion]);
+
+  const resolvedAnchors = useMemo<Array<{
+    thread: AnchoredThread; resolution: AnchorResolution;
+  }>>(
+    () => anchoredThreads.map(thread => ({
+      thread, resolution: resolveAnchor(content, thread.anchor),
+    })),
+    [anchoredThreads, content],
+  );
+  const resolvedAnchorsRef = useRef(resolvedAnchors);
+  resolvedAnchorsRef.current = resolvedAnchors;
+
+  const orphansKeyRef = useRef('');
+  useEffect(() => {
+    const orphans = resolvedAnchors
+      .filter(({ resolution }) => resolution.status === 'orphan')
+      .map(({ thread }) => thread.threadId);
+    const key = orphans.join(',');
+    if (key !== orphansKeyRef.current) {
+      orphansKeyRef.current = key;
+      onAnchorOrphansChange?.(orphans);
+    }
+  }, [resolvedAnchors, onAnchorOrphansChange]);
 
   useEffect(() => { contentRef.current = content; }, [content]);
   useEffect(() => () => {
@@ -877,6 +958,184 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     },
   );
   const monacoTheme = (theme === 'light' || !globalThemeDark) ? 'light' : 'vs-dark';
+
+  // ── Anchor highlights: Monaco decorations (source) ─────────────────
+  const decorationsRef = useRef<{
+    editor: monaco.editor.IStandaloneCodeEditor;
+    collection: monaco.editor.IEditorDecorationsCollection;
+  } | null>(null);
+  useEffect(() => {
+    const editor = monacoRef.current;
+    if (!editor || isLatex) return;
+    const model = editor.getModel();
+    if (!model) return;
+    if (decorationsRef.current?.editor !== editor) {
+      decorationsRef.current = { editor, collection: editor.createDecorationsCollection() };
+    }
+    const decorations = resolvedAnchors
+      .filter(({ thread, resolution }) => !thread.resolved && resolution.status !== 'orphan')
+      .map(({ thread, resolution }) => {
+        const range = resolution as { start: number; end: number };
+        const startPos = model.getPositionAt(Math.min(range.start, model.getValueLength()));
+        const endPos = model.getPositionAt(Math.min(range.end, model.getValueLength()));
+        return {
+          range: new monaco.Range(
+            startPos.lineNumber, startPos.column, endPos.lineNumber, endPos.column,
+          ),
+          options: {
+            className: 'alcove-comment-anchor-editor',
+            hoverMessage: {
+              value: `« ${plainQuote(thread.anchor.quote).replace(/[\[\]()]/g, '')} »`,
+            },
+          },
+        };
+      });
+    decorationsRef.current.collection.set(decorations);
+  }, [resolvedAnchors, editorNonce, viewMode, isLatex]);
+
+  // ── Anchor highlights: <mark> in the rendered preview ──────────────
+  // Single-text-node matches only: a quote spanning several rendered
+  // blocks keeps its panel thread but gets no partial fake highlight.
+  useEffect(() => {
+    const el = previewRef.current;
+    if (!el || isLatex) return;
+    el.querySelectorAll('mark.alcove-comment-anchor').forEach(mark => {
+      mark.replaceWith(...Array.from(mark.childNodes));
+    });
+    el.normalize();
+    for (const { thread, resolution } of resolvedAnchors) {
+      if (thread.resolved || resolution.status === 'orphan') continue;
+      const needle = plainQuote(thread.anchor.quote);
+      if (!needle) continue;
+      const pattern = new RegExp(
+        needle.split(' ').map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'),
+      );
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+        acceptNode: (node) => {
+          let p: Node | null = node.parentNode;
+          while (p && p !== el) {
+            const tag = (p as HTMLElement).tagName;
+            if (tag === 'CODE' || tag === 'PRE' || tag === 'MARK') {
+              return NodeFilter.FILTER_REJECT;
+            }
+            p = p.parentNode;
+          }
+          return pattern.test(node.nodeValue || '')
+            ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        },
+      });
+      const textNode = walker.nextNode() as Text | null;
+      if (!textNode) continue;
+      const match = pattern.exec(textNode.nodeValue || '');
+      if (!match) continue;
+      const range = document.createRange();
+      range.setStart(textNode, match.index);
+      range.setEnd(textNode, match.index + match[0].length);
+      const mark = document.createElement('mark');
+      mark.className = 'alcove-comment-anchor';
+      mark.dataset.threadId = thread.threadId;
+      mark.tabIndex = 0;
+      mark.setAttribute('role', 'button');
+      mark.setAttribute('aria-label', t('comments.anchorLocate'));
+      try {
+        range.surroundContents(mark);
+      } catch { /* range crosses node boundaries: leave unhighlighted */ }
+    }
+    const openFromMark = (target: EventTarget | null) => {
+      const mark = (target as HTMLElement | null)?.closest?.(
+        'mark.alcove-comment-anchor',
+      ) as HTMLElement | null;
+      if (mark?.dataset.threadId) {
+        anchorCallbacksRef.current.onOpenCommentThread?.(mark.dataset.threadId);
+        return true;
+      }
+      return false;
+    };
+    const onClick = (e: MouseEvent) => { openFromMark(e.target); };
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key === 'Enter' || e.key === ' ') && openFromMark(e.target)) {
+        e.preventDefault();
+      }
+    };
+    el.addEventListener('click', onClick);
+    el.addEventListener('keydown', onKey);
+    return () => {
+      el.removeEventListener('click', onClick);
+      el.removeEventListener('keydown', onKey);
+    };
+  }, [renderedHtml, resolvedAnchors, viewMode, isLatex, t]);
+
+  // ── Selection in the rendered preview -> comment button ────────────
+  useEffect(() => {
+    if (!anchorsEnabled) return;
+    const onSelection = () => {
+      const sel = window.getSelection();
+      const el = previewRef.current;
+      if (!sel || sel.isCollapsed || !el || !sel.anchorNode
+        || !el.contains(sel.anchorNode)) {
+        setSelectionDraft(prev => (prev?.source === 'preview' ? null : prev));
+        return;
+      }
+      const anchor = anchorFromPreviewSelection(contentRef.current, sel.toString());
+      if (!anchor) {
+        setSelectionDraft(prev => (prev?.source === 'preview' ? null : prev));
+        return;
+      }
+      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      setSelectionDraft({
+        anchor,
+        x: Math.max(8, Math.min(rect.left, window.innerWidth - 230)),
+        y: Math.max(8, rect.top - 42),
+        source: 'preview',
+      });
+    };
+    document.addEventListener('selectionchange', onSelection);
+    return () => document.removeEventListener('selectionchange', onSelection);
+  }, [anchorsEnabled]);
+
+  // The floating button is positioned in viewport coordinates: any
+  // scroll inside the pad detaches it from the selection, so drop it.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const clear = () => setSelectionDraft(null);
+    container.addEventListener('scroll', clear, true);
+    return () => container.removeEventListener('scroll', clear, true);
+  }, []);
+
+  // ── Panel quote click -> reveal the passage ────────────────────────
+  const lastLocateNonceRef = useRef(0);
+  useEffect(() => {
+    if (!locateThreadRequest
+      || locateThreadRequest.nonce === lastLocateNonceRef.current) return;
+    lastLocateNonceRef.current = locateThreadRequest.nonce;
+    const found = resolvedAnchorsRef.current.find(
+      ({ thread }) => thread.threadId === locateThreadRequest.threadId,
+    );
+    if (!found || found.resolution.status === 'orphan') return;
+    const mark = previewRef.current?.querySelector(
+      `mark.alcove-comment-anchor[data-thread-id="${locateThreadRequest.threadId}"]`,
+    ) as HTMLElement | null;
+    if (mark && viewMode !== 'edit') {
+      mark.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      mark.classList.add('alcove-comment-anchor--flash');
+      setTimeout(() => mark.classList.remove('alcove-comment-anchor--flash'), 1600);
+      return;
+    }
+    const editor = monacoRef.current;
+    const model = editor?.getModel();
+    if (editor && model) {
+      const range = found.resolution as { start: number; end: number };
+      const startPos = model.getPositionAt(range.start);
+      const endPos = model.getPositionAt(range.end);
+      const monacoRange = new monaco.Range(
+        startPos.lineNumber, startPos.column, endPos.lineNumber, endPos.column,
+      );
+      editor.revealRangeInCenter(monacoRange);
+      editor.setSelection(monacoRange);
+      editor.focus();
+    }
+  }, [locateThreadRequest, viewMode]);
 
   // Wire `[MM:SS]` / `[H:MM:SS]` timestamps in the rendered preview to seek
   // the embedded video. We walk the DOM text nodes (not innerHTML.replace)
@@ -1474,6 +1733,66 @@ ${renderedHtml}
                 monacoRef.current = editor;
                 if (!isLatex) registerSlashCommands(monacoInstance);
                 setEditorNonce(n => n + 1);
+                if (!isLatex && anchorCallbacksRef.current.onRequestCommentAnchor) {
+                  // Selection -> floating "comment on selection" button.
+                  editor.onDidChangeCursorSelection(event => {
+                    const model = editor.getModel();
+                    if (!model || event.selection.isEmpty()) {
+                      setSelectionDraft(prev => (prev?.source === 'editor' ? null : prev));
+                      return;
+                    }
+                    const anchor = buildAnchor(
+                      model.getValue(),
+                      model.getOffsetAt(event.selection.getStartPosition()),
+                      model.getOffsetAt(event.selection.getEndPosition()),
+                    );
+                    if (!anchor) {
+                      setSelectionDraft(prev => (prev?.source === 'editor' ? null : prev));
+                      return;
+                    }
+                    const editorRect = editor.getDomNode()?.getBoundingClientRect();
+                    const visible = editor.getScrolledVisiblePosition(
+                      event.selection.getStartPosition(),
+                    );
+                    setSelectionDraft({
+                      anchor,
+                      x: Math.max(8, Math.min(
+                        (editorRect?.left ?? 0) + (visible?.left ?? 16),
+                        window.innerWidth - 230,
+                      )),
+                      y: Math.max(8, (editorRect?.top ?? 0) + (visible?.top ?? 16) - 42),
+                      source: 'editor',
+                    });
+                  });
+                  editor.onDidScrollChange(() => {
+                    setSelectionDraft(prev => (prev?.source === 'editor' ? null : prev));
+                  });
+                  // Plain click (no drag, empty selection) inside an
+                  // anchor highlight opens its thread.
+                  let downOffset: number | null = null;
+                  editor.onMouseDown(event => {
+                    const model = editor.getModel();
+                    downOffset = model && event.target.position
+                      ? model.getOffsetAt(event.target.position) : null;
+                  });
+                  editor.onMouseUp(event => {
+                    const model = editor.getModel();
+                    const selection = editor.getSelection();
+                    if (!model || !event.target.position || !selection?.isEmpty()
+                      || downOffset === null) return;
+                    const offset = model.getOffsetAt(event.target.position);
+                    if (Math.abs(offset - downOffset) > 2) return;
+                    const hit = resolvedAnchorsRef.current.find(
+                      ({ thread, resolution }) => !thread.resolved
+                        && resolution.status !== 'orphan'
+                        && offset >= (resolution as { start: number }).start
+                        && offset <= (resolution as { end: number }).end,
+                    );
+                    if (hit) {
+                      anchorCallbacksRef.current.onOpenCommentThread?.(hit.thread.threadId);
+                    }
+                  });
+                }
               }}
               language={isLatex ? 'latex' : 'markdown'}
               theme={monacoTheme}
@@ -1593,6 +1912,21 @@ ${renderedHtml}
         )}
       </div>
 
+      {selectionDraft && anchorsEnabled && (
+        <button
+          type="button"
+          className="document-pad__comment-selection"
+          style={{ left: selectionDraft.x, top: selectionDraft.y }}
+          onMouseDown={event => event.preventDefault()}
+          onClick={() => {
+            anchorCallbacksRef.current.onRequestCommentAnchor?.(selectionDraft.anchor);
+            setSelectionDraft(null);
+          }}
+        >
+          <MessageSquare size={13} aria-hidden="true" />
+          {t('comments.commentSelection')}
+        </button>
+      )}
       <Dialog open={clipOpen} onClose={() => setClipOpen(false)} title={t('editor.clipTitle')}>
         <Input label={t('editor.clipPrompt')} value={clipValue} onChange={e => setClipValue(e.target.value)} placeholder="https://…" autoFocus />
         <div className="document-pad__dialog-actions">

@@ -16,6 +16,11 @@ const thread = {
   deleted: false,
   anchor_id: null,
   anchor_label: null,
+  anchor_quote: null,
+  anchor_prefix: null,
+  anchor_suffix: null,
+  anchor_start: null,
+  anchor_end: null,
   mentioned_user_ids: ['u1'],
   resolved_at: null,
   resolved_by: null,
@@ -32,6 +37,11 @@ const thread = {
       deleted: false,
       anchor_id: null,
       anchor_label: null,
+      anchor_quote: null,
+      anchor_prefix: null,
+      anchor_suffix: null,
+      anchor_start: null,
+      anchor_end: null,
       mentioned_user_ids: [],
       resolved_at: null,
       resolved_by: null,
@@ -117,6 +127,84 @@ describe('CommentsPanel', () => {
       expect(call).toBeDefined();
       expect(JSON.parse(String((call?.[1] as RequestInit).body))).toEqual({ resolved: true });
     });
+  });
+
+  it('posts a selection-anchored thread and clears the pending anchor', async () => {
+    const fetchMock = mockFetch(payload({ threads: [], open_count: 0 }));
+    const onClearPendingAnchor = vi.fn();
+    const onChanged = vi.fn();
+    render(
+      <CommentsPanel
+        padId="pad-1"
+        onClose={vi.fn()}
+        pendingAnchor={{
+          quote: 'le rendement chute de 12 %',
+          prefix: 'transitoire, ',
+          suffix: ' dès que',
+          start: 42,
+          end: 68,
+        }}
+        onClearPendingAnchor={onClearPendingAnchor}
+        onChanged={onChanged}
+      />,
+    );
+    expect(await screen.findByText(/le rendement chute de 12 %/)).toBeInTheDocument();
+    const box = screen.getByLabelText(/comments\.placeholder/);
+    fireEvent.change(box, { target: { value: 'Pourquoi ?' } });
+    fireEvent.click(screen.getByRole('button', { name: /comments\.post/ }));
+    await waitFor(() => {
+      const post = fetchMock.mock.calls.find(
+        ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+      );
+      expect(post).toBeDefined();
+      expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({
+        body: 'Pourquoi ?',
+        mention_user_ids: [],
+        anchor_quote: 'le rendement chute de 12 %',
+        anchor_prefix: 'transitoire, ',
+        anchor_suffix: ' dès que',
+        anchor_start: 42,
+        anchor_end: 68,
+      });
+      expect(onClearPendingAnchor).toHaveBeenCalled();
+      expect(onChanged).toHaveBeenCalled();
+    });
+  });
+
+  it('shows the anchored quote, locates on click, flags orphans', async () => {
+    const anchored = {
+      ...thread,
+      anchor_id: 'text-selection',
+      anchor_label: 'le rendement chute',
+      anchor_quote: 'le rendement chute',
+      anchor_prefix: '',
+      anchor_suffix: '',
+      anchor_start: 10,
+      anchor_end: 28,
+      replies: [],
+    };
+    mockFetch(payload({ threads: [anchored] }));
+    const onLocateThread = vi.fn();
+    const { rerender } = render(
+      <CommentsPanel padId="pad-1" onClose={vi.fn()} onLocateThread={onLocateThread} />,
+    );
+    const quote = await screen.findByRole('button', { name: /le rendement chute/ });
+    fireEvent.click(quote);
+    expect(onLocateThread).toHaveBeenCalledWith('c1');
+    expect(screen.queryByText(/comments\.anchorOrphan/)).not.toBeInTheDocument();
+
+    rerender(
+      <CommentsPanel
+        padId="pad-1"
+        onClose={vi.fn()}
+        onLocateThread={onLocateThread}
+        orphanThreadIds={['c1']}
+      />,
+    );
+    expect(await screen.findByText(/comments\.anchorOrphan/)).toBeInTheDocument();
+    // Orphan quote is no longer a locate button.
+    expect(screen.queryByRole('button', { name: /le rendement chute/ }))
+      .not.toBeInTheDocument();
   });
 
   it('is read-only for non-members', async () => {

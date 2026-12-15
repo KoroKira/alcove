@@ -1899,6 +1899,11 @@
     "mentionHint": "提及有此 pad 访问权限的人",
     "actionError": "操作失败，请重试。",
     "anchor": "关于：{{label}}",
+    "commentSelection": "评论所选文本",
+    "anchorPending": "讨论锚定于：",
+    "anchorRemove": "移除锚点",
+    "anchorOrphan": "在 pad 中找不到该段落（文本已修改或删除）。",
+    "anchorLocate": "在 pad 中查看该段落",
     "toggle": "Pad 评论"
   },
   "share": {
