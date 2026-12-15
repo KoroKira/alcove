@@ -6,12 +6,16 @@ vi.mock('../hooks/useAppConfig', () => ({
   useAppConfig: vi.fn(),
 }));
 
-import { useAppConfig } from '../hooks/useAppConfig';
+import { useAppConfig, type AppConfig } from '../hooks/useAppConfig';
+
+const config = (ttydUrl: string): AppConfig => ({
+  coderUrl: '', ttydUrl, posthogKey: '', posthogHost: '', devMode: false, registrationContactEmail: '',
+});
 
 describe('TerminalLocal', () => {
   it('does not contact localhost or render an iframe when terminal is not configured', () => {
     vi.mocked(useAppConfig).mockReturnValue({
-      config: { ttydUrl: '' } as any,
+      config: config(''),
       isLoadingConfig: false,
       configError: null,
       isConfigError: false,
@@ -25,7 +29,7 @@ describe('TerminalLocal', () => {
 
   it('loads only the explicitly configured terminal URL', () => {
     vi.mocked(useAppConfig).mockReturnValue({
-      config: { ttydUrl: 'https://terminal.example.test/' } as any,
+      config: config('https://terminal.example.test/'),
       isLoadingConfig: false,
       configError: null,
       isConfigError: false,

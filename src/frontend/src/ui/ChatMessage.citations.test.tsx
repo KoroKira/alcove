@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import ChatMessage from './ChatMessage';
+import type { Message, RagSource } from '../lib/chatTypes';
 
 const sources = [
   { n: 1, pad_id: 'p1', pad_name: 'Note A', score: 0.9, chunk_text: 'extrait' },
   { n: 2, pad_id: 'p2', pad_name: 'Note B', score: 0.8, chunk_text: 'extrait' },
 ];
 const base = { index: 0, isLast: true, streaming: false, onFollowup: vi.fn(), onAddToNotebook: vi.fn() };
-const msg = (content: string, src: any = sources) => ({ role: 'assistant', content, sources: src }) as any;
+const msg = (content: string, src: RagSource[] = sources): Message => ({ role: 'assistant', content, sources: src });
 
 describe('ChatMessage citation trust', () => {
   it('shows no warning when every reference is backed by a source', () => {

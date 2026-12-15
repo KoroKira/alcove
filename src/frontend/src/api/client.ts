@@ -249,7 +249,7 @@ export interface ApiPadContent {
   pad_id: string;
   pad_type: string;
   updated_at: string | null;
-  data: Record<string, any>;
+  data: Record<string, unknown>;
 }
 
 export interface ApiPadRead {

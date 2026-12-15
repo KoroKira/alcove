@@ -489,8 +489,8 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
 
   // ── Load data ─────────────────────────────────────────────────────────────
   useEffect(() => {
-    api.get<any>('/api/pad/graph')
-      .then(({ nodes, edges, indexed_nodes }: { nodes: any[]; edges: GraphEdge[]; indexed_nodes?: number }) => {
+    api.get<{ nodes: Array<Omit<GraphNode, 'x' | 'y' | 'vx' | 'vy'>>; edges: GraphEdge[]; indexed_nodes?: number }>('/api/pad/graph')
+      .then(({ nodes, edges, indexed_nodes }) => {
         const W = canvasRef.current?.width  || 800;
         const H = canvasRef.current?.height || 600;
         nodesRef.current = nodes.map(n => ({

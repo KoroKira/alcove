@@ -23,6 +23,27 @@ interface PointerData {
   button?: 'up' | 'down';
 }
 
+interface IncomingCollaborator {
+  user_id?: string;
+  username: string;
+  pointer?: PointerData;
+  button?: 'up' | 'down';
+  selectedElementIds?: AppState['selectedElementIds'];
+  userState?: Collaborator['userState'];
+  color?: Collaborator['color'];
+  avatarUrl?: string;
+}
+
+/** Shape of the `data` payload on incoming collab messages (wire format). */
+interface CollabMessageData {
+  username?: string;
+  pointer?: PointerData;
+  button?: 'up' | 'down';
+  elements?: ExcalidrawElementType[];
+  update_subtype?: string;
+  collaboratorsList?: IncomingCollaborator[];
+}
+
 export interface Collaborator {
   id: SocketId;
   pointer?: PointerData;
@@ -61,7 +82,6 @@ interface CollabState {
 }
 
 class Collab extends PureComponent<CollabProps, CollabState> {
-  [x: string]: any;
   // `declare` tells TS the base class already owns these fields — we're only
   // narrowing types, not shadowing them. Without it TS 5+ errors out.
   declare readonly state: CollabState;
@@ -236,7 +256,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
       // Clear the canvas so the old pad's elements don't bleed into the new pad
       if (this.props.excalidrawAPI) {
-        this.props.excalidrawAPI.updateScene({ elements: [], commitToHistory: false } as any);
+        this.props.excalidrawAPI.updateScene({ elements: [], commitToHistory: false } as Parameters<typeof this.props.excalidrawAPI.updateScene>[0]);
       }
 
       this.portal.updatePadId(this.props.padId);
@@ -451,7 +471,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   public handlePortalMessage = (message: WebSocketMessage) => {
-    const { type, connection_id, user_id, data: messageData } = message;
+    const { type, connection_id, user_id } = message;
+    const messageData = message.data as CollabMessageData | undefined;
     const senderIdString = connection_id || user_id;
 
     if (this.props.user?.id && senderIdString === this.props.user.id) return;
@@ -528,7 +549,9 @@ class Collab extends PureComponent<CollabProps, CollabState> {
             console.debug(`[alcove] scene_update received. Elements count: ${remoteElements.length}`);
             const localElements = this.props.excalidrawAPI.getSceneElementsIncludingDeleted();
             const currentAppState = this.props.excalidrawAPI.getAppState();
-            const reconciled = reconcileElements(localElements, restoredRemoteElements as any[], currentAppState);
+            // restoreElements returns plain ordered elements; reconcileElements
+            // wants them branded as remote — the brand is type-only.
+            const reconciled = reconcileElements(localElements, restoredRemoteElements as Parameters<typeof reconcileElements>[1], currentAppState);
             this.props.excalidrawAPI.updateScene({ elements: reconciled as ExcalidrawElementType[], commitToHistory: false } as Parameters<typeof this.props.excalidrawAPI.updateScene>[0]);
             const reconciledVersion = getSceneVersion(reconciled);
             this.setState({ lastProcessedSceneVersion: reconciledVersion });
@@ -541,7 +564,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         break;
       }
       case 'connected': {
-        const collaboratorsList = messageData?.collaboratorsList as any | undefined;
+        const collaboratorsList = messageData?.collaboratorsList;
 
         if (collaboratorsList && Array.isArray(collaboratorsList)) {
           console.debug(`[alcove] Received 'connected' message with ${collaboratorsList.length} collaborators.`);

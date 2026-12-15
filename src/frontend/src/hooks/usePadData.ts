@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import type { ExcalidrawImperativeAPI, AppState } from "@atyrode/excalidraw/types";
+import type { ExcalidrawImperativeAPI, AppState, BinaryFiles } from "@atyrode/excalidraw/types";
 import type { ExcalidrawElement } from "@atyrode/excalidraw/element/types";
 import { normalizeCanvasData, adaptSceneToTheme } from '../lib/canvas';
 import { INITIAL_APP_DATA } from '../constants';
@@ -9,7 +9,7 @@ import { apiV1 } from '../api/client';
 interface PadData {
     elements?: readonly ExcalidrawElement[];
     appState?: Pick<AppState, keyof AppState>;
-    files?: Record<string, any>;
+    files?: BinaryFiles;
 }
 
 const fetchPadById = async (padId: string): Promise<PadData> => {

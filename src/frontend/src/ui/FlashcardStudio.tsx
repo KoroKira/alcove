@@ -130,7 +130,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
     if (!selectedIds.size) return;
     setStatus('loading'); setError('');
     try {
-      const data = await api.post<any>('/api/ai/quiz/extract', {
+      const data = await api.post<{ decks?: Deck[] }>('/api/ai/quiz/extract', {
         body: { pad_ids: [...selectedIds] },
       });
       const decks: Deck[] = data.decks ?? [];

@@ -1,9 +1,17 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { writeStructuredPadDraft } from '../lib/structuredPadDraft';
-import DatabasePad from './DatabasePad';
-import KanbanPad from './KanbanPad';
-import GanttPad from './GanttPad';
+import type { ComponentType } from 'react';
+import DatabasePad, { type DatabaseData } from './DatabasePad';
+import KanbanPad, { type KanbanData } from './KanbanPad';
+import GanttPad, { type GanttData } from './GanttPad';
+
+type StructuredPadData = DatabaseData | KanbanData | GanttData;
+type StructuredPadComponent = ComponentType<{
+  padId: string;
+  data: StructuredPadData;
+  onDataChange: (data: StructuredPadData) => void;
+}>;
 
 const firstPad = {
   columns: [{ id: 'name', name: 'Name' }],
@@ -211,7 +219,7 @@ describe.each([
       return { ok: true, status: 200, json: async () => ({}) } as Response;
     });
     vi.stubGlobal('fetch', fetchMock);
-    const Pad = Component as React.ComponentType<{ padId: string; data: any; onDataChange: (data: any) => void }>;
+    const Pad = Component as unknown as StructuredPadComponent;
     render(<Pad padId="metadata-pad" data={data} onDataChange={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${trigger}$`) }));
     await waitFor(() => expect(writes).toBe(2), { timeout: 2000 });
@@ -244,7 +252,7 @@ describe.each([
     const fetchMock = vi.fn(() => pending.promise);
     vi.stubGlobal('fetch', fetchMock);
     const onDataChange = vi.fn();
-    const Pad = Component as React.ComponentType<{ padId: string; data: any; onDataChange: (data: any) => void }>;
+    const Pad = Component as unknown as StructuredPadComponent;
 
     const { rerender } = render(<Pad padId="pad-a" data={first} onDataChange={onDataChange} />);
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${trigger}$`) }));
@@ -267,7 +275,7 @@ describe.each([
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ updated_at: 'server-v3' }) } as Response);
     vi.stubGlobal('fetch', fetchMock);
     writeStructuredPadDraft('pad-conflict', first, 'old-server-version');
-    const Pad = Component as React.ComponentType<{ padId: string; data: any; onDataChange: (data: any) => void }>;
+    const Pad = Component as unknown as StructuredPadComponent;
     render(<Pad padId="pad-conflict" data={{ ...first, updated_at: 'server-v2' }} onDataChange={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: /overwriteServer/ }));

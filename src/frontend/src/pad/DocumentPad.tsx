@@ -9,7 +9,10 @@ import 'monaco-editor/esm/vs/basic-languages/monaco.contribution'; // syntax hig
 import { initVimMode } from 'monaco-vim';
 
 // Markdown/LaTeX need no language worker; stub it to silence the worker error.
-(self as any).MonacoEnvironment = { getWorker: () => ({ postMessage() {}, terminate() {}, addEventListener() {}, removeEventListener() {} }) };
+(self as typeof self & { MonacoEnvironment?: monaco.Environment }).MonacoEnvironment = {
+  // No-op worker stub: only the methods Monaco calls on it are provided.
+  getWorker: () => ({ postMessage() {}, terminate() {}, addEventListener() {}, removeEventListener() {} }) as unknown as Worker,
+};
 loader.config({ monaco });
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
@@ -399,7 +402,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const previewRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const monacoRef = useRef<any>(null);
+  const monacoRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const vimStatusRef = useRef<HTMLDivElement>(null);
   const [vimMode, setVimMode] = useState(() => localStorage.getItem('alcove_vim_mode') === '1');
   const [editorNonce, setEditorNonce] = useState(0);
@@ -413,7 +416,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   useEffect(() => {
     const editor = monacoRef.current;
     if (!editor || isLatex || !vimMode || !vimStatusRef.current) return;
-    let vim: any = null;
+    let vim: ReturnType<typeof initVimMode> | null = null;
     try { vim = initVimMode(editor, vimStatusRef.current); } catch { /* noop */ }
     return () => { try { vim?.dispose(); } catch { /* noop */ } };
   }, [vimMode, editorNonce, isLatex]);
@@ -815,6 +818,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       reader.onload = async (evt) => {
         const dataUrl = evt.target?.result as string;
         const editor = monacoRef.current;
+        if (!editor) return;
         const pos = editor.getPosition();
         if (!pos) return;
 

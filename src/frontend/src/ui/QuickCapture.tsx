@@ -27,7 +27,7 @@ export default function QuickCapture({ scratchPadId, onClose }: Props) {
     setStatus('saving');
     try {
       if (scratchPadId) {
-        const data = await api.get<any>(`/api/pad/${scratchPadId}`);
+        const data = await api.get<{ data?: { content?: string } }>(`/api/pad/${scratchPadId}`);
         const current: string = data?.data?.content || '';
         const stamp = new Date().toLocaleString(i18n.language, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
         const appended = current

@@ -17,8 +17,7 @@ export default function ThemePicker({ currentThemeId, onClose, onSelect, onOpenB
   const { t } = useTranslation();
   const [customThemes, setCustomThemes] = useState<Theme[]>(loadCustomThemes);
 
-  const deleteCustom = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const deleteCustom = (id: string) => {
     const next = customThemes.filter(t => t.id !== id);
     setCustomThemes(next);
     saveCustomThemes(next);
@@ -66,7 +65,7 @@ export default function ThemePicker({ currentThemeId, onClose, onSelect, onOpenB
                   theme={theme}
                   active={theme.id === currentThemeId}
                   onSelect={onSelect}
-                  onDelete={id => deleteCustom(id, { stopPropagation: () => {} } as any)}
+                  onDelete={deleteCustom}
                   deleteBtn
                 />
               ))}
