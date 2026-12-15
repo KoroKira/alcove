@@ -477,13 +477,13 @@
     "cancel": "取消",
     "closeDetails": "关闭任务详情",
     "color": {
-      "blue": "蓝色",
-      "cyan": "青色",
-      "green": "绿色",
-      "orange": "橙色",
-      "pink": "粉色",
       "violet": "紫色",
-      "yellow": "黄色"
+      "grey": "灰色",
+      "lightViolet": "浅紫色",
+      "mutedViolet": "哑光紫色",
+      "darkGrey": "深灰色",
+      "paleViolet": "淡紫色",
+      "slate": "石板色"
     },
     "colorAria": "颜色：{{color}}",
     "colorLabel": "颜色",
@@ -503,7 +503,7 @@
     "draftKept": "草稿已保存在此设备上。",
     "draftLocalFailed": "本地副本保存失败：请保持此页面打开并重试。",
     "draftRestored": "已恢复本地草稿。",
-    "emptyDescription": "创建第一个任务以开始规划。",
+    "emptyDescription": "添加第一个带日期的任务，或设置一个里程碑来标记截止日期。",
     "emptyTitle": "暂无任务",
     "end": "结束",
     "fieldType": {
@@ -550,7 +550,8 @@
     "templates": "模板",
     "today": "今天",
     "type": "类型",
-    "unnamedTask": "未命名"
+    "unnamedTask": "未命名",
+    "addMilestone": "添加里程碑"
   },
   "kanban": {
     "add": "添加",
@@ -619,7 +620,11 @@
     "serverVersionCheckError": "无法检查服务器版本",
     "templateName": "模板名称",
     "templatesForColumn": "列 {{title}} 的模板",
-    "untitled": "无标题"
+    "untitled": "无标题",
+    "emptyColumnDescription": "将卡片拖到这里，或创建第一张卡片。",
+    "addCard": "添加卡片",
+    "emptyBoardTitle": "暂无列",
+    "emptyBoardDescription": "创建第一列来整理卡片，例如待办、进行中和已完成。"
   },
   "documentPad": {
     "calloutNote": "备注",

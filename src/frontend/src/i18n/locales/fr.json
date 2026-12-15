@@ -477,13 +477,13 @@
     "cancel": "Annuler",
     "closeDetails": "Fermer les détails de la tâche",
     "color": {
-      "blue": "Bleu",
-      "cyan": "Cyan",
-      "green": "Vert",
-      "orange": "Orange",
-      "pink": "Rose",
       "violet": "Violet",
-      "yellow": "Jaune"
+      "grey": "Gris",
+      "lightViolet": "Violet clair",
+      "mutedViolet": "Violet mat",
+      "darkGrey": "Gris foncé",
+      "paleViolet": "Violet pâle",
+      "slate": "Ardoise"
     },
     "colorAria": "Couleur {{color}}",
     "colorLabel": "Couleur",
@@ -503,7 +503,7 @@
     "draftKept": "Brouillon conservé sur cet appareil.",
     "draftLocalFailed": "Échec de la copie locale : garde cette page ouverte et réessaie.",
     "draftRestored": "Brouillon local récupéré.",
-    "emptyDescription": "Créez une première tâche pour commencer le planning.",
+    "emptyDescription": "Ajoute une première tâche avec ses dates, ou pose un jalon pour marquer une échéance.",
     "emptyTitle": "Aucune tâche",
     "end": "Fin",
     "fieldType": {
@@ -550,7 +550,8 @@
     "templates": "Modèles",
     "today": "Aujourd'hui",
     "type": "Type",
-    "unnamedTask": "sans nom"
+    "unnamedTask": "sans nom",
+    "addMilestone": "Ajouter un jalon"
   },
   "kanban": {
     "add": "Ajouter",
@@ -619,7 +620,11 @@
     "serverVersionCheckError": "Impossible de vérifier la version serveur",
     "templateName": "Nom du modèle",
     "templatesForColumn": "Modèles pour la colonne {{title}}",
-    "untitled": "Sans titre"
+    "untitled": "Sans titre",
+    "emptyColumnDescription": "Glisse une carte ici, ou crée la première.",
+    "addCard": "Ajouter une carte",
+    "emptyBoardTitle": "Aucune colonne",
+    "emptyBoardDescription": "Crée une première colonne pour organiser tes cartes — par exemple À faire, En cours, Terminé."
   },
   "documentPad": {
     "calloutNote": "Note",

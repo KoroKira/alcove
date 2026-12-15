@@ -61,7 +61,36 @@ const addDays = (d: string, n: number) => {
 const parseDate = (d: string) => new Date(d + 'T00:00:00').getTime();
 const daysBetween = (a: string, b: string) => Math.round((parseDate(b) - parseDate(a)) / 86400000);
 
-const TASK_COLORS = ['#89b4fa', '#cba6f7', '#a6e3a1', '#f9e2af', '#fab387', '#f38ba8', '#89dceb'];
+// Matte violet/neutral scale built from the --ap-* tokens (brand violet
+// #534AB7 / #AFA9EC via --ap-accent/--ap-accent2), alternating violet and
+// neutral so adjacent bars stay distinguishable without a rainbow.
+// Stored as CSS token expressions so bars follow the active theme.
+const TASK_COLORS = [
+  'var(--ap-accent)',
+  'var(--ap-text2)',
+  'var(--ap-accent2)',
+  'color-mix(in srgb, var(--ap-accent) 60%, var(--ap-text2))',
+  'var(--ap-bg4)',
+  'color-mix(in srgb, var(--ap-accent2) 55%, var(--ap-bg4))',
+  'color-mix(in srgb, var(--ap-accent) 38%, var(--ap-bg4))',
+];
+
+// Tasks saved with the old pastel palette render in the new scale instead
+// of keeping the rainbow alive; the stored value is left untouched.
+const LEGACY_TASK_COLORS: Record<string, string> = {
+  '#89b4fa': TASK_COLORS[3]!,
+  '#cba6f7': TASK_COLORS[2]!,
+  '#a6e3a1': TASK_COLORS[1]!,
+  '#f9e2af': TASK_COLORS[5]!,
+  '#fab387': TASK_COLORS[6]!,
+  '#f38ba8': TASK_COLORS[0]!,
+  '#89dceb': TASK_COLORS[4]!,
+};
+
+function resolveTaskColor(color: string | undefined, index: number): string {
+  if (!color) return TASK_COLORS[index % TASK_COLORS.length]!;
+  return LEGACY_TASK_COLORS[color.toLowerCase()] ?? color;
+}
 const SAVE_DEBOUNCE = 600;
 const ROW_H = 42;
 const DAY_W = 28;
@@ -104,10 +133,10 @@ function GanttChart({ tasks, viewStart, viewDays, selectedId, onSelect }: {
     <svg width={svgW} height={svgH} className="gantt__svg">
       <defs>
         <pattern id="day-grid" x="0" y={HEADER_H} width={DAY_W} height={ROW_H} patternUnits="userSpaceOnUse">
-          <line x1={DAY_W} y1="0" x2={DAY_W} y2={ROW_H} stroke="rgba(69,71,90,0.4)" strokeWidth="1" />
+          <line x1={DAY_W} y1="0" x2={DAY_W} y2={ROW_H} stroke="var(--ap-bg3)" strokeOpacity="0.35" strokeWidth="1" />
         </pattern>
         <marker id="arrow" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
-          <path d="M0,0 L0,6 L6,3 z" fill="rgba(137,180,250,0.6)" />
+          <path d="M0,0 L0,6 L6,3 z" fill="var(--ap-text2)" fillOpacity="0.7" />
         </marker>
       </defs>
 
@@ -116,13 +145,13 @@ function GanttChart({ tasks, viewStart, viewDays, selectedId, onSelect }: {
 
       {tasks.map((_, i) => (
         <rect key={i} x={0} y={HEADER_H + i * ROW_H} width={svgW} height={ROW_H}
-          fill={i % 2 === 0 ? 'rgba(49,50,68,0.35)' : 'transparent'} />
+          fill={i % 2 === 0 ? 'var(--ap-bg1)' : 'transparent'} fillOpacity={i % 2 === 0 ? 0.55 : 1} />
       ))}
 
       {months.map((m, i) => (
         <g key={i}>
           <rect x={m.x} y={0} width={m.w} height={HEADER_H}
-            fill={i % 2 === 0 ? 'var(--ap-bg2)' : 'var(--ap-bg3)'} />
+            fill={i % 2 === 0 ? 'var(--ap-bg1)' : 'var(--ap-bg2)'} />
           <line x1={m.x} y1={0} x2={m.x} y2={HEADER_H} stroke="var(--ap-bg3)" strokeWidth="1" />
           <text x={m.x + m.w / 2} y={HEADER_H / 2 + 5} fill="var(--ap-text2)"
             fontSize="11" fontWeight="600" textAnchor="middle" fontFamily="inherit">
@@ -133,7 +162,7 @@ function GanttChart({ tasks, viewStart, viewDays, selectedId, onSelect }: {
 
       {todayOffset >= 0 && todayOffset <= viewDays && (
         <line x1={todayOffset * DAY_W} y1={0} x2={todayOffset * DAY_W} y2={svgH}
-          stroke="#f38ba8" strokeWidth="1.5" strokeDasharray="4 3" />
+          stroke="var(--ap-accent)" strokeWidth="1.5" strokeDasharray="4 3" />
       )}
 
       {tasks.map((task, ti) =>
@@ -148,7 +177,7 @@ function GanttChart({ tasks, viewStart, viewDays, selectedId, onSelect }: {
           return (
             <path key={`${depId}-${task.id}`}
               d={`M ${x1} ${y1} C ${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2} ${y2}`}
-              stroke="rgba(137,180,250,0.5)" strokeWidth="1.5" fill="none" markerEnd="url(#arrow)" />
+              stroke="var(--ap-text2)" strokeOpacity="0.55" strokeWidth="1.5" fill="none" markerEnd="url(#arrow)" />
           );
         })
       )}
@@ -158,7 +187,7 @@ function GanttChart({ tasks, viewStart, viewDays, selectedId, onSelect }: {
         const barW = Math.max(daysBetween(task.start, task.end) * DAY_W, DAY_W);
         const barY = HEADER_H + i * ROW_H + 9;
         const barH = ROW_H - 18;
-        const color = task.color || TASK_COLORS[i % TASK_COLORS.length];
+        const color = resolveTaskColor(task.color, i);
         const isSelected = task.id === selectedId;
 
         if (task.milestone) {
@@ -167,8 +196,8 @@ function GanttChart({ tasks, viewStart, viewDays, selectedId, onSelect }: {
           return (
             <g key={task.id} onClick={() => onSelect(task.id)} style={{ cursor: 'pointer' }}>
               <polygon points={`${cx},${cy - 10} ${cx + 10},${cy} ${cx},${cy + 10} ${cx - 10},${cy}`}
-                fill={color} opacity={isSelected ? 1 : 0.85}
-                stroke={isSelected ? 'white' : 'none'} strokeWidth="2" />
+                style={{ fill: color, stroke: isSelected ? 'var(--ap-text0)' : 'none' }}
+                opacity={isSelected ? 1 : 0.9} strokeWidth="2" />
             </g>
           );
         }
@@ -177,15 +206,16 @@ function GanttChart({ tasks, viewStart, viewDays, selectedId, onSelect }: {
           <g key={task.id} onClick={() => onSelect(task.id)} style={{ cursor: 'pointer' }}>
             {isSelected && (
               <rect x={barX - 2} y={barY - 2} width={barW + 4} height={barH + 4}
-                rx={7} fill="none" stroke="white" strokeWidth="1.5" opacity={0.6} />
+                rx={6} fill="none" stroke="var(--ap-text0)" strokeWidth="1.5" opacity={0.55} />
             )}
-            <rect x={barX} y={barY} width={barW} height={barH} rx={5} fill={color} opacity={0.2} />
+            <rect x={barX} y={barY} width={barW} height={barH} rx={4}
+              style={{ fill: color }} opacity={0.16} />
             <rect x={barX} y={barY} width={Math.max(barW * (task.progress / 100), task.progress > 0 ? 8 : 0)}
-              height={barH} rx={5} fill={color} opacity={0.85} />
-            <rect x={barX} y={barY} width={barW} height={barH} rx={5}
-              fill="none" stroke={color} strokeWidth={isSelected ? 2 : 1.5} />
+              height={barH} rx={4} style={{ fill: color }} opacity={0.92} />
+            <rect x={barX} y={barY} width={barW} height={barH} rx={4}
+              fill="none" style={{ stroke: color }} strokeWidth={isSelected ? 2 : 1.5} />
             {barW > 40 && (
-              <text x={barX + 7} y={barY + barH / 2 + 4} fill="white" fontSize="10" fontWeight="600" fontFamily="inherit">
+              <text x={barX + 7} y={barY + barH / 2 + 4} fill={task.progress >= 20 ? 'var(--ap-on-accent)' : 'var(--ap-text2)'} fontSize="10" fontWeight="600" fontFamily="inherit">
                 {task.progress}%
               </text>
             )}
@@ -221,10 +251,13 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
     select: t('gantt.fieldType.select'), checkbox: t('gantt.fieldType.checkbox'), url: t('gantt.fieldType.url'),
   };
   const colorLabels = [
-    t('gantt.color.blue'), t('gantt.color.violet'), t('gantt.color.green'), t('gantt.color.yellow'),
-    t('gantt.color.orange'), t('gantt.color.pink'), t('gantt.color.cyan'),
+    t('gantt.color.violet'), t('gantt.color.grey'), t('gantt.color.lightViolet'),
+    t('gantt.color.mutedViolet'), t('gantt.color.darkGrey'), t('gantt.color.paleViolet'),
+    t('gantt.color.slate'),
   ];
+
   const [draft, setDraft] = useState<GanttTask>({ ...task });
+  const selectedColor = draft.color ? resolveTaskColor(draft.color, 0) : undefined;
   const [showSaveTpl, setShowSaveTpl] = useState(false);
   const [tplName, setTplName] = useState('');
   const [addingField, setAddingField] = useState(false);
@@ -350,15 +383,15 @@ function TaskPanel({ task, schema, allTasks, templates, onUpdate, onDelete, onSa
               <button key={c}
                 type="button"
                 aria-label={t('gantt.colorAria', { color: colorLabels[index] })}
-                aria-pressed={draft.color === c}
-                style={{ background: c, width: 18, height: 18, border: draft.color === c ? '2px solid white' : '2px solid transparent', borderRadius: '50%', cursor: 'pointer', padding: 0 }}
+                aria-pressed={selectedColor === c}
+                style={{ background: c, width: 18, height: 18, border: selectedColor === c ? '2px solid var(--ap-text0)' : '2px solid transparent', borderRadius: '50%', cursor: 'pointer', padding: 0 }}
                 onClick={() => upd({ color: c })} />
             ))}
             <button
               type="button"
               aria-label={t('gantt.noColor')}
               aria-pressed={!draft.color}
-              style={{ background: 'var(--ap-bg3)', width: 18, height: 18, border: !draft.color ? '2px solid white' : '2px solid transparent', borderRadius: '50%', cursor: 'pointer', padding: 0, fontSize: 10, color: 'var(--ap-text2)' }}
+              style={{ background: 'var(--ap-bg3)', width: 18, height: 18, border: !draft.color ? '2px solid var(--ap-text0)' : '2px solid transparent', borderRadius: '50%', cursor: 'pointer', padding: 0, fontSize: 10, color: 'var(--ap-text2)' }}
               onClick={() => upd({ color: undefined })}>
               ✕
             </button>
@@ -700,7 +733,7 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
                 <span className="gantt__row-name-text">{task.name}</span>
                 {task.priority && task.priority !== 'none' && (
                   <span className="gantt__row-priority"
-                    style={{ background: PRIORITY_COLORS[task.priority] + '33', color: PRIORITY_COLORS[task.priority] }}>
+                    style={{ background: `color-mix(in srgb, ${PRIORITY_COLORS[task.priority]} 16%, transparent)`, color: `color-mix(in srgb, ${PRIORITY_COLORS[task.priority]} 78%, var(--ap-text0))` }}>
                     {priorityLabels[task.priority]}
                   </span>
                 )}
@@ -711,24 +744,35 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
               </div>
             </div>
           ))}
-          {tasks.length === 0 && (
-            <EmptyState
-              title={t('gantt.emptyTitle')}
-              description={t('gantt.emptyDescription')}
-              action={<Button size="sm" onClick={addTask}><Plus size={13} /> {t('gantt.addTask')}</Button>}
-            />
-          )}
         </div>
 
         {/* Center: chart */}
-        <div className="gantt__chart-scroll">
-          <GanttChart
-            tasks={tasks}
-            viewStart={viewStart}
-            viewDays={viewDays}
-            selectedId={selectedId}
-            onSelect={id => setSelectedId(id === selectedId ? null : id)}
-          />
+        <div className="gantt__chart-wrap">
+          <div className="gantt__chart-scroll">
+            <GanttChart
+              tasks={tasks}
+              viewStart={viewStart}
+              viewDays={viewDays}
+              selectedId={selectedId}
+              onSelect={id => setSelectedId(id === selectedId ? null : id)}
+            />
+          </div>
+          {tasks.length === 0 && (
+            <div className="gantt__empty">
+              <div className="gantt__empty-card">
+                <EmptyState
+                  title={t('gantt.emptyTitle')}
+                  description={t('gantt.emptyDescription')}
+                  action={(
+                    <span className="gantt__empty-actions">
+                      <Button size="sm" onClick={addTask}><Plus size={13} /> {t('gantt.addTask')}</Button>
+                      <Button variant="ghost" size="sm" onClick={addMilestone}><Flag size={12} /> {t('gantt.addMilestone')}</Button>
+                    </span>
+                  )}
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right: task detail panel */}

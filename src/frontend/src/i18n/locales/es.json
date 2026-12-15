@@ -477,13 +477,13 @@
     "cancel": "Cancelar",
     "closeDetails": "Cerrar los detalles de la tarea",
     "color": {
-      "blue": "Azul",
-      "cyan": "Cian",
-      "green": "Verde",
-      "orange": "Naranja",
-      "pink": "Rosa",
       "violet": "Violeta",
-      "yellow": "Amarillo"
+      "grey": "Gris",
+      "lightViolet": "Violeta claro",
+      "mutedViolet": "Violeta mate",
+      "darkGrey": "Gris oscuro",
+      "paleViolet": "Violeta pálido",
+      "slate": "Pizarra"
     },
     "colorAria": "Color {{color}}",
     "colorLabel": "Color",
@@ -503,7 +503,7 @@
     "draftKept": "Borrador conservado en este dispositivo.",
     "draftLocalFailed": "Error en la copia local: mantén esta página abierta e inténtalo de nuevo.",
     "draftRestored": "Borrador local recuperado.",
-    "emptyDescription": "Crea una primera tarea para empezar la planificación.",
+    "emptyDescription": "Añade una primera tarea con sus fechas o marca un hito para señalar un plazo.",
     "emptyTitle": "Sin tareas",
     "end": "Fin",
     "fieldType": {
@@ -550,7 +550,8 @@
     "templates": "Plantillas",
     "today": "Hoy",
     "type": "Tipo",
-    "unnamedTask": "sin nombre"
+    "unnamedTask": "sin nombre",
+    "addMilestone": "Añadir un hito"
   },
   "kanban": {
     "add": "Añadir",
@@ -619,7 +620,11 @@
     "serverVersionCheckError": "No se pudo comprobar la versión del servidor",
     "templateName": "Nombre de la plantilla",
     "templatesForColumn": "Plantillas para la columna {{title}}",
-    "untitled": "Sin título"
+    "untitled": "Sin título",
+    "emptyColumnDescription": "Arrastra una tarjeta aquí o crea la primera.",
+    "addCard": "Añadir una tarjeta",
+    "emptyBoardTitle": "Aún no hay columnas",
+    "emptyBoardDescription": "Crea una primera columna para organizar tus tarjetas, por ejemplo Por hacer, En curso y Hecho."
   },
   "documentPad": {
     "calloutNote": "Nota",

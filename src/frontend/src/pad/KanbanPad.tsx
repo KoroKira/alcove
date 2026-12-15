@@ -508,7 +508,17 @@ function Column({
       </div>
 
       <div className="kanban__cards">
-        {col.cards.length === 0 && <EmptyState title={t('kanban.noCards')} />}
+        {col.cards.length === 0 && (
+          <EmptyState
+            title={t('kanban.noCards')}
+            description={t('kanban.emptyColumnDescription')}
+            action={(
+              <Button variant="ghost" size="sm" onClick={onAddCard}>
+                <Plus size={13} /> {t('kanban.addCard')}
+              </Button>
+            )}
+          />
+        )}
         {col.cards.map(card => (
           <Card
             key={card.id}
@@ -793,9 +803,23 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
             />
           ))}
 
-          <Button variant="ghost" className="kanban__add-col" onClick={addColumn}>
-            <Plus size={16} /> {t('kanban.addColumn')}
-          </Button>
+          {columns.length === 0 ? (
+            <div className="kanban__board-empty">
+              <EmptyState
+                title={t('kanban.emptyBoardTitle')}
+                description={t('kanban.emptyBoardDescription')}
+                action={(
+                  <Button size="sm" onClick={addColumn}>
+                    <Plus size={13} /> {t('kanban.addColumn')}
+                  </Button>
+                )}
+              />
+            </div>
+          ) : (
+            <Button variant="ghost" className="kanban__add-col" onClick={addColumn}>
+              <Plus size={16} /> {t('kanban.addColumn')}
+            </Button>
+          )}
         </div>
       </div>
 

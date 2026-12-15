@@ -26,8 +26,15 @@ export const PRIORITY_LABELS: Record<Priority, string> = {
   none: 'Aucune', low: 'Basse', medium: 'Moyenne', high: 'Haute', urgent: 'Urgente',
 };
 
+// Token-based, matte: neutral for low, brand violet for medium, and the
+// semantic orange/red tokens only where urgency actually means something.
+// (Was a pastel Catppuccin rainbow shared by kanban + gantt.)
 export const PRIORITY_COLORS: Record<Priority, string> = {
-  none: 'transparent', low: '#89b4fa', medium: '#f9e2af', high: '#fab387', urgent: '#f38ba8',
+  none: 'transparent',
+  low: 'var(--ap-text2)',
+  medium: 'var(--ap-accent2)',
+  high: 'var(--ap-orange)',
+  urgent: 'var(--ap-red)',
 };
 
 export const FIELD_TYPE_LABELS: Record<FieldType, string> = {

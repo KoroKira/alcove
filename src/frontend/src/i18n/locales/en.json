@@ -477,13 +477,13 @@
     "cancel": "Cancel",
     "closeDetails": "Close task details",
     "color": {
-      "blue": "Blue",
-      "cyan": "Cyan",
-      "green": "Green",
-      "orange": "Orange",
-      "pink": "Pink",
       "violet": "Purple",
-      "yellow": "Yellow"
+      "grey": "Grey",
+      "lightViolet": "Light purple",
+      "mutedViolet": "Matte purple",
+      "darkGrey": "Dark grey",
+      "paleViolet": "Pale purple",
+      "slate": "Slate"
     },
     "colorAria": "{{color}} color",
     "colorLabel": "Color",
@@ -503,7 +503,7 @@
     "draftKept": "Draft kept on this device.",
     "draftLocalFailed": "Local copy failed: keep this page open and try again.",
     "draftRestored": "Local draft recovered.",
-    "emptyDescription": "Create a first task to start the schedule.",
+    "emptyDescription": "Add a first task with its dates, or set a milestone to mark a deadline.",
     "emptyTitle": "No tasks",
     "end": "End",
     "fieldType": {
@@ -550,7 +550,8 @@
     "templates": "Templates",
     "today": "Today",
     "type": "Type",
-    "unnamedTask": "unnamed"
+    "unnamedTask": "unnamed",
+    "addMilestone": "Add a milestone"
   },
   "kanban": {
     "add": "Add",
@@ -619,7 +620,11 @@
     "serverVersionCheckError": "Could not check the server version",
     "templateName": "Template name",
     "templatesForColumn": "Templates for column {{title}}",
-    "untitled": "Untitled"
+    "untitled": "Untitled",
+    "emptyColumnDescription": "Drop a card here, or create the first one.",
+    "addCard": "Add a card",
+    "emptyBoardTitle": "No columns yet",
+    "emptyBoardDescription": "Create a first column to organize your cards — for example To do, In progress, Done."
   },
   "documentPad": {
     "calloutNote": "Note",

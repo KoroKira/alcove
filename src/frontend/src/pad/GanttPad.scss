@@ -48,7 +48,7 @@
   min-height: 0;
   width: 100%;
 
-  &:hover { background: rgba(var(--ap-accent2-rgb, 137,180,250), 0.1); }
+  &:hover { background: rgba(var(--ap-accent2-rgb, 108,95,214), 0.1); }
   &:first-child { border-radius: var(--ap-radius-md) var(--ap-radius-md) 0 0; }
   &:last-child { border-radius: 0 0 var(--ap-radius-md) var(--ap-radius-md); }
 }
@@ -116,9 +116,6 @@
   text-transform: uppercase;
 }
 
-.gantt__labels .ap-empty {
-  padding: var(--ap-space-7) var(--ap-space-4);
-}
 
 
 /* ── Task row (left panel) ── */
@@ -143,7 +140,7 @@
   }
 
   &--selected {
-    background: rgba(var(--ap-accent-rgb, 203,166,247), 0.08);
+    background: rgba(var(--ap-accent-rgb, 83,74,183), 0.08);
     border-left: 3px solid var(--ap-accent, var(--ap-accent));
     padding-left: 7px;
   }
@@ -188,6 +185,13 @@
 }
 
 /* ── Chart ── */
+.gantt__chart-wrap {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
 .gantt__chart-scroll {
   flex: 1;
   overflow: auto;
@@ -257,7 +261,7 @@
   min-height: 0;
   padding: var(--ap-space-1) 2px var(--ap-space-2);
 
-  &:focus-visible { border-bottom-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.4); box-shadow: none; }
+  &:focus-visible { border-bottom-color: rgba(var(--ap-accent-rgb, 83,74,183), 0.4); box-shadow: none; }
   &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
 }
 
@@ -331,7 +335,7 @@
   min-height: 0;
   padding: 2px var(--ap-space-1);
 
-  &:focus-visible { border-bottom-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.4); box-shadow: none; }
+  &:focus-visible { border-bottom-color: rgba(var(--ap-accent-rgb, 83,74,183), 0.4); box-shadow: none; }
   &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
 }
 
@@ -348,7 +352,7 @@
   resize: vertical;
   width: 100%;
 
-  &:focus { border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.3); }
+  &:focus { border-color: rgba(var(--ap-accent-rgb, 83,74,183), 0.3); }
   &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
 }
 
@@ -384,8 +388,8 @@
   input { display: none; }
   svg { transition: color var(--ap-motion-fast); }
 
-  &:has(input:checked) { background: rgba(var(--ap-accent2-rgb, 137,180,250), 0.1); color: var(--ap-accent2, var(--ap-accent2)); }
-  &:hover { background: rgba(var(--ap-accent2-rgb, 137,180,250), 0.07); }
+  &:has(input:checked) { background: rgba(var(--ap-accent2-rgb, 108,95,214), 0.1); color: var(--ap-accent2, var(--ap-accent2)); }
+  &:hover { background: rgba(var(--ap-accent2-rgb, 108,95,214), 0.07); }
 }
 
 .gantt__date-input {
@@ -417,15 +421,15 @@
 }
 
 .gantt__add-prop-btn {
-  border-color: rgba(var(--ap-accent2-rgb, 137,180,250), 0.2);
+  border-color: rgba(var(--ap-accent2-rgb, 108,95,214), 0.2);
   border-style: dashed;
-  color: rgba(var(--ap-accent2-rgb, 137,180,250), 0.6);
+  color: rgba(var(--ap-accent2-rgb, 108,95,214), 0.6);
   justify-content: flex-start;
   width: 100%;
 
   &:hover {
-    background: rgba(var(--ap-accent2-rgb, 137,180,250), 0.07);
-    border-color: rgba(var(--ap-accent2-rgb, 137,180,250), 0.35);
+    background: rgba(var(--ap-accent2-rgb, 108,95,214), 0.07);
+    border-color: rgba(var(--ap-accent2-rgb, 108,95,214), 0.35);
     color: var(--ap-accent2, var(--ap-accent2));
   }
 }
@@ -449,4 +453,34 @@
   .gantt__toolbar-left {
     flex-wrap: wrap;
   }
+}
+
+/* Guided empty state over the (otherwise blank) chart grid: one matte
+   surface card, no glow/glass, actions = first task or first milestone. */
+.gantt__empty {
+  align-items: center;
+  display: flex;
+  inset: 56px 0 0;
+  justify-content: center;
+  padding: var(--ap-space-5);
+  pointer-events: none;
+  position: absolute;
+}
+
+.gantt__empty-card {
+  background: var(--ap-bg1);
+  border: 1px solid var(--ap-bg3);
+  border-radius: var(--ap-radius-lg);
+  max-width: 420px;
+  pointer-events: auto;
+  width: 100%;
+
+  .ap-empty { padding: var(--ap-space-6) var(--ap-space-5); }
+}
+
+.gantt__empty-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--ap-space-2);
+  justify-content: center;
 }
