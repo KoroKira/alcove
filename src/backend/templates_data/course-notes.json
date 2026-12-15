@@ -1,0 +1,27 @@
+{
+  "id": "course-notes",
+  "category": "study",
+  "pad_type": "document",
+  "title": {
+    "fr": "Notes de cours structurées",
+    "en": "Structured course notes",
+    "de": "Strukturierte Vorlesungsnotizen",
+    "es": "Apuntes de clase estructurados",
+    "zh-CN": "结构化课程笔记"
+  },
+  "description": {
+    "fr": "Objectifs, définitions, exemples, exercices et questions au prof, dans le bon ordre.",
+    "en": "Goals, definitions, examples, exercises and questions for the teacher, in the right order.",
+    "de": "Ziele, Definitionen, Beispiele, Übungen und Fragen an die Lehrkraft, in der richtigen Reihenfolge.",
+    "es": "Objetivos, definiciones, ejemplos, ejercicios y preguntas al profesor, en el orden correcto.",
+    "zh-CN": "目标、定义、例子、练习与提问，顺序得当。"
+  },
+  "tags": [
+    "études",
+    "cours"
+  ],
+  "data": {
+    "format": "markdown",
+    "content": "# Cours — [intitulé] · {{today}}\n\n## Objectifs de la séance\n- [ ] Savoir définir :\n- [ ] Savoir appliquer :\n\n## Définitions\n| Terme | Définition en mes mots | Exemple |\n|-------|------------------------|---------|\n|       |                        |         |\n\n## Idées principales\n1. \n2. \n3. \n\n## Exemple travaillé\nRefaire l'exemple du cours sans regarder, puis comparer.\n\n## Exercices\n- [ ] Exercice 1 :\n- [ ] Exercice 2 :\n\n## Questions à poser\n- \n\n## À transformer en flashcards\n- Question / réponse :\n"
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "id": "reading-tracker",
+  "category": "personal",
+  "pad_type": "database",
+  "title": {
+    "fr": "Suivi de lectures",
+    "en": "Reading tracker",
+    "de": "Lese-Tracker",
+    "es": "Seguimiento de lecturas",
+    "zh-CN": "阅读追踪"
+  },
+  "description": {
+    "fr": "Une base livres/articles avec statut, note et une phrase de résumé par lecture.",
+    "en": "A book/article database with status, rating and a one-line summary per read.",
+    "de": "Eine Buch-/Artikel-Datenbank mit Status, Bewertung und Ein-Satz-Zusammenfassung.",
+    "es": "Una base de libros y artículos con estado, nota y resumen en una frase.",
+    "zh-CN": "书籍/文章数据库：状态、评分与一句话摘要。"
+  },
+  "tags": [
+    "lectures",
+    "base"
+  ],
+  "data": {
+    "groupBy": "col-statut",
+    "columns": [
+      {
+        "id": "col-titre",
+        "name": "Titre"
+      },
+      {
+        "id": "col-auteur",
+        "name": "Auteur"
+      },
+      {
+        "id": "col-statut",
+        "name": "Statut"
+      },
+      {
+        "id": "col-note",
+        "name": "Note /5"
+      },
+      {
+        "id": "col-resume",
+        "name": "Résumé en une phrase"
+      }
+    ],
+    "rows": [
+      {
+        "id": "row-exemple-1",
+        "cells": {
+          "col-titre": "Exemple : un livre terminé",
+          "col-auteur": "Auteur",
+          "col-statut": "Terminé",
+          "col-note": "4",
+          "col-resume": "Remplacer par une vraie lecture : l'idée à retenir en une phrase."
+        }
+      },
+      {
+        "id": "row-exemple-2",
+        "cells": {
+          "col-titre": "Exemple : lecture en cours",
+          "col-auteur": "Auteur",
+          "col-statut": "En cours",
+          "col-note": "",
+          "col-resume": "Noter la page et la question qu'on se pose."
+        }
+      },
+      {
+        "id": "row-exemple-3",
+        "cells": {
+          "col-titre": "Exemple : à lire ensuite",
+          "col-auteur": "Auteur",
+          "col-statut": "À lire",
+          "col-note": "",
+          "col-resume": "Pourquoi celui-ci, qui l'a recommandé ?"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "id": "project-gantt",
+  "category": "project",
+  "pad_type": "gantt",
+  "title": {
+    "fr": "Planning de projet (Gantt)",
+    "en": "Project plan (Gantt)",
+    "de": "Projektplan (Gantt)",
+    "es": "Planificación de proyecto (Gantt)",
+    "zh-CN": "项目计划（甘特图）"
+  },
+  "description": {
+    "fr": "Six tâches enchaînées sur six semaines, dates recalculées au jour du clonage.",
+    "en": "Six chained tasks over six weeks, dates recomputed on clone day.",
+    "de": "Sechs verkettete Aufgaben über sechs Wochen, Daten ab Klontag berechnet.",
+    "es": "Seis tareas encadenadas en seis semanas, fechas recalculadas al clonar.",
+    "zh-CN": "六周内六项串联任务，日期自克隆当天起算。"
+  },
+  "tags": [
+    "projet",
+    "planning"
+  ],
+  "data": {
+    "tasks": [
+      {
+        "id": "task-cadrage",
+        "name": "Cadrage et périmètre",
+        "start": "{{today}}",
+        "end": "{{today+7d}}",
+        "progress": 0,
+        "priority": "high",
+        "desc": "Objectif, utilisateurs, critères de réussite écrits."
+      },
+      {
+        "id": "task-proto",
+        "name": "Prototype",
+        "start": "{{today+7d}}",
+        "end": "{{today+14d}}",
+        "progress": 0,
+        "priority": "high",
+        "dependencies": [
+          "task-cadrage"
+        ],
+        "desc": "Version jetable qui prouve l'idée."
+      },
+      {
+        "id": "task-retours",
+        "name": "Retours utilisateurs",
+        "start": "{{today+14d}}",
+        "end": "{{today+21d}}",
+        "progress": 0,
+        "priority": "medium",
+        "dependencies": [
+          "task-proto"
+        ],
+        "desc": "5 utilisateurs réels, notes brutes, pas de questionnaire."
+      },
+      {
+        "id": "task-v1",
+        "name": "Version 1 utilisable",
+        "start": "{{today+21d}}",
+        "end": "{{today+35d}}",
+        "progress": 0,
+        "priority": "high",
+        "dependencies": [
+          "task-retours"
+        ]
+      },
+      {
+        "id": "task-doc",
+        "name": "Documentation et exemples",
+        "start": "{{today+28d}}",
+        "end": "{{today+40d}}",
+        "progress": 0,
+        "priority": "low",
+        "dependencies": [
+          "task-v1"
+        ]
+      },
+      {
+        "id": "task-lancement",
+        "name": "Lancement",
+        "start": "{{today+42d}}",
+        "end": "{{today+42d}}",
+        "progress": 0,
+        "milestone": true,
+        "priority": "high",
+        "dependencies": [
+          "task-doc"
+        ]
+      }
+    ]
+  }
+}

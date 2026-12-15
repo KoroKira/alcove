@@ -1,0 +1,109 @@
+{
+  "id": "project-kanban",
+  "category": "project",
+  "pad_type": "kanban",
+  "title": {
+    "fr": "Kanban de projet",
+    "en": "Project kanban",
+    "de": "Projekt-Kanban",
+    "es": "Kanban de proyecto",
+    "zh-CN": "项目看板"
+  },
+  "description": {
+    "fr": "Quatre colonnes et des cartes d'exemple réelles pour démarrer un projet sans page blanche.",
+    "en": "Four columns with real example cards to start a project without a blank page.",
+    "de": "Vier Spalten mit echten Beispielkarten für einen Projektstart ohne leere Seite.",
+    "es": "Cuatro columnas con tarjetas de ejemplo reales para arrancar un proyecto.",
+    "zh-CN": "四列看板与真实示例卡片，告别空白页启动项目。"
+  },
+  "tags": [
+    "projet",
+    "kanban"
+  ],
+  "data": {
+    "columns": [
+      {
+        "id": "col-backlog",
+        "title": "Backlog",
+        "color": "#AFA9EC",
+        "cards": [
+          {
+            "id": "card-scope",
+            "title": "Cadrer le périmètre",
+            "desc": "Écrire en une phrase ce que le projet livre, et ce qu'il ne livre pas.",
+            "priority": "high",
+            "labels": [
+              "cadrage"
+            ]
+          },
+          {
+            "id": "card-users",
+            "title": "Lister les utilisateurs",
+            "desc": "Qui s'en servira en premier ? Noter 3 noms réels, pas des personas.",
+            "priority": "medium",
+            "labels": [
+              "cadrage"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "col-todo",
+        "title": "À faire",
+        "color": "#534AB7",
+        "cards": [
+          {
+            "id": "card-proto",
+            "title": "Prototype jetable",
+            "desc": "La version la plus moche qui prouve l'idée, en une journée maximum.",
+            "priority": "high",
+            "dueDate": "{{today+7d}}",
+            "labels": [
+              "proto"
+            ]
+          },
+          {
+            "id": "card-budget",
+            "title": "Chiffrer le budget",
+            "desc": "Temps, matériel, hébergement. Un ordre de grandeur suffit pour décider.",
+            "priority": "low",
+            "labels": [
+              "cadrage"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "col-doing",
+        "title": "En cours",
+        "color": "#534AB7",
+        "cards": [
+          {
+            "id": "card-kickoff",
+            "title": "Réunion de lancement",
+            "desc": "30 minutes : objectif, rôles, prochaine échéance. Notes dans un pad document lié.",
+            "priority": "medium",
+            "dueDate": "{{today+2d}}",
+            "labels": [
+              "équipe"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "col-done",
+        "title": "Terminé",
+        "color": "#8a8a8a",
+        "cards": [
+          {
+            "id": "card-idea",
+            "title": "Idée notée et datée",
+            "desc": "Le point de départ. Garder cette carte comme repère du jour 0.",
+            "priority": "none",
+            "labels": []
+          }
+        ]
+      }
+    ]
+  }
+}

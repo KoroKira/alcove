@@ -41,6 +41,7 @@ from routers.research_router import research_router
 from routers.latex_router import latex_router
 from routers.invitations_router import invitations_router, invite_page_router
 from routers.review_router import review_router
+from routers.templates_router import templates_router
 from routers.notifications_router import notifications_router
 from routers.webhooks_router import webhooks_router
 from routers.comments_router import comments_router
@@ -380,6 +381,7 @@ app.include_router(latex_router)
 app.include_router(invitations_router, prefix="/api/invitations")
 app.include_router(invite_page_router)
 app.include_router(review_router)
+app.include_router(templates_router)
 app.include_router(notifications_router, prefix="/api/notifications")
 app.include_router(comments_router, prefix="/api/pad")
 from routers.mcp_router import mcp_router, mcp_metadata_router

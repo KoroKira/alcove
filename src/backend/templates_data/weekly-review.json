@@ -1,0 +1,27 @@
+{
+  "id": "weekly-review",
+  "category": "productivity",
+  "pad_type": "document",
+  "title": {
+    "fr": "Revue hebdomadaire",
+    "en": "Weekly review",
+    "de": "Wochenrückblick",
+    "es": "Revisión semanal",
+    "zh-CN": "每周回顾"
+  },
+  "description": {
+    "fr": "30 minutes le vendredi : fait, appris, bloqué, et les 3 priorités de la semaine suivante.",
+    "en": "30 minutes on Friday: done, learned, blocked, and next week's 3 priorities.",
+    "de": "30 Minuten am Freitag: erledigt, gelernt, blockiert und die 3 Prioritäten der nächsten Woche.",
+    "es": "30 minutos el viernes: hecho, aprendido, bloqueos y las 3 prioridades de la semana siguiente.",
+    "zh-CN": "周五 30 分钟：已完成、所学、阻塞，以及下周三项优先事项。"
+  },
+  "tags": [
+    "revue",
+    "productivité"
+  ],
+  "data": {
+    "format": "markdown",
+    "content": "# Revue hebdomadaire — semaine du {{today}}\n\n## Fait cette semaine\n- \n- \n- \n\n## Appris\n- Une chose technique :\n- Une chose sur ma façon de travailler :\n\n## Bloqué / en attente\n| Blocage | Depuis | Qui peut débloquer | Relance prévue |\n|---------|--------|--------------------|----------------|\n|         |        |                    |                |\n\n## Chiffres de la semaine\n- Pads créés / mis à jour :\n- Cartes révisées :\n- Heures sur le projet principal :\n\n## Les 3 priorités de la semaine prochaine\n1. [ ]\n2. [ ]\n3. [ ]\n\n## À arrêter / déléguer / automatiser\n- \n"
+  }
+}

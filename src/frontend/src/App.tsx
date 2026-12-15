@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
 import { FilePlus2, LayoutTemplate, MessageSquare, Play } from 'lucide-react';
 import type { CanvasTemplate } from './constants/templates';
+import type { StarterTemplate } from './ui/TemplateGallery';
 import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
 
 // Hooks
@@ -446,6 +447,22 @@ export default function App() {
         body: JSON.stringify({ content, format: 'markdown' }),
       }).catch(console.error);
     });
+  };
+
+  // Starter-pad gallery (#57): one-click clone server-side, then open the
+  // fresh copy. Throws on failure so the gallery can show the error inline
+  // instead of closing on a pad that was never created.
+  const handleCloneStarterTemplate = async (template: StarterTemplate) => {
+    const resp = await apiFetch(`/api/templates/${template.id}/clone`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ locale: i18n.language }),
+    });
+    if (!resp.ok) throw new Error(`clone failed: ${resp.status}`);
+    const body = await resp.json() as { pad: { id: string } };
+    setDashboardOpen(false);
+    await refetchTabs();
+    selectTab(body.pad.id);
   };
 
   // Seed the "Guide Alcove" pad — a living cheat-sheet created once on first
@@ -906,6 +923,7 @@ export default function App() {
           onCreateFromTemplate={handleCreateFromTemplate}
           onCreateDocumentTemplate={handleNewNoteFromTemplate}
           onCreateUserTemplate={handleSelectUserTemplate}
+          onCloneStarterTemplate={handleCloneStarterTemplate}
           onStartReview={() => { setDashboardOpen(false); setFlashcardStudioOpen(true); }}
           onClose={() => setDashboardOpen(false)}
         />
