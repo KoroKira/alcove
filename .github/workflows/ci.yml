@@ -18,7 +18,7 @@ jobs:
   backend-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
@@ -88,7 +88,7 @@ jobs:
       REDIS_PORT: 6379
       REDIS_PASSWORD: ""
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
@@ -100,8 +100,19 @@ jobs:
         working-directory: src/backend
         run: pip install --require-hashes -r requirements.lock && pip install -r requirements-dev.txt
 
-      - name: Install psql client (absent from the act runner image)
-        run: apt-get update -qq && apt-get install -y -qq postgresql-client
+      # psql is absent from the Gitea act runner image (root, apt-get works
+      # as-is) but preinstalled on GitHub-hosted runners, where the job user
+      # is not root and a bare apt-get dies with exit 100. That is exactly
+      # what kept database-integration red on public GitHub (697c2f7,
+      # db282ae) while Gitea CI stayed green. Install only when missing,
+      # with sudo when not root, so the step is portable across both.
+      - name: Install psql client if missing (act image lacks it, GitHub has it)
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            if [ "$(id -u)" -eq 0 ]; then SUDO=""; else SUDO="sudo"; fi
+            $SUDO apt-get update -qq && $SUDO apt-get install -y -qq postgresql-client
+          fi
+          psql --version
 
       - name: Create isolated migration databases
         env:
@@ -169,8 +180,8 @@ jobs:
       run:
         working-directory: src/frontend
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: yarn
@@ -197,7 +208,7 @@ jobs:
     # or inherits it; fix by bumping, or document an ignore with expiry
     # in the PR that adds it. Never re-add continue-on-error silently.
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.11"
@@ -205,7 +216,7 @@ jobs:
         run: |
           pip install pip-audit==2.10.1
           pip-audit -r src/backend/requirements.lock
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
       - name: Enable yarn via corepack (absent from the act runner image)
@@ -223,7 +234,7 @@ jobs:
     # runner). Baseline 2026-12-15: clean. A new finding fails the PR;
     # fix it or document an ignore with expiry in that PR.
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Trivy fs scan (HIGH/CRITICAL, blocking)
         run: |
@@ -235,7 +246,7 @@ jobs:
   secret-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -252,7 +263,7 @@ jobs:
     # reported on every PR but never blocking a merge.
     continue-on-error: true
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.11"
