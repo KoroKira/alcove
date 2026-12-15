@@ -23,7 +23,7 @@ export default function InvitationsAdmin() {
   useEffect(() => { load(); }, []);
   if (!admin) return null;
   const post = async (url: string, body?: unknown) => {
-    const r = await apiFetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    const r = await apiFetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const d = await r.json().catch(() => ({}));
     if (d.invite_url) setLink(d.invite_url);
     load();
