@@ -8,7 +8,7 @@ import json
 import re
 from uuid import UUID
 from datetime import datetime, timezone
-from typing import Dict, Any, Tuple, Optional
+from typing import Dict, List, NotRequired, Optional, Tuple, TypedDict
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import update as sa_update, select as sa_select, text as sa_text
@@ -21,7 +21,9 @@ from dependencies import UserSession, require_auth, require_pad_access, require_
 from database.models import PadStore
 from database.models.version_model import PadVersion
 from database.database import get_session
-from domain.pad import Pad
+from domain.json_types import JsonValue
+from domain.pad import Pad, PadDict, PadSummaryDict
+from domain.pad_schema import PadContent
 from domain.user import User
 from application.pads import pad_content
 from application.pads import pad_summary
@@ -31,11 +33,138 @@ from application.pads import pad_summary
 
 pad_router = APIRouter()
 
+# ── Response wire shapes ───────────────────────────────────────────────────
+# Exact shapes these endpoints return (FastAPI uses the return annotation
+# as the response model, so a missing/extra key here would change the
+# payload — keep in sync with the constructors below and, for PadDict /
+# PadSummaryDict, with database.pad_serialization.serialize_pad).
+GraphEdge = TypedDict("GraphEdge", {
+    "from": str,
+    "to": str,
+    # Semantic edges only; wikilink edges carry neither.
+    "kind": NotRequired[str],
+    "score": NotRequired[float],
+})
+
+
+class GraphNode(TypedDict):
+    id: str
+    label: str
+    type: str
+    is_scratch: bool
+    created_at: Optional[str]
+    tags: List[str]
+
+
+class GraphResponse(TypedDict):
+    nodes: List[GraphNode]
+    edges: List[GraphEdge]
+    indexed_nodes: int
+
+
+class ActivityResponse(TypedDict):
+    since: str
+    counts: Dict[str, int]
+
+
+class PreviewsResponse(TypedDict):
+    previews: Dict[str, str]
+    images: Dict[str, str]
+    empty: List[str]
+
+
+class TrashedPad(TypedDict):
+    id: str
+    display_name: str
+    pad_type: str
+    deleted_at: Optional[str]
+
+
+class TrashResponse(TypedDict):
+    pads: List[TrashedPad]
+
+
+class DeletePadResponse(TypedDict):
+    success: bool
+    message: str
+
+
+class Backlink(TypedDict):
+    id: str
+    display_name: str
+    pad_type: str
+
+
+class BacklinksResponse(TypedDict):
+    backlinks: List[Backlink]
+
+
+class PadVersionDict(TypedDict):
+    id: str
+    pad_id: str
+    pad_type: str
+    snapshot_reason: str
+    created_at: str
+
+
+class VersionsResponse(TypedDict):
+    versions: List[PadVersionDict]
+
+
+class PadVersionFullDict(PadVersionDict):
+    # Stored pad data blob; a JSON object in practice, kept as JsonValue
+    # so a legacy non-object snapshot still round-trips verbatim.
+    data: Optional[JsonValue]
+
+
+class OkResponse(TypedDict):
+    ok: bool
+
+
+class SnapshotResponse(TypedDict):
+    id: str
+    created_at: str
+
+
+class SaveResponse(TypedDict):
+    ok: bool
+    updated_at: Optional[str]
+
+
+class VideoMetaResponse(TypedDict):
+    ok: bool
+    # The stored `video` block; frontend-owned shape (see VideoMetaPayload).
+    video: JsonValue
+
+
+class ThumbnailResponse(TypedDict):
+    ok: bool
+    thumbnail_url: Optional[str]
+
+
+class CardMetaValues(TypedDict, total=False):
+    thumbnail_url: Optional[str]
+    source_url: Optional[str]
+
+
+class CardMetaResponse(TypedDict):
+    ok: bool
+    thumbnail_url: Optional[str]
+    source_url: Optional[str]
+
+
+class TagsResponse(TypedDict):
+    tags: List[str]
+
+
+class FolderResponse(TypedDict):
+    folder: Optional[str]
+
 
 def _semantic_graph_edges(
     grouped: Dict[UUID, list[list[float]]],
     seen: set[tuple[str, str]],
-) -> list[Dict[str, Any]]:
+) -> list[GraphEdge]:
     """Build a sparse semantic graph with vectorised exact cosine scores."""
     reps: Dict[UUID, list[float]] = {}
     for pid, vectors in grouped.items():
@@ -59,7 +188,7 @@ def _semantic_graph_edges(
         for left, right in zip(left_idx.tolist(), right_idx.tolist())
     ]
 
-    edges: list[Dict[str, Any]] = []
+    edges: list[GraphEdge] = []
     degree: Dict[str, int] = {}
     for score, left, right in sorted(exact, reverse=True):
         src, tgt = str(left), str(right)
@@ -114,7 +243,7 @@ class DocSaveRequest(BaseModel):
 async def _cas_save_pad_data(
     session: AsyncSession,
     pad,
-    new_data: Dict[str, Any],
+    new_data: PadContent,
     expected_updated_at: Optional[datetime],
 ) -> datetime:
     """Save pad.data with optimistic-concurrency compare-and-swap.
@@ -201,7 +330,7 @@ async def _cas_save_pad_data(
 async def get_or_create_scratch_pad(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> PadDict:
     """Get or create the scratch pad for this user (always position 0)."""
     from sqlalchemy import select as sa_select
     from database.models.pad_model import PadStore
@@ -230,7 +359,7 @@ async def create_new_pad(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
     idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
-) -> Dict[str, Any]:
+) -> PadDict:
     """Create a new pad for the authenticated user"""
     try:
         req = body or NewPadRequest()
@@ -317,7 +446,7 @@ async def create_new_pad(
 async def get_or_create_daily_pad(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> PadDict:
     """Get or create today's daily note pad.
 
     On creation, unchecked tasks from yesterday's note are carried over and a
@@ -388,7 +517,7 @@ async def get_or_create_daily_pad(
 async def get_activity(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
-) -> Dict[str, Any]:
+) -> ActivityResponse:
     """Daily edit counts for the activity heatmap (last ~6 months).
 
     Counts version snapshots per day across the user's pads; also folds in each
@@ -429,7 +558,7 @@ async def get_activity(
 async def get_knowledge_graph(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> GraphResponse:
     """Return graph nodes (pads) and edges (wikilinks) for the knowledge graph."""
     import re as _re
     from sqlalchemy import select as _sa_select
@@ -441,7 +570,7 @@ async def get_knowledge_graph(
     accessible_stores = await PadQueryService(session).list_accessible_stores(user.id)
     node_rows = accessible_stores
 
-    nodes = [{
+    nodes: List[GraphNode] = [{
         "id": str(r.id),
         "label": r.display_name,
         "type": r.pad_type or "canvas",
@@ -462,7 +591,7 @@ async def get_knowledge_graph(
     ]
 
     wikilink_re = _re.compile(r"\[\[([^\]]+)\]\]")
-    edges = []
+    edges: List[GraphEdge] = []
     seen = set()
 
     for pad_id, content in edge_rows:
@@ -505,7 +634,7 @@ async def get_knowledge_graph(
 async def get_document_previews(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
-) -> Dict[str, Any]:
+) -> PreviewsResponse:
     """Return every document preview in one query.
 
     The former Dashboard issued one `/api/pad/{id}` request per document on
@@ -562,7 +691,7 @@ async def search_pads(
 async def list_trashed_pads(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
-) -> Dict[str, Any]:
+) -> TrashResponse:
     """List only the authenticated owner's trashed pads, without their contents."""
     stmt = (
         sa_select(PadStore)
@@ -631,7 +760,7 @@ async def export_all_zip(
 async def get_pad(
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_access),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> PadContent:
     """Get a specific pad for the authenticated user"""
     try:
         pad, user = pad_access
@@ -653,7 +782,7 @@ async def rename_pad(
     rename_data: RenameRequest,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> PadDict:
     """Rename a pad (owner only)"""
     try:
         pad, _ = pad_access
@@ -671,7 +800,7 @@ async def restore_pad(
     pad_id: UUID,
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
-) -> Dict[str, Any]:
+) -> PadSummaryDict:
     """Restore a trashed pad for its owner; no content or history is rewritten."""
     store = (await session.execute(
         sa_select(PadStore).where(
@@ -698,7 +827,7 @@ async def restore_pad(
 async def delete_pad(
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> DeletePadResponse:
     """Delete a pad (owner only)"""
     try:
         pad, _ = pad_access
@@ -723,7 +852,7 @@ async def update_sharing_policy(
     policy_update: SharingPolicyUpdate,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> PadDict:
     """Update the sharing policy of a pad (owner only)"""
     try:
         pad, _ = pad_access
@@ -745,7 +874,7 @@ async def add_to_whitelist(
     whitelist_update: WhitelistUpdate,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> PadDict:
     """Add a user to the pad's whitelist (owner only)"""
     try:
         pad, _ = pad_access
@@ -762,7 +891,7 @@ async def remove_from_whitelist(
     user_id: UUID,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> PadDict:
     """Remove a user from the pad's whitelist (owner only)"""
     try:
         pad, _ = pad_access
@@ -779,7 +908,7 @@ async def get_backlinks(
     pad_id: UUID,
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> BacklinksResponse:
     """Return all pads that link to this pad via [[wikilinks]]."""
     import re as _re
     from database.models.pad_model import PadStore as _PadStore
@@ -795,7 +924,7 @@ async def get_backlinks(
     stores = accessible_stores
 
     pattern = _re.compile(r"\[\[" + _re.escape(target_name) + r"\]\]", _re.IGNORECASE)
-    backlinks = []
+    backlinks: List[Backlink] = []
     for s in stores:
         if str(s.id) == str(pad_id):
             continue
@@ -818,7 +947,7 @@ async def list_versions(
     pad_id: UUID,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_access),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> VersionsResponse:
     """List version history for a pad."""
     versions = await PadVersion.list_for_pad(session, pad_id)
     return {"versions": [v.to_dict() for v in versions]}
@@ -830,7 +959,7 @@ async def get_version(
     version_id: UUID,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_access),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> PadVersionFullDict:
     """Get full data for a specific version."""
     from sqlalchemy import select as _sa_select
     stmt = _sa_select(PadVersion).where(PadVersion.id == version_id, PadVersion.pad_id == pad_id)
@@ -847,7 +976,7 @@ async def restore_version(
     version_id: UUID,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> OkResponse:
     """Restore pad to a specific version, creating a snapshot of current state first."""
     from sqlalchemy import select as _sa_select
     pad, _ = pad_access
@@ -869,7 +998,7 @@ async def manual_snapshot(
     pad_id: UUID,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> SnapshotResponse:
     """Manually save a named version snapshot."""
     pad, _ = pad_access
     v = await PadVersion.create(session, pad_id=pad_id, data=pad.data, pad_type=pad.pad_type, reason='manual')
@@ -881,7 +1010,7 @@ async def save_doc_content(
     doc: DocSaveRequest,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> SaveResponse:
     """Save document content for a document-type pad. Preserves any
     non-content keys already on `pad.data` (e.g. `video` — see the
     /video-meta endpoint) so structured metadata attached to a doc pad
@@ -915,7 +1044,7 @@ async def save_doc_content(
     return {"ok": True, "updated_at": new_updated_at.isoformat() if new_updated_at else None}
 
 class PadDataSaveRequest(BaseModel):
-    data: Dict[str, Any]
+    data: PadContent
     expected_updated_at: Optional[datetime] = None
 
 @pad_router.put("/{pad_id}/data")
@@ -923,7 +1052,7 @@ async def save_pad_data(
     body: PadDataSaveRequest,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session),
-) -> Dict[str, Any]:
+) -> SaveResponse:
     """Generic data save for kanban, gantt, and other structured pad types."""
     pad, _ = pad_access
     new_updated_at = await _cas_save_pad_data(session, pad, body.data, body.expected_updated_at)
@@ -951,7 +1080,7 @@ async def save_video_meta(
     body: VideoMetaPayload,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session),
-) -> Dict[str, Any]:
+) -> VideoMetaResponse:
     """Attach (or replace) the video block on a document pad. Stored under
     `pad.data.video` — a document save via /doc will preserve it. Used so
     the "Regenerate report" button can re-run the client-side video report
@@ -1028,7 +1157,7 @@ async def save_thumbnail(
     body: ThumbnailPayload,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session),
-) -> Dict[str, Any]:
+) -> ThumbnailResponse:
     """Legacy endpoint — set (or clear) the Dashboard card thumbnail.
     New code should prefer PUT /card-meta which handles thumbnail +
     source_url in a single call."""
@@ -1047,7 +1176,7 @@ async def save_card_meta(
     body: CardMetaPayload,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session),
-) -> Dict[str, Any]:
+) -> CardMetaResponse:
     """Set the Dashboard card's presentation metadata (thumbnail + source_url)
     in a single call. Fields absent from the JSON body are left alone ;
     fields present as null clear the corresponding column ; fields present
@@ -1057,7 +1186,7 @@ async def save_card_meta(
     a stale Pad instance from Redis cache can't clobber concurrent writes.
     """
     pad, _ = pad_access
-    values: Dict[str, Any] = {}
+    values: CardMetaValues = {}
     if body.thumbnail_url != "__unset__":
         values["thumbnail_url"] = (body.thumbnail_url or "").strip() or None if body.thumbnail_url else None
     if body.source_url != "__unset__":
@@ -1080,7 +1209,7 @@ async def update_tags(
     tags_update: TagsUpdate,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> TagsResponse:
     """Update the tags of a pad (owner only)"""
     pad, _ = pad_access
     cleaned = [t.strip()[:50] for t in (tags_update.tags or []) if t.strip()][:20]
@@ -1093,7 +1222,7 @@ async def update_folder(
     folder_update: FolderUpdate,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> FolderResponse:
     """Set (or clear, with null/empty) the folder a pad lives under (owner only)."""
     pad, _ = pad_access
     folder = (folder_update.folder or "").strip()[:80] or None
@@ -1106,7 +1235,7 @@ async def update_theme(
     theme_update: ThemeUpdate,
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
-) -> Dict[str, Any]:
+) -> PadDict:
     """Update the theme of a pad (owner only). theme=None resets to "follow the app-wide theme"."""
     if theme_update.theme is not None and theme_update.theme not in ("light", "dark"):
         raise HTTPException(status_code=400, detail="theme must be 'light', 'dark', or null")
