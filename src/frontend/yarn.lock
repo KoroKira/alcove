@@ -4715,10 +4715,10 @@ react-dom@19.0.0:
   dependencies:
     scheduler "^0.25.0"
 
-react-i18next@^17.0.8:
-  version "17.1.2"
-  resolved "https://registry.yarnpkg.com/react-i18next/-/react-i18next-17.1.2.tgz#dd7a0f9acd06eb819875c30e6c5948f787f49e2f"
-  integrity sha512-v/dCmObvAI/4yj1rlcsiKn08BDfaJ/MZxQAkbILssfm3K0zglRAj+DQ5uJjhKyLrxDiCfw9Ay5PXAeiE7Y6LCQ==
+react-i18next@^17.1.13:
+  version "17.1.13"
+  resolved "https://registry.yarnpkg.com/react-i18next/-/react-i18next-17.1.13.tgz#00cb81fe874fd0b272c229c4c7ff93087fb705d6"
+  integrity sha512-ZxhOSlyKSKPtbUNPLwYMmE3w3bhoc0jaZJZ6bc7wGOT6cLbrbs//6m01HxCLtFdSjHvFpwFwoPhxxzIlHSs9cw==
   dependencies:
     "@babel/runtime" "^7.29.7"
     html-parse-stringify "^4.0.1"

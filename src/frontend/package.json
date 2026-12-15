@@ -27,7 +27,7 @@
     "preact": "^10.26.10",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "react-i18next": "^17.0.8",
+    "react-i18next": "^17.1.13",
     "react-use-websocket": "^4.13.0",
     "rollup": "^4.59.0",
     "tesseract.js": "^7.0.0",
