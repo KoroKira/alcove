@@ -88,7 +88,7 @@ async function consumeReportStream(
   payload: unknown,
   onProgress: (msg: string) => void,
 ): Promise<string> {
-  const resp = await fetch(endpoint, {
+  const resp = await apiFetch(endpoint, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
@@ -210,7 +210,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       const fd = new FormData();
       fd.append('file', source.file);
       if (diarize) fd.append('diarize', 'true');
-      const resp = await fetch('/api/ingest/media/transcribe', { method: 'POST', body: fd });
+      const resp = await apiFetch('/api/ingest/media/transcribe', { method: 'POST', body: fd });
       if (!resp.ok) {
         const e = await resp.json().catch(() => ({}));
         throw new Error(e.detail || t('addFromLink.errorStatus', { status: resp.status }));
@@ -231,10 +231,10 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     let resp: Response;
     if (source.kind === 'file') {
       const fd = new FormData(); fd.append('file', source.file);
-      resp = await fetch('/api/ingest/pdf', { method: 'POST', body: fd });
+      resp = await apiFetch('/api/ingest/pdf', { method: 'POST', body: fd });
     } else {
       const type = detectType(source.url);
-      resp = await fetch(`/api/ingest/${type}`, {
+      resp = await apiFetch(`/api/ingest/${type}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: source.url }),
       });
@@ -276,7 +276,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     setError(null);
     setTranscribing(true);
     try {
-      const r = await fetch('/api/ingest/youtube/transcribe', {
+      const r = await apiFetch('/api/ingest/youtube/transcribe', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: ingested.metadata.source_url, diarize }),
       });

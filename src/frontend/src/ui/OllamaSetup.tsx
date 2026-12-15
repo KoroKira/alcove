@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { CheckCircle, XCircle, AlertCircle, Loader, ChevronDown, ChevronUp } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import './OllamaSetup.scss';
+import { apiFetch } from '../api/client';
 
 interface Model {
   id: string;
@@ -102,7 +103,7 @@ export default function OllamaSetup({ onDone }: Props) {
     abortRef.current = ctrl;
 
     try {
-      const resp = await fetch('/api/ai/setup', {
+      const resp = await apiFetch('/api/ai/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: selected }),
