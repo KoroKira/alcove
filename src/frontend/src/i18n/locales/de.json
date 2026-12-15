@@ -1754,5 +1754,37 @@
       "agent": "Agent",
       "manual": "manuell"
     }
+  },
+  "notifications": {
+    "title": "Benachrichtigungen",
+    "bellUnread": "Benachrichtigungen ({{count}} ungelesen)",
+    "close": "Schließen",
+    "empty": "Nichts Neues. Freigaben, Einladungen und Agent-Schreibzugriffe erscheinen hier.",
+    "loadError": "Benachrichtigungen konnten nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "markAllRead": "Alle als gelesen markieren",
+    "unread": "Ungelesen",
+    "agent": "Agent",
+    "someone": "Jemand",
+    "preferences": "Einstellungen",
+    "padShared": "{{actor}} hat „{{pad}}“ mit dir geteilt ({{role}})",
+    "padShareRemoved": "{{actor}} hat deinen Zugriff auf „{{pad}}“ entfernt",
+    "agentCreated": "Ein Agent hat „{{pad}}“ erstellt",
+    "agentUpdated": "Ein Agent hat „{{pad}}“ geändert ({{count}} Schreibzugriffe)",
+    "invitationRequest": "Einladungsanfrage von {{email}}",
+    "invitationAccepted": "{{email}} hat deine Einladung angenommen",
+    "role": {
+      "editor": "Editor",
+      "viewer": "Betrachter"
+    },
+    "type": {
+      "pad_shared": "Pad-Freigaben",
+      "pad_share_removed": "Zugriffsentzüge",
+      "agent_write": "Agent-Schreibzugriffe (API/MCP)",
+      "invitation_request": "Einladungsanfragen",
+      "invitation_accepted": "Angenommene Einladungen",
+      "mention": "Erwähnungen",
+      "comment": "Kommentare"
+    }
   }
 }

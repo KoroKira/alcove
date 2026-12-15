@@ -45,6 +45,7 @@ import type { Tab } from '../hooks/usePadTabs';
 import TabContextMenu from './TabContextMenu';
 import AlcoveArch from './AlcoveArch';
 import MobileBottomNav from './MobileBottomNav';
+import NotificationCenter from './NotificationCenter';
 import './PadSidebar.scss';
 import { pressable } from '../lib/a11y';
 import { Button, IconButton, Input, Dialog, EmptyState, Badge, useToast } from './primitives';
@@ -460,6 +461,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
             </IconButton>
           ))}
         </div>
+        {isAuthenticated && <NotificationCenter variant="rail" onOpenPad={onSelectPad} />}
         <div className="pad-sidebar__spacer" />
         {nav && (
           <IconButton label={t('nav.appearance')} className="pad-sidebar__nav-icon" onClick={nav.onTheme}>
@@ -496,6 +498,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       <div className="pad-sidebar__header">
         <span className="pad-sidebar__brand pad-sidebar__brand--sm" title="Alcove"><AlcoveArch size={20} /></span>
         <span className="pad-sidebar__wordmark">Alcove</span>
+        {isAuthenticated && <NotificationCenter onOpenPad={onSelectPad} />}
         {nav && (
           <button className="pad-sidebar__add pad-sidebar__add--sm" onClick={nav.onAdd} title={t('nav.add')} aria-label={t('nav.add')} data-focus-return="add"><Plus size={17} /></button>
         )}
