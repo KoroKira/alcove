@@ -18,7 +18,8 @@ function serverCardToCard(c: ReviewCard): { card: Card; fsrs: FSRSCard } {
   return {
     card: {
       q: c.question, a: c.answer, serverId: c.id,
-      padId: c.pad_id ?? undefined, padName: c.pad_title ?? undefined,
+      ...(c.pad_id ? { padId: c.pad_id } : {}),
+      ...(c.pad_title ? { padName: c.pad_title } : {}),
     },
     fsrs: {
       due: c.due_day, stability: c.stability, difficulty: c.difficulty,
@@ -237,7 +238,9 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
         pad_id: card.padId && card.padId !== 'generated' ? card.padId : null,
         pad_title: card.padName ?? null,
         origin: pendingOrigin,
-        fsrs: legacyFsrsState(card.padId, index, card.q),
+        ...(legacyFsrsState(card.padId, index, card.q)
+          ? { fsrs: legacyFsrsState(card.padId, index, card.q) }
+          : {}),
       }));
       const data = await saveCards(payload);
       setPending(null);
