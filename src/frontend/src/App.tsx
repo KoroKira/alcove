@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
-import { Download, FilePlus2, LayoutTemplate, Maximize2, Play, Sparkles } from 'lucide-react';
+import { Download, FilePlus2, LayoutTemplate, Maximize2, Play } from 'lucide-react';
 import type { CanvasTemplate } from './constants/templates';
 import { Excalidraw, MainMenu } from "@atyrode/excalidraw";
 import type { ExcalidrawImperativeAPI, AppState } from "@atyrode/excalidraw/types";
@@ -23,6 +23,7 @@ import AuthDialog from './ui/AuthDialog';
 import Collab from './lib/collab/Collab';
 import RulerPanel from './ui/RulerPanel';
 import Dashboard from './ui/Dashboard';
+import AlcoveArch from './ui/AlcoveArch';
 // Heavy pad editors are lazy-loaded — they pull Monaco / Mermaid / KaTeX /
 // frappe-gantt, none of which the default canvas view needs.
 const DocumentPad = lazy(() => import('./pad/DocumentPad'));
@@ -636,7 +637,7 @@ export default function App() {
         </CanvasErrorBoundary>
         {canvasEmpty && isAuthenticated && !dashboardOpen && !onboardingOpen && (
           <div className="canvas-empty" aria-live="polite">
-            <div className="canvas-empty__mark"><Sparkles size={19} /></div>
+            <div className="canvas-empty__mark"><AlcoveArch size={36} /></div>
             <div className="canvas-empty__title">{t('canvas.emptyTitle')}</div>
             <div className="canvas-empty__subtitle">{t('canvas.emptySubtitle')}</div>
             <div className="canvas-empty__actions">

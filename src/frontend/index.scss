@@ -85,6 +85,54 @@ body {
   outline-offset: 2px;
 }
 
+/* Canvas empty state: one matte guided card over the blank canvas.
+   Pointer events pass through except on the actions, so drawing can
+   start anywhere. Flat violet accent, no glow/gradient. */
+.canvas-empty {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  width: min(92vw, 400px);
+  box-sizing: border-box;
+  padding: 22px;
+  border: 1px solid var(--ap-bg3);
+  border-radius: var(--ap-radius-lg, 12px);
+  background: var(--ap-bg1);
+  color: var(--ap-text0);
+  text-align: center;
+  pointer-events: none;
+}
+.canvas-empty__mark { display: flex; justify-content: center; margin-bottom: 10px; }
+.canvas-empty__title { font-size: 17px; font-weight: 650; margin-bottom: 6px; }
+.canvas-empty__subtitle { color: var(--ap-text1); font-size: 14px; line-height: 1.5; margin-bottom: 16px; }
+.canvas-empty__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.canvas-empty__actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--ap-bg3);
+  border-radius: var(--ap-radius-sm, 6px);
+  background: transparent;
+  color: var(--ap-text0);
+  cursor: pointer;
+  font: inherit;
+  pointer-events: auto;
+}
+.canvas-empty__actions button:first-child {
+  border-color: var(--ap-accent);
+  background: var(--ap-accent);
+  color: var(--ap-on-accent, #fff);
+  font-weight: 650;
+}
+.canvas-empty__actions button:focus-visible {
+  outline: 3px solid var(--ap-accent2);
+  outline-offset: 2px;
+}
+
 /* pad.ws-inspired canvas chrome: translucent neutral islands and a quiet
    first-action prompt. The actual grid is rendered by Excalidraw; matching
    its dark/light contrast model plus a single subdivision keeps it subtle. */

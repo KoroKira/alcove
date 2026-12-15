@@ -18,45 +18,45 @@
   --violet:#534ab7; --violet-2:#6c5fd6; --violet-soft:#afa9ec;
   --bg:#14101f; --bg-2:#1c1630; --card:#211a3a; --line:#372c5e;
   --text:#f2eefc; --muted:#b9aede; --ok:#7ee2a8; --warn:#ffd479; --no:#8d84ad;
-  --radius:18px;
+  --radius:12px;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1100px 600px at 80% -10%,#3a2b7a 0,transparent 60%),radial-gradient(800px 500px at -10% 20%,#2a1e5c 0,transparent 55%),var(--bg);color:var(--text);line-height:1.6}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
 a{color:var(--violet-soft)}
 .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
-header{position:sticky;top:0;backdrop-filter:blur(12px);background:rgba(20,16,31,.82);border-bottom:1px solid var(--line);z-index:10}
+header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:10}
 .nav{display:flex;align-items:center;gap:28px;padding:14px 0}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;color:var(--text);text-decoration:none}
 .logo img{width:32px;height:32px}
 .nav nav{display:flex;gap:22px;margin-left:auto;flex-wrap:wrap}
 .nav nav a{color:var(--muted);text-decoration:none;font-size:15px}
 .nav nav a:hover{color:var(--text)}
-.lang{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.lang{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .lang button{background:transparent;color:var(--muted);border:0;padding:6px 14px;cursor:pointer;font:inherit;font-size:14px}
 .lang button[aria-pressed="true"]{background:var(--violet);color:#fff}
 .hero{padding:84px 0 40px;text-align:center}
-.badge{display:inline-block;border:1px solid var(--line);background:var(--bg-2);color:var(--violet-soft);border-radius:999px;padding:6px 16px;font-size:14px}
+.badge{display:inline-block;border:1px solid var(--line);background:var(--bg-2);color:var(--violet-soft);border-radius:6px;padding:6px 12px;font-size:14px}
 h1{font-size:clamp(38px,6vw,68px);line-height:1.08;margin:26px auto 18px;max-width:880px;letter-spacing:-.02em}
-h1 .grad{background:linear-gradient(92deg,var(--violet-soft),#c9b8ff 55%,#8be0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 .accent{color:var(--violet-soft)}
 .sub{font-size:clamp(17px,2.4vw,21px);color:var(--muted);max-width:760px;margin:0 auto 34px}
 .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-bottom:18px}
-.btn{display:inline-block;padding:14px 28px;border-radius:999px;font-weight:700;text-decoration:none;font-size:16px;border:1px solid var(--line);color:var(--text);background:var(--bg-2)}
-.btn.primary{background:linear-gradient(92deg,var(--violet),var(--violet-2));border-color:transparent;color:#fff;box-shadow:0 12px 34px rgba(83,74,183,.45)}
-.btn:hover{transform:translateY(-1px)}
-.install{max-width:820px;margin:26px auto 0;background:#0d0a18;border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;gap:14px;align-items:center;text-align:left}
+.btn{display:inline-block;padding:13px 24px;border-radius:10px;font-weight:700;text-decoration:none;font-size:16px;border:1px solid var(--line);color:var(--text);background:var(--bg-2)}
+.btn.primary{background:var(--violet);border-color:var(--violet);color:#fff}
+.btn:hover{background:var(--card)}
+.btn.primary:hover{background:var(--violet-2)}
+.install{max-width:820px;margin:26px auto 0;background:#0d0a18;border:1px solid var(--line);border-radius:10px;padding:16px 18px;display:flex;gap:14px;align-items:center;text-align:left}
 .install code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px;overflow-x:auto;white-space:nowrap;color:#d9d0ff;flex:1}
 .copy{background:var(--violet);color:#fff;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;font:inherit;font-size:14px;flex:none}
-.shot{margin:54px auto 0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.shot{margin:54px auto 0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
 .shot img{display:block;width:100%}
 .caption{color:var(--muted);font-size:14.5px;margin-top:14px}
 section{padding:72px 0 8px}
 h2{font-size:clamp(28px,4vw,42px);letter-spacing:-.02em;margin:0 0 14px;text-align:center}
 .lead{color:var(--muted);text-align:center;max-width:720px;margin:0 auto 40px;font-size:17px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
-.card{background:linear-gradient(180deg,var(--card),var(--bg-2));border:1px solid var(--line);border-radius:var(--radius);padding:26px}
-.card .ico{font-size:26px}
-.card h3{margin:12px 0 8px;font-size:19px}
+.card{background:var(--bg-2);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+.card h3{margin:0 0 8px;font-size:19px}
 .card p{margin:0;color:var(--muted);font-size:15.5px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center}
 @media(max-width:820px){.two{grid-template-columns:1fr}.nav nav{display:none}}
@@ -65,7 +65,7 @@ ul.check{list-style:none;padding:0;margin:18px 0}
 ul.check li{padding:7px 0 7px 34px;position:relative;color:var(--muted)}
 ul.check li::before{content:"✓";position:absolute;left:0;color:var(--ok);font-weight:800}
 ul.check strong{color:var(--text)}
-pre{background:#0d0a18;border:1px solid var(--line);border-radius:14px;padding:18px;overflow-x:auto;font-size:13.5px;color:#d9d0ff}
+pre{background:#0d0a18;border:1px solid var(--line);border-radius:10px;padding:18px;overflow-x:auto;font-size:13.5px;color:#d9d0ff}
 table{width:100%;border-collapse:collapse;background:var(--bg-2);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;font-size:15px}
 th,td{padding:13px 16px;text-align:left;border-bottom:1px solid var(--line)}
 th{background:var(--card)}
@@ -90,14 +90,9 @@ footer a:hover{color:var(--text)}
     --bg:#f7f5ff; --bg-2:#ffffff; --card:#ffffff; --line:#d9d2f2;
     --text:#1d1733; --muted:#4f4478; --ok:#0f7a3d; --warn:#8a5a00; --no:#6b628a;
   }
-  body{background:radial-gradient(1100px 600px at 80% -10%,#ddd3ff 0,transparent 60%),radial-gradient(800px 500px at -10% 20%,#e6defc 0,transparent 55%),var(--bg)}
-  header{background:rgba(247,245,255,.86)}
-  h1 .grad{background:linear-gradient(92deg,#463da0,#7b5cff 55%,#0077b6);-webkit-background-clip:text;background-clip:text}
-  .btn.primary{box-shadow:0 12px 34px rgba(83,74,183,.28)}
-  .shot{box-shadow:0 30px 80px rgba(60,45,140,.18)}
   td.me{background:rgba(83,74,183,.10)}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
@@ -119,7 +114,7 @@ footer a:hover{color:var(--text)}
 <main class="wrap">
   <div class="hero">
     <span class="badge" data-i18n="hero.badge">Self-hosted · MIT · Native MCP</span>
-    <h1><span data-i18n="hero.title1">The visual workspace your</span> <span class="grad" data-i18n="hero.title2">AI agents</span> <span data-i18n="hero.title3">can actually work in.</span></h1>
+    <h1><span data-i18n="hero.title1">The visual workspace your</span> <span class="accent" data-i18n="hero.title2">AI agents</span> <span data-i18n="hero.title3">can actually work in.</span></h1>
     <p class="sub" data-i18n="hero.sub">Canvas, Markdown docs, kanban, Gantt, LaTeX and FSRS flashcards — self-hosted, with local AI via Ollama and a native MCP server so Claude, Codex or your own agents can search, read, write and organize your notes. Scoped keys, full audit, and deliberately no delete tool.</p>
     <div class="cta">
       <a class="btn primary" href="https://app-alcove.codicam.fr" data-i18n="hero.cta1">Open the app</a>
@@ -142,12 +137,12 @@ footer a:hover{color:var(--text)}
     <h2 data-i18n="features.title">Everything in one alcove</h2>
     <p class="lead" data-i18n="features.lead">Typed pads instead of one endless page. Visual when you think visually, structured when you plan, searchable always.</p>
     <div class="grid">
-      <div class="card"><div class="ico">🎨</div><h3 data-i18n="f.canvas.t">Canvas</h3><p data-i18n="f.canvas.d">Excalidraw boards themed to your workspace, drawings never recolored behind your back.</p></div>
-      <div class="card"><div class="ico">📝</div><h3 data-i18n="f.docs.t">Docs &amp; wikilinks</h3><p data-i18n="f.docs.d">Markdown with [[wikilinks]], transclusion, graph view, callouts, KaTeX and templates.</p></div>
-      <div class="card"><div class="ico">🗂️</div><h3 data-i18n="f.plan.t">Kanban, Gantt, database</h3><p data-i18n="f.plan.d">Planning pads with fields, priorities, dependencies and timelines — not plugins, built in.</p></div>
-      <div class="card"><div class="ico">🎓</div><h3 data-i18n="f.study.t">LaTeX &amp; flashcards</h3><p data-i18n="f.study.d">Sandboxed LaTeX compilation and FSRS spaced repetition, made for students and researchers.</p></div>
-      <div class="card"><div class="ico">🧠</div><h3 data-i18n="f.ai.t">Local AI</h3><p data-i18n="f.ai.d">Chat with citations, summaries, quizzes and hybrid RAG search through Ollama, on your machine.</p></div>
-      <div class="card"><div class="ico">🔐</div><h3 data-i18n="f.self.t">Self-hosted</h3><p data-i18n="f.self.d">Your data on your server. Keycloak OIDC, backups with restore checks, MIT licensed.</p></div>
+      <div class="card"><h3 data-i18n="f.canvas.t">Canvas</h3><p data-i18n="f.canvas.d">Excalidraw boards themed to your workspace, drawings never recolored behind your back.</p></div>
+      <div class="card"><h3 data-i18n="f.docs.t">Docs &amp; wikilinks</h3><p data-i18n="f.docs.d">Markdown with [[wikilinks]], transclusion, graph view, callouts, KaTeX and templates.</p></div>
+      <div class="card"><h3 data-i18n="f.plan.t">Kanban, Gantt, database</h3><p data-i18n="f.plan.d">Planning pads with fields, priorities, dependencies and timelines — not plugins, built in.</p></div>
+      <div class="card"><h3 data-i18n="f.study.t">LaTeX &amp; flashcards</h3><p data-i18n="f.study.d">Sandboxed LaTeX compilation and FSRS spaced repetition, made for students and researchers.</p></div>
+      <div class="card"><h3 data-i18n="f.ai.t">Local AI</h3><p data-i18n="f.ai.d">Chat with citations, summaries, quizzes and hybrid RAG search through Ollama, on your machine.</p></div>
+      <div class="card"><h3 data-i18n="f.self.t">Self-hosted</h3><p data-i18n="f.self.d">Your data on your server. Keycloak OIDC, backups with restore checks, MIT licensed.</p></div>
     </div>
   </section>
 
