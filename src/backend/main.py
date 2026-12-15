@@ -19,10 +19,14 @@ from config import (
     STATIC_DIR, ASSETS_DIR, POSTHOG_API_KEY, POSTHOG_HOST,
     PAD_DEV_MODE, ALCOVE_DEMO_MODE, DEMO_RESET_INTERVAL_HOURS,
     DEV_FRONTEND_URL, SYNC_DIR, FRONTEND_URL, ALLOWED_ORIGINS,
-    PAD_BIND_HOST,
+    PAD_BIND_HOST, ALCOVE_ENABLE_API_DOCS, ALCOVE_TRUSTED_PROXY_IPS,
+    RATE_LIMIT_AUTH_PER_MINUTE, RATE_LIMIT_API_PER_MINUTE,
+    RATE_LIMIT_GENERAL_PER_MINUTE,
 )
 from cache import RedisClient
 from services.host_guard import DevHostGuard, build_allowed_hosts
+from services.http_security import SecurityHeadersMiddleware
+from services.rate_limit import RateLimitMiddleware, parse_trusted_proxies
 from dependencies import UserSession, optional_auth
 from routers.auth_router import auth_router
 from routers.users_router import users_router
@@ -123,7 +127,14 @@ async def lifespan(app: FastAPI):
     await engine.dispose()
 
 
-app = FastAPI(lifespan=lifespan)
+# API docs enumerate all routes: served only when ALCOVE_ENABLE_API_DOCS
+# resolves true (local dev by default, never demo/production — issue #105).
+app = FastAPI(
+    lifespan=lifespan,
+    docs_url="/docs" if ALCOVE_ENABLE_API_DOCS else None,
+    redoc_url="/redoc" if ALCOVE_ENABLE_API_DOCS else None,
+    openapi_url="/openapi.json" if ALCOVE_ENABLE_API_DOCS else None,
+)
 
 # A built frontend (dist/index.html) can be present even in dev mode — e.g. the
 # "friends" Docker image bundles PAD_DEV_MODE=true (auto-login, no Keycloak) with
@@ -216,6 +227,33 @@ async def reject_cross_origin_cookie_writes(request: Request, call_next):
         if not origin or origin not in ALLOWED_ORIGINS:
             return Response(content="Cross-origin request rejected", status_code=403)
     return await call_next(request)
+
+_trusted_proxies = parse_trusted_proxies(ALCOVE_TRUSTED_PROXY_IPS)
+if not PAD_DEV_MODE and not _trusted_proxies:
+    logger.warning(
+        "Rate limiting keys on the socket peer and ALCOVE_TRUSTED_PROXY_IPS "
+        "is empty: behind a tunnel/reverse proxy every visitor will share "
+        "one bucket. Set it to the proxy container IP/CIDR."
+    )
+app.add_middleware(
+    RateLimitMiddleware,
+    auth_per_minute=RATE_LIMIT_AUTH_PER_MINUTE,
+    api_per_minute=RATE_LIMIT_API_PER_MINUTE,
+    general_per_minute=RATE_LIMIT_GENERAL_PER_MINUTE,
+    trusted_proxies=_trusted_proxies,
+    # Demo login is an auto-login, not a credential check, and the demo
+    # nginx already limits per real client IP; an app-level auth bucket
+    # keyed on the proxy peer would throttle all demo visitors together.
+    auth_enabled=not ALCOVE_DEMO_MODE,
+)
+app.add_middleware(
+    SecurityHeadersMiddleware,
+    # CSP would break Vite HMR; it applies whenever we serve the built SPA
+    # (production, demo, friends/self-host static builds).
+    csp_enabled=not PAD_DEV_MODE or HAS_STATIC_BUILD,
+    frontend_url=FRONTEND_URL,
+    posthog_host=POSTHOG_HOST,
+)
 
 if not PAD_DEV_MODE or HAS_STATIC_BUILD:
     app.mount("/assets", StaticFiles(directory=ASSETS_DIR), name="assets")

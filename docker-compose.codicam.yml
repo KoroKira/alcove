@@ -142,6 +142,15 @@ services:
       REGISTRATION_CONTACT_EMAIL: ${REGISTRATION_CONTACT_EMAIL:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://alcove.codicam.fr,https://app.alcove.codicam.fr}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-alcove.codicam.fr,app.alcove.codicam.fr,localhost,127.0.0.1,pad}
+      # Issue #105: tunnel/proxy peer(s) allowed to report the real client
+      # IP for rate limiting (comma-separated IPs/CIDRs). REQUIRED behind
+      # the Cloudflare tunnel, else all visitors share one bucket.
+      ALCOVE_TRUSTED_PROXY_IPS: ${ALCOVE_TRUSTED_PROXY_IPS:-}
+      # API docs (/docs, /openapi.json): empty = off in production.
+      ALCOVE_ENABLE_API_DOCS: ${ALCOVE_ENABLE_API_DOCS:-}
+      ALCOVE_RATE_LIMIT_AUTH_PER_MINUTE: ${ALCOVE_RATE_LIMIT_AUTH_PER_MINUTE:-}
+      ALCOVE_RATE_LIMIT_API_PER_MINUTE: ${ALCOVE_RATE_LIMIT_API_PER_MINUTE:-}
+      ALCOVE_RATE_LIMIT_GENERAL_PER_MINUTE: ${ALCOVE_RATE_LIMIT_GENERAL_PER_MINUTE:-}
       # Explicitly off until pgvector activation (migration + backfill);
       # flip via the central .env, not by editing this file in a release.
       RAG_PGVECTOR: "${RAG_PGVECTOR:-false}"

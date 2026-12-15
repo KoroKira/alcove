@@ -37,6 +37,41 @@ EMBEDDING_DIM = 768
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
 DEV_FRONTEND_URL = os.getenv("DEV_FRONTEND_URL", "http://localhost:3003")
 
+# ── HTTP security (issue #105) ────────────────────────────────────────────────
+# Interactive API docs (/docs, /redoc, /openapi.json) enumerate every route,
+# so they are off unless explicitly enabled. Default: on for local dev only,
+# never for the public demo (which rides on PAD_DEV_MODE) or production.
+# ALCOVE_ENABLE_API_DOCS=true/false overrides either way.
+def _api_docs_enabled(raw: str | None, dev_mode: bool, demo_mode: bool) -> bool:
+    if raw is not None and raw.strip() != "":
+        return raw.strip().lower() == "true"
+    return dev_mode and not demo_mode
+
+
+ALCOVE_ENABLE_API_DOCS = _api_docs_enabled(
+    os.getenv("ALCOVE_ENABLE_API_DOCS"), PAD_DEV_MODE, ALCOVE_DEMO_MODE
+)
+# Peers allowed to speak for the real client IP (CF-Connecting-IP /
+# X-Forwarded-For) for rate limiting: comma-separated IPs/CIDRs of the
+# tunnel/reverse-proxy containers. Loopback is always trusted. Without this
+# behind a tunnel, every visitor shares the tunnel's rate-limit bucket.
+ALCOVE_TRUSTED_PROXY_IPS = os.getenv("ALCOVE_TRUSTED_PROXY_IPS", "")
+
+
+def _rate_per_minute(name: str, default: float) -> float:
+    try:
+        value = float(os.getenv(name, ""))
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+RATE_LIMIT_AUTH_PER_MINUTE = _rate_per_minute("ALCOVE_RATE_LIMIT_AUTH_PER_MINUTE", 60)
+RATE_LIMIT_API_PER_MINUTE = _rate_per_minute("ALCOVE_RATE_LIMIT_API_PER_MINUTE", 900)
+RATE_LIMIT_GENERAL_PER_MINUTE = _rate_per_minute(
+    "ALCOVE_RATE_LIMIT_GENERAL_PER_MINUTE", 1500
+)
+
 
 def _is_loopback_host(host: str) -> bool:
     host = host.strip().lower().strip("[]")

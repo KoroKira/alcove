@@ -80,6 +80,10 @@ def test_full_app_imports_in_fresh_interpreter(tmp_path):
     }
     env.pop("PAD_DEV_MODE", None)
     env.pop("ALCOVE_DEMO_MODE", None)
+    # Docs are disabled by default outside dev (issue #105); this smoke test
+    # exercises schema generation, so opt back in explicitly. The default
+    # 404 behaviour is covered by tests/test_http_security.py.
+    env["ALCOVE_ENABLE_API_DOCS"] = "true"
     result = subprocess.run(
         [
             sys.executable,
