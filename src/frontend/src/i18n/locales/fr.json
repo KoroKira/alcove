@@ -1433,6 +1433,18 @@
     "overview": "Vue d’ensemble",
     "cardsCount": "{{count}} carte(s)"
   },
+  "invitations": {
+    "title": "Invitations",
+    "hint": "Alcove fonctionne sur invitation uniquement. Les liens sont à usage unique et expirent après 7 jours.",
+    "emailLabel": "Adresse e-mail de la personne à inviter",
+    "create": "Créer un lien d'invitation",
+    "linkLabel": "Lien à envoyer (usage unique, 7 jours)",
+    "pendingTitle_one": "Demande en attente ({{count}})",
+    "pendingTitle_other": "Demandes en attente ({{count}})",
+    "approve": "Approuver",
+    "reject": "Refuser",
+    "recentTitle": "Invitations récentes"
+  },
   "settings": {
     "title": "Réglages",
     "embed": "Réglages d'intégration",

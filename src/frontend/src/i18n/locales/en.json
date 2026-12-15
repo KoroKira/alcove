@@ -1433,6 +1433,18 @@
     "overview": "Overview",
     "cardsCount": "{{count}} card(s)"
   },
+  "invitations": {
+    "title": "Invitations",
+    "hint": "Alcove is invite-only. Links are single-use and expire after 7 days.",
+    "emailLabel": "Email address of the person to invite",
+    "create": "Create invitation link",
+    "linkLabel": "Link to send (single-use, 7 days)",
+    "pendingTitle_one": "Pending request ({{count}})",
+    "pendingTitle_other": "Pending requests ({{count}})",
+    "approve": "Approve",
+    "reject": "Reject",
+    "recentTitle": "Recent invitations"
+  },
   "settings": {
     "title": "Settings",
     "embed": "Embed settings",

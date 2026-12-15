@@ -1,10 +1,18 @@
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { apiFetch } from "../api/client";
+import "./InvitationsAdmin.scss";
 
 type Req = { id: string; email: string; message: string; status: string };
 type Inv = { id: string; email: string; status: string; invite_url?: string };
 
+/**
+ * Invite administration inside Settings (anti-slop lot 6): this was raw
+ * unstyled English HTML in an otherwise localised, token-styled dialog.
+ * Same behaviour, now matte surfaces and i18n like the rest of Settings.
+ */
 export default function InvitationsAdmin() {
+  const { t } = useTranslation();
   const [admin, setAdmin] = useState(false);
   const [requests, setRequests] = useState<Req[]>([]);
   const [invites, setInvites] = useState<Inv[]>([]);
@@ -28,23 +36,77 @@ export default function InvitationsAdmin() {
     if (d.invite_url) setLink(d.invite_url);
     load();
   };
+  const pending = requests.filter(r => r.status === "pending");
   return (
-    <div>
-      <h3>Invitations</h3>
-      <p>Alcove is invite-only. Links are single-use and expire after 7 days.</p>
-      <form onSubmit={e => { e.preventDefault(); post("/api/invitations/admin", { email }); setEmail(""); }}>
-        <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="friend@example.com" />
-        <button type="submit">Create invitation link</button>
-      </form>
-      {link && <p><input readOnly value={link} onFocus={e => e.target.select()} style={{ width: "100%" }} /></p>}
-      {requests.filter(r => r.status === "pending").map(r => (
-        <div key={r.id}>
-          <strong>{r.email}</strong> — {r.message}
-          <button onClick={() => post(`/api/invitations/admin/requests/${r.id}/approve`)}>Approve</button>
-          <button onClick={() => post(`/api/invitations/admin/requests/${r.id}/reject`)}>Reject</button>
+    <section className="invitations-admin" aria-label={t("invitations.title")}>
+      <h3 className="invitations-admin__title">{t("invitations.title")}</h3>
+      <p className="invitations-admin__hint">{t("invitations.hint")}</p>
+      <form
+        className="invitations-admin__form"
+        onSubmit={e => { e.preventDefault(); post("/api/invitations/admin", { email }); setEmail(""); }}
+      >
+        <label className="invitations-admin__label" htmlFor="invitations-admin-email">
+          {t("invitations.emailLabel")}
+        </label>
+        <div className="invitations-admin__row">
+          <input
+            id="invitations-admin-email"
+            className="invitations-admin__input"
+            type="email"
+            required
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            placeholder="friend@example.com"
+          />
+          <button type="submit" className="invitations-admin__create">{t("invitations.create")}</button>
         </div>
-      ))}
-      {invites.slice(0, 10).map(i => <div key={i.id}>{i.email} · {i.status}</div>)}
-    </div>
+      </form>
+      {link && (
+        <p className="invitations-admin__link">
+          <label className="invitations-admin__label" htmlFor="invitations-admin-link">
+            {t("invitations.linkLabel")}
+          </label>
+          <input
+            id="invitations-admin-link"
+            className="invitations-admin__input"
+            readOnly
+            value={link}
+            onFocus={e => e.target.select()}
+          />
+        </p>
+      )}
+      {pending.length > 0 && (
+        <>
+          <h4 className="invitations-admin__subtitle">{t("invitations.pendingTitle", { count: pending.length })}</h4>
+          <ul className="invitations-admin__list">
+            {pending.map(r => (
+              <li key={r.id} className="invitations-admin__request">
+                <span className="invitations-admin__request-text">
+                  <strong>{r.email}</strong>
+                  {r.message ? <span className="invitations-admin__message"> — {r.message}</span> : null}
+                </span>
+                <span className="invitations-admin__actions">
+                  <button type="button" onClick={() => post(`/api/invitations/admin/requests/${r.id}/approve`)}>{t("invitations.approve")}</button>
+                  <button type="button" onClick={() => post(`/api/invitations/admin/requests/${r.id}/reject`)}>{t("invitations.reject")}</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {invites.length > 0 && (
+        <>
+          <h4 className="invitations-admin__subtitle">{t("invitations.recentTitle")}</h4>
+          <ul className="invitations-admin__list">
+            {invites.slice(0, 10).map(i => (
+              <li key={i.id} className="invitations-admin__invite">
+                <span>{i.email}</span>
+                <span className="invitations-admin__status">{i.status}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }

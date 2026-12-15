@@ -1,0 +1,133 @@
+/* Invite administration in Settings (anti-slop lot 6): matte neutral
+   rows, violet only on the create action, tool density. */
+
+.invitations-admin {
+  margin-top: var(--ap-space-6);
+  padding-top: var(--ap-space-5);
+  border-top: 1px solid var(--ap-bg2);
+  font-family: var(--ap-font-ui);
+
+  &__title {
+    margin: 0 0 var(--ap-space-2);
+    color: var(--ap-text0);
+    font-size: var(--ap-text-md);
+    font-weight: var(--ap-weight-semibold);
+  }
+
+  &__subtitle {
+    margin: var(--ap-space-5) 0 var(--ap-space-2);
+    color: var(--ap-text1);
+    font-size: var(--ap-text-sm);
+    font-weight: var(--ap-weight-semibold);
+  }
+
+  &__hint {
+    margin: 0 0 var(--ap-space-4);
+    color: var(--ap-text2);
+    font-size: var(--ap-text-sm);
+    line-height: 1.5;
+  }
+
+  &__label {
+    display: block;
+    margin-bottom: var(--ap-space-2);
+    color: var(--ap-text1);
+    font-size: var(--ap-text-sm);
+  }
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ap-space-2);
+  }
+
+  &__input {
+    flex: 1 1 220px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid var(--ap-bg3);
+    border-radius: var(--ap-radius-sm);
+    background: var(--ap-bg1);
+    color: var(--ap-text0);
+    font: inherit;
+    font-size: var(--ap-text-sm);
+
+    &:focus-visible { outline: 2px solid var(--ap-accent); outline-offset: 1px; }
+  }
+
+  &__link {
+    margin: var(--ap-space-4) 0 0;
+
+    .invitations-admin__input { width: 100%; font-family: var(--ap-font-mono); font-size: var(--ap-text-xs); }
+  }
+
+  &__create {
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--ap-accent);
+    border-radius: var(--ap-radius-sm);
+    background: var(--ap-accent);
+    color: var(--ap-on-accent, #fff);
+    font: inherit;
+    font-size: var(--ap-text-sm);
+    font-weight: 550;
+    cursor: pointer;
+
+    &:hover { background: var(--ap-accent2); border-color: var(--ap-accent2); }
+    &:focus-visible { outline: 2px solid var(--ap-accent); outline-offset: 2px; }
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__request,
+  &__invite {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--ap-space-2);
+    padding: 8px 10px;
+    border: 1px solid var(--ap-bg2);
+    border-radius: var(--ap-radius-sm);
+    background: var(--ap-bg1);
+    color: var(--ap-text0);
+    font-size: var(--ap-text-sm);
+
+    & + & { margin-top: var(--ap-space-2); }
+  }
+
+  &__request-text { min-width: 0; overflow-wrap: anywhere; }
+  &__message { color: var(--ap-text2); }
+
+  &__actions {
+    display: flex;
+    gap: var(--ap-space-2);
+
+    button {
+      min-height: 44px;
+      padding: 6px 12px;
+      border: 1px solid var(--ap-bg3);
+      border-radius: var(--ap-radius-sm);
+      background: var(--ap-bg0);
+      color: var(--ap-text0);
+      font: inherit;
+      font-size: var(--ap-text-sm);
+      cursor: pointer;
+
+      &:hover { border-color: var(--ap-accent); }
+      &:focus-visible { outline: 2px solid var(--ap-accent); outline-offset: 1px; }
+    }
+  }
+
+  &__status {
+    color: var(--ap-text2);
+    font-size: var(--ap-text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+}

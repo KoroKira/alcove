@@ -1433,6 +1433,18 @@
     "overview": "总览",
     "cardsCount": "{{count}} 张卡片"
   },
+  "invitations": {
+    "title": "邀请",
+    "hint": "Alcove 仅限受邀使用。链接为一次性使用，7 天后过期。",
+    "emailLabel": "受邀者的电子邮箱",
+    "create": "创建邀请链接",
+    "linkLabel": "要发送的链接（一次性，7 天）",
+    "pendingTitle_one": "待处理请求（{{count}}）",
+    "pendingTitle_other": "待处理请求（{{count}}）",
+    "approve": "批准",
+    "reject": "拒绝",
+    "recentTitle": "最近的邀请"
+  },
   "settings": {
     "title": "设置",
     "embed": "嵌入设置",
