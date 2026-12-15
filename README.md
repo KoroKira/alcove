@@ -111,6 +111,10 @@ owner's pads (plus shared ones, at the owner's rights); trash is invisible.
 Notes written by agents are indexed server-side for semantic search. Full
 guide: [docs/MCP.md](docs/MCP.md).
 
+For programmatic REST access, see the versioned public API documentation in
+[docs/API.md](docs/API.md) and the OpenAPI 3.1 schema in
+[docs/openapi.v1.json](docs/openapi.v1.json).
+
 ## Screenshots
 
 | Command palette (`Cmd/Ctrl+K`) | Canvas, themed per workspace theme |

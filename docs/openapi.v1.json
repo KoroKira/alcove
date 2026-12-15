@@ -1,0 +1,756 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Alcove Public API",
+    "version": "1.0.0",
+    "description": "Versioned HTTP API (`/api/v1`) for external clients and browser integrations."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8000",
+      "description": "Local development server"
+    }
+  ],
+  "security": [
+    {
+      "BearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/v1/me": {
+      "get": {
+        "tags": ["Identity"],
+        "summary": "Get current authenticated user and pad list",
+        "operationId": "get_me",
+        "x-required-scope": "me:read",
+        "responses": {
+          "200": {
+            "description": "Authenticated user profile and accessible pads",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserMeResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/InsufficientScope" }
+        }
+      }
+    },
+    "/api/v1/pads": {
+      "get": {
+        "tags": ["Pads"],
+        "summary": "List accessible pads",
+        "operationId": "list_pads",
+        "x-required-scope": "pads:read",
+        "responses": {
+          "200": {
+            "description": "Array of pad summaries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/PadSummary" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/InsufficientScope" }
+        }
+      },
+      "post": {
+        "tags": ["Pads"],
+        "summary": "Create a new pad",
+        "operationId": "create_pad",
+        "x-required-scope": "pads:write",
+        "parameters": [
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreatePadRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pad created",
+            "headers": {
+              "ETag": { "$ref": "#/components/headers/ETag" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PadSummary" }
+              }
+            }
+          },
+          "200": {
+            "description": "Idempotent replay of an earlier pad creation",
+            "headers": {
+              "ETag": { "$ref": "#/components/headers/ETag" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PadSummary" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/InsufficientScope" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        }
+      }
+    },
+    "/api/v1/pads/{pad_id}": {
+      "get": {
+        "tags": ["Pads"],
+        "summary": "Read pad metadata and content",
+        "operationId": "read_pad",
+        "x-required-scope": "pads:read",
+        "parameters": [
+          { "$ref": "#/components/parameters/PadId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pad metadata and content",
+            "headers": {
+              "ETag": { "$ref": "#/components/headers/ETag" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PadReadResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/InsufficientScope" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Pads"],
+        "summary": "Update pad metadata",
+        "operationId": "update_pad_metadata",
+        "x-required-scope": "pads:write",
+        "parameters": [
+          { "$ref": "#/components/parameters/PadId" },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PadMetadataUpdateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated pad metadata",
+            "headers": {
+              "ETag": { "$ref": "#/components/headers/ETag" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PadSummary" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/InsufficientScope" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" },
+          "428": { "$ref": "#/components/responses/PreconditionRequired" }
+        }
+      }
+    },
+    "/api/v1/pads/{pad_id}/content": {
+      "get": {
+        "tags": ["Pads"],
+        "summary": "Read pad content",
+        "operationId": "read_pad_content",
+        "x-required-scope": "pads:read",
+        "parameters": [
+          { "$ref": "#/components/parameters/PadId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pad content payload",
+            "headers": {
+              "ETag": { "$ref": "#/components/headers/ETag" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PadContentResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/InsufficientScope" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Pads"],
+        "summary": "Replace pad content",
+        "operationId": "update_pad_content",
+        "x-required-scope": "pads:write",
+        "parameters": [
+          { "$ref": "#/components/parameters/PadId" },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PadDataUpdateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated pad content",
+            "headers": {
+              "ETag": { "$ref": "#/components/headers/ETag" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PadContentResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/InsufficientScope" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" },
+          "428": { "$ref": "#/components/responses/PreconditionRequired" }
+        }
+      }
+    },
+    "/api/v1/pads/{pad_id}/members": {
+      "get": {
+        "tags": ["Sharing"],
+        "summary": "List pad members",
+        "operationId": "list_members",
+        "x-required-scope": "pads:share",
+        "parameters": [
+          { "$ref": "#/components/parameters/PadId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of pad memberships",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/PadMemberResponse" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/InsufficientScope" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/pads/{pad_id}/members/{user_id}": {
+      "put": {
+        "tags": ["Sharing"],
+        "summary": "Add or update a pad member role",
+        "operationId": "upsert_member",
+        "x-required-scope": "pads:share",
+        "parameters": [
+          { "$ref": "#/components/parameters/PadId" },
+          { "$ref": "#/components/parameters/UserId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PadMemberRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created or updated pad membership",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PadMemberResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/InsufficientScope" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Sharing"],
+        "summary": "Remove a pad member",
+        "operationId": "delete_member",
+        "x-required-scope": "pads:share",
+        "parameters": [
+          { "$ref": "#/components/parameters/PadId" },
+          { "$ref": "#/components/parameters/UserId" }
+        ],
+        "responses": {
+          "204": { "description": "Member removed" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/InsufficientScope" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/pads/{pad_id}/sharing": {
+      "put": {
+        "tags": ["Sharing"],
+        "summary": "Update pad sharing policy",
+        "operationId": "update_sharing",
+        "x-required-scope": "pads:share",
+        "parameters": [
+          { "$ref": "#/components/parameters/PadId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SharingPolicyRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated pad summary",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PadSummary" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/InsufficientScope" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "tags": ["Search"],
+        "summary": "Search pads by name and content",
+        "operationId": "search_pads",
+        "x-required-scope": "search:read",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "minLength": 0, "maxLength": 200 }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "default": 50, "minimum": 1, "maximum": 100 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching pads and excerpts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/SearchResult" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/InsufficientScope" }
+        }
+      }
+    },
+    "/api/v1/tokens": {
+      "get": {
+        "tags": ["Tokens"],
+        "summary": "List API tokens for the current browser session",
+        "operationId": "list_api_tokens",
+        "description": "Requires an interactive browser session (session cookie). Bearer API tokens cannot list tokens.",
+        "responses": {
+          "200": {
+            "description": "Array of API token metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ApiTokenResponse" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/SessionRequired" }
+        }
+      },
+      "post": {
+        "tags": ["Tokens"],
+        "summary": "Create a scoped API token",
+        "operationId": "create_api_token",
+        "description": "Requires an interactive browser session (session cookie). The raw token is returned once on creation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ApiTokenCreateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created API token including the one-time raw secret",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiTokenCreatedResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/SessionRequired" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        }
+      }
+    },
+    "/api/v1/tokens/{token_id}": {
+      "delete": {
+        "tags": ["Tokens"],
+        "summary": "Revoke an API token",
+        "operationId": "revoke_api_token",
+        "description": "Requires an interactive browser session (session cookie).",
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "Token revoked" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/SessionRequired" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Scoped API token passed in the Authorization: Bearer <token> header."
+      }
+    },
+    "headers": {
+      "ETag": {
+        "description": "Quoted ISO-8601 timestamp representing the current pad version.",
+        "schema": { "type": "string" }
+      }
+    },
+    "parameters": {
+      "PadId": {
+        "name": "pad_id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "UserId": {
+        "name": "user_id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "IfMatch": {
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
+        "description": "ETag timestamp from a prior read or write. Wildcard '*' is rejected.",
+        "schema": { "type": "string" }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Optional client-generated key to safely retry write requests.",
+        "schema": { "type": "string" }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Missing, invalid, or expired credentials",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+          }
+        }
+      },
+      "InsufficientScope": {
+        "description": "Token lacks the required scope",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+          }
+        }
+      },
+      "SessionRequired": {
+        "description": "Operation requires an interactive browser session",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Resource not found or not readable by the caller",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+          }
+        }
+      },
+      "PreconditionFailed": {
+        "description": "If-Match timestamp does not match the current pad version",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+          }
+        }
+      },
+      "PreconditionRequired": {
+        "description": "Missing required If-Match header",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+          }
+        }
+      },
+      "ValidationError": {
+        "description": "Request validation error",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "PadSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "owner_id", "display_name"],
+        "properties": {
+          "id": { "type": "string" },
+          "owner_id": { "type": "string" },
+          "display_name": { "type": "string" },
+          "created_at": { "type": ["string", "null"] },
+          "updated_at": { "type": ["string", "null"] },
+          "sharing_policy": { "type": "string", "default": "private" },
+          "theme": { "type": ["string", "null"] },
+          "is_scratch": { "type": "boolean", "default": false },
+          "pad_type": { "type": "string", "default": "canvas" },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "folder": { "type": ["string", "null"] },
+          "thumbnail_url": { "type": ["string", "null"] },
+          "source_url": { "type": ["string", "null"] }
+        }
+      },
+      "UserMeResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "username", "email", "email_verified"],
+        "properties": {
+          "id": { "type": "string" },
+          "username": { "type": "string" },
+          "email": { "type": "string" },
+          "email_verified": { "type": "boolean" },
+          "name": { "type": ["string", "null"] },
+          "given_name": { "type": ["string", "null"] },
+          "family_name": { "type": ["string", "null"] },
+          "roles": { "type": "array", "items": { "type": "string" } },
+          "last_selected_pad": { "type": ["string", "null"] },
+          "folders": { "type": "array", "items": { "type": "string" } },
+          "pads": { "type": "array", "items": { "$ref": "#/components/schemas/PadSummary" } }
+        }
+      },
+      "PadContentResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pad_id", "pad_type"],
+        "properties": {
+          "pad_id": { "type": "string" },
+          "pad_type": { "type": "string" },
+          "updated_at": { "type": ["string", "null"] },
+          "data": { "type": "object", "additionalProperties": true }
+        }
+      },
+      "PadReadResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pad", "content"],
+        "properties": {
+          "pad": { "$ref": "#/components/schemas/PadSummary" },
+          "content": { "$ref": "#/components/schemas/PadContentResponse" }
+        }
+      },
+      "SearchMatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "excerpt"],
+        "properties": {
+          "element_id": { "type": "string", "default": "" },
+          "text": { "type": "string" },
+          "excerpt": { "type": "string" }
+        }
+      },
+      "SearchResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pad_id", "pad_name", "name_match"],
+        "properties": {
+          "pad_id": { "type": "string" },
+          "pad_name": { "type": "string" },
+          "name_match": { "type": "boolean" },
+          "matches": { "type": "array", "items": { "$ref": "#/components/schemas/SearchMatch" } }
+        }
+      },
+      "ApiErrorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      },
+      "CreatePadRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["display_name"],
+        "properties": {
+          "display_name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "pad_type": {
+            "type": "string",
+            "enum": ["canvas", "document", "kanban", "gantt", "latex", "database"],
+            "default": "canvas"
+          },
+          "content": { "type": ["string", "null"], "maxLength": 2000000 }
+        }
+      },
+      "PadDataUpdateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["data"],
+        "properties": {
+          "data": { "type": "object", "additionalProperties": true }
+        }
+      },
+      "PadMetadataUpdateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "display_name": { "type": ["string", "null"], "minLength": 1, "maxLength": 100 },
+          "theme": { "type": ["string", "null"], "enum": ["light", "dark", null] },
+          "tags": {
+            "type": ["array", "null"],
+            "maxItems": 20,
+            "items": { "type": "string", "maxLength": 50 }
+          },
+          "folder": { "type": ["string", "null"], "maxLength": 80 }
+        }
+      },
+      "PadMemberRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["user_id", "role"],
+        "properties": {
+          "user_id": { "type": "string", "format": "uuid" },
+          "role": { "type": "string", "enum": ["editor", "viewer"] }
+        }
+      },
+      "PadMemberResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "pad_id", "user_id", "role"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "pad_id": { "type": "string", "format": "uuid" },
+          "user_id": { "type": "string", "format": "uuid" },
+          "role": { "type": "string" },
+          "created_at": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "SharingPolicyRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["policy"],
+        "properties": {
+          "policy": { "type": "string", "enum": ["private", "whitelist", "public"] }
+        }
+      },
+      "ApiTokenCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "scopes"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "scopes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "enum": ["me:read", "pads:read", "pads:write", "pads:share", "search:read"]
+            }
+          },
+          "expires_in_days": { "type": "integer", "default": 90, "minimum": 1, "maximum": 365 }
+        }
+      },
+      "ApiTokenResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "token_prefix", "scopes", "expires_at"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "token_prefix": { "type": "string" },
+          "scopes": { "type": "array", "items": { "type": "string" } },
+          "expires_at": { "type": "string", "format": "date-time" },
+          "revoked_at": { "type": ["string", "null"], "format": "date-time" },
+          "last_used_at": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "ApiTokenCreatedResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "token_prefix", "scopes", "expires_at", "token"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "token_prefix": { "type": "string" },
+          "scopes": { "type": "array", "items": { "type": "string" } },
+          "expires_at": { "type": "string", "format": "date-time" },
+          "revoked_at": { "type": ["string", "null"], "format": "date-time" },
+          "last_used_at": { "type": ["string", "null"], "format": "date-time" },
+          "token": { "type": "string" }
+        }
+      }
+    }
+  }
+}
