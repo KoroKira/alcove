@@ -109,3 +109,72 @@ describe('guided empty states', () => {
     await expectDebouncedSave('kanban-col-empty');
   });
 });
+
+describe('kanban palette + empty column density (anti-slop lot 5)', () => {
+  it('renders legacy pastel card colors in the violet/neutral token scale', () => {
+    const { container } = render(
+      <KanbanPad
+        padId="kanban-palette"
+        data={{
+          columns: [{
+            id: 'c1', title: 'Todo',
+            cards: LEGACY_PASTEL.map((color, i) => ({ id: `k${i}`, title: `Card ${i}`, color })),
+          }],
+        }}
+        onDataChange={vi.fn()}
+      />,
+    );
+    const html = container.innerHTML.toLowerCase();
+    for (const pastel of LEGACY_PASTEL) {
+      expect(html).not.toContain(pastel);
+    }
+    expect(html).toContain('var(--ap-accent)');
+    expect(html).toContain('var(--ap-accent2)');
+  });
+
+  it('empty column shows one add action, not a duplicated add row', () => {
+    render(
+      <KanbanPad
+        padId="kanban-col-single-add"
+        data={{ columns: [{ id: 'c1', title: 'Todo', cards: [] }] }}
+        onDataChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: /kanban\.addCard/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^kanban\.add$/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('gantt out-of-period empty state (anti-slop lot 5)', () => {
+  const iso = (offsetDays: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    return d.toISOString().slice(0, 10);
+  };
+
+  it('explains a blank chart when tasks exist outside the window and jumps to them', () => {
+    render(
+      <GanttPad
+        padId="gantt-period"
+        data={{ tasks: [{ id: 't1', name: 'Old phase', start: iso(-200), end: iso(-180), progress: 100 }] }}
+        onDataChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('gantt.emptyPeriodTitle')).toBeInTheDocument();
+    expect(screen.getByText('gantt.emptyPeriodDescription')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /gantt\.emptyPeriodAction/ }));
+    expect(screen.queryByText('gantt.emptyPeriodTitle')).not.toBeInTheDocument();
+  });
+
+  it('shows no period message when a task overlaps the window', () => {
+    render(
+      <GanttPad
+        padId="gantt-period-visible"
+        data={{ tasks: [{ id: 't1', name: 'Current', start: iso(-2), end: iso(10), progress: 10 }] }}
+        onDataChange={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('gantt.emptyPeriodTitle')).not.toBeInTheDocument();
+    expect(screen.queryByText('gantt.emptyTitle')).not.toBeInTheDocument();
+  });
+});

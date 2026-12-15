@@ -60,7 +60,36 @@ interface Props {
 
 /* ─── Constants ─── */
 
-const CARD_COLORS = ['', '#f38ba8', '#fab387', '#f9e2af', '#a6e3a1', '#89dceb', '#89b4fa', '#cba6f7'];
+// Matte violet/neutral scale from the --ap-* tokens (brand violet
+// #534AB7 / #AFA9EC via --ap-accent/--ap-accent2), same scale as the Gantt
+// bars. Was a pastel Catppuccin rainbow. Stored as token expressions so
+// card strips follow the active theme.
+const CARD_COLORS = [
+  '',
+  'var(--ap-accent)',
+  'var(--ap-text2)',
+  'var(--ap-accent2)',
+  'color-mix(in srgb, var(--ap-accent) 60%, var(--ap-text2))',
+  'var(--ap-bg4)',
+  'color-mix(in srgb, var(--ap-accent2) 55%, var(--ap-bg4))',
+  'color-mix(in srgb, var(--ap-accent) 38%, var(--ap-bg4))',
+];
+
+// Cards saved with the old pastel palette render in the new scale instead
+// of keeping the rainbow alive; the stored value is left untouched.
+const LEGACY_CARD_COLORS: Record<string, string> = {
+  '#f38ba8': CARD_COLORS[1]!,
+  '#fab387': CARD_COLORS[7]!,
+  '#f9e2af': CARD_COLORS[6]!,
+  '#a6e3a1': CARD_COLORS[2]!,
+  '#89dceb': CARD_COLORS[5]!,
+  '#89b4fa': CARD_COLORS[4]!,
+  '#cba6f7': CARD_COLORS[3]!,
+};
+
+function resolveCardColor(color: string): string {
+  return LEGACY_CARD_COLORS[color.toLowerCase()] ?? color;
+}
 const SAVE_DEBOUNCE = 600;
 const PRIORITIES: Priority[] = ['none', 'low', 'medium', 'high', 'urgent'];
 
@@ -104,8 +133,8 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
     select: t('kanban.fieldTypeSelect'), checkbox: t('kanban.fieldTypeCheckbox'), url: t('kanban.fieldTypeUrl'),
   };
   const cardColorLabels = [
-    t('kanban.colorNone'), t('kanban.colorPink'), t('kanban.colorOrange'), t('kanban.colorYellow'),
-    t('kanban.colorGreen'), t('kanban.colorCyan'), t('kanban.colorBlue'), t('kanban.colorPurple'),
+    t('kanban.colorNone'), t('kanban.colorViolet'), t('kanban.colorGrey'), t('kanban.colorLightViolet'),
+    t('kanban.colorMutedViolet'), t('kanban.colorDarkGrey'), t('kanban.colorPaleViolet'), t('kanban.colorSlate'),
   ];
   const modalRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<KanbanCard>({ ...card });
@@ -229,10 +258,10 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
           {CARD_COLORS.map((c, index) => (
             <button
               key={c || 'none'}
-              className={`card-modal__color-dot${draft.color === c ? ' card-modal__color-dot--active' : ''}`}
+              className={`card-modal__color-dot${(draft.color ? resolveCardColor(draft.color) : '') === c ? ' card-modal__color-dot--active' : ''}`}
               type="button"
               aria-label={t('kanban.colorLabel', { color: cardColorLabels[index] })}
-              aria-pressed={draft.color === c || (!draft.color && !c)}
+              aria-pressed={(draft.color ? resolveCardColor(draft.color) : '') === c}
               style={{ background: c || 'var(--ap-bg3)' }}
               onClick={() => upd({ color: c || undefined })}
             />
@@ -385,7 +414,7 @@ function Card({
       role="group"
       aria-label={t('kanban.cardLabel', { title: card.title || t('kanban.untitled') })}
       style={{
-        borderLeftColor: card.color || (priority !== 'none' ? priorityColor : 'color-mix(in srgb, var(--ap-accent) 55%, transparent)'),
+        borderLeftColor: card.color ? resolveCardColor(card.color) : (priority !== 'none' ? priorityColor : 'color-mix(in srgb, var(--ap-accent) 55%, transparent)'),
       }}
       draggable
       onDragStart={e => { e.stopPropagation(); onDragStart(card.id, colId); }}
@@ -541,6 +570,7 @@ function Column({
         ))}
       </div>
 
+      {(col.cards.length > 0 || templates.length > 0) && (
       <div className="kanban__add-row">
         <Button variant="ghost" size="sm" className="kanban__add-card" onClick={onAddCard}>
           <Plus size={13} /> {t('kanban.add')}
@@ -577,6 +607,7 @@ function Column({
           </div>
         )}
       </div>
+      )}
     </section>
   );
 }

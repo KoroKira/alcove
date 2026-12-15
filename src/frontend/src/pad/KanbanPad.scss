@@ -38,8 +38,8 @@
 
 .kanban__toolbar-btn {
   align-items: center;
-  background: rgba(var(--ap-accent-rgb, 203,166,247), 0.08);
-  border: 1px solid rgba(var(--ap-accent-rgb, 203,166,247), 0.2);
+  background: rgba(var(--ap-accent-rgb, 83,74,183), 0.08);
+  border: 1px solid rgba(var(--ap-accent-rgb, 83,74,183), 0.2);
   border-radius: var(--ap-radius-sm);
   color: var(--ap-accent, var(--ap-accent));
   cursor: pointer;
@@ -50,7 +50,7 @@
   padding: var(--ap-space-1) 10px;
   transition: all var(--ap-motion-fast);
 
-  &:hover { background: rgba(var(--ap-accent-rgb, 203,166,247), 0.16); }
+  &:hover { background: rgba(var(--ap-accent-rgb, 83,74,183), 0.16); }
 }
 
 /* ── Main area ── */
@@ -125,12 +125,13 @@
   flex-shrink: 0;
   max-height: calc(100vh - 140px);
   padding: var(--ap-space-3);
-  transition: border-color var(--ap-motion-fast), box-shadow var(--ap-motion-fast);
+  transition: border-color var(--ap-motion-fast), background var(--ap-motion-fast);
   width: 280px;
 
   &--drag-over {
+    // Flat tint + border, no glow ring.
+    background: rgba(var(--ap-accent-rgb, 83,74,183), 0.06);
     border-color: var(--ap-accent, var(--ap-accent));
-    box-shadow: 0 0 0 2px rgba(var(--ap-accent-rgb, 203,166,247), 0.18);
   }
 }
 
@@ -164,7 +165,7 @@
 .kanban__col-del {
   color: var(--ap-text2);
 
-  &:hover { background: rgba(var(--ap-red-rgb, 243,139,168), 0.12); color: var(--ap-red, var(--ap-red)); }
+  &:hover { background: rgba(var(--ap-red-rgb, 210,15,57), 0.12); color: var(--ap-red, var(--ap-red)); }
 }
 
 /* ── Cards list ── */
@@ -200,14 +201,13 @@
   border-radius: var(--ap-radius-md);
   cursor: pointer;
   padding: 9px 10px;
-  transition: border-color var(--ap-motion-fast), box-shadow var(--ap-motion-fast), transform var(--ap-motion-fast);
+  transition: border-color var(--ap-motion-fast);
 
   &:hover {
     border-color: color-mix(in srgb, var(--ap-accent) 45%, transparent);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   }
 
-  &:active { cursor: grabbing; transform: scale(0.98); }
+  &:active { cursor: grabbing; }
 }
 
 .kanban__card-top {
@@ -260,7 +260,7 @@
   width: 18px;
 
   .kanban__card:hover & { color: var(--ap-text2); }
-  &:hover { background: rgba(var(--ap-red-rgb, 243,139,168), 0.15); color: var(--ap-red, var(--ap-red)) !important; }
+  &:hover { background: rgba(var(--ap-red-rgb, 210,15,57), 0.15); color: var(--ap-red, var(--ap-red)) !important; }
 }
 
 .kanban__card-meta {
@@ -323,8 +323,8 @@
   justify-content: flex-start;
 
   &:hover {
-    background: rgba(var(--ap-accent-rgb, 203,166,247), 0.07);
-    border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.3);
+    background: rgba(var(--ap-accent-rgb, 83,74,183), 0.07);
+    border-color: rgba(var(--ap-accent-rgb, 83,74,183), 0.3);
     color: var(--ap-accent, var(--ap-accent));
   }
 }
@@ -336,7 +336,7 @@
 .kanban__tpl-btn {
   color: var(--ap-text2);
 
-  &:hover { border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.3); color: var(--ap-accent, var(--ap-accent)); }
+  &:hover { border-color: rgba(var(--ap-accent-rgb, 83,74,183), 0.3); color: var(--ap-accent, var(--ap-accent)); }
 }
 
 .kanban__tpl-menu {
@@ -344,7 +344,7 @@
   border: 1px solid var(--ap-bg3);
   border-radius: var(--ap-radius-md);
   bottom: calc(100% + 4px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--ap-shadow-sm);
   display: flex;
   flex-direction: column;
   min-width: 160px;
@@ -361,7 +361,7 @@
   min-height: 0;
   width: 100%;
 
-  &:hover { background: rgba(var(--ap-accent-rgb, 203,166,247), 0.1); }
+  &:hover { background: rgba(var(--ap-accent-rgb, 83,74,183), 0.1); }
   &:first-child { border-radius: var(--ap-radius-md) var(--ap-radius-md) 0 0; }
   &:last-child { border-radius: 0 0 var(--ap-radius-md) var(--ap-radius-md); }
 }
@@ -382,8 +382,8 @@
 /* ── Card modal ── */
 .card-modal__backdrop {
   align-items: center;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
+  // Matte scrim, no glass blur.
+  background: rgba(0, 0, 0, 0.55);
   display: flex;
   inset: 0;
   justify-content: center;
@@ -394,8 +394,8 @@
 .card-modal {
   background: var(--ap-bg2);
   border: 1px solid var(--ap-bg3);
-  border-radius: var(--ap-radius-xl);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  border-radius: var(--ap-radius-lg);
+  box-shadow: var(--ap-shadow-md);
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -458,7 +458,7 @@
   resize: none;
   width: 100%;
 
-  &:focus { border-bottom-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.4); }
+  &:focus { border-bottom-color: rgba(var(--ap-accent-rgb, 83,74,183), 0.4); }
   &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
 }
 
@@ -475,11 +475,11 @@
   cursor: pointer;
   height: 18px;
   padding: 0;
-  transition: transform var(--ap-motion-fast), border-color var(--ap-motion-fast);
+  transition: border-color var(--ap-motion-fast);
   width: 18px;
 
-  &:hover { transform: scale(1.2); }
-  &--active { border-color: white; transform: scale(1.15); }
+  &:hover { border-color: var(--ap-text2); }
+  &--active { border-color: var(--ap-text0); }
 }
 
 .card-modal__section {
@@ -514,7 +514,7 @@
   width: 100%;
   transition: border-color var(--ap-motion-fast);
 
-  &:focus { border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.3); }
+  &:focus { border-color: rgba(var(--ap-accent-rgb, 83,74,183), 0.3); }
   &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
 }
 
@@ -537,7 +537,7 @@
   transition: border-color var(--ap-motion-fast);
 
   &:focus { border-color: var(--ap-accent2, var(--ap-accent2)); }
-  &--overdue { color: var(--ap-red, var(--ap-red)); border-color: rgba(var(--ap-red-rgb, 243,139,168), 0.3); }
+  &--overdue { color: var(--ap-red, var(--ap-red)); border-color: rgba(var(--ap-red-rgb, 210,15,57), 0.3); }
   &::-webkit-calendar-picker-indicator { filter: invert(0.7); cursor: pointer; }
 }
 
@@ -641,33 +641,38 @@
 
 /* Add property button */
 .card-modal__add-prop-btn {
-  border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.2);
+  border-color: rgba(var(--ap-accent-rgb, 83,74,183), 0.2);
   border-style: dashed;
-  color: rgba(var(--ap-accent-rgb, 203,166,247), 0.6);
+  color: rgba(var(--ap-accent-rgb, 83,74,183), 0.6);
   justify-content: flex-start;
   margin-top: var(--ap-space-1);
   width: 100%;
 
   &:hover {
-    background: rgba(var(--ap-accent-rgb, 203,166,247), 0.07);
-    border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.4);
+    background: rgba(var(--ap-accent-rgb, 83,74,183), 0.07);
+    border-color: rgba(var(--ap-accent-rgb, 83,74,183), 0.4);
     color: var(--ap-accent, var(--ap-accent));
   }
 }
 
 
-/* Guided empty board (no column yet): centered matte card instead of a
-   lone dashed tile in an empty row. */
+/* Guided empty board (no column yet): compact matte card, left-aligned
+   like a tool panel (rare violet edge), not a centered SaaS hero. */
 .kanban__board-empty {
   align-self: center;
   background: var(--ap-bg1);
   border: 1px solid var(--ap-bg3);
-  border-radius: var(--ap-radius-lg);
+  border-left: 3px solid var(--ap-accent);
+  border-radius: var(--ap-radius-md);
   margin: auto;
-  max-width: 420px;
+  max-width: 380px;
   width: 100%;
 
-  .ap-empty { padding: var(--ap-space-6) var(--ap-space-5); }
+  .ap-empty {
+    align-items: flex-start;
+    padding: var(--ap-space-5);
+    text-align: left;
+  }
 }
 
 .kanban__col-title-button {

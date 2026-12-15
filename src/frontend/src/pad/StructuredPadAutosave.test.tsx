@@ -158,7 +158,7 @@ describe('KanbanPad mobile card movement', () => {
     fireEvent.click(screen.getByRole('button', { name: 'kanban.editCard:Préparer la démo' }));
     expect(screen.getByRole('dialog', { name: 'kanban.editCard:Préparer la démo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'kanban.saveAndCloseCard' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'kanban.colorLabel:kanban.colorPink' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'kanban.colorLabel:kanban.colorViolet' })).toHaveAttribute('aria-pressed', 'false');
     const dialog = screen.getByRole('dialog', { name: 'kanban.editCard:Préparer la démo' });
     const lastAction = within(dialog).getByRole('button', { name: 'kanban.delete' });
     lastAction.focus();
@@ -200,7 +200,7 @@ describe('GanttPad keyboard access', () => {
 
 describe.each([
   { name: 'database', Component: DatabasePad, data: firstPad, trigger: 'database.newRow' },
-  { name: 'kanban', Component: KanbanPad, data: { columns: [{ id: 'todo', title: 'Todo', cards: [] }], fieldSchema: [], updated_at: 'version-a' }, trigger: 'kanban.add' },
+  { name: 'kanban', Component: KanbanPad, data: { columns: [{ id: 'todo', title: 'Todo', cards: [] }], fieldSchema: [], updated_at: 'version-a' }, trigger: 'kanban.addCard' },
   { name: 'gantt', Component: GanttPad, data: { tasks: [], fieldSchema: [], updated_at: 'version-a' }, trigger: 'gantt.task' },
 ])('$name metadata changes', ({ Component, data, trigger }) => {
   it('saves the edit after a metadata-only rename', async () => {
@@ -236,7 +236,7 @@ describe.each([
     first: { columns: [{ id: 'todo', title: 'Todo', cards: [] }], fieldSchema: [] },
     second: { columns: [{ id: 'doing', title: 'Second pad', cards: [] }], fieldSchema: [] },
     Component: KanbanPad,
-    trigger: 'kanban.add',
+    trigger: 'kanban.addCard',
   },
   {
     name: 'GanttPad',
