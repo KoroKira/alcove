@@ -43,6 +43,24 @@ _MAX_CHARS = 200_000
 _MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
 
 
+async def _read_upload_capped(file: UploadFile, max_bytes: int) -> bytes:
+    """Read an upload in chunks, aborting with 413 as soon as it crosses
+    max_bytes — never buffer an unbounded file in memory first (issue #109).
+    The ASGI guard in services/upload_cap.py additionally bounds how much
+    Starlette spools to disk before this endpoint even runs."""
+    size = getattr(file, "size", None)
+    if size is not None and size > max_bytes:
+        raise HTTPException(413, "Fichier trop volumineux")
+    chunks: list[bytes] = []
+    total = 0
+    while chunk := await file.read(1024 * 1024):
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(413, "Fichier trop volumineux")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def _persist_pdf(data: bytes, owner_id) -> Optional[str]:
     """Keep uploaded PDFs so an ingested note can reopen its source later."""
     if not SYNC_DIR:
@@ -308,9 +326,7 @@ async def ingest_pdf(
     src_url = None
     filename = "document.pdf"
     if file is not None:
-        data = await file.read()
-        if len(data) > _MAX_UPLOAD_BYTES:
-            raise HTTPException(413, "Fichier trop volumineux")
+        data = await _read_upload_capped(file, _MAX_UPLOAD_BYTES)
         filename = file.filename or filename
         src_url = _persist_pdf(data, user.id)
     elif url:
@@ -318,15 +334,18 @@ async def ingest_pdf(
         if not src_url.startswith(("http://", "https://")):
             raise HTTPException(400, "URL invalide (http/https uniquement)")
         try:
-            resp = await get_public_url(src_url, timeout=30, headers={"User-Agent": _UA})
+            # max_bytes: the body is capped while streaming, not after a
+            # full download into memory (issue #109).
+            resp = await get_public_url(
+                src_url, timeout=30, headers={"User-Agent": _UA},
+                max_bytes=_MAX_UPLOAD_BYTES,
+            )
             resp.raise_for_status()
         except HTTPException:
             raise
         except Exception as e:
             raise HTTPException(502, f"Impossible de récupérer le PDF : {e}")
         data = resp.content
-        if len(data) > _MAX_UPLOAD_BYTES:
-            raise HTTPException(413, "PDF distant trop volumineux")
         filename = src_url.rsplit("/", 1)[-1] or filename
     else:
         raise HTTPException(400, "Fournir un fichier PDF ou une URL")
@@ -910,9 +929,7 @@ async def ingest_file(
     """
     filename = file.filename or "upload"
     ext = os.path.splitext(filename)[1].lower()
-    data = await file.read()
-    if len(data) > _MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "Fichier trop volumineux")
+    data = await _read_upload_capped(file, _MAX_UPLOAD_BYTES)
 
     if not data:
         raise HTTPException(400, "Fichier vide")

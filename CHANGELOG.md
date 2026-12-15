@@ -19,6 +19,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The 14–15 December 2026 upgrade: two days of hardening, design-system work,
 internationalisation and agent tooling, merged PR by PR with green CI.
 
+### Security
+
+- **SSRF ingest hardening** (#109): user-supplied URLs are resolved once,
+  every DNS answer must be globally routable, and the connection is pinned
+  to a validated IP (TLS SNI/Host keep the original hostname) — no DNS
+  rebinding window. Outbound ports restricted to 80/443 by default
+  (`PUBLIC_HTTP_EXTRA_PORTS` to widen), redirects re-validated per hop, and
+  response bodies streamed under a hard cap (`PUBLIC_HTTP_MAX_BYTES`,
+  default 16 MiB; remote PDFs use the upload cap) including decompressed
+  size. Uploads (`/api/ingest/pdf`, `/file`, `/media/transcribe`) are capped
+  while streaming in, before Starlette finishes spooling them to disk.
+
 ### Added
 
 - **Internationalisation**: 1,331 keys × 5 locales (fr, en, de, es, zh-CN),
