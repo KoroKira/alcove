@@ -180,7 +180,7 @@ def test_tools_list_works_without_auth_in_prod_mode(monkeypatch):
     names = {t["name"] for t in body["result"]["tools"]}
     assert names == {
         "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview",
-        "review_queue",
+        "review_queue", "similar_pads",
         "write_note", "append_to_pad", "edit_pad", "organize_pad",
     }
 
@@ -192,7 +192,7 @@ def test_tools_list_unaffected_by_dev_mode_either(monkeypatch):
     response = _run(mcp_router.mcp_endpoint(request))
     body = json.loads(response.body)
 
-    assert len(body["result"]["tools"]) == 10  # + review_queue (#119)
+    assert len(body["result"]["tools"]) == 11  # + review_queue (#119), similar_pads (#122)
 
 
 # ── endpoint dispatch : tools/call requires and uses auth ───────────────────
@@ -277,7 +277,7 @@ def test_readonly_key_catalog_and_direct_write_are_both_fenced(monkeypatch):
     tools = json.loads(listed.body)["result"]["tools"]
     assert {tool["name"] for tool in tools} == {
         "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview",
-        "review_queue",
+        "review_queue", "similar_pads",
     }
     assert all(tool["annotations"]["readOnlyHint"] for tool in tools)
     called = _run(mcp_router.mcp_endpoint(_FakeRequest({"jsonrpc": "2.0", "id": 2,

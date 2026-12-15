@@ -54,6 +54,7 @@ const AddFromLink = lazy(() => import('./ui/AddFromLink'));
 const SmartResearch = lazy(() => import('./ui/SmartResearch'));
 const FlashcardStudio = lazy(() => import('./ui/FlashcardStudio'));
 const ReviewDashboard = lazy(() => import('./ui/ReviewDashboard'));
+const LibraryHealth = lazy(() => import('./ui/LibraryHealth'));
 const shouldShowOnboarding = () => !localStorage.getItem('alcove_onboarded');
 const Onboarding = lazy(() => import('./ui/Onboarding'));
 const UnifiedAddModal = lazy(() => import('./ui/UnifiedAddModal'));
@@ -176,6 +177,7 @@ export default function App() {
   const [shortcutOpen, setShortcutOpen] = useState(false);
   const [flashcardStudioOpen, setFlashcardStudioOpen] = useState(false);
   const [reviewDashboardOpen, setReviewDashboardOpen] = useState(false);
+  const [libraryHealthOpen, setLibraryHealthOpen] = useState(false);
   const [unifiedAddOpen, setUnifiedAddOpen] = useState(false);
   const [currentThemeId, setCurrentThemeId] = useState(() => loadSavedTheme().id ?? DEFAULT_THEME_ID);
   const activeTheme = getTheme(currentThemeId);
@@ -552,6 +554,7 @@ export default function App() {
         onSmartResearch={() => setSmartResearchOpen(true)}
         onFlashcardStudio={() => setFlashcardStudioOpen(true)}
         onReviewDashboard={() => setReviewDashboardOpen(true)}
+        onLibraryHealth={() => setLibraryHealthOpen(true)}
         onNewLatex={() => createNewLatex()}
       />}
 
@@ -886,6 +889,14 @@ export default function App() {
         <Suspense fallback={null}><ReviewDashboard
           onClose={() => setReviewDashboardOpen(false)}
           onStartReview={() => { setReviewDashboardOpen(false); setFlashcardStudioOpen(true); }}
+        /></Suspense>
+      )}
+
+      {/* ── Library health: duplicates & clusters (#122) ── */}
+      {libraryHealthOpen && (
+        <Suspense fallback={null}><LibraryHealth
+          onClose={() => setLibraryHealthOpen(false)}
+          onSelectPad={selectTab}
         /></Suspense>
       )}
 

@@ -429,7 +429,8 @@
     "folderName": "文件夹名称",
     "createFolderAction": "创建文件夹",
     "cancelFolderCreation": "取消创建文件夹",
-    "clearFilter": "清除筛选"
+    "clearFilter": "清除筛选",
+    "libraryHealth": "重复与聚类"
   },
   "templates": {
     "blank": "空白",
@@ -1573,5 +1574,21 @@
     "descQwenCoder1_5b": "Coder 的紧凑版。适合在受限机器上快速补全代码。",
     "descGemma3_12b": "Google 的 Gemma 3 12B。需要 16 GB 以上内存。质量非常高，支持多模态。",
     "descMistralSmall": "Mistral AI 的“小”模型依然非常强大。需要 16-32 GB 内存。"
+  },
+  "libraryHealth": {
+    "title": "重复与聚类",
+    "loading": "正在分析你的资料库…",
+    "loadError": "暂时无法分析。",
+    "duplicatesTitle": "可能的重复",
+    "noDuplicates": "没有可能的重复内容。",
+    "sameSource": "同一来源",
+    "sameTitle": "同一标题",
+    "nearDuplicate": "相似度 {{score}}%",
+    "clustersTitle": "建议的聚类",
+    "noClusters": "没有可建议的聚类。",
+    "clusterCount": "{{count}} 个未归档 pad",
+    "moveToFolder": "归入「{{folder}}」",
+    "moved": "已归档",
+    "moveError": "移动失败，请重试。"
   }
 }

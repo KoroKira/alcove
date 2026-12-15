@@ -69,7 +69,8 @@
     "folderName": "Nom du dossier",
     "createFolderAction": "Créer le dossier",
     "cancelFolderCreation": "Annuler la création du dossier",
-    "clearFilter": "Effacer le filtre"
+    "clearFilter": "Effacer le filtre",
+    "libraryHealth": "Doublons & clusters"
   },
   "contextMenu": {
     "rename": "Renommer",
@@ -1573,5 +1574,21 @@
     "descQwenCoder1_5b": "Version compacte du Coder. Utile pour la complétion de code rapide sur machine contrainte.",
     "descGemma3_12b": "Gemma 3 12B de Google. Nécessite 16+ GB de RAM. Qualité très élevée avec support multimodal.",
     "descMistralSmall": "Le « petit » de Mistral AI reste un modèle très puissant. Nécessite 16-32 GB de RAM."
+  },
+  "libraryHealth": {
+    "title": "Doublons & clusters",
+    "loading": "Analyse de ta base…",
+    "loadError": "Analyse impossible pour le moment.",
+    "duplicatesTitle": "Doublons probables",
+    "noDuplicates": "Aucun doublon probable. Ta base est propre.",
+    "sameSource": "Même source",
+    "sameTitle": "Même titre",
+    "nearDuplicate": "{{score}} % similaire",
+    "clustersTitle": "Clusters suggérés",
+    "noClusters": "Aucun cluster à suggérer : tout est déjà rangé, ou pas assez de pads proches.",
+    "clusterCount": "{{count}} pads non rangés",
+    "moveToFolder": "Ranger dans « {{folder}} »",
+    "moved": "Rangé",
+    "moveError": "Déplacement impossible, réessaie."
   }
 }

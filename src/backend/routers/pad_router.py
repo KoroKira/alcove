@@ -839,6 +839,68 @@ async def pad_by_source(
     return {"exists": False}
 
 
+async def _owner_pads_and_centroids(session: AsyncSession, owner_id: UUID):
+    """Owner pads + centroid embedding per pad (#122), capped scan."""
+    from collections import defaultdict
+
+    from database.models.embedding_model import PadEmbedding
+    from services.similarity import MAX_PADS_SCANNED, PadInfo, centroid
+
+    stmt = (
+        sa_select(PadStore)
+        .where(PadStore.owner_id == owner_id, PadStore.deleted_at.is_(None))
+        .order_by(PadStore.updated_at.desc())
+        .limit(MAX_PADS_SCANNED)
+    )
+    stores = (await session.execute(stmt)).scalars().all()
+    pads = [
+        PadInfo(s.id, s.display_name, s.folder, s.tags, s.source_url)
+        for s in stores
+    ]
+    vectors: dict[str, list] = defaultdict(list)
+    if stores:
+        emb_stmt = sa_select(PadEmbedding.pad_id, PadEmbedding.embedding).where(
+            PadEmbedding.pad_id.in_([s.id for s in stores])
+        )
+        for pad_id, embedding in (await session.execute(emb_stmt)).all():
+            if embedding:
+                vectors[str(pad_id)].append(embedding)
+    centroids = {}
+    for pad_id, rows in vectors.items():
+        c = centroid(rows)
+        if c is not None:
+            centroids[pad_id] = c
+    return pads, centroids
+
+
+@pad_router.get("/duplicates")
+async def pad_duplicates(
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Probable duplicates (#122): same source, same title, or centroid
+    cosine above a conservative threshold. Suggestions only."""
+    from services.similarity import find_duplicates
+
+    pads, centroids = await _owner_pads_and_centroids(session, user.id)
+    duplicates = await run_in_threadpool(find_duplicates, pads, centroids)
+    return {"duplicates": duplicates, "scanned": len(pads)}
+
+
+@pad_router.get("/cluster-suggestions")
+async def pad_cluster_suggestions(
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Ungrouped mutually-similar pads grouped into folder suggestions
+    (#122). Nothing moves without explicit user confirmation."""
+    from services.similarity import suggest_clusters
+
+    pads, centroids = await _owner_pads_and_centroids(session, user.id)
+    clusters = await run_in_threadpool(suggest_clusters, pads, centroids)
+    return {"clusters": clusters, "scanned": len(pads)}
+
+
 @pad_router.get("/{pad_id}")
 async def get_pad(
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_access),
