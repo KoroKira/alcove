@@ -24,6 +24,7 @@ interface Props {
   onClose: () => void;
   onIngest: () => void;                // → ouvre AddFromLink
   onImportObsidian: () => void;        // → ouvre ObsidianImport
+  onImportRecall: () => void;          // → ouvre RecallImport
   onImportBookmarks: () => void;       // → ouvre BookmarksImport
   onShowBookmarklet: () => void;       // → ouvre BookmarkletDialog
   onQuickCapture: () => void;          // → ouvre QuickCapture (note express)
@@ -46,7 +47,7 @@ interface Tile {
 }
 
 export default function UnifiedAddModal({
-  onClose, onIngest, onImportObsidian, onImportBookmarks, onShowBookmarklet, onQuickCapture,
+  onClose, onIngest, onImportObsidian, onImportRecall, onImportBookmarks, onShowBookmarklet, onQuickCapture,
   onCreateCanvas, onCreateDocument, onCreateKanban, onCreateGantt,
   onCreateLatex, onCreateDatabase, onCreateDaily,
 }: Props) {
@@ -76,6 +77,14 @@ export default function UnifiedAddModal({
       title: t('add.obsidian'),
       hint: t('add.obsidianHint'),
       onClick: closeAfter(onImportObsidian),
+      accent: 'ingest',
+    },
+    {
+      key: 'recall',
+      icon: <Import size={20} />,
+      title: t('add.recall'),
+      hint: t('add.recallHint'),
+      onClick: closeAfter(onImportRecall),
       accent: 'ingest',
     },
     {
