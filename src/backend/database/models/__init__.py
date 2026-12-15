@@ -19,6 +19,7 @@ from .invitation_model import InvitationStore, InvitationRequestStore
 from .flashcard_model import FlashcardStore, ReviewEventStore
 from .notification_model import NotificationStore, NotificationPreferenceStore
 from .webhook_model import WebhookStore, WebhookDeliveryStore
+from .pad_comment_model import PadCommentStore
 
 __all__ = [
     'Base',
@@ -41,5 +42,6 @@ __all__ = [
     'NotificationPreferenceStore',
     'WebhookStore',
     'WebhookDeliveryStore',
+    'PadCommentStore',
     'SCHEMA_NAME',
 ]

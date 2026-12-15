@@ -164,3 +164,16 @@ async def authorize_write(session: AsyncSession, principal: Any, resource: Any) 
 
 async def authorize_share(session: AsyncSession, principal: Any, resource: Any) -> bool:
     return await authorize(session, principal, resource, PadAction.SHARE)
+
+
+async def pad_role(session: AsyncSession, principal: Any, resource: Any) -> Optional[PadRole]:
+    """Durable role of principal on a pad, or None for non-members.
+
+    Public-pad readers who hold no membership get None: they may read,
+    but features reserved to collaborators (commenting, mentions) key
+    off this instead of the read check.
+    """
+    user_id = _principal_id(principal)
+    if user_id is None:
+        return None
+    return await _membership_role(session, resource, user_id)

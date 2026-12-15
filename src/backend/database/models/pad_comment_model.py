@@ -1,0 +1,68 @@
+"""Pad comments: one-level threads with mentions and resolution (#73).
+
+A thread is a root comment (``parent_id IS NULL``) plus its replies;
+replies to replies are flattened onto the root by the application
+service, so the tree never grows deeper than one level. Roots may carry
+an optional anchor (``anchor_id``/``anchor_label``) naming the block or
+element they discuss; the label is a snapshot so the thread stays
+readable after the anchored content moves or disappears.
+
+Deletion is soft (``deleted_at``): the body is cleared by the service
+and the row stays so replies keep their context. ``mentioned_user_ids``
+stores the validated recipient ids (JSON list of UUID strings) so edits
+can diff old vs new mentions and only notify the newly added ones.
+"""
+
+from sqlalchemy import CheckConstraint, Column, ForeignKey, Index, String, Text
+from sqlalchemy import JSON
+from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
+from sqlalchemy.types import DateTime
+
+from .base_model import Base, BaseModel, SCHEMA_NAME
+
+
+class PadCommentStore(Base, BaseModel):
+    __tablename__ = "pad_comments"
+    __table_args__ = (
+        CheckConstraint(
+            "parent_id IS NULL OR anchor_id IS NULL",
+            name="ck_pad_comments_anchor_root_only",
+        ),
+        Index("ix_pad_comments_pad_created", "pad_id", "created_at"),
+        Index("ix_pad_comments_pad_parent", "pad_id", "parent_id"),
+        Index("ix_pad_comments_author", "author_id"),
+        {"schema": SCHEMA_NAME},
+    )
+
+    pad_id = Column(
+        PGUUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA_NAME}.pads.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    parent_id = Column(
+        PGUUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA_NAME}.pad_comments.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    author_id = Column(
+        PGUUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA_NAME}.users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    body = Column(Text, nullable=False)
+    anchor_id = Column(String(200), nullable=True)
+    anchor_label = Column(String(200), nullable=True)
+    mentioned_user_ids = Column(
+        JSONB().with_variant(JSON, "sqlite"), nullable=False, default=list
+    )
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    resolved_by = Column(
+        PGUUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA_NAME}.users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    edited_at = Column(DateTime(timezone=True), nullable=True)
+    deleted_at = Column(DateTime(timezone=True), nullable=True)
+
+
+__all__ = ["PadCommentStore"]
