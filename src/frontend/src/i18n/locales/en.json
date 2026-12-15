@@ -1786,5 +1786,65 @@
       "mention": "Mentions",
       "comment": "Comments"
     }
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "intro": "Notify an external system (n8n, Hermes, a script) when your pads change, without polling. Every delivery is signed (HMAC) and logged.",
+    "loading": "Loading webhooks…",
+    "reload": "Retry",
+    "loadFailed": "Could not load webhooks.",
+    "newWebhook": "New webhook",
+    "nameLabel": "Name",
+    "namePlaceholder": "E.g. home n8n",
+    "urlLabel": "Destination URL",
+    "urlHint": "Public HTTPS only: local or private addresses are blocked (SSRF protection). Expose your receiver through a tunnel if needed.",
+    "eventsLabel": "Events",
+    "create": "Create webhook",
+    "busy": "Working…",
+    "created": "Webhook created. Copy the secret now.",
+    "createFailed": "Creating the webhook failed.",
+    "secretLabel": "Signing secret (shown once)",
+    "showSecret": "Show",
+    "hideSecret": "Hide",
+    "copySecret": "Copy secret",
+    "savedSecret": "I saved it",
+    "secretCopied": "Secret copied.",
+    "copyFailed": "Copying failed.",
+    "secretWarning": "This secret will not be shown again. It verifies the X-Alcove-Signature of every delivery.",
+    "secretAcknowledged": "Secret saved.",
+    "yourWebhooks": "Your webhooks",
+    "none": "No webhooks yet.",
+    "active": "active",
+    "inactive": "inactive",
+    "consecutiveFailures": "{{count}} consecutive failures",
+    "activate": "Activate {{name}}",
+    "deactivate": "Deactivate {{name}}",
+    "updateFailed": "Updating the webhook failed.",
+    "sendTest": "Send a test to {{name}}",
+    "testSucceeded": "Test received by {{name}}.",
+    "testFailedStatus": "The test to {{name}} failed ({{status}}).",
+    "testFailed": "Sending the test failed.",
+    "deliveries": "Log for {{name}}",
+    "deliveriesFailed": "Could not load the delivery log.",
+    "noDeliveries": "No deliveries yet.",
+    "attempts": "{{count}} attempt(s)",
+    "delete": "Delete {{name}}",
+    "confirmDelete": "Confirm deleting {{name}}",
+    "deleteWarning": "Delete this webhook and its log?",
+    "deletedMessage": "Webhook {{name}} deleted.",
+    "deleteFailed": "Deleting failed.",
+    "event": {
+      "pad": {
+        "created": "Pad created",
+        "updated": "Pad updated",
+        "deleted": "Pad deleted",
+        "shared": "Pad shared"
+      }
+    },
+    "deliveryStatus": {
+      "pending": "pending",
+      "success": "delivered",
+      "failed": "failed"
+    }
   }
 }

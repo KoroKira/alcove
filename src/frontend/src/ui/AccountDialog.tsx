@@ -5,6 +5,7 @@ import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
 import { useGravatarUrl } from "../lib/gravatar";
 import "./AccountDialog.scss";
 import McpConnections from './McpConnections';
+import Webhooks from './Webhooks';
 
 // Hooks
 import { useAuthStatus } from "../hooks/useAuthStatus";
@@ -46,6 +47,7 @@ const AccountDialog: React.FC<AccountDialogProps> = ({
         </div>
       )}
       {profile && !isLoading && !isError && <McpConnections />}
+      {profile && !isLoading && !isError && <Webhooks />}
       
       {profile && !isLoading && !isError && (
         <div className="account-dialog__profile">

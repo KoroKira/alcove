@@ -1786,5 +1786,65 @@
       "mention": "Menciones",
       "comment": "Comentarios"
     }
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "intro": "Avisa a un sistema externo (n8n, Hermes, un script) cuando cambien tus pads, sin polling. Cada envío va firmado (HMAC) y registrado.",
+    "loading": "Cargando webhooks…",
+    "reload": "Reintentar",
+    "loadFailed": "No se pudieron cargar los webhooks.",
+    "newWebhook": "Nuevo webhook",
+    "nameLabel": "Nombre",
+    "namePlaceholder": "Ej.: n8n en casa",
+    "urlLabel": "URL de destino",
+    "urlHint": "Solo HTTPS público: las direcciones locales o privadas están bloqueadas (protección SSRF). Expón tu receptor mediante un túnel si hace falta.",
+    "eventsLabel": "Eventos",
+    "create": "Crear el webhook",
+    "busy": "En curso…",
+    "created": "Webhook creado. Copia el secreto ahora.",
+    "createFailed": "La creación del webhook falló.",
+    "secretLabel": "Secreto de firma (se muestra una vez)",
+    "showSecret": "Mostrar",
+    "hideSecret": "Ocultar",
+    "copySecret": "Copiar el secreto",
+    "savedSecret": "Ya lo guardé",
+    "secretCopied": "Secreto copiado.",
+    "copyFailed": "La copia falló.",
+    "secretWarning": "Este secreto no se volverá a mostrar. Sirve para verificar la firma X-Alcove-Signature de cada envío.",
+    "secretAcknowledged": "Secreto guardado.",
+    "yourWebhooks": "Tus webhooks",
+    "none": "Aún no hay webhooks.",
+    "active": "activo",
+    "inactive": "inactivo",
+    "consecutiveFailures": "{{count}} fallos consecutivos",
+    "activate": "Activar {{name}}",
+    "deactivate": "Desactivar {{name}}",
+    "updateFailed": "La actualización del webhook falló.",
+    "sendTest": "Enviar una prueba a {{name}}",
+    "testSucceeded": "Prueba recibida por {{name}}.",
+    "testFailedStatus": "La prueba a {{name}} falló ({{status}}).",
+    "testFailed": "El envío de la prueba falló.",
+    "deliveries": "Registro de {{name}}",
+    "deliveriesFailed": "No se pudo cargar el registro.",
+    "noDeliveries": "Aún no hay envíos.",
+    "attempts": "{{count}} intento(s)",
+    "delete": "Eliminar {{name}}",
+    "confirmDelete": "Confirmar la eliminación de {{name}}",
+    "deleteWarning": "¿Eliminar este webhook y su registro?",
+    "deletedMessage": "Webhook {{name}} eliminado.",
+    "deleteFailed": "La eliminación falló.",
+    "event": {
+      "pad": {
+        "created": "Pad creado",
+        "updated": "Pad modificado",
+        "deleted": "Pad eliminado",
+        "shared": "Pad compartido"
+      }
+    },
+    "deliveryStatus": {
+      "pending": "en espera",
+      "success": "entregado",
+      "failed": "fallido"
+    }
   }
 }

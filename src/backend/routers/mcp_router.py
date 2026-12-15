@@ -1423,6 +1423,12 @@ async def _tool_write_note(
     from services.pad_indexing import schedule_pad_indexing
     schedule_pad_indexing(pad.id)
 
+    from services.webhooks import pad_snapshot, schedule_pad_event
+    snapshot = pad_snapshot(pad)
+    snapshot["display_name"] = title[:100]
+    snapshot["pad_type"] = "document"
+    schedule_pad_event(user_id, "pad.created", snapshot)
+
     return {
         "pad_id": str(pad.id),
         "title": title,

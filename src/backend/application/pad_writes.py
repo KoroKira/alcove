@@ -26,6 +26,7 @@ from application.principal import Principal
 from database.models import IdempotencyRecordStore, PadStore
 from database.pad_serialization import serialize_pad
 from domain.pad_schema import stamp_schema_version, validate_pad_data
+from services.webhooks import pad_snapshot, schedule_pad_event
 
 logger = logging.getLogger(__name__)
 
@@ -228,6 +229,7 @@ class PadWriteService:
         await self.session.commit()
         await publish(notification)
         self._reindex(pad.id)
+        schedule_pad_event(pad.owner_id, "pad.created", pad)
         return response, False
 
     async def update_data(
@@ -295,6 +297,9 @@ class PadWriteService:
         await publish(notification)
         await self._invalidate_cache(pad.id)
         self._reindex(pad.id)
+        snapshot = pad_snapshot(pad)
+        snapshot["updated_at"] = updated_at.isoformat()
+        schedule_pad_event(pad.owner_id, "pad.updated", snapshot)
         return response, False
 
     async def update_metadata(
@@ -362,6 +367,11 @@ class PadWriteService:
         )
         await self.session.commit()
         await self._invalidate_cache(pad.id)
+        snapshot = pad_snapshot(pad)
+        if "display_name" in changes:
+            snapshot["display_name"] = changes["display_name"]
+        snapshot["updated_at"] = updated_at.isoformat()
+        schedule_pad_event(pad.owner_id, "pad.updated", snapshot)
         return response, False
 
     @staticmethod

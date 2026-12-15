@@ -1786,5 +1786,65 @@
       "mention": "Mentions",
       "comment": "Commentaires"
     }
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "intro": "Prévenez un système externe (n8n, Hermes, un script) quand vos pads changent, sans polling. Chaque envoi est signé (HMAC) et journalisé.",
+    "loading": "Chargement des webhooks…",
+    "reload": "Réessayer",
+    "loadFailed": "Impossible de charger les webhooks.",
+    "newWebhook": "Nouveau webhook",
+    "nameLabel": "Nom",
+    "namePlaceholder": "Ex. : n8n maison",
+    "urlLabel": "URL de destination",
+    "urlHint": "HTTPS public uniquement : les adresses locales ou privées sont bloquées (protection SSRF). Exposez votre récepteur via un tunnel si besoin.",
+    "eventsLabel": "Événements",
+    "create": "Créer le webhook",
+    "busy": "En cours…",
+    "created": "Webhook créé. Copiez le secret maintenant.",
+    "createFailed": "La création du webhook a échoué.",
+    "secretLabel": "Secret de signature (affiché une seule fois)",
+    "showSecret": "Afficher",
+    "hideSecret": "Masquer",
+    "copySecret": "Copier le secret",
+    "savedSecret": "Je l'ai enregistré",
+    "secretCopied": "Secret copié.",
+    "copyFailed": "La copie a échoué.",
+    "secretWarning": "Ce secret ne sera plus affiché. Il sert à vérifier la signature X-Alcove-Signature de chaque envoi.",
+    "secretAcknowledged": "Secret enregistré.",
+    "yourWebhooks": "Vos webhooks",
+    "none": "Aucun webhook pour l'instant.",
+    "active": "actif",
+    "inactive": "inactif",
+    "consecutiveFailures": "{{count}} échecs consécutifs",
+    "activate": "Activer {{name}}",
+    "deactivate": "Désactiver {{name}}",
+    "updateFailed": "La mise à jour du webhook a échoué.",
+    "sendTest": "Envoyer un test à {{name}}",
+    "testSucceeded": "Test reçu par {{name}}.",
+    "testFailedStatus": "Le test vers {{name}} a échoué ({{status}}).",
+    "testFailed": "L'envoi du test a échoué.",
+    "deliveries": "Journal de {{name}}",
+    "deliveriesFailed": "Impossible de charger le journal.",
+    "noDeliveries": "Aucun envoi pour l'instant.",
+    "attempts": "{{count}} tentative(s)",
+    "delete": "Supprimer {{name}}",
+    "confirmDelete": "Confirmer la suppression de {{name}}",
+    "deleteWarning": "Supprimer ce webhook et son journal ?",
+    "deletedMessage": "Webhook {{name}} supprimé.",
+    "deleteFailed": "La suppression a échoué.",
+    "event": {
+      "pad": {
+        "created": "Pad créé",
+        "updated": "Pad modifié",
+        "deleted": "Pad supprimé",
+        "shared": "Pad partagé"
+      }
+    },
+    "deliveryStatus": {
+      "pending": "en attente",
+      "success": "livré",
+      "failed": "échoué"
+    }
   }
 }

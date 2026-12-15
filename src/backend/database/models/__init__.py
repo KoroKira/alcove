@@ -18,6 +18,7 @@ from .mcp_api_key_model import McpApiKey
 from .invitation_model import InvitationStore, InvitationRequestStore
 from .flashcard_model import FlashcardStore, ReviewEventStore
 from .notification_model import NotificationStore, NotificationPreferenceStore
+from .webhook_model import WebhookStore, WebhookDeliveryStore
 
 __all__ = [
     'Base',
@@ -38,5 +39,7 @@ __all__ = [
     'ReviewEventStore',
     'NotificationStore',
     'NotificationPreferenceStore',
+    'WebhookStore',
+    'WebhookDeliveryStore',
     'SCHEMA_NAME',
 ]
