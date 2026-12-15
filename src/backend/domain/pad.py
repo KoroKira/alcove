@@ -1,5 +1,5 @@
 from uuid import UUID
-from typing import Dict, Any, Optional, List
+from typing import Any, Dict, List, Optional, TypedDict
 from datetime import datetime
 from redis import RedisError
 from sqlalchemy import delete as sa_delete, select, update as sa_update
@@ -9,6 +9,35 @@ import json
 
 from cache import RedisClient
 from database.models.pad_model import PadStore
+from domain.pad_schema import PadContent
+
+
+class PadSummaryDict(TypedDict):
+    """Pad metadata wire shape (see database.pad_serialization.serialize_pad
+    without data/whitelist/worker_id)."""
+
+    id: str
+    owner_id: str
+    display_name: str
+    created_at: Optional[str]
+    updated_at: Optional[str]
+    sharing_policy: str
+    theme: Optional[str]
+    is_scratch: bool
+    pad_type: str
+    tags: List[str]
+    folder: Optional[str]
+    thumbnail_url: Optional[str]
+    source_url: Optional[str]
+
+
+class PadDict(PadSummaryDict):
+    """Full pad wire shape returned by ``Pad.to_dict``."""
+
+    data: Optional[PadContent]
+    whitelist: List[str]
+    worker_id: Optional[str]
+
 from redis.asyncio import Redis as AsyncRedis
 
 class Pad:
@@ -32,7 +61,7 @@ class Pad:
         updated_at: datetime,
         store: PadStore,
         redis: AsyncRedis,
-        data: Dict[str, Any] = None,
+        data: Optional[PadContent] = None,
         sharing_policy: str = "private",
         whitelist: List[UUID] = None,
         worker_id: Optional[str] = None,
@@ -69,7 +98,7 @@ class Pad:
         session: AsyncSession,
         owner_id: UUID,
         display_name: str,
-        data: Dict[str, Any] = default_pad,
+        data: PadContent = default_pad,
         sharing_policy: str = "private",
         whitelist: List[UUID] = None,
     ) -> 'Pad':
@@ -456,7 +485,7 @@ class Pad:
             print(f"Error getting connected users from Redis for pad {self.id}: {e}")
             return []
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> PadDict:
         """Convert to dictionary representation (canonical shape — see
         database.pad_serialization.serialize_pad, the single source of truth)."""
         from database.pad_serialization import serialize_pad

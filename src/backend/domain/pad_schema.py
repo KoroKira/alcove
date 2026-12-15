@@ -1,7 +1,7 @@
 """Versioned, tolerant schemas for pad content (``pads.data`` JSONB).
 
 Phase D of the Alcove upgrade. Historically ``data`` was an untyped
-``Dict[str, Any]`` blob whose shape only the frontend knew. This module
+untyped dict blob whose shape only the frontend knew. This module
 gives each pad type a Pydantic model mirroring the frontend interfaces
 (``src/frontend/src/pad/*.tsx``, ``fieldTypes.ts``) plus a content
 version, and validates writes in *tolerant* mode:
@@ -19,6 +19,13 @@ import logging
 from typing import Any, Dict, List, Literal, Optional, Type, Union
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from domain.json_types import JsonObject, JsonValue
+
+#: Raw pad content as stored in ``pads.data``: a free-form JSON object.
+#: The tolerant models below describe the known shape per pad type;
+#: unknown keys and unmodelled leaves stay plain JSON values.
+PadContent = JsonObject
 
 logger = logging.getLogger(__name__)
 
@@ -66,9 +73,9 @@ class CanvasData(_Tolerant):
     """Excalidraw scene. Elements stay free-form dicts on purpose: the
     fork owns that format, we only check the envelope."""
 
-    elements: List[Dict[str, Any]] = Field(default_factory=list)
-    files: Dict[str, Any] = Field(default_factory=dict)
-    appState: Dict[str, Any] = Field(default_factory=dict)
+    elements: List[JsonObject] = Field(default_factory=list)
+    files: Dict[str, JsonValue] = Field(default_factory=dict)
+    appState: JsonObject = Field(default_factory=dict)
 
 
 class DocumentData(_Tolerant):
@@ -98,7 +105,7 @@ class KanbanColumn(_Tolerant):
 class KanbanCardTemplate(_Tolerant):
     id: str
     name: str
-    card: Dict[str, Any]
+    card: JsonObject  # partial KanbanCard, frontend-owned
 
 
 class KanbanData(_Tolerant):
@@ -126,7 +133,7 @@ class GanttTask(_Tolerant):
 class GanttTaskTemplate(_Tolerant):
     id: str
     name: str
-    task: Dict[str, Any]
+    task: JsonObject  # partial GanttTask, frontend-owned
 
 
 class GanttData(_Tolerant):
@@ -149,7 +156,7 @@ class DbColumn(_Tolerant):
 
 class DbRow(_Tolerant):
     id: str
-    cells: Dict[str, Any] = Field(default_factory=dict)
+    cells: Dict[str, JsonValue] = Field(default_factory=dict)
 
 
 class DatabaseData(_Tolerant):
@@ -168,7 +175,7 @@ class DashboardData(_Tolerant):
     shape is reserved so a future type lands typed from day one."""
 
     widgets: List[DashboardWidget] = Field(default_factory=list)
-    layout: Optional[Any] = None
+    layout: Optional[JsonValue] = None
 
 
 PAD_DATA_MODELS: Dict[str, Type[_Tolerant]] = {
@@ -228,7 +235,7 @@ def validate_pad_data(
     return []
 
 
-def stamp_schema_version(data: Dict[str, Any]) -> Dict[str, Any]:
+def stamp_schema_version(data: PadContent) -> PadContent:
     """Return a copy stamped with the current content version.
 
     Only stamps when absent or older; a newer version from a future

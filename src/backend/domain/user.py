@@ -1,9 +1,62 @@
 from uuid import UUID
-from typing import Dict, Any, Optional, List
+from typing import TYPE_CHECKING, List, Optional, TypedDict
 from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models.user_model import UserStore
+
+if TYPE_CHECKING:
+    from domain.pad import PadSummaryDict
+
+
+class UserDict(TypedDict):
+    """Wire shape returned by ``User.to_dict``."""
+
+    id: str
+    username: str
+    email: str
+    email_verified: bool
+    name: Optional[str]
+    given_name: Optional[str]
+    family_name: Optional[str]
+    roles: List[str]
+    last_selected_pad: Optional[str]
+    created_at: str
+    updated_at: str
+
+
+class UserUpdate(TypedDict, total=False):
+    """Mutable user fields accepted by ``User.update``."""
+
+    username: str
+    email: str
+    email_verified: bool
+    name: Optional[str]
+    given_name: Optional[str]
+    family_name: Optional[str]
+    roles: List[str]
+    last_selected_pad: Optional[UUID]
+
+
+class RealmAccess(TypedDict, total=False):
+    roles: List[str]
+
+
+class OidcUserInfo(TypedDict, total=False):
+    """OIDC userinfo / ID-token claims consumed by ``ensure_exists``.
+
+    Only ``sub`` is guaranteed; the rest depends on the provider scopes
+    (and dev mode fabricates a minimal subset). Extra claims are ignored.
+    """
+
+    sub: str
+    preferred_username: str
+    email: str
+    email_verified: bool
+    name: str
+    given_name: str
+    family_name: str
+    realm_access: RealmAccess
 
 
 class User:
@@ -128,7 +181,7 @@ class User:
         self.updated_at = self._store.updated_at
         return self
 
-    async def update(self, session: AsyncSession, data: Dict[str, Any]) -> 'User':
+    async def update(self, session: AsyncSession, data: UserUpdate) -> 'User':
         """Update user data"""
         for key, value in data.items():
             setattr(self, key, value)
@@ -143,7 +196,7 @@ class User:
             return await self._store.delete(session)
         return False
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> UserDict:
         """Convert to dictionary representation"""
         return {
             "id": str(self.id),
@@ -160,7 +213,7 @@ class User:
         }
 
     @classmethod
-    async def get_open_pads(cls, session: AsyncSession, user_id: UUID) -> List[Dict[str, Any]]:
+    async def get_open_pads(cls, session: AsyncSession, user_id: UUID) -> "List[PadSummaryDict]":
         """Return pads readable by the user.
 
         The method name is retained for legacy callers, but the application
@@ -171,7 +224,7 @@ class User:
         return await PadQueryService(session).list_pads(user_id)
 
     @classmethod
-    async def ensure_exists(cls, session: AsyncSession, user_info: dict) -> 'User':
+    async def ensure_exists(cls, session: AsyncSession, user_info: OidcUserInfo) -> 'User':
         """Ensure a user exists in the database, creating them if they don't"""
         user_id = UUID(user_info['sub'])
         user = await cls.get_by_id(session, user_id)
