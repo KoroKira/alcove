@@ -4,6 +4,7 @@ import { Trash2, Download, CheckCircle, XCircle, AlertCircle, Loader, RefreshCw 
 import type { OllamaModel } from '../hooks/useOllama';
 import './ModelManager.scss';
 import { apiFetch } from '../api/client';
+import { useConfirm } from './primitives';
 
 /* ───────────────── Catalogue ───────────────── */
 
@@ -168,6 +169,7 @@ interface Props {
 
 export default function ModelManager({ installedModels, onModelsChanged, onRefresh }: Props) {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const [tab, setTab] = useState<'installed' | 'catalog'>('installed');
   const [catFilter, setCatFilter] = useState('all');
   const [pulling, setPulling] = useState<string | null>(null);
@@ -183,7 +185,7 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
   const installedNames = installedModels.map(m => m.name);
 
   const handleDelete = async (name: string) => {
-    if (!confirm(t('models.deleteConfirm', { name }))) return;
+    if (!(await confirm({ title: t('models.deleteTitle'), message: t('models.deleteConfirm', { name }), danger: true }))) return;
     setDeleting(name);
     setDeleteError(null);
     try {

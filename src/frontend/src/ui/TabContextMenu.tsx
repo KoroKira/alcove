@@ -5,6 +5,8 @@ import clsx from 'clsx';
 
 import './TabContextMenu.scss';
 import { apiFetch } from '../api/client';
+import { useConfirm, useToast } from './primitives';
+import type { ConfirmOptions } from './primitives';
 import type { AppState } from '@atyrode/excalidraw/types';
 
 const CONTEXT_MENU_SEPARATOR = "separator";
@@ -237,6 +239,11 @@ class TabActionManager implements ActionManager {
   app: { props: Record<string, unknown> };
   sharingPolicy?: string;
   onLeaveSharedPad: (padId: string) => void;
+  // Injected by the TabContextMenu component (hooks live there): the
+  // root ConfirmProvider/ToastProvider outlive this menu, which
+  // unmounts as soon as an action fires.
+  requestConfirm?: (options: ConfirmOptions) => Promise<boolean>;
+  notify?: (message: string, tone: 'warning' | 'error') => void;
 
   constructor(
     padId: string,
@@ -273,15 +280,27 @@ class TabActionManager implements ActionManager {
       this.aiRename();
     } else if (action.name === 'deleteOwnedPad') {
       console.debug('[alcove] Attempting to delete owned pad:', this.padId, this.padName);
-      if (window.confirm(i18n.t('contextMenu.deleteConfirm', { name: this.padName }))) {
-        console.debug('[alcove] User confirmed delete, calling onDelete');
-        this.onDelete(this.padId);
-      }
+      void this.requestConfirm?.({
+        title: i18n.t('contextMenu.delete'),
+        message: i18n.t('contextMenu.deleteConfirm', { name: this.padName }),
+        confirmLabel: i18n.t('contextMenu.delete'),
+        danger: true,
+      }).then(confirmed => {
+        if (confirmed) {
+          console.debug('[alcove] User confirmed delete, calling onDelete');
+          this.onDelete(this.padId);
+        }
+      });
     } else if (action.name === 'leaveSharedPad') {
       console.debug('[alcove] Attempting to leave shared pad:', this.padId, this.padName);
-      if (window.confirm(i18n.t('contextMenu.leaveConfirm', { name: this.padName }))) {
-        this.onLeaveSharedPad(this.padId);
-      }
+      void this.requestConfirm?.({
+        title: i18n.t('contextMenu.leave'),
+        message: i18n.t('contextMenu.leaveConfirm', { name: this.padName }),
+        confirmLabel: i18n.t('contextMenu.leave'),
+        danger: true,
+      }).then(confirmed => {
+        if (confirmed) this.onLeaveSharedPad(this.padId);
+      });
     } else if (action.name === 'toggleSharingPolicy') {
       const newPolicy = this.sharingPolicy === 'public' ? 'private' : 'public';
       this.onUpdateSharingPolicy(this.padId, newPolicy);
@@ -319,7 +338,7 @@ class TabActionManager implements ActionManager {
             .filter(Boolean)
             .join('\n');
       if (!content.trim()) {
-        window.alert(i18n.t('contextMenu.aiRenameEmpty'));
+        this.notify?.(i18n.t('contextMenu.aiRenameEmpty'), 'warning');
         return;
       }
       const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
@@ -327,9 +346,9 @@ class TabActionManager implements ActionManager {
       const { suggestTitle } = await import('../lib/aiPrompts');
       const title = await suggestTitle(model, content, lang);
       if (title) this.onRename(this.padId, title);
-      else window.alert(i18n.t('contextMenu.aiRenameFailed'));
+      else this.notify?.(i18n.t('contextMenu.aiRenameFailed'), 'error');
     } catch (e) {
-      window.alert(i18n.t('contextMenu.aiRenameFailed'));
+      this.notify?.(i18n.t('contextMenu.aiRenameFailed'), 'error');
     }
   }
 }
@@ -357,6 +376,8 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
   onToggleReadLater,
 }) => {
   const { t } = useTranslation();
+  const confirm = useConfirm();
+  const { toast } = useToast();
   const isOwner = currentUserId && tabOwnerId && currentUserId === tabOwnerId;
   const isPadPublic = sharingPolicy === 'public';
   const isReadLater = (currentTags || []).includes('read-later');
@@ -385,6 +406,8 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
 
   const actionManager = new TabActionManager(padId, padName, onRename, onDelete, onUpdateSharingPolicy, onLeaveSharedPad, onUpdateTheme, sharingPolicy, onUpdateTags, currentTags, onToggleReadLater);
   if (onMoveToFolder !== undefined) actionManager.onMoveToFolder = onMoveToFolder;
+  actionManager.requestConfirm = confirm;
+  actionManager.notify = (message, tone) => toast({ message, tone });
 
   // Define menu items
   const menuItemsResult: ContextMenuItems = [];
