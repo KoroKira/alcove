@@ -34,6 +34,20 @@ async function loadSettings() {
   return stored;
 }
 
+function permissionPattern(instance) {
+  // Chrome match patterns cannot carry a port: http://host:18011/* is
+  // invalid and permissions.request() never settles. The host pattern
+  // covers every port of that host, which is what we want anyway.
+  const url = new URL(instance);
+  return `${url.protocol}//${url.hostname}/*`;
+}
+
+async function ensureHostPermission(instance) {
+  const origins = [permissionPattern(instance)];
+  if (await chrome.permissions.contains({ origins })) return true;
+  return chrome.permissions.request({ origins });
+}
+
 async function saveSettings() {
   const instance = normalizeInstance($('instance').value);
   const token = $('token').value.trim();
@@ -42,7 +56,7 @@ async function saveSettings() {
     return null;
   }
   // Ask for host access to exactly this origin, at save time (user gesture).
-  const granted = await chrome.permissions.request({ origins: [`${instance}/*`] });
+  const granted = await ensureHostPermission(instance).catch(() => false);
   if (!granted) {
     setStatus('Permission refusée pour cette instance : la capture ne pourra pas partir.', 'error');
     return null;
@@ -71,6 +85,15 @@ async function pageSelection(tabId) {
   }
 }
 
+async function idempotencyKey(url, text) {
+  // Same page + same text re-clicked = replay; anything else must differ.
+  // Hash the content, not its length (lengths collide across pages).
+  const data = new TextEncoder().encode(`${url}\n${text}`);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `extension-${hex.slice(0, 32)}`;
+}
+
 async function capture() {
   const button = $('capture');
   button.disabled = true;
@@ -87,6 +110,11 @@ async function capture() {
       setStatus('Cette page ne peut pas être capturée (URL non http/https).', 'error');
       return;
     }
+    const granted = await ensureHostPermission(instance).catch(() => false);
+    if (!granted) {
+      setStatus('Permission refusée pour cette instance : la capture ne pourra pas partir.', 'error');
+      return;
+    }
     const text = $('text').value.trim();
     setStatus(text ? 'Capture de la sélection…' : 'Capture de la page…');
     const response = await fetch(`${instance}/api/v1/capture`, {
@@ -95,7 +123,7 @@ async function capture() {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
         // Same tab + same text re-clicked = replay, not a duplicate pad.
-        'Idempotency-Key': `extension-${tab.id}-${tab.url.length}-${text.length}`,
+        'Idempotency-Key': await idempotencyKey(tab.url, text),
       },
       body: JSON.stringify({
         url: tab.url,
@@ -113,7 +141,7 @@ async function capture() {
           : message,
       );
     }
-    setStatus(`Capturé : ${payload.pad.display_name}`, 'ok');
+    setStatus(`Capturé : ${(payload && payload.pad && payload.pad.display_name) || 'pad créé'}`, 'ok');
   } catch (error) {
     setStatus(error instanceof Error ? error.message : 'Échec de la capture.', 'error');
   } finally {
