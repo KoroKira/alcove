@@ -5,6 +5,7 @@ import clsx from 'clsx';
 
 import './TabContextMenu.scss';
 import { apiFetch } from '../api/client';
+import type { AppState } from '@atyrode/excalidraw/types';
 
 const CONTEXT_MENU_SEPARATOR = "separator";
 
@@ -15,7 +16,7 @@ interface Action {
   name: string;
   label: string | (() => string);
   predicate?: () => boolean;
-  checked?: (appState: any) => boolean;
+  checked?: (appState: Partial<AppState>) => boolean;
   dangerous?: boolean;
 }
 
@@ -35,7 +36,7 @@ interface ContextMenuProps {
 interface ActionManager {
   executeAction: (action: Action, source: string) => void;
   app: {
-    props: any;
+    props: Record<string, unknown>;
   };
 }
 
@@ -233,7 +234,7 @@ class TabActionManager implements ActionManager {
   onToggleReadLater?: (padId: string, newTags: string[]) => void;
   onMoveToFolder?: (padId: string) => void;
   currentTags?: string[];
-  app: any;
+  app: { props: Record<string, unknown> };
   sharingPolicy?: string;
   onLeaveSharedPad: (padId: string) => void;
 
@@ -314,7 +315,7 @@ class TabActionManager implements ActionManager {
       const content: string = typeof data.content === 'string'
         ? data.content
         : (data.elements ?? [])
-            .map((el: any) => (typeof el.text === 'string' ? el.text : ''))
+            .map((el: { text?: unknown }) => (typeof el.text === 'string' ? el.text : ''))
             .filter(Boolean)
             .join('\n');
       if (!content.trim()) {

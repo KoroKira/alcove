@@ -2,8 +2,13 @@ import { DEFAULT_SETTINGS } from '../constants';
 import type { AppState } from '@atyrode/excalidraw/types';
 
 /** Keep Excalidraw's renderer-required collaborator collection on partial updates. */
-export function ensureCanvasCollaborators(appState: Partial<AppState>): Partial<AppState> {
-  return { ...appState, collaborators: appState.collaborators ?? new Map() };
+export function ensureCanvasCollaborators<K extends keyof AppState>(
+  appState: Pick<AppState, K>,
+): Pick<AppState, K> & { collaborators: AppState['collaborators'] } {
+  return {
+    ...appState,
+    collaborators: (appState as Partial<AppState>).collaborators ?? new Map(),
+  };
 }
 
 function parseHex(hex: string): [number, number, number] | null {

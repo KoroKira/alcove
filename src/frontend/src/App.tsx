@@ -252,7 +252,7 @@ export default function App() {
         ...resolveCanvasItemColors(current, ink, previousCanvasInkRef.current),
         collaborators: current.collaborators,
       }),
-    } as any);
+    });
     previousCanvasInkRef.current = ink;
   }, [currentThemeId, selectedTabId, excalidrawAPI, isDocumentMode, canvasColors, tabs]);
 
@@ -298,7 +298,12 @@ export default function App() {
     pendingTemplateRef.current = null;
     if (!tmpl.elements.length) return;
     setTimeout(() => {
-      excalidrawAPI.updateScene({ elements: tmpl.elements as any, appState: (tmpl.appState || {}) as any });
+      // Template elements are plain scene objects; Excalidraw restores and
+      // validates them on updateScene, so assert the scene-data shape here.
+      excalidrawAPI.updateScene({
+        elements: tmpl.elements,
+        appState: tmpl.appState || {},
+      } as unknown as Parameters<typeof excalidrawAPI.updateScene>[0]);
     }, 400);
   }, [excalidrawAPI, selectedTabId, isDocumentMode]);
 

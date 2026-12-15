@@ -5,7 +5,8 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Tab } from '../hooks/usePadTabs';
-import { serializeVideoMeta, VideoMeta } from '../lib/videoMeta';
+import { serializeVideoMeta, VideoMeta, type VideoChapter } from '../lib/videoMeta';
+import type { TranscriptSegment } from '../lib/videoReport';
 import './AddFromLink.scss';
 import { apiFetch } from '../api/client';
 import { Select } from './primitives';
@@ -20,10 +21,30 @@ interface Props {
   tabs: Tab[];
 }
 
+/** Extractor metadata: known fields typed, anything else the backend
+ * sends is preserved verbatim for the video-meta persistence round-trip. */
+interface IngestedMetadata {
+  source_url?: string;
+  description?: string;
+  author?: string;
+  duration?: number;
+  chapters?: VideoChapter[];
+  transcript_segments?: TranscriptSegment[];
+  upload_date?: string;
+  video_id?: string;
+  thumbnail?: string;
+  filename?: string;
+  language?: string;
+  diarized?: boolean;
+  has_transcript?: boolean;
+  whisper_language?: string;
+  [key: string]: unknown;
+}
+
 interface Ingested {
   title: string;
   markdown: string;
-  metadata: Record<string, any>;
+  metadata: IngestedMetadata;
   source_type: 'web' | 'pdf' | 'youtube' | 'media';
 }
 
@@ -129,10 +150,10 @@ async function videoReport(
   let lastError: string | null = null;
   await runVideoReport(model, {
     title: ing.title,
-    url: md.source_url,
+    ...(md.source_url !== undefined ? { url: md.source_url } : {}),
     description: md.description ?? '',
     author: md.author ?? '',
-    duration: md.duration,
+    ...(md.duration !== undefined ? { duration: md.duration } : {}),
     chapters: md.chapters || [],
     transcript_segments: md.transcript_segments || [],
     lang: L,
