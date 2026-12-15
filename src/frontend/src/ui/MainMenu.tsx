@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
 import type { MainMenu as MainMenuType } from '@atyrode/excalidraw';
 
-import { LogOut, SquarePlus, LayoutDashboard, User, Text, Settings, Terminal, FileText, FlaskConical, FileCode, MonitorPlay, Grid3X3, BookOpen, PenLine, CalendarDays, Network, Command, Archive, Sparkles } from 'lucide-react';
+import { LogOut, SquarePlus, LayoutDashboard, User, Text, Settings, Terminal, FileText, FlaskConical, FileCode, MonitorPlay, Grid3X3, BookOpen, PenLine, CalendarDays, Network, Command, Archive, MessageSquare } from 'lucide-react';
 import { useGravatarUrl } from '../lib/gravatar';
 
 // Components
@@ -304,7 +304,7 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
         <MainMenu.Item icon={<Command />} onClick={() => onCommandPalette?.()}>
           {t('mainMenu.searchCommands')}
         </MainMenu.Item>
-        <MainMenu.Item icon={<Sparkles />} onClick={() => onChat?.()}>
+        <MainMenu.Item icon={<MessageSquare />} onClick={() => onChat?.()}>
           {t('mainMenu.aiChat')}
         </MainMenu.Item>
         <MainMenu.Item icon={<BookOpen />} onClick={() => onOpenDashboard?.()}>

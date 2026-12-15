@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { X, BookOpen, Sparkles, RotateCcw, ChevronRight, Check, Zap, AlertCircle, Meh } from 'lucide-react';
+import { X, BookOpen, Layers, RotateCcw, ChevronRight, Check, Zap, AlertCircle, Meh } from 'lucide-react';
 import type { Tab } from '../hooks/usePadTabs';
 import { FSRSCard, Rating, review, today, newCard, migrateFromSM2 } from '../lib/fsrs';
 import { logReview } from '../lib/reviewActivity';
@@ -372,7 +372,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
                 onClick={generate}
                 disabled={!selectedIds.size || status !== 'idle'}
               >
-                <Sparkles size={13} />
+                <Layers size={13} />
                 {status === 'generating' ? t('flashcardStudio.generating') : t('flashcardStudio.generateAi')}
               </button>
             </div>
@@ -444,7 +444,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
 
             {!pending && !cards.length && (
               <div className="fc-studio__empty">
-                <BookOpen size={48} opacity={0.15} />
+                <BookOpen size={22} aria-hidden="true" />
                 <p>{t('flashcardStudio.emptySelect')}<br /><strong>{t('flashcardStudio.extractQa')}</strong> {t('flashcardStudio.emptyOr')} <strong>{t('flashcardStudio.generateAi')}</strong></p>
               </div>
             )}
@@ -456,7 +456,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
                   <div className="fc-studio__progress-fill" style={{ width: `${progress}%` }} />
                 </div>
                 <div className="fc-studio__progress-label">
-                  {queueIdx + 1} / {queue.length} · ✅ {score.ok} ❌ {score.ko}
+                  {queueIdx + 1} / {queue.length} · ✓ {score.ok} · ✕ {score.ko}
                 </div>
 
                 {/* Card */}
@@ -508,7 +508,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
 
             {!pending && cards.length > 0 && done && (
               <div className="fc-studio__done">
-                <span className="fc-studio__done-emoji">🎉</span>
+                <span className="fc-studio__done-icon"><Check size={20} aria-hidden="true" /></span>
                 <h2>{t('flashcardStudio.sessionDone')}</h2>
                 <p>{t('flashcardStudio.scoreSummary', { ok: score.ok, ko: score.ko })}</p>
                 <button className="fc-studio__btn fc-studio__btn--extract" style={{ marginTop: 16 }} onClick={() => startSession(cards)}>
@@ -519,7 +519,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
 
             {!pending && cards.length > 0 && !done && queue.length === 0 && (
               <div className="fc-studio__done">
-                <span className="fc-studio__done-emoji">✨</span>
+                <span className="fc-studio__done-icon"><Layers size={20} aria-hidden="true" /></span>
                 <h2>{t('flashcardStudio.noCardsDue')}</h2>
                 <p>{t('flashcardStudio.allUpToDate')}</p>
                 <button className="fc-studio__btn fc-studio__btn--extract" style={{ marginTop: 16 }} onClick={() => { setDueOnly(false); startSession(cards); }}>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Telescope, Loader2, CheckCircle, Sparkles, AlertCircle } from 'lucide-react';
+import { X, Telescope, Loader2, CheckCircle, Search, AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import './AddFromLink.scss';
 import { apiFetch } from '../api/client';
@@ -72,7 +72,7 @@ export default function SmartResearch({ onClose, onCreated }: Props) {
       if (!res || !res.content) throw new Error(t('smartResearch.noSynthesis'));
 
       const date = new Date().toLocaleDateString(i18n.language);
-      const header = `${t('smartResearch.noteHeader', { date, count: res.sources.length })}${res.intent ? `\n> 🎯 ${res.intent}` : ''}`;
+      const header = `${t('smartResearch.noteHeader', { date, count: res.sources.length })}${res.intent ? `\n> ${res.intent}` : ''}`;
       const content = [`# ${t('smartResearch.noteTitle', { topic: topicText })}`, header, res.content, `${t('smartResearch.sourcesHeading')}\n\n${res.sources_md}`].join('\n\n');
 
       log(t('smartResearch.creatingNote'));
@@ -154,7 +154,7 @@ export default function SmartResearch({ onClose, onCreated }: Props) {
             {error && <div className="addlink__error"><AlertCircle size={12} /> {error}</div>}
             <div className="addlink__footer">
               <button className="addlink__primary" disabled={!topic.trim()} onClick={run}>
-                <Sparkles size={14} /> {t('smartResearch.search')}
+                <Search size={14} /> {t('smartResearch.search')}
               </button>
             </div>
           </div>

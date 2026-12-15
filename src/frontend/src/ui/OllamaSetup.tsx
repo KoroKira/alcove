@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { CheckCircle, XCircle, AlertCircle, Loader, ChevronDown, ChevronUp } from 'lucide-react';
+import { Check, CheckCircle, XCircle, AlertCircle, Loader, ChevronDown, ChevronUp } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
+import AlcoveArch from './AlcoveArch';
 import './OllamaSetup.scss';
 import { apiFetch } from '../api/client';
 
@@ -19,7 +20,7 @@ const MODELS: Model[] = [
     id: 'llama3.2',
     i18nKey: 'llama32',
     name: 'Llama 3.2 · 3B',
-    badgeColor: '#f9e2af',
+    badgeColor: '#534AB7',
     ram: '~3 GB RAM',
     size: '2.0 GB',
     recommended: true,
@@ -28,7 +29,7 @@ const MODELS: Model[] = [
     id: 'llama3.2:1b',
     i18nKey: 'llama32_1b',
     name: 'Llama 3.2 · 1B',
-    badgeColor: '#89dceb',
+    badgeColor: 'var(--ap-text2)',
     ram: '~1.5 GB RAM',
     size: '1.3 GB',
   },
@@ -36,7 +37,7 @@ const MODELS: Model[] = [
     id: 'qwen2.5',
     i18nKey: 'qwen25',
     name: 'Qwen 2.5 · 7B',
-    badgeColor: '#cba6f7',
+    badgeColor: 'var(--ap-text2)',
     ram: '~6 GB RAM',
     size: '4.7 GB',
   },
@@ -44,7 +45,7 @@ const MODELS: Model[] = [
     id: 'mistral',
     i18nKey: 'mistral',
     name: 'Mistral · 7B',
-    badgeColor: '#89b4fa',
+    badgeColor: 'var(--ap-text2)',
     ram: '~5 GB RAM',
     size: '4.1 GB',
   },
@@ -52,7 +53,7 @@ const MODELS: Model[] = [
     id: 'gemma2:2b',
     i18nKey: 'gemma2_2b',
     name: 'Gemma 2 · 2B',
-    badgeColor: '#a6e3a1',
+    badgeColor: 'var(--ap-text2)',
     ram: '~2 GB RAM',
     size: '1.6 GB',
   },
@@ -60,7 +61,7 @@ const MODELS: Model[] = [
     id: 'llama3.1:8b',
     i18nKey: 'llama31_8b',
     name: 'Llama 3.1 · 8B',
-    badgeColor: '#f38ba8',
+    badgeColor: 'var(--ap-text2)',
     ram: '~8 GB RAM',
     size: '4.7 GB',
   },
@@ -153,7 +154,7 @@ export default function OllamaSetup({ onDone }: Props) {
     <div className="ollama-setup">
       {/* Header */}
       <div className="ollama-setup__hero">
-        <div className="ollama-setup__logo">🦙</div>
+        <div className="ollama-setup__logo"><AlcoveArch size={26} /></div>
         <h2 className="ollama-setup__title">{t('ollamaSetup.title')}</h2>
         <p className="ollama-setup__sub">
           <Trans i18nKey="ollamaSetup.subtitle" components={{ strong: <strong /> }} />
@@ -234,7 +235,7 @@ export default function OllamaSetup({ onDone }: Props) {
       ) : (
         /* Success screen */
         <div className="ollama-setup__success">
-          <div className="ollama-setup__success-icon">✅</div>
+          <div className="ollama-setup__success-icon"><Check size={20} aria-hidden="true" /></div>
           <div className="ollama-setup__success-title">{t('ollamaSetup.readyTitle')}</div>
           <div className="ollama-setup__success-sub">
             <Trans

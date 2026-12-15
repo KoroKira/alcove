@@ -380,11 +380,21 @@
     gap: 8px;
     text-align: center;
 
-    h2 { color: var(--ap-text0, var(--ap-text0)); font-size: 22px; font-weight: 800; margin: 0; }
+    h2 { color: var(--ap-text0); font-size: 17px; font-weight: 700; margin: 0; }
     p { color: var(--ap-text2, var(--ap-text2)); font-size: 14px; margin: 0; }
   }
 
-  &__done-emoji { font-size: 52px; line-height: 1; }
+  &__done-icon {
+    align-items: center;
+    background: rgba(var(--ap-accent-rgb), 0.12);
+    border: 1px solid rgba(var(--ap-accent-rgb), 0.3);
+    border-radius: var(--ap-radius-md);
+    color: var(--ap-accent);
+    display: flex;
+    height: 36px;
+    justify-content: center;
+    width: 36px;
+  }
 }
 
 // Keep/discard step + persisted queue entry (#119) — same violet tokens

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  X, Link2, FileText, Youtube, Globe, Loader2, CheckCircle, AlertCircle, Sparkles, Mic,
+  X, Link2, FileText, Youtube, Globe, Loader2, CheckCircle, AlertCircle, FilePlus2, Mic,
+  User, CalendarDays, Headphones,
   PlayCircle, XCircle, Podcast,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -335,9 +336,9 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
   /* ── Markdown builders ── */
   const buildHeader = (ing: Ingested): string => {
     const md = ing.metadata || {};
-    const src = md.source_url ? `🔗 [${md.source_url}](${md.source_url})` : '';
-    const author = md.author ? ` · 👤 ${md.author}` : '';
-    const date = md.upload_date ? ` · 📅 ${fmtDate(md.upload_date)}` : '';
+    const src = md.source_url ? `[${md.source_url}](${md.source_url})` : '';
+    const author = md.author ? ` · ${md.author}` : '';
+    const date = md.upload_date ? ` · ${fmtDate(md.upload_date)}` : '';
     return `> [!NOTE] Source\n> ${[src].filter(Boolean).join('')}${author}${date}`;
   };
 
@@ -366,7 +367,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     parts.push(buildHeader(ing));
     if (body) parts.push(body);
     parts.push(`## ${t('addFromLink.notesHeading')}\n\n`);
-    parts.push(`---\n\n> 📄 ${t('addFromLink.fullSource')} : [[${sourceTitle}]]`);
+    parts.push(`---\n\n> ${t('addFromLink.fullSource')} : [[${sourceTitle}]]`);
     return parts.join('\n\n');
   };
 
@@ -758,11 +759,11 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
               <div className="addlink__preview-type">{SOURCE_ICON[ingested.source_type]} {ingested.source_type}</div>
               <div className="addlink__preview-title">{ingested.title}</div>
               <div className="addlink__preview-meta">
-                {m.author && <span>👤 {m.author}</span>}
-                {m.upload_date && <span>📅 {fmtDate(m.upload_date)}</span>}
+                {m.author && <span><User size={12} aria-hidden="true" /> {m.author}</span>}
+                {m.upload_date && <span><CalendarDays size={12} aria-hidden="true" /> {fmtDate(m.upload_date)}</span>}
                 {ingested.source_type === 'youtube' && <span>{m.has_transcript ? t('addFromLink.transcriptOk') : t('addFromLink.noSubtitles')}</span>}
-                {(ingested.source_type === 'media' || ingested.source_type === 'audio') && m.language && <span>🌐 {m.language}</span>}
-                {ingested.source_type === 'audio' && typeof m.duration === 'number' && <span>🎧 {Math.round(m.duration / 60)} min</span>}
+                {(ingested.source_type === 'media' || ingested.source_type === 'audio') && m.language && <span><Globe size={12} aria-hidden="true" /> {m.language}</span>}
+                {ingested.source_type === 'audio' && typeof m.duration === 'number' && <span><Headphones size={12} aria-hidden="true" /> {Math.round(m.duration / 60)} min</span>}
                 <span>{t('addFromLink.characters', { count: Math.round(ingested.markdown.length / 1000) })}</span>
               </div>
               <div className="addlink__preview-snippet">{ingested.markdown.slice(0, 240)}…</div>
@@ -842,7 +843,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
             <div className="addlink__footer">
               <button className="addlink__ghost" onClick={() => { setStep('input'); setIngested(null); }}>{t('addFromLink.back')}</button>
               <button className="addlink__primary" onClick={run}>
-                <Sparkles size={14} /> {t('addFromLink.create')}
+                <FilePlus2 size={14} /> {t('addFromLink.create')}
               </button>
             </div>
           </div>

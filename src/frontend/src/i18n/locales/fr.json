@@ -1189,7 +1189,7 @@
     "subtitle": "Ollama fait tourner des modèles d'IA directement sur votre Mac, <strong>sans envoyer vos données</strong> sur internet.",
     "chooseModel": "Choisissez un modèle",
     "installing": "Installation en cours…",
-    "install": "🚀 Installer & Démarrer · {{name}}",
+    "install": "Installer & Démarrer · {{name}}",
     "details": "Détails",
     "inProgress": "En cours…",
     "networkError": "Erreur réseau : {{message}}",
@@ -1198,27 +1198,27 @@
     "openAssistant": "Ouvrir l'assistant IA →",
     "models": {
       "llama32": {
-        "badge": "⭐ Recommandé",
+        "badge": "Recommandé",
         "desc": "Meilleur équilibre vitesse / qualité pour un usage quotidien. Idéal pour commencer."
       },
       "llama32_1b": {
-        "badge": "⚡ Très rapide",
+        "badge": "Très rapide",
         "desc": "Ultra-léger. Parfait si votre Mac a peu de RAM libre. Réponses basiques."
       },
       "qwen25": {
-        "badge": "🇫🇷 FR/EN",
+        "badge": "FR/EN",
         "desc": "Multilingue par design. Excellent en français. Recommandé si vous écrivez principalement en FR."
       },
       "mistral": {
-        "badge": "🧠 Raisonnement",
+        "badge": "Raisonnement",
         "desc": "Très fort en logique, code et analyse. Modèle français (Mistral AI)."
       },
       "gemma2_2b": {
-        "badge": "⚡ Compact",
+        "badge": "Compact",
         "desc": "Modèle Google, surprenant pour sa taille. Bonne qualité dans peu d'espace."
       },
       "llama31_8b": {
-        "badge": "🏆 Qualité max",
+        "badge": "Qualité max",
         "desc": "La meilleure qualité parmi les modèles locaux légers. Nécessite un Mac récent."
       }
     }

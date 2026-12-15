@@ -9,6 +9,13 @@
     <meta name="theme-color" content="#534ab7" />
 
     <title>Whiteboard IDE — Alcove</title>
+    <!-- Self-hosted Excalidraw fonts (anti-slop lot 7): without this the
+         library falls back to https://esm.sh for its font files, which
+         font-src 'self' rightly blocks. The build copies the package's
+         dist/prod/fonts to /fonts (see vite.config.mts), so the first
+         FontFace source is same-origin; vite.config.mts also drops
+         the library's esm.sh fallback source, so it is never fetched. -->
+    <script>window.EXCALIDRAW_ASSET_PATH = '/';</script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate icon" type="image/png" href="/assets/images/favicon.png" />
   </head>

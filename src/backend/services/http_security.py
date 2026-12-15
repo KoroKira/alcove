@@ -15,6 +15,9 @@ CSP choices, driven by what the SPA actually loads today:
   Self-hosting the tesseract assets would let us drop these three origins.
 - ``style-src 'unsafe-inline'``: React inline styles plus Monaco/Excalidraw
   injected stylesheets.
+- ``font-src 'self' data:``: Excalidraw fonts are self-hosted under
+  ``/fonts/`` (EXCALIDRAW_ASSET_PATH + the vite copy plugin), so the
+  library's esm.sh fallback is never fetched and needs no allowance.
 - ``img-src/media-src https:``: Gravatar avatars and user-embedded external
   images/videos in pads; ``data:``/``blob:`` for pasted images and PDF
   previews.

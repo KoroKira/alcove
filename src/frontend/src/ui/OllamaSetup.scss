@@ -8,14 +8,12 @@
 }
 
 .ollama-setup__hero {
-  text-align: center;
-  padding: 24px 20px 16px;
+  padding: 18px 20px 14px;
   border-bottom: 1px solid var(--ap-bg2);
 }
 
 .ollama-setup__logo {
-  font-size: 36px;
-  line-height: 1;
+  line-height: 0;
   margin-bottom: 8px;
 }
 
@@ -222,13 +220,20 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  padding: 32px 20px;
+  padding: 24px 20px;
   text-align: center;
 }
 
 .ollama-setup__success-icon {
-  font-size: 48px;
-  line-height: 1;
+  align-items: center;
+  background: rgba(var(--ap-accent-rgb), 0.12);
+  border: 1px solid rgba(var(--ap-accent-rgb), 0.3);
+  border-radius: var(--ap-radius-md);
+  color: var(--ap-accent);
+  display: flex;
+  height: 36px;
+  justify-content: center;
+  width: 36px;
 }
 
 .ollama-setup__success-title {

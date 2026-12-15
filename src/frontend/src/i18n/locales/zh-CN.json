@@ -1189,7 +1189,7 @@
     "subtitle": "Ollama 直接在您的 Mac 上运行 AI 模型，<strong>不会将您的数据发送</strong>到互联网。",
     "chooseModel": "选择一个模型",
     "installing": "正在安装…",
-    "install": "🚀 安装并启动 · {{name}}",
+    "install": "安装并启动 · {{name}}",
     "details": "详情",
     "inProgress": "进行中…",
     "networkError": "网络错误：{{message}}",
@@ -1198,27 +1198,27 @@
     "openAssistant": "打开 AI 助手 →",
     "models": {
       "llama32": {
-        "badge": "⭐ 推荐",
+        "badge": "推荐",
         "desc": "速度与质量的最佳平衡，适合日常使用。非常适合入门。"
       },
       "llama32_1b": {
-        "badge": "⚡ 非常快",
+        "badge": "非常快",
         "desc": "超轻量。如果您的 Mac 可用内存较少，这是理想选择。回答较为基础。"
       },
       "qwen25": {
-        "badge": "🇫🇷 FR/EN",
+        "badge": "FR/EN",
         "desc": "天生多语言。法语表现优秀。如果您主要用法语写作，推荐使用。"
       },
       "mistral": {
-        "badge": "🧠 推理",
+        "badge": "推理",
         "desc": "在逻辑、代码和分析方面非常出色。法国模型（Mistral AI）。"
       },
       "gemma2_2b": {
-        "badge": "⚡ 紧凑",
+        "badge": "紧凑",
         "desc": "Google 模型，体积小却令人惊艳。以较小空间提供良好质量。"
       },
       "llama31_8b": {
-        "badge": "🏆 最高质量",
+        "badge": "最高质量",
         "desc": "轻量本地模型中的最佳质量。需要较新的 Mac。"
       }
     }

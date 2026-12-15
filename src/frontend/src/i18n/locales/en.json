@@ -1189,7 +1189,7 @@
     "subtitle": "Ollama runs AI models directly on your Mac, <strong>without sending your data</strong> to the internet.",
     "chooseModel": "Choose a model",
     "installing": "Installing…",
-    "install": "🚀 Install & Start · {{name}}",
+    "install": "Install & Start · {{name}}",
     "details": "Details",
     "inProgress": "In progress…",
     "networkError": "Network error: {{message}}",
@@ -1198,27 +1198,27 @@
     "openAssistant": "Open the AI assistant →",
     "models": {
       "llama32": {
-        "badge": "⭐ Recommended",
+        "badge": "Recommended",
         "desc": "Best speed/quality balance for everyday use. Ideal to get started."
       },
       "llama32_1b": {
-        "badge": "⚡ Very fast",
+        "badge": "Very fast",
         "desc": "Ultra-light. Perfect if your Mac has little free RAM. Basic answers."
       },
       "qwen25": {
-        "badge": "🇫🇷 FR/EN",
+        "badge": "FR/EN",
         "desc": "Multilingual by design. Excellent in French. Recommended if you mainly write in French."
       },
       "mistral": {
-        "badge": "🧠 Reasoning",
+        "badge": "Reasoning",
         "desc": "Very strong at logic, code and analysis. French model (Mistral AI)."
       },
       "gemma2_2b": {
-        "badge": "⚡ Compact",
+        "badge": "Compact",
         "desc": "Google model, surprising for its size. Good quality in little space."
       },
       "llama31_8b": {
-        "badge": "🏆 Max quality",
+        "badge": "Max quality",
         "desc": "The best quality among lightweight local models. Requires a recent Mac."
       }
     }

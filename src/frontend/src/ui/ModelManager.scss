@@ -131,7 +131,7 @@
 .model-mgr__filter {
   background: var(--ap-bg2);
   border: 1px solid var(--ap-bg3);
-  border-radius: 20px;
+  border-radius: var(--ap-radius-md);
   color: var(--ap-text2);
   cursor: pointer;
   font-family: inherit;

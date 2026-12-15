@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { X, Wand2, Save, Play } from 'lucide-react';
+import { X, SlidersHorizontal, Save, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { THEMES, type Theme, applyTheme, getTheme } from '../themes';
 import './ThemeBuilder.scss';
@@ -125,7 +125,7 @@ export default function ThemeBuilder({ onClose, onSaved, onApply, initialThemeId
 
         {/* Header */}
         <div className="theme-builder__header">
-          <span className="theme-builder__title"><Wand2 size={16} /> {t('themeBuilder.title')}</span>
+          <span className="theme-builder__title"><SlidersHorizontal size={16} /> {t('themeBuilder.title')}</span>
           <div className="theme-builder__header-right">
             <button className="theme-builder__close" onClick={onClose} aria-label={t('themeBuilder.close')}><X size={16} /></button>
           </div>

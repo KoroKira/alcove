@@ -1189,7 +1189,7 @@
     "subtitle": "Ollama lässt KI-Modelle direkt auf Ihrem Mac laufen, <strong>ohne Ihre Daten</strong> ins Internet zu senden.",
     "chooseModel": "Wählen Sie ein Modell",
     "installing": "Installation läuft…",
-    "install": "🚀 Installieren & starten · {{name}}",
+    "install": "Installieren & starten · {{name}}",
     "details": "Details",
     "inProgress": "Läuft…",
     "networkError": "Netzwerkfehler: {{message}}",
@@ -1198,27 +1198,27 @@
     "openAssistant": "KI-Assistenten öffnen →",
     "models": {
       "llama32": {
-        "badge": "⭐ Empfohlen",
+        "badge": "Empfohlen",
         "desc": "Bestes Verhältnis von Geschwindigkeit und Qualität für den Alltag. Ideal für den Einstieg."
       },
       "llama32_1b": {
-        "badge": "⚡ Sehr schnell",
+        "badge": "Sehr schnell",
         "desc": "Ultraleicht. Perfekt, wenn Ihr Mac wenig freien RAM hat. Einfache Antworten."
       },
       "qwen25": {
-        "badge": "🇫🇷 FR/EN",
+        "badge": "FR/EN",
         "desc": "Von Grund auf mehrsprachig. Hervorragend auf Französisch. Empfohlen, wenn Sie hauptsächlich auf Französisch schreiben."
       },
       "mistral": {
-        "badge": "🧠 Logik",
+        "badge": "Logik",
         "desc": "Sehr stark in Logik, Code und Analyse. Französisches Modell (Mistral AI)."
       },
       "gemma2_2b": {
-        "badge": "⚡ Kompakt",
+        "badge": "Kompakt",
         "desc": "Google-Modell, überraschend für seine Größe. Gute Qualität auf wenig Raum."
       },
       "llama31_8b": {
-        "badge": "🏆 Maximale Qualität",
+        "badge": "Maximale Qualität",
         "desc": "Die beste Qualität unter den leichten lokalen Modellen. Erfordert einen neueren Mac."
       }
     }
