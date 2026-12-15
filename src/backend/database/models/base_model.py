@@ -1,5 +1,5 @@
 from uuid import uuid4
-from typing import Any, Dict
+from typing import Dict
 
 from sqlalchemy import Column, DateTime, UUID, func, MetaData
 from sqlalchemy.orm import DeclarativeMeta, declarative_base
@@ -23,6 +23,11 @@ class BaseModel:
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     
-    def to_dict(self) -> Dict[str, Any]:
-        """Convert model instance to dictionary"""
+    def to_dict(self) -> Dict[str, object]:
+        """Convert model instance to dictionary.
+
+        Generic column dump: values are whatever the columns hold
+        (UUID, datetime, JSON, ...), hence ``object`` rather than a
+        JSON type. Concrete models override with a precise TypedDict.
+        """
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}

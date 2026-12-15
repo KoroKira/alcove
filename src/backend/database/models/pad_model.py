@@ -1,5 +1,5 @@
 import logging
-from typing import Dict, Any, Optional, List, TYPE_CHECKING
+from typing import List, Optional, TYPE_CHECKING, TypedDict
 from uuid import UUID
 from datetime import datetime
 
@@ -8,12 +8,28 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship, Mapped
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from domain.json_types import JsonObject
+
 from .base_model import Base, BaseModel, SCHEMA_NAME
 
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from .user_model import UserStore
+
+
+class PadStoreDict(TypedDict):
+    """Wire shape returned by ``PadStore.to_dict``."""
+
+    id: str
+    owner_id: str
+    display_name: str
+    data: JsonObject
+    sharing_policy: str
+    whitelist: List[str]
+    created_at: str
+    updated_at: str
+
 
 class PadStore(Base, BaseModel):
     """Combined model and repository for pad storage"""
@@ -67,7 +83,7 @@ class PadStore(Base, BaseModel):
         session: AsyncSession,
         owner_id: UUID,
         display_name: str,
-        data: Dict[str, Any],
+        data: JsonObject,
         sharing_policy: str = "private",
         whitelist: List[UUID] = []
     ) -> 'PadStore':
@@ -139,7 +155,7 @@ class PadStore(Base, BaseModel):
             await session.refresh(self)
         return result.rowcount > 0
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> PadStoreDict:
         """Convert to dictionary representation"""
         return {
             "id": str(self.id),

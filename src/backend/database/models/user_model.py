@@ -1,4 +1,4 @@
-from typing import List, Optional, Dict, Any, TYPE_CHECKING
+from typing import List, Optional, TYPE_CHECKING, TypedDict
 from uuid import UUID
 from datetime import datetime
 
@@ -10,7 +10,47 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .base_model import Base, BaseModel, SCHEMA_NAME
 
 if TYPE_CHECKING:
+    from domain.pad import PadSummaryDict
+
     from .pad_model import PadStore
+
+
+class UserStoreDict(TypedDict):
+    """Wire shape returned by ``UserStore.to_dict``."""
+
+    id: str
+    username: str
+    email: str
+    email_verified: bool
+    name: Optional[str]
+    given_name: Optional[str]
+    family_name: Optional[str]
+    roles: List[str]
+    folders: List[str]
+    open_pads: List[str]
+    last_selected_pad: Optional[str]
+    created_at: str
+    updated_at: str
+
+
+class UserStoreUpdate(TypedDict, total=False):
+    """Mutable columns accepted by ``UserStore.update``.
+
+    Superset of ``domain.user.UserUpdate`` plus the store-only
+    ``open_pads``/``folders`` columns updated internally.
+    """
+
+    username: str
+    email: str
+    email_verified: bool
+    name: Optional[str]
+    given_name: Optional[str]
+    family_name: Optional[str]
+    roles: List[str]
+    folders: List[str]
+    open_pads: List[UUID]
+    last_selected_pad: Optional[UUID]
+
 
 class UserStore(Base, BaseModel):
     """Combined model and repository for user storage"""
@@ -111,7 +151,7 @@ class UserStore(Base, BaseModel):
         return result.scalars().all()
 
     @classmethod
-    async def get_open_pads(cls, session: AsyncSession, user_id: UUID) -> List[Dict[str, Any]]:
+    async def get_open_pads(cls, session: AsyncSession, user_id: UUID) -> List["PadSummaryDict"]:
         """Get all pad IDs that the user has access to (both open pads and owned pads)"""
         from .pad_model import PadStore  # Import here to avoid circular imports
         
@@ -161,7 +201,7 @@ class UserStore(Base, BaseModel):
         await session.refresh(self)
         return self
 
-    async def update(self, session: AsyncSession, data: Dict[str, Any]) -> 'UserStore':
+    async def update(self, session: AsyncSession, data: UserStoreUpdate) -> 'UserStore':
         """Update user data"""
         for key, value in data.items():
             setattr(self, key, value)
@@ -175,7 +215,7 @@ class UserStore(Base, BaseModel):
         await session.commit()
         return result.rowcount > 0
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> UserStoreDict:
         """Convert to dictionary representation"""
         return {
             "id": str(self.id),
