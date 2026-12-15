@@ -276,6 +276,9 @@ async def ingest_web(body: IngestUrlRequest, _: UserSession = Depends(require_au
 class IngestSuggestionsRequest(BaseModel):
     title: str = ""
     markdown: str = ""
+    # Capture flow: the pad already exists, exclude it from its own
+    # neighbours (it would otherwise always be its closest match).
+    exclude_pad_id: Optional[str] = None
 
 
 @ingest_router.post("/suggestions")
@@ -306,7 +309,7 @@ async def ingest_suggestions(
         stores = (await session.execute(stmt)).scalars().all()
         pads = [
             PadInfo(s.id, s.display_name, s.folder, s.tags, s.source_url)
-            for s in stores
+            for s in stores if str(s.id) != (body.exclude_pad_id or "")
         ]
         vectors: dict[str, list] = defaultdict(list)
         if stores:

@@ -41,10 +41,12 @@ interface Props {
   title: string;
   markdown: string;
   lang: 'fr' | 'en';
+  /** Capture flow: exclude the just-created pad from its own neighbours. */
+  excludePadId?: string;
   onChange: (selection: IngestSelection) => void;
 }
 
-export default function IngestSuggestions({ title, markdown, lang, onChange }: Props) {
+export default function IngestSuggestions({ title, markdown, lang, excludePadId, onChange }: Props) {
   const { t } = useTranslation();
   const [backend, setBackend] = useState<BackendSuggestions | null>(null);
   const [backendDone, setBackendDone] = useState(false);
@@ -65,7 +67,7 @@ export default function IngestSuggestions({ title, markdown, lang, onChange }: P
     // Folder/cluster + vocabulary tags from the server (read-only).
     apiFetch('/api/ingest/suggestions', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, markdown: markdown.slice(0, 20000) }),
+      body: JSON.stringify({ title, markdown: markdown.slice(0, 20000), exclude_pad_id: excludePadId ?? null }),
     })
       .then(async (resp) => {
         if (!resp.ok) throw new Error(String(resp.status));
@@ -110,7 +112,7 @@ export default function IngestSuggestions({ title, markdown, lang, onChange }: P
     })();
 
     return () => { cancelled = true; };
-  }, [title, markdown, lang]);
+  }, [title, markdown, lang, excludePadId]);
 
   useEffect(() => {
     onChange({

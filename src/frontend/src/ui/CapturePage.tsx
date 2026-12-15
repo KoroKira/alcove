@@ -193,6 +193,7 @@ export default function CapturePage() {
                   title={result.pad.display_name}
                   markdown={suggestContent}
                   lang={i18n.language.startsWith('fr') ? 'fr' : 'en'}
+                  excludePadId={result.pad.id}
                   onChange={setSelection}
                 />
                 {applyState === 'applied' ? (
