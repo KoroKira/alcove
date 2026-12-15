@@ -5,9 +5,13 @@ import CommandPalette from './CommandPalette';
 import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
 import { apiV1 } from '../api/client';
 
-vi.mock('../api/client', () => ({
-  apiV1: { search: vi.fn().mockResolvedValue([]) },
-}));
+// Partial mock: vitest runs with isolate:false, so a full-module mock here
+// leaks into other files sharing the worker (usePadTabs lost apiFetch and
+// its initial query never resolved). Keep the real client, stub search only.
+vi.mock('../api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/client')>();
+  return { ...actual, apiV1: { ...actual.apiV1, search: vi.fn().mockResolvedValue([]) } };
+});
 
 const callbacks = {
   onSelectPad: vi.fn(),
