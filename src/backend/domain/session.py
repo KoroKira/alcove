@@ -1,4 +1,48 @@
-from typing import Optional, Dict, Any, Tuple
+from typing import Dict, List, Optional, Tuple, TypedDict
+
+from domain.json_types import JsonValue
+
+
+class SessionEvent(TypedDict):
+    """One login/logout audit entry appended by ``track_event``."""
+
+    type: str
+    timestamp: float
+    metadata: Dict[str, JsonValue]
+
+
+class SessionData(TypedDict, total=False):
+    """Session record stored as JSON in Redis.
+
+    Normally the Keycloak token response verbatim (access/refresh/id
+    tokens plus expiry fields); in dev mode a minimal record with
+    ``dev_session`` and identity claims instead. Every key is optional
+    because the two shapes share almost nothing. ``events`` is added
+    by ``track_event``.
+    """
+
+    access_token: str
+    refresh_token: str
+    id_token: str
+    token_type: str
+    expires_in: int
+    refresh_expires_in: int
+    scope: str
+    session_state: str
+    dev_session: bool
+    sub: str
+    username: str
+    email: str
+    name: str
+    events: List[SessionEvent]
+
+
+class OAuthStateRecord(TypedDict):
+    """Short-lived OIDC flow record written by ``set_oauth_state``."""
+
+    session_id: str
+    return_mode: str
+
 import json
 import logging
 import time
@@ -26,7 +70,7 @@ class Session:
         self.oidc_config = oidc_config
         self._jwks_client = None
 
-    async def get(self, session_id: str) -> Optional[Dict[str, Any]]:
+    async def get(self, session_id: str) -> Optional[SessionData]:
         """
         Get session data from Redis.
         
@@ -46,7 +90,7 @@ class Session:
             logger.exception("Error retrieving session")
         return None
 
-    async def set(self, session_id: str, data: Dict[str, Any], expiry: int) -> bool:
+    async def set(self, session_id: str, data: SessionData, expiry: int) -> bool:
         """
         Store session data in Redis with expiry in seconds.
         
@@ -110,7 +154,7 @@ class Session:
             logger.exception("Error storing OIDC state")
             return False
 
-    async def consume_oauth_state(self, state: str) -> Optional[Dict[str, Any]]:
+    async def consume_oauth_state(self, state: str) -> Optional[OAuthStateRecord]:
         """Atomically retrieve and delete a short-lived OIDC state record."""
         try:
             value = await self.redis_client.getdel(self._oauth_state_key(state))
@@ -149,7 +193,7 @@ class Session:
         base = self.oidc_config.get('internal_server_url') or self.oidc_config['server_url']
         return f"{base}/realms/{self.oidc_config['realm']}/protocol/openid-connect/token"
 
-    def is_token_expired(self, token_data: Dict[str, Any], buffer_seconds: int = 30) -> bool:
+    def is_token_expired(self, token_data: SessionData, buffer_seconds: int = 30) -> bool:
         """
         Check if the access token is expired.
 
@@ -190,7 +234,7 @@ class Session:
             logger.exception("Error checking token expiration")
             return True
 
-    async def refresh_token(self, session_id: str, token_data: Dict[str, Any]) -> Tuple[bool, Dict[str, Any]]:
+    async def refresh_token(self, session_id: str, token_data: SessionData) -> Tuple[bool, SessionData]:
         """
         Refresh the access token using the refresh token.
         
@@ -249,7 +293,7 @@ class Session:
             self._jwks_client = PyJWKClient(jwks_url)
         return self._jwks_client
 
-    async def track_event(self, session_id: str, event_type: str, metadata: Dict[str, Any] = None) -> bool:
+    async def track_event(self, session_id: str, event_type: str, metadata: Optional[Dict[str, JsonValue]] = None) -> bool:
         """
         Track a session event (login, logout, etc.).
         
