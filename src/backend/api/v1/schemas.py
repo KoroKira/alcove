@@ -160,6 +160,20 @@ class ShareLinkResolveResponse(StrictModel):
     content: Optional[PadContentResponse] = None
 
 
+class GuestCommentCreateRequest(StrictModel):
+    """Guest comment through a commenter share link (#63).
+
+    The link token travels in the ``X-Share-Token`` header, never in
+    the body or URL. ``guest_name`` is the display name shown next to
+    the comment; there is no account behind it.
+    """
+
+    pad_id: UUID
+    body: StrictStr = Field(min_length=1, max_length=4000)
+    guest_name: StrictStr = Field(min_length=1, max_length=80)
+    parent_id: Optional[UUID] = None
+
+
 class SharingPolicyRequest(StrictModel):
     policy: Literal["private", "whitelist", "public"]
 

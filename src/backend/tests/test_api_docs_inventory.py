@@ -27,6 +27,16 @@ EXCLUDED_ROUTES: dict[tuple[str, str], str] = {
         "token itself, no scope or session; documented in the Guest "
         "share links section of docs/API.md"
     ),
+    ("GET", "/api/v1/share-links/comments"): (
+        "guest comment threads (#63): authenticated by the link token "
+        "in the X-Share-Token header, no scope or session; documented "
+        "in the Guest share links section of docs/API.md"
+    ),
+    ("POST", "/api/v1/share-links/comments"): (
+        "guest comment creation (#63): authenticated by the link token "
+        "in the X-Share-Token header, no scope or session; documented "
+        "in the Guest share links section of docs/API.md"
+    ),
 }
 
 _INVENTORY_RE = re.compile(

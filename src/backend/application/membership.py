@@ -571,6 +571,7 @@ class MembershipService:
         folder: Optional[str] = None,
         role: str = "viewer",
         expires_at: Optional[datetime] = None,
+        owner_id: Optional[UUID] = None,
     ) -> tuple[ShareLinkStore, str]:
         """Create a guest link; returns the row and the one-time raw token."""
         if role not in VALID_LINK_ROLES:
@@ -584,7 +585,9 @@ class MembershipService:
             owner_id = pad.owner_id
         else:
             folder = _validate_folder(folder or "")
-            owner_id = principal.id
+            # A folder admin manages links on the owner's folder; the
+            # caller names that owner explicitly (default: their own).
+            owner_id = owner_id or principal.id
             await self._require_folder_share(principal, owner_id, folder)
 
         token = secrets.token_urlsafe(32)
@@ -621,6 +624,7 @@ class MembershipService:
         *,
         pad_id: Optional[UUID] = None,
         folder: Optional[str] = None,
+        owner_id: Optional[UUID] = None,
     ) -> list[ShareLinkStore]:
         if (pad_id is None) == (folder is None):
             raise ValidationError("List links for exactly one pad or folder")
@@ -630,9 +634,10 @@ class MembershipService:
             stmt = select(ShareLinkStore).where(ShareLinkStore.pad_id == pad_id)
         else:
             folder = _validate_folder(folder or "")
-            await self._require_folder_share(principal, principal.id, folder)
+            owner_id = owner_id or principal.id
+            await self._require_folder_share(principal, owner_id, folder)
             stmt = select(ShareLinkStore).where(
-                ShareLinkStore.owner_id == principal.id,
+                ShareLinkStore.owner_id == owner_id,
                 ShareLinkStore.folder == folder,
             )
         rows = (await self.session.execute(

@@ -346,6 +346,21 @@ async def read_pad(
         return await serve_index_html(request, response, pad_id)
 
 
+@app.api_route("/guest", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/guest/{token}", methods=["GET", "HEAD"], include_in_schema=False)
+async def read_guest(request: Request, token: str = ""):
+    """Guest share-link page (issue #63).
+
+    Serves the SPA like ``/capture``; the frontend renders the guest
+    view and resolves the token through the API. Generated links put
+    the token in the URL fragment (``/guest#<token>``) so it never
+    reaches server logs; the ``/guest/<token>`` path form is accepted
+    for hand-built links. The token is deliberately not validated
+    here: unknown, expired and revoked links must look identical.
+    """
+    return await serve_index_html(request)
+
+
 @app.api_route("/capture", methods=["GET", "HEAD"], include_in_schema=False)
 async def read_capture(request: Request):
     """Zero-friction capture page (bookmarklet target, PWA share target).

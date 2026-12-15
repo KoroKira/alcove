@@ -383,8 +383,9 @@ before fine-grained roles existed were promoted to `commenter` by the
 migration, because they could already comment; downgrade a grant to
 `viewer` to revoke commenting. Resolving a thread needs authorship or
 the `write` action (editor, admin, owner). Guest share links carry at
-most `commenter`, but there is no guest comment surface yet: the link
-resolves to read access until the guest page lands.
+most `commenter`: a `viewer` link reads the pad and its comment
+threads, a `commenter` link also posts comments under a typed display
+name, both without an account (see Guest share links below).
 
 ### GET /api/v1/pads/{pad_id}/members
 
@@ -438,8 +439,12 @@ folder inheritance and ownership resolved), or `null`:
 ### DELETE /api/v1/folders/{folder}/members/{user_id}
 
 Scope: `pads:share`. These mirror the pad member endpoints for one of
-**your** folders (folder admins may manage them too). The grant is
-inherited by every pad of yours currently in that folder.
+**your** folders. A folder admin managing someone else's folder passes
+`?owner_id=<folder owner id>` (the share dialog does this when the
+folder's pads belong to another user); without it, the folder is
+resolved among your own. The grant is inherited by every pad of the
+folder owner currently in that folder. The folder share-link
+endpoints below accept the same `owner_id` parameter.
 
 ### POST /api/v1/pads/{pad_id}/share-links
 
@@ -456,10 +461,32 @@ or `commenter` and optional `expires_at`. The creation response
 carries the raw `token` exactly once; only its SHA-256 digest is
 stored. `GET` lists links (never the token), `DELETE` revokes one.
 
-`GET /api/v1/share-links/resolve?token=…[&pad_id=…]` needs no account:
-the token is the credential. It returns the role, the pad summaries
-(one pad, or the folder's pads) and, for a single pad, its content.
+`GET /api/v1/share-links/resolve` needs no account: the token is the
+credential. Send it in the `X-Share-Token` header (the guest page
+does, so the token never lands in URLs or access logs); the `token`
+query parameter stays accepted for compatibility, and `pad_id` selects
+one pad of a folder link. It returns the role, the pad summaries (one
+pad, or the folder's pads) and, for a single pad, its content.
 Unknown, expired and revoked tokens all return `404`.
+
+The share dialog copies a guest-page URL of the form
+`/guest#<token>` (token in the fragment, never sent to the server);
+`/guest/<token>` is also accepted. The guest page renders the pad
+read-only, lists the folder's pads for folder links, and shows the
+comment threads.
+
+Guest comments use the same header token, no account:
+
+- `GET /api/v1/share-links/comments?pad_id=…` — comment threads for
+  the pad (`viewer` and `commenter` links). The payload mirrors the
+  member comment list minus the participant list: member usernames
+  stay inside the workspace.
+- `POST /api/v1/share-links/comments` — post as a guest
+  (`commenter` links only; `viewer` links get `403`). Body:
+  `{"pad_id": "…", "body": "…", "guest_name": "…", "parent_id": null}`.
+  The comment carries the typed `guest_name` and the link id instead
+  of an author account; guest `@tokens` never notify anyone. The pad
+  owner (or the thread author, for replies) is notified.
 
 ### DELETE /api/v1/pads/{pad_id}/members/{user_id}
 

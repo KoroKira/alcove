@@ -1,5 +1,12 @@
 """Pad comments: one-level threads with mentions and resolution (#73).
 
+Guest comments (#63) come through a commenter share link without an
+account: ``author_id`` is NULL, ``guest_name`` carries the display name
+the guest typed, and ``share_link_id`` records which link let them in
+(SET NULL on link deletion, so history survives revocation cleanup).
+Exactly one of ``author_id`` / ``guest_name`` is set — enforced by the
+``ck_pad_comments_author_xor_guest`` check.
+
 A thread is a root comment (``parent_id IS NULL``) plus its replies;
 replies to replies are flattened onto the root by the application
 service, so the tree never grows deeper than one level. Roots may carry
@@ -31,6 +38,12 @@ class PadCommentStore(Base, BaseModel):
         Index("ix_pad_comments_pad_created", "pad_id", "created_at"),
         Index("ix_pad_comments_pad_parent", "pad_id", "parent_id"),
         Index("ix_pad_comments_author", "author_id"),
+        Index("ix_pad_comments_share_link", "share_link_id"),
+        CheckConstraint(
+            "(author_id IS NOT NULL AND guest_name IS NULL)"
+            " OR (author_id IS NULL AND guest_name IS NOT NULL)",
+            name="ck_pad_comments_author_xor_guest",
+        ),
         {"schema": SCHEMA_NAME},
     )
 
@@ -44,10 +57,18 @@ class PadCommentStore(Base, BaseModel):
         ForeignKey(f"{SCHEMA_NAME}.pad_comments.id", ondelete="CASCADE"),
         nullable=True,
     )
+    # NULL for guest comments (see module docstring); the XOR check
+    # constraint keeps member and guest authorship mutually exclusive.
     author_id = Column(
         PGUUID(as_uuid=True),
         ForeignKey(f"{SCHEMA_NAME}.users.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
+    )
+    guest_name = Column(String(80), nullable=True)
+    share_link_id = Column(
+        PGUUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA_NAME}.share_links.id", ondelete="SET NULL"),
+        nullable=True,
     )
     body = Column(Text, nullable=False)
     anchor_id = Column(String(200), nullable=True)

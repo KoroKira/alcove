@@ -282,18 +282,19 @@ def hash_share_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-async def share_link_role(
+async def resolve_share_link_for_pad(
     session: AsyncSession,
     token: str,
     pad: Any,
     *,
     now: Optional[datetime] = None,
-) -> Optional[PadRole]:
-    """Role a guest share-link token grants on ``pad``, or ``None``.
+) -> Optional[tuple[ShareLinkStore, PadRole]]:
+    """``(link, role)`` a guest share-link token grants on ``pad``, or None.
 
     The link must target this pad directly, or the folder this pad lives
     in (same owner), be unrevoked and unexpired. Link roles are capped at
     commenter by construction (see ``LINK_ROLES`` and the DB constraint).
+    Guest comments record the link id, hence returning the row too.
     """
     if not token:
         return None
@@ -316,4 +317,16 @@ async def share_link_role(
     else:
         return None
     role = _parse_role(link.role)
-    return role if role in LINK_ROLES else None
+    return (link, role) if role in LINK_ROLES else None
+
+
+async def share_link_role(
+    session: AsyncSession,
+    token: str,
+    pad: Any,
+    *,
+    now: Optional[datetime] = None,
+) -> Optional[PadRole]:
+    """Role a guest share-link token grants on ``pad``, or ``None``."""
+    resolved = await resolve_share_link_for_pad(session, token, pad, now=now)
+    return resolved[1] if resolved else None
