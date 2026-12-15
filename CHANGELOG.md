@@ -1,0 +1,121 @@
+# Changelog
+
+All notable changes to Alcove are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+> **Versioning note.** The `v1.0.0` tag already exists and points at an older
+> commit (`fffd082`, "brand: fix hero image path and drop AI-generation
+> mention"). It is documented below as-is; it has not been moved. Everything
+> merged since — including the large 14–15 December 2026 upgrade — lives under
+> **[Unreleased]** until the next release is cut (see
+> [docs/RELEASE.md](docs/RELEASE.md)). The frontend package is at `1.0.0`;
+> the CLI (`0.1.0`) and the MCP server (`1.1.0`) version on their own cycles
+> and are not bumped in lockstep with the app.
+
+## [Unreleased]
+
+The 14–15 December 2026 upgrade: two days of hardening, design-system work,
+internationalisation and agent tooling, merged PR by PR with green CI.
+
+### Added
+
+- **Internationalisation**: 1,331 keys × 5 locales (fr, en, de, es, zh-CN),
+  browser-language detection with French fallback.
+- **CLI** (`0.1.0`, #92): `search`, `capture`, `list`, `export`, `whoami` —
+  Python standard library only, authenticated with scoped API tokens.
+- **Scoped API tokens** (#96): creation/management UI in Settings, used by the
+  CLI; tokens are scope-limited rather than all-or-nothing.
+- **Full user export**: complete export of a user's data (see
+  [docs/EXPORT.md](docs/EXPORT.md)).
+- **Read-only public demo mode**: seeded fictional workspace, writes rejected
+  server-side with `403`, rate-limited (see
+  [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md)).
+- **Landing page** and public deployment: `alcove.codicam.fr` (landing),
+  `app-alcove.codicam.fr` (app), `demo-alcove.codicam.fr` (demo),
+  `auth-alcove.codicam.fr` (Keycloak).
+- **Obsidian/Notion vault import** (lot 1).
+- **Keyboard shortcuts overlay and templates** (see
+  [docs/SHORTCUTS.md](docs/SHORTCUTS.md)).
+- **MCP documentation and examples** (see [docs/MCP.md](docs/MCP.md) and
+  [docs/MCP_EXAMPLES.md](docs/MCP_EXAMPLES.md)); MCP server at `1.1.0`.
+- **RAG evaluation harness** (#94): synthetic fixture (47 pads, 50 queries),
+  hybrid recall@5 of 0.913, advisory CI job (see
+  [docs/RAG_EVAL.md](docs/RAG_EVAL.md)).
+- **Collaboration convergence tests** (#97), which surfaced and fixed two real
+  bugs: element restore inflating version/nonce (divergence) and scene init on
+  reconnect overwriting offline edits.
+- Design-system primitives (Button, Input, Dialog, Toast, EmptyState,
+  Skeleton, Kbd, Badge, Select, Menu, ConfirmProvider) with a `/dev/design`
+  page; native `alert()`/`confirm()` eliminated.
+- Accessibility pass: AA contrast on the violet palette, full keyboard
+  support, 44 px touch targets on mobile.
+
+### Changed
+
+- **Brand identity restored to violet** (`#534AB7` / `#AFA9EC`); the orange
+  inherited from pad.ws is gone.
+- **pgvector activated in production** for RAG embeddings: 33,940 vectors
+  backfilled, HNSW index, KNN ≈ 0.58 ms, behind the `RAG_PGVECTOR` flag with
+  JSONB fallback kept during the observation window.
+- Single navigation (rail removed), unified ⌘K palette for search + commands.
+- **Initial bundle reduced by 72 %** (code splitting, lazy routes).
+- Type safety: TypeScript `any` 68 → 0 (strict, file by file); backend
+  `Dict[str, Any]` 107 → 0 across the whole repo, with a versioned pad-content
+  schema (Pydantic per pad type).
+- Single Postgres driver (asyncpg), backend timeouts everywhere and no more
+  silent broad `except` blocks (10 → 0).
+- API client unified on TanStack Query / `apiFetch` (direct `fetch` calls
+  migrated lot by lot).
+- Canvas: neutral theme-tinted paper, Excalidraw elements never recoloured,
+  UI variables mapped onto the `--ap-*` tokens.
+- Keycloak realigned to 26.8.2 (pinned by digest) with healthcheck.
+- Operations: releases pruned to the last 5, `.env` centralised outside
+  releases, redundant backup sidecar removed, healthchecks everywhere,
+  compose file aligned with the hardened production setup.
+
+### Fixed
+
+- LaTeX rendering made asynchronous (subprocess with 30 s timeout + kill) so
+  it no longer blocks the event loop.
+- Gitea CI brought to green for the first time in the repo's history
+  (backend, database integration, frontend, secret scan).
+- Frontend dependency vulnerabilities from the initial audit.
+- `typing.TypedDict` import that crashed the app on Python 3.11 in production
+  while CI ran 3.12 — now `typing_extensions` everywhere, with a boot smoke
+  test and an AST guard (#99).
+- CI flake from full-module mocks leaking between Vitest workers
+  (`isolate: false`): partial mocks via `importOriginal` (#91).
+
+### Known limitations
+
+- **Excalidraw fork** (#28): the canvas uses a forked `@atyrode` build
+  (0.18.0-15) with no in-repo patch; its divergence cannot be audited from
+  this repository yet (see
+  [docs/EXCALIDRAW_FORK_AUDIT.md](docs/EXCALIDRAW_FORK_AUDIT.md)).
+- **JSONB embeddings** (#26): the legacy JSONB embedding column is kept as a
+  fallback during the pgvector observation window and is scheduled for
+  removal at J+14.
+- The CLI has not yet been exercised end-to-end against a real server (#61).
+- `build-and-push` (GHCR image) is non-blocking in Gitea CI; the published
+  image still comes from GitHub. `dependency-audit` is advisory.
+
+## [1.0.0] - 2026-07-06
+
+First tagged release (`v1.0.0`, commit `fffd082`). Alcove is a visual personal
+workspace — a hardened fork of pad.ws — combining pads, kanban, Gantt, LaTeX,
+FSRS flashcards, RAG search and a native MCP server so AI agents can work in
+the same workspace as their human.
+
+### Added
+
+- Pads, kanban boards, Gantt charts, LaTeX documents and FSRS flashcards in
+  one workspace.
+- RAG search over workspace content.
+- Native MCP server exposing the workspace to AI agents.
+- Self-hosting via Docker Compose with Keycloak (OIDC) authentication.
+- Violet brand identity (`#534AB7`).
+
+[Unreleased]: https://github.com/KoroKira/alcove/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/KoroKira/alcove/releases/tag/v1.0.0

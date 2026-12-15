@@ -176,8 +176,9 @@ a small team of agents run on it daily.
 
 ## Contributing & security
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SETUP.md](SETUP.md) and
-[SECURITY.md](SECURITY.md). Never commit passwords, `.env` files or MCP keys.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SETUP.md](SETUP.md),
+[SECURITY.md](SECURITY.md), the [CHANGELOG](CHANGELOG.md) and the
+[release checklist](docs/RELEASE.md). Never commit passwords, `.env` files or MCP keys.
 Alcove is a single-maintainer project: issues and honest feedback are very
 welcome, response times are human.
 
