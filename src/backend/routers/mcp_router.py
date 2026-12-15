@@ -32,7 +32,7 @@ import json
 import logging
 import re
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, NotRequired, Optional, Required, TypedDict
 from uuid import UUID
 
 import httpx
@@ -47,6 +47,7 @@ from database.database import async_session, get_session
 from database.models import PadStore
 from database.models.embedding_model import PadEmbedding
 from database.pad_serialization import serialize_pad
+from domain.json_types import JsonObject
 from services.rag_indexer import extract_text_from_pad
 from routers.auth_router import DEV_USER_ID
 from services.mcp_api_key_service import McpPrincipal, verify_api_key_principal
@@ -107,7 +108,218 @@ _MAX_APPEND_BYTES = 256_000
 _MAX_READ_CHARS = 200_000
 _MAX_EDITS = 50
 
-_TOOLS: List[Dict[str, Any]] = [
+
+# ── Tool wire shapes ───────────────────────────────────────────────────────
+# Argument shapes mirror _TOOLS' inputSchemas and are enforced at runtime
+# by _valid_tool_arguments (annotations alone never validate MCP calls);
+# result shapes mirror what each _tool_* handler actually returns.
+class ToolAnnotations(TypedDict):
+    readOnlyHint: bool
+    destructiveHint: bool
+    idempotentHint: bool
+    openWorldHint: bool
+
+
+class McpTool(TypedDict):
+    name: str
+    description: str
+    inputSchema: JsonObject
+    annotations: NotRequired[ToolAnnotations]
+
+
+class SearchPadsArgs(TypedDict, total=False):
+    query: Required[str]
+    top_k: int
+    folder: str
+    tag: str
+    exclude_folders: List[str]
+    exclude_tags: List[str]
+
+
+class SearchResultItem(TypedDict, total=False):
+    pad_id: Required[str]
+    pad_name: Required[str]
+    url: Required[str]
+    # Hybrid-ranking items:
+    folder: Optional[str]
+    tags: List[str]
+    score: float
+    semantic_score: float
+    matched_terms: List[str]
+    chunk_text: Optional[str]
+    # Phrase-match fallback items:
+    title_match: bool
+    excerpts: List[str]
+
+
+class SearchPadsResult(TypedDict):
+    mode: str
+    degraded: bool
+    notice: Optional[str]
+    results: List[SearchResultItem]
+
+
+class ReadPadArgs(TypedDict):
+    pad_id: str
+
+
+class WikilinkRef(TypedDict):
+    target: str
+    pad_id: Optional[str]
+
+
+class ReadPadResult(TypedDict):
+    pad_id: str
+    title: str
+    url: str
+    pad_type: str
+    folder: Optional[str]
+    tags: List[str]
+    content: str
+    content_format: str
+    char_count: int
+    truncated: bool
+    links: List[WikilinkRef]
+    source_url: Optional[str]
+    updated_at: Optional[str]
+
+
+class ListRecentArgs(TypedDict, total=False):
+    limit: int
+
+
+class McpPadSummary(TypedDict):
+    pad_id: str
+    title: str
+    url: str
+    pad_type: Optional[str]
+    folder: Optional[str]
+    tags: List[str]
+    source_url: Optional[str]
+    updated_at: Optional[str]
+
+
+class ListRecentResult(TypedDict):
+    pads: List[McpPadSummary]
+
+
+class ListPadsArgs(TypedDict, total=False):
+    folder: str
+    tag: str
+    pad_type: str
+    limit: int
+    offset: int
+
+
+class ListPadsResult(TypedDict):
+    total: int
+    offset: int
+    has_more: bool
+    pads: List[McpPadSummary]
+
+
+class WorkspaceOverviewArgs(TypedDict, total=False):
+    pass
+
+
+class NameCount(TypedDict):
+    name: str
+    pads: int
+
+
+class WorkspaceOverviewResult(TypedDict):
+    total_pads: int
+    pad_types: Dict[str, int]
+    folders: List[NameCount]
+    tags: List[NameCount]
+
+
+class AppendToPadArgs(TypedDict):
+    pad_id: str
+    content: str
+    expected_updated_at: str
+
+
+class AppendToPadResult(TypedDict):
+    pad_id: str
+    url: str
+    appended_chars: int
+    updated_at: str
+
+
+class EditPadEdit(TypedDict):
+    old_text: str
+    new_text: str
+
+
+class EditPadArgs(TypedDict):
+    pad_id: str
+    edits: List[EditPadEdit]
+    expected_updated_at: str
+    confirm: bool
+
+
+class EditPadResult(TypedDict):
+    pad_id: str
+    url: str
+    edits_applied: int
+    previous_version_id: str
+    updated_at: str
+
+
+class WriteNoteArgs(TypedDict, total=False):
+    title: Required[str]
+    content: Required[str]
+    tags: List[str]
+    folder: str
+
+
+class WriteNoteResult(TypedDict):
+    pad_id: str
+    title: str
+    url: str
+    folder: Optional[str]
+    created_at: str
+
+
+class OrganizePadArgs(TypedDict, total=False):
+    pad_id: Required[str]
+    expected_updated_at: Required[str]
+    folder: str
+    add_tags: List[str]
+
+
+class OrganizePadChanges(TypedDict, total=False):
+    folder: str
+    tags: List[str]
+
+
+class OrganizePadResult(TypedDict):
+    pad_id: str
+    url: str
+    folder: Optional[str]
+    tags: List[str]
+    updated_at: str
+
+
+class JsonRpcResponse(TypedDict):
+    jsonrpc: str
+    id: Any
+    result: Any
+
+
+class JsonRpcError(TypedDict, total=False):
+    code: Required[int]
+    message: Required[str]
+    data: Any
+
+
+class JsonRpcErrorResponse(TypedDict):
+    jsonrpc: str
+    id: Any
+    error: JsonRpcError
+
+_TOOLS: List[McpTool] = [
     {
         "name": "search_pads",
         "description": (
@@ -494,7 +706,7 @@ def _default_excluded_folders() -> List[str]:
 _DEFAULT_EXCLUDED_FOLDERS = ("Tests & Diagnostics",)
 
 
-def _search_filters(args: Dict[str, Any]) -> List[Any]:
+def _search_filters(args: SearchPadsArgs) -> List[Any]:
     """SQL conditions for search_pads' folder/tag/exclude arguments."""
     from sqlalchemy import String, cast, not_, or_
     from sqlalchemy.dialects.postgresql import ARRAY
@@ -551,8 +763,8 @@ def _rank_candidates(query: str, emb: Optional[List[float]], candidates, top_k: 
 
 
 async def _tool_search_pads(
-    args: Dict[str, Any], user_id: UUID, session: AsyncSession,
-) -> Dict[str, Any]:
+    args: SearchPadsArgs, user_id: UUID, session: AsyncSession,
+) -> SearchPadsResult:
     query = (args.get("query") or "").strip()
     top_k = int(args.get("top_k") or 5)
     top_k = max(1, min(20, top_k))
@@ -643,7 +855,7 @@ async def _tool_search_pads(
 _WIKILINK_RE = re.compile(r"\[\[([^\]|#\n]{1,100})(?:[#|][^\]\n]*)?\]\]")
 
 
-async def _resolve_wikilinks(content: str, user_id: UUID, session: AsyncSession) -> List[Dict[str, Any]]:
+async def _resolve_wikilinks(content: str, user_id: UUID, session: AsyncSession) -> List[WikilinkRef]:
     """Wikilinks of a document, resolved to readable pads when the title matches."""
     names: List[str] = []
     for match in _WIKILINK_RE.finditer(content):
@@ -668,8 +880,8 @@ async def _resolve_wikilinks(content: str, user_id: UUID, session: AsyncSession)
 
 
 async def _tool_read_pad(
-    args: Dict[str, Any], user_id: UUID, session: AsyncSession,
-) -> Dict[str, Any]:
+    args: ReadPadArgs, user_id: UUID, session: AsyncSession,
+) -> ReadPadResult:
     try:
         pid = UUID(args.get("pad_id") or "")
     except Exception:
@@ -716,8 +928,8 @@ async def _tool_read_pad(
 
 
 async def _tool_list_recent(
-    args: Dict[str, Any], user_id: UUID, session: AsyncSession,
-) -> Dict[str, Any]:
+    args: ListRecentArgs, user_id: UUID, session: AsyncSession,
+) -> ListRecentResult:
     limit = int(args.get("limit") or 20)
     limit = max(1, min(100, limit))
     from application.pads import PadQueryService
@@ -734,7 +946,7 @@ async def _tool_list_recent(
     return {"pads": [_pad_summary(r) for r in rows]}
 
 
-def _pad_summary(r: Any) -> Dict[str, Any]:
+def _pad_summary(r: Any) -> McpPadSummary:
     return {
         "pad_id": str(r.id),
         "title": r.display_name,
@@ -748,8 +960,8 @@ def _pad_summary(r: Any) -> Dict[str, Any]:
 
 
 async def _tool_list_pads(
-    args: Dict[str, Any], user_id: UUID, session: AsyncSession,
-) -> Dict[str, Any]:
+    args: ListPadsArgs, user_id: UUID, session: AsyncSession,
+) -> ListPadsResult:
     from sqlalchemy import func
     from application.pads import PadQueryService
     conditions = [PadQueryService.readable_filter(user_id)]
@@ -780,8 +992,8 @@ async def _tool_list_pads(
 
 
 async def _tool_workspace_overview(
-    args: Dict[str, Any], user_id: UUID, session: AsyncSession,
-) -> Dict[str, Any]:
+    args: WorkspaceOverviewArgs, user_id: UUID, session: AsyncSession,
+) -> WorkspaceOverviewResult:
     from collections import Counter
     from application.pads import PadQueryService
     rows = (await session.execute(
@@ -806,8 +1018,8 @@ async def _tool_workspace_overview(
 
 
 async def _tool_append_to_pad(
-    args: Dict[str, Any], user_id: UUID, session: AsyncSession,
-) -> Dict[str, Any]:
+    args: AppendToPadArgs, user_id: UUID, session: AsyncSession,
+) -> AppendToPadResult:
     from application.errors import ApplicationError, ConflictError
     from application.pad_writes import PadWriteService
     from application.pads import PadQueryService
@@ -851,8 +1063,8 @@ async def _tool_append_to_pad(
 
 
 async def _tool_edit_pad(
-    args: Dict[str, Any], user_id: UUID, session: AsyncSession,
-) -> Dict[str, Any]:
+    args: EditPadArgs, user_id: UUID, session: AsyncSession,
+) -> EditPadResult:
     """Targeted, confirmed, versioned edits of a document pad.
 
     Never deletes a pad and never leaves it empty. The previous data is saved
@@ -927,8 +1139,8 @@ async def _tool_edit_pad(
 
 
 async def _tool_write_note(
-    args: Dict[str, Any], user_id: UUID, session: AsyncSession,
-) -> Dict[str, Any]:
+    args: WriteNoteArgs, user_id: UUID, session: AsyncSession,
+) -> WriteNoteResult:
     title = (args.get("title") or "").strip()
     content = args.get("content") or ""
     tags = args.get("tags") or []
@@ -987,8 +1199,8 @@ async def _tool_write_note(
 
 
 async def _tool_organize_pad(
-    args: Dict[str, Any], user_id: UUID, session: AsyncSession,
-) -> Dict[str, Any]:
+    args: OrganizePadArgs, user_id: UUID, session: AsyncSession,
+) -> OrganizePadResult:
     """Move a pad to a folder and/or add tags — metadata only, never content."""
     from application.errors import ApplicationError, ConflictError
     from application.pad_writes import PadWriteService
@@ -1008,7 +1220,7 @@ async def _tool_organize_pad(
     if pad is None:
         raise ValueError("pad not found or access denied")
 
-    changes: Dict[str, Any] = {}
+    changes: OrganizePadChanges = {}
     if "folder" in args:
         changes["folder"] = args["folder"].strip()[:80]
     if args.get("add_tags"):
@@ -1057,11 +1269,11 @@ def _origin_allowed(request: Request) -> bool:
     return not origin or origin in ALLOWED_ORIGINS
 
 
-def _rpc_response(id: Any, result: Any) -> Dict[str, Any]:
+def _rpc_response(id: Any, result: Any) -> JsonRpcResponse:
     return {"jsonrpc": "2.0", "id": id, "result": result}
 
 
-def _rpc_error(id: Any, code: int, message: str, data: Any = None) -> Dict[str, Any]:
+def _rpc_error(id: Any, code: int, message: str, data: Any = None) -> JsonRpcErrorResponse:
     err = {"code": code, "message": message}
     if data is not None:
         err["data"] = data
@@ -1072,7 +1284,7 @@ class _MCPRequest(BaseModel):
     jsonrpc: Literal["2.0"]
     id: Optional[Any] = None
     method: str
-    params: Optional[Dict[str, Any]] = None
+    params: Optional[JsonObject] = None
 
 
 @mcp_router.post("/")
