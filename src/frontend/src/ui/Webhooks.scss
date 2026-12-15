@@ -1,0 +1,36 @@
+// Matte surfaces, violet accent only for focus/active affordances
+// (brand #534AB7 / #AFA9EC via --ap-accent). No glow, no gradient.
+.webhooks {
+  border-top: 1px solid var(--ap-bg3);
+  margin-top: 1rem;
+  padding-top: 1rem;
+  overflow-wrap: anywhere;
+  h3, h4 { margin: 0.5rem 0; }
+  p { line-height: 1.5; }
+  label { display: block; margin: 0.5rem 0; }
+  input:not([type='checkbox']) {
+    box-sizing: border-box;
+    min-height: 44px;
+    min-width: 0;
+    width: 100%;
+    color: var(--ap-text0);
+    background: var(--ap-bg1);
+    border: 1px solid var(--ap-bg3);
+    border-radius: var(--ap-radius-sm);
+    padding: 0.5rem;
+    font: inherit;
+  }
+  button { min-height: 44px; padding: 0.5rem 0.75rem; cursor: pointer; }
+  button:disabled { cursor: default; }
+  :is(button, input, a):focus-visible { outline: 2px solid var(--ap-accent); outline-offset: 3px; }
+  fieldset { min-width: 0; padding: 0.75rem; border: 1px solid var(--ap-bg3); border-radius: var(--ap-radius-sm); }
+  fieldset fieldset { margin: 0.5rem 0; }
+  ul { padding-left: 1.25rem; }
+  li { margin: 0.75rem 0; line-height: 1.5; }
+  &__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.5rem 0; }
+  &__checkbox { display: flex !important; align-items: center; gap: 0.5rem; min-height: 44px; }
+  &__checkbox input { accent-color: var(--ap-accent); }
+  &__secret { margin-top: 1rem; }
+  &__url { color: var(--ap-text1, inherit); font-size: 0.9em; }
+  &__deliveries { font-size: 0.9em; }
+}

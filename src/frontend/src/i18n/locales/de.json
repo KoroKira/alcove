@@ -1786,5 +1786,65 @@
       "mention": "Erwähnungen",
       "comment": "Kommentare"
     }
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "intro": "Benachrichtigen Sie ein externes System (n8n, Hermes, ein Skript), wenn sich Ihre Pads ändern, ganz ohne Polling. Jede Zustellung ist signiert (HMAC) und protokolliert.",
+    "loading": "Webhooks werden geladen…",
+    "reload": "Erneut versuchen",
+    "loadFailed": "Webhooks konnten nicht geladen werden.",
+    "newWebhook": "Neuer Webhook",
+    "nameLabel": "Name",
+    "namePlaceholder": "Z. B. n8n zu Hause",
+    "urlLabel": "Ziel-URL",
+    "urlHint": "Nur öffentliches HTTPS: lokale oder private Adressen werden blockiert (SSRF-Schutz). Stellen Sie Ihren Empfänger bei Bedarf über einen Tunnel bereit.",
+    "eventsLabel": "Ereignisse",
+    "create": "Webhook erstellen",
+    "busy": "Wird ausgeführt…",
+    "created": "Webhook erstellt. Kopieren Sie jetzt das Secret.",
+    "createFailed": "Der Webhook konnte nicht erstellt werden.",
+    "secretLabel": "Signatur-Secret (wird einmal angezeigt)",
+    "showSecret": "Anzeigen",
+    "hideSecret": "Ausblenden",
+    "copySecret": "Secret kopieren",
+    "savedSecret": "Ich habe es gespeichert",
+    "secretCopied": "Secret kopiert.",
+    "copyFailed": "Kopieren fehlgeschlagen.",
+    "secretWarning": "Dieses Secret wird nicht erneut angezeigt. Es verifiziert die X-Alcove-Signature jeder Zustellung.",
+    "secretAcknowledged": "Secret gespeichert.",
+    "yourWebhooks": "Ihre Webhooks",
+    "none": "Noch keine Webhooks.",
+    "active": "aktiv",
+    "inactive": "inaktiv",
+    "consecutiveFailures": "{{count}} Fehler in Folge",
+    "activate": "{{name}} aktivieren",
+    "deactivate": "{{name}} deaktivieren",
+    "updateFailed": "Der Webhook konnte nicht aktualisiert werden.",
+    "sendTest": "Test an {{name}} senden",
+    "testSucceeded": "Test von {{name}} empfangen.",
+    "testFailedStatus": "Der Test an {{name}} ist fehlgeschlagen ({{status}}).",
+    "testFailed": "Der Test konnte nicht gesendet werden.",
+    "deliveries": "Protokoll für {{name}}",
+    "deliveriesFailed": "Das Zustellprotokoll konnte nicht geladen werden.",
+    "noDeliveries": "Noch keine Zustellungen.",
+    "attempts": "{{count}} Versuch(e)",
+    "delete": "{{name}} löschen",
+    "confirmDelete": "Löschen von {{name}} bestätigen",
+    "deleteWarning": "Diesen Webhook und sein Protokoll löschen?",
+    "deletedMessage": "Webhook {{name}} gelöscht.",
+    "deleteFailed": "Löschen fehlgeschlagen.",
+    "event": {
+      "pad": {
+        "created": "Pad erstellt",
+        "updated": "Pad geändert",
+        "deleted": "Pad gelöscht",
+        "shared": "Pad geteilt"
+      }
+    },
+    "deliveryStatus": {
+      "pending": "ausstehend",
+      "success": "zugestellt",
+      "failed": "fehlgeschlagen"
+    }
   }
 }

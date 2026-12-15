@@ -1786,5 +1786,65 @@
       "mention": "提及",
       "comment": "评论"
     }
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "intro": "当您的 pad 发生变化时通知外部系统（n8n、Hermes 或脚本），无需轮询。每次投递都带有签名（HMAC）并记录日志。",
+    "loading": "正在加载 webhooks…",
+    "reload": "重试",
+    "loadFailed": "无法加载 webhooks。",
+    "newWebhook": "新建 webhook",
+    "nameLabel": "名称",
+    "namePlaceholder": "例如：家里的 n8n",
+    "urlLabel": "目标 URL",
+    "urlHint": "仅限公开 HTTPS：本地或私有地址会被拦截（SSRF 防护）。如有需要，请通过隧道公开您的接收端。",
+    "eventsLabel": "事件",
+    "create": "创建 webhook",
+    "busy": "处理中…",
+    "created": "Webhook 已创建。请立即复制密钥。",
+    "createFailed": "创建 webhook 失败。",
+    "secretLabel": "签名密钥（仅显示一次）",
+    "showSecret": "显示",
+    "hideSecret": "隐藏",
+    "copySecret": "复制密钥",
+    "savedSecret": "我已保存",
+    "secretCopied": "密钥已复制。",
+    "copyFailed": "复制失败。",
+    "secretWarning": "此密钥不会再次显示。它用于验证每次投递的 X-Alcove-Signature。",
+    "secretAcknowledged": "密钥已保存。",
+    "yourWebhooks": "您的 webhooks",
+    "none": "尚无 webhook。",
+    "active": "已启用",
+    "inactive": "已停用",
+    "consecutiveFailures": "连续失败 {{count}} 次",
+    "activate": "启用 {{name}}",
+    "deactivate": "停用 {{name}}",
+    "updateFailed": "更新 webhook 失败。",
+    "sendTest": "向 {{name}} 发送测试",
+    "testSucceeded": "{{name}} 已收到测试。",
+    "testFailedStatus": "向 {{name}} 发送测试失败（{{status}}）。",
+    "testFailed": "发送测试失败。",
+    "deliveries": "{{name}} 的日志",
+    "deliveriesFailed": "无法加载投递日志。",
+    "noDeliveries": "尚无投递记录。",
+    "attempts": "{{count}} 次尝试",
+    "delete": "删除 {{name}}",
+    "confirmDelete": "确认删除 {{name}}",
+    "deleteWarning": "删除此 webhook 及其日志？",
+    "deletedMessage": "Webhook {{name}} 已删除。",
+    "deleteFailed": "删除失败。",
+    "event": {
+      "pad": {
+        "created": "Pad 已创建",
+        "updated": "Pad 已更新",
+        "deleted": "Pad 已删除",
+        "shared": "Pad 已共享"
+      }
+    },
+    "deliveryStatus": {
+      "pending": "等待中",
+      "success": "已投递",
+      "failed": "失败"
+    }
   }
 }
