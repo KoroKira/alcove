@@ -27,6 +27,7 @@ from cache import RedisClient
 from services.host_guard import DevHostGuard, build_allowed_hosts
 from services.http_security import SecurityHeadersMiddleware
 from services.rate_limit import RateLimitMiddleware, parse_trusted_proxies
+from services.upload_cap import IngestUploadCapMiddleware
 from dependencies import UserSession, optional_auth
 from routers.auth_router import auth_router
 from routers.users_router import users_router
@@ -183,6 +184,12 @@ if not ALLOWED_ORIGINS and not HAS_STATIC_BUILD:
         "origin. Every browser-side cross-origin call WILL be blocked until "
         "you set FRONTEND_URL or ALLOWED_ORIGINS in the env."
     )
+# Bound ingest upload bodies while they stream in (issue #109): Starlette
+# spools multipart to disk before the endpoint runs, so the endpoint cap
+# alone cannot stop a giant upload from filling the disk. Added before CORS
+# so CORS (and the headers/rate-limit stack added later) stay outside it.
+app.add_middleware(IngestUploadCapMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
