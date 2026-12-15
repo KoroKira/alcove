@@ -1307,8 +1307,8 @@
     "dragHint": "← drag me to your bookmarks",
     "step1": "Show your bookmarks bar (Ctrl+Shift+B / Cmd+Shift+B)",
     "step2": "Drag the button above into it",
-    "step3": "On any page, click it — Alcove opens with the page ready to ingest",
-    "note": "Works in the tab where you are already signed in to Alcove. A real Chrome extension (with an API key) is on the roadmap for cross-device use."
+    "step3": "On any page, click it: the page (or your selection) is captured immediately",
+    "note": "Works where you are already signed in to Alcove. Select text before clicking to capture only the selection. On mobile, install the PWA: Alcove appears in the share sheet. A browser extension also ships in the repo (docs/CAPTURE.md)."
   },
   "account": {
     "title": "Account and connections",
@@ -1322,6 +1322,25 @@
     "placeholder": "Write your note… (Cmd+Enter to save)",
     "addedToScratch": "Added to the Scratch pad",
     "noScratch": "No Scratch pad found"
+  },
+  "capture": {
+    "title": "Capture to Alcove",
+    "subtitle": "A link, a selection, a note: it becomes a pad, with zero friction.",
+    "checkingAuth": "Checking your session…",
+    "loginRequired": "Sign in to Alcove, then reopen this capture link: nothing is lost, the parameters are in the URL.",
+    "openAlcove": "Open Alcove",
+    "saved": "Captured to Alcove",
+    "openPad": "Open the pad",
+    "another": "Capture something else",
+    "urlLabel": "URL",
+    "titleLabel": "Title (optional)",
+    "textLabel": "Text / selection",
+    "textPlaceholder": "Paste or write your note…",
+    "hintText": "Text is kept verbatim; the page is not downloaded again.",
+    "hintUrl": "Without text, Alcove fetches and extracts the page content.",
+    "saving": "Capturing…",
+    "save": "Capture",
+    "failed": "Capture failed. Try again."
   },
   "errors": {
     "canvasTitle": "The canvas cannot be displayed",
@@ -1373,6 +1392,7 @@
     "scopePadsWrite": "Create and edit pads",
     "scopePadsShare": "Share pads",
     "scopeSearchRead": "Search",
+    "scopeCaptureWrite": "Capture (create captured pads only)",
     "scopesRequired": "Choose at least one permission.",
     "expiryLabel": "Expires after",
     "expiryDays": "{{count}} days",

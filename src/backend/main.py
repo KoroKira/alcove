@@ -288,6 +288,10 @@ async def serve_index_html(
     if PAD_DEV_MODE and not HAS_STATIC_BUILD:
         path = request.url.path if request else "/"
         url = f"{DEV_FRONTEND_URL}{path}"
+        # Keep the query string: /capture?url=...&text=... (bookmarklet,
+        # PWA share target) is meaningless without its parameters.
+        if request is not None and request.url.query:
+            url += f"?{request.url.query}"
         try:
             async with httpx.AsyncClient(timeout=10) as client:
                 proxy = await client.get(url)
@@ -326,6 +330,17 @@ async def read_pad(
     except Exception as e:
         logger.warning("Error checking pad access for %s: %s", pad_id, e)
         return await serve_index_html(request, response, pad_id)
+
+
+@app.api_route("/capture", methods=["GET", "HEAD"], include_in_schema=False)
+async def read_capture(request: Request):
+    """Zero-friction capture page (bookmarklet target, PWA share target).
+
+    Serves the SPA like ``/``; the frontend renders the lightweight capture
+    page for this path and handles auth itself, so a shared link opened
+    while logged out still shows what would be captured.
+    """
+    return await serve_index_html(request)
 
 
 # GET+HEAD explicitly: FastAPI @app.get does not implicitly add HEAD, so

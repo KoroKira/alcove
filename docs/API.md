@@ -60,6 +60,7 @@ Grant the minimum a tool needs:
 | `pads:write`  | Create pads, replace pad content, edit pad metadata           |
 | `pads:share`  | List/add/remove pad members, change the sharing policy        |
 | `search:read` | Search pad names and content                                  |
+| `capture:write` | Create captured pads only (`POST /api/v1/capture`)          |
 
 A token only ever acts as its owner, and only on pads that owner can
 already access — scopes narrow permissions, they never widen them.
@@ -175,6 +176,7 @@ document fails CI. `session` means interactive browser session only
 | DELETE | `/api/v1/pads/{pad_id}/members/{user_id}` | `pads:share` |
 | PUT | `/api/v1/pads/{pad_id}/sharing` | `pads:share` |
 | GET | `/api/v1/search` | `search:read` |
+| POST | `/api/v1/capture` | `capture:write` |
 | POST | `/api/v1/tokens` | `session` |
 | GET | `/api/v1/tokens` | `session` |
 | DELETE | `/api/v1/tokens/{token_id}` | `session` |
@@ -420,6 +422,41 @@ curl -s "$ALCOVE_BASE_URL/api/v1/search?q=capteur&limit=10" \
 [{ "pad_id": "3f9c…", "pad_name": "Notes", "name_match": false,
    "matches": [{ "element_id": "", "text": "…capteur…", "excerpt": "…" }] }]
 ```
+
+### POST /api/v1/capture
+
+Scope: `capture:write` (a browser session works too — that is how the
+`/capture` page calls it). Zero-friction capture for the browser
+extension, the bookmarklet page, the PWA share target and scripts; see
+[CAPTURE.md](CAPTURE.md) for installation. A `capture:write` token can
+create captured pads and nothing else — it cannot read, edit or share
+existing pads, which is the point of the narrow scope.
+
+Body: send a `url`, a `text`, or both (at least one is required):
+
+| Field   | Notes                                                              |
+| ------- | ------------------------------------------------------------------ |
+| `url`   | Optional http(s) URL, max 2048 chars. Stored as `source_url`.      |
+| `text`  | Optional, max 200 000 chars. Kept verbatim; nothing is fetched.    |
+| `title` | Optional, max 300 chars (pad name is truncated to 100).            |
+| `tags`  | Optional, max 20. `capture` is always added.                       |
+
+With only a `url`, the server fetches and extracts the page (same
+SSRF-guarded pipeline as `POST /api/ingest/web`) and `fetched` is `true`.
+With `text`, the text is the content and `fetched` is `false`; a link
+embedded in shared text is promoted to `source_url`. Supports
+`Idempotency-Key` like pad creation (replay → `200`, same pad).
+
+```bash
+curl -s -X POST "$ALCOVE_BASE_URL/api/v1/capture" \
+  -H "Authorization: Bearer $ALCOVE_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://example.com/article"}'
+```
+
+Response `201`: `{ "pad": <PadSummary>, "fetched": true }`. The pad is a
+private `document` pad tagged `capture`, with `source_type` /
+`ingested_at` provenance set.
 
 ### POST /api/v1/tokens
 

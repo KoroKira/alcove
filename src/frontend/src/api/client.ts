@@ -264,7 +264,13 @@ export interface ApiSearchResult {
   matches: Array<{ element_id: string; text: string; excerpt: string }>;
 }
 
-export type ApiTokenScope = 'me:read' | 'pads:read' | 'pads:write' | 'pads:share' | 'search:read';
+export type ApiTokenScope =
+  | 'me:read'
+  | 'pads:read'
+  | 'pads:write'
+  | 'pads:share'
+  | 'search:read'
+  | 'capture:write';
 
 export interface ApiToken {
   id: string;
@@ -288,6 +294,19 @@ export interface ApiTokenCreateRequest {
   expires_in_days: number;
 }
 
+export interface ApiCaptureRequest {
+  url?: string;
+  text?: string;
+  title?: string;
+  tags?: string[];
+}
+
+export interface ApiCaptureResult {
+  pad: ApiPadSummary;
+  /** True when the server fetched/extracted the URL. */
+  fetched: boolean;
+}
+
 const v1 = '/api/v1';
 
 export const apiV1 = {
@@ -299,6 +318,10 @@ export const apiV1 = {
     api.get<ApiPadContent>(`${v1}/pads/${encodeURIComponent(padId)}/content`, options),
   search: (query: string, limit = 50, options?: ApiRequestOptions) =>
     api.get<ApiSearchResult[]>(`${v1}/search?q=${encodeURIComponent(query)}&limit=${limit}`, options),
+  // Zero-friction capture (bookmarklet page, share target). Session or a
+  // capture:write token; pass an Idempotency-Key header to dedupe retries.
+  capture: (body: ApiCaptureRequest, options?: ApiRequestOptions) =>
+    api.post<ApiCaptureResult>(`${v1}/capture`, { ...options, body }),
   // Token management requires an interactive browser session server-side.
   listTokens: (options?: ApiRequestOptions) => api.get<ApiToken[]>(`${v1}/tokens`, options),
   createToken: (body: ApiTokenCreateRequest, options?: ApiRequestOptions) =>

@@ -1307,8 +1307,8 @@
     "dragHint": "← 把我拖到书签栏",
     "step1": "显示书签栏（Ctrl+Shift+B / Cmd+Shift+B）",
     "step2": "把上面的按钮拖进去",
-    "step3": "在任意页面点击它 — Alcove 会打开并准备导入该页面",
-    "note": "在已登录 Alcove 的标签页中可用。真正的 Chrome 扩展（带 API 密钥）已列入跨设备使用的路线图。"
+    "step3": "在任意页面点击它：页面（或选文）会立即被捕获",
+    "note": "在已登录 Alcove 的地方即可使用。点击前先选中文本可只捕获选文。移动端安装 PWA 后，Alcove 会出现在分享菜单中。仓库中还附带浏览器扩展（docs/CAPTURE.md）。"
   },
   "account": {
     "title": "账户与连接",
@@ -1322,6 +1322,25 @@
     "placeholder": "写下你的笔记…（Cmd+Enter 保存）",
     "addedToScratch": "已添加到 Scratch Pad",
     "noScratch": "未找到 Scratch Pad"
+  },
+  "capture": {
+    "title": "捕获到 Alcove",
+    "subtitle": "一个链接、一段选文、一则笔记：零摩擦变成一个 pad。",
+    "checkingAuth": "正在检查登录状态…",
+    "loginRequired": "请先登录 Alcove，再重新打开这个捕获链接：参数都在 URL 里，不会丢失。",
+    "openAlcove": "打开 Alcove",
+    "saved": "已捕获到 Alcove",
+    "openPad": "打开 pad",
+    "another": "再捕获其他内容",
+    "urlLabel": "URL",
+    "titleLabel": "标题（可选）",
+    "textLabel": "文本 / 选文",
+    "textPlaceholder": "粘贴或写下你的笔记…",
+    "hintText": "文本将原样保留，不会重新下载页面。",
+    "hintUrl": "没有文本时，Alcove 会抓取并提取页面内容。",
+    "saving": "正在捕获…",
+    "save": "捕获",
+    "failed": "捕获失败，请重试。"
   },
   "errors": {
     "canvasTitle": "画布无法显示",
@@ -1373,6 +1392,7 @@
     "scopePadsWrite": "创建和编辑 pads",
     "scopePadsShare": "分享 pads",
     "scopeSearchRead": "搜索",
+    "scopeCaptureWrite": "捕获（仅创建捕获的 pad）",
     "scopesRequired": "请至少选择一项权限。",
     "expiryLabel": "过期时间",
     "expiryDays": "{{count}} 天",

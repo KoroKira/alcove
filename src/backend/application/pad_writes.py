@@ -135,6 +135,7 @@ class PadWriteService:
         folder: Optional[str] = None,
         tags: Optional[list[str]] = None,
         source_url: Optional[str] = None,
+        source_type: Optional[str] = None,
         idempotency_key: Optional[str] = None,
     ) -> tuple[dict[str, Any], bool]:
         name = " ".join(display_name.strip().split())
@@ -173,6 +174,9 @@ class PadWriteService:
             payload["tags"] = clean_tags
         if source_url:
             payload["source_url"] = source_url
+        source_type = (source_type or "").strip()[:30] or None
+        if source_type:
+            payload["source_type"] = source_type
         record, replay = await self._idempotency(principal, "pad.create", idempotency_key, payload)
         if replay is not None:
             return replay, True
@@ -191,6 +195,8 @@ class PadWriteService:
             folder=folder,
             tags=clean_tags,
             source_url=source_url,
+            source_type=source_type,
+            ingested_at=datetime.now(timezone.utc) if (source_url or source_type) else None,
         )
         self.session.add(pad)
         await self.session.flush()

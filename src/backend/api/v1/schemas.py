@@ -130,3 +130,25 @@ class ApiTokenResponse(StrictModel):
 
 class ApiTokenCreatedResponse(ApiTokenResponse):
     token: str
+
+
+class CaptureRequest(StrictModel):
+    """Zero-friction capture payload: send a url, a text, or both.
+
+    With only ``url`` the server fetches and extracts the page (same
+    pipeline as /api/ingest/web). With ``text`` (a selection, a shared
+    snippet) nothing is fetched and the text is kept verbatim.
+    """
+
+    url: Optional[StrictStr] = Field(default=None, max_length=2048)
+    text: Optional[StrictStr] = Field(default=None, max_length=200_000)
+    title: Optional[StrictStr] = Field(default=None, max_length=300)
+    tags: Optional[List[Annotated[StrictStr, Field(max_length=50)]]] = Field(
+        default=None, max_length=20
+    )
+
+
+class CaptureResponse(StrictModel):
+    pad: PadSummary
+    # True when the server fetched/extracted the URL (vs. text kept verbatim).
+    fetched: bool

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Alcove Capture</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <span class="mark" aria-hidden="true">A</span>
+      <div>
+        <h1>Capturer dans Alcove</h1>
+        <p id="page-title" class="page-title">…</p>
+      </div>
+    </header>
+
+    <label>
+      <span>Note / sélection</span>
+      <textarea id="text" rows="4" placeholder="Sélection de la page, ou ta note…"></textarea>
+    </label>
+    <p class="hint" id="hint">Sans texte, Alcove récupère et extrait la page entière.</p>
+
+    <button id="capture" class="primary" type="button">Capturer</button>
+    <p id="status" role="status" aria-live="polite"></p>
+
+    <details id="settings">
+      <summary>Instance et token</summary>
+      <label>
+        <span>URL de ton instance Alcove</span>
+        <input id="instance" type="url" placeholder="https://app-alcove.codicam.fr" />
+      </label>
+      <label>
+        <span>Token API (scope capture:write)</span>
+        <input id="token" type="password" autocomplete="off" placeholder="alcove_at_…" />
+      </label>
+      <p class="hint">
+        Crée le token dans Alcove → Réglages → Tokens API, avec la seule
+        permission « Capturer ». Il reste stocké dans ton navigateur et
+        n'est envoyé qu'à ton instance.
+      </p>
+      <button id="save-settings" type="button">Enregistrer</button>
+    </details>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

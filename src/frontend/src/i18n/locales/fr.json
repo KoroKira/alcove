@@ -1307,8 +1307,8 @@
     "dragHint": "← glisse-moi dans tes favoris",
     "step1": "Affiche ta barre de favoris (Ctrl+Maj+B / Cmd+Maj+B)",
     "step2": "Glisse le bouton ci-dessus dedans",
-    "step3": "Sur n'importe quelle page, clique-le — Alcove s'ouvre avec la page prête à ingérer",
-    "note": "Fonctionne dans l'onglet où tu es déjà connecté à Alcove. Une vraie extension Chrome (avec clé API) fait partie de la roadmap pour un usage cross-appareil."
+    "step3": "Sur n'importe quelle page, clique-le : la page (ou ta sélection) est capturée immédiatement",
+    "note": "Fonctionne dans l'onglet où tu es déjà connecté à Alcove. Sélectionne du texte avant de cliquer pour ne capturer que la sélection. Sur mobile, installe la PWA : Alcove apparaît dans le menu Partager. Une extension navigateur est aussi fournie dans le dépôt (docs/CAPTURE.md)."
   },
   "account": {
     "title": "Compte et connexions",
@@ -1322,6 +1322,25 @@
     "placeholder": "Écris ta note… (Cmd+Entrée pour sauvegarder)",
     "addedToScratch": "Ajouté au pad Scratch",
     "noScratch": "Aucun pad Scratch trouvé"
+  },
+  "capture": {
+    "title": "Capturer dans Alcove",
+    "subtitle": "Un lien, une sélection, une note : ça devient un pad, sans friction.",
+    "checkingAuth": "Vérification de la session…",
+    "loginRequired": "Connecte-toi à Alcove, puis rouvre ce lien de capture : rien n'est perdu, les paramètres sont dans l'URL.",
+    "openAlcove": "Ouvrir Alcove",
+    "saved": "Capturé dans Alcove",
+    "openPad": "Ouvrir le pad",
+    "another": "Capturer autre chose",
+    "urlLabel": "URL",
+    "titleLabel": "Titre (optionnel)",
+    "textLabel": "Texte / sélection",
+    "textPlaceholder": "Colle ou écris ta note…",
+    "hintText": "Le texte est conservé tel quel, la page n'est pas re-téléchargée.",
+    "hintUrl": "Sans texte, Alcove récupère et extrait le contenu de la page.",
+    "saving": "Capture en cours…",
+    "save": "Capturer",
+    "failed": "La capture a échoué. Réessaie."
   },
   "errors": {
     "canvasTitle": "Le canevas ne peut pas s’afficher",
@@ -1373,6 +1392,7 @@
     "scopePadsWrite": "Créer et modifier des pads",
     "scopePadsShare": "Partager des pads",
     "scopeSearchRead": "Rechercher",
+    "scopeCaptureWrite": "Capturer (créer des pads de capture uniquement)",
     "scopesRequired": "Choisis au moins une permission.",
     "expiryLabel": "Expire après",
     "expiryDays": "{{count}} jours",

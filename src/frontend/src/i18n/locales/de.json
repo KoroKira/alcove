@@ -1307,8 +1307,8 @@
     "dragHint": "← ziehe mich in deine Lesezeichen",
     "step1": "Zeige deine Lesezeichenleiste (Strg+Umschalt+B / Cmd+Umschalt+B)",
     "step2": "Ziehe die Schaltfläche oben hinein",
-    "step3": "Klicke auf jeder Seite darauf — Alcove öffnet sich mit der Seite bereit zur Aufnahme",
-    "note": "Funktioniert in dem Tab, in dem du bereits bei Alcove angemeldet bist. Eine echte Chrome-Erweiterung (mit API-Schlüssel) steht für geräteübergreifende Nutzung auf der Roadmap."
+    "step3": "Klicke auf jeder Seite darauf: Die Seite (oder deine Auswahl) wird sofort erfasst",
+    "note": "Funktioniert dort, wo du bereits bei Alcove angemeldet bist. Markiere Text vor dem Klicken, um nur die Auswahl zu erfassen. Installiere mobil die PWA: Alcove erscheint im Teilen-Menü. Eine Browser-Erweiterung liegt auch im Repo (docs/CAPTURE.md)."
   },
   "account": {
     "title": "Konto und Verbindungen",
@@ -1322,6 +1322,25 @@
     "placeholder": "Schreibe deine Notiz… (Cmd+Eingabe zum Speichern)",
     "addedToScratch": "Zum Scratch-Pad hinzugefügt",
     "noScratch": "Kein Scratch-Pad gefunden"
+  },
+  "capture": {
+    "title": "In Alcove erfassen",
+    "subtitle": "Ein Link, eine Auswahl, eine Notiz: Daraus wird ohne Reibung ein Pad.",
+    "checkingAuth": "Sitzung wird geprüft…",
+    "loginRequired": "Melde dich bei Alcove an und öffne diesen Erfassungslink erneut: Nichts geht verloren, die Parameter stehen in der URL.",
+    "openAlcove": "Alcove öffnen",
+    "saved": "In Alcove erfasst",
+    "openPad": "Pad öffnen",
+    "another": "Etwas anderes erfassen",
+    "urlLabel": "URL",
+    "titleLabel": "Titel (optional)",
+    "textLabel": "Text / Auswahl",
+    "textPlaceholder": "Notiz einfügen oder schreiben…",
+    "hintText": "Der Text bleibt unverändert; die Seite wird nicht erneut geladen.",
+    "hintUrl": "Ohne Text lädt Alcove die Seite und extrahiert ihren Inhalt.",
+    "saving": "Erfassen…",
+    "save": "Erfassen",
+    "failed": "Erfassen fehlgeschlagen. Bitte erneut versuchen."
   },
   "errors": {
     "canvasTitle": "Die Leinwand kann nicht angezeigt werden",
@@ -1373,6 +1392,7 @@
     "scopePadsWrite": "Pads erstellen und bearbeiten",
     "scopePadsShare": "Pads teilen",
     "scopeSearchRead": "Suchen",
+    "scopeCaptureWrite": "Erfassen (nur erfasste Pads erstellen)",
     "scopesRequired": "Wähle mindestens eine Berechtigung.",
     "expiryLabel": "Läuft ab nach",
     "expiryDays": "{{count}} Tage",
