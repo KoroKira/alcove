@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Button, Dialog, IconButton, Input, Menu, Select, ToastProvider, useToast } from './index';
+import { Button, ConfirmProvider, Dialog, IconButton, Input, Menu, Select, ToastProvider, useConfirm, useToast } from './index';
 
 describe('Button', () => {
   it('renders variants and forwards clicks', () => {
@@ -225,5 +225,54 @@ describe('Menu', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Renommer' }));
     expect(rename).toHaveBeenCalledOnce();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+});
+
+function ConfirmTrigger() {
+  const confirm = useConfirm();
+  const [result, setResult] = React.useState('pending');
+  return (
+    <>
+      <button
+        type="button"
+        onClick={async () =>
+          setResult(String(await confirm({ title: 'Supprimer ?', message: 'Irréversible.', confirmLabel: 'Supprimer', danger: true })))
+        }
+      >
+        Demander
+      </button>
+      <span>{result}</span>
+    </>
+  );
+}
+
+describe('Confirm', () => {
+  it('resolves true on confirm, false on cancel and on Escape', async () => {
+    render(
+      <ConfirmProvider>
+        <ConfirmTrigger />
+      </ConfirmProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Demander' }));
+    expect(screen.getByRole('dialog', { name: 'Supprimer ?' })).toBeInTheDocument();
+    expect(screen.getByText('Irréversible.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+    expect(await screen.findByText('true')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Demander' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    expect(await screen.findByText('false')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Demander' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(await screen.findByText('false')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('resolves false without a provider instead of letting the action through', async () => {
+    render(<ConfirmTrigger />);
+    fireEvent.click(screen.getByRole('button', { name: 'Demander' }));
+    expect(await screen.findByText('false')).toBeInTheDocument();
   });
 });

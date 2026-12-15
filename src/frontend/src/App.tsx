@@ -37,7 +37,7 @@ const PresentationMode = lazy(() => import('./ui/PresentationMode'));
 const CommandPalette = lazy(() => import('./ui/CommandPalette'));
 const GraphView = lazy(() => import('./ui/GraphView'));
 import PadSidebar from './ui/PadSidebar';
-import { ToastProvider } from './ui/primitives';
+import { ConfirmProvider, ToastProvider } from './ui/primitives';
 const TrashDialog = lazy(() => import('./ui/TrashDialog'));
 const PomodoroTimer = lazy(() => import('./ui/PomodoroTimer'));
 const DocumentTemplateDialog = lazy(() => import('./ui/DocumentTemplateDialog'));
@@ -485,6 +485,7 @@ export default function App() {
 
   return (
     <ToastProvider>
+      <ConfirmProvider>
       {config?.demoMode && (
         <div
           role="status"
@@ -972,6 +973,7 @@ export default function App() {
           {t('offline')}
         </div>
       )}
+      </ConfirmProvider>
     </ToastProvider>
   );
 }
