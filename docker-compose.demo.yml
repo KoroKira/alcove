@@ -23,6 +23,10 @@ services:
     volumes:
       - alcove_demo_postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 128
     networks: [demo-network]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U pad -d pad"]
@@ -33,11 +37,30 @@ services:
   redis:
     image: redis:alpine
     container_name: alcove-demo-redis
+    environment:
+      # Required: the demo Redis must never run unauthenticated, even on
+      # the internal network. Set DEMO_REDIS_PASSWORD in the demo .env
+      # (same value is handed to the pad service below).
+      REDIS_PASSWORD: ${DEMO_REDIS_PASSWORD:?set DEMO_REDIS_PASSWORD in the demo env file}
     volumes:
       - alcove_demo_redis_data:/data
     restart: unless-stopped
-    command: redis-server --save 60 1 --loglevel warning
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    command: >
+      sh -c 'exec redis-server --save 60 1 --loglevel warning
+      --requirepass "$$REDIS_PASSWORD"'
     networks: [demo-network]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   pad:
     build: .
@@ -62,18 +85,30 @@ services:
       - POSTGRES_DB=pad
       - REDIS_HOST=redis
       - REDIS_PORT=6379
+      - REDIS_PASSWORD=${DEMO_REDIS_PASSWORD:?set DEMO_REDIS_PASSWORD in the demo env file}
+      - PYTHONDONTWRITEBYTECODE=1
+      - HOME=/tmp
       # No Ollama in the demo stack: the AI panel shows its offline state
       # instead of burning compute for anonymous visitors.
       - OLLAMA_URL=http://127.0.0.1:9
       - API_WORKERS=1
-    ports:
-      - "127.0.0.1:8001:8000"
+    # No published port: the proxy service (ingress network) is the only
+    # entry point, and demo-network is internal (no egress).
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
     networks: [demo-network]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/app/config')"]
@@ -88,6 +123,12 @@ services:
     volumes:
       - ./deploy/demo/default.conf:/etc/nginx/conf.d/default.conf:ro
     restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE, CHOWN, SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 128
     depends_on:
       pad:
         condition: service_healthy
@@ -101,6 +142,9 @@ services:
 networks:
   demo-network:
     driver: bridge
+    # Internal: pad/postgres/redis get no internet egress. Only the proxy
+    # also sits on the ingress network, which is the single entry point.
+    internal: true
   ingress:
     external: true
     name: ${INGRESS_NETWORK:-alcove_ingress}
