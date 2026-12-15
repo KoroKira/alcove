@@ -36,9 +36,15 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
-    // Component tests hit the DOM; a shared JSDOM instance is fine and much
-    // faster than spinning one per file.
-    isolate: false,
+    // Each suite must get a fresh module registry: several suites mock the
+    // same shared modules differently per file (api/client, react-i18next,
+    // useOllama, aiPrompts). With isolate: false, whichever suite a worker
+    // ran first bound those modules for every later suite in that worker,
+    // so results depended on worker scheduling / CPU count: Dashboard's
+    // apiFetch-only api/client mock left QuizModal's `api` undefined (CI
+    // run 71322, quizSaveFailed), and the reverse order left Dashboard
+    // with the real client. Slower, but deterministic at any worker count.
+    isolate: true,
     // Inline the Excalidraw fork so Vite transforms its JSON imports;
     // externalized, Node rejects them (missing import attribute) and the
     // collab convergence suite cannot load the real reconcileElements.
