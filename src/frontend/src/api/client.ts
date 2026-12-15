@@ -365,6 +365,47 @@ export interface ApiShareLinkCreated extends ApiShareLink {
   token: string;
 }
 
+/** Effective role of the signed-in user on a pad (#63 my-role). */
+export interface ApiMyRole {
+  pad_id: string;
+  role: PadRole | null;
+}
+
+/** Resolved guest share link (#63): role, pads, single-pad content. */
+export interface ApiGuestResolve {
+  role: 'viewer' | 'commenter';
+  folder: string | null;
+  pads: ApiPadSummary[];
+  content: ApiPadContent | null;
+}
+
+export interface ApiGuestComment {
+  id: string;
+  pad_id: string;
+  parent_id: string | null;
+  author: { id: string | null; username: string; name: string; guest: boolean };
+  body: string;
+  deleted: boolean;
+  anchor_id: string | null;
+  anchor_label: string | null;
+  mentioned_user_ids: string[];
+  resolved_at: string | null;
+  resolved_by: string | null;
+  edited_at: string | null;
+  created_at: string | null;
+  mine: boolean;
+  replies: ApiGuestComment[];
+}
+
+export interface ApiGuestComments {
+  threads: ApiGuestComment[];
+  participants: [];
+  can_comment: boolean;
+  role: 'viewer' | 'commenter';
+  current_user_id: null;
+  open_count: number;
+}
+
 const v1 = '/api/v1';
 
 export const apiV1 = {
@@ -411,28 +452,35 @@ export const apiV1 = {
       `${v1}/pads/${encodeURIComponent(padId)}/members/${encodeURIComponent(userId)}`,
       options,
     ),
-  listFolderMembers: (folder: string, options?: ApiRequestOptions) =>
-    api.get<ApiPadMember[]>(`${v1}/folders/${encodeURIComponent(folder)}/members`, options),
+  // Folder endpoints take an optional ownerId: a folder admin managing
+  // someone else's folder names that owner (#63); omitted = own folder.
+  listFolderMembers: (folder: string, ownerId?: string, options?: ApiRequestOptions) =>
+    api.get<ApiPadMember[]>(
+      `${v1}/folders/${encodeURIComponent(folder)}/members${ownerId ? `?owner_id=${encodeURIComponent(ownerId)}` : ''}`,
+      options,
+    ),
   upsertFolderMember: (
     folder: string,
     userId: string,
     body: { user_id: string; role: ShareRole; expires_at: string | null },
+    ownerId?: string,
     options?: ApiRequestOptions,
   ) => api.put<ApiPadMember>(
-    `${v1}/folders/${encodeURIComponent(folder)}/members/${encodeURIComponent(userId)}`,
+    `${v1}/folders/${encodeURIComponent(folder)}/members/${encodeURIComponent(userId)}${ownerId ? `?owner_id=${encodeURIComponent(ownerId)}` : ''}`,
     { ...options, body },
   ),
   addFolderMemberByIdentity: (
     folder: string,
     body: { identity: string; role: ShareRole; expires_at: string | null },
+    ownerId?: string,
     options?: ApiRequestOptions,
   ) => api.post<ApiPadMember>(
-    `${v1}/folders/${encodeURIComponent(folder)}/members/by-identity`,
+    `${v1}/folders/${encodeURIComponent(folder)}/members/by-identity${ownerId ? `?owner_id=${encodeURIComponent(ownerId)}` : ''}`,
     { ...options, body },
   ),
-  removeFolderMember: (folder: string, userId: string, options?: ApiRequestOptions) =>
+  removeFolderMember: (folder: string, userId: string, ownerId?: string, options?: ApiRequestOptions) =>
     api.delete<void>(
-      `${v1}/folders/${encodeURIComponent(folder)}/members/${encodeURIComponent(userId)}`,
+      `${v1}/folders/${encodeURIComponent(folder)}/members/${encodeURIComponent(userId)}${ownerId ? `?owner_id=${encodeURIComponent(ownerId)}` : ''}`,
       options,
     ),
   listPadShareLinks: (padId: string, options?: ApiRequestOptions) =>
@@ -445,16 +493,43 @@ export const apiV1 = {
     `${v1}/pads/${encodeURIComponent(padId)}/share-links`,
     { ...options, body },
   ),
-  listFolderShareLinks: (folder: string, options?: ApiRequestOptions) =>
-    api.get<ApiShareLink[]>(`${v1}/folders/${encodeURIComponent(folder)}/share-links`, options),
+  listFolderShareLinks: (folder: string, ownerId?: string, options?: ApiRequestOptions) =>
+    api.get<ApiShareLink[]>(
+      `${v1}/folders/${encodeURIComponent(folder)}/share-links${ownerId ? `?owner_id=${encodeURIComponent(ownerId)}` : ''}`,
+      options,
+    ),
   createFolderShareLink: (
     folder: string,
     body: { role: 'viewer' | 'commenter'; expires_at: string | null },
+    ownerId?: string,
     options?: ApiRequestOptions,
   ) => api.post<ApiShareLinkCreated>(
-    `${v1}/folders/${encodeURIComponent(folder)}/share-links`,
+    `${v1}/folders/${encodeURIComponent(folder)}/share-links${ownerId ? `?owner_id=${encodeURIComponent(ownerId)}` : ''}`,
     { ...options, body },
   ),
   revokeShareLink: (linkId: string, options?: ApiRequestOptions) =>
     api.delete<void>(`${v1}/share-links/${encodeURIComponent(linkId)}`, options),
+  myPadRole: (padId: string, options?: ApiRequestOptions) =>
+    api.get<ApiMyRole>(`${v1}/pads/${encodeURIComponent(padId)}/my-role`, options),
+  // Guest share links (#63): the token travels in the X-Share-Token
+  // header, never in a URL, and no account/session is involved.
+  resolveShareLink: (token: string, padId?: string, options?: ApiRequestOptions) =>
+    api.get<ApiGuestResolve>(
+      `${v1}/share-links/resolve${padId ? `?pad_id=${encodeURIComponent(padId)}` : ''}`,
+      { ...options, headers: { ...options?.headers, 'X-Share-Token': token } },
+    ),
+  guestComments: (token: string, padId: string, options?: ApiRequestOptions) =>
+    api.get<ApiGuestComments>(
+      `${v1}/share-links/comments?pad_id=${encodeURIComponent(padId)}`,
+      { ...options, headers: { ...options?.headers, 'X-Share-Token': token } },
+    ),
+  createGuestComment: (
+    token: string,
+    body: { pad_id: string; body: string; guest_name: string; parent_id?: string | null },
+    options?: ApiRequestOptions,
+  ) => api.post<ApiGuestComment>(`${v1}/share-links/comments`, {
+    ...options,
+    headers: { ...options?.headers, 'X-Share-Token': token },
+    body,
+  }),
 };

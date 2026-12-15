@@ -103,7 +103,7 @@ describe('ShareDialog (#63)', () => {
     await waitFor(() => expect(screen.queryByText('Léa')).toBeNull());
   });
 
-  it('creates a guest link and shows the token once', async () => {
+  it('creates a guest link and shows the guest URL once', async () => {
     const fetchMock = setup();
     await screen.findByText('Léa');
     fetchMock
@@ -118,7 +118,36 @@ describe('ShareDialog (#63)', () => {
         expires_at: null, revoked_at: null, created_at: null,
       }]));
     fireEvent.click(screen.getByText(/share\.createLink/));
-    expect(await screen.findByText('guest-token-123')).toBeInTheDocument();
+    // The ready-to-send guest URL (token in the fragment), not the
+    // bare token.
+    expect(
+      await screen.findByText(/\/guest#guest-token-123$/),
+    ).toBeInTheDocument();
     expect(screen.getByText('share.tokenOnce')).toBeInTheDocument();
+  });
+
+  it('manages a folder as admin by naming the folder owner', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json(members.filter(m => m.source === 'folder')))
+      .mockResolvedValueOnce(json([]));
+    vi.stubGlobal('fetch', fetchMock);
+    render(
+      <ToastProvider>
+        <ShareDialog
+          open
+          onClose={() => {}}
+          target={{ kind: 'folder', folder: 'Maker', ownerId: 'u-owner' }}
+        />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText('Max')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/folders/Maker/members?owner_id=u-owner',
+      expect.objectContaining({ method: 'GET' }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/folders/Maker/share-links?owner_id=u-owner',
+      expect.objectContaining({ method: 'GET' }),
+    );
   });
 });

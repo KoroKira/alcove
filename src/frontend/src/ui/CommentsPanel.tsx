@@ -17,7 +17,7 @@ export interface PadComment {
   id: string;
   pad_id: string;
   parent_id: string | null;
-  author: { id: string; username: string; name: string };
+  author: { id: string | null; username: string; name: string; guest?: boolean };
   body: string;
   deleted: boolean;
   anchor_id: string | null;
@@ -242,6 +242,9 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({ padId, padTitle, onClose 
       <div className="comments-panel__comment-main">
         <div className="comments-panel__meta">
           <span className="comments-panel__author">{comment.author.name || comment.author.username}</span>
+          {comment.author.guest && (
+            <span className="comments-panel__guest-badge">{t('guest.guestBadge')}</span>
+          )}
           <time dateTime={comment.created_at ?? undefined}>{formatDate(comment.created_at)}</time>
           {comment.edited_at && !comment.deleted && <span>· {t('comments.edited')}</span>}
           {isRoot && comment.resolved_at && (

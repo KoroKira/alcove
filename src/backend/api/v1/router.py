@@ -18,6 +18,7 @@ from application.errors import (
     ValidationError,
 )
 from application.capture import CaptureService
+from application.comments import CommentService
 from application.membership import MembershipService
 from application.pad_writes import PadWriteService
 from application.pads import PadQueryService, pad_content, pad_summary
@@ -32,6 +33,7 @@ from .schemas import (
     CaptureRequest,
     CaptureResponse,
     CreatePadRequest,
+    GuestCommentCreateRequest,
     PadContentResponse,
     PadDataUpdateRequest,
     MemberByIdentityRequest,
@@ -431,13 +433,16 @@ async def my_role(
 @v1_router.get("/folders/{folder}/members", response_model=list[PadMemberResponse])
 async def list_folder_members(
     folder: str,
+    owner_id: UUID | None = Query(default=None),
     user: Principal = Depends(require_v1_scope("pads:share")),
     service: MembershipService = Depends(get_membership_service),
 ):
+    # owner_id names another user's folder when the caller is a folder
+    # admin on it (#63); omitted means the caller's own folder.
     try:
         return [
             _member_response(member)
-            for member in await service.list_folder_members(user, folder)
+            for member in await service.list_folder_members(user, folder, owner_id)
         ]
     except ApplicationError as error:
         raise _http_error(error) from error
@@ -450,6 +455,7 @@ async def upsert_folder_member(
     folder: str,
     user_id: UUID,
     body: PadMemberRequest,
+    owner_id: UUID | None = Query(default=None),
     user: Principal = Depends(require_v1_scope("pads:share")),
     service: MembershipService = Depends(get_membership_service),
 ):
@@ -458,7 +464,7 @@ async def upsert_folder_member(
     try:
         return _member_response(
             await service.add_folder_member(
-                user, folder, user_id, body.role, body.expires_at
+                user, folder, user_id, body.role, body.expires_at, owner_id
             )
         )
     except ApplicationError as error:
@@ -471,13 +477,14 @@ async def upsert_folder_member(
 async def add_folder_member_by_identity(
     folder: str,
     body: MemberByIdentityRequest,
+    owner_id: UUID | None = Query(default=None),
     user: Principal = Depends(require_v1_scope("pads:share")),
     service: MembershipService = Depends(get_membership_service),
 ):
     try:
         return _member_response(
             await service.add_folder_member_by_identity(
-                user, folder, body.identity, body.role, body.expires_at
+                user, folder, body.identity, body.role, body.expires_at, owner_id
             )
         )
     except ApplicationError as error:
@@ -491,11 +498,12 @@ async def add_folder_member_by_identity(
 async def delete_folder_member(
     folder: str,
     user_id: UUID,
+    owner_id: UUID | None = Query(default=None),
     user: Principal = Depends(require_v1_scope("pads:share")),
     service: MembershipService = Depends(get_membership_service),
 ):
     try:
-        await service.remove_folder_member(user, folder, user_id)
+        await service.remove_folder_member(user, folder, user_id, owner_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     except ApplicationError as error:
         raise _http_error(error) from error
@@ -544,12 +552,14 @@ async def list_pad_share_links(
 async def create_folder_share_link(
     folder: str,
     body: ShareLinkRequest,
+    owner_id: UUID | None = Query(default=None),
     user: Principal = Depends(require_v1_scope("pads:share")),
     service: MembershipService = Depends(get_membership_service),
 ):
     try:
         link, token = await service.create_share_link(
-            user, folder=folder, role=body.role, expires_at=body.expires_at
+            user, folder=folder, role=body.role,
+            expires_at=body.expires_at, owner_id=owner_id,
         )
         return _share_link_response(link, token)
     except ApplicationError as error:
@@ -561,13 +571,16 @@ async def create_folder_share_link(
 )
 async def list_folder_share_links(
     folder: str,
+    owner_id: UUID | None = Query(default=None),
     user: Principal = Depends(require_v1_scope("pads:share")),
     service: MembershipService = Depends(get_membership_service),
 ):
     try:
         return [
             _share_link_response(link)
-            for link in await service.list_share_links(user, folder=folder)
+            for link in await service.list_share_links(
+                user, folder=folder, owner_id=owner_id
+            )
         ]
     except ApplicationError as error:
         raise _http_error(error) from error
@@ -588,18 +601,22 @@ async def revoke_share_link(
 
 @v1_router.get("/share-links/resolve", response_model=ShareLinkResolveResponse)
 async def resolve_share_link(
-    token: str = Query(min_length=1, max_length=200),
+    token: str | None = Query(default=None),
     pad_id: UUID | None = Query(default=None),
+    x_share_token: str | None = Header(default=None, alias="X-Share-Token"),
     service: MembershipService = Depends(get_membership_service),
     session: AsyncSession = Depends(get_session),
 ):
     """Guest read access through an expiring share link (issue #63).
 
-    No account or scope: the 256-bit token is the credential. Unknown,
-    expired and revoked tokens are indistinguishable (404).
+    No account or scope: the 256-bit token is the credential. The
+    guest page sends it in the ``X-Share-Token`` header so it never
+    lands in URLs or access logs; ``?token=`` stays accepted for API
+    compatibility. Unknown, expired and revoked tokens are
+    indistinguishable (404).
     """
     try:
-        resolved = await service.resolve_share_link(token, pad_id)
+        resolved = await service.resolve_share_link(x_share_token or token or "", pad_id)
     except ApplicationError as error:
         raise _http_error(error) from error
     pads = resolved["pads"]
@@ -622,6 +639,46 @@ async def resolve_share_link(
         "pads": [pad_summary(pad) for pad in pads],
         "content": content,
     }
+
+
+@v1_router.get("/share-links/comments")
+async def guest_list_comments(
+    pad_id: UUID = Query(...),
+    x_share_token: str | None = Header(default=None, alias="X-Share-Token"),
+    session: AsyncSession = Depends(get_session),
+):
+    """Comment threads for a guest link (issue #63): viewer links read,
+    commenter links also post (POST below). Token in the
+    ``X-Share-Token`` header only; bad tokens and pads outside the
+    link answer the same 404 as resolve. No participant list."""
+    try:
+        return await CommentService(session).guest_list_threads(
+            x_share_token or "", pad_id
+        )
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.post("/share-links/comments", status_code=status.HTTP_201_CREATED)
+async def guest_create_comment(
+    body: GuestCommentCreateRequest,
+    x_share_token: str | None = Header(default=None, alias="X-Share-Token"),
+    session: AsyncSession = Depends(get_session),
+):
+    """Post a guest comment through a commenter share link (#63).
+
+    No account: the comment carries the typed ``guest_name`` and the
+    link id. Viewer links get 403, bad tokens 404 (see resolve)."""
+    try:
+        return await CommentService(session).guest_create(
+            x_share_token or "",
+            body.pad_id,
+            body=body.body,
+            guest_name=body.guest_name,
+            parent_id=body.parent_id,
+        )
+    except ApplicationError as error:
+        raise _http_error(error) from error
 
 
 @v1_router.get("/search", response_model=list[SearchResult])

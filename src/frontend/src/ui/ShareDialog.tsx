@@ -7,6 +7,7 @@ import {
   type ApiShareLink,
   type ShareRole,
 } from '../api/client';
+import { buildGuestUrl } from '../lib/guestLink';
 import { Badge, Button, Dialog, IconButton, Input, Select, useToast } from './primitives';
 import './ShareDialog.scss';
 
@@ -19,7 +20,9 @@ import './ShareDialog.scss';
  */
 export type ShareTarget =
   | { kind: 'pad'; padId: string; padName: string }
-  | { kind: 'folder'; folder: string };
+  // ownerId is set when a folder admin manages someone else's folder
+  // (#63); omitted for the signed-in user's own folder.
+  | { kind: 'folder'; folder: string; ownerId?: string };
 
 interface ShareDialogProps {
   open: boolean;
@@ -48,14 +51,17 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
   const [expiry, setExpiry] = useState('');
   const [linkRole, setLinkRole] = useState<'viewer' | 'commenter'>('viewer');
   const [linkExpiry, setLinkExpiry] = useState('');
-  const [createdToken, setCreatedToken] = useState('');
+  const [createdLink, setCreatedLink] = useState('');
   const [busy, setBusy] = useState(false);
 
   const isPad = target.kind === 'pad';
 
   // Callers pass a fresh target object per render; key the effects on the
   // stable identity so a re-render never reloads (or wipes a fresh token).
-  const targetKey = target.kind === 'pad' ? `pad:${target.padId}` : `folder:${target.folder}`;
+  const targetKey = target.kind === 'pad'
+    ? `pad:${target.padId}`
+    : `folder:${target.ownerId ?? ''}:${target.folder}`;
+  const folderOwnerId = target.kind === 'folder' ? target.ownerId : undefined;
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -64,10 +70,10 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
       const [memberRows, linkRows] = await Promise.all([
         target.kind === 'pad'
           ? apiV1.listPadMembers(target.padId)
-          : apiV1.listFolderMembers(target.folder),
+          : apiV1.listFolderMembers(target.folder, folderOwnerId),
         target.kind === 'pad'
           ? apiV1.listPadShareLinks(target.padId)
-          : apiV1.listFolderShareLinks(target.folder),
+          : apiV1.listFolderShareLinks(target.folder, folderOwnerId),
       ]);
       setMembers(memberRows);
       setLinks(linkRows);
@@ -81,7 +87,7 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
 
   useEffect(() => {
     if (open) {
-      setCreatedToken('');
+      setCreatedLink('');
       setIdentity('');
       void reload();
     }
@@ -102,7 +108,7 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
     try {
       const body = { identity: identity.trim(), role, expires_at: expiryToIso(expiry) };
       if (target.kind === 'pad') await apiV1.addPadMemberByIdentity(target.padId, body);
-      else await apiV1.addFolderMemberByIdentity(target.folder, body);
+      else await apiV1.addFolderMemberByIdentity(target.folder, body, folderOwnerId);
       setIdentity('');
       setExpiry('');
       toast({ message: t('share.memberAdded'), tone: 'success' });
@@ -120,7 +126,7 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
     try {
       const body = { user_id: member.user_id, role: nextRole, expires_at: member.expires_at };
       if (target.kind === 'pad') await apiV1.upsertPadMember(target.padId, member.user_id, body);
-      else await apiV1.upsertFolderMember(target.folder, member.user_id, body);
+      else await apiV1.upsertFolderMember(target.folder, member.user_id, body, folderOwnerId);
       await reload();
     } catch {
       setError(t('share.updateError'));
@@ -134,7 +140,7 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
     setError('');
     try {
       if (target.kind === 'pad') await apiV1.removePadMember(target.padId, member.user_id);
-      else await apiV1.removeFolderMember(target.folder, member.user_id);
+      else await apiV1.removeFolderMember(target.folder, member.user_id, folderOwnerId);
       toast({ message: t('share.memberRemoved'), tone: 'success' });
       await reload();
     } catch {
@@ -152,8 +158,10 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
       const body = { role: linkRole, expires_at: expiryToIso(linkExpiry) };
       const created = target.kind === 'pad'
         ? await apiV1.createPadShareLink(target.padId, body)
-        : await apiV1.createFolderShareLink(target.folder, body);
-      setCreatedToken(created.token);
+        : await apiV1.createFolderShareLink(target.folder, body, folderOwnerId);
+      // Show the ready-to-send guest URL (token in the fragment),
+      // not the bare token: the link is the product surface.
+      setCreatedLink(buildGuestUrl(window.location.origin, created.token));
       setLinkExpiry('');
       await reload();
     } catch {
@@ -176,9 +184,9 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
     }
   };
 
-  const copyToken = async () => {
+  const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(createdToken);
+      await navigator.clipboard.writeText(createdLink);
       toast({ message: t('share.linkCopied'), tone: 'success' });
     } catch {
       setError(t('share.copyError'));
@@ -342,10 +350,10 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
                 <Link2 size={14} /> {t('share.createLink')}
               </Button>
             </div>
-            {createdToken && (
+            {createdLink && (
               <div className="share-dialog__token">
-                <code>{createdToken}</code>
-                <IconButton size="sm" label={t('share.copyLink')} onClick={() => void copyToken()}>
+                <code>{createdLink}</code>
+                <IconButton size="sm" label={t('share.copyLink')} onClick={() => void copyLink()}>
                   <Copy size={14} />
                 </IconButton>
                 <p className="share-dialog__muted">{t('share.tokenOnce')}</p>

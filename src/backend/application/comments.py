@@ -23,6 +23,15 @@ tokens are plain text, unknown explicit ids are rejected.
 
 Notifications reuse the center from #74: ``mention`` for mentioned
 users, ``comment`` for thread replies and resolve/reopen events.
+
+Guests (#63) comment through a commenter share link, without an
+account: the row carries ``guest_name`` + ``share_link_id`` instead of
+``author_id``. A viewer link may read threads but not post. Guests get
+no participant list and their ``@tokens`` never notify (no mention
+spam from an anonymous link); the pad owner is notified of guest
+threads, and a member replying to a guest thread notifies the owner.
+Unknown/expired/revoked tokens and pads outside the link all answer
+the same 404 as the resolve endpoint.
 """
 
 from __future__ import annotations
@@ -40,6 +49,7 @@ from application.authorization import (
     PadRole,
     authorize,
     pad_role,
+    resolve_share_link_for_pad,
     role_allows,
 )
 from application.errors import PermissionDeniedError, ResourceNotFoundError, ValidationError
@@ -52,6 +62,7 @@ from database.models.user_model import UserStore
 
 MAX_BODY_CHARS = 4000
 MAX_MENTIONS = 20
+MAX_GUEST_NAME_CHARS = 80
 _MENTION_TOKEN = re.compile(r"(?<![\w@])@([A-Za-z0-9][A-Za-z0-9._-]{0,63})")
 
 
@@ -161,7 +172,8 @@ class CommentService:
 
     # ── Serialization ─────────────────────────────────────────────────
 
-    async def _author_names(self, author_ids: set[UUID]) -> dict[UUID, dict[str, str]]:
+    async def _author_names(self, author_ids: set) -> dict[UUID, dict[str, str]]:
+        author_ids = {a for a in author_ids if a is not None}
         if not author_ids:
             return {}
         rows = (await self.session.execute(
@@ -173,14 +185,27 @@ class CommentService:
             for row in rows
         }
 
-    def _serialize(self, row: PadCommentStore, authors: dict, current_user_id: UUID) -> dict[str, Any]:
-        author = authors.get(row.author_id, {"username": "", "name": ""})
+    def _serialize(self, row: PadCommentStore, authors: dict, current_user_id: Optional[UUID]) -> dict[str, Any]:
+        guest = row.author_id is None
+        if guest:
+            author = {
+                "id": None,
+                "username": "",
+                "name": row.guest_name or "",
+                "guest": True,
+            }
+        else:
+            author = {
+                "id": str(row.author_id),
+                **authors.get(row.author_id, {"username": "", "name": ""}),
+                "guest": False,
+            }
         deleted = row.deleted_at is not None
         return {
             "id": str(row.id),
             "pad_id": str(row.pad_id),
             "parent_id": str(row.parent_id) if row.parent_id else None,
-            "author": {"id": str(row.author_id), **author},
+            "author": author,
             "body": "" if deleted else row.body,
             "deleted": deleted,
             "anchor_id": row.anchor_id,
@@ -191,15 +216,14 @@ class CommentService:
             "edited_at": row.edited_at.isoformat() if row.edited_at else None,
             "created_at": row.created_at.isoformat() if row.created_at else None,
             "updated_at": row.updated_at.isoformat() if row.updated_at else None,
-            "mine": row.author_id == current_user_id,
+            "mine": current_user_id is not None and row.author_id == current_user_id,
             "replies": [],
         }
 
-    async def list_threads(
-        self, user: Any, pad_id: UUID, *, include_resolved: bool = True
-    ) -> dict[str, Any]:
-        pad = await self._get_pad(pad_id)
-        await self._require_read(user, pad)
+    async def _threads(
+        self, pad: PadStore, current_user_id: Optional[UUID],
+        *, include_resolved: bool = True,
+    ) -> list[dict[str, Any]]:
         rows = list((await self.session.execute(
             select(PadCommentStore)
             .where(PadCommentStore.pad_id == pad.id)
@@ -212,14 +236,22 @@ class CommentService:
             if row.parent_id is None:
                 if not include_resolved and row.resolved_at is not None:
                     continue
-                item = self._serialize(row, authors, user.id)
+                item = self._serialize(row, authors, current_user_id)
                 roots[row.id] = item
                 threads.append(item)
         for row in rows:
             if row.parent_id is not None and row.parent_id in roots:
                 roots[row.parent_id]["replies"].append(
-                    self._serialize(row, authors, user.id)
+                    self._serialize(row, authors, current_user_id)
                 )
+        return threads
+
+    async def list_threads(
+        self, user: Any, pad_id: UUID, *, include_resolved: bool = True
+    ) -> dict[str, Any]:
+        pad = await self._get_pad(pad_id)
+        await self._require_read(user, pad)
+        threads = await self._threads(pad, user.id, include_resolved=include_resolved)
         role = await pad_role(self.session, user, pad)
         return {
             "threads": threads,
@@ -347,10 +379,15 @@ class CommentService:
         notifications = await self._notify_mentions(
             pad=pad, actor=user, comment=row, mentioned=mentioned, already=set()
         )
-        if root is not None and root.author_id != user.id and root.author_id not in mentioned:
+        # Replying to a guest thread notifies the pad owner (the guest
+        # has no inbox); replying to a member notifies that member.
+        reply_target = root.author_id if root is not None else None
+        if root is not None and reply_target is None and pad.owner_id != user.id:
+            reply_target = pad.owner_id
+        if root is not None and reply_target is not None and reply_target != user.id and reply_target not in mentioned:
             notifications.append(await notify(
                 self.session,
-                user_id=root.author_id,
+                user_id=reply_target,
                 type_="comment",
                 actor_user_id=user.id,
                 pad_id=pad.id,
@@ -437,10 +474,13 @@ class CommentService:
             row.resolved_at = datetime.now(timezone.utc) if resolved else None
             row.resolved_by = user.id if resolved else None
             await self.session.flush()
-            if row.author_id != user.id:
+            resolve_target = row.author_id
+            if resolve_target is None and pad.owner_id != user.id:
+                resolve_target = pad.owner_id
+            if resolve_target is not None and resolve_target != user.id:
                 notifications.append(await notify(
                     self.session,
-                    user_id=row.author_id,
+                    user_id=resolve_target,
                     type_="comment",
                     actor_user_id=user.id,
                     pad_id=pad.id,
@@ -458,3 +498,102 @@ class CommentService:
         await publish_many(notifications)
         authors = await self._author_names({row.author_id})
         return self._serialize(row, authors, user.id)
+
+    # ── Guest comments (#63, share-link token, no account) ──────────
+
+    async def _guest_pad(self, token: str, pad_id: UUID):
+        """``(pad, link, role)`` for a share token, else the same 404
+        the resolve endpoint answers for unknown/expired/revoked
+        tokens and for pads the link does not cover."""
+        pad = await self._get_pad(pad_id)
+        resolved = await resolve_share_link_for_pad(self.session, token, pad)
+        if resolved is None:
+            raise ResourceNotFoundError("Share link not found")
+        link, role = resolved
+        return pad, link, role
+
+    async def guest_list_threads(self, token: str, pad_id: UUID) -> dict[str, Any]:
+        pad, _link, role = await self._guest_pad(token, pad_id)
+        threads = await self._threads(pad, None)
+        return {
+            "threads": threads,
+            # No participant list for guests: member usernames stay
+            # inside the workspace, and guest @tokens never notify.
+            "participants": [],
+            "can_comment": role_allows(role, PadAction.COMMENT),
+            "role": role.value,
+            "current_user_id": None,
+            "open_count": sum(1 for t in threads if not t["resolved_at"]),
+        }
+
+    async def guest_create(
+        self,
+        token: str,
+        pad_id: UUID,
+        *,
+        body: str,
+        guest_name: str,
+        parent_id: Optional[UUID] = None,
+    ) -> dict[str, Any]:
+        pad, link, role = await self._guest_pad(token, pad_id)
+        if not role_allows(role, PadAction.COMMENT):
+            raise PermissionDeniedError(
+                "This guest link is read-only; commenting needs a "
+                "commenter link"
+            )
+        name = " ".join((guest_name or "").split())
+        if not name:
+            raise ValidationError("A display name is required to comment as a guest")
+        if len(name) > MAX_GUEST_NAME_CHARS:
+            raise ValidationError(
+                f"Guest name exceeds {MAX_GUEST_NAME_CHARS} characters"
+            )
+        cleaned = self._clean_body(body)
+        root: Optional[PadCommentStore] = None
+        if parent_id is not None:
+            parent = await self._get_comment(pad, parent_id)
+            root = parent if parent.parent_id is None else await self._get_comment(pad, parent.parent_id)
+        now = datetime.now(timezone.utc)
+        row = PadCommentStore(
+            created_at=now,
+            updated_at=now,
+            pad_id=pad.id,
+            parent_id=root.id if root else None,
+            author_id=None,
+            guest_name=name,
+            share_link_id=link.id,
+            body=cleaned,
+            anchor_id=None,
+            anchor_label=None,
+            mentioned_user_ids=[],
+        )
+        self.session.add(row)
+        await self.session.flush()
+        # Notify the thread author, or the pad owner for a new thread
+        # (and for replies inside a guest thread). actor_user_id stays
+        # NULL: there is no account behind a guest comment.
+        target = pad.owner_id
+        if root is not None and root.author_id is not None:
+            target = root.author_id
+        notifications = [await notify(
+            self.session,
+            user_id=target,
+            type_="comment",
+            actor_user_id=None,
+            actor_type="user",
+            pad_id=pad.id,
+            payload={
+                "pad_name": pad.display_name,
+                "actor_name": name,
+                "guest": True,
+                "comment_id": str(row.id),
+                "thread_id": str(root.id if root else row.id),
+                "action": "reply" if root else "created",
+                "excerpt": _excerpt(cleaned),
+            },
+        )]
+        await self.session.commit()
+        await self.session.refresh(row)
+        await publish_many(notifications)
+        return self._serialize(row, {}, None)
+

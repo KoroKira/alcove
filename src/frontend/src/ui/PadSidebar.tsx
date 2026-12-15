@@ -195,6 +195,18 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     return () => { clearInterval(id); window.removeEventListener('storage', count); };
   }, []);
   const [shareFolder, setShareFolder] = useState<string | null>(null);
+  // A folder whose pads all belong to one other user is that user's
+  // folder: a folder admin manages it by naming the owner (#63).
+  // Mixed/own folders resolve as the signed-in user's own.
+  const shareFolderOwnerId = useMemo(() => {
+    if (!shareFolder) return undefined;
+    const owners = new Set(
+      tabs.filter(tab => tab.folder === shareFolder).map(tab => tab.ownerId),
+    );
+    if (owners.size !== 1) return undefined;
+    const [owner] = owners;
+    return owner && owner !== currentUserId ? owner : undefined;
+  }, [shareFolder, tabs, currentUserId]);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({
     visible: false, x: 0, y: 0, padId: '', padName: '',
   });
@@ -844,7 +856,11 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         <ShareDialog
           open
           onClose={() => setShareFolder(null)}
-          target={{ kind: 'folder', folder: shareFolder }}
+          target={{
+            kind: 'folder',
+            folder: shareFolder,
+            ...(shareFolderOwnerId ? { ownerId: shareFolderOwnerId } : {}),
+          }}
         />
       )}
 

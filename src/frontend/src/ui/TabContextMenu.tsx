@@ -4,7 +4,7 @@ import i18n from '../i18n';
 import clsx from 'clsx';
 
 import './TabContextMenu.scss';
-import { apiFetch } from '../api/client';
+import { apiFetch, apiV1 } from '../api/client';
 import { useConfirm, useToast } from './primitives';
 import ShareDialog from './ShareDialog';
 import type { ConfirmOptions } from './primitives';
@@ -63,7 +63,16 @@ interface TabContextMenuProps {
   currentTags?: string[];
   onLeaveSharedPad: (padId: string) => void;
   onToggleReadLater?: (padId: string, newTags: string[]) => void;
+  // Share-management right (#63): owner or admin. When omitted, the
+  // menu resolves it through my-role for non-owners; tests and callers
+  // that already know the role can pass it directly.
+  canShare?: boolean;
 }
+
+// my-role answers cached briefly per pad: opening the menu twice in a
+// row must not refetch, but a role change shows up within a minute.
+const shareRoleCache = new Map<string, { canShare: boolean; at: number }>();
+const SHARE_ROLE_TTL_MS = 60_000;
 
 // Popover component
 const Popover: React.FC<{
@@ -375,6 +384,7 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
   currentTags,
   onLeaveSharedPad,
   onToggleReadLater,
+  canShare: canShareProp,
 }) => {
   const { t } = useTranslation();
   const confirm = useConfirm();
@@ -388,6 +398,29 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
   // jarring against the dark theme anyway).
   const [editMode, setEditMode] = useState<'rename' | 'tags' | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
+  // Admins (non-owners) manage sharing too (#63). Owners know it
+  // synchronously; everyone else resolves through my-role, failing
+  // closed (no entry) while loading or on error.
+  const [resolvedCanShare, setResolvedCanShare] = useState(false);
+  useEffect(() => {
+    if (isOwner || canShareProp !== undefined) return;
+    const cacheKey = `${currentUserId ?? ''}:${padId}`;
+    const cached = shareRoleCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < SHARE_ROLE_TTL_MS) {
+      setResolvedCanShare(cached.canShare);
+      return;
+    }
+    let cancelled = false;
+    apiV1.myPadRole(padId)
+      .then(({ role }) => {
+        const canShare = role === 'admin' || role === 'owner';
+        shareRoleCache.set(cacheKey, { canShare, at: Date.now() });
+        if (!cancelled) setResolvedCanShare(canShare);
+      })
+      .catch(() => { if (!cancelled) setResolvedCanShare(false); });
+    return () => { cancelled = true; };
+  }, [isOwner, canShareProp, padId, currentUserId]);
+  const canShare = Boolean(isOwner) || (canShareProp ?? resolvedCanShare);
   const [editValue, setEditValue] = useState('');
   const editInputRef = useRef<HTMLInputElement>(null);
 
@@ -437,7 +470,7 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
     });
   }
   
-  if (isOwner) {
+  if (canShare) {
     // Add separator if rename was added, before toggle policy
     const renameItemIndex = menuItemsResult.findIndex(item => item && typeof item !== 'string' && item.name === 'rename');
     const copyUrlItemIndex = menuItemsResult.findIndex(item => item && typeof item !== 'string' && item.name === 'copyUrl');
@@ -457,6 +490,9 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
       name: 'toggleSharingPolicy',
       label: isPadPublic ? t('contextMenu.setPrivate') : t('contextMenu.setPublic'),
     });
+  }
+
+  if (isOwner) {
     menuItemsResult.push({
       // Cycle: follow app theme (currentTheme undefined) → forced dark → forced light → follow app theme
       name: 'toggleTheme',
