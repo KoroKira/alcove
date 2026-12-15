@@ -359,7 +359,7 @@
     "restoreError": "无法恢复此版本。",
     "restoreErrorStatus": "无法恢复此版本（{{status}}）。"
   },
-  "offline": "离线 — 恢复联网后将同步更改",
+  "offline": "离线：已打开的 pad 仍可阅读，恢复联网前更改不会保存。",
   "pomodoro": {
     "break": "休息",
     "close": "关闭",

@@ -484,7 +484,7 @@
     "exampleRag2": "Retrouve mes décisions récentes sur [sujet] et dis ce qui reste ouvert.",
     "exampleRag3": "Compare ce que disent mes notes sur [option A] et [option B]."
   },
-  "offline": "Hors-ligne — les modifications seront synchronisées au retour",
+  "offline": "Hors ligne : les pads déjà ouverts restent lisibles, les modifications ne seront pas enregistrées avant le retour du réseau.",
   "gantt": {
     "add": "Ajouter",
     "addProperty": "Ajouter une propriété",

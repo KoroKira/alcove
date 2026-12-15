@@ -153,3 +153,47 @@ describe('apiFetch raw variant', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('offline write guard (issue #53)', () => {
+  const setOnLine = (value: boolean) => {
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => value });
+  };
+
+  it('blocks pad writes immediately while offline, without touching fetch', async () => {
+    setOnLine(false);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      await expect(api.put('/api/pad/abc/data', { body: {} }))
+        .rejects.toMatchObject({ code: 'offline', kind: 'network', status: 0 });
+      await expect(apiFetch('/api/pad/abc/doc', { method: 'PUT', body: '{}' }))
+        .rejects.toMatchObject({ code: 'offline' });
+      await expect(api.post('/api/v1/capture', { body: { text: 'x' } }))
+        .rejects.toMatchObject({ code: 'offline' });
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      setOnLine(true);
+    }
+  });
+
+  it('still lets reads through offline so the service worker can answer from cache', async () => {
+    setOnLine(false);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ ok: true })));
+    try {
+      await expect(api.get('/api/pad/abc')).resolves.toEqual({ ok: true });
+    } finally {
+      setOnLine(true);
+    }
+  });
+
+  it('does not block non-pad writes or writes while online', async () => {
+    setOnLine(false);
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json({ ok: true })));
+    try {
+      await expect(api.post('/api/ai/chat', { body: {} })).resolves.toEqual({ ok: true });
+    } finally {
+      setOnLine(true);
+    }
+    await expect(api.put('/api/pad/abc/data', { body: {} })).resolves.toEqual({ ok: true });
+  });
+});

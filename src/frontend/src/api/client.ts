@@ -46,6 +46,29 @@ export interface ApiRequestOptions extends Omit<RequestInit, 'body' | 'signal'> 
 
 const IDEMPOTENT = new Set(['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS']);
 
+/**
+ * Offline reading is read-only (issue #53): a pad write attempted without
+ * network fails immediately with a typed 'offline' error instead of
+ * hanging, timing out obscurely, or looking saved. Editors keep their
+ * local draft and retry on reconnect (useRetryOnReconnect); nothing is
+ * queued silently here. Reads still go through: the service worker
+ * answers them from the bounded offline cache when it can.
+ */
+const OFFLINE_WRITE_GUARDED = /^\/api\/(?:pad(?:\/|$)|users(?:\/|$)|v1\/(?:pads(?:\/|$)|capture(?:\/|$)))/;
+
+export function assertOnlineForWrite(method: string, path: string): void {
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return;
+  if (typeof navigator === 'undefined' || navigator.onLine) return;
+  const pathname = path.startsWith('http') ? new URL(path).pathname : path.split('?')[0] ?? path;
+  if (!OFFLINE_WRITE_GUARDED.test(pathname)) return;
+  throw new ApiError(
+    'Offline: changes are not saved until the connection returns',
+    0,
+    'offline',
+    'network',
+  );
+}
+
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function isAbortError(error: unknown): boolean {
@@ -136,6 +159,7 @@ async function requestOnce<T>(path: string, options: ApiRequestOptions): Promise
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const method = (options.method ?? 'GET').toUpperCase();
+  assertOnlineForWrite(method, path);
   const maxRetries = options.retries ?? (method === 'GET' || method === 'HEAD' ? 2 : 0);
   const baseDelay = options.retryDelayMs ?? 300;
   const sleep = options.sleep ?? defaultSleep;
@@ -177,6 +201,7 @@ export interface ApiFetchOptions extends RequestInit {
 export async function apiFetch(path: string, options: ApiFetchOptions = {}): Promise<Response> {
   const { retries, retryDelayMs, timeoutMs, sleep, signal, ...init } = options;
   const method = (init.method ?? 'GET').toUpperCase();
+  assertOnlineForWrite(method, path);
   const maxRetries = retries ?? 0;
   const baseDelay = retryDelayMs ?? 300;
   const doSleep = sleep ?? defaultSleep;

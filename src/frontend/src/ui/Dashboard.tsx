@@ -240,7 +240,11 @@ const Dashboard: React.FC<Props> = ({
         setContentImages(data.images || {});
         setEmptyPadIds(new Set(data.empty || []));
       })
-      .catch(() => toast({ message: t('dashboard.previewsError'), tone: 'error' }))
+      .catch(() => {
+        // Offline, previews are simply absent (never cached): the offline
+        // banner already says so, an error toast on top is just noise.
+        if (navigator.onLine) toast({ message: t('dashboard.previewsError'), tone: 'error' });
+      })
       .finally(() => setPreviewsLoading(false));
   }, [tabs.length]);
 

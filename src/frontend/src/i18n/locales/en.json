@@ -484,7 +484,7 @@
     "exampleRag2": "Find my recent decisions about [topic] and say what is still open.",
     "exampleRag3": "Compare what my notes say about [option A] and [option B]."
   },
-  "offline": "Offline — changes will sync when back online",
+  "offline": "Offline: previously opened pads stay readable, changes won't be saved until you're back online.",
   "gantt": {
     "add": "Add",
     "addProperty": "Add a property",

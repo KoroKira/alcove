@@ -484,7 +484,7 @@
     "exampleRag2": "Finde meine jüngsten Entscheidungen zu [Thema] und sage, was noch offen ist.",
     "exampleRag3": "Vergleiche, was meine Notizen zu [Option A] und [Option B] sagen."
   },
-  "offline": "Offline — Änderungen werden beim Wiederverbinden synchronisiert",
+  "offline": "Offline: Bereits geöffnete Pads bleiben lesbar, Änderungen werden erst nach der Wiederverbindung gespeichert.",
   "gantt": {
     "add": "Hinzufügen",
     "addProperty": "Eigenschaft hinzufügen",

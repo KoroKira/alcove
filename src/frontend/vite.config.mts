@@ -2,6 +2,13 @@ import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import {
+  OFFLINE_CACHE_MAX_AGE_SECONDS,
+  OFFLINE_PAD_CACHE,
+  OFFLINE_PAD_CACHE_MAX_ENTRIES,
+  OFFLINE_USER_CACHE,
+  OFFLINE_USER_CACHE_MAX_ENTRIES,
+} from './src/lib/offlineCachePolicy';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -88,19 +95,54 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{css,html,ico,js,png,svg,woff2}'],
           // Mermaid is currently the largest vendor chunk (about 5.5 MiB).
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          navigateFallback: null,
+          // Offline reload of any SPA route (/, /capture, deep links)
+          // serves the precached shell; API/auth/ws navigations never do.
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/ws(?:\/|$)/],
+          // Offline reading (issue #53): NetworkFirst so a reconnect
+          // always revalidates before any cached read is trusted, GET
+          // only, 200 only, bounded entries + max age (expiration plugin
+          // evicts oldest first). The urlPattern callbacks must stay
+          // self-contained literals: Workbox serializes them into sw.js,
+          // so an imported matcher would be an undefined reference there.
+          // offlineCachePolicy.test.ts asserts these literals match the
+          // tested policy in src/lib/offlineCachePolicy.ts exactly.
           runtimeCaching: [
             {
-              // Workbox route callbacks receive the full URL. Match its
-              // same-origin path explicitly so private API responses are cached.
-              urlPattern: ({ url }) => url.origin === self.location.origin && /^\/api\/users\/me(?:\/|$)/.test(url.pathname),
+              urlPattern: ({ url }) => url.origin === self.location.origin
+                && ['/api/users/me', '/api/auth/status', '/api/app/config'].includes(url.pathname),
               handler: 'NetworkFirst',
-              options: { cacheName: 'api-user', networkTimeoutSeconds: 3 },
+              method: 'GET',
+              options: {
+                cacheName: OFFLINE_USER_CACHE,
+                networkTimeoutSeconds: 3,
+                cacheableResponse: { statuses: [200] },
+                expiration: {
+                  maxEntries: OFFLINE_USER_CACHE_MAX_ENTRIES,
+                  maxAgeSeconds: OFFLINE_CACHE_MAX_AGE_SECONDS,
+                  purgeOnQuotaError: true,
+                },
+              },
             },
             {
-              urlPattern: ({ url }) => url.origin === self.location.origin && /^\/api\/pad\//.test(url.pathname),
+              urlPattern: ({ url }) => {
+                if (url.origin !== self.location.origin) return false;
+                const match = /^\/api\/pad\/([^/]+)(?:\/(?:data|doc))?$/.exec(url.pathname)
+                  || /^\/api\/v1\/pads\/([^/]+)(?:\/content)?$/.exec(url.pathname);
+                return !!match && !['new', 'previews', 'daily'].includes(match[1] ?? '');
+              },
               handler: 'NetworkFirst',
-              options: { cacheName: 'api-pads', networkTimeoutSeconds: 3 },
+              method: 'GET',
+              options: {
+                cacheName: OFFLINE_PAD_CACHE,
+                networkTimeoutSeconds: 3,
+                cacheableResponse: { statuses: [200] },
+                expiration: {
+                  maxEntries: OFFLINE_PAD_CACHE_MAX_ENTRIES,
+                  maxAgeSeconds: OFFLINE_CACHE_MAX_AGE_SECONDS,
+                  purgeOnQuotaError: true,
+                },
+              },
             },
           ],
         },
