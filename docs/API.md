@@ -175,6 +175,17 @@ document fails CI. `session` means interactive browser session only
 | PUT | `/api/v1/pads/{pad_id}/members/{user_id}` | `pads:share` |
 | DELETE | `/api/v1/pads/{pad_id}/members/{user_id}` | `pads:share` |
 | PUT | `/api/v1/pads/{pad_id}/sharing` | `pads:share` |
+| POST | `/api/v1/pads/{pad_id}/members/by-identity` | `pads:share` |
+| GET | `/api/v1/pads/{pad_id}/my-role` | `pads:read` |
+| GET | `/api/v1/folders/{folder}/members` | `pads:share` |
+| PUT | `/api/v1/folders/{folder}/members/{user_id}` | `pads:share` |
+| POST | `/api/v1/folders/{folder}/members/by-identity` | `pads:share` |
+| DELETE | `/api/v1/folders/{folder}/members/{user_id}` | `pads:share` |
+| POST | `/api/v1/pads/{pad_id}/share-links` | `pads:share` |
+| GET | `/api/v1/pads/{pad_id}/share-links` | `pads:share` |
+| POST | `/api/v1/folders/{folder}/share-links` | `pads:share` |
+| GET | `/api/v1/folders/{folder}/share-links` | `pads:share` |
+| DELETE | `/api/v1/share-links/{link_id}` | `pads:share` |
 | GET | `/api/v1/search` | `search:read` |
 | POST | `/api/v1/capture` | `capture:write` |
 | POST | `/api/v1/tokens` | `session` |
@@ -352,22 +363,38 @@ curl -s -X PATCH "$ALCOVE_BASE_URL/api/v1/pads/$PAD_ID" \
   -d '{"tags": ["lego", "capteurs"], "folder": "Maker"}'
 ```
 
+### Sharing model (issue #63)
+
+Roles, weakest to strongest: `viewer` (read), `commenter` (read +
+comment), `editor` (read + comment + write), `admin` (editor + manage
+sharing), `owner` (admin + delete). Grants exist per pad and per
+folder: a folder grant is inherited by every pad of yours in that
+folder, and a direct pad grant overrides the inherited one for that
+pad (it can raise or lower it). Every grant accepts an optional
+`expires_at`; expired grants authorize nothing. Sharing management
+requires the `admin` role or ownership. Every permission change writes
+an audit entry.
+
 ### GET /api/v1/pads/{pad_id}/members
 
-Scope: `pads:share`. Members of a pad **you own** (sharing management
-is owner-only), oldest first:
+Scope: `pads:share`. Direct members of a pad you own or administer,
+oldest first, followed by inherited folder grants (`"source":
+"folder"`; direct grants carry `"source": "pad"`):
 
 ```json
-[{ "id": "…", "pad_id": "…", "user_id": "…", "role": "editor",
+[{ "id": "…", "pad_id": "…", "folder": null, "user_id": "…",
+   "username": "…", "email": "…", "name": "…", "role": "editor",
+   "source": "pad", "expires_at": null,
    "created_at": "2026-12-15T08:45:00+00:00" }]
 ```
 
-`role` is `owner`, `editor`, or `viewer`.
+`role` is `owner`, `admin`, `editor`, `commenter`, or `viewer`.
 
 ### PUT /api/v1/pads/{pad_id}/members/{user_id}
 
 Scope: `pads:share`. Add a member or change their role (upsert).
-Owner-only. Body `user_id` must match the path.
+Owner or admin. Body `user_id` must match the path. Optional
+`expires_at` (ISO 8601, must be in the future; `null` clears expiry).
 
 ```bash
 curl -s -X PUT "$ALCOVE_BASE_URL/api/v1/pads/$PAD_ID/members/$USER_ID" \
@@ -376,18 +403,63 @@ curl -s -X PUT "$ALCOVE_BASE_URL/api/v1/pads/$PAD_ID/members/$USER_ID" \
   -d "{\"user_id\": \"$USER_ID\", \"role\": \"viewer\"}"
 ```
 
-`role` is `editor` or `viewer` (the owner cannot be re-added —
-`422 validation_error`). Returns the member object.
+`role` is `viewer`, `commenter`, `editor`, or `admin` (the owner
+cannot be re-added, `422 validation_error`). Returns the member object.
+
+### POST /api/v1/pads/{pad_id}/members/by-identity
+
+Scope: `pads:share`. Same upsert, addressed by exact `identity`
+(username or email of an existing account) instead of `user_id`;
+unknown identities return `404`. This is what the share dialog uses.
+
+### GET /api/v1/pads/{pad_id}/my-role
+
+Scope: `pads:read`. Your effective role on the pad (direct grant,
+folder inheritance and ownership resolved), or `null`:
+`{"pad_id": "…", "role": "editor"}`.
+
+### GET /api/v1/folders/{folder}/members
+
+### PUT /api/v1/folders/{folder}/members/{user_id}
+
+### POST /api/v1/folders/{folder}/members/by-identity
+
+### DELETE /api/v1/folders/{folder}/members/{user_id}
+
+Scope: `pads:share`. These mirror the pad member endpoints for one of
+**your** folders (folder admins may manage them too). The grant is
+inherited by every pad of yours currently in that folder.
+
+### POST /api/v1/pads/{pad_id}/share-links
+
+### GET /api/v1/pads/{pad_id}/share-links
+
+### POST /api/v1/folders/{folder}/share-links
+
+### GET /api/v1/folders/{folder}/share-links
+
+### DELETE /api/v1/share-links/{link_id}
+
+Scope: `pads:share`. Create an expiring guest link with role `viewer`
+or `commenter` and optional `expires_at`. The creation response
+carries the raw `token` exactly once; only its SHA-256 digest is
+stored. `GET` lists links (never the token), `DELETE` revokes one.
+
+`GET /api/v1/share-links/resolve?token=…[&pad_id=…]` needs no account:
+the token is the credential. It returns the role, the pad summaries
+(one pad, or the folder's pads) and, for a single pad, its content.
+Unknown, expired and revoked tokens all return `404`.
 
 ### DELETE /api/v1/pads/{pad_id}/members/{user_id}
 
-Scope: `pads:share`. Remove a member. Owner-only; the owner cannot be
-removed (`422`). Returns `204` — including when that user was not a
-member, so retries are safe.
+Scope: `pads:share`. Remove a member. Owner or admin; the owner
+cannot be removed (`422`). Returns `204`, including when that user was
+not a member, so retries are safe. Removing a direct grant restores
+any inherited folder grant for that user.
 
 ### PUT /api/v1/pads/{pad_id}/sharing
 
-Scope: `pads:share`. Set the pad's sharing policy. Owner-only.
+Scope: `pads:share`. Set the pad's sharing policy. Owner or admin.
 Returns the updated PadSummary.
 
 ```bash
@@ -399,9 +471,9 @@ curl -s -X PUT "$ALCOVE_BASE_URL/api/v1/pads/$PAD_ID/sharing" \
 
 | Policy      | Effect                                                                 |
 | ----------- | ---------------------------------------------------------------------- |
-| `private`   | Only members with an explicit role can read. Editor memberships are removed when leaving `whitelist`; viewers are kept. |
-| `whitelist` | Members can access according to their role (editors write, viewers read). |
-| `public`    | Anyone can read, including anonymous visitors. Editors are removed (public pads are read-only for non-owners); viewers are kept. |
+| `private`   | Only members with an explicit role can read. Editor/admin memberships are removed when leaving `whitelist`; viewer/commenter grants are kept. |
+| `whitelist` | Members can access according to their role (see the sharing model above). |
+| `public`    | Anyone can read, including anonymous visitors. Editors/admins are removed (public pads are read-only for non-owners); viewer/commenter grants are kept. |
 
 ### GET /api/v1/search
 

@@ -18,7 +18,14 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 import numpy as np
 
-from dependencies import UserSession, require_auth, require_pad_access, require_pad_owner
+from dependencies import (
+    UserSession,
+    require_auth,
+    require_pad_access,
+    require_pad_delete,
+    require_pad_owner,
+    require_pad_write,
+)
 from database.models import PadStore
 from database.models.version_model import PadVersion
 from database.database import get_session
@@ -930,10 +937,10 @@ async def get_pad(
 @pad_router.put("/{pad_id}/rename")
 async def rename_pad(
     rename_data: RenameRequest,
-    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_write),
     session: AsyncSession = Depends(get_session)
 ) -> PadDict:
-    """Rename a pad (owner only)"""
+    """Rename a pad (editor and above, #63)"""
     try:
         pad, _ = pad_access
         await pad.rename(session, rename_data.display_name)
@@ -977,10 +984,10 @@ async def restore_pad(
 
 @pad_router.delete("/{pad_id}")
 async def delete_pad(
-    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_delete),
     session: AsyncSession = Depends(get_session)
 ) -> DeletePadResponse:
-    """Delete a pad (owner only)"""
+    """Delete a pad (owner only, #63)"""
     try:
         pad, _ = pad_access
         success = await pad.delete(session)
@@ -1006,10 +1013,10 @@ async def update_sharing_policy(
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
 ) -> PadDict:
-    """Update the sharing policy of a pad (owner only)"""
+    """Update the sharing policy of a pad (owner or admin, #63)"""
     try:
-        pad, _ = pad_access
-        await pad.set_sharing_policy(session, policy_update.policy)
+        pad, user = pad_access
+        await pad.set_sharing_policy(session, policy_update.policy, actor_id=user.id)
         schedule_pad_event(pad.owner_id, "pad.shared", pad)
         return pad.to_dict()
     except ValueError as e:
@@ -1029,10 +1036,10 @@ async def add_to_whitelist(
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
 ) -> PadDict:
-    """Add a user to the pad's whitelist (owner only)"""
+    """Add a user to the pad's whitelist as editor (owner or admin, #63)"""
     try:
-        pad, _ = pad_access
-        await pad.add_to_whitelist(session, whitelist_update.user_id)
+        pad, user = pad_access
+        await pad.add_to_whitelist(session, whitelist_update.user_id, actor_id=user.id)
         schedule_pad_event(pad.owner_id, "pad.shared", pad)
         return pad.to_dict()
     except Exception as e:
@@ -1047,10 +1054,10 @@ async def remove_from_whitelist(
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
 ) -> PadDict:
-    """Remove a user from the pad's whitelist (owner only)"""
+    """Remove a user from the pad's whitelist (owner or admin, #63)"""
     try:
-        pad, _ = pad_access
-        await pad.remove_from_whitelist(session, user_id)
+        pad, user = pad_access
+        await pad.remove_from_whitelist(session, user_id, actor_id=user.id)
         schedule_pad_event(pad.owner_id, "pad.shared", pad)
         return pad.to_dict()
     except Exception as e:
@@ -1164,7 +1171,7 @@ async def manual_snapshot(
 @pad_router.put("/{pad_id}/doc")
 async def save_doc_content(
     doc: DocSaveRequest,
-    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_write),
     session: AsyncSession = Depends(get_session)
 ) -> SaveResponse:
     """Save document content for a document-type pad. Preserves any
@@ -1207,7 +1214,7 @@ class PadDataSaveRequest(BaseModel):
 @pad_router.put("/{pad_id}/data")
 async def save_pad_data(
     body: PadDataSaveRequest,
-    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_write),
     session: AsyncSession = Depends(get_session),
 ) -> SaveResponse:
     """Generic data save for kanban, gantt, and other structured pad types."""
@@ -1236,7 +1243,7 @@ class VideoMetaPayload(BaseModel):
 @pad_router.put("/{pad_id}/video-meta")
 async def save_video_meta(
     body: VideoMetaPayload,
-    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_write),
     session: AsyncSession = Depends(get_session),
 ) -> VideoMetaResponse:
     """Attach (or replace) the video block on a document pad. Stored under
@@ -1317,7 +1324,7 @@ class CardMetaPayload(BaseModel):
 @pad_router.put("/{pad_id}/thumbnail")
 async def save_thumbnail(
     body: ThumbnailPayload,
-    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_write),
     session: AsyncSession = Depends(get_session),
 ) -> ThumbnailResponse:
     """Legacy endpoint — set (or clear) the Dashboard card thumbnail.
@@ -1346,7 +1353,7 @@ def _card_meta_response(pad, values: CardMetaValues) -> dict:
 @pad_router.put("/{pad_id}/card-meta")
 async def save_card_meta(
     body: CardMetaPayload,
-    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_write),
     session: AsyncSession = Depends(get_session),
 ) -> CardMetaResponse:
     """Set the Dashboard card's presentation metadata (thumbnail + source_url)
@@ -1386,10 +1393,10 @@ async def save_card_meta(
 @pad_router.put("/{pad_id}/tags")
 async def update_tags(
     tags_update: TagsUpdate,
-    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_write),
     session: AsyncSession = Depends(get_session)
 ) -> TagsResponse:
-    """Update the tags of a pad (owner only)"""
+    """Update the tags of a pad (editor and above, #63)"""
     pad, _ = pad_access
     cleaned = [t.strip()[:50] for t in (tags_update.tags or []) if t.strip()][:20]
     await pad.update_tags(session, cleaned)

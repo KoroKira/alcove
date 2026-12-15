@@ -1,11 +1,36 @@
-"""Centralized authorization decisions for pads.
+"""Centralized authorization decisions for pads (issue #63).
 
-The async ``authorize`` function is the application boundary used by REST and
-WebSocket code. The small synchronous helpers remain for pure legacy/domain
-call sites while the membership table is rolled out; they deliberately mirror
-the old fields and do not perform database access.
+Roles, weakest to strongest: ``viewer`` (read), ``commenter`` (read +
+comment), ``editor`` (read + comment + write), ``admin`` (editor + share
+management), ``owner`` (admin + delete). The pre-#63 roles keep exactly
+their historical rights: viewer read, editor read/write, owner everything;
+``comment`` is new (no comment surface existed before, it is the boundary
+the comments lot must check) and ``delete`` stays owner-only, as it was
+when it was folded into the old owner-only share check.
+
+Effective role resolution for a pad, in order:
+
+1. the pad owner (``pads.owner_id``) is always ``owner``;
+2. a non-expired direct ``pad_members`` row wins — this is the per-pad
+   override, it can raise *or lower* the folder grant;
+3. a non-expired ``folder_members`` row for ``(pad.owner_id, pad.folder)``
+   is inherited by every pad in that folder;
+4. the legacy whitelist fallback, only for pads with no durable member
+   rows at all (pre-migration compatibility, unchanged);
+5. ``sharing_policy == "public"`` grants anonymous read and nothing else
+   (unchanged: public pads stay read-only even for members, so a public
+   transition can never silently widen write access).
+
+Expired grants (``expires_at`` in the past) grant nothing and fall through
+to the next source. Invalid role strings fail closed.
+
+The async ``authorize`` function is the application boundary used by REST
+and WebSocket code. The small synchronous helpers remain for pure
+legacy/domain call sites; they mirror the old fields only.
 """
 
+import hashlib
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Optional
 from uuid import UUID
@@ -14,18 +39,55 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models.pad_member_model import PadMemberStore
+from database.models.sharing_model import FolderMemberStore, ShareLinkStore
 
 
 class PadAction(str, Enum):
     READ = "read"
+    COMMENT = "comment"
     WRITE = "write"
     SHARE = "share"
+    DELETE = "delete"
 
 
 class PadRole(str, Enum):
     OWNER = "owner"
+    ADMIN = "admin"
     EDITOR = "editor"
+    COMMENTER = "commenter"
     VIEWER = "viewer"
+
+
+# Weakest to strongest; the value doubles as the privilege rank.
+ROLE_RANK = {
+    PadRole.VIEWER: 1,
+    PadRole.COMMENTER: 2,
+    PadRole.EDITOR: 3,
+    PadRole.ADMIN: 4,
+    PadRole.OWNER: 5,
+}
+
+# Minimum role required per action. This table is the whole matrix:
+# viewer=read, commenter=+comment, editor=+write, admin=+share,
+# owner=+delete.
+ACTION_MIN_ROLE = {
+    PadAction.READ: PadRole.VIEWER,
+    PadAction.COMMENT: PadRole.COMMENTER,
+    PadAction.WRITE: PadRole.EDITOR,
+    PadAction.SHARE: PadRole.ADMIN,
+    PadAction.DELETE: PadRole.OWNER,
+}
+
+# Roles that may be granted to someone other than the owner.
+GRANTABLE_ROLES = (PadRole.VIEWER, PadRole.COMMENTER, PadRole.EDITOR, PadRole.ADMIN)
+# Roles a guest share link may carry: read, or read + comment. Never write.
+LINK_ROLES = (PadRole.VIEWER, PadRole.COMMENTER)
+
+
+def role_allows(role: Optional[PadRole], action: PadAction) -> bool:
+    if role is None:
+        return False
+    return ROLE_RANK[role] >= ROLE_RANK[ACTION_MIN_ROLE[action]]
 
 
 def _same_user(left: Any, right: Optional[UUID]) -> bool:
@@ -42,6 +104,23 @@ def _principal_id(principal: Any) -> Optional[UUID]:
         return value if isinstance(value, UUID) else UUID(str(value))
     except (TypeError, ValueError, AttributeError):
         return None
+
+
+def _parse_role(value: Any) -> Optional[PadRole]:
+    try:
+        return PadRole(value)
+    except ValueError:
+        # Invalid rows must never grant access. The migration constraint
+        # should make this impossible, but fail closed on a hand-edited DB.
+        return None
+
+
+def _is_expired(expires_at: Optional[datetime], now: Optional[datetime] = None) -> bool:
+    if expires_at is None:
+        return False
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    return expires_at <= (now or datetime.now(timezone.utc))
 
 
 def can_read_pad(pad: Any, user_id: Optional[UUID]) -> bool:
@@ -77,40 +156,60 @@ def _legacy_role(pad: Any, user_id: Optional[UUID]) -> Optional[PadRole]:
     return None
 
 
-async def _membership_role(
+async def effective_role(
     session: AsyncSession,
     pad: Any,
-    user_id: UUID,
+    user_id: Optional[UUID],
+    *,
+    now: Optional[datetime] = None,
 ) -> Optional[PadRole]:
-    """Read the durable role, with a narrow legacy fallback for compatibility."""
+    """Resolve the role ``user_id`` effectively holds on ``pad``.
+
+    See the module docstring for the resolution order. Returns ``None``
+    when the user has no grant (public read is handled by ``authorize``,
+    it is not a role).
+    """
+    if user_id is None:
+        return None
     if _same_user(getattr(pad, "owner_id", None), user_id):
         return PadRole.OWNER
 
-    result = await session.execute(
-        select(PadMemberStore.role).where(
+    row = (await session.execute(
+        select(PadMemberStore.role, PadMemberStore.expires_at).where(
             PadMemberStore.pad_id == getattr(pad, "id"),
             PadMemberStore.user_id == user_id,
         )
-    )
-    role = result.scalar_one_or_none()
-    if role is None:
-        # Once a pad has any durable membership row, that table is the
-        # authority. A stale legacy whitelist must not re-grant access to a
-        # user who was removed or downgraded. The fallback exists only for a
-        # genuinely pre-migration pad that has not been backfilled yet.
-        has_durable_members = await session.execute(
-            select(exists().where(PadMemberStore.pad_id == getattr(pad, "id")))
-        )
-        if has_durable_members.scalar_one():
-            return None
-        return _legacy_role(pad, user_id)
-    try:
-        return PadRole(role)
-    except ValueError:
-        # Invalid rows must never grant access. The migration constraint should
-        # make this impossible, but fail closed if a manually edited database
-        # is encountered.
+    )).first()
+    if row is not None and not _is_expired(row[1], now):
+        # Direct grant = per-pad override of any folder inheritance.
+        return _parse_role(row[0])
+
+    folder = getattr(pad, "folder", None)
+    if folder:
+        folder_row = (await session.execute(
+            select(FolderMemberStore.role, FolderMemberStore.expires_at).where(
+                FolderMemberStore.owner_id == getattr(pad, "owner_id"),
+                FolderMemberStore.folder == folder,
+                FolderMemberStore.user_id == user_id,
+            )
+        )).first()
+        if folder_row is not None and not _is_expired(folder_row[1], now):
+            return _parse_role(folder_row[0])
+
+    if row is not None:
+        # An expired direct grant still proves the pad is migrated; the
+        # legacy whitelist must not resurrect access behind it.
         return None
+    # Once a pad has any durable membership row, that table (plus folder
+    # grants) is the authority. A stale legacy whitelist must not re-grant
+    # access to a user who was removed or downgraded. The fallback exists
+    # only for a genuinely pre-migration pad that has not been backfilled.
+    has_durable_members = await session.execute(
+        select(exists().where(PadMemberStore.pad_id == getattr(pad, "id")))
+    )
+    if has_durable_members.scalar_one():
+        return None
+    return _legacy_role(pad, user_id)
 
 
 async def authorize(
@@ -119,12 +218,7 @@ async def authorize(
     resource: Any,
     action: PadAction | str,
 ) -> bool:
-    """Return whether ``principal`` may perform ``action`` on a pad.
-
-    Public sharing is read-only. Owners can read/write/share, editors can
-    read/write, and viewers can read. The owner and legacy-field fallbacks
-    preserve compatibility with databases while the backfill is deployed.
-    """
+    """Return whether ``principal`` may perform ``action`` on a pad."""
     try:
         action = PadAction(action)
     except ValueError:
@@ -134,24 +228,19 @@ async def authorize(
     if action is PadAction.READ and getattr(resource, "sharing_policy", None) == "public":
         return True
     if (
-        action in {PadAction.WRITE, PadAction.SHARE}
+        action in {PadAction.WRITE, PadAction.SHARE, PadAction.DELETE}
         and getattr(resource, "sharing_policy", None) == "public"
         and not _same_user(getattr(resource, "owner_id", None), user_id)
     ):
         # Public sharing is intentionally read-only, even if stale or
-        # manually-created membership data exists.
+        # manually-created membership data exists. (Comment is exempt: a
+        # commenter grant on a public pad may still comment.)
         return False
     if user_id is None:
         return False
 
-    role = await _membership_role(session, resource, user_id)
-    if role is PadRole.OWNER:
-        return True
-    if role is PadRole.EDITOR:
-        return action in {PadAction.READ, PadAction.WRITE}
-    if role is PadRole.VIEWER:
-        return action is PadAction.READ
-    return False
+    role = await effective_role(session, resource, user_id)
+    return role_allows(role, action)
 
 
 async def authorize_read(session: AsyncSession, principal: Any, resource: Any) -> bool:
@@ -166,14 +255,61 @@ async def authorize_share(session: AsyncSession, principal: Any, resource: Any) 
     return await authorize(session, principal, resource, PadAction.SHARE)
 
 
-async def pad_role(session: AsyncSession, principal: Any, resource: Any) -> Optional[PadRole]:
-    """Durable role of principal on a pad, or None for non-members.
+async def authorize_comment(session: AsyncSession, principal: Any, resource: Any) -> bool:
+    return await authorize(session, principal, resource, PadAction.COMMENT)
 
-    Public-pad readers who hold no membership get None: they may read,
-    but features reserved to collaborators (commenting, mentions) key
-    off this instead of the read check.
+
+async def pad_role(session: AsyncSession, principal: Any, resource: Any) -> Optional[PadRole]:
+    """Effective role of principal on a pad, or None for non-members.
+
+    Public-pad readers who hold no grant get None: they may read, but
+    features reserved to collaborators (commenting, mentions) key off
+    this instead of the read check. Folder inheritance and grant expiry
+    apply, exactly as in ``authorize``.
     """
     user_id = _principal_id(principal)
     if user_id is None:
         return None
-    return await _membership_role(session, resource, user_id)
+    return await effective_role(session, resource, user_id)
+
+
+def hash_share_token(token: str) -> str:
+    """Share-link tokens are stored only as SHA-256 digests."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+async def share_link_role(
+    session: AsyncSession,
+    token: str,
+    pad: Any,
+    *,
+    now: Optional[datetime] = None,
+) -> Optional[PadRole]:
+    """Role a guest share-link token grants on ``pad``, or ``None``.
+
+    The link must target this pad directly, or the folder this pad lives
+    in (same owner), be unrevoked and unexpired. Link roles are capped at
+    commenter by construction (see ``LINK_ROLES`` and the DB constraint).
+    """
+    if not token:
+        return None
+    link = (await session.execute(
+        select(ShareLinkStore).where(
+            ShareLinkStore.token_hash == hash_share_token(token)
+        )
+    )).scalar_one_or_none()
+    if link is None or link.revoked_at is not None or _is_expired(link.expires_at, now):
+        return None
+    if link.pad_id is not None:
+        if str(link.pad_id) != str(getattr(pad, "id", None)):
+            return None
+    elif link.folder:
+        if (
+            str(link.owner_id) != str(getattr(pad, "owner_id", None))
+            or link.folder != getattr(pad, "folder", None)
+        ):
+            return None
+    else:
+        return None
+    role = _parse_role(link.role)
+    return role if role in LINK_ROLES else None

@@ -219,13 +219,26 @@ def get_optional_coder_api():
 
 class PadAccess:
     """
-    Dependency for handling pad access control.
+    Dependency for handling pad access control, by fine-grained action (#63).
     Usage:
-    - require_pad_access = PadAccess()  # For requiring any valid access
-    - require_pad_owner = PadAccess(require_owner=True)  # For owner-only operations
+    - require_pad_access = PadAccess()  # read
+    - require_pad_write = PadAccess(PadAction.WRITE)  # editor and above
+    - require_pad_share = PadAccess(PadAction.SHARE)  # admin and owner
+    - require_pad_delete = PadAccess(PadAction.DELETE)  # owner only
     """
-    def __init__(self, require_owner: bool = False):
-        self.require_owner = require_owner
+    _DENIED = {
+        PadAction.READ: "Not authorized to access this pad",
+        PadAction.COMMENT: "Not authorized to comment on this pad",
+        PadAction.WRITE: "Not authorized to write this pad",
+        PadAction.SHARE: "Only the pad owner or an admin can perform this operation",
+        PadAction.DELETE: "Only the pad owner can delete this pad",
+    }
+
+    def __init__(self, action: PadAction = PadAction.READ, require_owner: bool = False):
+        # require_owner kept for call-site compatibility: it meant the old
+        # owner-only share check, which is PadAction.SHARE since #63
+        # (admins manage sharing; delete is its own owner-only action).
+        self.action = PadAction.SHARE if require_owner else action
 
     async def __call__(
         self,
@@ -243,16 +256,10 @@ class PadAccess:
                 detail="Pad not found"
             )
 
-        # Check access permissions
-        action = PadAction.SHARE if self.require_owner else PadAction.READ
-        if not await authorize(session, user, store, action):
+        if not await authorize(session, user, store, self.action):
             raise HTTPException(
                 status_code=403,
-                detail=(
-                    "Only the pad owner can perform this operation"
-                    if self.require_owner
-                    else "Not authorized to access this pad"
-                ),
+                detail=self._DENIED[self.action],
             )
 
         pad = await Pad.get_by_id(session, pad_id, fresh_store=store)
@@ -262,4 +269,8 @@ class PadAccess:
 
 # Create dependency instances for pad access
 require_pad_access = PadAccess()
-require_pad_owner = PadAccess(require_owner=True)
+require_pad_write = PadAccess(PadAction.WRITE)
+require_pad_share = PadAccess(PadAction.SHARE)
+require_pad_delete = PadAccess(PadAction.DELETE)
+# Historical name: share management (owner, and admins since #63).
+require_pad_owner = require_pad_share

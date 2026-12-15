@@ -94,17 +94,70 @@ class PadMetadataUpdateRequest(StrictModel):
     folder: Optional[StrictStr] = Field(default=None, max_length=80)
 
 
+# Fine-grained roles (#63), weakest to strongest. "owner" is never
+# grantable through the API.
+GrantableRole = Literal["viewer", "commenter", "editor", "admin"]
+
+
 class PadMemberRequest(StrictModel):
     user_id: UUID
-    role: Literal["editor", "viewer"]
+    role: GrantableRole
+    expires_at: Optional[datetime] = None
+
+
+class MemberByIdentityRequest(StrictModel):
+    # Exact username or email of an existing account.
+    identity: StrictStr = Field(min_length=1, max_length=320)
+    role: GrantableRole
+    expires_at: Optional[datetime] = None
 
 
 class PadMemberResponse(StrictModel):
     id: UUID
-    pad_id: UUID
+    pad_id: Optional[UUID] = None
+    folder: Optional[str] = None
     user_id: UUID
+    username: Optional[str] = None
+    email: Optional[str] = None
+    name: Optional[str] = None
     role: str
+    # "pad" = direct grant (per-pad override), "folder" = inherited.
+    source: str = "pad"
+    expires_at: Optional[datetime] = None
     created_at: Optional[datetime] = None
+
+
+class MyRoleResponse(StrictModel):
+    pad_id: UUID
+    role: Optional[str] = None
+
+
+class ShareLinkRequest(StrictModel):
+    role: Literal["viewer", "commenter"] = "viewer"
+    expires_at: Optional[datetime] = None
+
+
+class ShareLinkResponse(StrictModel):
+    id: UUID
+    pad_id: Optional[UUID] = None
+    folder: Optional[str] = None
+    role: str
+    expires_at: Optional[datetime] = None
+    revoked_at: Optional[datetime] = None
+    created_at: Optional[datetime] = None
+
+
+class ShareLinkCreatedResponse(ShareLinkResponse):
+    # The raw token, returned exactly once at creation.
+    token: str
+
+
+class ShareLinkResolveResponse(StrictModel):
+    role: str
+    folder: Optional[str] = None
+    pads: List[PadSummary]
+    # Present only when a single pad was resolved.
+    content: Optional[PadContentResponse] = None
 
 
 class SharingPolicyRequest(StrictModel):

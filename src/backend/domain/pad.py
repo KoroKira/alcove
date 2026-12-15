@@ -399,36 +399,36 @@ class Pad:
         cache_key = f"pad:{self.id}"
         await self._redis.delete(cache_key)
 
-    async def set_sharing_policy(self, session: AsyncSession, policy: str) -> 'Pad':
+    async def set_sharing_policy(self, session: AsyncSession, policy: str, actor_id: UUID | None = None) -> 'Pad':
         from application.membership import MembershipService
         from application.principal import Principal
 
         store = await MembershipService(session).set_policy(
-            Principal(id=self.owner_id), self.id, policy
+            Principal(id=actor_id or self.owner_id), self.id, policy
         )
         self.sharing_policy = store.sharing_policy
         self.whitelist = list(store.whitelist or [])
         await self.invalidate_cache()
         return self
 
-    async def add_to_whitelist(self, session: AsyncSession, user_id: UUID) -> 'Pad':
+    async def add_to_whitelist(self, session: AsyncSession, user_id: UUID, actor_id: UUID | None = None) -> 'Pad':
         from application.membership import MembershipService
         from application.principal import Principal
 
         await MembershipService(session).add_member(
-            Principal(id=self.owner_id), self.id, user_id, "editor"
+            Principal(id=actor_id or self.owner_id), self.id, user_id, "editor"
         )
         if user_id not in self.whitelist:
             self.whitelist.append(user_id)
         await self.invalidate_cache()
         return self
 
-    async def remove_from_whitelist(self, session: AsyncSession, user_id: UUID) -> 'Pad':
+    async def remove_from_whitelist(self, session: AsyncSession, user_id: UUID, actor_id: UUID | None = None) -> 'Pad':
         from application.membership import MembershipService
         from application.principal import Principal
 
         await MembershipService(session).remove_member(
-            Principal(id=self.owner_id), self.id, user_id
+            Principal(id=actor_id or self.owner_id), self.id, user_id
         )
         self.whitelist = [uid for uid in self.whitelist if uid != user_id]
         await self.invalidate_cache()
