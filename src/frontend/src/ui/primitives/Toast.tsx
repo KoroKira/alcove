@@ -75,7 +75,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="ap-toasts" aria-live="polite">
+      {/* No aria-live on the container: each toast carries role=status/alert,
+          which is itself a live region. Nesting both double-announces. */}
+      <div className="ap-toasts">
         {toasts.map(item => (
           <div
             key={item.id}

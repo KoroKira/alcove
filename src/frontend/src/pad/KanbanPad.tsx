@@ -481,7 +481,8 @@ function Column({
   };
 
   return (
-    <div
+    <section
+      aria-label={t('kanban.columnLabel', { title: col.title, count: col.cards.length })}
       className={`kanban__column${dragOver ? ' kanban__column--drag-over' : ''}`}
       onDragOver={e => { e.preventDefault(); onDragOver(col.id); }}
       onDragLeave={onDragLeave}
@@ -499,7 +500,14 @@ function Column({
             onKeyDown={e => { if (e.key === 'Enter') commitTitle(); if (e.key === 'Escape') { setTitleDraft(col.title); setEditTitle(false); } }}
           />
         ) : (
-          <span className="kanban__col-title" onDoubleClick={() => setEditTitle(true)}>{col.title}</span>
+          // Real button: renaming used to be double-click only, unreachable
+          // from the keyboard / screen reader.
+          <button
+            type="button"
+            className="kanban__col-title kanban__col-title-button"
+            aria-label={t('kanban.renameColumn', { title: col.title })}
+            onClick={() => setEditTitle(true)}
+          >{col.title}</button>
         )}
         <Badge className="kanban__col-count">{col.cards.length}</Badge>
         <IconButton className="kanban__col-del" size="sm" label={t('kanban.deleteColumn', { title: col.title })} onClick={onDelete} title={t('kanban.delete')}>
@@ -569,7 +577,7 @@ function Column({
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -587,6 +595,9 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
   const [openCard, setOpenCard] = useState<KanbanCard | null>(null);
   const [openCardColId, setOpenCardColId] = useState<string | null>(null);
   const [dragCard, setDragCard] = useState<{ cardId: string; fromColId: string } | null>(null);
+  // Screen-reader announcement for card moves (drag & drop and the modal's
+  // column picker are otherwise silent, and the modal closing drops focus).
+  const [moveAnnouncement, setMoveAnnouncement] = useState('');
   const [dragOverColId, setDragOverColId] = useState<string | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
@@ -738,6 +749,8 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
       return col;
     });
     update(next);
+    const target = columns.find(col => col.id === toColId);
+    setMoveAnnouncement(t('kanban.cardMoved', { title: card.title || t('kanban.untitled'), column: target?.title ?? '' }));
     setOpenCard(null);
     setOpenCardColId(null);
   };
@@ -759,6 +772,10 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
       .map(c => c.id === toColId && moved ? { ...c, cards: [...c.cards, moved!] } : c);
     setDragCard(null); setDragOverColId(null);
     update(next);
+    if (moved) {
+      const target = columns.find(c => c.id === toColId);
+      setMoveAnnouncement(t('kanban.cardMoved', { title: moved.title || t('kanban.untitled'), column: target?.title ?? '' }));
+    }
   };
 
   const saveAsTemplate = (name: string, card: KanbanCard) => {
@@ -769,6 +786,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
 
   return (
     <div className="kanban" ref={boardRef}>
+      <div className="visually-hidden" role="status" aria-live="polite">{moveAnnouncement}</div>
       {conflict && (
         <div role="alert" style={{ background: 'var(--ap-yellow)', color: '#000', padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>
           {draftBaselineUnknown ? t('kanban.draftNoBaseline') : t('kanban.boardModifiedElsewhere')}

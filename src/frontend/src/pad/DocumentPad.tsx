@@ -1535,7 +1535,7 @@ ${renderedHtml}
                       <span>{t('documentPad.tocTitle')}</span>
                       <IconButton size="sm" label={t('documentPad.closeToc')} onClick={() => setTocOpen(false)}>×</IconButton>
                     </div>
-                    <nav className="document-pad__toc-list">
+                    <nav className="document-pad__toc-list" aria-label={t('documentPad.tocTitle')}>
                       {tocItems.map((item, i) => (
                         <Button variant="ghost" size="sm"
                           key={i}

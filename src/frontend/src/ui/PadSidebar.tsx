@@ -448,7 +448,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         )}
         <div className="pad-sidebar__nav-icons">
           {destinations.map(d => (
-            <IconButton key={d.id} label={d.label} className={`pad-sidebar__nav-icon${nav?.active === d.id ? ' pad-sidebar__nav-icon--active' : ''}`} onClick={d.onClick} aria-current={nav?.active === d.id ? 'page' : undefined}>
+            <IconButton key={d.id} label={d.badge ? t('nav.withBadge', { label: d.label, count: d.badge }) : d.label} className={`pad-sidebar__nav-icon${nav?.active === d.id ? ' pad-sidebar__nav-icon--active' : ''}`} onClick={d.onClick} aria-current={nav?.active === d.id ? 'page' : undefined}>
               {d.icon}
               {d.badge ? <span className="pad-sidebar__nav-badge">{d.badge > 99 ? '99+' : d.badge}</span> : null}
               <span className="pad-sidebar__nav-tip">{d.label}</span>
@@ -469,7 +469,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   }
 
   return (
-    <aside className="pad-sidebar">
+    <aside className="pad-sidebar" aria-label={t('sidebar.files')}>
       {/* Header : brand + add + collapse, then the global destinations.
           One navigation column only (issue #23). */}
       <div className="pad-sidebar__header">
@@ -502,6 +502,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         <Input
           className="pad-sidebar__search"
           type="text"
+          aria-label={t('sidebar.filter')}
           placeholder={t('sidebar.filter')}
           value={query}
           onChange={e => setQuery(e.target.value)}
@@ -512,7 +513,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       {/* File list */}
       <div className="pad-sidebar__section pad-sidebar__section--fill">
         <div className="pad-sidebar__section-header">
-          <span className="pad-sidebar__section-label">{t('sidebar.files').toUpperCase()}</span>
+          <h2 className="pad-sidebar__section-label">{t('sidebar.files').toUpperCase()}</h2>
           {isAuthenticated && (
             <div className="pad-sidebar__section-actions">
               {onCreateFolder && <IconButton size="sm" label={t('sidebar.newFolder')} onClick={() => setNewFolderOpen(v => !v)}><FolderPlus size={14} /></IconButton>}

@@ -52,3 +52,22 @@ describe('Onboarding anti-slop', () => {
     expect(onCreatePad).toHaveBeenCalledWith('kanban');
   });
 });
+
+// Screen-reader journey (issue #33): onboarding is a modal dialog, and
+// changing step must move focus to the new heading instead of dropping
+// it on <body> when the clicked button unmounts.
+describe('Onboarding accessibility', () => {
+  it('is a labelled modal dialog with a heading', () => {
+    render(<Onboarding onDone={vi.fn()} onCreatePad={vi.fn()} onSeedWelcome={vi.fn()} />);
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+  });
+
+  it('moves focus to the next step heading', async () => {
+    const user = userEvent.setup();
+    render(<Onboarding onDone={vi.fn()} onCreatePad={vi.fn()} onSeedWelcome={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: /onboarding\.start/ }));
+    const heading = screen.getByRole('heading', { level: 2 });
+    expect(heading).toHaveFocus();
+  });
+});

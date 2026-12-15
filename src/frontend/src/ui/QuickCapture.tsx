@@ -46,7 +46,7 @@ export default function QuickCapture({ scratchPadId, onClose }: Props) {
 
   return (
     <div className="qc__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="qc__panel" role="dialog" aria-modal>
+      <div className="qc__panel" role="dialog" aria-modal="true" aria-label={t('quickCapture.title')}>
         <div className="qc__header">
           <span className="qc__header-title"><Zap size={13} /> {t('quickCapture.title')}</span>
           <button className="qc__close" onClick={onClose} aria-label={t('common.close')}><X size={14} /></button>
@@ -54,6 +54,7 @@ export default function QuickCapture({ scratchPadId, onClose }: Props) {
         <textarea
           ref={textareaRef}
           className="qc__textarea"
+          aria-label={t('quickCapture.placeholder')}
           placeholder={t('quickCapture.placeholder')}
           value={text}
           onChange={e => setText(e.target.value)}

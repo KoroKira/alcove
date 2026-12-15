@@ -797,3 +797,23 @@
 .dashboard__search { padding-left: var(--ap-space-7); }
 
 @media (max-width: 768px) { .dashboard__search-wrap { min-width: 0; } .dashboard__sort { flex-wrap: wrap; } }
+
+/* Card open button stretched over the whole card; the card content sits
+   above it visually but lets clicks through, except the tag buttons. */
+.dashboard__card-open {
+  position: absolute;
+  inset: 0;
+  background: none;
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+  padding: 0;
+  &:focus-visible {
+    outline: 2px solid var(--ap-accent);
+    outline-offset: 2px;
+  }
+}
+.dashboard__card-thumb,
+.dashboard__card-body { pointer-events: none; position: relative; }
+.dashboard__card-tag { pointer-events: auto; position: relative; font-family: inherit; }
+h1.dashboard__title { margin: 0; }

@@ -490,6 +490,9 @@ export default function App() {
   return (
     <ToastProvider>
       <ConfirmProvider>
+      {/* Skip link: first tab stop, jumps past the sidebar (dozens of
+          stops) straight to the pad content. Visible only on focus. */}
+      <a className="skip-link" href="#main-content">{t('nav.skipToContent')}</a>
       {config?.demoMode && (
         <div
           role="status"
@@ -558,6 +561,7 @@ export default function App() {
         onNewLatex={() => createNewLatex()}
       />}
 
+      <main id="main-content" tabIndex={-1}>
       {/* ── Canvas — position:fixed inset:0, always full viewport so Excalidraw pointer math is correct ── */}
       <div
         className="app-canvas-wrap"
@@ -713,6 +717,7 @@ export default function App() {
           </Suspense>
         </div>
       )}
+      </main>
 
       {/* ── Ruler — floats over canvas, below sidebar ── */}
       {excalidrawAPI && !isStructuredMode && (

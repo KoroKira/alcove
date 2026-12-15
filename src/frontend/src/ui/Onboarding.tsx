@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PenLine, FileText, Columns3, GanttChart, ArrowRight, BookOpen, CheckCircle2, Loader } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useOllamaModels } from '../hooks/useOllama';
@@ -40,8 +40,18 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
 
   const skip = () => { localStorage.setItem('alcove_onboarded', '1'); onDone(); };
 
+  // Step changes unmount the clicked button; without this, keyboard and
+  // screen-reader focus falls back to <body> and the new step is never
+  // announced. Move focus to the step heading instead.
+  const stepRef = useRef<HTMLDivElement>(null);
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return; }
+    stepRef.current?.querySelector<HTMLElement>('h1, h2')?.focus();
+  }, [step]);
+
   return (
-    <div className="onboarding">
+    <div className="onboarding" role="dialog" aria-modal="true" aria-label={t('onboarding.welcomeTitle')}>
       {/* Progress dots */}
       <div className="onboarding__dots" role="img" aria-label={t('onboarding.stepLabel', { current: step + 1, total: STEPS })}>
         {Array.from({ length: STEPS }).map((_, i) => (
@@ -51,11 +61,11 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
 
       {/* Step 0: Welcome */}
       {step === 0 && (
-        <div className="onboarding__step">
+        <div className="onboarding__step" ref={stepRef}>
           <div className="onboarding__arch">
             <AlcoveArch size={56} />
           </div>
-          <h1 className="onboarding__h1">{t('onboarding.welcomeTitle')}<br /><span className="onboarding__accent">Alcove</span></h1>
+          <h1 className="onboarding__h1" tabIndex={-1}>{t('onboarding.welcomeTitle')}<br /><span className="onboarding__accent">Alcove</span></h1>
           <p className="onboarding__p">{t('onboarding.welcomeSubtitle')}</p>
           <Button variant="primary" size="lg" onClick={next}>
             {t('onboarding.start')} <ArrowRight size={16} />
@@ -69,13 +79,13 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
           discovers it's not configured deep inside some other feature gets a
           confusing silent failure instead of a clear "here's what to do". */}
       {step === 1 && (
-        <div className="onboarding__step onboarding__step--wide">
+        <div className="onboarding__step onboarding__step--wide" ref={stepRef}>
           {ollama.available === null && (
             <>
               <div className="onboarding__status-icon">
                 <Loader size={22} className="onboarding__spin" />
               </div>
-              <h2 className="onboarding__h2">{t('onboarding.checkingAi')}</h2>
+              <h2 className="onboarding__h2" tabIndex={-1}>{t('onboarding.checkingAi')}</h2>
               <p className="onboarding__p">{t('onboarding.checkingAiSubtitle')}</p>
             </>
           )}
@@ -84,7 +94,7 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
               <div className="onboarding__status-icon onboarding__status-icon--done">
                 <CheckCircle2 size={22} />
               </div>
-              <h2 className="onboarding__h2">{t('onboarding.aiDetected')}</h2>
+              <h2 className="onboarding__h2" tabIndex={-1}>{t('onboarding.aiDetected')}</h2>
               <p className="onboarding__p">
                 {t('onboarding.aiModels', { count: ollama.modelNames.length })}
                 {ollama.modelNames.length > 0 && <> (<strong>{ollama.modelNames.slice(0, 3).join(', ')}</strong>{ollama.modelNames.length > 3 ? '…' : ''})</>}.{' '}
@@ -106,8 +116,8 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
 
       {/* Step 2: Create first pad */}
       {step === 2 && (
-        <div className="onboarding__step">
-          <h2 className="onboarding__h2">{t('onboarding.createFirstPad')}</h2>
+        <div className="onboarding__step" ref={stepRef}>
+          <h2 className="onboarding__h2" tabIndex={-1}>{t('onboarding.createFirstPad')}</h2>
           <p className="onboarding__p">{t('onboarding.createFirstPadSubtitle')}</p>
           <div className="onboarding__pad-grid">
             {[
@@ -133,11 +143,11 @@ export default function Onboarding({ onDone, onCreatePad, onSeedWelcome }: Props
 
       {/* Step 3: Ready */}
       {step === 3 && (
-        <div className="onboarding__step">
+        <div className="onboarding__step" ref={stepRef}>
           <div className="onboarding__arch">
             <AlcoveArch size={40} />
           </div>
-          <h2 className="onboarding__h2">{t('onboarding.readyTitle')}</h2>
+          <h2 className="onboarding__h2" tabIndex={-1}>{t('onboarding.readyTitle')}</h2>
           <p className="onboarding__p">{t('onboarding.readySubtitle')}</p>
           <div className="onboarding__tips">
             {[

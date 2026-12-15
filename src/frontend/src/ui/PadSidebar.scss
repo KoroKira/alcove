@@ -715,3 +715,5 @@
 .pad-sidebar__dialog-actions { display: flex; justify-content: flex-end; gap: var(--ap-space-2); margin-top: var(--ap-space-4); }
 .pad-sidebar__icon-btn--active { color: var(--ap-accent); background: rgba(var(--ap-accent-rgb), .12); }
 .pad-sidebar__bulk-btn--danger { color: var(--ap-red, var(--ap-accent)); }
+
+h2.pad-sidebar__section-label { margin: 0; }
