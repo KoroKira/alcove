@@ -81,6 +81,25 @@ interface CollabState {
   lastProcessedSceneVersion: number;
 }
 
+
+/**
+ * restoreElements() normalizes wire elements (defaults, fractional index
+ * migration) but also bumps `version` by 1 and assigns a fresh random
+ * `versionNonce`. Left as-is, every remote element looks newer than the
+ * sender's copy: simultaneous same-version edits swap instead of
+ * converging, and a stale tie-loser overwrites newer local state.
+ * Re-apply the wire version/nonce so reconciliation (and the backend
+ * canvas worker, which uses the same rule) breaks ties deterministically:
+ * higher version wins, lower versionNonce wins ties.
+ */
+const restoreRemoteElements = (remoteElements: ExcalidrawElementType[]): ExcalidrawElementType[] => {
+  const wireById = new Map(remoteElements.map((element) => [element.id, element]));
+  return restoreElements(remoteElements, null).map((restored) => {
+    const wire = wireById.get(restored.id);
+    return wire ? { ...restored, version: wire.version, versionNonce: wire.versionNonce } : restored;
+  }) as ExcalidrawElementType[];
+};
+
 class Collab extends PureComponent<CollabProps, CollabState> {
   // `declare` tells TS the base class already owns these fields — we're only
   // narrowing types, not shadowing them. Without it TS 5+ errors out.
@@ -96,6 +115,9 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   private unsubExcalidrawSceneChange: (() => void) | null = null;
   private lastBroadcastedSceneVersion: number = -1;
   private isInitialLoad: boolean = true;
+  // True once the server snapshot for the current pad has been applied.
+  // Later SCENE_INITs are reconnect resyncs and must reconcile, not replace.
+  private hasReceivedSceneInit: boolean = false;
 
   constructor(props: CollabProps) {
     super(props);
@@ -253,6 +275,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       this.lastSentAppState = null;
       this.lastBroadcastedSceneVersion = -1;
       this.isInitialLoad = true;
+      this.hasReceivedSceneInit = false;
 
       // Clear the canvas so the old pad's elements don't bleed into the new pad
       if (this.props.excalidrawAPI) {
@@ -461,6 +484,16 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
   handlePortalStatusChange = (status: ConnectionStatus, message?: string) => {
     this.setState({ connectionStatus: status });
+    if (status === 'Open' && this.hasReceivedSceneInit && this.props.excalidrawAPI) {
+      // Reconnected after a drop: push the full local scene so edits made
+      // while offline reach the server even if it has no snapshot to send
+      // back (empty pad). Server-side reconciliation is idempotent.
+      const allCurrentElements = this.props.excalidrawAPI.getSceneElementsIncludingDeleted();
+      if (allCurrentElements.length > 0) {
+        this.portal.broadcastSceneUpdate('SCENE_UPDATE', allCurrentElements, true);
+        this.lastBroadcastedSceneVersion = getSceneVersion(allCurrentElements);
+      }
+    }
     // Potentially update UI or take actions based on status
     if (status === 'Failed' || (status === 'Closed' && !this.portal.isOpen())) {
       // Clear collaborators if connection is definitively lost
@@ -530,9 +563,9 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         const subtype = messageData?.update_subtype as string | undefined;
 
         if (remoteElements !== undefined && this.props.excalidrawAPI) {
-          const restoredRemoteElements = restoreElements(remoteElements, null);
+          const restoredRemoteElements = restoreRemoteElements(remoteElements);
 
-          if (subtype === 'SCENE_INIT') {
+          if (subtype === 'SCENE_INIT' && !this.hasReceivedSceneInit) {
             // Full replacement — server is sending the authoritative saved state for this pad.
             // Do NOT reconcile with stale local elements from a previous pad.
             console.debug(`[alcove] SCENE_INIT received. Replacing canvas with ${remoteElements.length} elements.`);
@@ -544,6 +577,24 @@ class Collab extends PureComponent<CollabProps, CollabState> {
             this.lastBroadcastedSceneVersion = v;
             this.setState({ lastProcessedSceneVersion: v });
             this.isInitialLoad = false;
+            this.hasReceivedSceneInit = true;
+          } else if (subtype === 'SCENE_INIT') {
+            // Reconnect resync: the server re-sends its snapshot, but local
+            // elements may carry edits made while disconnected. Reconcile
+            // instead of replacing so offline work is kept and remote work
+            // is adopted, then push the merged scene back so the server and
+            // peers converge on the offline edits too.
+            console.debug(`[alcove] SCENE_INIT received after reconnect. Reconciling ${remoteElements.length} elements with local scene.`);
+            const localElements = this.props.excalidrawAPI.getSceneElementsIncludingDeleted();
+            const currentAppState = this.props.excalidrawAPI.getAppState();
+            const reconciled = reconcileElements(localElements, restoredRemoteElements as Parameters<typeof reconcileElements>[1], currentAppState);
+            this.props.excalidrawAPI.updateScene({ elements: reconciled as ExcalidrawElementType[], commitToHistory: false } as Parameters<typeof this.props.excalidrawAPI.updateScene>[0]);
+            const reconciledVersion = getSceneVersion(reconciled);
+            this.setState({ lastProcessedSceneVersion: reconciledVersion });
+            if (this.portal.isOpen()) {
+              this.portal.broadcastSceneUpdate('SCENE_UPDATE', reconciled, true);
+              this.lastBroadcastedSceneVersion = reconciledVersion;
+            }
           } else {
             // Incremental update — reconcile with current local state
             console.debug(`[alcove] scene_update received. Elements count: ${remoteElements.length}`);

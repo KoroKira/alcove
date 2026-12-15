@@ -39,6 +39,10 @@ export default defineConfig({
     // Component tests hit the DOM; a shared JSDOM instance is fine and much
     // faster than spinning one per file.
     isolate: false,
+    // Inline the Excalidraw fork so Vite transforms its JSON imports;
+    // externalized, Node rejects them (missing import attribute) and the
+    // collab convergence suite cannot load the real reconcileElements.
+    server: { deps: { inline: [/@atyrode/] } },
     coverage: {
       reporter: ['text', 'html'],
       exclude: ['node_modules/**', 'dist/**', 'src/test/**', '**/*.d.ts'],
