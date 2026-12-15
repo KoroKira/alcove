@@ -1878,7 +1878,7 @@
     "reopen": "Rouvrir",
     "resolved": "Résolu",
     "showResolved": "Afficher les fils résolus",
-    "readOnly": "Tu peux lire les commentaires de ce pad, mais seuls ses membres peuvent en écrire.",
+    "readOnly": "Tu peux lire les commentaires de ce pad, mais commenter demande le rôle commentateur ou plus.",
     "mentionHint": "Mentionner une personne ayant accès au pad",
     "actionError": "L'action a échoué. Réessaie.",
     "anchor": "À propos de : {{label}}",

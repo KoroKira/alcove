@@ -375,6 +375,17 @@ pad (it can raise or lower it). Every grant accepts an optional
 requires the `admin` role or ownership. Every permission change writes
 an audit entry.
 
+The `comment` action is enforced on the pad comment routes (#73):
+posting, replying and editing your own comment need `commenter` or
+above (direct or inherited, expiry respected); `viewer` is read-only
+and a public-pad reader without a grant cannot post. Viewers granted
+before fine-grained roles existed were promoted to `commenter` by the
+migration, because they could already comment; downgrade a grant to
+`viewer` to revoke commenting. Resolving a thread needs authorship or
+the `write` action (editor, admin, owner). Guest share links carry at
+most `commenter`, but there is no guest comment surface yet: the link
+resolves to read access until the guest page lands.
+
 ### GET /api/v1/pads/{pad_id}/members
 
 Scope: `pads:share`. Direct members of a pad you own or administer,

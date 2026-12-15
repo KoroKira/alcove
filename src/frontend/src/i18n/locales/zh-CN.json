@@ -1878,7 +1878,7 @@
     "reopen": "重新打开",
     "resolved": "已解决",
     "showResolved": "显示已解决的讨论",
-    "readOnly": "你可以阅读此 pad 的评论，但只有成员可以发表。",
+    "readOnly": "你可以阅读此 pad 的评论，但发表评论需要评论者或更高角色。",
     "mentionHint": "提及有此 pad 访问权限的人",
     "actionError": "操作失败，请重试。",
     "anchor": "关于：{{label}}",

@@ -1878,7 +1878,7 @@
     "reopen": "Reopen",
     "resolved": "Resolved",
     "showResolved": "Show resolved threads",
-    "readOnly": "You can read this pad's comments, but only its members can write.",
+    "readOnly": "You can read this pad's comments, but commenting needs the commenter role or above.",
     "mentionHint": "Mention someone with access to this pad",
     "actionError": "That action failed. Try again.",
     "anchor": "About: {{label}}",

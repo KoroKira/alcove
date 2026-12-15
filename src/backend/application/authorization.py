@@ -4,9 +4,13 @@ Roles, weakest to strongest: ``viewer`` (read), ``commenter`` (read +
 comment), ``editor`` (read + comment + write), ``admin`` (editor + share
 management), ``owner`` (admin + delete). The pre-#63 roles keep exactly
 their historical rights: viewer read, editor read/write, owner everything;
-``comment`` is new (no comment surface existed before, it is the boundary
-the comments lot must check) and ``delete`` stays owner-only, as it was
-when it was folded into the old owner-only share check.
+``comment`` is checked by the comments service (#73): commenting needs
+``commenter`` or above, so ``viewer`` is true read-only. Because viewers
+could already comment under #73, the #63 migration promotes every
+pre-existing viewer grant to ``commenter`` instead of revoking that
+right; only grants an owner sets to ``viewer`` afterwards are read-only.
+``delete`` stays owner-only, as it was when it was folded into the old
+owner-only share check.
 
 Effective role resolution for a pad, in order:
 

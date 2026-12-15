@@ -219,7 +219,7 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({ padId, padTitle, onClose 
     [data],
   );
   const canResolve = (thread: PadComment) =>
-    thread.mine || data?.role === 'owner' || data?.role === 'editor';
+    thread.mine || data?.role === 'owner' || data?.role === 'admin' || data?.role === 'editor';
   const visibleThreads = (data?.threads ?? []).filter(
     thread => showResolved || !thread.resolved_at,
   );

@@ -1878,7 +1878,7 @@
     "reopen": "Wieder öffnen",
     "resolved": "Erledigt",
     "showResolved": "Erledigte Themen anzeigen",
-    "readOnly": "Du kannst die Kommentare dieses Pads lesen, aber nur Mitglieder können schreiben.",
+    "readOnly": "Du kannst die Kommentare dieses Pads lesen, aber Kommentieren erfordert die Rolle Kommentator oder höher.",
     "mentionHint": "Person mit Zugriff auf dieses Pad erwähnen",
     "actionError": "Die Aktion ist fehlgeschlagen. Bitte erneut versuchen.",
     "anchor": "Zu: {{label}}",
