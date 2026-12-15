@@ -1340,14 +1340,14 @@
     "dailyHint": "自动生成的日记"
   },
   "obsidian": {
-    "title": "从 Obsidian 导入",
-    "emptyError": "所选内容中没有 Markdown 笔记。",
+    "title": "从 Obsidian / Notion 导入",
+    "emptyError": "所选内容中没有 Markdown 笔记或 CSV 数据库。",
     "archiveError": "压缩包无法读取。",
     "closeBusy": "正在导入，暂时无法关闭",
     "close": "关闭导入",
     "closeWait": "请等导入完成后再关闭此窗口。",
-    "dropTitle": "把 vault 的 .zip 或 .md 文件拖到这里",
-    "dropSub": "vault 的 zip 压缩包、单个文件或整个文件夹。Frontmatter、标签和 wikilinks 会被转换。",
+    "dropTitle": "把 Obsidian vault 或 Notion 导出文件（.zip、.md、.csv）拖到这里",
+    "dropSub": "zip 压缩包、单个文件或整个文件夹。Frontmatter、标签、wikilinks 和 Notion 链接会被转换；CSV 文件会变成数据库 pad。",
     "dropNote": "笔记会连同文件夹一起导入；图片和附件暂不支持。",
     "selectFiles": "选择文件",
     "selectFolder": "选择文件夹",
@@ -1356,7 +1356,13 @@
     "summary": "已导入 {{count}} 篇笔记 ✓",
     "summary_plural": "已导入 {{count}} 篇笔记 ✓",
     "retryFailures": "重试 {{count}} 个失败项",
-    "retryFailures_plural": "重试 {{count}} 个失败项"
+    "retryFailures_plural": "重试 {{count}} 个失败项",
+    "planTitle": "导入前报告（尚未写入任何内容）",
+    "planSummary": "{{notes}} 篇笔记 · {{databases}} 个 CSV 数据库 · {{folders}} 个文件夹",
+    "planDuplicates": "已跳过 {{count}} 个重复的 CSV 视图，改用完整的 _all.csv 文件",
+    "planNotion": "已从标题中移除 {{count}} 个 Notion ID（保留在属性中）",
+    "planIdempotent": "重新导入同一份未更改的导出不会产生重复内容。",
+    "confirmImport": "导入"
   },
   "recall": {
     "title": "从 Recall 导入",

@@ -92,3 +92,54 @@ async def test_obsidian_import_replay_returns_the_same_pad_and_rejects_changed_c
             key,
         )
     assert error.value.status_code == 409
+
+
+@pytest.mark.integration
+async def test_notion_csv_database_import_creates_filled_database_atomically(
+    integration_session, monkeypatch
+):
+    owner_id = uuid4()
+    integration_session.add(UserStore(
+        id=owner_id,
+        username=f"notion-owner-{owner_id}",
+        email=f"{owner_id}@example.test",
+    ))
+    await integration_session.commit()
+
+    monkeypatch.setattr(RedisClient, "get_instance", AsyncMock(return_value=None))
+    monkeypatch.setattr(Pad, "cache", AsyncMock())
+    owner = SimpleNamespace(id=owner_id)
+    data = {
+        "columns": [{"id": "c1", "name": "Nom"}, {"id": "c2", "name": "Statut"}],
+        "rows": [{"id": "r1", "cells": {"c1": "Tâche une", "c2": "En cours"}}],
+        "groupBy": None,
+    }
+    request = NewPadRequest(
+        pad_type="database",
+        display_name="Tâches",
+        data=data,
+        folder="Projet",
+    )
+    key = "vault-import-notion-taches-fixture"
+
+    created = await create_new_pad(request, owner, integration_session, key)
+    replay = await create_new_pad(request, owner, integration_session, key)
+
+    assert created["id"] == replay["id"]
+    stored = await PadStore.get_by_id(integration_session, UUID(created["id"]))
+    assert stored is not None
+    assert stored.pad_type == "database"
+    assert stored.folder == "Projet"
+    assert stored.data["columns"] == data["columns"]
+    assert stored.data["rows"] == data["rows"]
+
+    # Initial structured data on a document pad is a client error, never
+    # silently dropped.
+    with pytest.raises(HTTPException) as error:
+        await create_new_pad(
+            NewPadRequest(pad_type="document", display_name="Doc", data=data),
+            owner,
+            integration_session,
+            "vault-import-notion-doc-fixture",
+        )
+    assert error.value.status_code == 422

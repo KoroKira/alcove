@@ -1340,14 +1340,14 @@
     "dailyHint": "Diario generado automáticamente"
   },
   "obsidian": {
-    "title": "Importar desde Obsidian",
-    "emptyError": "No se encontró ninguna nota Markdown en esta selección.",
+    "title": "Importar desde Obsidian / Notion",
+    "emptyError": "No se encontró ninguna nota Markdown ni base CSV en esta selección.",
     "archiveError": "Archivo ilegible.",
     "closeBusy": "Importación en curso, cierre no disponible",
     "close": "Cerrar la importación",
     "closeWait": "Espera a que termine la importación para cerrar esta ventana.",
-    "dropTitle": "Suelta aquí tu vault en .zip o tus archivos .md",
-    "dropSub": "Archivo zip del vault, archivos individuales o una carpeta entera. El frontmatter, las etiquetas y los wikilinks se convierten.",
+    "dropTitle": "Suelta aquí tu vault de Obsidian o tu exportación de Notion (.zip, .md, .csv)",
+    "dropSub": "Archivo zip, archivos individuales o una carpeta entera. El frontmatter, las etiquetas, los wikilinks y los enlaces de Notion se convierten; los CSV se convierten en pads de base de datos.",
     "dropNote": "Las notas se importan con sus carpetas; las imágenes y los adjuntos aún no.",
     "selectFiles": "Seleccionar archivos",
     "selectFolder": "Seleccionar una carpeta",
@@ -1356,7 +1356,13 @@
     "summary": "{{count}} nota importada ✓",
     "summary_plural": "{{count}} notas importadas ✓",
     "retryFailures": "Reintentar el {{count}} fallo",
-    "retryFailures_plural": "Reintentar los {{count}} fallos"
+    "retryFailures_plural": "Reintentar los {{count}} fallos",
+    "planTitle": "Informe previo a la importación (aún no se ha escrito nada)",
+    "planSummary": "{{notes}} notas · {{databases}} bases CSV · {{folders}} carpetas",
+    "planDuplicates": "{{count}} vista(s) CSV duplicada(s) omitida(s) en favor del archivo _all.csv completo",
+    "planNotion": "{{count}} identificador(es) de Notion retirado(s) de los títulos (conservados en las propiedades)",
+    "planIdempotent": "Reimportar la misma exportación sin cambios no crea duplicados.",
+    "confirmImport": "Importar"
   },
   "recall": {
     "title": "Importar desde Recall",

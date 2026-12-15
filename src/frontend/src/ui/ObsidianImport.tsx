@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Upload, FolderOpen, CheckCircle, AlertCircle } from 'lucide-react';
-import { expandVaultZip, importObsidianFiles, type ObsidianImportResult } from '../lib/obsidianImport';
+import { expandVaultZip, importObsidianFiles, planVaultImport, type ObsidianImportResult, type VaultImportPlan } from '../lib/obsidianImport';
 import './ObsidianImport.scss';
 
 interface Props {
@@ -19,6 +19,7 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
   const [importing, setImporting] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [emptyError, setEmptyError] = useState('');
+  const [pending, setPending] = useState<{ files: File[]; plan: VaultImportPlan } | null>(null);
   const importKeys = useRef<WeakMap<File, string>>(new WeakMap());
   const fileRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
@@ -62,7 +63,7 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
     }
   };
 
-  const runImport = async (inputFiles: File[], retry = false) => {
+  const prepareImport = async (inputFiles: File[]) => {
     if (importing) return;
     let files = inputFiles;
     const zips = files.filter(file => /\.zip$/i.test(file.name));
@@ -75,8 +76,21 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
         return;
       }
     }
+    // Dry-run first: nothing is written until the plan is confirmed.
+    const plan = planVaultImport(files);
+    if (!plan.notes && !plan.databases) {
+      setEmptyError(t('obsidian.emptyError'));
+      return;
+    }
+    setEmptyError('');
+    setPending({ files, plan });
+  };
+
+  const runImport = async (inputFiles: File[], retry = false) => {
+    if (importing) return;
+    const files = inputFiles;
     const mdFiles = files.filter(file => {
-      if (!/\.md$/i.test(file.name)) return false;
+      if (!/\.(md|csv)$/i.test(file.name)) return false;
       const path = (file as File & { webkitRelativePath?: string }).webkitRelativePath || '';
       return !path.split(/[\\/]/).some(part => part === '.obsidian' || part === '.trash');
     });
@@ -84,6 +98,7 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
       setEmptyError(t('obsidian.emptyError'));
       return;
     }
+    setPending(null);
 
     setTotal(mdFiles.length);
     setProgress(0);
@@ -120,16 +135,16 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
   const handleFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = '';
-    if (files.length) void runImport(files);
+    if (files.length) void prepareImport(files);
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragging(false);
-    if (e.dataTransfer.files) runImport(Array.from(e.dataTransfer.files));
+    if (e.dataTransfer.files) void prepareImport(Array.from(e.dataTransfer.files));
   };
 
-  const successCount = results.filter(r => !r.error).length;
+  const successCount = results.filter(r => !r.error && !r.skipped).length;
   const pct = total ? Math.round((progress / total) * 100) : 0;
 
   return (
@@ -148,7 +163,29 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
           ><X size={14} /></button>
         </div>
 
-        {!total ? (
+        {pending && !total ? (
+          <div className="obs-import__body">
+            <div className="obs-import__plan-title">{t('obsidian.planTitle')}</div>
+            <div className="obs-import__plan-line">
+              {t('obsidian.planSummary', { notes: pending.plan.notes, databases: pending.plan.databases, folders: pending.plan.folders })}
+            </div>
+            {pending.plan.skippedDuplicates > 0 && (
+              <div className="obs-import__plan-line">{t('obsidian.planDuplicates', { count: pending.plan.skippedDuplicates })}</div>
+            )}
+            {pending.plan.notionIds > 0 && (
+              <div className="obs-import__plan-line">{t('obsidian.planNotion', { count: pending.plan.notionIds })}</div>
+            )}
+            <div className="obs-import__plan-line">{t('obsidian.planIdempotent')}</div>
+            <div className="obs-import__selection-actions">
+              <button className="obs-import__folder-btn" onClick={() => void runImport(pending.files)}>
+                {t('obsidian.confirmImport')}
+              </button>
+              <button className="obs-import__folder-btn" onClick={() => setPending(null)}>
+                {t('common.cancel')}
+              </button>
+            </div>
+          </div>
+        ) : !total ? (
           <div
             className={`obs-import__drop${dragging ? ' obs-import__drop--over' : ''}`}
             onDragOver={e => { e.preventDefault(); setDragging(true); }}
@@ -170,7 +207,7 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
             </div>
 
             {/* Hidden inputs */}
-            <input ref={fileRef} type="file" accept=".md,.zip" multiple style={{ display: 'none' }} onChange={handleFiles} />
+            <input ref={fileRef} type="file" accept=".md,.csv,.zip" multiple style={{ display: 'none' }} onChange={handleFiles} />
             <input
               ref={folderRef}
               type="file"
@@ -206,6 +243,7 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
                   }
                   <span className="obs-import__result-name">{r.name}</span>
                   {r.error && <span className="obs-import__result-err">{r.error}</span>}
+                  {!r.error && r.warning && <span className="obs-import__result-warn">{r.warning}</span>}
                 </div>
               ))}
             </div>

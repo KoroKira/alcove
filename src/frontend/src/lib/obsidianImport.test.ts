@@ -124,18 +124,17 @@ describe('frontmatter and wikilinks', () => {
     expect(transformed.content).not.toContain('title: T');
   });
 
-  it('maps frontmatter title and tags onto the created pad', async () => {
+  it('maps frontmatter title and tags onto the created pad in one request', async () => {
     const request = vi.fn()
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ id: 'pad-1' }) })
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ tags: ['x'] }) }) as unknown as typeof fetch;
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ id: 'pad-1' }) }) as unknown as typeof fetch;
     const results = await importObsidianFiles(
       [note('fichier.md', 'Vault/fichier.md', '---\ntitle: Beau titre\ntags:\n  - x\n---\nCorps')],
       undefined, request,
     );
     expect(results[0]).toMatchObject({ name: 'Beau titre', id: 'pad-1', tags: ['x'] });
     const calls = (request as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown[][];
-    expect(JSON.parse((calls[0]![1] as RequestInit).body as string)).toMatchObject({ display_name: 'Beau titre', content: 'Corps' });
-    expect(calls[1]?.[0]).toBe('/api/pad/pad-1/tags');
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse((calls[0]![1] as RequestInit).body as string)).toMatchObject({ display_name: 'Beau titre', content: 'Corps', tags: ['x'] });
   });
 });
 
@@ -154,5 +153,93 @@ describe('vault zip', () => {
     const paths = files.map(f => (f as File & { webkitRelativePath?: string }).webkitRelativePath).sort();
     expect(paths).toEqual(['vault/Projects/Note.md', 'vault/Racine.md']);
     expect(await files[0]!.text()).toContain('#');
+  });
+});
+
+describe('Notion export import (lot 2)', () => {
+  const ID = '1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d';
+  const ID2 = '9f8e7d6c5b4a39281706f5e4d3c2b1a0';
+
+  it('strips Notion ids from names and folders, preserves the id, rewrites relative links', async () => {
+    const request = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ id: 'pad-n' }) }) as unknown as typeof fetch;
+    const content = `# Ma page\n\nVoir [Sous-page](Ma%20page%20${ID}/Sous-page%20${ID2}.md) et [site](https://example.com) et [ancre](#section).`;
+    const results = await importObsidianFiles(
+      [note(`Ma page ${ID}.md`, `Export/Projet ${ID2}/Ma page ${ID}.md`, content)],
+      undefined, request,
+    );
+    expect(results[0]).toMatchObject({ name: 'Ma page', id: 'pad-n', kind: 'document' });
+    const calls = (request as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown[][];
+    const body = JSON.parse((calls[0]![1] as RequestInit).body as string);
+    expect(body.display_name).toBe('Ma page');
+    expect(body.folder).toBe('Projet');
+    expect(body.content).toContain('[[Sous-page]]');
+    expect(body.content).toContain('[site](https://example.com)');
+    expect(body.content).toContain('[ancre](#section)');
+    expect(body.content).toContain(`notion-id** : ${ID}`);
+  });
+
+  it('imports a Notion CSV database atomically and skips the duplicate view CSV', async () => {
+    const request = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ id: 'pad-db' }) }) as unknown as typeof fetch;
+    const csv = '\uFEFFNom,Statut,Note\n"Tâche, une",En cours,"dit ""oui"""\nDeux,Terminé,\n';
+    const results = await importObsidianFiles([
+      note(`Tâches ${ID}.csv`, `Export/Tâches ${ID}.csv`, 'Nom,Statut\nVue partielle,En cours\n'),
+      note(`Tâches ${ID}_all.csv`, `Export/Tâches ${ID}_all.csv`, csv),
+    ], undefined, request);
+    expect(results).toHaveLength(2);
+    expect(results[0]).toMatchObject({ name: 'Tâches', skipped: true });
+    expect(results[1]).toMatchObject({ name: 'Tâches', id: 'pad-db', kind: 'database', rows: 2 });
+    const calls = (request as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown[][];
+    expect(calls).toHaveLength(1);
+    const body = JSON.parse((calls[0]![1] as RequestInit).body as string);
+    expect(body.pad_type).toBe('database');
+    expect(body.display_name).toBe('Tâches');
+    expect(body.data.columns.map((c: { name: string }) => c.name)).toEqual(['Nom', 'Statut', 'Note']);
+    expect(body.data.rows[0].cells).toEqual({ c1: 'Tâche, une', c2: 'En cours', c3: 'dit "oui"' });
+    expect(body.data.rows[1].cells).toEqual({ c1: 'Deux', c2: 'Terminé', c3: '' });
+  });
+
+  it('parses semicolon CSV, duplicate/empty headers and ragged rows without losing cells', async () => {
+    const { csvToDatabaseData, parseCsv } = await import('./obsidianImport');
+    expect(parseCsv('a;b\n"1;2";3\n')).toEqual([['a', 'b'], ['1;2', '3']]);
+    const data = csvToDatabaseData('Nom,Nom,\nUn,Deux,Trois,Quatre\nCinq\n');
+    expect(data.columns.map(c => c.name)).toEqual(['Nom', 'Nom (2)', 'Colonne 3', 'Colonne 4']);
+    expect(data.rows[0]!.cells).toEqual({ c1: 'Un', c2: 'Deux', c3: 'Trois', c4: 'Quatre' });
+    expect(data.rows[1]!.cells).toEqual({ c1: 'Cinq', c2: '', c3: '', c4: '' });
+    expect(() => csvToDatabaseData('')).toThrow('vide');
+  });
+
+  it('dry-run plan counts notes, databases, folders, duplicates and Notion ids', async () => {
+    const { planVaultImport } = await import('./obsidianImport');
+    const plan = planVaultImport([
+      note(`Page ${ID}.md`, `Export/Dossier ${ID2}/Page ${ID}.md`, '# Page'),
+      note('Libre.md', 'Export/Libre.md', '# Libre'),
+      note(`Base ${ID}.csv`, `Export/Base ${ID}.csv`, 'A\n1\n'),
+      note(`Base ${ID}_all.csv`, `Export/Base ${ID}_all.csv`, 'A\n1\n2\n'),
+      note('photo.png', 'Export/photo.png', 'binary'),
+      note('config.md', 'Export/.obsidian/config.md', 'secret'),
+    ]);
+    expect(plan).toEqual({ notes: 2, databases: 1, folders: 1, skippedDuplicates: 1, notionIds: 2, total: 4 });
+  });
+
+  it('re-importing unchanged content reuses the deterministic idempotency key', async () => {
+    const request = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ id: 'pad-same' }) }) as unknown as typeof fetch;
+    const first = await importObsidianFiles([note('Note.md', 'Vault/Note.md', 'même contenu')], undefined, request);
+    const second = await importObsidianFiles([note('Note.md', 'Vault/Note.md', 'même contenu')], undefined, request);
+    const changed = await importObsidianFiles([note('Note.md', 'Vault/Note.md', 'contenu édité')], undefined, request);
+    expect(first[0]!.idempotencyKey).toMatch(/^vault-import-[0-9a-f]{48}$/);
+    expect(second[0]!.idempotencyKey).toBe(first[0]!.idempotencyKey);
+    expect(changed[0]!.idempotencyKey).not.toBe(first[0]!.idempotencyKey);
+  });
+
+  it('expands CSV databases from a Notion zip export', async () => {
+    const JSZip = (await import('jszip')).default;
+    const { expandVaultZip } = await import('./obsidianImport');
+    const zip = new JSZip();
+    zip.file(`Export/Page ${ID}.md`, '# Page');
+    zip.file(`Export/Base ${ID}_all.csv`, 'Nom\nUn\n');
+    zip.file('Export/image.png', 'binary');
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const files = await expandVaultZip(new File([blob], 'notion.zip'));
+    expect(files.map(f => f.name).sort()).toEqual([`Base ${ID}_all.csv`, `Page ${ID}.md`]);
   });
 });

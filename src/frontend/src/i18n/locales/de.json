@@ -1340,14 +1340,14 @@
     "dailyHint": "Automatisch erzeugtes Tagebuch"
   },
   "obsidian": {
-    "title": "Aus Obsidian importieren",
-    "emptyError": "Keine Markdown-Notiz in dieser Auswahl gefunden.",
+    "title": "Aus Obsidian / Notion importieren",
+    "emptyError": "Keine Markdown-Notiz oder CSV-Datenbank in dieser Auswahl gefunden.",
     "archiveError": "Archiv nicht lesbar.",
     "closeBusy": "Import läuft, Schließen nicht möglich",
     "close": "Import schließen",
     "closeWait": "Warte, bis der Import fertig ist, bevor du dieses Fenster schließt.",
-    "dropTitle": "Ziehe dein Vault als .zip oder deine .md-Dateien hierher",
-    "dropSub": "Zip-Archiv des Vaults, einzelne Dateien oder ein ganzer Ordner. Frontmatter, Tags und Wikilinks werden konvertiert.",
+    "dropTitle": "Ziehe dein Obsidian-Vault oder deinen Notion-Export (.zip, .md, .csv) hierher",
+    "dropSub": "Zip-Archiv, einzelne Dateien oder ein ganzer Ordner. Frontmatter, Tags, Wikilinks und Notion-Links werden konvertiert; CSV-Dateien werden zu Datenbank-Pads.",
     "dropNote": "Notizen werden mit ihren Ordnern importiert; Bilder und Anhänge noch nicht.",
     "selectFiles": "Dateien auswählen",
     "selectFolder": "Ordner auswählen",
@@ -1356,7 +1356,13 @@
     "summary": "{{count}} Notiz importiert ✓",
     "summary_plural": "{{count}} Notizen importiert ✓",
     "retryFailures": "{{count}} fehlgeschlagenen Import erneut versuchen",
-    "retryFailures_plural": "{{count}} fehlgeschlagene Importe erneut versuchen"
+    "retryFailures_plural": "{{count}} fehlgeschlagene Importe erneut versuchen",
+    "planTitle": "Bericht vor dem Import (noch nichts geschrieben)",
+    "planSummary": "{{notes}} Notizen · {{databases}} CSV-Datenbanken · {{folders}} Ordner",
+    "planDuplicates": "{{count}} doppelte CSV-Ansicht(en) zugunsten der vollständigen _all.csv übersprungen",
+    "planNotion": "{{count}} Notion-ID(s) aus Titeln entfernt (in den Eigenschaften erhalten)",
+    "planIdempotent": "Erneuter Import desselben unveränderten Exports erzeugt keine Duplikate.",
+    "confirmImport": "Importieren"
   },
   "recall": {
     "title": "Aus Recall importieren",
