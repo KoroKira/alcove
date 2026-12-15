@@ -1,0 +1,108 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import Dashboard from './Dashboard';
+import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, opts?: { count?: number }) =>
+      opts?.count !== undefined ? `${key}:${opts.count}` : key,
+    i18n: { language: 'fr' },
+  }),
+  Trans: ({ children }: { children?: unknown }) => children,
+  initReactI18next: { type: '3rdParty', init: () => {} },
+}));
+
+const apiFetch = vi.fn();
+vi.mock('../api/client', () => ({
+  apiFetch: (...args: unknown[]) => apiFetch(...args),
+}));
+
+vi.mock('./primitives', async importOriginal => {
+  const actual = await importOriginal<typeof import('./primitives')>();
+  return { ...actual, useToast: () => ({ toast: vi.fn() }) };
+});
+
+function tab(overrides: Partial<Tab> = {}): Tab {
+  return {
+    id: 'pad-1',
+    title: 'Ma note',
+    ownerId: 'user-1',
+    sharingPolicy: SharingPolicy.PRIVATE,
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-14T00:00:00Z',
+    padType: 'document',
+    ...overrides,
+  };
+}
+
+const previewsPayload = {
+  previews: { 'doc-1': 'Le vrai texte du document, en miniature.' },
+  images: {},
+  empty: ['kanban-empty'],
+  summaries: {
+    'kanban-1': {
+      kind: 'kanban',
+      total: 5,
+      columns: [
+        { title: 'À faire', count: 3, cards: ['Relire le plan', 'Tester le build'] },
+        { title: 'En cours', count: 2, cards: ['Mini-previews'] },
+      ],
+    },
+    'gantt-1': {
+      kind: 'gantt',
+      total: 2,
+      tasks: [{ name: 'Design', start: '2026-12-01', end: '2026-12-05' }],
+    },
+  },
+};
+
+function renderDashboard(tabs: Tab[]) {
+  return render(
+    <Dashboard
+      tabs={tabs}
+      selectedTabId=""
+      onSelectPad={vi.fn()}
+      onUnifiedAdd={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+}
+
+describe('Dashboard card mini-previews (anti-slop)', () => {
+  beforeEach(() => {
+    apiFetch.mockReset();
+    apiFetch.mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true,
+        json: async () => (url.includes('/previews') ? previewsPayload : { counts: {} }),
+      }),
+    );
+  });
+
+  it('shows real kanban content and its card count, not a decorative icon', async () => {
+    renderDashboard([tab({ id: 'kanban-1', title: 'Roadmap', padType: 'kanban' })]);
+    await waitFor(() => expect(screen.getAllByText('Relire le plan').length).toBeGreaterThan(0));
+    expect(screen.getAllByText('À faire').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/dashboard\.previewCards:5/).length).toBeGreaterThan(0);
+  });
+
+  it('shows gantt task names with dates', async () => {
+    renderDashboard([tab({ id: 'gantt-1', title: 'Planning', padType: 'gantt' })]);
+    await waitFor(() => expect(screen.getAllByText('Design').length).toBeGreaterThan(0));
+    expect(screen.getAllByText(/2026-12-01 → 2026-12-05/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/dashboard\.previewTasks:2/).length).toBeGreaterThan(0);
+  });
+
+  it('shows the document text excerpt inside the card thumb', async () => {
+    renderDashboard([tab({ id: 'doc-1', title: 'Note', padType: 'document' })]);
+    await waitFor(() =>
+      expect(screen.getAllByText('Le vrai texte du document, en miniature.').length).toBeGreaterThan(0),
+    );
+  });
+
+  it('guides empty pads with a per-type hint', async () => {
+    renderDashboard([tab({ id: 'kanban-empty', title: 'Vide', padType: 'kanban' })]);
+    await waitFor(() => expect(screen.getByText('dashboard.emptyKanbanHint')).toBeTruthy());
+  });
+});

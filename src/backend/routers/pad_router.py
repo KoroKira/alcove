@@ -72,6 +72,10 @@ class PreviewsResponse(TypedDict):
     previews: Dict[str, str]
     images: Dict[str, str]
     empty: List[str]
+    # Structured real-content mini-previews for non-document pads
+    # (kanban/gantt/canvas/latex/database), keyed by pad id. Shape per
+    # kind is owned by services.pad_preview.build_pad_summary.
+    summaries: Dict[str, Dict[str, JsonValue]]
 
 
 class TrashedPad(TypedDict):
@@ -636,27 +640,42 @@ async def get_document_previews(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
 ) -> PreviewsResponse:
-    """Return every document preview in one query.
+    """Return every pad preview in one query.
 
     The former Dashboard issued one `/api/pad/{id}` request per document on
     every open. A medium library could exhaust PostgreSQL before the graph or
     AI helpers got a connection. Keep the response intentionally small.
+
+    One ``list_accessible_stores`` call covers all pad types, so the
+    read boundary (owner / member / whitelist / public, see
+    ``PadQueryService.readable_filter``) is exactly the one the pad
+    list itself uses — a summary can never leak a pad the caller
+    could not already open. Documents keep their text excerpt;
+    kanban/gantt/canvas/latex/database get a structured summary of
+    their real content (services.pad_preview) for the dashboard card.
     """
     from application.pads import PadQueryService
-    rows = [
-        (store.id, (store.data or {}).get("content"))
-        for store in await PadQueryService(session).list_accessible_stores(
-            user.id, pad_type="document"
-        )
-    ]
+    from services.pad_preview import build_pad_summary
+
+    stores = await PadQueryService(session).list_accessible_stores(user.id)
     previews: Dict[str, str] = {}
     images: Dict[str, str] = {}
     empty: list[str] = []
-    for pad_id, content in rows:
-        raw = (content or "").strip()
+    summaries: Dict[str, Dict[str, JsonValue]] = {}
+    for store in stores:
+        pad_id = str(store.id)
+        data = store.data if isinstance(store.data, dict) else {}
+        if (store.pad_type or "canvas") != "document":
+            summary = build_pad_summary(store.pad_type or "canvas", data)
+            if summary is None:
+                empty.append(pad_id)
+            else:
+                summaries[pad_id] = summary
+            continue
+        raw = (data.get("content") or "").strip()
         if not raw:
-            empty.append(str(pad_id))
-        previews[str(pad_id)] = raw[:1200]
+            empty.append(pad_id)
+        previews[pad_id] = raw[:1200]
         # Recall-style cover: the first real image embedded in a note becomes
         # its library artwork when no explicit ingestion thumbnail exists.
         # Keep data/blob URLs out of this batch response (size + lifetime).
@@ -669,8 +688,8 @@ async def get_document_previews(
             candidates.append(html.group(1))
         first = next((url for url in candidates if url.startswith(("https://", "http://", "/api/"))), None)
         if first:
-            images[str(pad_id)] = first
-    return {"previews": previews, "images": images, "empty": empty}
+            images[pad_id] = first
+    return {"previews": previews, "images": images, "empty": empty, "summaries": summaries}
 
 
 @pad_router.get("/search")
