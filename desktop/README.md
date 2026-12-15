@@ -1,0 +1,26 @@
+# Alcove Desktop — prototype
+
+Client desktop léger (Tauri 2) qui ouvre une instance Alcove hébergée
+(par défaut https://app-alcove.codicam.fr, URL modifiable au premier lancement,
+mémorisée localement). Aucune donnée, aucun secret dans l'app : l'auth reste
+Keycloak côté serveur, comme dans le navigateur.
+
+## Pourquoi pas tout-en-un local ?
+Le backend complet (Postgres, Redis, Keycloak, Ollama) pèse plusieurs Go et
+demande Docker : c'est `docker-compose.friends.yml` à la racine, pas un
+installeur grand public. Le client léger fait quelques Mo et suffit pour des
+amis non techniques tant qu'une instance hébergée existe. La PWA reste
+l'étape zéro : app-alcove.codicam.fr → « Installer l'application ».
+
+## Build de test (non signé)
+GitHub → Actions → « Desktop (unsigned test builds) » → Run workflow.
+Artefacts : installeur Windows (.exe NSIS), macOS (.dmg), Linux (AppImage/.deb).
+Non signés : SmartScreen/Gatekeeper avertiront, c'est attendu pour un test.
+Signature publique = Apple Developer (99 $/an, notarisation) et, côté
+Windows, SignPath Foundation (gratuit pour l'open source, éditeur affiché
+« SignPath Foundation ») ou certificat OV (~130-300 $/an + token/cloud HSM).
+
+## Local
+```sh
+cd desktop && npm install && npx tauri dev
+```
