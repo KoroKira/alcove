@@ -3,6 +3,7 @@ detection, and the base system prompt.
 
 Kept intentionally small — anything specific to one endpoint family (chat, RAG,
 generation…) lives in that family's module."""
+import logging
 import os
 import re
 import shutil
@@ -14,6 +15,8 @@ from typing import List, Optional
 import httpx
 
 from config import OLLAMA_URL
+
+logger = logging.getLogger(__name__)
 
 
 # Baked-in system prompt for the chat assistant. Users never see or edit this;
@@ -92,6 +95,7 @@ async def server_is_running() -> bool:
             r = await client.get(f"{OLLAMA_URL}/api/tags")
             return r.status_code == 200
     except Exception:
+        logger.debug("Ollama probe failed", exc_info=True)
         return False
 
 
@@ -123,6 +127,7 @@ async def fire_ollama() -> bool:
         )
         return True
     except Exception:
+        logger.exception("Failed to launch ollama serve")
         return False
 
 
@@ -142,4 +147,5 @@ async def installed_models() -> List[str]:
             r = await client.get(f"{OLLAMA_URL}/api/tags")
             return [m["name"] for m in r.json().get("models", [])]
     except Exception:
+        logger.warning("Could not list Ollama models", exc_info=True)
         return []

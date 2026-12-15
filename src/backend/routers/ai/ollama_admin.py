@@ -21,6 +21,10 @@ from ._shared import (
 
 router = APIRouter()
 
+# Model pull streams for minutes: no read timeout, but a dead Ollama must
+# fail on connect instead of hanging the SSE stream forever.
+_PULL_TIMEOUT = httpx.Timeout(None, connect=10)
+
 
 class SetupRequest(BaseModel):
     model: str = "llama3.2"
@@ -131,7 +135,7 @@ async def setup_ollama(body: SetupRequest, _: UserSession = Depends(require_admi
         else:
             yield evt(f"📥 Téléchargement de {model}…", "step")
             try:
-                async with httpx.AsyncClient(timeout=None) as client:
+                async with httpx.AsyncClient(timeout=_PULL_TIMEOUT) as client:
                     async with client.stream(
                         "POST", f"{OLLAMA_URL}/api/pull",
                         json={"name": model},
@@ -224,7 +228,7 @@ async def pull_model(body: PullModelRequest, _: UserSession = Depends(require_ad
 
         yield evt(f"📥 Téléchargement de {body.name}…", "step")
         try:
-            async with httpx.AsyncClient(timeout=None) as client:
+            async with httpx.AsyncClient(timeout=_PULL_TIMEOUT) as client:
                 async with client.stream(
                     "POST", f"{OLLAMA_URL}/api/pull",
                     json={"name": body.name},

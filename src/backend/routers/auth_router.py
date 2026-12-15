@@ -119,7 +119,7 @@ async def callback(
     return_mode = pending.get("return_mode", "default")
     
     # Exchange code for token
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(timeout=10) as client:
         token_response = await client.post(
             session_domain.get_token_url(),
             data={
