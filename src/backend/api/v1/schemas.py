@@ -25,6 +25,10 @@ class PadSummary(StrictModel):
     folder: Optional[str] = None
     thumbnail_url: Optional[str] = None
     source_url: Optional[str] = None
+    source_type: Optional[str] = None
+    source_author: Optional[str] = None
+    source_transform: Optional[str] = None
+    ingested_at: Optional[str] = None
 
 
 class UserMeResponse(StrictModel):

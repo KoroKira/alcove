@@ -51,6 +51,12 @@ async def prepare() -> None:
         ])
         await session.commit()
 
+    # Provenance columns (#121) arrive by migration too; drop them only
+    # after the ORM seed insert, which references every mapped column.
+    async with engine.begin() as connection:
+        for column in ("source_type", "source_author", "source_transform", "ingested_at"):
+            await connection.execute(text(f"ALTER TABLE pad_ws.pads DROP COLUMN IF EXISTS {column}"))
+
     await engine.dispose()
 
 

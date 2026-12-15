@@ -757,7 +757,10 @@
     "close": "Schließen",
     "queueRunning": "Warteschlange läuft…",
     "runQueue": "Warteschlange starten",
-    "padCreated": "Pad erstellt ✓"
+    "padCreated": "Pad erstellt ✓",
+    "duplicateWarning": "Bereits in deinem Workspace: „{{title}}“.",
+    "openExisting": "Vorhandenes öffnen",
+    "ingestAnyway": "Trotzdem importieren"
   },
   "flashcardStudio": {
     "close": "Schließen",

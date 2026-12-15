@@ -65,6 +65,10 @@ def pad_summary(pad: Union[Pad, PadStore]) -> PadSummaryDict:
         "folder": raw.get("folder"),
         "thumbnail_url": raw.get("thumbnail_url"),
         "source_url": raw.get("source_url"),
+        "source_type": raw.get("source_type"),
+        "source_author": raw.get("source_author"),
+        "source_transform": raw.get("source_transform"),
+        "ingested_at": raw.get("ingested_at"),
     }
 
 

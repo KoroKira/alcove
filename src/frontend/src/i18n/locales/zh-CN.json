@@ -757,7 +757,10 @@
     "close": "关闭",
     "queueRunning": "队列运行中…",
     "runQueue": "运行队列",
-    "padCreated": "pad 已创建 ✓"
+    "padCreated": "pad 已创建 ✓",
+    "duplicateWarning": "已在你的工作区中：「{{title}}」。",
+    "openExisting": "打开已有内容",
+    "ingestAnyway": "仍然导入"
   },
   "flashcardStudio": {
     "close": "关闭",

@@ -30,6 +30,10 @@ class PadSummaryDict(TypedDict):
     folder: Optional[str]
     thumbnail_url: Optional[str]
     source_url: Optional[str]
+    source_type: Optional[str]
+    source_author: Optional[str]
+    source_transform: Optional[str]
+    ingested_at: Optional[str]
 
 
 class PadDict(PadSummaryDict):
@@ -73,6 +77,10 @@ class Pad:
         folder: Optional[str] = None,
         thumbnail_url: Optional[str] = None,
         source_url: Optional[str] = None,
+        source_type: Optional[str] = None,
+        source_author: Optional[str] = None,
+        source_transform: Optional[str] = None,
+        ingested_at: Optional[datetime] = None,
     ):
         self.id = id
         self.owner_id = owner_id
@@ -92,6 +100,12 @@ class Pad:
         self.folder = folder or None
         self.thumbnail_url = thumbnail_url or None
         self.source_url = source_url or None
+        # Provenance (#121) — managed by /card-meta targeted UPDATEs,
+        # like thumbnail_url/source_url; never written by save().
+        self.source_type = source_type or None
+        self.source_author = source_author or None
+        self.source_transform = source_transform or None
+        self.ingested_at = ingested_at
 
     @classmethod
     async def create(
@@ -250,6 +264,10 @@ class Pad:
             folder=getattr(store, 'folder', None) or None,
             thumbnail_url=getattr(store, 'thumbnail_url', None) or None,
             source_url=getattr(store, 'source_url', None) or None,
+            source_type=getattr(store, 'source_type', None) or None,
+            source_author=getattr(store, 'source_author', None) or None,
+            source_transform=getattr(store, 'source_transform', None) or None,
+            ingested_at=getattr(store, 'ingested_at', None),
         )
 
     async def save(self, session: AsyncSession) -> 'Pad':
