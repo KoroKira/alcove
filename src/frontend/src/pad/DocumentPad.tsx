@@ -353,7 +353,12 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const isLatex = format === 'latex';
   const { t, i18n } = useTranslation();
   const [content, setContent] = useState('');
-  const [viewMode, setViewMode] = useState<ViewMode>('split');
+  // Phone audit (#117): split view halves an already narrow screen into two
+  // unreadable columns, so narrow viewports start in preview (reading) and
+  // the user can switch to edit/split explicitly.
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 'preview' : 'split',
+  );
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved' | 'conflict'>('saved');
   const [recoveryDraft, setRecoveryDraft] = useState<LocalDocumentDraft | null>(null);
   const [draftStorageFailed, setDraftStorageFailed] = useState(false);
