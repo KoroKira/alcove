@@ -20,7 +20,7 @@
     "lodash.throttle": "^4.1.1",
     "lucide-react": "^0.488.0",
     "marked": "^18.0.5",
-    "mermaid": "^11.16.1",
+    "mermaid": "^12.4.1",
     "monaco-editor": "^0.56.0",
     "monaco-vim": "^0.4.4",
     "posthog-js": "^1.236.0",
