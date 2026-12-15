@@ -191,8 +191,11 @@
 
 /* ── Card (compact) ── */
 .kanban__card {
-  background: var(--ap-bg3);
-  border: 1px solid rgba(var(--ap-text0-rgb), 0.06);
+  // Surface token (not --ap-bg3, a mid-grey slab in the dark brand theme)
+  // with primary text: AA in both brand themes, discreet violet border.
+  background: var(--ap-bg1);
+  color: var(--ap-text0);
+  border: 1px solid color-mix(in srgb, var(--ap-accent) 20%, transparent);
   border-left: 3px solid transparent;
   border-radius: var(--ap-radius-md);
   cursor: pointer;
@@ -200,7 +203,7 @@
   transition: border-color var(--ap-motion-fast), box-shadow var(--ap-motion-fast), transform var(--ap-motion-fast);
 
   &:hover {
-    border-color: rgba(var(--ap-text0-rgb), 0.15);
+    border-color: color-mix(in srgb, var(--ap-accent) 45%, transparent);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   }
 
@@ -227,7 +230,8 @@
 .kanban__card-title {
   color: var(--ap-text0);
   flex: 1;
-  font-size: var(--ap-text-xs);
+  font-size: var(--ap-text-sm);
+  font-weight: var(--ap-weight-medium);
   line-height: 1.4;
   word-break: break-word;
 }

@@ -9,10 +9,9 @@ import { CanvasTemplate } from '../constants/templates';
 import { DocumentTemplate } from '../constants/documentTemplates';
 import { UserDocTemplate } from '../constants/userTemplates';
 import TemplateGallery from './TemplateGallery';
-import { cardTint } from '../lib/cardTint';
 import './Dashboard.scss';
 import { pressable } from '../lib/a11y';
-import { Button, IconButton, Input, EmptyState, Skeleton, Select, useToast } from './primitives';
+import { Badge, Button, IconButton, Input, EmptyState, Skeleton, Select, useToast } from './primitives';
 import { apiFetch } from '../api/client';
 
 interface Props {
@@ -336,8 +335,7 @@ const Dashboard: React.FC<Props> = ({
     return (
       <button
         key={tab.id}
-        className={`dashboard__card ${selectedTabId === tab.id ? 'active' : ''} ${tab.isScratch ? 'scratch' : ''} ${emptyPadIds.has(tab.id) ? 'empty' : ''}`}
-        style={{ '--card-tint': cardTint(tab.id) } as React.CSSProperties}
+        className={`dashboard__card dashboard__card--${tab.padType || 'canvas'} ${selectedTabId === tab.id ? 'active' : ''} ${tab.isScratch ? 'scratch' : ''} ${emptyPadIds.has(tab.id) ? 'empty' : ''}`}
         onClick={() => handleSelect(tab.id)}
       >
         <div className={`dashboard__card-thumb ${coverUrl ? 'dashboard__card-thumb--cover' : 'dashboard__card-thumb--iconic'}`}>
@@ -353,7 +351,7 @@ const Dashboard: React.FC<Props> = ({
             {iconForType(tab.padType, 11)}
             {typeLabel}
           </span>
-          {tab.isScratch && <span className="dashboard__card-scratch">{t('dashboard.scratchBadge')}</span>}
+          {tab.isScratch && <Badge tone="accent" className="dashboard__card-scratch">{t('dashboard.scratchBadge')}</Badge>}
           {(tab.tags || []).includes('read-later') && <span className="dashboard__card-saved" title={t('dashboard.savedBadgeTitle')}><Bookmark size={13} fill="currentColor" /></span>}
         </div>
         <div className="dashboard__card-body">

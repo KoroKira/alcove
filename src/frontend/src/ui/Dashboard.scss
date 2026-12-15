@@ -201,11 +201,23 @@
     display: flex;
     gap: 5px;
     align-items: center;
+    flex-shrink: 0;
 
-    select, button { border: 1px solid var(--ap-bg2); background: var(--ap-bg1); color: var(--ap-text2); border-radius: 8px; height: 32px; }
-    select { min-width: 168px; padding: 0 28px 0 9px; font-size: var(--ap-text-xs); }
-    button { width: 32px; display: grid; place-items: center; cursor: pointer; }
-    button.active, button:hover { color: var(--ap-accent); border-color: color-mix(in srgb, var(--ap-accent) 40%, transparent); }
+    // Select is a custom listbox (div.ap-select > button.ap-select__trigger),
+    // not a native <select>: size the wrapper, keep the label on one line.
+    // Longest label is es "Modificados recientemente".
+    .ap-select { flex: 0 1 auto; min-width: 196px; }
+    .ap-select__trigger {
+      height: 32px;
+      border: 1px solid var(--ap-bg2);
+      background: var(--ap-bg1);
+      color: var(--ap-text1);
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+    // Layout toggle IconButtons are the only direct <button> children.
+    > button { border: 1px solid var(--ap-bg2); background: var(--ap-bg1); color: var(--ap-text2); border-radius: 8px; height: 32px; width: 32px; flex-shrink: 0; display: grid; place-items: center; cursor: pointer; }
+    > button.active, > button:hover { color: var(--ap-accent); border-color: color-mix(in srgb, var(--ap-accent) 40%, transparent); }
   }
 
   &__filters { display: flex; align-items: center; gap: 7px; padding: 0 var(--ap-space-4) 10px; border-bottom: 1px solid var(--ap-bg2); flex-shrink: 0; }
@@ -255,7 +267,11 @@
   // l'attention pour rien.
   // ══════════════════════════════════════════════════════════════════
   &__card {
-    --card-tint: 203, 166, 247;
+    // One controlled tint family: the theme accent (violet on the brand
+    // themes), never a per-card pastel. Per-type intensity below.
+    --card-tint: var(--ap-accent-rgb);
+    --thumb-tint-a: 20%;
+    --thumb-tint-b: 8%;
     position: relative;
     background: var(--ap-bg1);
     border: 1px solid var(--ap-hair, color-mix(in srgb, var(--ap-text0) 8%, transparent));
@@ -286,6 +302,15 @@
     }
     &.scratch { border-style: dashed; }
     &.empty { opacity: .72; }
+
+    // Sober per-type variations of the same violet family: canvas reads
+    // strongest, text-first pads (latex/document) stay quietest.
+    &--canvas { --thumb-tint-a: 24%; --thumb-tint-b: 10%; }
+    &--kanban { --thumb-tint-a: 20%; --thumb-tint-b: 8%; }
+    &--database { --thumb-tint-a: 18%; --thumb-tint-b: 7%; }
+    &--document { --thumb-tint-a: 15%; --thumb-tint-b: 6%; }
+    &--gantt { --thumb-tint-a: 13%; --thumb-tint-b: 5%; }
+    &--latex { --thumb-tint-a: 11%; --thumb-tint-b: 4%; }
   }
 
   &__library {
@@ -328,8 +353,8 @@
     position: relative;
     background:
       radial-gradient(circle at 30% 20%,
-        color-mix(in srgb, rgb(var(--card-tint)) 32%, var(--ap-bg1)) 0%,
-        color-mix(in srgb, rgb(var(--card-tint)) 12%, var(--ap-bg1)) 60%,
+        color-mix(in srgb, rgb(var(--card-tint)) var(--thumb-tint-a), var(--ap-bg1)) 0%,
+        color-mix(in srgb, rgb(var(--card-tint)) var(--thumb-tint-b), var(--ap-bg1)) 60%,
         var(--ap-bg1) 100%);
 
     img {
@@ -349,12 +374,11 @@
     // c'est ce qui redonne du charme aux canvas et kanban natifs qui
     // n'ont ni cover PDF ni OG-image.
     &--iconic {
-      color: color-mix(in srgb, rgb(var(--card-tint)) 65%, transparent);
+      color: color-mix(in srgb, rgb(var(--card-tint)) 55%, transparent);
       svg {
-        width: 44%;
-        height: 44%;
-        opacity: 0.85;
-        filter: drop-shadow(0 2px 8px color-mix(in srgb, rgb(var(--card-tint)) 30%, transparent));
+        width: 32%;
+        height: 32%;
+        opacity: 0.6;
       }
     }
   }
@@ -414,20 +438,21 @@
   }
 
   &__card-scratch {
-    // Épinglé en overlay coin — mini pastille jaune, discrète.
+    // Épinglé en overlay coin — Badge accent (violet DA), fond opaque
+    // dérivé des tokens pour rester lisible sur n'importe quel thumb.
     position: absolute;
     top: 10px;
     left: 10px;
     z-index: 2;
-    font-size: var(--ap-text-xs);
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    background: rgba(var(--ap-yellow-rgb, 249 226 175), 0.9);
+    background: color-mix(in srgb, var(--ap-accent) 18%, var(--ap-bg0));
+    border-color: color-mix(in srgb, var(--ap-accent) 45%, transparent);
+    // Primary text, not accent2: accent2 on this tint is 3.6:1 in the
+    // light brand theme (below AA); text0 is 9.2:1 light / 12.9:1 dark.
     color: var(--ap-text0);
-    padding: 3px var(--ap-space-2);
-    border-radius: 999px;
     font-weight: 700;
-    line-height: 1;
+    line-height: 1.5;
   }
 
   &__card-preview {
@@ -740,7 +765,8 @@
     &__search-mode-btn { border-radius: 10px; padding-inline: 12px; }
     &__filters { overflow-x: auto; padding: 0 var(--ap-space-3) 10px; }
     &__filters > span { display: none; }
-    &__sort { overflow-x: auto; padding-bottom: 2px; }
+    &__sort { padding-bottom: 2px; }
+    &__sort .ap-select { flex: 1 1 auto; min-width: 0; }
     &__sort-btn { min-height: 44px; white-space: nowrap; }
     &__heatmap { display: none; }
     &__capture { align-items: stretch; flex-direction: column; gap: var(--ap-space-3); padding: var(--ap-space-4) var(--ap-space-3); }
@@ -764,8 +790,8 @@
 }
 
 .dashboard__card-saved { position: absolute; left: 10px; bottom: 10px; z-index: 2; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; color: var(--ap-yellow); background: color-mix(in srgb, var(--ap-bg0) 62%, transparent); backdrop-filter: blur(6px); }
-.dashboard__card-cover-fallback { position: absolute; inset: 0; display: grid; place-items: center; color: color-mix(in srgb, rgb(var(--card-tint)) 65%, transparent); }
-.dashboard__card-cover-fallback svg { width: 42%; height: 42%; }
+.dashboard__card-cover-fallback { position: absolute; inset: 0; display: grid; place-items: center; color: color-mix(in srgb, rgb(var(--card-tint)) 55%, transparent); }
+.dashboard__card-cover-fallback svg { width: 32%; height: 32%; opacity: 0.6; }
 
 .dashboard__search { padding-left: var(--ap-space-7); }
 
