@@ -1,0 +1,38 @@
+name: Desktop (unsigned test builds)
+# Manual only: produces unsigned .exe/.dmg/AppImage test artefacts.
+# No public release, no signing. See desktop/README.md.
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, label: windows}
+          - {os: macos-latest, label: macos}
+          - {os: ubuntu-22.04, label: linux}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux webview deps
+        if: matrix.label == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Install Tauri CLI
+        working-directory: desktop
+        run: npm install
+      - name: Build unsigned bundle
+        working-directory: desktop
+        run: npx tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alcove-desktop-${{ matrix.label }}-unsigned
+          path: |
+            desktop/src-tauri/target/release/bundle/**/*
+            desktop/src-tauri/target/release/alcove-desktop*
+          if-no-files-found: error
