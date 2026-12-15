@@ -10,22 +10,65 @@ Rules enforced here, once:
   - `pad_type` defaults to 'canvas', `tags` to [], `sharing_policy` to 'private'.
   - UUIDs and datetimes are stringified.
 """
-from typing import Any, Dict, Optional
+from typing import Any, List, Literal, NotRequired, Optional, TYPE_CHECKING, TypedDict, overload
+
+from domain.json_types import JsonValue
+
+if TYPE_CHECKING:
+    from domain.pad import PadDict
+
+
+class SerializedPad(TypedDict):
+    """Wire shape returned by ``serialize_pad``.
+
+    ``data``/``whitelist``/``worker_id`` are only present when the
+    matching opt-in flag (or a ``worker_id`` attribute) asks for
+    them; with both flags on, the shape is ``domain.pad.PadDict``.
+    """
+
+    id: str
+    owner_id: str
+    display_name: str
+    created_at: Optional[str]
+    updated_at: Optional[str]
+    sharing_policy: str
+    theme: Optional[str]
+    is_scratch: bool
+    pad_type: str
+    tags: List[str]
+    folder: Optional[str]
+    thumbnail_url: Optional[str]
+    source_url: Optional[str]
+    data: NotRequired[Optional[JsonValue]]
+    whitelist: NotRequired[List[str]]
+    worker_id: NotRequired[Optional[str]]
 
 
 def _iso(value: Any) -> Optional[str]:
     return value.isoformat() if value is not None else None
 
 
+@overload
+def serialize_pad(obj: Any, *, include_data: Literal[True],
+                  include_whitelist: Literal[True],
+                  worker_id: Any = None) -> "PadDict": ...
+
+
+@overload
 def serialize_pad(obj: Any, *, include_data: bool = False,
                   include_whitelist: bool = False,
-                  worker_id: Any = None) -> Dict[str, Any]:
+                  worker_id: Any = None) -> SerializedPad: ...
+
+
+def serialize_pad(obj: Any, *, include_data: bool = False,
+                  include_whitelist: bool = False,
+                  worker_id: Any = None) -> SerializedPad:
     """Serialize any pad-like object (domain Pad or PadStore row).
 
     Only the metadata fields are required on `obj`; `data`/`whitelist` are opt-in
     since raw list queries don't select them.
     """
-    out: Dict[str, Any] = {
+    out: SerializedPad = {
         "id": str(obj.id),
         "owner_id": str(obj.owner_id),
         "display_name": obj.display_name,

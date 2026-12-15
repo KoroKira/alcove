@@ -9,6 +9,7 @@ from uuid import UUID
 from datetime import datetime
 
 from database.database import async_session
+from domain.json_types import JsonObject
 from domain.pad import Pad
 
 logger = logging.getLogger(__name__)
@@ -274,7 +275,7 @@ class CanvasWorker:
     async def handle_scene_update(
         self, 
         pad_id: UUID,
-        data: Dict[str, Any]
+        data: JsonObject
     ) -> None:
         """Handle a scene_update message from a client."""
         try:
@@ -312,7 +313,7 @@ class CanvasWorker:
         self, 
         pad_id: UUID,
         user_id: str,
-        data: Dict[str, Any]
+        data: JsonObject
     ) -> None:
         """Handle an appstate_update message from a client. Last writer wins for entire appState."""
         try:
@@ -340,11 +341,15 @@ class CanvasWorker:
     
     def _reconcile_elements(
         self, 
-        server_elements: List[Dict[str, Any]],
-        client_elements: List[Dict[str, Any]]
-    ) -> Tuple[List[Dict[str, Any]], bool]:
+        server_elements: List[JsonObject],
+        client_elements: List[JsonObject]
+    ) -> Tuple[List[JsonObject], bool]:
         """
         Reconcile incoming elements with current server state.
+
+        Elements are Excalidraw objects owned by the frontend; only
+        ``id``/``version``/``versionNonce``/``index`` are read here, so
+        they stay ``JsonObject`` rather than a fake exhaustive TypedDict.
         
         Returns:
             Tuple of (reconciled_elements, has_changes)
@@ -386,8 +391,8 @@ class CanvasWorker:
     
     def _should_discard_client_element(
         self,
-        server_element: Optional[Dict[str, Any]],
-        client_element: Dict[str, Any]
+        server_element: Optional[JsonObject],
+        client_element: JsonObject
     ) -> bool:
         """
         Determine if a client element should be discarded in favor of server version.
@@ -414,7 +419,7 @@ class CanvasWorker:
         # Lower nonce wins (same behavior as Excalidraw frontend)
         return client_nonce > server_nonce
     
-    def _order_by_fractional_index(self, elements: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def _order_by_fractional_index(self, elements: List[JsonObject]) -> List[JsonObject]:
         """Sort elements by their fractional index."""
         def get_sort_key(elem):
             index = elem.get("index")

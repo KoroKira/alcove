@@ -1,6 +1,6 @@
 from uuid import UUID
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import List, Optional, TypedDict
 
 from sqlalchemy import Column, String, ForeignKey, Index, select, delete, update
 from sqlalchemy import UUID as SQLUUID
@@ -8,6 +8,38 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .base_model import Base, BaseModel, SCHEMA_NAME
+
+
+class ChatMessage(TypedDict):
+    """One persisted message; mirrors ``ConvMessage`` in routers/ai/chat."""
+
+    role: str
+    content: str
+
+
+class ConversationSummary(TypedDict):
+    """Wire shape returned by ``AIConversation.to_summary``."""
+
+    id: str
+    pad_id: Optional[str]
+    title: str
+    message_count: int
+    created_at: Optional[str]
+    updated_at: Optional[str]
+
+
+class ConversationDict(ConversationSummary):
+    """Wire shape returned by ``AIConversation.to_dict``."""
+
+    messages: List[ChatMessage]
+
+
+class _ConversationUpdate(TypedDict, total=False):
+    """Column values accepted by the ``update_owned`` UPDATE."""
+
+    updated_at: datetime
+    title: str
+    messages: List[ChatMessage]
 
 
 class AIConversation(Base, BaseModel):
@@ -35,7 +67,7 @@ class AIConversation(Base, BaseModel):
     title = Column(String(120), nullable=False, default="Nouvelle conversation")
     messages = Column(JSONB, nullable=False, default=list)
 
-    def to_summary(self) -> Dict[str, Any]:
+    def to_summary(self) -> ConversationSummary:
         """Lightweight representation for list views (no message bodies)."""
         msgs = self.messages or []
         return {
@@ -47,10 +79,8 @@ class AIConversation(Base, BaseModel):
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
 
-    def to_dict(self) -> Dict[str, Any]:
-        d = self.to_summary()
-        d["messages"] = self.messages or []
-        return d
+    def to_dict(self) -> ConversationDict:
+        return {**self.to_summary(), "messages": self.messages or []}
 
     # ── Queries ──────────────────────────────────────────────────────────────
 
@@ -60,7 +90,7 @@ class AIConversation(Base, BaseModel):
         session: AsyncSession,
         owner_id: UUID,
         title: str,
-        messages: List[Dict[str, Any]],
+        messages: List[ChatMessage],
         pad_id: Optional[UUID] = None,
     ) -> "AIConversation":
         conv = cls(owner_id=owner_id, title=title[:120], messages=messages, pad_id=pad_id)
@@ -98,12 +128,12 @@ class AIConversation(Base, BaseModel):
         owner_id: UUID,
         *,
         title: Optional[str] = None,
-        messages: Optional[List[Dict[str, Any]]] = None,
+        messages: Optional[List[ChatMessage]] = None,
     ) -> Optional["AIConversation"]:
         conv = await cls.get_owned(session, conv_id, owner_id)
         if not conv:
             return None
-        values: Dict[str, Any] = {"updated_at": datetime.now()}
+        values: _ConversationUpdate = {"updated_at": datetime.now()}
         if title is not None:
             values["title"] = title[:120]
         if messages is not None:
