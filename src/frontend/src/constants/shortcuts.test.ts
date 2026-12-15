@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GLOBAL_SHORTCUTS, SHORTCUTS, SHORTCUT_GROUPS } from './shortcuts';
+import { GLOBAL_SHORTCUTS, SHORTCUTS, SHORTCUT_GROUPS, displayShortcutKey } from './shortcuts';
 import fr from '../i18n/locales/fr.json';
 
 describe('shortcut registry', () => {
@@ -18,6 +18,20 @@ describe('shortcut registry', () => {
     // invariant that no binding exists outside the reference.
     for (const s of GLOBAL_SHORTCUTS) expect(SHORTCUTS).toContain(s);
     expect(GLOBAL_SHORTCUTS.length).toBeGreaterThanOrEqual(14);
+  });
+
+  it('documents the contextual kanban card-editor keys without binding them globally', () => {
+    const kanban = SHORTCUTS.filter(s => s.group === 'kanban');
+    expect(kanban.map(s => s.keys.join('+'))).toEqual(['Esc', 'Tab', '⇧+Tab']);
+    for (const s of kanban) expect(s.handler).toBeUndefined();
+  });
+
+  it('shows the modifier as ⌘ on Apple platforms and Ctrl elsewhere', () => {
+    expect(displayShortcutKey('⌘', 'MacIntel')).toBe('⌘');
+    expect(displayShortcutKey('⌘', 'iPhone')).toBe('⌘');
+    expect(displayShortcutKey('⌘', 'Win32')).toBe('Ctrl');
+    expect(displayShortcutKey('⌘', 'Linux x86_64')).toBe('Ctrl');
+    expect(displayShortcutKey('Tab', 'Win32')).toBe('Tab');
   });
 
   it('has an i18n description for every shortcut and group', () => {

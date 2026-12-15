@@ -8,6 +8,8 @@
  *
  * Add a shortcut here and it shows up everywhere. Descriptions live in
  * i18n under `shortcuts.*` so the overlay follows the UI language.
+ * Kanban entries + platform-aware modifier display: contributed by
+ * Bernardo Araújo Iannini (@iannini25), GitHub PR #140.
  */
 
 export type ShortcutHandlerName =
@@ -16,7 +18,7 @@ export type ShortcutHandlerName =
   | 'onFocusMode' | 'onQuickCapture' | 'onShortcuts' | 'onHome'
   | 'onUnifiedAdd' | 'onChat';
 
-export type ShortcutGroupId = 'navigation' | 'create' | 'interface' | 'presentation';
+export type ShortcutGroupId = 'navigation' | 'create' | 'interface' | 'presentation' | 'kanban';
 
 export interface ShortcutDef {
   id: string;
@@ -36,7 +38,7 @@ export interface ShortcutDef {
   skipWhenTyping?: boolean;
 }
 
-export const SHORTCUT_GROUPS: ShortcutGroupId[] = ['navigation', 'create', 'interface', 'presentation'];
+export const SHORTCUT_GROUPS: ShortcutGroupId[] = ['navigation', 'create', 'interface', 'presentation', 'kanban'];
 
 export const SHORTCUTS: ShortcutDef[] = [
   // Navigation
@@ -62,9 +64,22 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'presentation-next', group: 'presentation', keys: ['Space', '→', '↓'], descKey: 'shortcuts.presentationNext' },
   { id: 'presentation-prev', group: 'presentation', keys: ['←', '↑'], descKey: 'shortcuts.presentationPrev' },
   { id: 'presentation-exit', group: 'presentation', keys: ['Esc'], descKey: 'shortcuts.presentationExit' },
+  // Kanban card editor (contextual, handled in pad/KanbanPad.tsx)
+  { id: 'kanban-save-close', group: 'kanban', keys: ['Esc'], descKey: 'shortcuts.kanbanSaveClose' },
+  { id: 'kanban-next-field', group: 'kanban', keys: ['Tab'], descKey: 'shortcuts.kanbanNextField' },
+  { id: 'kanban-prev-field', group: 'kanban', keys: ['⇧', 'Tab'], descKey: 'shortcuts.kanbanPrevField' },
 ];
 
 export const GLOBAL_SHORTCUTS = SHORTCUTS.filter(
   (s): s is ShortcutDef & { handler: ShortcutHandlerName; key: string } =>
     Boolean(s.handler && s.key),
 );
+
+/** True on macOS/iOS, where the modifier key is Cmd (⌘); Ctrl elsewhere. */
+export const isApplePlatform = (platform: string): boolean =>
+  /^(Mac|iPhone|iPad)/.test(platform);
+
+/** Display form of a registry key for the current platform: the registry
+ *  stores '⌘' for the modifier, shown as Ctrl on Windows/Linux. */
+export const displayShortcutKey = (key: string, platform: string): string =>
+  key === '⌘' && !isApplePlatform(platform) ? 'Ctrl' : key;

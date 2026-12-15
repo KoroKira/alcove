@@ -46,3 +46,11 @@
 | ← + ↑ | Previous slide |
 | Esc | Exit presentation |
 
+## Kanban
+
+| Shortcut | Action |
+| --- | --- |
+| Esc | Save and close the card editor |
+| Tab | Next field in the card editor |
+| ⇧ + Tab | Previous field in the card editor |
+
