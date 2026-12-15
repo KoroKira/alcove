@@ -952,8 +952,8 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         const { svg } = await mermaid.render(id, diagram);
         node.innerHTML = svg;
         node.classList.add('mermaid-rendered');
-      } catch (e: any) {
-        node.innerHTML = `<pre class="mermaid-error">${e?.message ?? e}</pre>`;
+      } catch (e) {
+        node.innerHTML = `<pre class="mermaid-error">${e instanceof Error ? e.message : e}</pre>`;
       }
     });
   }, [renderedHtml, theme]);

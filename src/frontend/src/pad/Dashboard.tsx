@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { NonDeleted, ExcalidrawEmbeddableElement } from '@atyrode/excalidraw/element/types';
-import type { AppState } from '@atyrode/excalidraw/types';
+import type { AppState, ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
 import StateIndicator from './StateIndicator';
 import ControlButton from './buttons/ControlButton';
 import { ActionButtonGrid } from './buttons';
@@ -24,7 +24,7 @@ interface ActionButtonConfig {
 interface DashboardProps {
   element: NonDeleted<ExcalidrawEmbeddableElement>;
   appState: AppState;
-  excalidrawAPI?: any;
+  excalidrawAPI?: ExcalidrawImperativeAPI | undefined;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({

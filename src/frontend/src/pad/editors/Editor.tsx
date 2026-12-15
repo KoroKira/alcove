@@ -1,6 +1,9 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import MonacoEditor from '@monaco-editor/react';
+import type * as Monaco from 'monaco-editor';
+import type { NonDeleted, ExcalidrawEmbeddableElement } from '@atyrode/excalidraw/element/types';
+import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
 import { Tooltip, updateTooltipPosition, getTooltipDiv } from '@atyrode/excalidraw';
 import SearchableLanguageSelector from './SearchableLanguageSelector';
 import { useHtmlEditor, HtmlEditorControls, defaultHtml, HtmlEditorSplitView } from './HtmlEditor';
@@ -37,14 +40,14 @@ interface EditorProps {
   language?: string;
   theme?: string;
   height?: string | number;
-  options?: Record<string, any>;
+  options?: Monaco.editor.IStandaloneEditorConstructionOptions;
   onChange?: (value: string | undefined) => void;
-  onMount?: (editor: any) => void;
+  onMount?: (editor: Monaco.editor.IStandaloneCodeEditor) => void;
   onLanguageChange?: (language: string) => void; // Callback for language changes
   className?: string;
   showLanguageSelector?: boolean;
-  element?: any; // Excalidraw element
-  excalidrawAPI?: any; // Excalidraw API instance
+  element?: NonDeleted<ExcalidrawEmbeddableElement> | undefined;
+  excalidrawAPI?: ExcalidrawImperativeAPI | undefined;
   autoSaveInterval?: number; // Interval in ms to auto-save content to customData
 }
 
@@ -69,7 +72,8 @@ const Editor: React.FC<EditorProps> = ({
   autoSaveInterval = 2000 // Default to 2 seconds
 }) => {
   const { t } = useTranslation();
-  const editorRef = useRef<any>(null);
+  const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
+  const monacoRef = useRef<typeof Monaco | null>(null);
   // Initialize currentLanguage from element's customData if available, otherwise use the prop
   const [currentLanguage, setCurrentLanguage] = useState(
     element?.customData?.editorLanguage || language
@@ -90,7 +94,7 @@ const Editor: React.FC<EditorProps> = ({
       const model = editorRef.current.getModel();
       if (model) {
         // Force Monaco to update the language model immediately
-        model.setLanguage(element.customData.editorLanguage);
+        monacoRef.current?.editor.setModelLanguage(model, element.customData.editorLanguage);
         
         // Set a small timeout to force Monaco to re-process the content with the correct language
         setTimeout(() => {
@@ -120,7 +124,7 @@ const Editor: React.FC<EditorProps> = ({
         // Force Monaco to update the language model immediately
         const model = editorRef.current.getModel();
         if (model) {
-          model.setLanguage(element.customData.editorLanguage);
+          monacoRef.current?.editor.setModelLanguage(model, element.customData.editorLanguage);
           
           // Then update the editor content after language is set
           if (element.customData?.editorContent) {
@@ -152,8 +156,9 @@ const Editor: React.FC<EditorProps> = ({
     }
   }, [element, showLanguageSelector]);
 
-  const handleEditorDidMount = (editor: any) => {
+  const handleEditorDidMount = (editor: Monaco.editor.IStandaloneCodeEditor, monaco: typeof Monaco) => {
     editorRef.current = editor;
+    monacoRef.current = monaco;
     
     // First check and set the language before setting content
     // This ensures Monaco uses the correct language mode from the start
@@ -164,7 +169,7 @@ const Editor: React.FC<EditorProps> = ({
       const model = editor.getModel();
       if (model) {
         // Force Monaco to update the language model immediately
-        model.setLanguage(element.customData.editorLanguage);
+        monacoRef.current?.editor.setModelLanguage(model, element.customData.editorLanguage);
         
         // Now set the content after language is properly initialized
         if (element?.customData?.editorContent) {
@@ -272,7 +277,7 @@ const Editor: React.FC<EditorProps> = ({
       const model = editorRef.current.getModel();
       if (model) {
         // Update the language
-        model.setLanguage(newLanguage);
+        monacoRef.current?.editor.setModelLanguage(model, newLanguage);
         
         // Force a re-processing of the content with the new language
         // This is what fixes the linting errors when manually switching languages

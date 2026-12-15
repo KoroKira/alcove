@@ -382,8 +382,8 @@ export default function App() {
 
   const handleToggleGrid = () => {
     if (!excalidrawAPI || isDocumentMode) return;
-    const current = excalidrawAPI.getAppState() as any;
-    excalidrawAPI.updateScene({ appState: { gridModeEnabled: !current.gridModeEnabled } } as any);
+    const current = excalidrawAPI.getAppState();
+    excalidrawAPI.updateScene({ appState: { gridModeEnabled: !current.gridModeEnabled } });
   };
 
   // Dashboard card thumbnail for canvas pads. Unlike the structured pad
@@ -565,7 +565,7 @@ export default function App() {
           onScrollChange={handleOnScrollChange}
           validateEmbeddable={true}
           renderEmbeddable={(element: NonDeleted<ExcalidrawEmbeddableElement>, appState: AppState) =>
-            renderCustomEmbeddable(element, appState, excalidrawAPI)
+            renderCustomEmbeddable(element, appState, excalidrawAPI ?? undefined)
           }
           renderTopRightUI={() => (
             <div className="canvas-quick-controls">

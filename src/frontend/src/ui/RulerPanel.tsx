@@ -86,7 +86,7 @@ const RulerPanel: React.FC<Props> = ({ excalidrawAPI }) => {
         updated: Date.now(),
       };
     });
-    excalidrawAPI.updateScene({ elements: updated as any });
+    excalidrawAPI.updateScene({ elements: updated });
   };
 
   const handleDpiApply = () => {

@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NonDeleted, ExcalidrawEmbeddableElement } from '@atyrode/excalidraw/element/types';
-import type { AppState } from '@atyrode/excalidraw/types';
+import type { AppState, ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
 import './Terminal.scss';
 import { useWorkspace } from '../hooks/useWorkspace';
 
 interface TerminalProps {
   element: NonDeleted<ExcalidrawEmbeddableElement>;
   appState: AppState;
-  excalidrawAPI?: any;
+  excalidrawAPI?: ExcalidrawImperativeAPI | undefined;
 }
 
 // Interface for terminal connection info stored in customData
