@@ -114,7 +114,9 @@
     "quizAddToQueue": "加入队列（{{count}}）",
     "quizSaving": "保存中…",
     "quizSavedToQueue": "已加入你的复习队列。",
-    "quizSaveFailed": "保存失败，请重试。"
+    "quizSaveFailed": "保存失败，请重试。",
+    "listenProgress": "朗读进度",
+    "listenRate": "播放速度"
   },
   "auth": {
     "signIn": "登录",
@@ -693,7 +695,9 @@
     "import": "导入",
     "templateName": "模板名称",
     "save": "保存",
-    "restoreLocalChanges": "恢复已完成，但操作期间出现了本地更改。它们仍保留在编辑器和本地草稿中。重新加载前请先导出。"
+    "restoreLocalChanges": "恢复已完成，但操作期间出现了本地更改。它们仍保留在编辑器和本地草稿中。重新加载前请先导出。",
+    "linkedContext": "关联上下文",
+    "relatedNone": "暂无相近的 pad（相似度低于阈值）。"
   },
   "addFromLink": {
     "errorStatus": "错误 {{status}}",
@@ -724,7 +728,7 @@
     "addingToExisting": "📄 正在添加到现有 pad…",
     "done": "✅ 完成",
     "ingesting": "正在导入…",
-    "linksLabel": "链接（网页或 YouTube 视频——每行一个）",
+    "linksLabel": "链接（网页、YouTube 视频、播客/音频或 RSS — 每行一个）",
     "urlPlaceholder": "https://…\n每行一个链接，可处理多个内容",
     "andOr": "和/或",
     "chooseFiles": "选择一个或多个文件（PDF、音频、视频）",
@@ -766,7 +770,8 @@
     "padCreated": "pad 已创建 ✓",
     "duplicateWarning": "已在你的工作区中：「{{title}}」。",
     "openExisting": "打开已有内容",
-    "ingestAnyway": "仍然导入"
+    "ingestAnyway": "仍然导入",
+    "cardsQueued": "🧠 {{count}} 个问题已加入 FSRS 复习队列"
   },
   "flashcardStudio": {
     "close": "关闭",

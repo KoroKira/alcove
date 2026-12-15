@@ -465,7 +465,9 @@
     "quizAddToQueue": "Zur Liste hinzufügen ({{count}})",
     "quizSaving": "Speichern…",
     "quizSavedToQueue": "Zu deiner Wiederholungsliste hinzugefügt.",
-    "quizSaveFailed": "Speichern fehlgeschlagen, versuche es erneut."
+    "quizSaveFailed": "Speichern fehlgeschlagen, versuche es erneut.",
+    "listenProgress": "Hörfortschritt",
+    "listenRate": "Wiedergabegeschwindigkeit"
   },
   "offline": "Offline — Änderungen werden beim Wiederverbinden synchronisiert",
   "gantt": {
@@ -693,7 +695,9 @@
     "import": "Importieren",
     "templateName": "Vorlagenname",
     "save": "Speichern",
-    "restoreLocalChanges": "Wiederherstellung abgeschlossen, aber währenddessen sind lokale Änderungen eingetroffen. Sie bleiben im Editor und im lokalen Entwurf. Exportiere sie vor dem Neuladen."
+    "restoreLocalChanges": "Wiederherstellung abgeschlossen, aber währenddessen sind lokale Änderungen eingetroffen. Sie bleiben im Editor und im lokalen Entwurf. Exportiere sie vor dem Neuladen.",
+    "linkedContext": "Verknüpfter Kontext",
+    "relatedNone": "Noch kein ähnliches Pad (Ähnlichkeit unter der Schwelle)."
   },
   "addFromLink": {
     "errorStatus": "Fehler {{status}}",
@@ -724,7 +728,7 @@
     "addingToExisting": "📄 Wird zum vorhandenen Pad hinzugefügt…",
     "done": "✅ Fertig",
     "ingesting": "Wird eingelesen…",
-    "linksLabel": "Links (Webseite oder YouTube-Video — einer pro Zeile)",
+    "linksLabel": "Links (Webseite, YouTube-Video, Podcast/Audio oder RSS-Feed — einer pro Zeile)",
     "urlPlaceholder": "https://…\nein Link pro Zeile, um mehrere Inhalte zu verarbeiten",
     "andOr": "und/oder",
     "chooseFiles": "Eine oder mehrere Dateien wählen (PDF, Audio, Video)",
@@ -766,7 +770,8 @@
     "padCreated": "Pad erstellt ✓",
     "duplicateWarning": "Bereits in deinem Workspace: „{{title}}“.",
     "openExisting": "Vorhandenes öffnen",
-    "ingestAnyway": "Trotzdem importieren"
+    "ingestAnyway": "Trotzdem importieren",
+    "cardsQueued": "🧠 {{count}} Frage(n) zur FSRS-Wiederholungsliste hinzugefügt"
   },
   "flashcardStudio": {
     "close": "Schließen",

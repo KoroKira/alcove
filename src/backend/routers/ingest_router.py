@@ -20,6 +20,10 @@ import re
 import shutil
 import tempfile
 import uuid
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
+from html import unescape as _html_unescape
+from urllib.parse import unquote, urlsplit
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -858,6 +862,204 @@ async def media_transcribe(
     if not result.get("transcript"):
         raise HTTPException(422, "Transcription vide")
     return result
+
+
+# ── Podcast / audio URL — Whisper transcription ─────────────────────────────
+# A direct audio file URL (mp3/m4a/ogg/…) or a podcast RSS feed URL (the
+# latest episode's <enclosure> is taken). Episode URLs behind trackers often
+# carry no extension, so unknown URLs are fetched once and sniffed by
+# Content-Type. Every fetch goes through get_public_url (SSRF-pinned, size
+# capped) — never a raw httpx/yt-dlp download of a user-supplied URL.
+# Honest limits: one episode per feed (the latest), no Apple/Spotify page
+# scraping (those need their APIs), audio held in memory under the cap.
+
+_AUDIO_URL_EXTS = {".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".flac"}
+_FEED_EXTS = {".rss", ".xml", ".atom"}
+_AUDIO_CT_EXT = {
+    "audio/mpeg": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a",
+    "audio/aac": ".aac", "audio/ogg": ".ogg", "audio/opus": ".opus",
+    "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/flac": ".flac",
+}
+_AUDIO_URL_MAX_BYTES = int(os.getenv("AUDIO_URL_MAX_MB", "200")) * 1024 * 1024
+_FEED_MAX_BYTES = 5 * 1024 * 1024
+
+
+def _url_ext(url: str) -> str:
+    return os.path.splitext(urlsplit(url).path)[1].lower()
+
+
+def classify_audio_url(url: str) -> Optional[str]:
+    """'audio' | 'feed' | None (unknown — caller sniffs Content-Type)."""
+    ext = _url_ext(url)
+    if ext in _AUDIO_URL_EXTS:
+        return "audio"
+    path = urlsplit(url).path.lower()
+    if ext in _FEED_EXTS or path.rstrip("/").endswith(("/feed", "/rss")):
+        return "feed"
+    return None
+
+
+def _title_from_audio_url(url: str) -> str:
+    name = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
+    name = os.path.splitext(name)[0].replace("-", " ").replace("_", " ").strip()
+    return name[:200] or (urlsplit(url).hostname or "Audio")
+
+
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1].lower()
+
+
+def _child_text(el, names: tuple) -> str:
+    for child in el:
+        if _local(child.tag) in names and (child.text or "").strip():
+            return child.text.strip()
+    return ""
+
+
+def parse_podcast_feed(xml_bytes: bytes) -> Optional[dict]:
+    """Latest episode of an RSS/Atom podcast feed → metadata dict, or None.
+
+    Pure function (no I/O) so it is unit-testable. Namespace-agnostic: tags
+    are matched by local name, which covers RSS 2.0 + itunes: and Atom.
+    """
+    try:
+        root = ET.fromstring(xml_bytes)
+    except ET.ParseError:
+        return None
+    channel = next((e for e in root.iter() if _local(e.tag) in ("channel", "feed")), root)
+    show_title = _child_text(channel, ("title",))
+    author = _child_text(channel, ("author", "managingeditor", "name"))
+    for item in channel.iter():
+        if _local(item.tag) not in ("item", "entry"):
+            continue
+        enclosure = None
+        for child in item:
+            if _local(child.tag) == "enclosure" and child.get("url"):
+                enclosure = child
+                break
+            if _local(child.tag) == "link" and (child.get("type") or "").startswith("audio/"):
+                enclosure = child
+                break
+        if enclosure is None:
+            continue
+        audio_url = enclosure.get("url") or enclosure.get("href") or ""
+        if not audio_url.startswith(("http://", "https://")):
+            continue
+        published = _child_text(item, ("pubdate", "published", "updated", "date"))
+        upload_date = ""
+        try:
+            upload_date = parsedate_to_datetime(published).strftime("%Y%m%d")
+        except Exception:
+            m = re.match(r"(\d{4})-(\d{2})-(\d{2})", published or "")
+            upload_date = "".join(m.groups()) if m else ""
+        description = re.sub(r"<[^>]+>", " ", _child_text(item, ("description", "summary", "subtitle")))
+        return {
+            "title": (_child_text(item, ("title",)) or show_title or _title_from_audio_url(audio_url))[:200],
+            "show_title": show_title,
+            "author": (_child_text(item, ("author", "creator")) or author)[:200],
+            "audio_url": audio_url,
+            "upload_date": upload_date,
+            "description": _html_unescape(re.sub(r"\s+", " ", description)).strip()[:2000],
+        }
+    return None
+
+
+async def _fetch_audio_source(url: str) -> dict:
+    """Resolve + download an audio/podcast URL → {data, ext, title, …}."""
+    kind = classify_audio_url(url)
+    if kind == "feed":
+        resp = await get_public_url(url, timeout=30, max_bytes=_FEED_MAX_BYTES)
+        feed = parse_podcast_feed(resp.content)
+        if feed is None:
+            raise HTTPException(422, "Flux podcast illisible ou sans épisode audio.")
+        audio = await get_public_url(feed["audio_url"], timeout=300, max_bytes=_AUDIO_URL_MAX_BYTES)
+        return {**feed, "feed_url": url, "source_url": feed["audio_url"],
+                "data": audio.content,
+                "ext": _url_ext(feed["audio_url"]) or _AUDIO_CT_EXT.get(
+                    (audio.headers.get("content-type") or "").split(";")[0].strip(), ".mp3")}
+    resp = await get_public_url(url, timeout=300, max_bytes=_AUDIO_URL_MAX_BYTES)
+    ctype = (resp.headers.get("content-type") or "").split(";")[0].strip().lower()
+    if kind is None and ("xml" in ctype or resp.content[:200].lstrip().startswith(b"<")):
+        feed = parse_podcast_feed(resp.content)
+        if feed is not None:
+            audio = await get_public_url(feed["audio_url"], timeout=300, max_bytes=_AUDIO_URL_MAX_BYTES)
+            return {**feed, "feed_url": url, "source_url": feed["audio_url"],
+                    "data": audio.content,
+                    "ext": _url_ext(feed["audio_url"]) or ".mp3"}
+    if kind is None and not (ctype.startswith("audio/") or ctype == "application/octet-stream"):
+        raise HTTPException(
+            415,
+            "URL ni audio direct ni flux podcast RSS. Colle le lien du fichier "
+            "audio (.mp3, .m4a…) ou du flux RSS du podcast.",
+        )
+    return {
+        "title": _title_from_audio_url(url), "author": "", "description": "",
+        "upload_date": "", "feed_url": None, "source_url": url,
+        "data": resp.content,
+        "ext": _url_ext(url) or _AUDIO_CT_EXT.get(ctype, ".mp3"),
+    }
+
+
+class AudioIngestRequest(TranscribeRequest):
+    pass
+
+
+@ingest_router.post("/audio")
+async def ingest_audio(body: AudioIngestRequest, user: UserSession = Depends(require_auth)):
+    """Podcast/audio URL → timestamped Whisper transcript pad payload.
+
+    Same response shape as /youtube so the frontend summary / flashcards /
+    RAG actions apply unchanged. Transcription is local faster-whisper.
+    """
+    try:
+        import faster_whisper  # noqa: F401
+    except ImportError:
+        raise HTTPException(501, "faster-whisper n'est pas installé (pip install faster-whisper).")
+    url = body.url.strip()
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(400, "URL http(s) attendue")
+    source = await _fetch_audio_source(url)
+    if not source["data"]:
+        raise HTTPException(422, "Fichier audio vide")
+    tmpdir = tempfile.mkdtemp(prefix="alcove_audio_")
+    path = os.path.join(tmpdir, f"audio{source['ext'] if source['ext'] in _AUDIO_URL_EXTS else '.mp3'}")
+    try:
+        with open(path, "wb") as fh:
+            fh.write(source["data"])
+        await charge_user(user.id)
+        async with inference_slot(user.id):
+            async with _whisper_lock:
+                result = await run_in_threadpool(_run_whisper, path, body.diarize)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(502, f"Transcription échouée : {e}")
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+    segments = result.get("segments") or []
+    if not result.get("transcript"):
+        raise HTTPException(422, "Transcription vide")
+    md = [f"# {source['title']}"]
+    if source.get("description"):
+        md.append(source["description"])
+    md.append("## Transcription\n\n" + (segments_to_markdown(segments) or result["transcript"])[:_MAX_CHARS])
+    return {
+        "title": source["title"],
+        "markdown": "\n\n".join(md),
+        "metadata": {
+            "source_url": source["source_url"],
+            "feed_url": source.get("feed_url"),
+            "author": source.get("author") or None,
+            "description": source.get("description") or None,
+            "upload_date": source.get("upload_date") or None,
+            "duration": int(segments[-1]["end"]) if segments else None,
+            "language": result.get("language"),
+            "has_transcript": True,
+            "transcript_segments": segments,
+            "diarized": result.get("diarized", False),
+        },
+        "source_type": "audio",
+    }
 
 
 # ── Unified file ingestion (markitdown) ─────────────────────────────────────

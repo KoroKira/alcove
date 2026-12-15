@@ -465,7 +465,9 @@
     "quizAddToQueue": "Add to queue ({{count}})",
     "quizSaving": "Saving…",
     "quizSavedToQueue": "Added to your review queue.",
-    "quizSaveFailed": "Could not save, try again."
+    "quizSaveFailed": "Could not save, try again.",
+    "listenProgress": "Listening progress",
+    "listenRate": "Playback speed"
   },
   "offline": "Offline — changes will sync when back online",
   "gantt": {
@@ -693,7 +695,9 @@
     "import": "Import",
     "templateName": "Template name",
     "save": "Save",
-    "restoreLocalChanges": "Restore completed, but local changes arrived during the operation. They remain in the editor and the local draft. Export them before reloading."
+    "restoreLocalChanges": "Restore completed, but local changes arrived during the operation. They remain in the editor and the local draft. Export them before reloading.",
+    "linkedContext": "Linked context",
+    "relatedNone": "No close pad yet (similarity below threshold)."
   },
   "addFromLink": {
     "errorStatus": "Error {{status}}",
@@ -724,7 +728,7 @@
     "addingToExisting": "📄 Adding to the existing pad…",
     "done": "✅ Done",
     "ingesting": "Ingesting…",
-    "linksLabel": "Links (web page or YouTube video — one per line)",
+    "linksLabel": "Links (web page, YouTube video, podcast/audio or RSS feed — one per line)",
     "urlPlaceholder": "https://…\none link per line to process several items",
     "andOr": "and/or",
     "chooseFiles": "Choose one or more files (PDF, audio, video)",
@@ -766,7 +770,8 @@
     "padCreated": "Pad created ✓",
     "duplicateWarning": "Already in your workspace: \"{{title}}\".",
     "openExisting": "Open existing",
-    "ingestAnyway": "Ingest anyway"
+    "ingestAnyway": "Ingest anyway",
+    "cardsQueued": "🧠 {{count}} question(s) added to the FSRS review queue"
   },
   "flashcardStudio": {
     "close": "Close",

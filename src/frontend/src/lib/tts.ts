@@ -1,29 +1,54 @@
 /**
  * Text-to-speech via the browser's built-in Web Speech API (chantier #13,
  * Recall's per-card "Listen" button). Free, no server round-trip, no extra
- * dependency — every modern browser ships `window.speechSynthesis`. Quality
- * is voice-dependent (varies by OS/browser) but that trade-off is explicitly
- * accepted in the roadmap note over the paid alternative (edge-tts server-side).
+ * dependency. Quality is voice-dependent (varies by OS/browser) but that
+ * trade-off is explicitly accepted over the paid alternative (edge-tts).
  *
- * A single module-level utterance is tracked so starting a new read always
- * cancels whatever was playing before — matches how every other "Listen"
- * button behaves (one thing reads at a time, never overlapping voices).
+ * Listen Mode (lot D): long pads are split into sentence-sized chunks and
+ * queued one utterance at a time. A single giant utterance is unreliable —
+ * Chrome silently stops after ~15 s / a few hundred characters — so chunking
+ * is what makes listening to a full summary actually finish. Playback rate
+ * and chunk progress are exposed for sober controls (pause/resume/stop,
+ * 0.75x-1.5x). One thing reads at a time across the whole app.
  */
 
 export type TTSState = 'idle' | 'playing' | 'paused';
 
-type Listener = (state: TTSState) => void;
+export interface TTSProgress {
+  /** 1-based chunk currently spoken, 0 when idle. */
+  chunk: number;
+  total: number;
+  rate: number;
+}
+
+type Listener = (state: TTSState, progress: TTSProgress) => void;
 const listeners = new Set<Listener>();
 let currentState: TTSState = 'idle';
-let currentUtterance: SpeechSynthesisUtterance | null = null;
+let chunks: string[] = [];
+let chunkIndex = 0;
+let currentLang: 'fr' | 'en' = 'fr';
+let rate = 1;
+
+function progress(): TTSProgress {
+  return { chunk: currentState === 'idle' ? 0 : chunkIndex + 1, total: chunks.length, rate };
+}
+
+function notify() {
+  const p = progress();
+  listeners.forEach(l => l(currentState, p));
+}
 
 function setState(s: TTSState) {
   currentState = s;
-  listeners.forEach(l => l(s));
+  notify();
 }
 
 export function getTTSState(): TTSState {
   return currentState;
+}
+
+export function getTTSProgress(): TTSProgress {
+  return progress();
 }
 
 export function onTTSStateChange(listener: Listener): () => void {
@@ -35,8 +60,47 @@ export function isTTSSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
-/** Pick the best available voice for the given language, preferring a local
- * (non-network) voice when one exists — noticeably lower latency. */
+/** Strip what should never be read aloud: markdown syntax, [MM:SS]
+ * transcript anchors, wikilink brackets, URLs. */
+export function cleanForSpeech(text: string): string {
+  return text
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/\[\d{1,2}:\d{2}(?::\d{2})?\]/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[\[(?:[^\]|]+\|)?([^\]]+)\]\]/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/^[#>\-*+\s]+/gm, '')
+    .replace(/[*_`~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Sentence-sized chunks (<= ~180 chars), hard-splitting overlong sentences
+ * so no utterance hits the browser's silent-stop limit. */
+export function chunkForSpeech(text: string, maxLen = 180): string[] {
+  const clean = cleanForSpeech(text);
+  if (!clean) return [];
+  const sentences = clean.match(/[^.!?…]+[.!?…]+["»)]?\s*|[^.!?…]+$/g) ?? [clean];
+  const out: string[] = [];
+  let buf = '';
+  const flush = () => { if (buf.trim()) out.push(buf.trim()); buf = ''; };
+  for (const raw of sentences) {
+    let sentence = raw.trim();
+    while (sentence.length > maxLen) {
+      const cut = Math.max(sentence.lastIndexOf(', ', maxLen), sentence.lastIndexOf(' ', maxLen));
+      const at = cut > 40 ? cut + 1 : maxLen;
+      flush();
+      out.push(sentence.slice(0, at).trim());
+      sentence = sentence.slice(at).trim();
+    }
+    if (buf && buf.length + sentence.length + 1 > maxLen) flush();
+    buf = buf ? `${buf} ${sentence}` : sentence;
+  }
+  flush();
+  return out.filter(Boolean);
+}
+
 function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
   const voices = window.speechSynthesis.getVoices();
   const prefix = lang.slice(0, 2);
@@ -44,23 +108,40 @@ function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
   return matching.find(v => v.localService) ?? matching[0] ?? voices[0];
 }
 
-/** Start reading `text` aloud. Cancels any utterance already in progress. */
-export function speak(text: string, lang: 'fr' | 'en' = 'fr'): void {
-  if (!isTTSSupported() || !text.trim()) return;
-  window.speechSynthesis.cancel();
-
+function speakChunk(index: number): void {
+  const text = chunks[index];
+  if (text === undefined) {
+    chunks = [];
+    chunkIndex = 0;
+    setState('idle');
+    return;
+  }
+  chunkIndex = index;
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = lang === 'fr' ? 'fr-FR' : 'en-US';
+  utterance.lang = currentLang === 'fr' ? 'fr-FR' : 'en-US';
   const voice = pickVoice(utterance.lang);
   if (voice) utterance.voice = voice;
-  utterance.rate = 1.0;
-
+  utterance.rate = rate;
   utterance.onstart = () => setState('playing');
-  utterance.onend = () => { currentUtterance = null; setState('idle'); };
-  utterance.onerror = () => { currentUtterance = null; setState('idle'); };
-
-  currentUtterance = utterance;
+  const advance = () => {
+    if (chunks[index] === text && currentState !== 'idle') speakChunk(index + 1);
+  };
+  utterance.onend = advance;
+  utterance.onerror = advance;
   window.speechSynthesis.speak(utterance);
+  notify();
+}
+
+/** Start reading `text` aloud. Cancels any utterance already in progress. */
+export function speak(text: string, lang: 'fr' | 'en' = 'fr'): void {
+  if (!isTTSSupported()) return;
+  const next = chunkForSpeech(text);
+  if (!next.length) return;
+  window.speechSynthesis.cancel();
+  chunks = next;
+  currentLang = lang;
+  setState('playing');
+  speakChunk(0);
 }
 
 export function pauseTTS(): void {
@@ -77,7 +158,24 @@ export function resumeTTS(): void {
 
 export function stopTTS(): void {
   if (!isTTSSupported()) return;
+  chunks = [];
+  chunkIndex = 0;
   window.speechSynthesis.cancel();
-  currentUtterance = null;
   setState('idle');
+}
+
+/** Change playback rate, restarting the current chunk so the change is
+ * audible immediately instead of at some unknown later sentence. */
+export function setTTSRate(next: number): void {
+  rate = Math.min(2, Math.max(0.5, next));
+  if (!isTTSSupported() || currentState === 'idle' || !chunks.length) {
+    notify();
+    return;
+  }
+  const wasPaused = currentState === 'paused';
+  const index = chunkIndex;
+  window.speechSynthesis.cancel();
+  setState('playing');
+  speakChunk(index);
+  if (wasPaused) pauseTTS();
 }

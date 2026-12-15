@@ -249,9 +249,25 @@ async def related_pads(
         return {"related": []}
     scored = await run_in_threadpool(_rank_related, target_vectors, all_rows, pad_uuid)
     top = [(s, pid, name) for s, pid, name in scored[:body.top_k] if s >= body.min_score]
+    # Provenance for the linked-context panel: where each neighbour came
+    # from (youtube/audio/pdf/…) and who authored it, when known. Same
+    # readable scope as the ranking itself — no new visibility.
+    provenance = {}
+    if top:
+        rows = (await session.execute(
+            sa_select(PadStore.id, PadStore.source_type, PadStore.source_author)
+            .where(PadStore.id.in_([pid for _, pid, _ in top]),
+                   PadQueryService.readable_filter(user.id))
+        )).all()
+        provenance = {r[0]: (r[1], r[2]) for r in rows}
     return {
         "related": [
-            {"pad_id": str(pid), "pad_name": name, "score": round(s, 3)}
+            {
+                "pad_id": str(pid), "pad_name": name, "score": round(s, 3),
+                "source_type": provenance.get(pid, (None, None))[0],
+                "source_author": provenance.get(pid, (None, None))[1],
+            }
             for s, pid, name in top
         ],
+        "min_score": body.min_score,
     }

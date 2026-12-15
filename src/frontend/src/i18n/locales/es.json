@@ -465,7 +465,9 @@
     "quizAddToQueue": "Añadir a la cola ({{count}})",
     "quizSaving": "Guardando…",
     "quizSavedToQueue": "Añadido a tu cola de repaso.",
-    "quizSaveFailed": "No se pudo guardar, inténtalo de nuevo."
+    "quizSaveFailed": "No se pudo guardar, inténtalo de nuevo.",
+    "listenProgress": "Progreso de escucha",
+    "listenRate": "Velocidad de reproducción"
   },
   "offline": "Sin conexión — los cambios se sincronizarán al reconectar",
   "gantt": {
@@ -693,7 +695,9 @@
     "import": "Importar",
     "templateName": "Nombre de la plantilla",
     "save": "Guardar",
-    "restoreLocalChanges": "Restauración completada, pero llegaron cambios locales durante la operación. Permanecen en el editor y en el borrador local. Expórtalos antes de recargar."
+    "restoreLocalChanges": "Restauración completada, pero llegaron cambios locales durante la operación. Permanecen en el editor y en el borrador local. Expórtalos antes de recargar.",
+    "linkedContext": "Contexto vinculado",
+    "relatedNone": "Aún no hay un pad cercano (similitud bajo el umbral)."
   },
   "addFromLink": {
     "errorStatus": "Error {{status}}",
@@ -724,7 +728,7 @@
     "addingToExisting": "📄 Añadiendo al pad existente…",
     "done": "✅ Terminado",
     "ingesting": "Ingiriendo…",
-    "linksLabel": "Enlaces (página web o vídeo de YouTube, uno por línea)",
+    "linksLabel": "Enlaces (página web, vídeo de YouTube, podcast/audio o RSS — uno por línea)",
     "urlPlaceholder": "https://…\nun enlace por línea para procesar varios contenidos",
     "andOr": "y/o",
     "chooseFiles": "Elige uno o varios archivos (PDF, audio, vídeo)",
@@ -766,7 +770,8 @@
     "padCreated": "Pad creado ✓",
     "duplicateWarning": "Ya está en tu workspace: «{{title}}».",
     "openExisting": "Abrir el existente",
-    "ingestAnyway": "Importar igualmente"
+    "ingestAnyway": "Importar igualmente",
+    "cardsQueued": "🧠 {{count}} pregunta(s) añadida(s) a la cola de revisión FSRS"
   },
   "flashcardStudio": {
     "close": "Cerrar",

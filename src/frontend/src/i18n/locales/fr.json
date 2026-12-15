@@ -465,7 +465,9 @@
     "quizAddToQueue": "Ajouter à la file ({{count}})",
     "quizSaving": "Enregistrement…",
     "quizSavedToQueue": "Ajouté à ta file de révision.",
-    "quizSaveFailed": "Enregistrement impossible, réessaie."
+    "quizSaveFailed": "Enregistrement impossible, réessaie.",
+    "listenProgress": "Progression de la lecture",
+    "listenRate": "Vitesse de lecture"
   },
   "offline": "Hors-ligne — les modifications seront synchronisées au retour",
   "gantt": {
@@ -693,7 +695,9 @@
     "import": "Importer",
     "templateName": "Nom du template",
     "save": "Enregistrer",
-    "restoreLocalChanges": "Restauration effectuée, mais des modifications locales sont arrivées pendant l’opération. Elles restent dans l’éditeur et le brouillon local. Exporte-les avant de recharger."
+    "restoreLocalChanges": "Restauration effectuée, mais des modifications locales sont arrivées pendant l’opération. Elles restent dans l’éditeur et le brouillon local. Exporte-les avant de recharger.",
+    "linkedContext": "Contexte lié",
+    "relatedNone": "Aucun pad proche pour le moment (similarité sous le seuil)."
   },
   "addFromLink": {
     "errorStatus": "Erreur {{status}}",
@@ -724,7 +728,7 @@
     "addingToExisting": "📄 Ajout au pad existant…",
     "done": "✅ Terminé",
     "ingesting": "Ingestion…",
-    "linksLabel": "Liens (page web ou vidéo YouTube — un par ligne)",
+    "linksLabel": "Liens (page web, vidéo YouTube, podcast/audio ou flux RSS — un par ligne)",
     "urlPlaceholder": "https://…\nun lien par ligne pour traiter plusieurs contenus",
     "andOr": "et/ou",
     "chooseFiles": "Choisir un ou plusieurs fichiers (PDF, audio, vidéo)",
@@ -766,7 +770,8 @@
     "padCreated": "Pad créé ✓",
     "duplicateWarning": "Déjà dans ton workspace : « {{title}} ».",
     "openExisting": "Ouvrir l'existant",
-    "ingestAnyway": "Ingérer quand même"
+    "ingestAnyway": "Ingérer quand même",
+    "cardsQueued": "🧠 {{count}} question(s) ajoutée(s) à la file de révision FSRS"
   },
   "flashcardStudio": {
     "close": "Fermer",

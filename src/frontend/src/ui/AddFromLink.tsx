@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   X, Link2, FileText, Youtube, Globe, Loader2, CheckCircle, AlertCircle, Sparkles, Mic,
-  PlayCircle, XCircle,
+  PlayCircle, XCircle, Podcast,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Tab } from '../hooks/usePadTabs';
@@ -45,7 +45,7 @@ interface Ingested {
   title: string;
   markdown: string;
   metadata: IngestedMetadata;
-  source_type: 'web' | 'pdf' | 'youtube' | 'media';
+  source_type: 'web' | 'pdf' | 'youtube' | 'media' | 'audio';
 }
 
 type ActionKey = 'summarize' | 'extractinfo' | 'tags' | 'flashcards' | 'links' | 'rag';
@@ -62,11 +62,20 @@ interface QueueItem {
 }
 
 const SOURCE_ICON = {
-  web: <Globe size={14} />, pdf: <FileText size={14} />, youtube: <Youtube size={14} />, media: <Mic size={14} />,
+  web: <Globe size={14} />, pdf: <FileText size={14} />, youtube: <Youtube size={14} />, media: <Mic size={14} />, audio: <Podcast size={14} />,
 };
 
-function detectType(url: string): 'youtube' | 'web' {
-  return /youtube\.com|youtu\.be/.test(url) ? 'youtube' : 'web';
+function detectType(url: string): 'youtube' | 'audio' | 'web' {
+  if (/youtube\.com|youtu\.be/.test(url)) return 'youtube';
+  // Direct audio file or podcast RSS feed -> /api/ingest/audio (Whisper).
+  // Extensionless episode URLs stay 'web' here; the backend also sniffs
+  // Content-Type, but only when routed to the audio endpoint.
+  try {
+    const path = new URL(url).pathname.toLowerCase();
+    if (/\.(mp3|m4a|aac|ogg|opus|wav|flac)$/.test(path)) return 'audio';
+    if (/\.(rss|xml|atom)$/.test(path) || /\/(feed|rss)\/?$/.test(path)) return 'audio';
+  } catch { /* not a URL yet */ }
+  return 'web';
 }
 
 function isMediaFile(f: File): boolean {
@@ -238,7 +247,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       const type = detectType(source.url);
       resp = await apiFetch(`/api/ingest/${type}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: source.url }),
+        body: JSON.stringify(type === 'audio' ? { url: source.url, diarize } : { url: source.url }),
       });
     }
     if (!resp.ok) {
@@ -257,6 +266,12 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       const source: Source = file ? { kind: 'file', file } : { kind: 'url', url: urlLines[0] ?? '' };
       const data = await ingestOne(source);
       setIngested(data);
+      // Audio/podcast: suggested questions on by default — capture should
+      // land in the FSRS queue, not only as a transcript (lot D). The user
+      // can still untick before creating the pad.
+      if (data.source_type === 'audio' || data.source_type === 'media') {
+        setActions(a => ({ ...a, flashcards: true }));
+      }
       setDuplicate(null);
       const sourceUrl = typeof data.metadata?.source_url === 'string'
         ? data.metadata.source_url : null;
@@ -357,7 +372,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
 
   // The source note: the full raw content, archived and citable.
   const buildSourceNote = (ing: Ingested): string => {
-    const label = ing.source_type === 'youtube' || ing.source_type === 'media' ? 'Transcript' : t('addFromLink.rawContent');
+    const label = ing.source_type === 'youtube' || ing.source_type === 'media' || ing.source_type === 'audio' ? 'Transcript' : t('addFromLink.rawContent');
     return [`# ${ing.title} — source`, buildHeader(ing), `## ${label}\n\n${ing.markdown}`].join('\n\n');
   };
 
@@ -368,8 +383,9 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
    *    Used by both the single-item flow and the batch queue. ── */
   const buildContent = async (
     ing: Ingested, actionsSel: Record<ActionKey, boolean>, len: 'short' | 'long', onStep: (s: string) => void,
-  ): Promise<string> => {
+  ): Promise<{ content: string; cards: { question: string; answer: string }[] }> => {
     let body = '';
+    let suggestedCards: { question: string; answer: string }[] = [];
     if (actionsSel.summarize) {
       // Video sources get the dedicated pipeline: chapter-aware chunking,
       // timestamped citations, quotes with anchor points. Falls back to the
@@ -432,7 +448,11 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
         const { generateFlashcards } = await import('../lib/aiPrompts');
         const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
         const cards = await generateFlashcards(model, ing.markdown, lang as 'fr' | 'en');
-        if (cards) content += `\n\n---\n\n## ${t('addFromLink.flashcardsHeading')}\n\n${cards}`;
+        if (cards) {
+          content += `\n\n---\n\n## ${t('addFromLink.flashcardsHeading')}\n\n${cards}`;
+          const { parseFlashcards } = await import('../lib/flashcards');
+          suggestedCards = parseFlashcards(cards);
+        }
       } catch { onStep(t('addFromLink.flashcardsUnavailable')); }
     }
 
@@ -446,7 +466,34 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       } catch { onStep(t('addFromLink.linksUnavailable')); }
     }
 
-    return content;
+    return { content, cards: suggestedCards };
+  };
+
+  /* ── Suggested questions -> FSRS review queue (server, deduped). The
+   *    flashcards action is opt-in (pre-ticked for audio), so pushing is
+   *    consented; re-ingesting never resets an existing schedule. ── */
+  const pushReviewCards = async (
+    padId: string, title: string,
+    cards: { question: string; answer: string }[],
+    onStep: (s: string) => void,
+  ): Promise<void> => {
+    if (!cards.length) return;
+    try {
+      const resp = await apiFetch('/api/review/cards', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cards: cards.map(c => ({
+            question: c.question, answer: c.answer,
+            pad_id: padId, pad_title: title.slice(0, 200), origin: 'generated',
+          })),
+          today: Math.floor(Date.now() / 86400000),
+        }),
+      });
+      if (resp.ok) {
+        const d = await resp.json().catch(() => ({}));
+        onStep(t('addFromLink.cardsQueued', { count: d.created ?? cards.length }));
+      }
+    } catch { onStep(t('addFromLink.flashcardsUnavailable')); }
   };
 
   /* ── Shared: tags + RAG indexing, applied after a pad already exists. ── */
@@ -483,7 +530,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     setStep('processing');
     setLogs([]);
     try {
-      const content = await buildContent(ingested, actions, length, log);
+      const { content, cards } = await buildContent(ingested, actions, length, log);
 
       let padId: string;
       if (target === 'new') {
@@ -509,6 +556,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
         });
       }
 
+      await pushReviewCards(padId, ingested.title, cards, log);
       await applyPostActions(padId, ingested, actions, log);
       await persistVideoMeta(padId, ingested);
       await persistThumbnail(padId, ingested);
@@ -541,7 +589,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     if (typeof md.author === 'string' && md.author) body.source_author = md.author;
     body.source_transform = ing.source_type === 'youtube'
       ? (md.has_transcript ? 'subtitles' : 'transcript')
-      : ing.source_type === 'media' ? 'transcript'
+      : ing.source_type === 'media' || ing.source_type === 'audio' ? 'transcript'
       : ing.source_type === 'pdf' ? 'extract'
       : 'extract';
     try {
@@ -559,7 +607,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
   const persistVideoMeta = async (padId: string, ing: Ingested): Promise<void> => {
     const md = ing.metadata || {};
     const hasSegments = Array.isArray(md.transcript_segments) && md.transcript_segments.length > 0;
-    if (ing.source_type !== 'youtube' && ing.source_type !== 'media') return;
+    if (ing.source_type !== 'youtube' && ing.source_type !== 'media' && ing.source_type !== 'audio') return;
     if (!hasSegments && !md.video_id) return;
     try {
       await apiFetch(`/api/pad/${padId}/video-meta`, {
@@ -584,7 +632,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
   const processOne = async (
     ing: Ingested, onStep: (s: string) => void,
   ): Promise<string> => {
-    const content = await buildContent(ing, actions, length, onStep);
+    const { content, cards } = await buildContent(ing, actions, length, onStep);
     onStep(t('addFromLink.creatingPad'));
     const cr = await apiFetch('/api/pad/new', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -596,6 +644,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content, format: 'markdown' }),
     });
+    await pushReviewCards(padId, ing.title, cards, onStep);
     await applyPostActions(padId, ing, actions, onStep);
     await persistVideoMeta(padId, ing);
     await persistThumbnail(padId, ing);
@@ -705,7 +754,8 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
                 {m.author && <span>👤 {m.author}</span>}
                 {m.upload_date && <span>📅 {fmtDate(m.upload_date)}</span>}
                 {ingested.source_type === 'youtube' && <span>{m.has_transcript ? t('addFromLink.transcriptOk') : t('addFromLink.noSubtitles')}</span>}
-                {ingested.source_type === 'media' && m.language && <span>🌐 {m.language}</span>}
+                {(ingested.source_type === 'media' || ingested.source_type === 'audio') && m.language && <span>🌐 {m.language}</span>}
+                {ingested.source_type === 'audio' && typeof m.duration === 'number' && <span>🎧 {Math.round(m.duration / 60)} min</span>}
                 <span>{t('addFromLink.characters', { count: Math.round(ingested.markdown.length / 1000) })}</span>
               </div>
               <div className="addlink__preview-snippet">{ingested.markdown.slice(0, 240)}…</div>
