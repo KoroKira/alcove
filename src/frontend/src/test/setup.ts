@@ -28,11 +28,23 @@ for (const key of ['localStorage', 'sessionStorage'] as const) {
 // Mock react-i18next globally: components import `useTranslation` widely and
 // the real i18next isn't initialized here. Return the key back as the
 // translation so assertions can still match on stable text, and hand back a
-// fake `i18n` object with a known language.
+// fake `i18n` object with a known language. Interpolation options are
+// appended (`key:value:...`) so accessible names carry the real titles,
+// like i18next would render them. This must live in the global mock, not in
+// a single suite: with `isolate: false` a component module is cached with
+// whichever mock was active when another suite first imported it, so a
+// per-file interpolating mock silently stops applying depending on worker
+// scheduling (KanbanPad a11y suite, CI run 71289).
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: string | { defaultValue?: string }) =>
-      typeof options === 'string' ? options : options?.defaultValue ?? key,
+    t: (key: string, options?: string | Record<string, unknown>) => {
+      if (typeof options === 'string') return options;
+      if (!options) return key;
+      const { defaultValue, ...values } = options;
+      const interpolated = Object.values(values);
+      if (interpolated.length > 0) return `${key}:${interpolated.join(':')}`;
+      return typeof defaultValue === 'string' ? defaultValue : key;
+    },
     i18n: { language: 'fr', changeLanguage: async () => {} },
   }),
   Trans: ({ children }: { children?: unknown }) => children as never,

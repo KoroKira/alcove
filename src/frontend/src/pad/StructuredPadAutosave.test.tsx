@@ -155,11 +155,11 @@ describe('KanbanPad mobile card movement', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'kanban.editCard' }));
-    expect(screen.getByRole('dialog', { name: 'kanban.editCard' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'kanban.editCard:Préparer la démo' }));
+    expect(screen.getByRole('dialog', { name: 'kanban.editCard:Préparer la démo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'kanban.saveAndCloseCard' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'kanban.colorLabel' })[1]).toHaveAttribute('aria-pressed', 'false');
-    const dialog = screen.getByRole('dialog', { name: 'kanban.editCard' });
+    expect(screen.getByRole('button', { name: 'kanban.colorLabel:kanban.colorPink' })).toHaveAttribute('aria-pressed', 'false');
+    const dialog = screen.getByRole('dialog', { name: 'kanban.editCard:Préparer la démo' });
     const lastAction = within(dialog).getByRole('button', { name: 'kanban.delete' });
     lastAction.focus();
     fireEvent.keyDown(lastAction, { key: 'Tab' });
@@ -190,10 +190,10 @@ describe('GanttPad keyboard access', () => {
       />,
     );
 
-    const task = screen.getByRole('button', { name: 'gantt.openTaskDetailsAria' });
+    const task = screen.getByRole('button', { name: 'gantt.openTaskDetailsAria:Préparer la démo' });
     fireEvent.keyDown(task, { key: 'Enter' });
 
-    expect(screen.getByRole('region', { name: 'gantt.detailRegionAria' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'gantt.detailRegionAria:Préparer la démo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'gantt.closeDetails' })).toBeInTheDocument();
   });
 });

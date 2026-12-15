@@ -47,7 +47,7 @@ describe('ObsidianImport', () => {
       },
     });
 
-    expect(await screen.findByText('obsidian.summary')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary:2')).toBeInTheDocument();
     expect(screen.getByText('Overview')).toBeInTheDocument();
     expect(screen.getByText('Design')).toBeInTheDocument();
     expect(screen.queryByText('workspace')).not.toBeInTheDocument();
@@ -159,7 +159,7 @@ describe('ObsidianImport', () => {
     expect(onClose).not.toHaveBeenCalled();
 
     resolveFetch?.(response('pad-only'));
-    expect(await screen.findByText('obsidian.summary')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary:1')).toBeInTheDocument();
     expect(dialog).toHaveAttribute('aria-busy', 'false');
     expect(screen.getByRole('button', { name: 'obsidian.close' })).toHaveAttribute('aria-disabled', 'false');
   });
@@ -181,7 +181,7 @@ describe('ObsidianImport', () => {
       target: { files: [note('Vault/First.md', 'first'), note('Vault/Second.md', 'second')] },
     });
 
-    expect(await screen.findByText('obsidian.summary')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary:1')).toBeInTheDocument();
     expect(screen.getByText('Storage temporarily unavailable')).toBeInTheDocument();
     expect(onImported).toHaveBeenCalledWith(['pad-second']);
   });
@@ -202,11 +202,11 @@ describe('ObsidianImport', () => {
     const progress = await screen.findByRole('progressbar', { name: 'obsidian.progressLabel' });
     await waitFor(() => expect(progress).toHaveAttribute('aria-valuenow', '1'));
     expect(progress).toHaveAttribute('aria-valuemax', '2');
-    expect(progress).toHaveAttribute('aria-valuetext', 'obsidian.processed');
+    expect(progress).toHaveAttribute('aria-valuetext', 'obsidian.processed:1:2');
     expect(screen.getByRole('status')).toHaveTextContent('obsidian.processed');
 
     resolveSecond?.(response('pad-second'));
-    expect(await screen.findByText('obsidian.summary')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary:2')).toBeInTheDocument();
   });
 
   it('retries only failed notes without recreating notes that already imported', async () => {
@@ -227,10 +227,10 @@ describe('ObsidianImport', () => {
       target: { files: [note('Vault/First.md', 'first'), note('Vault/Second.md', 'second')] },
     });
 
-    expect(await screen.findByText('obsidian.summary')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'obsidian.retryFailures' }));
+    expect(await screen.findByText('obsidian.summary:1')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'obsidian.retryFailures:1' }));
 
-    expect(await screen.findByText('obsidian.summary')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary:2')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock).toHaveBeenLastCalledWith('/api/pad/new', expect.objectContaining({
       body: JSON.stringify({ pad_type: 'document', display_name: 'First', content: 'first' }),

@@ -85,8 +85,8 @@ describe('API tokens settings', () => {
 
   it('requires confirmation before revoking a token', async () => {
     const fetchMock = setup([token]);
-    fireEvent.click(await screen.findByRole('button', { name: 'apiTokens.revoke' }));
-    expect(await screen.findByText('apiTokens.revokeTitle')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'apiTokens.revoke:CLI portable' }));
+    expect(await screen.findByText('apiTokens.revokeTitle:CLI portable')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     fetchMock.mockResolvedValueOnce(json(null, 204));

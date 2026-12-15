@@ -7,16 +7,9 @@ vi.mock('../api/client', () => ({
   apiFetch: vi.fn(async () => ({ ok: true, json: async () => ({}) })),
 }));
 
-// Interpolating t() so accessible names carry the real titles, like i18next.
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, opts?: Record<string, unknown>) =>
-      opts ? `${key}:${Object.values(opts).join(':')}` : key,
-    i18n: { language: 'fr' },
-  }),
-  Trans: ({ children }: { children?: unknown }) => children,
-  initReactI18next: { type: '3rdParty', init: () => {} },
-}));
+// Accessible names rely on the global setup mock's interpolating t()
+// (`key:value:...`); a per-file mock here would not apply when another
+// suite imported KanbanPad first under `isolate: false`.
 
 const data: KanbanData = {
   columns: [
