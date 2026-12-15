@@ -18,9 +18,10 @@ Create a scoped API token, then expose it through the environment
 (preferred) or a config file. The token is never accepted as a
 command-line flag (shell history) and never printed by the CLI.
 
-Tokens are created from a logged-in browser session
-(`POST /api/v1/tokens`, session-only by design — there is no settings
-UI for them yet). From the browser console on your Alcove origin:
+Tokens are created from a logged-in browser session, session-only by
+design: open **Settings → API tokens** in the web UI, name the token,
+tick the scopes below and copy the secret shown once. (Equivalently,
+`POST /api/v1/tokens` from the browser console on your Alcove origin:)
 
 ```js
 await fetch('/api/v1/tokens', {
@@ -100,3 +101,32 @@ For a full offline archive (attachments included), use the web UI's
 ```bash
 python3 -m unittest discover -s cli/tests -v   # HTTP is mocked, no server needed
 ```
+
+### End-to-end against a real server
+
+`cli/tests/e2e_real_server.py` proves every command (plus the error
+paths and token revocation) against a running instance. It writes
+pads, so it refuses non-loopback URLs by default — use the isolated
+dev stack shipped next to it (fresh database, `PAD_DEV_MODE`
+auto-login, loopback-only port), never production data:
+
+```bash
+POSTGRES_PASSWORD=choose-a-throwaway \
+  docker compose -f cli/tests/docker-compose.e2e.yml \
+    -p alcove-cli-e2e up -d --build
+ALCOVE_E2E_BASE_URL=http://127.0.0.1:18123 \
+  python3 cli/tests/e2e_real_server.py
+docker compose -f cli/tests/docker-compose.e2e.yml \
+  -p alcove-cli-e2e down -v
+```
+
+Verified 2026-12-15 against the `main` image (2921b6e): 23 CLI
+invocations covering `--help`, `whoami` (text + JSON), `list`/`ls`,
+`capture` (arguments + stdin), `search` (hit, JSON, no match),
+`export` (pad markdown/JSON to file, workspace JSON/markdown) and
+exit codes 2/3/4/5 for missing token, invalid/under-scoped/revoked
+token, unknown pad and unreachable host — with the token asserted
+absent from every output. The installed package was also verified
+(`pip install ./cli` in a clean python:3.11 container, then
+`alcove --version` and `alcove --config config.toml whoami` against
+the same instance), covering the config-file token path.
