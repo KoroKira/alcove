@@ -1,34 +1,77 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Search } from 'lucide-react';
 import { CANVAS_TEMPLATES, type CanvasTemplate } from '../constants/templates';
 import { DOCUMENT_TEMPLATES, type DocumentTemplate } from '../constants/documentTemplates';
 import { loadUserTemplates, type UserDocTemplate } from '../constants/userTemplates';
 import { Badge, Button, EmptyState, Input } from './primitives';
+import { api } from '../api/client';
 import { CanvasTemplatePreview, MarkdownTemplatePreview } from './TemplatePreview';
 import './TemplateGallery.scss';
 
-type Category = 'all' | 'canvas' | 'document' | 'mine';
+type Category = 'all' | 'starter' | 'canvas' | 'document' | 'mine';
+
+/** Starter pad from GET /api/templates (issue #57): plain-data template
+ * cloned server-side into a private pad owned by the user. */
+export interface StarterTemplate {
+  id: string;
+  category: string;
+  pad_type: string;
+  title: string;
+  description: string;
+  tags: string[];
+  preview: string[];
+  flashcard_count: number;
+}
 
 interface Props {
   onCreateCanvasTemplate?: ((template: CanvasTemplate) => void) | undefined;
   onCreateDocumentTemplate?: ((template: DocumentTemplate) => void) | undefined;
   onCreateUserTemplate?: ((template: UserDocTemplate) => void) | undefined;
+  onCloneStarterTemplate?: ((template: StarterTemplate) => Promise<void>) | undefined;
 }
 
 /**
- * Unified template gallery: canvas templates, document templates and
- * the user's own saved templates in one searchable place (Dashboard
- * "Templates" tab). Previously canvas templates lived here while
- * document templates hid in a separate dialog.
+ * Unified template gallery: starter pads (#57, cloned server-side),
+ * canvas templates, document templates and the user's own saved
+ * templates in one searchable place (Dashboard "Templates" tab).
  */
 const TemplateGallery: React.FC<Props> = ({
-  onCreateCanvasTemplate, onCreateDocumentTemplate, onCreateUserTemplate,
+  onCreateCanvasTemplate, onCreateDocumentTemplate, onCreateUserTemplate, onCloneStarterTemplate,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category>('all');
   const [userTpls] = useState<UserDocTemplate[]>(loadUserTemplates);
+  const [starters, setStarters] = useState<StarterTemplate[]>([]);
+  const [startersError, setStartersError] = useState(false);
+  const [cloningId, setCloningId] = useState<string | null>(null);
+  const [cloneError, setCloneError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get<{ templates: StarterTemplate[] }>(
+      `/api/templates?locale=${encodeURIComponent(i18n.language)}`,
+    ).then(body => {
+      if (!cancelled) setStarters(body.templates ?? []);
+    }).catch(() => {
+      if (!cancelled) setStartersError(true);
+    });
+    return () => { cancelled = true; };
+  }, [i18n.language]);
+
+  const cloneStarter = async (tpl: StarterTemplate) => {
+    if (cloningId) return;
+    setCloningId(tpl.id);
+    setCloneError(false);
+    try {
+      await onCloneStarterTemplate?.(tpl);
+    } catch {
+      setCloneError(true);
+    } finally {
+      setCloningId(null);
+    }
+  };
 
   const q = query.trim().toLowerCase();
   const match = (...texts: string[]) => !q || texts.some(x => x.toLowerCase().includes(q));
@@ -49,7 +92,53 @@ const TemplateGallery: React.FC<Props> = ({
     [q, userTpls],
   );
 
+  const starterList = useMemo(
+    () => starters.filter(tpl => match(
+      tpl.title, tpl.description, tpl.category, tpl.pad_type, ...tpl.tags,
+    )),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [q, starters],
+  );
+
   const sections: { id: Exclude<Category, 'all'>; labelKey: string; count: number; node: React.ReactNode }[] = [
+    {
+      id: 'starter', labelKey: 'templates.galleryStarter', count: starterList.length,
+      node: startersError ? (
+        <p className="tpl-gallery__hint" role="alert">{t('templates.galleryStarterError')}</p>
+      ) : (
+        <div className="tpl-gallery__grid">
+          {starterList.map(tpl => (
+            <button
+              key={tpl.id}
+              className="tpl-gallery__card"
+              disabled={cloningId !== null}
+              aria-busy={cloningId === tpl.id}
+              onClick={() => void cloneStarter(tpl)}
+            >
+              <span className="tpl-preview tpl-preview--md" aria-hidden="true">
+                {tpl.preview.slice(0, 3).map((line, i) => (
+                  <span key={i} className={i === 0 ? 'tpl-preview__line tpl-preview__line--head' : 'tpl-preview__line'}>
+                    {line}
+                  </span>
+                ))}
+              </span>
+              <span className="tpl-gallery__name">{tpl.title}</span>
+              <span className="tpl-gallery__desc">{tpl.description}</span>
+              <span className="tpl-gallery__meta">
+                <Badge>{t(`templates.category_${tpl.category}`)}</Badge>
+                <Badge>{t(`templates.padType_${tpl.pad_type}`)}</Badge>
+                {tpl.flashcard_count > 0 && (
+                  <Badge>{t('templates.flashcardCount', { count: tpl.flashcard_count })}</Badge>
+                )}
+              </span>
+              <span className="tpl-gallery__clone">
+                {cloningId === tpl.id ? t('templates.cloning') : t('templates.clone')}
+              </span>
+            </button>
+          ))}
+        </div>
+      ),
+    },
     {
       id: 'canvas', labelKey: 'templates.galleryCanvas', count: canvas.length,
       node: (
@@ -100,6 +189,7 @@ const TemplateGallery: React.FC<Props> = ({
   const totalVisible = visible.reduce((n, s) => n + s.count, 0);
   const categories: { id: Category; labelKey: string }[] = [
     { id: 'all', labelKey: 'templates.galleryAll' },
+    { id: 'starter', labelKey: 'templates.galleryStarter' },
     { id: 'canvas', labelKey: 'templates.galleryCanvas' },
     { id: 'document', labelKey: 'templates.galleryDocument' },
     { id: 'mine', labelKey: 'templates.galleryMine' },
@@ -134,7 +224,10 @@ const TemplateGallery: React.FC<Props> = ({
         </div>
       </div>
 
-      {totalVisible === 0 && category !== 'mine' ? (
+      {cloneError && (
+        <p className="tpl-gallery__hint" role="alert">{t('templates.cloneError')}</p>
+      )}
+      {totalVisible === 0 && category !== 'mine' && !startersError ? (
         <EmptyState title={t('templates.galleryNoResults')} />
       ) : (
         visible.map(section => (

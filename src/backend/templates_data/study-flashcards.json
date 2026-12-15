@@ -1,0 +1,62 @@
+{
+  "id": "study-flashcards",
+  "category": "study",
+  "pad_type": "document",
+  "title": {
+    "fr": "Révision par flashcards",
+    "en": "Flashcard study deck",
+    "de": "Lernkarten-Deck",
+    "es": "Mazo de estudio con flashcards",
+    "zh-CN": "闪卡复习"
+  },
+  "description": {
+    "fr": "Un pad de cours et 8 flashcards FSRS prêtes à réviser, sur la méthode de révision espacée elle-même.",
+    "en": "A study pad plus 8 FSRS flashcards ready to review, about spaced repetition itself.",
+    "de": "Ein Lern-Pad plus 8 FSRS-Karten zur Wiederholung, über die Methode selbst.",
+    "es": "Un pad de estudio y 8 flashcards FSRS listas, sobre la repetición espaciada.",
+    "zh-CN": "一份学习笔记加 8 张 FSRS 闪卡，主题即间隔重复本身。"
+  },
+  "tags": [
+    "études",
+    "flashcards",
+    "révision"
+  ],
+  "data": {
+    "format": "markdown",
+    "content": "# Réviser efficacement\n\n## Le principe\nRelire ne suffit pas : il faut **se tester**. Chaque carte ci-dessous pose une question ; réponds de mémoire avant de retourner la carte. Les cartes ratées reviennent plus vite, les cartes sues s'espacent (algorithme FSRS).\n\n## Routine conseillée\n- [ ] 10 minutes chaque matin, avant le téléphone\n- [ ] Une carte = une seule idée, question précise\n- [ ] Réponse courte : si elle tient en une phrase, elle se retient\n- [ ] Ajouter ses propres cartes après chaque cours, le jour même\n\n## Mes cartes\nLes 8 cartes de ce modèle sont déjà dans ta file de révision. Remplace-les progressivement par celles de tes cours : question d'un côté, réponse de l'autre, source notée.\n\n## Erreurs fréquentes\n- Cartes trop longues qui testent trois idées à la fois\n- Réponses copiées du cours mot pour mot\n- Réviser seulement la veille : l'espacement fait le travail, pas la quantité\n"
+  },
+  "flashcards": [
+    {
+      "question": "Pourquoi se tester vaut-il mieux que relire son cours ?",
+      "answer": "Le rappel actif force la récupération en mémoire, ce qui renforce la trace bien plus que la relecture passive."
+    },
+    {
+      "question": "Que fait FSRS quand on rate une carte ?",
+      "answer": "Il raccourcit l'intervalle : la carte revient plus tôt, jusqu'à être sue de façon stable."
+    },
+    {
+      "question": "Quelle est la règle d'or pour écrire une flashcard ?",
+      "answer": "Une carte = une seule idée, avec une question précise et une réponse courte."
+    },
+    {
+      "question": "Quand faut-il créer les cartes d'un cours ?",
+      "answer": "Le jour même, pendant que le cours est encore frais, en reformulant avec ses mots."
+    },
+    {
+      "question": "Pourquoi espacer les révisions plutôt que tout concentrer ?",
+      "answer": "L'oubli partiel entre deux sessions rend le rappel plus effortful et donc plus durable."
+    },
+    {
+      "question": "Combien de temps de révision quotidienne suffit pour démarrer ?",
+      "answer": "Environ 10 minutes par jour, tous les jours, valent mieux qu'une longue session hebdomadaire."
+    },
+    {
+      "question": "Quel défaut rend une carte inefficace ?",
+      "answer": "Tester plusieurs idées à la fois : on ne sait plus ce qui est su et ce qui ne l'est pas."
+    },
+    {
+      "question": "Que noter avec chaque carte pour pouvoir vérifier ?",
+      "answer": "La source (cours, page, pad) afin de retrouver le contexte en cas de doute."
+    }
+  ]
+}

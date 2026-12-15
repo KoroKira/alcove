@@ -1,0 +1,27 @@
+{
+  "id": "research-notes",
+  "category": "research",
+  "pad_type": "document",
+  "title": {
+    "fr": "Notes de recherche",
+    "en": "Research notes",
+    "de": "Forschungsnotizen",
+    "es": "Notas de investigación",
+    "zh-CN": "研究笔记"
+  },
+  "description": {
+    "fr": "Question, hypothèses, sources et journal d'expérience : la structure d'un vrai carnet de recherche.",
+    "en": "Question, hypotheses, sources and experiment log: a real research notebook structure.",
+    "de": "Frage, Hypothesen, Quellen und Versuchsprotokoll: ein echtes Forschungsnotizbuch.",
+    "es": "Pregunta, hipótesis, fuentes y registro de experimentos: un cuaderno de investigación real.",
+    "zh-CN": "问题、假设、来源与实验日志：真正的科研笔记本结构。"
+  },
+  "tags": [
+    "recherche",
+    "notes"
+  ],
+  "data": {
+    "format": "markdown",
+    "content": "# Notes de recherche — [sujet]\n\n## Question\n> Formuler la question en une phrase testable. Exemple : « La porosité de la mèche change-t-elle le débit capillaire à gravité réduite ? »\n\n## Hypothèses\n1. H1 : … (prédiction chiffrée si possible)\n2. H2 : …\n\n## État de l'art\n| Source | Résultat clé | Limite |\n|--------|--------------|--------|\n| Auteur, année | Ce qu'ils ont mesuré | Ce qui manque pour notre cas |\n\n## Protocole\n- Variables mesurées :\n- Variables contrôlées :\n- Nombre de répétitions :\n- Critère d'arrêt :\n\n## Journal\n### {{today}}\n- Fait :\n- Observé :\n- Interprétation provisoire :\n\n## Résultats\nChiffres bruts d'abord, interprétation ensuite. Lier les pads de données ici.\n\n## Questions ouvertes\n- [ ]\n"
+  }
+}

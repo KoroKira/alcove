@@ -8,7 +8,7 @@ import { Tab } from '../hooks/usePadTabs';
 import { CanvasTemplate } from '../constants/templates';
 import { DocumentTemplate } from '../constants/documentTemplates';
 import { UserDocTemplate } from '../constants/userTemplates';
-import TemplateGallery from './TemplateGallery';
+import TemplateGallery, { type StarterTemplate } from './TemplateGallery';
 import './Dashboard.scss';
 import { pressable } from '../lib/a11y';
 import { Badge, Button, IconButton, Input, EmptyState, Skeleton, Select, useToast } from './primitives';
@@ -29,6 +29,7 @@ interface Props {
   onCreateFromTemplate?: (template: CanvasTemplate) => void;
   onCreateDocumentTemplate?: (template: DocumentTemplate) => void;
   onCreateUserTemplate?: (template: UserDocTemplate) => void;
+  onCloneStarterTemplate?: (template: StarterTemplate) => Promise<void>;
   /** Ouvre la session de révision (digest du matin). */
   onStartReview?: () => void;
   onClose: () => void;
@@ -113,6 +114,7 @@ const Dashboard: React.FC<Props> = ({
   onCreateFromTemplate,
   onCreateDocumentTemplate,
   onCreateUserTemplate,
+  onCloneStarterTemplate,
   onStartReview,
   onClose,
   leftOffset = 0,
@@ -567,6 +569,7 @@ const Dashboard: React.FC<Props> = ({
               onCreateCanvasTemplate={onCreateFromTemplate}
               onCreateDocumentTemplate={onCreateDocumentTemplate}
               onCreateUserTemplate={onCreateUserTemplate}
+              onCloneStarterTemplate={onCloneStarterTemplate}
             />
           </div>
         )}

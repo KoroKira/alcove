@@ -66,6 +66,9 @@
   &__name { color: var(--ap-text0); font-size: var(--ap-text-sm); font-weight: 700; }
   &__desc { color: var(--ap-text2); font-size: var(--ap-text-xs); line-height: 1.5; }
   &__hint { color: var(--ap-text2); font-size: var(--ap-text-sm); margin: 0; }
+  &__meta { display: flex; flex-wrap: wrap; gap: var(--ap-space-1); }
+  &__clone { color: var(--ap-accent); font-size: var(--ap-text-xs); font-weight: 700; }
+  &__card:disabled { cursor: wait; opacity: 0.65; }
 
   @media (max-width: 768px) {
     &__grid { grid-template-columns: 1fr 1fr; }
