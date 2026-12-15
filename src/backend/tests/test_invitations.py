@@ -31,3 +31,31 @@ def test_expired_or_reused_invitation_refused():
     inv.accepted_at = datetime.now(timezone.utc)
     with pytest.raises(HTTPException):
         asyncio.run(accept_invitation(AcceptIn(token="x"*30, password="long-enough-password"), DB()))
+
+
+def test_keycloak_admin_token_requests_kc_admin_api_scope(monkeypatch):
+    # Keycloak 26.8.2+ Admin API audience check: without the kc-admin-api
+    # scope the service-account token is rejected with 401 despite correct
+    # realm-management roles. Guard the explicit scope request.
+    import services.keycloak_admin as ka
+    seen = {}
+    class Resp:
+        def __init__(self, code, payload=None, headers=None):
+            self.status_code = code; self._payload = payload or {}; self.headers = headers or {}
+        def json(self): return self._payload
+    class FakeClient:
+        def __init__(self, *a, **k): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def post(self, url, data=None, headers=None, json=None):
+            if url.endswith("/token"):
+                seen["token_data"] = data
+                return Resp(200, {"access_token": "t"})
+            return Resp(201, headers={"location": "http://kc/admin/realms/alcove/users/uid-1"})
+    monkeypatch.setattr(ka.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setenv("OIDC_SERVER_URL", "http://kc")
+    monkeypatch.setenv("KEYCLOAK_ADMIN_CLIENT_ID", "alcove-invites")
+    monkeypatch.setenv("KEYCLOAK_ADMIN_CLIENT_SECRET", "test-only")
+    uid = asyncio.run(ka.create_user("a@b.co", "password-123", "A B"))
+    assert uid == "uid-1"
+    assert seen["token_data"]["scope"] == "kc-admin-api"

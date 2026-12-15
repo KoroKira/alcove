@@ -1,7 +1,9 @@
 """Minimal Keycloak Admin API client for invite acceptance.
 
 Uses a dedicated confidential client with service account limited to
-realm-management/manage-users. No bootstrap admin password in the app.
+realm-management/manage-users plus the built-in kc-admin-api client scope
+(required since Keycloak 26.8.2, which enforces an Admin API audience
+check). No bootstrap admin password in the app.
 """
 import os
 import httpx
@@ -27,7 +29,7 @@ async def create_user(email: str, password: str, name: str = "") -> str:
     async with httpx.AsyncClient(timeout=15) as client:
         token_res = await client.post(
             f"{base}/realms/{realm}/protocol/openid-connect/token",
-            data={"grant_type": "client_credentials", "client_id": client_id, "client_secret": secret},
+            data={"grant_type": "client_credentials", "client_id": client_id, "client_secret": secret, "scope": "kc-admin-api"},
         )
         if token_res.status_code != 200:
             raise KeycloakAdminError("keycloak admin authentication failed")

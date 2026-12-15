@@ -77,7 +77,10 @@ API: `POST /api/invitations/request` (public, rate-limited, neutral response),
 `POST /api/invitations/accept`.
 
 Provisioning: create a confidential Keycloak client with service account
-enabled and only the `realm-management/manage-users` client role, then set
+enabled, only the `realm-management/manage-users` client role, and the
+built-in `kc-admin-api` client scope assigned as a **default** scope
+(Keycloak 26.8.2+ rejects Admin API tokens without it with a bare 401,
+even when every role is correct), then set
 `KEYCLOAK_ADMIN_CLIENT_ID` / `KEYCLOAK_ADMIN_CLIENT_SECRET` in the central
 `.env`. Optional `INVITATION_NOTIFY_WEBHOOK_URL` receives a JSON POST per new
 request; otherwise requests are visible in Settings and logged server-side.
