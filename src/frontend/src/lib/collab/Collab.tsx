@@ -11,6 +11,7 @@ import throttle from 'lodash.throttle';
 import isEqual from 'lodash.isequal';
 
 import Portal from './Portal';
+import { sceneBroadcastIntervalMs, TrailingThrottle } from './broadcastThrottle';
 import type { WebSocketMessage, ConnectionStatus } from './Portal';
 import type { UserInfo } from '../../hooks/useAuthStatus';
 import { debounce, type DebouncedFunction } from '../debounce';
@@ -114,6 +115,10 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   private unsubExcalidrawPointerUp: (() => void) | null = null;
   private unsubExcalidrawSceneChange: (() => void) | null = null;
   private lastBroadcastedSceneVersion: number = -1;
+  // Issue #55: coalesce drag-frame broadcasts at a rate scaled to pad
+  // size; the backend worker pays a full-pad JSON read/rewrite per
+  // message, so pointer-rate broadcasts on a 5k+ pad outrun it.
+  private sceneBroadcastThrottle = new TrailingThrottle();
   private isInitialLoad: boolean = true;
   // True once the server snapshot for the current pad has been applied.
   // Later SCENE_INITs are reconnect resyncs and must reconcile, not replace.
@@ -271,6 +276,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     }
 
     if (this.props.padId !== prevProps.padId) {
+      // Deliver the old pad's final drag state before switching away.
+      this.sceneBroadcastThrottle.flush();
       this.debouncedBroadcastAppState.cancel();
       this.lastSentAppState = null;
       this.lastBroadcastedSceneVersion = -1;
@@ -296,6 +303,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   }
 
   componentWillUnmount() {
+    this.sceneBroadcastThrottle.flush();
     this.portal.closePortal(); // Changed from close()
     this.removePointerEventListeners();
     if (this.throttledOnPointerMove && typeof this.throttledOnPointerMove.cancel === 'function') {
@@ -359,6 +367,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   private handlePointerInteraction = (button: 'down' | 'up', event: MouseEvent | PointerEvent) => {
+    if (button === 'up') this.sceneBroadcastThrottle.flush();
     if (!this.props.excalidrawAPI || !this.portal.isOpen() || !this.props.isOnline) return;
     const appState = this.props.excalidrawAPI.getAppState();
     const sceneCoords = viewportCoordsToSceneCoords({ clientX: event.clientX, clientY: event.clientY }, appState);
@@ -440,9 +449,17 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     // Avoid broadcasting if the scene version hasn't actually increased from what this client last broadcasted
     // and isn't newer than what this client last processed from a remote update (prevents echo).
     if (currentSceneVersion > this.lastBroadcastedSceneVersion && currentSceneVersion > this.state.lastProcessedSceneVersion) {
-      // Send only changed elements (syncAll: false)
-      this.portal.broadcastSceneUpdate('SCENE_UPDATE', allCurrentElements, false);
-      this.lastBroadcastedSceneVersion = currentSceneVersion;
+      const intervalMs = sceneBroadcastIntervalMs(allCurrentElements.length);
+      this.sceneBroadcastThrottle.request(intervalMs, () => {
+        if (!this.props.excalidrawAPI || !this.portal.isOpen() || !this.props.isOnline) return;
+        const latestElements = this.props.excalidrawAPI.getSceneElementsIncludingDeleted();
+        const latestVersion = getSceneVersion(latestElements);
+        if (latestVersion <= this.lastBroadcastedSceneVersion) return;
+        // Send only changed elements (syncAll: false); Portal diffs by
+        // per-element version, so coalesced frames lose nothing.
+        this.portal.broadcastSceneUpdate('SCENE_UPDATE', latestElements, false);
+        this.lastBroadcastedSceneVersion = latestVersion;
+      });
     }
     // Note: If currentSceneVersion <= this.lastBroadcastedSceneVersion but > this.state.lastProcessedSceneVersion,
     // it might indicate an undo/redo or a local change that didn't increment element versions.

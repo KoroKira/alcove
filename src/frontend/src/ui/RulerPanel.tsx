@@ -11,12 +11,22 @@ interface Bounds {
 }
 
 const getBounds = (elements: readonly ExcalidrawElement[]): Bounds | null => {
-  const visible = elements.filter(el => !el.isDeleted);
-  if (!visible.length) return null;
-  const xs = visible.flatMap(e => [e.x, e.x + (e.width ?? 0)]);
-  const ys = visible.flatMap(e => [e.y, e.y + (e.height ?? 0)]);
-  const x = Math.min(...xs), y = Math.min(...ys);
-  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+  // Single pass, no intermediate arrays and no Math.min(...spread)
+  // (spread over a huge selection can overflow the call stack).
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let seen = false;
+  for (const e of elements) {
+    if (e.isDeleted) continue;
+    seen = true;
+    if (e.x < minX) minX = e.x;
+    if (e.y < minY) minY = e.y;
+    const right = e.x + (e.width ?? 0);
+    const bottom = e.y + (e.height ?? 0);
+    if (right > maxX) maxX = right;
+    if (bottom > maxY) maxY = bottom;
+  }
+  if (!seen) return null;
+  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
 };
 
 const px2cm = (px: number, pxPerCm: number) => (px / pxPerCm).toFixed(2);
@@ -37,12 +47,28 @@ const RulerPanel: React.FC<Props> = ({ excalidrawAPI }) => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const lastAppState = useRef<AppState | null>(null);
 
+  // Issue #55: refresh runs on every Excalidraw onChange (pan/zoom/drag
+  // frames included). Bail out without setState when the selection and
+  // its bounds are unchanged, so a 5k+ pad does not re-render this panel
+  // per frame; Set lookup keeps the selection scan linear.
+  const lastRefreshKey = useRef<string | null>(null);
   const refresh = useCallback((elements: readonly ExcalidrawElement[], appState: AppState) => {
     const ids = Object.keys(appState.selectedElementIds ?? {});
-    setSelectedIds(ids);
-    if (!ids.length) { setBounds(null); return; }
-    const sel = elements.filter(e => ids.includes(e.id) && !e.isDeleted);
+    if (!ids.length) {
+      if (lastRefreshKey.current !== '') {
+        lastRefreshKey.current = '';
+        setSelectedIds([]);
+        setBounds(null);
+      }
+      return;
+    }
+    const idSet = new Set(ids);
+    const sel = elements.filter(e => idSet.has(e.id) && !e.isDeleted);
     const b = getBounds(sel);
+    const key = `${ids.join(',')}|${b ? `${b.x},${b.y},${b.w},${b.h}` : 'null'}|${pxPerCm}`;
+    if (lastRefreshKey.current === key) return;
+    lastRefreshKey.current = key;
+    setSelectedIds(ids);
     setBounds(b);
     if (b) {
       setWInput(px2cm(b.w, pxPerCm));
@@ -65,14 +91,15 @@ const RulerPanel: React.FC<Props> = ({ excalidrawAPI }) => {
     const hCm = parseFloat(newHcm);
     if (isNaN(wCm) || isNaN(hCm) || wCm <= 0 || hCm <= 0) return;
     const elements = excalidrawAPI.getSceneElementsIncludingDeleted();
-    const sel = elements.filter(e => selectedIds.includes(e.id) && !e.isDeleted);
+    const selectedSet = new Set(selectedIds);
+    const sel = elements.filter(e => selectedSet.has(e.id) && !e.isDeleted);
     if (!sel.length || !bounds) return;
 
     const scaleW = cm2px(wCm, pxPerCm) / bounds.w;
     const scaleH = cm2px(hCm, pxPerCm) / bounds.h;
 
     const updated = elements.map(el => {
-      if (!selectedIds.includes(el.id) || el.isDeleted) return el;
+      if (!selectedSet.has(el.id) || el.isDeleted) return el;
       const dx = el.x - bounds.x;
       const dy = el.y - bounds.y;
       return {

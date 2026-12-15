@@ -11,6 +11,7 @@ from datetime import datetime
 from database.database import async_session
 from domain.json_types import JsonObject
 from domain.pad import Pad
+from workers.canvas_reconcile import reconcile_elements
 
 logger = logging.getLogger(__name__)
 
@@ -298,7 +299,7 @@ class CanvasWorker:
                 # Reconcile elements if needed
                 if client_elements:
                     current_elements = pad.data.get("elements", [])
-                    reconciled_elements, elements_changed = self._reconcile_elements(current_elements, client_elements)
+                    reconciled_elements, elements_changed = reconcile_elements(current_elements, client_elements)
                     if elements_changed:
                         pad.data["elements"] = reconciled_elements
                         changes_made = True
@@ -331,103 +332,15 @@ class CanvasWorker:
                 # Update the user's appState (last writer wins - replace entirely)
                 if "appState" not in pad.data:
                     pad.data["appState"] = {}
-                    
+
+                if pad.data["appState"].get(user_id) == new_appstate:
+                    return
                 pad.data["appState"][user_id] = new_appstate
-                
+
                 await pad.cache()
             
         except Exception as e:
             print(f"Error handling appstate update for pad {pad_id}, user {user_id}: {e}")
-    
-    def _reconcile_elements(
-        self, 
-        server_elements: List[JsonObject],
-        client_elements: List[JsonObject]
-    ) -> Tuple[List[JsonObject], bool]:
-        """
-        Reconcile incoming elements with current server state.
-
-        Elements are Excalidraw objects owned by the frontend; only
-        ``id``/``version``/``versionNonce``/``index`` are read here, so
-        they stay ``JsonObject`` rather than a fake exhaustive TypedDict.
-        
-        Returns:
-            Tuple of (reconciled_elements, has_changes)
-        """
-        # Map server elements by ID for quick lookup
-        server_elements_map = {elem["id"]: elem for elem in server_elements}
-        reconciled_elements = []
-        processed_ids = set()
-        has_changes = False
-        
-        # Process client elements first
-        for client_elem in client_elements:
-            elem_id = client_elem.get("id")
-            if not elem_id or elem_id in processed_ids:
-                continue
-                
-            server_elem = server_elements_map.get(elem_id)
-            
-            # Determine if we should keep server or client version
-            if self._should_discard_client_element(server_elem, client_elem):
-                reconciled_elements.append(server_elem)
-            else:
-                reconciled_elements.append(client_elem)
-                # Check if there was an actual change
-                if not server_elem or client_elem != server_elem:
-                    has_changes = True
-                    
-            processed_ids.add(elem_id)
-            
-        # Add remaining server elements
-        for elem_id, server_elem in server_elements_map.items():
-            if elem_id not in processed_ids:
-                reconciled_elements.append(server_elem)
-                
-        # Order elements by fractional index
-        ordered_elements = self._order_by_fractional_index(reconciled_elements)
-        
-        return ordered_elements, has_changes
-    
-    def _should_discard_client_element(
-        self,
-        server_element: Optional[JsonObject],
-        client_element: JsonObject
-    ) -> bool:
-        """
-        Determine if a client element should be discarded in favor of server version.
-        """
-        if not server_element:
-            # No server version, accept client version
-            return False
-            
-        # Get versions for comparison
-        server_version = server_element.get("version", 0)
-        client_version = client_element.get("version", 0)
-        
-        # Compare versions - higher version wins
-        if client_version < server_version:
-            return True
-            
-        if client_version > server_version:
-            return False
-            
-        # If versions are equal, use versionNonce as tie-breaker
-        server_nonce = server_element.get("versionNonce", 0)
-        client_nonce = client_element.get("versionNonce", 0)
-        
-        # Lower nonce wins (same behavior as Excalidraw frontend)
-        return client_nonce > server_nonce
-    
-    def _order_by_fractional_index(self, elements: List[JsonObject]) -> List[JsonObject]:
-        """Sort elements by their fractional index."""
-        def get_sort_key(elem):
-            index = elem.get("index")
-            if not index:
-                return ("", elem.get("id", ""))
-            return (index, elem.get("id", ""))
-            
-        return sorted(elements, key=get_sort_key)
     
     async def _periodic_save_to_db(self, pad_id: UUID) -> None:
         """Periodically save pad data to database every 5 minutes."""

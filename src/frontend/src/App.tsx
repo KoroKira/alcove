@@ -293,10 +293,21 @@ export default function App() {
 
   // Track whether the current canvas has meaningful content. This powers the
   // quiet first-action prompt without intercepting canvas pointer events.
+  const canvasEmptyRef = useRef<boolean | null>(null);
   useEffect(() => {
     if (!excalidrawAPI) return;
-    const sync = () => setCanvasEmpty(excalidrawAPI.getSceneElements().length === 0);
-    sync();
+    // Issue #55: onChange fires per pan/zoom/drag frame. The old check
+    // filtered the whole scene (getSceneElements) and setState on every
+    // frame; on a 5k+ pad that is pure churn. `some` exits at the first
+    // live element and state only flips when emptiness actually changes.
+    const sync = (elements: readonly { isDeleted: boolean }[]) => {
+      const empty = !elements.some(el => !el.isDeleted);
+      if (canvasEmptyRef.current !== empty) {
+        canvasEmptyRef.current = empty;
+        setCanvasEmpty(empty);
+      }
+    };
+    sync(excalidrawAPI.getSceneElementsIncludingDeleted());
     return excalidrawAPI.onChange(sync);
   }, [excalidrawAPI]);
 
