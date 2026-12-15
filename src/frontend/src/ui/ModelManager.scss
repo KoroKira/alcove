@@ -197,10 +197,13 @@
 }
 
 .model-mgr__entry-badge {
+  color: var(--ap-text2);
   font-size: 10px;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
+
+  &--accent { color: var(--ap-accent); }
 }
 
 .model-mgr__entry-meta {

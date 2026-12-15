@@ -380,8 +380,8 @@ export async function videoReport(
   onEvent({
     kind: 'progress',
     msg: meta.chapters?.length
-      ? `📖 ${chunks.length} chapitre(s) YouTube détecté(s)`
-      : `⏱️ Découpage temporel : ${chunks.length} bloc(s) de ~4 min`,
+      ? `${chunks.length} chapitre(s) YouTube détecté(s)`
+      : `Découpage temporel : ${chunks.length} bloc(s) de ~4 min`,
   });
 
   try {
@@ -396,7 +396,7 @@ export async function videoReport(
     await Promise.all(tasks);
 
     // REDUCE — one editor pass
-    onEvent({ kind: 'progress', msg: '✍️ Rédaction du rapport…' });
+    onEvent({ kind: 'progress', msg: 'Rédaction du rapport…' });
     const md = await reduceReport(model, results.filter((x): x is ChapterAnalysis => !!x), meta);
     onEvent({ kind: 'document', content: md });
   } catch (e) {

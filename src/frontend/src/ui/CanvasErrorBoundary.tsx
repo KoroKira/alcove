@@ -1,5 +1,6 @@
 import React from 'react';
 import i18n from '../i18n';
+import AlcoveArch from './AlcoveArch';
 
 interface Props {
   children: React.ReactNode;
@@ -39,7 +40,7 @@ export default class CanvasErrorBoundary extends React.Component<Props, State> {
       return (
         <section className="canvas-error" role="alert" aria-labelledby="canvas-error-title">
           <div className="canvas-error__card">
-            <div className="canvas-error__mark" aria-hidden="true">😵</div>
+            <div className="canvas-error__mark" aria-hidden="true"><AlcoveArch size={28} /></div>
             <h1 id="canvas-error-title">{i18n.t('errors.canvasTitle')}</h1>
             <p>
               {i18n.t('errors.canvasBody')}

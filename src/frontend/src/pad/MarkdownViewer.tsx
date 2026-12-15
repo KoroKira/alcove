@@ -4,6 +4,7 @@ import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import type { NonDeleted, ExcalidrawEmbeddableElement } from '@atyrode/excalidraw/element/types';
 import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
+import { Pencil } from 'lucide-react';
 import './MarkdownViewer.scss';
 
 interface MarkdownViewerProps {
@@ -93,7 +94,7 @@ export const MarkdownViewer: React.FC<MarkdownViewerProps> = ({ element, excalid
           dangerouslySetInnerHTML={{ __html: html }}
         />
       )}
-      <button className="md-viewer__edit-btn" onClick={() => setEditing(true)} title={t('markdownViewer.editSource')}>✏️</button>
+      <button className="md-viewer__edit-btn" onClick={() => setEditing(true)} title={t('markdownViewer.editSource')} aria-label={t('markdownViewer.editSource')}><Pencil size={13} /></button>
     </div>
   );
 };

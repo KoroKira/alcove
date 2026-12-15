@@ -38,3 +38,16 @@ describe('locale parity', () => {
     });
   }
 });
+
+describe('anti-slop: no colour emoji in UI strings', () => {
+  // Typographic check/cross marks (✓ ✗ ✕) stay; pictographic emoji do not.
+  const colourEmoji = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{26FF}\u{2702}-\u{27BF}\u{2B00}-\u{2BFF}]/u;
+  for (const [code, tree] of Object.entries(locales)) {
+    it(`${code} strings carry no pictographic emoji`, () => {
+      for (const [key, value] of Object.entries(flatten(tree as Tree))) {
+        const stripped = value.replace(/[✓✗✕]/g, '');
+        expect(colourEmoji.test(stripped), `${code}:${key} = ${value}`).toBe(false);
+      }
+    });
+  }
+});

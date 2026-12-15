@@ -155,7 +155,7 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
           >
-            <FolderOpen size={36} className="obs-import__drop-icon" />
+            <FolderOpen size={20} className="obs-import__drop-icon" />
             <div className="obs-import__drop-title">{t('obsidian.dropTitle')}</div>
             <div className="obs-import__drop-sub">{t('obsidian.dropSub')}</div>
             <div className="obs-import__drop-sub">{t('obsidian.dropNote')}</div>

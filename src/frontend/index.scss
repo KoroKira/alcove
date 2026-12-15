@@ -45,7 +45,7 @@ body {
   box-shadow: var(--ap-shadow-lg, 0 12px 48px rgba(0, 0, 0, .35));
 }
 
-.canvas-error__mark { margin-bottom: 10px; font-size: 32px; line-height: 1; }
+.canvas-error__mark { margin-bottom: 10px; line-height: 1; }
 .canvas-error__card h1 { margin: 0 0 8px; font-size: 20px; }
 .canvas-error__card p { margin: 0 0 16px; color: var(--ap-text1); line-height: 1.55; }
 .canvas-error__card details { margin-bottom: 16px; }

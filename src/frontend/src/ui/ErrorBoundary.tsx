@@ -1,5 +1,6 @@
 import React from 'react';
 import i18n from '../i18n';
+import AlcoveArch from './AlcoveArch';
 
 interface Props {
   children: React.ReactNode;
@@ -63,7 +64,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
             boxShadow: 'var(--ap-shadow-lg, 0 12px 48px rgba(0,0,0,0.5))',
           }}
         >
-          <div style={{ fontSize: 40, lineHeight: 1, marginBottom: 12 }}>😵</div>
+          <div style={{ marginBottom: 12 }}><AlcoveArch size={28} /></div>
           <h1 style={{ fontSize: 18, margin: '0 0 8px' }}>
             {i18n.t('errors.appTitle')}
           </h1>

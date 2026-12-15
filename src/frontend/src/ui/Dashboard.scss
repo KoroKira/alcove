@@ -668,11 +668,8 @@
     &:hover {
       border-color: var(--ap-accent2);
       background: rgba(var(--ap-accent2-rgb), 0.06);
-      transform: translateY(-1px);
     }
   }
-
-  &__template-emoji { font-size: var(--ap-text-xl); line-height: 1; }
 
   &__template-name {
     font-size: var(--ap-text-sm);

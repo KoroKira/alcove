@@ -122,7 +122,7 @@ export default function RecallImport({ onClose, onImported }: Props) {
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
           >
-            <FolderOpen size={36} className="obs-import__drop-icon" />
+            <FolderOpen size={20} className="obs-import__drop-icon" />
             <div className="obs-import__drop-title">{t('recall.dropTitle')}</div>
             <div className="obs-import__drop-sub">{t('recall.dropSub')}</div>
             <div className="obs-import__drop-sub">{t('recall.dropNote')}</div>

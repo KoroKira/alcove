@@ -62,7 +62,6 @@ function varsToTheme(name: string, dark: boolean, vars: Record<string, string>):
   return {
     id: `custom-${Date.now()}`,
     name,
-    emoji: dark ? '🎨' : '🖼️',
     dark,
     swatches: [
       vars['--ap-bg0'] ?? '#1e1e2e',
@@ -151,7 +150,7 @@ export default function ThemeBuilder({ onClose, onSaved, onApply, initialThemeId
               <select className="theme-builder__select" aria-label={t('themeBuilder.baseLabel')} onChange={e => loadBase(e.target.value)} defaultValue="">
                 <option value="" disabled>{t('themeBuilder.chooseBase')}</option>
                 {THEMES.map(t => (
-                  <option key={t.id} value={t.id}>{t.emoji} {t.name}</option>
+                  <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
               </select>
             </div>
