@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect, useRef } from 'react';
 import { capture } from "../lib/posthog";
 import { apiFetch } from '../api/client';
+import { useToast } from '../ui/primitives';
 
 export enum SharingPolicy {
     PRIVATE = 'private',
@@ -167,6 +168,7 @@ const createNewPad = async (padType: PadType = 'canvas'): Promise<Tab> => {
 
 export const usePadTabs = (isAuthenticated?: boolean) => {
     const queryClient = useQueryClient();
+    const { toast } = useToast();
     const [selectedTabId, setSelectedTabId] = useState<string>('');
     const selectedTabIdRef = useRef(selectedTabId);
     selectedTabIdRef.current = selectedTabId;
@@ -464,7 +466,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             if (context?.previousSelectedTabId) {
                 updateSelectedTabId(context.previousSelectedTabId);
             }
-            alert(`Error leaving pad: ${err.message}`);
+            toast({ message: `Error leaving pad: ${err.message}`, tone: 'error' });
         },
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ['padTabs'] });

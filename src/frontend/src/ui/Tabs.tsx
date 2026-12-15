@@ -10,6 +10,7 @@ import { useAuthStatus } from "../hooks/useAuthStatus";
 import type { Tab } from "../hooks/usePadTabs";
 import { capture } from "../lib/posthog";
 import TabContextMenu from "./TabContextMenu";
+import { useToast } from "./primitives";
 import "./Tabs.scss";
 
 interface TabsProps {
@@ -65,6 +66,7 @@ const Tabs: React.FC<TabsProps> = ({
     updateTags,
 }) => {
     const { t } = useTranslation();
+    const { toast } = useToast();
     const { user: currentUser } = useAuthStatus();
     const { isLoading: isPadLoading, error: padError } = usePad(selectedTabId, excalidrawAPI);
     const [displayPadLoadingIndicator, setDisplayPadLoadingIndicator] = useState(false);
@@ -462,11 +464,11 @@ const Tabs: React.FC<TabsProps> = ({
                     onDelete={(padId: string) => { // This is for 'deleteOwnedPad'
                         const tabToCheck = tabs?.find((t: { id: string }) => t.id === padId);
                         if (tabToCheck?.isScratch) {
-                            alert(t('tabs.cannotDeleteScratch'));
+                            toast({ message: t('tabs.cannotDeleteScratch'), tone: 'warning' });
                             return;
                         }
                         if (tabs && tabs.length <= 1) {
-                            alert(t('tabs.cannotDeleteLast'));
+                            toast({ message: t('tabs.cannotDeleteLast'), tone: 'warning' });
                             return;
                         }
 

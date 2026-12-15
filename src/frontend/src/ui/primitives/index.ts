@@ -5,6 +5,8 @@ export type { InputProps } from './Input';
 export { Dialog } from './Dialog';
 export type { DialogProps } from './Dialog';
 export { ToastProvider, useToast } from './Toast';
+export { ConfirmProvider, useConfirm } from './Confirm';
+export type { ConfirmFn, ConfirmOptions } from './Confirm';
 export type { ToastOptions, ToastTone } from './Toast';
 export { Badge, EmptyState, Kbd, Skeleton } from './misc';
 export type { BadgeTone, EmptyStateProps, SkeletonProps } from './misc';

@@ -1150,6 +1150,7 @@
   "common": {
     "close": "Fermer",
     "cancel": "Annuler",
+    "confirm": "Confirmer",
     "rename": "Renommer",
     "retry": "Réessayer",
     "loading": "Chargement…",

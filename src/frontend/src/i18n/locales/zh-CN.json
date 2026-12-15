@@ -1150,6 +1150,7 @@
   "common": {
     "close": "关闭",
     "cancel": "取消",
+    "confirm": "确认",
     "rename": "重命名",
     "retry": "重试",
     "loading": "加载中…",
