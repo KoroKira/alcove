@@ -229,6 +229,9 @@ function CommentItem({ comment }: { comment: ApiGuestComment }) {
             </span>
           )}
         </p>
+        {comment.anchor_quote && (
+          <p className="guest-page__comment-anchor">« {comment.anchor_quote} »</p>
+        )}
         <p className="guest-page__comment-body">
           {comment.deleted ? t('comments.deleted') : comment.body}
         </p>

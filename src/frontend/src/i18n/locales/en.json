@@ -1905,6 +1905,11 @@
     "mentionHint": "Mention someone with access to this pad",
     "actionError": "That action failed. Try again.",
     "anchor": "About: {{label}}",
+    "commentSelection": "Comment on selection",
+    "anchorPending": "Thread anchored to:",
+    "anchorRemove": "Remove anchor",
+    "anchorOrphan": "Passage no longer found in the pad (text edited or deleted).",
+    "anchorLocate": "Show the passage in the pad",
     "toggle": "Pad comments"
   },
   "share": {

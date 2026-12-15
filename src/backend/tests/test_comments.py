@@ -454,3 +454,59 @@ def test_fine_grained_roles_gate_commenting(env):
     )
     assert resp.status_code == 200, resp.text
     assert resp.json()["resolved_by"] == str(ADMIN)
+
+
+def test_text_selection_anchor_roundtrip(env):
+    client, state, _factory = env
+    resp = post(
+        client, body="Pourquoi ce chiffre ?",
+        anchor_quote="le rendement chute de 12 %",
+        anchor_prefix="En régime transitoire, ",
+        anchor_suffix=" dès que la boucle sature.",
+        anchor_start=128, anchor_end=155,
+    )
+    assert resp.status_code == 201, resp.text
+    root = resp.json()
+    assert root["anchor_quote"] == "le rendement chute de 12 %"
+    assert root["anchor_prefix"] == "En régime transitoire, "
+    assert root["anchor_suffix"] == " dès que la boucle sature."
+    assert root["anchor_start"] == 128 and root["anchor_end"] == 155
+    # Legacy id/label stay meaningful for older clients and MCP reads.
+    assert root["anchor_id"] == "text-selection"
+    assert root["anchor_label"] == "le rendement chute de 12 %"
+
+    thread = client.get(f"/api/pad/{PAD_ID}/comments").json()["threads"][0]
+    assert thread["anchor_quote"] == "le rendement chute de 12 %"
+
+    # A reply never carries the anchor, even if the client sends one.
+    resp = post(client, body="Réponse", parent_id=root["id"],
+                anchor_quote="autre passage", anchor_start=0, anchor_end=13)
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["anchor_quote"] is None
+    assert resp.json()["anchor_start"] is None
+
+
+def test_text_selection_anchor_validation(env):
+    client, state, _factory = env
+    # Quote without offsets: partial anchors are rejected, not stored.
+    resp = post(client, body="x", anchor_quote="passage")
+    assert resp.status_code == 422, resp.text
+    # Blank quote.
+    resp = post(client, body="x", anchor_quote="   ",
+                anchor_start=0, anchor_end=3)
+    assert resp.status_code == 422, resp.text
+    # Inverted / empty span.
+    resp = post(client, body="x", anchor_quote="passage",
+                anchor_start=10, anchor_end=10)
+    assert resp.status_code == 422, resp.text
+    # Span wildly larger than the quote.
+    resp = post(client, body="x", anchor_quote="court",
+                anchor_start=0, anchor_end=99999)
+    assert resp.status_code == 422, resp.text
+    # Oversized quote.
+    resp = post(client, body="x", anchor_quote="a" * 2001,
+                anchor_start=0, anchor_end=2001)
+    assert resp.status_code == 422, resp.text
+    # Nothing was stored by the rejected attempts.
+    body = client.get(f"/api/pad/{PAD_ID}/comments").json()
+    assert body["threads"] == []

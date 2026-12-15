@@ -34,6 +34,7 @@ import type { GanttData } from './pad/GanttPad';
 const DatabasePad = lazy(() => import('./pad/DatabasePad'));
 import type { DatabaseData } from './pad/DatabasePad';
 import { apiFetch } from './api/client';
+import type { TextAnchor } from './lib/commentAnchors';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import OfflineBanner from './ui/OfflineBanner';
@@ -187,6 +188,23 @@ export default function App() {
   const [splitDocId, setSplitDocId] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  // Selection-anchored comments (#73): the pending anchor draft, the
+  // thread a highlight click asked to focus, orphan anchors reported
+  // by the document pad, and passage-reveal requests from the panel.
+  // Each carries its pad id so switching pads never leaks state across.
+  const [pendingAnchor, setPendingAnchor] = useState<{
+    padId: string; anchor: TextAnchor;
+  } | null>(null);
+  const [focusThread, setFocusThread] = useState<{
+    padId: string; threadId: string; nonce: number;
+  } | null>(null);
+  const [orphanAnchors, setOrphanAnchors] = useState<{
+    padId: string; threadIds: string[];
+  } | null>(null);
+  const [locateThread, setLocateThread] = useState<{
+    padId: string; threadId: string; nonce: number;
+  } | null>(null);
+  const [commentsVersion, setCommentsVersion] = useState(0);
   const [aiDocContent, setAiDocContent] = useState<string | undefined>(undefined);
   const [aiContentToInsert, setAiContentToInsert] = useState<string | null>(null);
   const [pendingDocContent, setPendingDocContent] = useState<string | null>(null);
@@ -750,6 +768,25 @@ export default function App() {
               onContentChange={setAiDocContent}
               contentToAppend={aiContentToInsert}
               onContentAppended={() => setAiContentToInsert(null)}
+              onRequestCommentAnchor={(anchor) => {
+                if (!selectedTabId) return;
+                setPendingAnchor({ padId: selectedTabId, anchor });
+                setCommentsOpen(true);
+              }}
+              onOpenCommentThread={(threadId) => {
+                if (!selectedTabId) return;
+                setFocusThread({ padId: selectedTabId, threadId, nonce: Date.now() });
+                setCommentsOpen(true);
+              }}
+              commentsVersion={commentsVersion}
+              locateThreadRequest={
+                locateThread && locateThread.padId === selectedTabId
+                  ? { threadId: locateThread.threadId, nonce: locateThread.nonce }
+                  : null
+              }
+              onAnchorOrphansChange={(threadIds) => {
+                if (selectedTabId) setOrphanAnchors({ padId: selectedTabId, threadIds });
+              }}
               {...(selectedTab?.sourceUrl !== undefined ? { sourceUrl: selectedTab.sourceUrl } : {})}
             />
           </Suspense>
@@ -893,6 +930,26 @@ export default function App() {
             padId={selectedTabId}
             {...(selectedTab?.title !== undefined ? { padTitle: selectedTab.title } : {})}
             onClose={() => setCommentsOpen(false)}
+            pendingAnchor={
+              pendingAnchor && pendingAnchor.padId === selectedTabId
+                ? pendingAnchor.anchor : null
+            }
+            onClearPendingAnchor={() => setPendingAnchor(null)}
+            focusThreadId={
+              focusThread && focusThread.padId === selectedTabId
+                ? focusThread.threadId : null
+            }
+            focusThreadNonce={focusThread?.nonce}
+            orphanThreadIds={
+              orphanAnchors && orphanAnchors.padId === selectedTabId
+                ? orphanAnchors.threadIds : []
+            }
+            onLocateThread={(threadId) => {
+              if (selectedTabId) {
+                setLocateThread({ padId: selectedTabId, threadId, nonce: Date.now() });
+              }
+            }}
+            onChanged={() => setCommentsVersion(v => v + 1)}
           />
         </Suspense>
       )}

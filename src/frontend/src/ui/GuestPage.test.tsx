@@ -30,7 +30,9 @@ const threads = [{
   id: 'c-1', pad_id: 'pad-1', parent_id: null,
   author: { id: null, username: '', name: 'Gwen', guest: true },
   body: 'Premier commentaire invité', deleted: false,
-  anchor_id: null, anchor_label: null, mentioned_user_ids: [],
+  anchor_id: null, anchor_label: null, anchor_quote: null,
+  anchor_prefix: null, anchor_suffix: null, anchor_start: null,
+  anchor_end: null, mentioned_user_ids: [],
   resolved_at: null, resolved_by: null, edited_at: null,
   created_at: '2026-12-15T11:00:00Z', mine: false, replies: [],
 }];

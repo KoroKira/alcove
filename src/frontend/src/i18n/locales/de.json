@@ -1905,6 +1905,11 @@
     "mentionHint": "Person mit Zugriff auf dieses Pad erwähnen",
     "actionError": "Die Aktion ist fehlgeschlagen. Bitte erneut versuchen.",
     "anchor": "Zu: {{label}}",
+    "commentSelection": "Auswahl kommentieren",
+    "anchorPending": "Thema verankert an:",
+    "anchorRemove": "Anker entfernen",
+    "anchorOrphan": "Textstelle im Pad nicht mehr gefunden (geändert oder gelöscht).",
+    "anchorLocate": "Textstelle im Pad anzeigen",
     "toggle": "Pad-Kommentare"
   },
   "share": {

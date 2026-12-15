@@ -1905,6 +1905,11 @@
     "mentionHint": "Mencionar a alguien con acceso a este pad",
     "actionError": "La acción falló. Inténtalo de nuevo.",
     "anchor": "Sobre: {{label}}",
+    "commentSelection": "Comentar la selección",
+    "anchorPending": "Hilo anclado a:",
+    "anchorRemove": "Quitar el ancla",
+    "anchorOrphan": "Pasaje ya no encontrado en el pad (texto editado o borrado).",
+    "anchorLocate": "Ver el pasaje en el pad",
     "toggle": "Comentarios del pad"
   },
   "share": {

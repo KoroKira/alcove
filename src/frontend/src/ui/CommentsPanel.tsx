@@ -2,15 +2,16 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { Check, MessageSquare, RotateCcw, X } from 'lucide-react';
 import { apiRequest } from '../api/client';
+import { plainQuote, type TextAnchor } from '../lib/commentAnchors';
 import { Button, EmptyState, IconButton, useConfirm, useToast } from './primitives';
 import './CommentsPanel.scss';
 
 /**
- * Pad comments (issue #73): one-level threads anchored to the pad,
- * @mentions among people with pad access, author edit/delete and
- * resolve/reopen. Matte panel, violet kept for mentions and the
- * resolved marker only. The REST list is the source of truth; every
- * mutation refetches it.
+ * Pad comments (issue #73): one-level threads anchored to the pad or
+ * to a text selection inside it, @mentions among people with pad
+ * access, author edit/delete and resolve/reopen. Matte panel, violet
+ * kept for mentions, the resolved marker and anchor quotes. The REST
+ * list is the source of truth; every mutation refetches it.
  */
 
 export interface PadComment {
@@ -22,6 +23,11 @@ export interface PadComment {
   deleted: boolean;
   anchor_id: string | null;
   anchor_label: string | null;
+  anchor_quote: string | null;
+  anchor_prefix: string | null;
+  anchor_suffix: string | null;
+  anchor_start: number | null;
+  anchor_end: number | null;
   mentioned_user_ids: string[];
   resolved_at: string | null;
   resolved_by: string | null;
@@ -172,9 +178,24 @@ interface CommentsPanelProps {
   padId: string;
   padTitle?: string | undefined;
   onClose: () => void;
+  /** Selection anchor waiting for its first comment (document pads). */
+  pendingAnchor?: TextAnchor | null | undefined;
+  onClearPendingAnchor?: (() => void) | undefined;
+  /** Thread to scroll to and flash (highlight click in the pad). */
+  focusThreadId?: string | null | undefined;
+  focusThreadNonce?: number | undefined;
+  /** Anchored threads whose passage no longer exists in the pad. */
+  orphanThreadIds?: string[] | undefined;
+  /** Ask the pad to reveal an anchored passage. */
+  onLocateThread?: ((threadId: string) => void) | undefined;
+  /** Fired after any successful mutation (anchor highlights refresh). */
+  onChanged?: (() => void) | undefined;
 }
 
-const CommentsPanel: React.FC<CommentsPanelProps> = ({ padId, padTitle, onClose }) => {
+const CommentsPanel: React.FC<CommentsPanelProps> = ({
+  padId, padTitle, onClose, pendingAnchor, onClearPendingAnchor,
+  focusThreadId, focusThreadNonce, orphanThreadIds, onLocateThread, onChanged,
+}) => {
   const { t, i18n } = useTranslation();
   const confirm = useConfirm();
   const { toast } = useToast();
@@ -208,11 +229,31 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({ padId, padTitle, onClose 
     try {
       await request();
       await refresh();
+      onChanged?.();
     } catch {
       toast({ message: t('comments.actionError'), tone: 'error' });
       throw new Error('comment action failed');
     }
-  }, [refresh, t, toast]);
+  }, [refresh, t, toast, onChanged]);
+
+  // Highlight click in the pad: bring the thread into view and flash it.
+  const [flashThreadId, setFlashThreadId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusThreadId || !data) return;
+    const el = document.getElementById(`comment-thread-${focusThreadId}`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setFlashThreadId(focusThreadId);
+    const timer = setTimeout(() => setFlashThreadId(null), 1600);
+    return () => clearTimeout(timer);
+  }, [focusThreadId, focusThreadNonce, data]);
+
+  // A fresh selection anchor: put the caret in the footer composer.
+  const footerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!pendingAnchor) return;
+    footerRef.current?.querySelector('textarea')?.focus();
+  }, [pendingAnchor]);
 
   const usernames = useMemo(
     () => new Set((data?.participants ?? []).map(p => p.username.toLowerCase())),
@@ -253,11 +294,31 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({ padId, padTitle, onClose 
             </span>
           )}
         </div>
-        {isRoot && comment.anchor_label && (
+        {isRoot && comment.anchor_quote ? (
+          <div className="comments-panel__anchor-quote">
+            {onLocateThread && !(orphanThreadIds ?? []).includes(comment.id) ? (
+              <button
+                type="button"
+                className="comments-panel__anchor-locate"
+                title={t('comments.anchorLocate')}
+                onClick={() => onLocateThread(comment.id)}
+              >
+                « {plainQuote(comment.anchor_quote)} »
+              </button>
+            ) : (
+              <span>« {plainQuote(comment.anchor_quote)} »</span>
+            )}
+            {(orphanThreadIds ?? []).includes(comment.id) && (
+              <span className="comments-panel__anchor-orphan">
+                {t('comments.anchorOrphan')}
+              </span>
+            )}
+          </div>
+        ) : isRoot && comment.anchor_label ? (
           <div className="comments-panel__anchor">
             {t('comments.anchor', { label: comment.anchor_label })}
           </div>
-        )}
+        ) : null}
         {editing === comment.id ? (
           <Composer
             participants={data?.participants ?? []}
@@ -369,7 +430,8 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({ padId, padTitle, onClose 
             {visibleThreads.map(thread => (
               <li
                 key={thread.id}
-                className={`comments-panel__thread${thread.resolved_at ? ' comments-panel__thread--resolved' : ''}`}
+                id={`comment-thread-${thread.id}`}
+                className={`comments-panel__thread${thread.resolved_at ? ' comments-panel__thread--resolved' : ''}${flashThreadId === thread.id ? ' comments-panel__thread--flash' : ''}`}
               >
                 {renderComment(thread, true)}
                 {thread.replies.length > 0 && (
@@ -403,7 +465,7 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({ padId, padTitle, onClose 
         )}
       </div>
 
-      <footer className="comments-panel__footer">
+      <footer className="comments-panel__footer" ref={footerRef}>
         {data && data.threads.some(thread => thread.resolved_at) && (
           <label className="comments-panel__show-resolved">
             <input
@@ -415,16 +477,47 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({ padId, padTitle, onClose 
           </label>
         )}
         {data?.can_comment ? (
-          <Composer
-            participants={data.participants}
-            placeholder={t('comments.placeholder')}
-            submitLabel={t('comments.post')}
-            onSubmit={async (body, mentionUserIds) => {
-              await mutate(() => apiRequest(`/api/pad/${padId}/comments`, {
-                method: 'POST', body: { body, mention_user_ids: mentionUserIds },
-              }));
-            }}
-          />
+          <>
+            {pendingAnchor && (
+              <div className="comments-panel__pending-anchor">
+                <span className="comments-panel__pending-label">
+                  {t('comments.anchorPending')}
+                </span>
+                <span className="comments-panel__pending-quote">
+                  « {plainQuote(pendingAnchor.quote)} »
+                </span>
+                <IconButton
+                  label={t('comments.anchorRemove')}
+                  size="sm"
+                  onClick={() => onClearPendingAnchor?.()}
+                >
+                  <X size={13} aria-hidden="true" />
+                </IconButton>
+              </div>
+            )}
+            <Composer
+              participants={data.participants}
+              placeholder={t('comments.placeholder')}
+              submitLabel={t('comments.post')}
+              onSubmit={async (body, mentionUserIds) => {
+                await mutate(() => apiRequest(`/api/pad/${padId}/comments`, {
+                  method: 'POST',
+                  body: {
+                    body,
+                    mention_user_ids: mentionUserIds,
+                    ...(pendingAnchor ? {
+                      anchor_quote: pendingAnchor.quote,
+                      anchor_prefix: pendingAnchor.prefix,
+                      anchor_suffix: pendingAnchor.suffix,
+                      anchor_start: pendingAnchor.start,
+                      anchor_end: pendingAnchor.end,
+                    } : {}),
+                  },
+                }));
+                onClearPendingAnchor?.();
+              }}
+            />
+          </>
         ) : data ? (
           <p className="comments-panel__notice">{t('comments.readOnly')}</p>
         ) : null}

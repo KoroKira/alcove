@@ -63,6 +63,12 @@ from database.models.user_model import UserStore
 MAX_BODY_CHARS = 4000
 MAX_MENTIONS = 20
 MAX_GUEST_NAME_CHARS = 80
+# Text-selection anchors (#73): the quote is a snapshot of the selected
+# source text; prefix/suffix are the surrounding context used to
+# re-locate it after edits, start/end the offsets at creation time.
+MAX_ANCHOR_QUOTE_CHARS = 2000
+MAX_ANCHOR_CONTEXT_CHARS = 120
+TEXT_SELECTION_ANCHOR_ID = "text-selection"
 _MENTION_TOKEN = re.compile(r"(?<![\w@])@([A-Za-z0-9][A-Za-z0-9._-]{0,63})")
 
 
@@ -210,6 +216,11 @@ class CommentService:
             "deleted": deleted,
             "anchor_id": row.anchor_id,
             "anchor_label": row.anchor_label,
+            "anchor_quote": row.anchor_quote,
+            "anchor_prefix": row.anchor_prefix,
+            "anchor_suffix": row.anchor_suffix,
+            "anchor_start": row.anchor_start,
+            "anchor_end": row.anchor_end,
             "mentioned_user_ids": list(row.mentioned_user_ids or []),
             "resolved_at": row.resolved_at.isoformat() if row.resolved_at else None,
             "resolved_by": str(row.resolved_by) if row.resolved_by else None,
@@ -319,6 +330,50 @@ class CommentService:
     # ── Writes ────────────────────────────────────────────────────────
 
     @staticmethod
+    def _clean_anchor(
+        anchor_quote: Optional[str],
+        anchor_prefix: Optional[str],
+        anchor_suffix: Optional[str],
+        anchor_start: Optional[int],
+        anchor_end: Optional[int],
+    ) -> dict[str, Any]:
+        """Validate a text-selection anchor; all-or-nothing.
+
+        Returns the column values to store (all None when no anchor was
+        supplied). A partial anchor is rejected rather than stored
+        half-broken: the client either sends a full quote + context +
+        offsets, or no selection anchor at all.
+        """
+        empty = {
+            "anchor_quote": None, "anchor_prefix": None,
+            "anchor_suffix": None, "anchor_start": None, "anchor_end": None,
+        }
+        if anchor_quote is None and anchor_start is None and anchor_end is None:
+            return empty
+        quote = (anchor_quote or "").strip()
+        if not quote:
+            raise ValidationError("Anchor quote is empty")
+        if len(quote) > MAX_ANCHOR_QUOTE_CHARS:
+            raise ValidationError(
+                f"Anchor quote exceeds {MAX_ANCHOR_QUOTE_CHARS} characters"
+            )
+        if anchor_start is None or anchor_end is None:
+            raise ValidationError("Anchor offsets are required with a quote")
+        if anchor_start < 0 or anchor_end <= anchor_start:
+            raise ValidationError("Anchor offsets are invalid")
+        # The span may be a little wider than the quote (markdown markers
+        # inside a preview selection, trimmed ends), never wildly so.
+        if anchor_end - anchor_start > len(quote) + MAX_ANCHOR_QUOTE_CHARS:
+            raise ValidationError("Anchor span is too large for its quote")
+        return {
+            "anchor_quote": quote,
+            "anchor_prefix": (anchor_prefix or "")[-MAX_ANCHOR_CONTEXT_CHARS:] or None,
+            "anchor_suffix": (anchor_suffix or "")[:MAX_ANCHOR_CONTEXT_CHARS] or None,
+            "anchor_start": anchor_start,
+            "anchor_end": anchor_end,
+        }
+
+    @staticmethod
     def _clean_body(body: str) -> str:
         cleaned = (body or "").strip()
         if not cleaned:
@@ -347,6 +402,11 @@ class CommentService:
         parent_id: Optional[UUID] = None,
         anchor_id: Optional[str] = None,
         anchor_label: Optional[str] = None,
+        anchor_quote: Optional[str] = None,
+        anchor_prefix: Optional[str] = None,
+        anchor_suffix: Optional[str] = None,
+        anchor_start: Optional[int] = None,
+        anchor_end: Optional[int] = None,
         mention_user_ids: Optional[list[UUID]] = None,
     ) -> dict[str, Any]:
         pad = await self._get_pad(pad_id)
@@ -359,6 +419,16 @@ class CommentService:
             root = parent if parent.parent_id is None else await self._get_comment(pad, parent.parent_id)
             anchor_id = None
             anchor_label = None
+            anchor_quote = anchor_prefix = anchor_suffix = None
+            anchor_start = anchor_end = None
+        anchor = self._clean_anchor(
+            anchor_quote, anchor_prefix, anchor_suffix, anchor_start, anchor_end
+        )
+        if anchor["anchor_quote"] is not None:
+            # Keep the legacy id/label pair meaningful for older clients
+            # and the MCP read: the label is the quote snapshot.
+            anchor_id = anchor_id or TEXT_SELECTION_ANCHOR_ID
+            anchor_label = anchor_label or anchor["anchor_quote"][:200]
         mentioned = await self._resolve_mentions(pad, cleaned, mention_user_ids)
         now = datetime.now(timezone.utc)
         row = PadCommentStore(
@@ -372,6 +442,7 @@ class CommentService:
             body=cleaned,
             anchor_id=(anchor_id or None) and anchor_id.strip()[:200],
             anchor_label=(anchor_label or None) and anchor_label.strip()[:200],
+            **anchor,
             mentioned_user_ids=[str(u) for u in mentioned],
         )
         self.session.add(row)

@@ -294,6 +294,17 @@
   gap: 3px;
 }
 
+.guest-page__comment-anchor {
+  margin: 0 0 4px;
+  padding: 4px 8px;
+  border-left: 2px solid #534ab7;
+  background: var(--ap-bg2);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ap-text1);
+  overflow-wrap: anywhere;
+}
+
 .guest-page__comment-body {
   margin: 0;
   font-size: 14px;

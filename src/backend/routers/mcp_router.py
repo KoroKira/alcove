@@ -396,6 +396,7 @@ class McpComment(TypedDict):
     body: str
     deleted: bool
     anchor_label: Optional[str]
+    anchor_quote: Optional[str]
     resolved: bool
     created_at: Optional[str]
     replies: List["McpComment"]
@@ -1567,6 +1568,7 @@ async def _tool_read_pad_comments(
             "body": item["body"],
             "deleted": item["deleted"],
             "anchor_label": item["anchor_label"],
+            "anchor_quote": item.get("anchor_quote"),
             "resolved": item["resolved_at"] is not None,
             "created_at": item["created_at"],
             "replies": [shape(reply) for reply in item["replies"]],
