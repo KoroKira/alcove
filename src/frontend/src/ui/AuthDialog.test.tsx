@@ -2,9 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AuthDialog from './AuthDialog';
 
-vi.mock('@atyrode/excalidraw', () => ({
-  Dialog: ({ title, children }: { title?: React.ReactNode; children: React.ReactNode }) => <div>{title}{children}</div>,
-}));
+// No Excalidraw mock: the gate is standalone markup since issue #34.
 vi.mock('../hooks/useAppConfig', () => ({ useAppConfig: () => ({ config: undefined }) }));
 vi.mock('../lib/posthog', () => ({ capture: vi.fn() }));
 

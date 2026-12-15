@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
 
-import "@atyrode/excalidraw/index.css";
+// Excalidraw CSS is imported by the lazy CanvasView chunk (issue #34).
 import "./index.scss";
 
 import App from "./src/App";

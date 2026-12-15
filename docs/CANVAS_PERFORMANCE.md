@@ -120,3 +120,57 @@ documented here as a known cost, not changed in this lot.
 - Deleted elements are never garbage-collected from the scene, so a pad
   that once held 10k elements keeps paying for them. A tombstone GC is
   future work and must be coordinated across peers before it is safe.
+
+## Lazy-loading Excalidraw (issue #34, 2026-12-15)
+
+Decision: **lazy-load**. The canvas subtree (`Excalidraw`, `MainMenu`,
+`MainMenuConfig`, `Collab`, the embeddable renderer and the fork's CSS)
+moved from `App.tsx`/`index.tsx` into `src/ui/CanvasView.tsx`, fetched
+via dynamic `import()` only when a canvas is actually on screen
+(authenticated, dashboard closed, canvas pad selected, or split view).
+Once loaded it stays mounted, so returning from the dashboard keeps the
+scene and the collab socket alive. The sign-in gate no longer uses
+Excalidraw's `Dialog`, so a signed-out visitor never downloads the fork
+to see the login button.
+
+Measured on node-01 (`yarn build`, gzip level 9, "initial" = every
+JS/CSS referenced by `dist/index.html`, i.e. script + modulepreload +
+stylesheet):
+
+| | before | after |
+|---|---:|---:|
+| initial payload, raw | 5,285,321 B | 893,550 B |
+| initial payload, gzip | 1,745,515 B | 276,205 B (−84%) |
+| Excalidraw JS in initial | 4,081,446 B (1,404,813 gzip) | 0 |
+| Excalidraw CSS in initial | 142,763 B (22,228 gzip) | 0 (lazy, 160,107 B with CanvasView styles) |
+| canvas lazy payload | — (was initial) | ~3.62 MB raw / ~1.29 MB gzip, fr/en locales only |
+
+First paint on the dashboard (the default landing), document/kanban/
+gantt/database pads, settings and the sign-in gate no longer download,
+parse or execute the fork. Time-to-canvas on first open pays the lazy
+payload above (~1.29 MB gzip; at 10 Mb/s ≈ 1 s of transfer, less on
+repeat visits: the chunks stay in the PWA precache, so an installed
+PWA opens the canvas from cache and offline canvas keeps working).
+Self-hosted `/fonts` are unchanged and still excluded from the precache.
+
+Two traps worth remembering:
+
+1. **Manual chunks for big lazy libs are poison here.** With
+   `manualChunks` forcing an `excalidraw` chunk, shared CJS wrappers
+   (React) were parked inside it, so every initial chunk imported from
+   the 4 MB chunk and Vite modulepreloaded it despite the dynamic
+   import. Removing only the excalidraw rule moved the same trap to
+   the `mermaid` manual chunk (1.47 MB gzip preloaded). The fix is no
+   manual chunks for excalidraw/monaco/mermaid/katex — natural
+   splitting behind the dynamic imports — while keeping the small
+   always-loaded vendor chunks (react/query/i18n/markdown). Trade-off:
+   the PWA precache manifest grows from 167 to 450 entries (locales
+   and language chunks split naturally) at the same total bytes
+   (~15.8 MiB); trimming non-fr/en locales from the precache is a
+   possible follow-up.
+2. **Collab now connects when the canvas first opens**, not behind the
+   dashboard. Presence/collab semantics while viewing a canvas are
+   unchanged (`Collab` component untouched, embeddables untouched);
+   a user who never opens a canvas in a session simply never opens
+   the socket. `usePad` already applied the fetched scene whenever
+   the imperative API appeared, so no data path changed.
