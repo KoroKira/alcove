@@ -22,6 +22,7 @@ import { agenticRagChat } from '../lib/rag';
 import { Message } from '../lib/chatTypes';
 import { getActivePersonaInstructions } from '../lib/personas';
 import ChatMessage from './ChatMessage';
+import PromptExamples from './PromptExamples';
 import PersonaPicker from './PersonaPicker';
 import './AIPanel.scss'; // ai-msg__* / ai-panel__empty rules — shared with ChatMessage
 import './ChatView.scss';
@@ -91,6 +92,7 @@ export default function ChatView({ onClose }: Props) {
   const [streaming, setStreaming] = useState(false);
   const [historyFilter, setHistoryFilter] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const loadConversations = useCallback(async () => {
@@ -332,9 +334,13 @@ export default function ChatView({ onClose }: Props) {
 
         <div className="chatview-main__messages">
           {messages.length === 0 && (
-            <div className="ai-panel__empty">
-              <MessageSquare size={32} />
-              <div>{t('ai.ragPlaceholder')}</div>
+            <div className="ai-panel__empty-guided">
+              <p className="ai-panel__empty-title">{t('ai.ragPlaceholder')}</p>
+              <PromptExamples
+                label={t('ai.examplesLabel')}
+                examples={[t('ai.exampleRag1'), t('ai.exampleRag2'), t('ai.exampleRag3')]}
+                onPick={example => { setQuery(example); inputRef.current?.focus(); }}
+              />
             </div>
           )}
           {messages.map((msg, i) => (
@@ -353,6 +359,7 @@ export default function ChatView({ onClose }: Props) {
 
         <div className="chatview-main__input-area">
           <textarea
+            ref={inputRef}
             className="chatview-main__input"
             placeholder={t('ai.ragInputPlaceholder')}
             value={query}

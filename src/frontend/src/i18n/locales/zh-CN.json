@@ -116,7 +116,17 @@
     "quizSavedToQueue": "已加入你的复习队列。",
     "quizSaveFailed": "保存失败，请重试。",
     "listenProgress": "朗读进度",
-    "listenRate": "播放速度"
+    "listenRate": "播放速度",
+    "examplesLabel": "示例: 点击填入，修改后再发送",
+    "exampleDoc1": "用 5 个要点总结这个 pad，保留其中的数字和日期。",
+    "exampleDoc2": "列出这个 pad 中已做的决定和仍未解决的事项。",
+    "exampleDoc3": "把这个 pad 变成下一步行动，注明负责人和期限（如有）。",
+    "exampleGeneral1": "帮我整理一份会议笔记：背景、决定、行动项。",
+    "exampleGeneral2": "为 [项目] 做一个 5 步计划，并指出需要注意的风险。",
+    "exampleGeneral3": "把这段文字改得更简单，不要丢失数字：[粘贴你的文字]",
+    "exampleRag1": "我关于 [主题] 记了什么？请引用来源 pad。",
+    "exampleRag2": "找出我最近关于 [主题] 的决定，并说明还有什么未解决。",
+    "exampleRag3": "比较我的笔记对 [选项 A] 和 [选项 B] 的说法。"
   },
   "auth": {
     "signIn": "登录",
@@ -1024,7 +1034,7 @@
   "onboarding": {
     "stepLabel": "第 {{current}} 步，共 {{total}} 步",
     "welcomeTitle": "欢迎使用",
-    "welcomeSubtitle": "你的一体化工作区——画布、笔记、看板、甘特图、AI，尽在一处。",
+    "welcomeSubtitle": "画布、文档、看板和甘特图都在你自己托管的 pad 里，AI 在你自己的机器上运行。",
     "start": "开始",
     "skip": "跳过",
     "checkingAi": "正在检查本地 AI…",

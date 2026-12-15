@@ -68,28 +68,26 @@
   to { transform: rotate(360deg); }
 }
 
-.onboarding__logo {
-  align-items: center;
-  background: rgba(var(--ap-accent-rgb, 240,104,0), 0.12);
-  border: 1px solid rgba(var(--ap-accent-rgb, 240,104,0), 0.2);
-  border-radius: 20px;
-  color: var(--ap-accent, var(--ap-accent));
+/* The Alcove arch is the only brand motif here: flat violet, discreet,
+   no tinted rounded box, no glow. */
+.onboarding__arch {
   display: flex;
   justify-content: center;
-  margin-bottom: 24px;
-  padding: 20px;
+  margin-bottom: 20px;
+}
 
-  &--done {
-    background: rgba(var(--ap-green-rgb), 0.12);
-    border-color: rgba(var(--ap-green-rgb), 0.2);
-    color: var(--ap-green, var(--ap-green));
-    font-size: 36px;
-    font-weight: var(--ap-weight-semibold);
-  }
+.onboarding__status-icon {
+  color: var(--ap-text2);
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
+
+  &--done { color: var(--ap-green); }
 }
 
 .onboarding__h1 {
   color: var(--ap-text0, var(--ap-text0));
+  font-family: var(--ap-font-ui);
   font-size: var(--ap-text-xl);
   font-weight: var(--ap-weight-semibold);
   letter-spacing: -0.02em;
@@ -99,15 +97,14 @@
 
 .onboarding__h2 {
   color: var(--ap-text0, var(--ap-text0));
+  font-family: var(--ap-font-ui);
   font-size: var(--ap-text-lg);
   font-weight: var(--ap-weight-semibold);
   margin: 0 0 12px;
 }
 
 .onboarding__accent {
-  background: linear-gradient(135deg, var(--ap-accent, var(--ap-accent)), var(--ap-accent2, var(--ap-accent2)));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--ap-accent);
 }
 
 .onboarding__p {
@@ -133,28 +130,35 @@
 }
 
 .onboarding__pad-card {
-  align-items: center;
-  background: var(--ap-bg2, var(--ap-bg2));
-  border: 2px solid transparent;
-  border-radius: var(--ap-radius-lg);
+  align-items: flex-start;
+  background: color-mix(in srgb, var(--ap-text0) 3%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ap-text0) 14%, transparent);
+  border-radius: var(--ap-radius-md);
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: var(--ap-space-2);
-  padding: 20px 14px;
-  text-align: center;
-  transition: all var(--ap-motion-fast);
+  font: inherit;
+  gap: var(--ap-space-1);
+  padding: 14px;
+  text-align: left;
+  transition: border-color var(--ap-motion-fast);
 
   &:hover {
-    border-color: color-mix(in srgb, var(--card-color) 50%, transparent);
-    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--ap-accent) 55%, transparent);
   }
 
-  &--active { border-color: var(--card-color) !important; }
+  &:focus-visible {
+    border-color: var(--ap-accent);
+    outline: 2px solid color-mix(in srgb, var(--ap-accent) 45%, transparent);
+    outline-offset: 1px;
+  }
+
+  &--active { border-color: var(--ap-accent); }
 }
 
 .onboarding__pad-icon {
-  color: var(--card-color, var(--ap-accent));
+  color: var(--ap-accent);
+  display: flex;
 }
 
 .onboarding__pad-label {
@@ -179,8 +183,9 @@
 
 .onboarding__tip {
   align-items: center;
-  background: var(--ap-bg2, var(--ap-bg2));
-  border-radius: var(--ap-radius-lg);
+  background: color-mix(in srgb, var(--ap-text0) 3%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ap-text0) 12%, transparent);
+  border-radius: var(--ap-radius-md);
   color: var(--ap-text0, var(--ap-text0));
   display: flex;
   font-size: var(--ap-text-sm);

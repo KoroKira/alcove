@@ -161,3 +161,27 @@ describe('CommandPalette unified ⌘K full-text search', () => {
     expect(onClose).toHaveBeenCalled();
   });
 });
+
+describe('CommandPalette snippet cleanup (anti-slop)', () => {
+  it('shows a clean plain-text snippet, not raw Markdown', async () => {
+    vi.mocked(apiV1.search).mockResolvedValue([
+      {
+        pad_id: 'p-md',
+        pad_name: 'Roadmap',
+        name_match: false,
+        matches: [{
+          element_id: 'e1',
+          text: 'jalon',
+          excerpt: '## Jalon **alpha** : - [ ] relire [[Notes|les notes]] `urgent`',
+        }],
+      },
+    ]);
+    render(<CommandPalette tabs={[]} {...callbacks} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'jalon' } });
+    const option = await screen.findByRole('option', { name: /Roadmap/ });
+    expect(option.textContent).toContain('Jalon alpha : relire les notes urgent');
+    expect(option.textContent).not.toContain('##');
+    expect(option.textContent).not.toContain('**');
+    expect(option.textContent).not.toContain('[[');
+  });
+});

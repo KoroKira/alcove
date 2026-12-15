@@ -467,7 +467,17 @@
     "quizSavedToQueue": "Added to your review queue.",
     "quizSaveFailed": "Could not save, try again.",
     "listenProgress": "Listening progress",
-    "listenRate": "Playback speed"
+    "listenRate": "Playback speed",
+    "examplesLabel": "Examples: click to fill in, adjust, then send",
+    "exampleDoc1": "Summarize this pad in 5 bullets, keeping the numbers and dates.",
+    "exampleDoc2": "List the decisions made and the points still open in this pad.",
+    "exampleDoc3": "Turn this pad into next steps, with an owner and a deadline where stated.",
+    "exampleGeneral1": "Help me structure a meeting note: context, decisions, actions.",
+    "exampleGeneral2": "Make a 5-step plan for [project], with the risks to watch.",
+    "exampleGeneral3": "Rewrite this text more simply, without losing the numbers: [paste your text]",
+    "exampleRag1": "What have I noted about [topic]? Cite the source pads.",
+    "exampleRag2": "Find my recent decisions about [topic] and say what is still open.",
+    "exampleRag3": "Compare what my notes say about [option A] and [option B]."
   },
   "offline": "Offline — changes will sync when back online",
   "gantt": {
@@ -1024,7 +1034,7 @@
   "onboarding": {
     "stepLabel": "Step {{current}} of {{total}}",
     "welcomeTitle": "Welcome to",
-    "welcomeSubtitle": "Your all-in-one workspace — canvas, notes, kanban, gantt, AI. Everything in one place.",
+    "welcomeSubtitle": "Canvas, documents, kanban and Gantt in pads you host yourself, with AI that runs on your own machine.",
     "start": "Get started",
     "skip": "Skip",
     "checkingAi": "Checking local AI…",

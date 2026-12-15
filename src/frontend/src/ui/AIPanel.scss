@@ -1180,3 +1180,23 @@
   gap: var(--ap-space-2);
   margin-top: var(--ap-space-4);
 }
+
+/* Guided empty state (anti-slop lot 3): a plain sentence plus concrete
+   example prompts, instead of a large decorative icon at 60% opacity. */
+.ai-panel__empty-guided {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ap-space-3);
+  margin: auto 0;
+  padding: var(--ap-space-4) 0;
+  width: 100%;
+}
+
+.ai-panel__empty-title {
+  color: var(--ap-text2);
+  font-size: var(--ap-text-sm);
+  margin: 0 auto;
+  max-width: 520px;
+  text-align: left;
+  width: 100%;
+}
