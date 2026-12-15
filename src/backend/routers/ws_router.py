@@ -647,4 +647,4 @@ async def notifications_websocket(
             await pubsub.unsubscribe(channel)
             await pubsub.close()
         except Exception:
-            pass
+            logger.debug("Notifications pubsub cleanup failed", exc_info=True)
