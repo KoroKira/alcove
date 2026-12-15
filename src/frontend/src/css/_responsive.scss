@@ -180,3 +180,25 @@
     font-size: 16px;
   }
 }
+
+/* ── Issue #117 : ergonomie téléphone, quick wins audit 390/360px ────────
+   - viewport-fit=cover (index.html) expose les safe-area insets : on les
+     applique aux zones ancrées bas/gauche pour ne pas passer sous
+     l'indicateur home ni l'encoche en PWA plein écran.
+   - Tout champ texte à 16px sous 768px : iOS zoome automatiquement au
+     focus sous 16px, ce qui casse la mise en page à chaque saisie.
+     Exception : la textarea interne Monaco (alignement curseur géré par
+     Monaco lui-même). */
+@media (max-width: 768px) {
+  body textarea:not(.monaco-editor textarea),
+  body select,
+  body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]) {
+    font-size: 16px;
+  }
+
+  .ap-toasts { bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .pad-sidebar__bottom,
+  .pad-sidebar__bottom-bar {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
