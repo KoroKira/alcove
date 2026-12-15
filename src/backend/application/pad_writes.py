@@ -21,6 +21,7 @@ from application.errors import (
     ValidationError,
 )
 from application.membership import MembershipService
+from application.notifications import notify, publish
 from application.principal import Principal
 from database.models import IdempotencyRecordStore, PadStore
 from database.pad_serialization import serialize_pad
@@ -213,7 +214,19 @@ class PadWriteService:
             resource_id=pad.id,
             metadata={"pad_type": pad_type},
         )
+        notification = None
+        if principal.is_api_token:
+            notification = await notify(
+                self.session,
+                user_id=principal.id,
+                type_="agent_write",
+                actor_user_id=principal.id,
+                actor_type="agent",
+                pad_id=pad.id,
+                payload={"pad_name": pad.display_name, "action": "created", "count": 1},
+            )
         await self.session.commit()
+        await publish(notification)
         self._reindex(pad.id)
         return response, False
 
@@ -267,7 +280,19 @@ class PadWriteService:
             resource_id=pad.id,
             metadata={"idempotent": idempotency_key is not None},
         )
+        notification = None
+        if principal.is_api_token:
+            notification = await notify(
+                self.session,
+                user_id=pad.owner_id,
+                type_="agent_write",
+                actor_user_id=principal.id,
+                actor_type="agent",
+                pad_id=pad.id,
+                payload={"pad_name": pad.display_name, "action": "updated"},
+            )
         await self.session.commit()
+        await publish(notification)
         await self._invalidate_cache(pad.id)
         self._reindex(pad.id)
         return response, False
