@@ -1,0 +1,412 @@
+"""Pad comments service (issue #73): threads, mentions, resolution.
+
+Permission model, reusing pad sharing as-is:
+
+- Reading threads needs pad read access (public pads included).
+- Commenting needs a durable role (owner/editor/viewer): viewers may
+  discuss without editing the pad, while a public-pad stranger who
+  only holds read access cannot post.
+- Editing/deleting is author-only; deletion is soft so replies keep
+  their context.
+- Resolving/reopening a thread is open to the thread author and to
+  anyone who can write the pad (owner/editor).
+
+Mentions only ever target users with pad access (owner + members, or
+the legacy whitelist on pre-membership pads). They arrive either as
+explicit ids from the UI autocomplete or as ``@username`` tokens in
+the body; both are validated against that participant set, unknown
+tokens are plain text, unknown explicit ids are rejected.
+
+Notifications reuse the center from #74: ``mention`` for mentioned
+users, ``comment`` for thread replies and resolve/reopen events.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone
+from typing import Any, Optional
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from application.authorization import PadAction, PadRole, authorize, pad_role
+from application.errors import PermissionDeniedError, ResourceNotFoundError, ValidationError
+from application.notifications import notify, publish_many
+from database.models.pad_comment_model import PadCommentStore
+from database.models.pad_member_model import PadMemberStore
+from database.models.pad_model import PadStore
+from database.models.user_model import UserStore
+
+MAX_BODY_CHARS = 4000
+MAX_MENTIONS = 20
+_MENTION_TOKEN = re.compile(r"(?<![\w@])@([A-Za-z0-9][A-Za-z0-9._-]{0,63})")
+
+
+def _excerpt(body: str) -> str:
+    text = " ".join(body.split())
+    return text[:117] + "…" if len(text) > 120 else text
+
+
+class CommentService:
+    def __init__(self, session: AsyncSession):
+        self.session = session
+
+    # ── Pad / participants ────────────────────────────────────────────
+
+    async def _get_pad(self, pad_id: UUID) -> PadStore:
+        pad = (await self.session.execute(
+            select(PadStore).where(PadStore.id == pad_id, PadStore.deleted_at.is_(None))
+        )).scalar_one_or_none()
+        if pad is None:
+            raise ResourceNotFoundError("Pad not found")
+        return pad
+
+    async def _require_read(self, user: Any, pad: PadStore) -> None:
+        if not await authorize(self.session, user, pad, PadAction.READ):
+            # Same answer as a missing pad: never confirm a private pad exists.
+            raise ResourceNotFoundError("Pad not found")
+
+    async def _require_commenter(self, user: Any, pad: PadStore) -> PadRole:
+        role = await pad_role(self.session, user, pad)
+        if role is None:
+            if await authorize(self.session, user, pad, PadAction.READ):
+                raise PermissionDeniedError("Only pad members can comment")
+            raise ResourceNotFoundError("Pad not found")
+        return role
+
+    async def participants(self, pad: PadStore) -> list[dict[str, Any]]:
+        """Users who can be mentioned: owner + members (legacy whitelist
+        only while the pad has no durable membership rows, mirroring
+        ``application.authorization``)."""
+        member_rows = (await self.session.execute(
+            select(PadMemberStore.user_id, PadMemberStore.role)
+            .where(PadMemberStore.pad_id == pad.id)
+            .order_by(PadMemberStore.created_at)
+        )).all()
+        roles: dict[UUID, str] = {pad.owner_id: "owner"}
+        for user_id, role in member_rows:
+            roles.setdefault(user_id, role)
+        if not member_rows and pad.sharing_policy == "whitelist":
+            for user_id in pad.whitelist or []:
+                try:
+                    roles.setdefault(UUID(str(user_id)), "editor")
+                except (TypeError, ValueError):
+                    continue
+        users = (await self.session.execute(
+            select(UserStore.id, UserStore.username, UserStore.name)
+            .where(UserStore.id.in_(list(roles)))
+        )).all()
+        by_id = {row.id: row for row in users}
+        out = []
+        for user_id, role in roles.items():
+            row = by_id.get(user_id)
+            if row is None:
+                continue
+            out.append({
+                "id": str(user_id),
+                "username": row.username,
+                "name": row.name or row.username,
+                "role": role,
+            })
+        out.sort(key=lambda p: (p["role"] != "owner", p["name"].lower()))
+        return out
+
+    # ── Serialization ─────────────────────────────────────────────────
+
+    async def _author_names(self, author_ids: set[UUID]) -> dict[UUID, dict[str, str]]:
+        if not author_ids:
+            return {}
+        rows = (await self.session.execute(
+            select(UserStore.id, UserStore.username, UserStore.name)
+            .where(UserStore.id.in_(list(author_ids)))
+        )).all()
+        return {
+            row.id: {"username": row.username, "name": row.name or row.username}
+            for row in rows
+        }
+
+    def _serialize(self, row: PadCommentStore, authors: dict, current_user_id: UUID) -> dict[str, Any]:
+        author = authors.get(row.author_id, {"username": "", "name": ""})
+        deleted = row.deleted_at is not None
+        return {
+            "id": str(row.id),
+            "pad_id": str(row.pad_id),
+            "parent_id": str(row.parent_id) if row.parent_id else None,
+            "author": {"id": str(row.author_id), **author},
+            "body": "" if deleted else row.body,
+            "deleted": deleted,
+            "anchor_id": row.anchor_id,
+            "anchor_label": row.anchor_label,
+            "mentioned_user_ids": list(row.mentioned_user_ids or []),
+            "resolved_at": row.resolved_at.isoformat() if row.resolved_at else None,
+            "resolved_by": str(row.resolved_by) if row.resolved_by else None,
+            "edited_at": row.edited_at.isoformat() if row.edited_at else None,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+            "mine": row.author_id == current_user_id,
+            "replies": [],
+        }
+
+    async def list_threads(
+        self, user: Any, pad_id: UUID, *, include_resolved: bool = True
+    ) -> dict[str, Any]:
+        pad = await self._get_pad(pad_id)
+        await self._require_read(user, pad)
+        rows = list((await self.session.execute(
+            select(PadCommentStore)
+            .where(PadCommentStore.pad_id == pad.id)
+            .order_by(PadCommentStore.created_at, PadCommentStore.id)
+        )).scalars().all())
+        authors = await self._author_names({r.author_id for r in rows})
+        roots: dict[UUID, dict[str, Any]] = {}
+        threads: list[dict[str, Any]] = []
+        for row in rows:
+            if row.parent_id is None:
+                if not include_resolved and row.resolved_at is not None:
+                    continue
+                item = self._serialize(row, authors, user.id)
+                roots[row.id] = item
+                threads.append(item)
+        for row in rows:
+            if row.parent_id is not None and row.parent_id in roots:
+                roots[row.parent_id]["replies"].append(
+                    self._serialize(row, authors, user.id)
+                )
+        role = await pad_role(self.session, user, pad)
+        return {
+            "threads": threads,
+            "participants": await self.participants(pad),
+            "can_comment": role is not None,
+            "role": role.value if role else None,
+            "current_user_id": str(user.id),
+            "open_count": sum(1 for t in threads if not t["resolved_at"]),
+        }
+
+    # ── Mentions ──────────────────────────────────────────────────────
+
+    async def _resolve_mentions(
+        self,
+        pad: PadStore,
+        body: str,
+        explicit_ids: Optional[list[UUID]],
+    ) -> list[UUID]:
+        people = await self.participants(pad)
+        by_id = {UUID(p["id"]): p for p in people}
+        by_username = {p["username"].lower(): UUID(p["id"]) for p in people if p["username"]}
+        mentioned: list[UUID] = []
+        for user_id in explicit_ids or []:
+            if user_id not in by_id:
+                raise ValidationError("Mentioned user has no access to this pad")
+            if user_id not in mentioned:
+                mentioned.append(user_id)
+        for token in _MENTION_TOKEN.findall(body):
+            user_id = by_username.get(token.lower().rstrip("."))
+            if user_id is not None and user_id not in mentioned:
+                mentioned.append(user_id)
+        if len(mentioned) > MAX_MENTIONS:
+            raise ValidationError(f"Too many mentions (max {MAX_MENTIONS})")
+        return mentioned
+
+    async def _notify_mentions(
+        self,
+        *,
+        pad: PadStore,
+        actor: Any,
+        comment: PadCommentStore,
+        mentioned: list[UUID],
+        already: set[UUID],
+    ) -> list:
+        rows = []
+        for user_id in mentioned:
+            if user_id == actor.id or user_id in already:
+                continue
+            rows.append(await notify(
+                self.session,
+                user_id=user_id,
+                type_="mention",
+                actor_user_id=actor.id,
+                pad_id=pad.id,
+                payload={
+                    "pad_name": pad.display_name,
+                    "actor_name": getattr(actor, "name", "") or getattr(actor, "username", ""),
+                    "comment_id": str(comment.id),
+                    "thread_id": str(comment.parent_id or comment.id),
+                    "excerpt": _excerpt(comment.body),
+                },
+            ))
+        return rows
+
+    # ── Writes ────────────────────────────────────────────────────────
+
+    @staticmethod
+    def _clean_body(body: str) -> str:
+        cleaned = (body or "").strip()
+        if not cleaned:
+            raise ValidationError("Comment body is empty")
+        if len(cleaned) > MAX_BODY_CHARS:
+            raise ValidationError(f"Comment body exceeds {MAX_BODY_CHARS} characters")
+        return cleaned
+
+    async def _get_comment(self, pad: PadStore, comment_id: UUID) -> PadCommentStore:
+        row = (await self.session.execute(
+            select(PadCommentStore).where(
+                PadCommentStore.id == comment_id,
+                PadCommentStore.pad_id == pad.id,
+            )
+        )).scalar_one_or_none()
+        if row is None:
+            raise ResourceNotFoundError("Comment not found")
+        return row
+
+    async def create(
+        self,
+        user: Any,
+        pad_id: UUID,
+        *,
+        body: str,
+        parent_id: Optional[UUID] = None,
+        anchor_id: Optional[str] = None,
+        anchor_label: Optional[str] = None,
+        mention_user_ids: Optional[list[UUID]] = None,
+    ) -> dict[str, Any]:
+        pad = await self._get_pad(pad_id)
+        await self._require_commenter(user, pad)
+        cleaned = self._clean_body(body)
+        root: Optional[PadCommentStore] = None
+        if parent_id is not None:
+            parent = await self._get_comment(pad, parent_id)
+            # One level only: replying to a reply joins its thread.
+            root = parent if parent.parent_id is None else await self._get_comment(pad, parent.parent_id)
+            anchor_id = None
+            anchor_label = None
+        mentioned = await self._resolve_mentions(pad, cleaned, mention_user_ids)
+        now = datetime.now(timezone.utc)
+        row = PadCommentStore(
+            # Explicit microsecond timestamps: thread order must not depend
+            # on the database clock resolution (SQLite now() is 1s).
+            created_at=now,
+            updated_at=now,
+            pad_id=pad.id,
+            parent_id=root.id if root else None,
+            author_id=user.id,
+            body=cleaned,
+            anchor_id=(anchor_id or None) and anchor_id.strip()[:200],
+            anchor_label=(anchor_label or None) and anchor_label.strip()[:200],
+            mentioned_user_ids=[str(u) for u in mentioned],
+        )
+        self.session.add(row)
+        await self.session.flush()
+        notifications = await self._notify_mentions(
+            pad=pad, actor=user, comment=row, mentioned=mentioned, already=set()
+        )
+        if root is not None and root.author_id != user.id and root.author_id not in mentioned:
+            notifications.append(await notify(
+                self.session,
+                user_id=root.author_id,
+                type_="comment",
+                actor_user_id=user.id,
+                pad_id=pad.id,
+                payload={
+                    "pad_name": pad.display_name,
+                    "actor_name": getattr(user, "name", "") or getattr(user, "username", ""),
+                    "comment_id": str(row.id),
+                    "thread_id": str(root.id),
+                    "action": "reply",
+                    "excerpt": _excerpt(cleaned),
+                },
+            ))
+        await self.session.commit()
+        await self.session.refresh(row)
+        await publish_many(notifications)
+        authors = await self._author_names({row.author_id})
+        return self._serialize(row, authors, user.id)
+
+    async def update(
+        self,
+        user: Any,
+        pad_id: UUID,
+        comment_id: UUID,
+        *,
+        body: str,
+        mention_user_ids: Optional[list[UUID]] = None,
+    ) -> dict[str, Any]:
+        pad = await self._get_pad(pad_id)
+        await self._require_read(user, pad)
+        row = await self._get_comment(pad, comment_id)
+        if row.author_id != user.id:
+            raise PermissionDeniedError("Only the author can edit this comment")
+        if row.deleted_at is not None:
+            raise ValidationError("Deleted comments cannot be edited")
+        cleaned = self._clean_body(body)
+        mentioned = await self._resolve_mentions(pad, cleaned, mention_user_ids)
+        already = {UUID(u) for u in (row.mentioned_user_ids or [])}
+        row.body = cleaned
+        row.mentioned_user_ids = [str(u) for u in mentioned]
+        row.edited_at = datetime.now(timezone.utc)
+        await self.session.flush()
+        notifications = await self._notify_mentions(
+            pad=pad, actor=user, comment=row, mentioned=mentioned, already=already
+        )
+        await self.session.commit()
+        await self.session.refresh(row)
+        await publish_many(notifications)
+        authors = await self._author_names({row.author_id})
+        return self._serialize(row, authors, user.id)
+
+    async def delete(self, user: Any, pad_id: UUID, comment_id: UUID) -> dict[str, Any]:
+        pad = await self._get_pad(pad_id)
+        await self._require_read(user, pad)
+        row = await self._get_comment(pad, comment_id)
+        if row.author_id != user.id:
+            raise PermissionDeniedError("Only the author can delete this comment")
+        if row.deleted_at is None:
+            row.deleted_at = datetime.now(timezone.utc)
+            row.body = ""
+            row.mentioned_user_ids = []
+            await self.session.commit()
+            await self.session.refresh(row)
+        authors = await self._author_names({row.author_id})
+        return self._serialize(row, authors, user.id)
+
+    async def set_resolved(
+        self, user: Any, pad_id: UUID, comment_id: UUID, *, resolved: bool
+    ) -> dict[str, Any]:
+        pad = await self._get_pad(pad_id)
+        await self._require_read(user, pad)
+        row = await self._get_comment(pad, comment_id)
+        if row.parent_id is not None:
+            raise ValidationError("Only a thread root can be resolved")
+        role = await pad_role(self.session, user, pad)
+        if row.author_id != user.id and role not in (PadRole.OWNER, PadRole.EDITOR):
+            raise PermissionDeniedError(
+                "Only the thread author or a pad editor can resolve this thread"
+            )
+        notifications = []
+        changed = (row.resolved_at is not None) != resolved
+        if changed:
+            row.resolved_at = datetime.now(timezone.utc) if resolved else None
+            row.resolved_by = user.id if resolved else None
+            await self.session.flush()
+            if row.author_id != user.id:
+                notifications.append(await notify(
+                    self.session,
+                    user_id=row.author_id,
+                    type_="comment",
+                    actor_user_id=user.id,
+                    pad_id=pad.id,
+                    payload={
+                        "pad_name": pad.display_name,
+                        "actor_name": getattr(user, "name", "") or getattr(user, "username", ""),
+                        "comment_id": str(row.id),
+                        "thread_id": str(row.id),
+                        "action": "resolved" if resolved else "reopened",
+                        "excerpt": _excerpt(row.body),
+                    },
+                ))
+        await self.session.commit()
+        await self.session.refresh(row)
+        await publish_many(notifications)
+        authors = await self._author_names({row.author_id})
+        return self._serialize(row, authors, user.id)

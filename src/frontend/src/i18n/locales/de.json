@@ -1773,6 +1773,10 @@
     "agentUpdated": "Ein Agent hat „{{pad}}“ geändert ({{count}} Schreibzugriffe)",
     "invitationRequest": "Einladungsanfrage von {{email}}",
     "invitationAccepted": "{{email}} hat deine Einladung angenommen",
+    "mention": "{{actor}} hat dich in „{{pad}}“ erwähnt",
+    "commentReply": "{{actor}} hat auf dein Thema in „{{pad}}“ geantwortet",
+    "commentResolved": "{{actor}} hat dein Thema in „{{pad}}“ erledigt",
+    "commentReopened": "{{actor}} hat dein Thema in „{{pad}}“ wieder geöffnet",
     "role": {
       "editor": "Editor",
       "viewer": "Betrachter"
@@ -1846,5 +1850,36 @@
       "success": "zugestellt",
       "failed": "fehlgeschlagen"
     }
+  },
+  "comments": {
+    "title": "Kommentare",
+    "openCount": "{{count}} offene(s) Thema/Themen",
+    "close": "Kommentare schließen",
+    "loading": "Kommentare werden geladen…",
+    "loadError": "Kommentare konnten nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "emptyTitle": "Noch keine Kommentare",
+    "emptyBody": "Starte eine Diskussion zu diesem Pad: Personen mit Zugriff können antworten und mit @ erwähnt werden.",
+    "placeholder": "Kommentar schreiben… (@ zum Erwähnen)",
+    "replyPlaceholder": "Antworten… (@ zum Erwähnen)",
+    "post": "Kommentieren",
+    "reply": "Antworten",
+    "cancel": "Abbrechen",
+    "edit": "Bearbeiten",
+    "save": "Speichern",
+    "delete": "Löschen",
+    "deleteTitle": "Diesen Kommentar löschen?",
+    "deleteBody": "Der Text wird gelöscht; Antworten im Thema bleiben sichtbar.",
+    "deleted": "Kommentar gelöscht",
+    "edited": "bearbeitet",
+    "resolve": "Erledigen",
+    "reopen": "Wieder öffnen",
+    "resolved": "Erledigt",
+    "showResolved": "Erledigte Themen anzeigen",
+    "readOnly": "Du kannst die Kommentare dieses Pads lesen, aber nur Mitglieder können schreiben.",
+    "mentionHint": "Person mit Zugriff auf dieses Pad erwähnen",
+    "actionError": "Die Aktion ist fehlgeschlagen. Bitte erneut versuchen.",
+    "anchor": "Zu: {{label}}",
+    "toggle": "Pad-Kommentare"
   }
 }

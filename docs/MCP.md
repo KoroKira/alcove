@@ -9,6 +9,7 @@ La connexion donne accès aux pads du compte authentifié, jamais à ceux d'un a
 | `workspace_overview` | Comprendre l'organisation : types de pads, dossiers, tags | Lecture |
 | `search_pads` | Rechercher : hybride (sens + mots exacts des titres, tags, dossiers et contenu), un résultat par pad ; filtres `folder`, `tag`, `exclude_folders`, `exclude_tags` | Lecture |
 | `read_pad` | Lire un pad de n'importe quel type (texte, wikilinks résolus, dossier, tags) | Lecture |
+| `read_pad_comments` | Lire les fils de commentaires d'un pad (auteurs, réponses, ancres, état résolu) ; voir [COMMENTS.md](COMMENTS.md) | Lecture |
 | `list_pads` | Lister par dossier, tag ou type, avec pagination | Lecture |
 | `list_recent` | Retrouver ses derniers pads | Lecture |
 | `write_note` | Créer un nouveau document, avec tags et dossier (`folder`) facultatifs | Écriture, opt-in |

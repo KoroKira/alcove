@@ -10,6 +10,7 @@ The user's KB becomes addressable from outside via these tools :
         · workspace_overview()             — folders, tags, pad-type counts
         · review_queue(limit)              — FSRS cards due (read-only)
         · daily_digest()                   — due cards + dormant folders (read-only)
+        · read_pad_comments(pad_id)        — comment threads on a pad (read-only)
   write · write_note(title, content)       — create a new document pad
         · append_to_pad(pad_id, ...)       — append to a document (optimistic lock)
         · edit_pad(pad_id, edits, ...)     — targeted, versioned text edits (confirm)
@@ -383,6 +384,30 @@ class OrganizePadResult(TypedDict):
     updated_at: str
 
 
+class ReadPadCommentsArgs(TypedDict, total=False):
+    pad_id: Required[str]
+    include_resolved: bool
+    limit: int
+
+
+class McpComment(TypedDict):
+    id: str
+    author: str
+    body: str
+    deleted: bool
+    anchor_label: Optional[str]
+    resolved: bool
+    created_at: Optional[str]
+    replies: List["McpComment"]
+
+
+class ReadPadCommentsResult(TypedDict):
+    pad_id: str
+    url: str
+    open_count: int
+    threads: List[McpComment]
+
+
 class JsonRpcResponse(TypedDict):
     jsonrpc: str
     id: Any
@@ -640,7 +665,27 @@ _TOOLS.append({
     },
 })
 
-_READ_TOOLS = frozenset({"search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue", "similar_pads", "daily_digest"})
+_TOOLS.append({
+    "name": "read_pad_comments",
+    "description": (
+        "Read the comment threads on a pad: authors, bodies, replies, "
+        "anchors and resolved state. Read-only; respects the account "
+        "pad permissions, so comments on pads the account cannot read "
+        "are never returned. Use it to see what collaborators asked or "
+        "flagged on a pad before editing it."
+    ),
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "pad_id": {"type": "string", "description": "The pad UUID."},
+            "include_resolved": {"type": "boolean", "default": True},
+            "limit": {"type": "integer", "default": 50, "minimum": 1, "maximum": 200},
+        },
+        "required": ["pad_id"],
+    },
+})
+
+_READ_TOOLS = frozenset({"search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue", "similar_pads", "daily_digest", "read_pad_comments"})
 # Tools that change existing text. Each one must be versioned and confirmed (see
 # test_no_tool_can_delete_and_only_edit_pad_changes_existing_text).
 _VERSIONED_EDIT_TOOLS = frozenset({"edit_pad"})
@@ -737,6 +782,12 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
             and len(tags) <= 20
             and all(isinstance(tag, str) and len(tag.strip()) <= 50 for tag in tags)
             and ("folder" not in args or _valid_folder(args["folder"]))
+        )
+    if name == "read_pad_comments":
+        return (
+            isinstance(args.get("pad_id"), str) and len(args["pad_id"]) <= 64
+            and ("include_resolved" not in args or isinstance(args["include_resolved"], bool))
+            and ("limit" not in args or (type(args["limit"]) is int and 1 <= args["limit"] <= 200))
         )
     if name == "organize_pad":
         tags = args.get("add_tags", [])
@@ -1488,6 +1539,47 @@ async def _tool_organize_pad(
     }
 
 
+async def _tool_read_pad_comments(
+    args: ReadPadCommentsArgs, user_id: UUID, session: AsyncSession,
+) -> ReadPadCommentsResult:
+    try:
+        pid = UUID(args.get("pad_id") or "")
+    except Exception:
+        raise ValueError("invalid pad_id")
+    from types import SimpleNamespace
+
+    from application.comments import CommentService
+    from application.errors import ApplicationError
+
+    try:
+        data = await CommentService(session).list_threads(
+            SimpleNamespace(id=user_id), pid,
+            include_resolved=args.get("include_resolved", True),
+        )
+    except ApplicationError:
+        raise ValueError("pad not found or access denied") from None
+    limit = max(1, min(200, int(args.get("limit") or 50)))
+
+    def shape(item: Dict[str, Any]) -> McpComment:
+        return {
+            "id": item["id"],
+            "author": item["author"]["name"] or item["author"]["username"],
+            "body": item["body"],
+            "deleted": item["deleted"],
+            "anchor_label": item["anchor_label"],
+            "resolved": item["resolved_at"] is not None,
+            "created_at": item["created_at"],
+            "replies": [shape(reply) for reply in item["replies"]],
+        }
+
+    return {
+        "pad_id": str(pid),
+        "url": _pad_url(pid),
+        "open_count": data["open_count"],
+        "threads": [shape(thread) for thread in data["threads"][:limit]],
+    }
+
+
 _TOOL_HANDLERS = {
     "search_pads": _tool_search_pads,
     "read_pad": _tool_read_pad,
@@ -1501,6 +1593,7 @@ _TOOL_HANDLERS = {
     "organize_pad": _tool_organize_pad,
     "append_to_pad": _tool_append_to_pad,
     "edit_pad": _tool_edit_pad,
+    "read_pad_comments": _tool_read_pad_comments,
 }
 
 

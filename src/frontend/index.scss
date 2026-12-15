@@ -269,3 +269,27 @@ body {
   &:hover { border-color: #534ab7; }
   &:focus-visible { outline: 3px solid #afa9ec; outline-offset: 2px; }
 }
+
+/* Floating toggle rendered by App next to the open pad. */
+.comments-toggle {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + var(--ap-bottom-nav-h, 0px));
+  z-index: var(--ap-z-sticky, 900);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 13px;
+  border: 1px solid var(--ap-bg3);
+  border-radius: 999px;
+  background: var(--ap-bg1);
+  color: var(--ap-text0);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+
+  &:hover { border-color: #534ab7; }
+  &:focus-visible { outline: 2px solid #534ab7; outline-offset: 2px; }
+}

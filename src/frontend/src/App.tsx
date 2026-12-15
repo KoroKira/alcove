@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
-import { Download, FilePlus2, LayoutTemplate, Maximize2, Play } from 'lucide-react';
+import { Download, FilePlus2, LayoutTemplate, Maximize2, MessageSquare, Play } from 'lucide-react';
 import type { CanvasTemplate } from './constants/templates';
 import { Excalidraw, MainMenu } from "@atyrode/excalidraw";
 import type { ExcalidrawImperativeAPI, AppState } from "@atyrode/excalidraw/types";
@@ -50,6 +50,7 @@ const DocumentTemplateDialog = lazy(() => import('./ui/DocumentTemplateDialog'))
 const SplitDocPanel = lazy(() => import('./ui/SplitDocPanel'));
 const ChatView = lazy(() => import('./ui/ChatView'));
 const AIPanel = lazy(() => import('./ui/AIPanel'));
+const CommentsPanel = lazy(() => import('./ui/CommentsPanel'));
 const QuickCapture = lazy(() => import('./ui/QuickCapture'));
 const ObsidianImport = lazy(() => import('./ui/ObsidianImport'));
 const RecallImport = lazy(() => import('./ui/RecallImport'));
@@ -187,6 +188,7 @@ export default function App() {
   const [splitOpen, setSplitOpen] = useState(false);
   const [splitDocId, setSplitDocId] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const [aiDocContent, setAiDocContent] = useState<string | undefined>(undefined);
   const [aiContentToInsert, setAiContentToInsert] = useState<string | null>(null);
   const [pendingDocContent, setPendingDocContent] = useState<string | null>(null);
@@ -858,6 +860,29 @@ export default function App() {
             : {})}
           {...(isDocumentMode ? { onInsertContent: (content: string) => setAiContentToInsert(content) } : {})}
         /></Suspense>
+      )}
+
+      {/* ── Pad comments (#73): floating toggle + thread panel ── */}
+      {isAuthenticated && selectedTabId && !dashboardOpen && !commentsOpen && (
+        <button
+          type="button"
+          className="comments-toggle"
+          onClick={() => setCommentsOpen(true)}
+          aria-haspopup="dialog"
+        >
+          <MessageSquare size={15} aria-hidden="true" />
+          {t('comments.toggle')}
+        </button>
+      )}
+      {commentsOpen && isAuthenticated && selectedTabId && (
+        <Suspense fallback={null}>
+          <CommentsPanel
+            key={selectedTabId}
+            padId={selectedTabId}
+            {...(selectedTab?.title !== undefined ? { padTitle: selectedTab.title } : {})}
+            onClose={() => setCommentsOpen(false)}
+          />
+        </Suspense>
       )}
 
       {/* ── Document template picker ── */}
