@@ -14,7 +14,7 @@
 
 services:
   postgres:
-    image: pgvector/pgvector:0.8.6-pg16
+    image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
     container_name: alcove-demo-postgres
     environment:
       POSTGRES_USER: pad
@@ -35,7 +35,7 @@ services:
       retries: 10
 
   redis:
-    image: redis:alpine
+    image: redis:8.2.13-alpine@sha256:c2f846a0f0768d6b8049518442de3de14b71e07e12a1450fcb2573602ac0dcf3
     container_name: alcove-demo-redis
     # The sh -c command below bypasses the image entrypoint privilege
     # drop, so with cap_drop ALL root has no DAC_OVERRIDE and cannot read
@@ -132,7 +132,7 @@ services:
       start_period: 30s
 
   proxy:
-    image: nginx:stable-alpine
+    image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     container_name: alcove-demo-proxy
     volumes:
       - ./deploy/demo/default.conf:/etc/nginx/conf.d/default.conf:ro
