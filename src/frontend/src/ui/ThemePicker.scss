@@ -61,9 +61,9 @@
   gap: 0;
   overflow: hidden;
   padding: 0;
-  transition: border-color var(--ap-motion-fast), transform 0.12s;
+  transition: border-color var(--ap-motion-fast);
 
-  &:hover { border-color: rgba(var(--ap-accent-rgb, 240,104,0), 0.4); transform: translateY(-2px); }
+  &:hover { border-color: rgba(var(--ap-accent-rgb), 0.45); }
   &--active { border-color: var(--ap-accent, var(--ap-accent)) !important; }
 }
 
@@ -140,11 +140,7 @@
   display: flex;
   gap: 6px;
   padding: 6px 10px;
-}
-
-.theme-picker__card-emoji {
-  font-size: var(--ap-text-sm);
-  flex-shrink: 0;
+  text-align: left;
 }
 
 .theme-picker__card-name {

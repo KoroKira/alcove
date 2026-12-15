@@ -146,7 +146,7 @@ export default function BookmarksImport({ onClose, onImported }: Props) {
             onDrop={handleDrop}
             onClick={() => fileRef.current?.click()}
           >
-            <Upload size={36} className="obs-import__drop-icon" />
+            <Upload size={20} className="obs-import__drop-icon" />
             <div className="obs-import__drop-title">{t('bookmarks.dropTitle')}</div>
             <div className="obs-import__drop-sub">
               {t('bookmarks.dropSub')}

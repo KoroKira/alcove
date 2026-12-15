@@ -135,7 +135,6 @@ function ThemeCard({
       </div>
 
       <div className="theme-picker__card-footer">
-        <span className="theme-picker__card-emoji">{theme.emoji}</span>
         <span className="theme-picker__card-name">{theme.name}</span>
         {brand ? <Badge tone="accent">{t('themePicker.defaultBadge')}</Badge> : !theme.dark && <Badge>{t('themePicker.lightBadge')}</Badge>}
       </div>

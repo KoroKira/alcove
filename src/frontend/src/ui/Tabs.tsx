@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
 import { Stack, Button, Section, Tooltip } from "@atyrode/excalidraw";
-import { FilePlus2, ChevronLeft, ChevronRight, Users } from "lucide-react";
+import { FilePlus2, ChevronLeft, ChevronRight, Pin, Users } from "lucide-react";
 
 import { usePad } from "../hooks/usePadData";
 import { useAuthStatus } from "../hooks/useAuthStatus";
@@ -290,7 +290,7 @@ const Tabs: React.FC<TabsProps> = ({
                                                                             ref={el => { titleRefs.current[tab.id] = el; }}
                                                                             className={`tab-title ${overflowMap[tab.id] ? 'tab-title-overflow' : ''}`}
                                                                         >
-                                                                            {tab.isScratch ? '📌 ' : ''}{selectedTabId === tab.id && displayPadLoadingIndicator ? "..." : tab.title}
+                                                                            {tab.isScratch ? <Pin size={11} aria-hidden="true" /> : null}{selectedTabId === tab.id && displayPadLoadingIndicator ? "..." : tab.title}
                                                                         </span>
                                                                         {/* Calculate position based on overall index in `tabs` if needed, or `startPadIndex + index + 1` */}
                                                                         {tab.sharingPolicy === "public" ? 
@@ -312,7 +312,7 @@ const Tabs: React.FC<TabsProps> = ({
                                                                     ref={el => { titleRefs.current[tab.id] = el; }}
                                                                     className={`tab-title ${overflowMap[tab.id] ? 'tab-title-overflow' : ''}`}
                                                                 >
-                                                                    {tab.isScratch ? '📌 ' : ''}{tab.title}
+                                                                    {tab.isScratch ? <Pin size={11} aria-hidden="true" /> : null}{tab.title}
                                                                 </span>
                                                                 {tab.sharingPolicy === "public" ? 
                                                                     <Users className="tab-position tab-users-icon" /> : 

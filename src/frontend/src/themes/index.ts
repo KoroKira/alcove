@@ -1,7 +1,6 @@
 export interface Theme {
   id: string;
   name: string;
-  emoji: string;
   dark: boolean;
   swatches: [string, string, string, string];
   vars: Record<string, string>;
@@ -22,7 +21,6 @@ export const THEMES: Theme[] = [
     // dark surfaces. On-accent ink keeps AA contrast on the light violet.
     id: 'pad-dark',
     name: 'Alcove Sombre',
-    emoji: '💜',
     dark: true,
     swatches: ['#1a1a1a', '#8b82e8', '#afa9ec', '#eeeeee'],
     vars: {
@@ -52,7 +50,6 @@ export const THEMES: Theme[] = [
     // Alcove brand light: original violet logo accent on neutral surfaces.
     id: 'pad-light',
     name: 'Alcove Clair',
-    emoji: '💜',
     dark: false,
     swatches: ['#fafafa', '#534ab7', '#6c5fd6', '#333333'],
     vars: {
@@ -81,7 +78,6 @@ export const THEMES: Theme[] = [
   {
     id: 'mocha',
     name: 'Catppuccin Mocha',
-    emoji: '🌙',
     dark: true,
     swatches: ['#1e1e2e', '#cba6f7', '#89b4fa', '#a6e3a1'],
     vars: {
@@ -110,7 +106,6 @@ export const THEMES: Theme[] = [
   {
     id: 'latte',
     name: 'Catppuccin Latte',
-    emoji: '☀️',
     dark: false,
     swatches: ['#eff1f5', '#8839ef', '#1e66f5', '#40a02b'],
     vars: {
@@ -139,7 +134,6 @@ export const THEMES: Theme[] = [
   {
     id: 'tokyo',
     name: 'Tokyo Night',
-    emoji: '🌆',
     dark: true,
     swatches: ['#1a1b26', '#7aa2f7', '#9d7cd8', '#9ece6a'],
     vars: {
@@ -168,7 +162,6 @@ export const THEMES: Theme[] = [
   {
     id: 'dracula',
     name: 'Dracula',
-    emoji: '🧛',
     dark: true,
     swatches: ['#282a36', '#bd93f9', '#ff79c6', '#50fa7b'],
     vars: {
@@ -197,7 +190,6 @@ export const THEMES: Theme[] = [
   {
     id: 'nord',
     name: 'Nord',
-    emoji: '❄️',
     dark: true,
     swatches: ['#2e3440', '#88c0d0', '#81a1c1', '#a3be8c'],
     vars: {
@@ -226,7 +218,6 @@ export const THEMES: Theme[] = [
   {
     id: 'gruvbox',
     name: 'Gruvbox',
-    emoji: '🪵',
     dark: true,
     swatches: ['#282828', '#fabd2f', '#fe8019', '#b8bb26'],
     vars: {
@@ -255,7 +246,6 @@ export const THEMES: Theme[] = [
   {
     id: 'rosepine',
     name: 'Rosé Pine',
-    emoji: '🌹',
     dark: true,
     swatches: ['#191724', '#c4a7e7', '#ebbcba', '#9ccfd8'],
     vars: {
@@ -281,7 +271,6 @@ export const THEMES: Theme[] = [
   {
     id: 'everforest',
     name: 'Everforest',
-    emoji: '🌲',
     dark: true,
     swatches: ['#2d353b', '#a7c080', '#7fbbb3', '#dbbc7f'],
     vars: {
@@ -307,7 +296,6 @@ export const THEMES: Theme[] = [
   {
     id: 'onedark',
     name: 'One Dark',
-    emoji: '⚛️',
     dark: true,
     swatches: ['#282c34', '#c678dd', '#61afef', '#98c379'],
     vars: {
@@ -333,7 +321,6 @@ export const THEMES: Theme[] = [
   {
     id: 'ayu',
     name: 'Ayu Mirage',
-    emoji: '🦆',
     dark: true,
     swatches: ['#1f2430', '#ffcc66', '#5ccfe6', '#bae67e'],
     vars: {
@@ -359,7 +346,6 @@ export const THEMES: Theme[] = [
   {
     id: 'solarized-light',
     name: 'Solarized Light',
-    emoji: '🌞',
     dark: false,
     swatches: ['#fdf6e3', '#268bd2', '#6c71c4', '#859900'],
     vars: {
@@ -385,7 +371,6 @@ export const THEMES: Theme[] = [
   {
     id: 'github-light',
     name: 'GitHub Light',
-    emoji: '🐙',
     dark: false,
     swatches: ['#ffffff', '#0969da', '#8250df', '#1a7f37'],
     vars: {

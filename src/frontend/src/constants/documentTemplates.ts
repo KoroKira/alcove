@@ -50,7 +50,7 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
 ## Jalons
 | Étape | Description | Échéance | Statut |
 |-------|-------------|----------|--------|
-| M1    |             |          | 🔄     |
+| M1    |             |          |     |
 | M2    |             |          | ⏳     |
 
 ## Risques
@@ -86,14 +86,11 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
     descKey: 'templates.retro_desc',
     content: () => `# Rétrospective — ${today()}
 
-## Ce qui a bien marché 🟢
--
+## Ce qui a bien marché -
 
-## À améliorer 🟡
--
+## À améliorer -
 
-## À arrêter 🔴
--
+## À arrêter -
 
 ## Actions pour le prochain sprint
 - [ ]

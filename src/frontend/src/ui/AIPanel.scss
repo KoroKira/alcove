@@ -525,7 +525,7 @@
   cursor: pointer;
   vertical-align: middle;
   transition: transform 120ms ease, filter 120ms ease;
-  &:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  &:hover { filter: brightness(1.15); }
 }
 
 /* A [[N]] marker with no matching source: visibly unverified, not clickable. */

@@ -55,7 +55,7 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
     name: 'Réunion',
     description: 'Template pour structurer une réunion : ordre du jour, notes, actions',
     elements: [
-      text(60, 40, '📋 Réunion', 32, true),
+      text(60, 40, 'Réunion', 32, true),
       text(60, 100, new Date().toLocaleDateString('fr-FR'), 16),
 
       rect(60, 150, W - 120, 160, '#1e1e2e', '#89b4fa'),
@@ -77,7 +77,7 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
       text(80, 580, 'Notes', 14, true),
 
       rect(60 + (W - 150) / 2 + 30, 570, (W - 150) / 2, 240, '#1e1e2e', '#f9e2af'),
-      text(80 + (W - 150) / 2 + 30, 580, '✅ Actions', 14, true),
+      text(80 + (W - 150) / 2 + 30, 580, 'Actions', 14, true),
     ],
   },
 
@@ -89,7 +89,7 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
     description: 'Carte mentale radiale pour explorer des idées librement',
     elements: [
       rect(430, 280, 140, 60, '#89b4fa', '#89b4fa'),
-      text(445, 295, '💡 Idée centrale', 14, true),
+      text(445, 295, 'Idée centrale', 14, true),
 
       rect(100, 120, 130, 50, '#a6e3a1', '#a6e3a1'),
       text(110, 135, 'Axe 1', 14),
@@ -113,11 +113,11 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
     name: 'Kanban',
     description: '3 colonnes : À faire · En cours · Terminé',
     elements: [
-      text(60, 40, '📊 Kanban', 28, true),
+      text(60, 40, 'Kanban', 28, true),
 
       // À faire
       rect(60, 100, 280, 500, '#1e1e2e', '#f38ba8'),
-      text(80, 110, '📋 À faire', 15, true),
+      text(80, 110, 'À faire', 15, true),
       rect(70, 140, 260, 60, '#313244', '#45475a'),
       text(82, 155, 'Tâche 1', 13),
       rect(70, 210, 260, 60, '#313244', '#45475a'),
@@ -125,13 +125,13 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
 
       // En cours
       rect(360, 100, 280, 500, '#1e1e2e', '#f9e2af'),
-      text(380, 110, '⚙️ En cours', 15, true),
+      text(380, 110, 'En cours', 15, true),
       rect(370, 140, 260, 60, '#313244', '#45475a'),
       text(382, 155, 'Tâche 3', 13),
 
       // Terminé
       rect(660, 100, 280, 500, '#1e1e2e', '#a6e3a1'),
-      text(680, 110, '✅ Terminé', 15, true),
+      text(680, 110, 'Terminé', 15, true),
       rect(670, 140, 260, 60, '#313244', '#45475a'),
       text(682, 155, 'Tâche 4', 13),
     ],
@@ -144,31 +144,31 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
     name: 'Architecture',
     description: 'Diagramme système : frontend · backend · DB · services',
     elements: [
-      text(380, 20, '🏗️ Architecture', 24, true),
+      text(380, 20, 'Architecture', 24, true),
 
       // Frontend
       rect(80, 100, 200, 80, '#89b4fa', '#89b4fa'),
-      text(125, 128, '🌐 Frontend', 14),
+      text(125, 128, 'Frontend', 14),
 
       // API Gateway
       rect(390, 100, 220, 80, '#cba6f7', '#cba6f7'),
-      text(435, 128, '⚡ API / Gateway', 14),
+      text(435, 128, 'API / Gateway', 14),
 
       // Backend
       rect(680, 100, 200, 80, '#f9e2af', '#f9e2af'),
-      text(730, 128, '🔧 Backend', 14),
+      text(730, 128, 'Backend', 14),
 
       // DB
       rect(680, 280, 200, 80, '#a6e3a1', '#a6e3a1'),
-      text(742, 308, '🗄️ DB', 14),
+      text(742, 308, 'DB', 14),
 
       // Cache
       rect(390, 280, 220, 80, '#f38ba8', '#f38ba8'),
-      text(455, 308, '⚡ Cache', 14),
+      text(455, 308, 'Cache', 14),
 
       // Auth
       rect(80, 280, 200, 80, '#94e2d5', '#94e2d5'),
-      text(140, 308, '🔒 Auth', 14),
+      text(140, 308, 'Auth', 14),
     ],
   },
 ];

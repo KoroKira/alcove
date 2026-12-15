@@ -14,7 +14,6 @@ interface CatalogEntry {
   params: string;
   category: string;
   badgeKey: string;
-  badgeColor: string;
   ram: string;
   dlSize: string;
   descKey: string;
@@ -24,31 +23,31 @@ const CATALOG: CatalogEntry[] = [
   /* ─── Distillés (vedettes) ─── */
   {
     id: 'deepseek-r1:1.5b', name: 'DeepSeek-R1', params: '1.5B',
-    category: 'distilled', badgeKey: 'models.badgeDistilled', badgeColor: '#cba6f7',
+    category: 'distilled', badgeKey: 'models.badgeDistilled',
     ram: '~1.5 GB', dlSize: '1.1 GB',
     descKey: 'models.descDeepseekR1_1_5b',
   },
   {
     id: 'deepseek-r1:7b', name: 'DeepSeek-R1', params: '7B',
-    category: 'distilled', badgeKey: 'models.badgeDistilled', badgeColor: '#cba6f7',
+    category: 'distilled', badgeKey: 'models.badgeDistilled',
     ram: '~5 GB', dlSize: '4.7 GB',
     descKey: 'models.descDeepseekR1_7b',
   },
   {
     id: 'deepseek-r1:8b', name: 'DeepSeek-R1', params: '8B',
-    category: 'distilled', badgeKey: 'models.badgeDistilled', badgeColor: '#cba6f7',
+    category: 'distilled', badgeKey: 'models.badgeDistilled',
     ram: '~6 GB', dlSize: '4.9 GB',
     descKey: 'models.descDeepseekR1_8b',
   },
   {
     id: 'phi4', name: 'Phi 4', params: '14B',
-    category: 'distilled', badgeKey: 'models.badgeMicrosoft', badgeColor: '#89b4fa',
+    category: 'distilled', badgeKey: 'models.badgeMicrosoft',
     ram: '~10 GB', dlSize: '9.1 GB',
     descKey: 'models.descPhi4',
   },
   {
     id: 'phi4-mini', name: 'Phi 4 Mini', params: '3.8B',
-    category: 'distilled', badgeKey: 'models.badgeMicrosoft', badgeColor: '#89b4fa',
+    category: 'distilled', badgeKey: 'models.badgeMicrosoft',
     ram: '~3 GB', dlSize: '2.5 GB',
     descKey: 'models.descPhi4Mini',
   },
@@ -56,25 +55,25 @@ const CATALOG: CatalogEntry[] = [
   /* ─── Ultra-légers ─── */
   {
     id: 'gemma3:1b', name: 'Gemma 3', params: '1B',
-    category: 'light', badgeKey: 'models.badgeUltraLight', badgeColor: '#89dceb',
+    category: 'light', badgeKey: 'models.badgeUltraLight',
     ram: '~1 GB', dlSize: '815 MB',
     descKey: 'models.descGemma3_1b',
   },
   {
     id: 'llama3.2:1b', name: 'Llama 3.2', params: '1B',
-    category: 'light', badgeKey: 'models.badgeUltraLight', badgeColor: '#89dceb',
+    category: 'light', badgeKey: 'models.badgeUltraLight',
     ram: '~1.5 GB', dlSize: '1.3 GB',
     descKey: 'models.descLlama32_1b',
   },
   {
     id: 'gemma3:4b', name: 'Gemma 3', params: '4B',
-    category: 'light', badgeKey: 'models.badgeCompact', badgeColor: '#a6e3a1',
+    category: 'light', badgeKey: 'models.badgeCompact',
     ram: '~3 GB', dlSize: '2.5 GB',
     descKey: 'models.descGemma3_4b',
   },
   {
     id: 'gemma2:2b', name: 'Gemma 2', params: '2B',
-    category: 'light', badgeKey: 'models.badgeCompact', badgeColor: '#a6e3a1',
+    category: 'light', badgeKey: 'models.badgeCompact',
     ram: '~2 GB', dlSize: '1.6 GB',
     descKey: 'models.descGemma2_2b',
   },
@@ -82,31 +81,31 @@ const CATALOG: CatalogEntry[] = [
   /* ─── Équilibrés ─── */
   {
     id: 'llama3.2', name: 'Llama 3.2', params: '3B',
-    category: 'balanced', badgeKey: 'models.badgeRecommended', badgeColor: '#f9e2af',
+    category: 'balanced', badgeKey: 'models.badgeRecommended',
     ram: '~3 GB', dlSize: '2.0 GB',
     descKey: 'models.descLlama32_3b',
   },
   {
     id: 'qwen2.5:3b', name: 'Qwen 2.5', params: '3B',
-    category: 'balanced', badgeKey: 'models.badgeFrEn', badgeColor: '#cba6f7',
+    category: 'balanced', badgeKey: 'models.badgeFrEn',
     ram: '~2.5 GB', dlSize: '2.0 GB',
     descKey: 'models.descQwen25_3b',
   },
   {
     id: 'mistral', name: 'Mistral', params: '7B',
-    category: 'balanced', badgeKey: 'models.badgeMistralAi', badgeColor: '#f9e2af',
+    category: 'balanced', badgeKey: 'models.badgeMistralAi',
     ram: '~5 GB', dlSize: '4.1 GB',
     descKey: 'models.descMistral7b',
   },
   {
     id: 'qwen2.5', name: 'Qwen 2.5', params: '7B',
-    category: 'balanced', badgeKey: 'models.badgeFrEn', badgeColor: '#cba6f7',
+    category: 'balanced', badgeKey: 'models.badgeFrEn',
     ram: '~6 GB', dlSize: '4.7 GB',
     descKey: 'models.descQwen25_7b',
   },
   {
     id: 'llama3.1:8b', name: 'Llama 3.1', params: '8B',
-    category: 'balanced', badgeKey: 'models.badgePerformant', badgeColor: '#f38ba8',
+    category: 'balanced', badgeKey: 'models.badgePerformant',
     ram: '~7 GB', dlSize: '4.7 GB',
     descKey: 'models.descLlama31_8b',
   },
@@ -114,13 +113,13 @@ const CATALOG: CatalogEntry[] = [
   /* ─── Code ─── */
   {
     id: 'qwen2.5-coder:7b', name: 'Qwen 2.5 Coder', params: '7B',
-    category: 'code', badgeKey: 'models.badgeCode', badgeColor: '#a6e3a1',
+    category: 'code', badgeKey: 'models.badgeCode',
     ram: '~6 GB', dlSize: '4.7 GB',
     descKey: 'models.descQwenCoder7b',
   },
   {
     id: 'qwen2.5-coder:1.5b', name: 'Qwen 2.5 Coder', params: '1.5B',
-    category: 'code', badgeKey: 'models.badgeCodeLight', badgeColor: '#a6e3a1',
+    category: 'code', badgeKey: 'models.badgeCodeLight',
     ram: '~1.5 GB', dlSize: '1.0 GB',
     descKey: 'models.descQwenCoder1_5b',
   },
@@ -128,13 +127,13 @@ const CATALOG: CatalogEntry[] = [
   /* ─── Puissants ─── */
   {
     id: 'gemma3:12b', name: 'Gemma 3', params: '12B',
-    category: 'powerful', badgeKey: 'models.badgeHighEnd', badgeColor: '#f38ba8',
+    category: 'powerful', badgeKey: 'models.badgeHighEnd',
     ram: '~10 GB', dlSize: '8.1 GB',
     descKey: 'models.descGemma3_12b',
   },
   {
     id: 'mistral-small', name: 'Mistral Small', params: '22B',
-    category: 'powerful', badgeKey: 'models.badgeExpert', badgeColor: '#f38ba8',
+    category: 'powerful', badgeKey: 'models.badgeExpert',
     ram: '~14 GB', dlSize: '12 GB',
     descKey: 'models.descMistralSmall',
   },
@@ -343,7 +342,7 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
                       <span className="model-mgr__entry-name">{m.name}</span>
                       <span className="model-mgr__entry-params">{m.params}</span>
                     </div>
-                    <span className="model-mgr__entry-badge" style={{ color: m.badgeColor }}>
+                    <span className={`model-mgr__entry-badge${m.badgeKey === 'models.badgeRecommended' ? ' model-mgr__entry-badge--accent' : ''}`}>
                       {t(m.badgeKey)}
                     </span>
                   </div>

@@ -94,9 +94,6 @@ type ViewMode = 'edit' | 'split' | 'preview';
 
 const SAVE_DEBOUNCE_MS = 800;
 
-const CALLOUT_ICONS: Record<string, string> = {
-  NOTE: 'ℹ️', TIP: '💡', WARNING: '⚠️', IMPORTANT: '❗', CAUTION: '🛑',
-};
 type CalloutLabels = Record<string, string>;
 const CALLOUT_LABELS_FR: CalloutLabels = {
   NOTE: 'Note', TIP: 'Astuce', WARNING: 'Attention', IMPORTANT: 'Important', CAUTION: 'Danger',
@@ -117,13 +114,12 @@ function extractCallouts(text: string, store: string[], labels: CalloutLabels = 
         : l.replace(/^>[ \t]?/, '')
     );
     const body = bodyLines.join('\n').trim();
-    const icon = CALLOUT_ICONS[type];
     const label = labels[type] ?? CALLOUT_LABELS_FR[type];
-    if (!icon || !label) return block;
+    if (!label) return block;
     const bodyHtml = DOMPurify.sanitize(marked.parse(body, { async: false }) as string);
     store.push(
       `<div class="callout callout--${type.toLowerCase()}">`
-      + `<div class="callout__title"><span class="callout__icon">${icon}</span> ${label}</div>`
+      + `<div class="callout__title">${label}</div>`
       + `<div class="callout__body">${bodyHtml}</div></div>`
     );
     return `CALLOUT_BLOCK_${id}_END\n`;
@@ -765,7 +761,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data?.detail || 'clip failed');
-      const block = `\n\n## 🔗 ${data.title}\n\n> ${t('documentPad.clipSourceLabel')} : ${data.url}\n\n${data.markdown}\n`;
+      const block = `\n\n## ${data.title}\n\n> ${t('documentPad.clipSourceLabel')} : ${data.url}\n\n${data.markdown}\n`;
       setContent(prev => {
         const next = prev + block;
         scheduleSave(next);
@@ -1067,7 +1063,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
           <div class="flashdeck__widget">
             <div class="flashdeck__header">
               <span class="flashdeck__counter">${current + 1} / ${total}</span>
-              <span class="flashdeck__score">✅ ${score.ok} ❌ ${score.ko}</span>
+              <span class="flashdeck__score">✓ ${score.ok} · ✕ ${score.ko}</span>
               ${dueCount > 0 ? `<span class="flashdeck__due">${t('documentPad.flashDue', { count: dueCount })}</span>` : ''}
             </div>
             ${!isDue && card.n > 0 ? `<div class="flashdeck__next-due">${t('documentPad.flashNextDue', { count: card.due - today() })}</div>` : ''}
@@ -1077,8 +1073,8 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
             </div>
             ${flipped ? `
               <div class="flashdeck__actions">
-                <button class="flashdeck__btn flashdeck__btn--ko" data-r="ko">❌ ${t('documentPad.flashHard')}</button>
-                <button class="flashdeck__btn flashdeck__btn--ok" data-r="ok">✅ ${t('documentPad.flashEasy')}</button>
+                <button class="flashdeck__btn flashdeck__btn--ko" data-r="ko">✕ ${t('documentPad.flashHard')}</button>
+                <button class="flashdeck__btn flashdeck__btn--ok" data-r="ok">✓ ${t('documentPad.flashEasy')}</button>
               </div>` : `
               <button class="flashdeck__flip">${t('documentPad.flashReveal')}</button>
             `}
@@ -1608,7 +1604,7 @@ ${renderedHtml}
         <Input label={t('documentPad.templateName')} value={templateName} onChange={e => setTemplateName(e.target.value)} autoFocus />
         <div className="document-pad__dialog-actions">
           <Button variant="ghost" onClick={() => setTemplateOpen(false)}>{t('documentPad.cancel')}</Button>
-          <Button disabled={!templateName.trim()} onClick={() => { saveUserTemplate({ icon: '📝', title: templateName.trim(), content }); setTemplateName(''); setTemplateOpen(false); }}>{t('documentPad.save')}</Button>
+          <Button disabled={!templateName.trim()} onClick={() => { saveUserTemplate({ icon: '', title: templateName.trim(), content }); setTemplateName(''); setTemplateOpen(false); }}>{t('documentPad.save')}</Button>
         </div>
       </Dialog>
     </div>

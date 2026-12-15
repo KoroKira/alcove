@@ -39,6 +39,7 @@ import {
   Plus,
   Palette,
   Share2,
+  Timer,
 } from 'lucide-react';
 import { LANGUAGES, setLanguage, type LangCode } from '../i18n';
 import { getDueCounts } from '../lib/reviewActivity';
@@ -761,7 +762,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       {toolsOpen && (
         <div className="pad-sidebar__tools" role="menu" aria-label={t('sidebar.tools')}>
           <div className="pad-sidebar__tools-title">{t('sidebar.tools')}</div>
-          {onTogglePomodoro && <button role="menuitem" onClick={() => { onTogglePomodoro(); setToolsOpen(false); }}><span>🍅</span>{t('sidebar.pomodoro')}</button>}
+          {onTogglePomodoro && <button role="menuitem" onClick={() => { onTogglePomodoro(); setToolsOpen(false); }}><Timer size={15} />{t('sidebar.pomodoro')}</button>}
           {onAddFromLink && <button role="menuitem" onClick={() => { onAddFromLink(); setToolsOpen(false); }}><Link2 size={15} />{t('sidebar.addFromLink')}</button>}
           {onSmartResearch && <button role="menuitem" onClick={() => { onSmartResearch(); setToolsOpen(false); }}><Telescope size={15} />{t('sidebar.smartResearch')}</button>}
           {onImportObsidian && <button role="menuitem" onClick={() => { onImportObsidian(); setToolsOpen(false); }}><Upload size={15} />{t('sidebar.importObsidian')}</button>}
