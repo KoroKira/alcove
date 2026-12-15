@@ -1,0 +1,99 @@
+.api-tokens {
+  overflow-wrap: anywhere;
+
+  &__intro {
+    color: var(--ap-text1);
+    line-height: 1.5;
+    margin: 0 0 var(--ap-space-4);
+  }
+
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ap-space-3);
+    background-color: var(--ap-bg1);
+    border-radius: var(--ap-radius-md);
+    padding: var(--ap-space-3);
+  }
+
+  &__scopes {
+    border: 1px solid var(--ap-bg3);
+    border-radius: var(--ap-radius-sm);
+    margin: 0;
+    min-width: 0;
+    padding: var(--ap-space-2) var(--ap-space-3);
+
+    legend {
+      color: var(--ap-text1);
+      font-size: var(--ap-text-base);
+      padding: 0 var(--ap-space-1);
+    }
+  }
+
+  &__scope {
+    align-items: center;
+    display: flex;
+    gap: var(--ap-space-2);
+    min-height: 44px;
+    cursor: pointer;
+
+    code {
+      color: var(--ap-text1);
+      font-size: var(--ap-text-sm, 0.85em);
+    }
+  }
+
+  &__list-title {
+    color: var(--ap-text0);
+    margin: var(--ap-space-5, 1.25rem) 0 var(--ap-space-3);
+  }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--ap-space-3);
+  }
+
+  &__item {
+    background-color: var(--ap-bg1);
+    border-radius: var(--ap-radius-md);
+    padding: var(--ap-space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--ap-space-2);
+    align-items: flex-start;
+  }
+
+  &__item-head {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ap-space-2);
+
+    code {
+      color: var(--ap-text1);
+    }
+  }
+
+  &__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ap-space-1, 0.25rem);
+  }
+
+  &__meta {
+    color: var(--ap-text1);
+    line-height: 1.5;
+    margin: 0;
+  }
+
+  &__secret-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ap-space-2);
+    margin-top: var(--ap-space-3);
+  }
+}

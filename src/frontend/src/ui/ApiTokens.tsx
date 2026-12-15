@@ -1,0 +1,272 @@
+import React, { useCallback, useEffect, useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { apiV1, type ApiToken, type ApiTokenScope } from '../api/client';
+import { Badge, Button, Dialog, EmptyState, Input, Select, useConfirm, useToast } from './primitives';
+import './ApiTokens.scss';
+
+/** Scopes accepted by POST /api/v1/tokens (backend ALL_EXTERNAL_SCOPES). */
+const SCOPES: Array<{ value: ApiTokenScope; labelKey: string }> = [
+  { value: 'me:read', labelKey: 'apiTokens.scopeMeRead' },
+  { value: 'pads:read', labelKey: 'apiTokens.scopePadsRead' },
+  { value: 'pads:write', labelKey: 'apiTokens.scopePadsWrite' },
+  { value: 'pads:share', labelKey: 'apiTokens.scopePadsShare' },
+  { value: 'search:read', labelKey: 'apiTokens.scopeSearchRead' },
+];
+
+const scopeLabelKey = (scope: string): string =>
+  SCOPES.find(entry => entry.value === scope)?.labelKey ?? scope;
+
+export default function ApiTokens() {
+  const { t, i18n } = useTranslation();
+  const { toast } = useToast();
+  const confirm = useConfirm();
+  const id = useId();
+  const [tokens, setTokens] = useState<ApiToken[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [name, setName] = useState('');
+  const [selectedScopes, setSelectedScopes] = useState<ApiTokenScope[]>(['pads:read']);
+  const [expiresDays, setExpiresDays] = useState('90');
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState('');
+  // The raw secret exists only here, between creation and dialog close.
+  const [secret, setSecret] = useState('');
+  const [secretVisible, setSecretVisible] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError('');
+    apiV1.listTokens({ signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setTokens(result); })
+      .catch(cause => {
+        if (!controller.signal.aborted) {
+          setLoadError(cause instanceof Error && cause.message ? cause.message : t('apiTokens.loadFailed'));
+        }
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+    // t is stable enough for this load; reloads are driven by loadAttempt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadAttempt]);
+
+  const formatDate = useCallback(
+    (value: string) => new Date(value).toLocaleDateString(i18n.language),
+    [i18n.language],
+  );
+
+  const toggleScope = (scope: ApiTokenScope) => {
+    setSelectedScopes(previous =>
+      previous.includes(scope) ? previous.filter(entry => entry !== scope) : [...previous, scope],
+    );
+  };
+
+  const create = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy || !name.trim()) return;
+    if (selectedScopes.length === 0) {
+      setFormError(t('apiTokens.scopesRequired'));
+      return;
+    }
+    setBusy(true);
+    setFormError('');
+    try {
+      const created = await apiV1.createToken({
+        name: name.trim(),
+        scopes: selectedScopes,
+        expires_in_days: Number(expiresDays),
+      });
+      const { token: rawSecret, ...token } = created;
+      setTokens(previous => [token, ...previous]);
+      setName('');
+      setSecret(rawSecret);
+      setSecretVisible(false);
+      toast({ message: t('apiTokens.created'), tone: 'success' });
+    } catch (cause) {
+      setFormError(cause instanceof Error && cause.message ? cause.message : t('apiTokens.createFailed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const closeSecret = () => {
+    setSecret('');
+    setSecretVisible(false);
+  };
+
+  const copySecret = async () => {
+    try {
+      await navigator.clipboard.writeText(secret);
+      toast({ message: t('apiTokens.copied'), tone: 'success' });
+    } catch {
+      toast({ message: t('apiTokens.copyFailed'), tone: 'error' });
+    }
+  };
+
+  const revoke = async (token: ApiToken) => {
+    const confirmed = await confirm({
+      title: t('apiTokens.revokeTitle', { name: token.name }),
+      message: t('apiTokens.revokeMessage'),
+      confirmLabel: t('apiTokens.revokeConfirm'),
+      danger: true,
+    });
+    if (!confirmed) return;
+    setBusy(true);
+    try {
+      await apiV1.revokeToken(token.id);
+      setTokens(previous => previous.map(row =>
+        row.id === token.id ? { ...row, revoked_at: new Date().toISOString() } : row,
+      ));
+      toast({ message: t('apiTokens.revokedMessage', { name: token.name }), tone: 'success' });
+    } catch (cause) {
+      toast({
+        message: cause instanceof Error && cause.message ? cause.message : t('apiTokens.revokeFailed'),
+        tone: 'error',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const statusOf = (token: ApiToken): { label: string; tone: 'danger' | 'warning' | 'success' } => {
+    if (token.revoked_at) return { label: t('apiTokens.revoked'), tone: 'danger' };
+    if (new Date(token.expires_at).getTime() <= Date.now()) return { label: t('apiTokens.expired'), tone: 'warning' };
+    return { label: t('apiTokens.active'), tone: 'success' };
+  };
+
+  return (
+    <section className="api-tokens" aria-labelledby={`${id}-title`}>
+      <h3 id={`${id}-title`} className="settings-dialog__section-title">{t('apiTokens.title')}</h3>
+      <p className="api-tokens__intro">{t('apiTokens.intro')}</p>
+
+      {loading ? (
+        <p role="status">{t('apiTokens.loading')}</p>
+      ) : loadError ? (
+        <div>
+          <p role="alert">{loadError}</p>
+          <Button variant="ghost" onClick={() => setLoadAttempt(attempt => attempt + 1)}>
+            {t('apiTokens.reload')}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <form onSubmit={create} className="api-tokens__form">
+            <Input
+              id={`${id}-name`}
+              label={t('apiTokens.nameLabel')}
+              value={name}
+              onChange={event => setName(event.target.value)}
+              maxLength={120}
+              required
+              placeholder={t('apiTokens.namePlaceholder')}
+              disabled={busy}
+            />
+            <fieldset className="api-tokens__scopes" disabled={busy}>
+              <legend>{t('apiTokens.scopesLabel')}</legend>
+              {SCOPES.map(scope => (
+                <label key={scope.value} className="api-tokens__scope">
+                  <input
+                    type="checkbox"
+                    checked={selectedScopes.includes(scope.value)}
+                    onChange={() => toggleScope(scope.value)}
+                  />
+                  <span>{t(scope.labelKey)} <code>{scope.value}</code></span>
+                </label>
+              ))}
+            </fieldset>
+            <Select
+              id={`${id}-expiry`}
+              label={t('apiTokens.expiryLabel')}
+              value={expiresDays}
+              onChange={setExpiresDays}
+              disabled={busy}
+              options={[
+                { value: '7', label: t('apiTokens.expiryDays', { count: 7 }) },
+                { value: '30', label: t('apiTokens.expiryDays', { count: 30 }) },
+                { value: '90', label: t('apiTokens.expiryDays', { count: 90 }) },
+                { value: '365', label: t('apiTokens.expiryOneYear') },
+              ]}
+            />
+            {formError && <p role="alert">{formError}</p>}
+            <Button type="submit" loading={busy} disabled={!name.trim() || busy}>
+              {busy ? t('apiTokens.creating') : t('apiTokens.create')}
+            </Button>
+          </form>
+
+          <h4 className="api-tokens__list-title">{t('apiTokens.yourTokens')}</h4>
+          {tokens.length === 0 ? (
+            <EmptyState title={t('apiTokens.emptyTitle')} description={t('apiTokens.emptyDescription')} />
+          ) : (
+            <ul className="api-tokens__list">
+              {tokens.map(token => {
+                const status = statusOf(token);
+                return (
+                  <li key={token.id} className="api-tokens__item">
+                    <div className="api-tokens__item-head">
+                      <strong>{token.name}</strong>
+                      <code>alcove_at_{token.token_prefix}_…</code>
+                      <Badge tone={status.tone}>{status.label}</Badge>
+                    </div>
+                    <div className="api-tokens__badges">
+                      {token.scopes.map(scope => (
+                        <Badge key={scope} tone="accent">{t(scopeLabelKey(scope))}</Badge>
+                      ))}
+                    </div>
+                    <p className="api-tokens__meta">
+                      {token.created_at && <>{t('apiTokens.createdOn', { date: formatDate(token.created_at) })} · </>}
+                      {token.last_used_at
+                        ? t('apiTokens.lastUsedOn', { date: formatDate(token.last_used_at) })
+                        : t('apiTokens.neverUsed')}
+                      {' · '}
+                      {t('apiTokens.expiresOn', { date: formatDate(token.expires_at) })}
+                    </p>
+                    {!token.revoked_at && status.tone !== 'warning' && (
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void revoke(token)}
+                        aria-label={t('apiTokens.revoke', { name: token.name })}
+                      >
+                        {t('apiTokens.revoke', { name: token.name })}
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
+
+      <Dialog
+        open={Boolean(secret)}
+        onClose={closeSecret}
+        title={t('apiTokens.secretTitle')}
+        description={t('apiTokens.secretWarning')}
+        footer={(
+          <Button onClick={closeSecret}>{t('apiTokens.savedSecret')}</Button>
+        )}
+      >
+        <Input
+          id={`${id}-secret`}
+          label={t('apiTokens.secretLabel')}
+          type={secretVisible ? 'text' : 'password'}
+          value={secret}
+          readOnly
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <div className="api-tokens__secret-actions">
+          <Button variant="ghost" aria-pressed={secretVisible} onClick={() => setSecretVisible(value => !value)}>
+            {secretVisible ? t('apiTokens.hideSecret') : t('apiTokens.showSecret')}
+          </Button>
+          <Button variant="ghost" onClick={() => void copySecret()}>
+            {t('apiTokens.copySecret')}
+          </Button>
+        </div>
+      </Dialog>
+    </section>
+  );
+}

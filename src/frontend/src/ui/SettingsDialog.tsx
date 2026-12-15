@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog } from "./primitives";
 import { Range } from "./Range";
+import ApiTokens from "./ApiTokens";
 import { UserSettings } from "./types";
 import { DEFAULT_SETTINGS } from "../constants";
 import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
@@ -96,6 +97,9 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
           />
           </div>
         </div>
+      </div>
+      <div className="settings-dialog__section">
+        <ApiTokens />
       </div>
     </div>
   );

@@ -166,6 +166,7 @@ def _token_response(token: Any) -> dict[str, Any]:
         "name": token.name,
         "token_prefix": token.token_prefix,
         "scopes": list(token.scopes or []),
+        "created_at": token.created_at,
         "expires_at": token.expires_at,
         "revoked_at": token.revoked_at,
         "last_used_at": token.last_used_at,
