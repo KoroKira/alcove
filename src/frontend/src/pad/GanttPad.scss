@@ -247,6 +247,10 @@
 
   &::-webkit-scrollbar { width: 4px; }
   &::-webkit-scrollbar-thumb { background: var(--ap-bg3); border-radius: 2px; }
+
+  /* Fields must not shrink below their content (dependencies list
+     overlapped the description label). */
+  > * { flex-shrink: 0; }
 }
 
 .gantt__detail-title {
@@ -453,6 +457,31 @@
   .gantt__toolbar-left {
     flex-wrap: wrap;
   }
+
+  .gantt__body { position: relative; }
+
+  /* Compact label column: names stay readable (ellipsis), the compact
+     dates move to the detail sheet, the chart keeps the rest. */
+  .gantt__labels { min-width: 148px; width: 148px; }
+  .gantt__labels-header { padding: 0 10px; }
+  .gantt__row { height: 44px; padding: 0 8px; }
+  .gantt__row-dates-compact { display: none; }
+
+  /* Task detail: overlay sheet instead of a fixed third column. */
+  .gantt__detail {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(320px, 92vw);
+    box-sizing: border-box;
+    z-index: 40;
+    box-shadow: var(--ap-shadow-lg);
+  }
+}
+
+@media (max-width: 374px) {
+  .gantt__labels { min-width: 132px; width: 132px; }
 }
 
 /* Guided empty state over the (otherwise blank) chart grid: one compact

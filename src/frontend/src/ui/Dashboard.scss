@@ -913,4 +913,11 @@ h1.dashboard__title { margin: 0; }
   .dashboard .dashboard__mini--text {
     max-height: calc(3 * 1.45em);
   }
+  /* Real-content previews must stay readable at card width: two kanban
+     columns instead of three 36px slivers, gantt names without the dates
+     (they are in the card meta), two table columns. */
+  .dashboard .dashboard__mini-col:nth-child(n+3) { display: none; }
+  .dashboard .dashboard__mini-dates { display: none; }
+  .dashboard .dashboard__mini-thead > span:nth-child(n+3),
+  .dashboard .dashboard__mini-trow > span:nth-child(n+3) { display: none; }
 }
