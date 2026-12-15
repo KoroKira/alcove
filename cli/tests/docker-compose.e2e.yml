@@ -12,7 +12,7 @@
 # ALCOVE_E2E_PORT if 18123 is taken (update the base URL to match).
 services:
   postgres:
-    image: pgvector/pgvector:0.8.6-pg16
+    image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
     environment:
       POSTGRES_USER: pad
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set a throwaway password}
@@ -24,7 +24,7 @@ services:
       retries: 30
 
   redis:
-    image: redis:alpine
+    image: redis:8.2.13-alpine@sha256:c2f846a0f0768d6b8049518442de3de14b71e07e12a1450fcb2573602ac0dcf3
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s

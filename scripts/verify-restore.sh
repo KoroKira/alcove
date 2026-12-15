@@ -15,7 +15,7 @@
 # the environment, and never deletes anything it did not create itself.
 #
 # Scratch server (choose one)
-#   default  : a disposable `postgres:16` container, no published port, no volume.
+#   default  : a disposable pinned `postgres:16.16-bookworm` container, no published port, no volume.
 #   VERIFY_PG_HOST (+ VERIFY_PG_PORT, VERIFY_PG_USER, VERIFY_PG_PASSWORD): an
 #     existing scratch PostgreSQL you do not care about (CI, laptop). A fresh
 #     database named restore_verify_* is created and dropped there.
@@ -66,7 +66,7 @@ else
   # Install cleanup before creating anything, and give the scratch DB no
   # network access. Restore and checks use only its local Unix socket.
   trap cleanup EXIT INT TERM
-  docker run -d --rm --network none --name "$CONTAINER" -e POSTGRES_PASSWORD="$SCRATCH_PW" postgres:16 >/dev/null
+  docker run -d --rm --network none --name "$CONTAINER" -e POSTGRES_PASSWORD="$SCRATCH_PW" postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37 >/dev/null
   i=0
   # The official image briefly starts a temporary server to initialize the
   # data directory, then shuts it down and launches the real server. `pg_isready`

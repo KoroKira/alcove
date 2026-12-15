@@ -49,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: pgvector/pgvector:0.8.6-pg16
+        image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -62,7 +62,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       redis:
-        image: redis:7-alpine
+        image: redis:8.2.13-alpine@sha256:c2f846a0f0768d6b8049518442de3de14b71e07e12a1450fcb2573602ac0dcf3
         ports:
           - 6379:6379
         options: >-
@@ -130,11 +130,11 @@ jobs:
 
       - name: Verify a backup can be restored in isolation
         run: |
-          # Dump AND restore with the clients of the postgres:16 image so their
+          # Dump AND restore with the clients of the pinned postgres image so their
           # major version matches the PostgreSQL 16 service: a newer pg_dump or
           # pg_restore emits settings (transaction_timeout) PostgreSQL 16 rejects.
           mkdir -p "$RUNNER_TEMP/backup"
-          docker run --rm --network host -e PGPASSWORD=postgres postgres:16 \
+          docker run --rm --network host -e PGPASSWORD=postgres postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37 \
             pg_dump -Fc --no-owner --no-acl -h 127.0.0.1 -U postgres alcove_existing > "$RUNNER_TEMP/backup/alcove.dump"
           (cd "$RUNNER_TEMP/backup" && sha256sum alcove.dump > SHA256SUMS)
           # Bind-mount paths are job-container paths the host daemon cannot
@@ -142,7 +142,7 @@ jobs:
           tar -cf - -C "$GITHUB_WORKSPACE" scripts -C "$RUNNER_TEMP" backup | \
             docker run --rm -i --network host \
               -e VERIFY_PG_HOST=127.0.0.1 -e VERIFY_PG_PASSWORD=postgres \
-              postgres:16 sh -c 'tar -xf - && sh scripts/verify-restore.sh backup'
+              postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37 sh -c 'tar -xf - && sh scripts/verify-restore.sh backup'
 
       - name: Verify migration rollback and re-upgrade
         working-directory: src/backend
@@ -168,7 +168,7 @@ jobs:
           cache-dependency-path: src/frontend/yarn.lock
       - name: Enable yarn via corepack (absent from the act runner image)
         run: corepack enable
-      - run: yarn install --frozen-lockfile
+      - run: yarn install --frozen-lockfile --ignore-scripts
       - name: Typecheck
         run: yarn typecheck
       - name: Unit tests
@@ -178,16 +178,18 @@ jobs:
 
   dependency-audit:
     runs-on: ubuntu-latest
-    # Advisory databases change daily: report, do not block unrelated PRs.
-    continue-on-error: true
+    # Blocking since issue #112: both audits were clean when this was
+    # flipped (2026-12-15). A new advisory fails the PR that introduces
+    # or inherits it; fix by bumping, or document an ignore with expiry
+    # in the PR that adds it. Never re-add continue-on-error silently.
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Python dependencies
         run: |
-          pip install pip-audit
+          pip install pip-audit==2.10.1
           pip-audit -r src/backend/requirements.txt
       - uses: actions/setup-node@v4
         with:

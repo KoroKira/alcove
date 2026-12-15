@@ -1,10 +1,13 @@
-# Frontend build stage
-FROM node:22-slim AS frontend-builder
+# Frontend build stage. Base images are pinned by digest (issue #112);
+# bump tag+digest together, dependabot watches this file monthly.
+FROM node:22.24.0-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS frontend-builder
 WORKDIR /app/frontend
 
 # Copy package files first to leverage layer caching
 COPY src/frontend/package.json src/frontend/yarn.lock ./
-RUN yarn install --frozen-lockfile --network-timeout 600000
+# --ignore-scripts: no dependency lifecycle script runs at build time
+# (issue #112). The build below proves none is needed.
+RUN yarn install --frozen-lockfile --ignore-scripts --network-timeout 600000
 
 # Copy all frontend files
 COPY src/frontend/ ./
@@ -18,12 +21,18 @@ ENV ALCOVE_BUILD_ID=$ALCOVE_BUILD_ID
 RUN yarn build
 
 # Backend stage
-FROM python:3.11-slim
+FROM python:3.11.18-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
 WORKDIR /app
 
 # Copy requirements first to leverage layer caching
 COPY src/backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Upgrade the installer toolchain first (the slim base ships old
+# pip/setuptools with known CVEs), install, then remove pip/setuptools/
+# wheel from the runtime image entirely: nothing at runtime may install
+# packages (issue #112). Boot smoke in CI guards the imports.
+RUN pip install --no-cache-dir --upgrade pip==26.3.1 setuptools==84.2.1 wheel==0.48.0 && \
+    pip install --no-cache-dir -r requirements.txt && \
+    pip uninstall -y pip setuptools wheel
 
 # Install curl for healthcheck
 RUN apt-get update && apt-get install -y --no-install-recommends curl && \
@@ -40,8 +49,15 @@ COPY --from=frontend-builder /app/frontend/dist /app/frontend/dist
 HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
   CMD curl -f http://localhost:8000/ || exit 1
 
+# Non-root runtime (issue #112): prod/demo composes already force
+# 10001:10001, make it the image default so every compose inherits it.
+# Bind-mounted data dirs must be writable by uid 10001 (chown on host).
+RUN groupadd -g 10001 alcove && \
+    useradd -u 10001 -g 10001 -m -d /home/alcove alcove && \
+    mkdir -p /data/pads && chown alcove:alcove /data/pads
+
 # Set environment variables
-ENV PYTHONUNBUFFERED=1
+ENV PYTHONUNBUFFERED=1 HOME=/home/alcove
 
 # Document the port number the container will expose
 EXPOSE 8000
@@ -50,6 +66,8 @@ EXPOSE 8000
 COPY scripts/startup.sh /app/
 COPY scripts/seed_demo.py /app/scripts/seed_demo.py
 RUN chmod +x /app/startup.sh
+
+USER 10001:10001
 
 # Run the startup script
 CMD ["/app/startup.sh"]
