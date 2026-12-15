@@ -1,0 +1,70 @@
+# Isolated Alcove instance for the CLI end-to-end proof (issue #61).
+# Fresh Postgres/Redis volumes, PAD_DEV_MODE auto-login, loopback-only
+# port. Never point this at production data; tear down with `down -v`.
+#
+#   POSTGRES_PASSWORD=choose-a-throwaway \
+#     docker compose -f cli/tests/docker-compose.e2e.yml \
+#       -p alcove-cli-e2e up -d --build
+#   ALCOVE_E2E_BASE_URL=http://127.0.0.1:18123 \
+#     python3 cli/tests/e2e_real_server.py
+#
+# Set ALCOVE_IMAGE to a prebuilt image to skip the local build, and
+# ALCOVE_E2E_PORT if 18123 is taken (update the base URL to match).
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.6-pg16
+    environment:
+      POSTGRES_USER: pad
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set a throwaway password}
+      POSTGRES_DB: pad
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pad -d pad"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  pad:
+    build:
+      context: ../..
+    image: ${ALCOVE_IMAGE:-alcove:cli-e2e}
+    environment:
+      PAD_DEV_MODE: "true"
+      # Required for the isolated container interface; the host port
+      # below stays loopback-only.
+      PAD_DEV_HOST: "0.0.0.0"
+      PAD_DEV_ALLOW_DANGEROUS_BIND: "true"
+      STATIC_DIR: /app/frontend/dist
+      ASSETS_DIR: /app/frontend/dist/assets
+      FRONTEND_URL: http://127.0.0.1:${ALCOVE_E2E_PORT:-18123}
+      ALLOWED_ORIGINS: http://127.0.0.1:${ALCOVE_E2E_PORT:-18123}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: pad
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set a throwaway password}
+      POSTGRES_DB: pad
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      SYNC_DIR: /data/pads
+      API_WORKERS: "1"
+      # No Ollama in the e2e stack: indexing backfill must tolerate it.
+      OLLAMA_URL: http://127.0.0.1:9
+    volumes:
+      - pads:/data/pads
+    ports:
+      - "127.0.0.1:${ALCOVE_E2E_PORT:-18123}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pads:
