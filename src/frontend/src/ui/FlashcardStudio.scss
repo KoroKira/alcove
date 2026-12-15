@@ -387,3 +387,63 @@
 
   &__done-emoji { font-size: 52px; line-height: 1; }
 }
+
+// Keep/discard step + persisted queue entry (#119) — same violet tokens
+// as the rest of the studio, no new palette.
+.fc-studio {
+  &__queue-box {
+    border: 1px solid rgba(var(--ap-accent-rgb, 203,166,247), 0.25);
+    background: rgba(var(--ap-accent-rgb, 203,166,247), 0.06);
+    border-radius: var(--ap-radius-md);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+  }
+  &__queue-count { color: var(--ap-text1); font-size: 12px; margin: 0; }
+
+  &__pending {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 12px;
+    min-height: 0;
+    width: 100%;
+  }
+  &__pending-head {
+    h2 { color: var(--ap-text0); font-size: 15px; margin: 0 0 4px; }
+    p { color: var(--ap-text2); font-size: 12px; margin: 0; }
+  }
+  &__pending-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    list-style: none;
+    margin: 0;
+    overflow-y: auto;
+    padding: 0;
+  }
+  &__pending-item {
+    border: 1px solid rgba(var(--ap-accent-rgb, 203,166,247), 0.18);
+    border-radius: var(--ap-radius-md);
+    padding: 8px 10px;
+    label { align-items: flex-start; cursor: pointer; display: flex; gap: 8px; }
+    input { accent-color: var(--ap-accent); flex-shrink: 0; margin-top: 2px; }
+    &--discarded { opacity: 0.45; }
+  }
+  &__pending-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    strong { color: var(--ap-text0); font-size: 13px; }
+    span { color: var(--ap-text1); font-size: 12px; }
+    em { color: var(--ap-accent); font-size: 11px; font-style: normal; }
+  }
+  &__pending-actions { display: flex; gap: 8px; }
+  &__btn--ghost {
+    background: none;
+    border: 1px solid rgba(255,255,255,0.12);
+    color: var(--ap-text1);
+    &:hover:not(:disabled) { background: rgba(255,255,255,0.05); }
+  }
+}

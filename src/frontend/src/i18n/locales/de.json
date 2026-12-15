@@ -459,7 +459,12 @@
     "indexedPad": "✅ {{name}} — {{chunks}} Chunks",
     "notebookSources": "Quellen",
     "chatTitle": "Chat {{date}}",
-    "entitySource": "Quelle: [{{title}} auf Wikipedia]({{url}})"
+    "entitySource": "Quelle: [{{title}} auf Wikipedia]({{url}})",
+    "quizKeepLabel": "In der Wiederholungsliste behalten (Fehler vorausgewählt):",
+    "quizAddToQueue": "Zur Liste hinzufügen ({{count}})",
+    "quizSaving": "Speichern…",
+    "quizSavedToQueue": "Zu deiner Wiederholungsliste hinzugefügt.",
+    "quizSaveFailed": "Speichern fehlgeschlagen, versuche es erneut."
   },
   "offline": "Offline — Änderungen werden beim Wiederverbinden synchronisiert",
   "gantt": {
@@ -783,7 +788,18 @@
     "restart": "Neu starten",
     "noCardsDue": "Keine Karten fällig",
     "allUpToDate": "Alle Karten sind aktuell!",
-    "reviewAll": "Alles wiederholen"
+    "reviewAll": "Alles wiederholen",
+    "queueTitle": "Wiederholungsliste",
+    "queueDue": "{{due}} fällig · {{total}} Karten insgesamt",
+    "reviewQueue": "Liste wiederholen",
+    "queueEmpty": "Noch keine Karten in der Liste.",
+    "keepTitle": "Welche Karten behalten?",
+    "keepSub": "{{count}} / {{total}} kommen in deine Wiederholungsliste (automatisch dedupliziert).",
+    "addToQueue": "Zur Liste hinzufügen ({{count}})",
+    "discardAll": "Alle verwerfen",
+    "saving": "Speichern…",
+    "saveFailedLocal": "Serverliste nicht erreichbar: nur lokale Sitzung, nichts gespeichert.",
+    "gradeSaveFailed": "Bewertung wurde serverseitig nicht gespeichert."
   },
   "demo": {
     "banner": "Öffentliche Demo — schreibgeschützt · wird regelmäßig zurückgesetzt"

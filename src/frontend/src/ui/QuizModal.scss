@@ -155,3 +155,52 @@
   cursor: pointer;
   &:hover { background: var(--ap-bg2); }
 }
+
+// Keep/discard → FSRS queue (#120), violet accent tokens only.
+.quiz-modal__keep-label {
+  color: var(--ap-text2);
+  font-size: 12px;
+  margin: 4px 0 0;
+  text-align: left;
+}
+.quiz-modal__keep-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 0;
+  text-align: left;
+  li {
+    border: 1px solid rgba(var(--ap-accent-rgb, 203,166,247), 0.18);
+    border-radius: var(--ap-radius-md, 10px);
+    padding: 7px 9px;
+  }
+  li.quiz-modal__keep-item--wrong {
+    border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.45);
+    background: rgba(var(--ap-accent-rgb, 203,166,247), 0.07);
+  }
+  label { align-items: flex-start; cursor: pointer; display: flex; gap: 8px; }
+  input { accent-color: var(--ap-accent); flex-shrink: 0; margin-top: 2px; }
+  span { color: var(--ap-text1); font-size: 12px; }
+}
+.quiz-modal__add-queue {
+  align-items: center;
+  background: rgba(var(--ap-accent-rgb, 203,166,247), 0.14);
+  border: 1px solid rgba(var(--ap-accent-rgb, 203,166,247), 0.35);
+  border-radius: var(--ap-radius-md, 10px);
+  color: var(--ap-accent);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+  justify-content: center;
+  padding: 8px 14px;
+  &:hover:not(:disabled) { background: rgba(var(--ap-accent-rgb, 203,166,247), 0.22); }
+  &:disabled { cursor: default; opacity: 0.5; }
+}
+.quiz-modal__saved { color: var(--ap-accent); font-size: 13px; margin: 0; }
+.quiz-modal__save-error { color: var(--ap-red); font-size: 12px; margin: 0; }

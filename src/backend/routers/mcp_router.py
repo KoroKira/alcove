@@ -8,6 +8,7 @@ The user's KB becomes addressable from outside via these tools :
         · list_recent(limit)               — recent pads with metadata
         · list_pads(folder, tag, ...)      — filtered, paginated listing
         · workspace_overview()             — folders, tags, pad-type counts
+        · review_queue(limit)              — FSRS cards due (read-only)
   write · write_note(title, content)       — create a new document pad
         · append_to_pad(pad_id, ...)       — append to a document (optimistic lock)
         · edit_pad(pad_id, edits, ...)     — targeted, versioned text edits (confirm)
@@ -235,6 +236,24 @@ class WorkspaceOverviewResult(TypedDict):
     tags: List[NameCount]
 
 
+class ReviewQueueArgs(TypedDict, total=False):
+    limit: int
+
+
+class ReviewCardSummary(TypedDict):
+    question: str
+    pad_title: Optional[str]
+    due_day: int
+    state: str
+
+
+class ReviewQueueResult(TypedDict):
+    total: int
+    due_today: int
+    next_due_day: Optional[int]
+    due_cards: List[ReviewCardSummary]
+
+
 class AppendToPadArgs(TypedDict):
     pad_id: str
     content: str
@@ -425,6 +444,22 @@ _TOOLS.extend([
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
+        "name": "review_queue",
+        "description": (
+            "Read-only view of the user's FSRS spaced-repetition queue: "
+            "total cards, how many are due today, the next due day and "
+            "the first due questions with their source pad. Use it to "
+            "nudge the user about reviews waiting (e.g. '42 cartes "
+            "dues'). Never grades or modifies cards."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "limit": {"type": "integer", "default": 10, "minimum": 1, "maximum": 50},
+            },
+        },
+    },
+    {
         "name": "append_to_pad",
         "description": (
             "Append Markdown to the end of an existing DOCUMENT pad. Never "
@@ -508,7 +543,7 @@ _TOOLS.append({
     },
 })
 
-_READ_TOOLS = frozenset({"search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview"})
+_READ_TOOLS = frozenset({"search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue"})
 # Tools that change existing text. Each one must be versioned and confirmed (see
 # test_no_tool_can_delete_and_only_edit_pad_changes_existing_text).
 _VERSIONED_EDIT_TOOLS = frozenset({"edit_pad"})
@@ -557,6 +592,8 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
         )
     if name == "workspace_overview":
         return True
+    if name == "review_queue":
+        return "limit" not in args or (type(args["limit"]) is int and 1 <= args["limit"] <= 50)
     if name == "append_to_pad":
         return (
             isinstance(args.get("pad_id"), str) and len(args["pad_id"]) <= 64
@@ -1018,6 +1055,39 @@ async def _tool_workspace_overview(
     }
 
 
+async def _tool_review_queue(
+    args: ReviewQueueArgs, user_id: UUID, session: AsyncSession,
+) -> ReviewQueueResult:
+    from database.models.flashcard_model import FlashcardStore
+    from services.fsrs import today as _fsrs_today
+
+    day = _fsrs_today()
+    rows = (await session.execute(
+        sa_select(
+            FlashcardStore.question, FlashcardStore.pad_title,
+            FlashcardStore.due_day, FlashcardStore.state,
+        )
+        .where(FlashcardStore.owner_id == user_id)
+        .order_by(FlashcardStore.due_day, FlashcardStore.created_at)
+    )).all()
+    due = [row for row in rows if row.due_day <= day]
+    limit = int(args.get("limit") or 10)
+    return {
+        "total": len(rows),
+        "due_today": len(due),
+        "next_due_day": rows[0].due_day if rows else None,
+        "due_cards": [
+            {
+                "question": row.question,
+                "pad_title": row.pad_title,
+                "due_day": row.due_day,
+                "state": row.state,
+            }
+            for row in due[:limit]
+        ],
+    }
+
+
 async def _tool_append_to_pad(
     args: AppendToPadArgs, user_id: UUID, session: AsyncSession,
 ) -> AppendToPadResult:
@@ -1255,6 +1325,7 @@ _TOOL_HANDLERS = {
     "list_recent": _tool_list_recent,
     "list_pads": _tool_list_pads,
     "workspace_overview": _tool_workspace_overview,
+    "review_queue": _tool_review_queue,
     "write_note": _tool_write_note,
     "organize_pad": _tool_organize_pad,
     "append_to_pad": _tool_append_to_pad,

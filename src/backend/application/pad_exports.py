@@ -39,7 +39,7 @@ This archive contains everything you own in Alcove, in open formats.
     and the original pad data, suitable for re-import.
 - `trash/` — pads currently in your trash, with `deleted_at` in their
   metadata, unless the export was requested without them.
-- `attachments/<pad-id>/` — files that were embedded in pad data as
+- `flashcards.json` — your FSRS review queue: question, answer, source\n  pad provenance and scheduling state for every card.\n- `attachments/<pad-id>/` — files that were embedded in pad data as
   `data:` URIs, extracted back to real files. Attachments hosted at an
   external URL are listed in the manifest instead of being fetched.
 """
@@ -133,6 +133,7 @@ def build_pad_export_files(
     pads: Iterable[Any],
     user: Any = None,
     exported_at: Optional[datetime] = None,
+    flashcards: Optional[Iterable[Any]] = None,
 ) -> list[tuple[str, Any]]:
     """Return (archive path, str|bytes content) pairs for a full export.
 
@@ -251,6 +252,20 @@ def build_pad_export_files(
             }
         )
 
+    card_rows = [
+        card.to_dict() if hasattr(card, "to_dict") else dict(card)
+        for card in (flashcards or [])
+    ]
+    if flashcards is not None:
+        add_file(
+            "flashcards.json",
+            json.dumps(
+                {"schema": "alcove.flashcards-export/v1", "cards": card_rows},
+                ensure_ascii=False,
+                indent=2,
+                allow_nan=False,
+            ),
+        )
     manifest: dict[str, Any] = {
         "schema": EXPORT_SCHEMA,
         "exported_at": exported_at.isoformat(),
@@ -258,6 +273,7 @@ def build_pad_export_files(
             "pads": pad_count,
             "trashed_pads": trashed_count,
             "attachments": len(manifest_attachments),
+            **({"flashcards": len(card_rows)} if flashcards is not None else {}),
         },
         "pads": manifest_pads,
         "attachments": manifest_attachments,
@@ -289,12 +305,13 @@ def build_export_zip(
     pads: Iterable[Any],
     user: Any = None,
     exported_at: Optional[datetime] = None,
+    flashcards: Optional[Iterable[Any]] = None,
 ) -> bytes:
     """Build the complete export ZIP in memory (call from a threadpool)."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for archive_path, content in build_pad_export_files(
-            pads, user=user, exported_at=exported_at
+            pads, user=user, exported_at=exported_at, flashcards=flashcards
         ):
             zf.writestr(archive_path, content)
     return buf.getvalue()

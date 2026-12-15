@@ -873,7 +873,7 @@ export default function AIPanel({
               )}
 
               {quizQuestions !== null && (
-                <QuizModal questions={quizQuestions} onClose={() => setQuizQuestions(null)} />
+                <QuizModal questions={quizQuestions} onClose={() => setQuizQuestions(null)} padId={padId ?? null} padTitle={padTitle ?? null} />
               )}
 
               {/* Link suggestions */}

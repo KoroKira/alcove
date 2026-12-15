@@ -1,0 +1,115 @@
+/**
+ * Client for the persisted FSRS review queue (issues #119/#120).
+ *
+ * The server is the source of truth now; localStorage (`alcove-quiz-fsrs`)
+ * is only read once, to migrate pre-existing scheduling state onto cards
+ * the first time they are saved server-side.
+ */
+import { api } from '../api/client';
+import { FSRSCard, Rating, today } from './fsrs';
+
+export interface ReviewCard {
+  id: string;
+  pad_id: string | null;
+  pad_title: string | null;
+  question: string;
+  answer: string;
+  source_excerpt: string | null;
+  source_timestamp_seconds: number | null;
+  origin: string;
+  due_day: number;
+  stability: number;
+  difficulty: number;
+  reps: number;
+  lapses: number;
+  state: FSRSCard['state'];
+  last_review_day: number;
+}
+
+export interface CardToSave {
+  question: string;
+  answer: string;
+  pad_id?: string | null;
+  pad_title?: string | null;
+  source_excerpt?: string | null;
+  origin: 'extract' | 'generated' | 'quiz' | 'manual';
+  /** Migrated localStorage FSRS state, when this card had one. */
+  fsrs?: {
+    due_day: number;
+    stability: number;
+    difficulty: number;
+    reps: number;
+    lapses: number;
+    state: string;
+    last_review_day: number;
+  };
+}
+
+export interface ReviewStats {
+  total: number;
+  due: { today: number; this_week: number; next_week: number };
+  answered: number;
+  correct: number;
+  streak: number;
+  activity: { day: number; answered: number; correct: number }[];
+}
+
+export async function fetchQueue(dueOnly = false): Promise<{ cards: ReviewCard[]; total: number; due: number }> {
+  return api.get(`/api/review/queue?due_only=${dueOnly}&today=${today()}`);
+}
+
+export async function saveCards(cards: CardToSave[]): Promise<{ cards: ReviewCard[]; created: number; existing: number }> {
+  return api.post('/api/review/cards', { body: { cards, today: today() } });
+}
+
+export async function gradeCard(id: string, rating: Rating): Promise<ReviewCard> {
+  const data = await api.post<{ card: ReviewCard }>(`/api/review/cards/${id}/grade`, {
+    body: { rating, today: today() },
+  });
+  return data.card;
+}
+
+export async function fetchStats(): Promise<ReviewStats> {
+  return api.get(`/api/review/stats?today=${today()}`);
+}
+
+export async function saveQuizResults(
+  results: { question: string; answer: string; correct: boolean }[],
+  padId?: string | null,
+  padTitle?: string | null,
+): Promise<{ created: number; existing: number; graded: number }> {
+  return api.post('/api/review/quiz-results', {
+    body: { results, pad_id: padId ?? null, pad_title: padTitle ?? null, today: today() },
+  });
+}
+
+/**
+ * One-time migration lookup: the old localStorage map was keyed
+ * `${padId}-${index}-${question.slice(0, 16)}` (FlashcardStudio). When a
+ * card extracted from the same pad at the same position is saved for the
+ * first time, its old schedule travels with it instead of resetting.
+ */
+export function legacyFsrsState(
+  padId: string | undefined,
+  index: number,
+  question: string,
+): CardToSave['fsrs'] | undefined {
+  try {
+    const raw = localStorage.getItem('alcove-quiz-fsrs');
+    if (!raw) return undefined;
+    const map = JSON.parse(raw) as Record<string, FSRSCard>;
+    const saved = map[`${padId}-${index}-${question.slice(0, 16)}`];
+    if (!saved || saved.reps === 0) return undefined;
+    return {
+      due_day: saved.due,
+      stability: saved.stability,
+      difficulty: saved.difficulty,
+      reps: saved.reps,
+      lapses: saved.lapses,
+      state: saved.state,
+      last_review_day: saved.lastReview,
+    };
+  } catch {
+    return undefined;
+  }
+}

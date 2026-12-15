@@ -3,12 +3,15 @@
  * FSRS-5 engine + review session already exist in FlashcardStudio.tsx — this
  * is purely the "here's how you're doing" surface Recall wraps around the
  * same idea: due counts, a streak grid, accuracy stats, a 7-day activity
- * chart. Reads lib/reviewActivity.ts (localStorage, same tier as FSRS state).
+ * chart. Reads the persisted queue stats (#119, GET /api/review/stats);
+ * lib/reviewActivity.ts localStorage is only a fallback when the API is
+ * unreachable (offline / read-only demo).
  */
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, GraduationCap, Flame } from 'lucide-react';
 import { getDueCounts, getRecentActivity, getTotals, getStreak } from '../lib/reviewActivity';
+import { fetchStats, type ReviewStats } from '../lib/reviewApi';
 import './ReviewDashboard.scss';
 
 interface Props {
@@ -21,10 +24,28 @@ const WEEKDAY_LABEL_KEYS = ['review.weekdayMon', 'review.weekdayTue', 'review.we
 export default function ReviewDashboard({ onClose, onStartReview }: Props) {
   const { t } = useTranslation();
 
-  const due = useMemo(() => getDueCounts(), []);
-  const activity = useMemo(() => getRecentActivity(7), []);
-  const totals = useMemo(() => getTotals(), []);
-  const streak = useMemo(() => getStreak(), []);
+  const localDue = useMemo(() => getDueCounts(), []);
+  const localActivity = useMemo(() => getRecentActivity(7), []);
+  const localTotals = useMemo(() => getTotals(), []);
+  const localStreak = useMemo(() => getStreak(), []);
+  const [server, setServer] = useState<ReviewStats | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchStats()
+      .then(stats => { if (!cancelled && stats && typeof stats.total === 'number') setServer(stats); })
+      .catch(() => { /* keep the localStorage fallback */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  const due = server
+    ? { today: server.due.today, thisWeek: server.due.this_week, nextWeek: server.due.next_week }
+    : localDue;
+  const activity = server ? server.activity : localActivity;
+  const totals = server
+    ? { answered: server.answered, correct: server.correct }
+    : localTotals;
+  const streak = server ? server.streak : localStreak;
   const accuracy = totals.answered > 0 ? Math.round((totals.correct / totals.answered) * 100) : 0;
   const maxAnswered = Math.max(1, ...activity.map(a => a.answered));
 
