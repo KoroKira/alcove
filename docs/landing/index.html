@@ -121,9 +121,9 @@ footer a:hover{color:var(--text)}
     <h1><span data-i18n="hero.title1">The visual workspace your</span> <span class="grad" data-i18n="hero.title2">AI agents</span> <span data-i18n="hero.title3">can actually work in.</span></h1>
     <p class="sub" data-i18n="hero.sub">Canvas, Markdown docs, kanban, Gantt, LaTeX and FSRS flashcards — self-hosted, with local AI via Ollama and a native MCP server so Claude, Codex or your own agents can search, read, write and organize your notes. Scoped keys, full audit, and deliberately no delete tool.</p>
     <div class="cta">
-      <a class="btn primary" href="#install" data-i18n="hero.cta1">Install in one command</a>
+      <a class="btn primary" href="https://app-alcove.codicam.fr" data-i18n="hero.cta1">Open the app</a>
       <a class="btn" href="https://github.com/KoroKira/alcove" data-i18n="hero.cta2">Star on GitHub</a>
-      <a class="btn" href="../PUBLIC_DEMO.md" data-i18n="hero.cta3">Read-only demo: status &amp; run it</a>
+      <a class="btn" href="https://demo-alcove.codicam.fr" data-i18n="hero.cta3">Open read-only demo</a>
     </div>
     <div class="install" id="install">
       <code id="install-cmd">git clone https://github.com/KoroKira/alcove.git &amp;&amp; cd alcove &amp;&amp; docker compose -f docker-compose.friends.yml up -d --build</code>
@@ -210,7 +210,7 @@ footer a:hover{color:var(--text)}
     <p class="lead" data-i18n="final.lead">One Docker command to try it locally, no account. MIT licensed — a star helps other agent-keepers find it.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/KoroKira/alcove" data-i18n="final.cta1">Get Alcove on GitHub</a>
-      <a class="btn" href="../MCP.md" data-i18n="final.cta2">Read the MCP guide</a>
+      <a class="btn" href="https://github.com/KoroKira/alcove/blob/main/docs/MCP.md" data-i18n="final.cta2">Read the MCP guide</a>
     </div>
   </div>
 </main>
@@ -219,9 +219,9 @@ footer a:hover{color:var(--text)}
   <span data-i18n="footer.line">Alcove — hardened fork of pad.ws, MIT licensed.</span>
   <nav>
     <a href="https://github.com/KoroKira/alcove">GitHub</a>
-    <a href="../../SETUP.md" data-i18n="footer.setup">Setup guide</a>
-    <a href="../MCP.md" data-i18n="footer.mcp">MCP guide</a>
-    <a href="../PUBLIC_DEMO.md" data-i18n="footer.demo">Demo status</a>
+    <a href="https://github.com/KoroKira/alcove/blob/main/SETUP.md" data-i18n="footer.setup">Setup guide</a>
+    <a href="https://github.com/KoroKira/alcove/blob/main/docs/MCP.md" data-i18n="footer.mcp">MCP guide</a>
+    <a href="https://demo-alcove.codicam.fr" data-i18n="footer.demo">Read-only demo</a>
     <a href="https://ko-fi.com/guilhemdl">Ko-fi</a>
   </nav>
 </div></footer>
@@ -232,7 +232,7 @@ const FR = {
   "hero.badge":"Auto-hébergé · MIT · MCP natif",
   "hero.title1":"L'espace de travail visuel où vos","hero.title2":"agents IA","hero.title3":"peuvent vraiment travailler.",
   "hero.sub":"Canvas, docs Markdown, kanban, Gantt, LaTeX et flashcards FSRS — auto-hébergé, IA locale via Ollama et serveur MCP natif pour que Claude, Codex ou vos propres agents cherchent, lisent, écrivent et organisent vos notes. Clés scopées, audit complet, et volontairement aucun outil de suppression.",
-  "hero.cta1":"Installer en une commande","hero.cta2":"Star sur GitHub","hero.cta3":"Démo lecture seule : état & l’héberger","hero.copy":"Copier",
+  "hero.cta1":"Ouvrir l’app","hero.cta2":"Star sur GitHub","hero.cta3":"Ouvrir la démo en lecture seule","hero.copy":"Copier",
   "hero.caption":"Un agent classe une note via le serveur MCP — elle apparaît dans l'espace de travail, auditée, sans outil de suppression.",
   "features.title":"Tout dans une alcôve","features.lead":"Des pads typés plutôt qu'une page sans fin. Visuel quand vous pensez visuel, structuré quand vous planifiez, cherchable toujours.",
   "f.canvas.t":"Canvas","f.canvas.d":"Tableaux Excalidraw accordés à votre thème, dessins jamais recolorés dans votre dos.",
@@ -252,7 +252,7 @@ const FR = {
   "g.palette":"Palette de commandes (Cmd/Ctrl+K)","g.canvas":"Canvas, accordé au thème","g.kanban":"Pad kanban","g.mobile":"Dashboard mobile",
   "final.title":"Offrez un foyer à vos agents.","final.lead":"Une commande Docker pour essayer en local, sans compte. Licence MIT — une star aide les autres gardiens d'agents à le trouver.",
   "final.cta1":"Alcove sur GitHub","final.cta2":"Lire le guide MCP",
-  "footer.line":"Alcove — fork durci de pad.ws, licence MIT.","footer.setup":"Guide d'installation","footer.mcp":"Guide MCP","footer.demo":"État de la démo"
+  "footer.line":"Alcove — fork durci de pad.ws, licence MIT.","footer.setup":"Guide d'installation","footer.mcp":"Guide MCP","footer.demo":"Démo en lecture seule"
 };
 const EN = {};
 document.querySelectorAll("[data-i18n]").forEach(el => EN[el.dataset.i18n] = el.textContent);
