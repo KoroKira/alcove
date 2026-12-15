@@ -385,7 +385,7 @@ function Card({
       role="group"
       aria-label={t('kanban.cardLabel', { title: card.title || t('kanban.untitled') })}
       style={{
-        borderLeftColor: card.color || (priority !== 'none' ? priorityColor : 'transparent'),
+        borderLeftColor: card.color || (priority !== 'none' ? priorityColor : 'color-mix(in srgb, var(--ap-accent) 55%, transparent)'),
       }}
       draggable
       onDragStart={e => { e.stopPropagation(); onDragStart(card.id, colId); }}

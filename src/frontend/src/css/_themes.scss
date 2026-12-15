@@ -160,9 +160,9 @@ html[data-dark="0"] {
   }
   .kanban__card {
     background: var(--ap-bg1);
-    border-color: rgba(0, 0, 0, 0.08);
+    border-color: color-mix(in srgb, var(--ap-accent) 20%, transparent);
     color: var(--ap-text0);
-    &:hover { border-color: rgba(var(--ap-accent-rgb), 0.35); }
+    &:hover { border-color: color-mix(in srgb, var(--ap-accent) 45%, transparent); }
   }
   .card-modal {
     background: var(--ap-bg1);

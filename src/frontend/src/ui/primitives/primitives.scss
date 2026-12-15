@@ -404,6 +404,13 @@
   border-radius: var(--ap-radius-sm);
 }
 
+.ap-select__trigger > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ap-select__placeholder { color: var(--ap-text2); }
 
 .ap-select__listbox,
