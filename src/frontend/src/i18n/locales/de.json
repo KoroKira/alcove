@@ -73,7 +73,8 @@
     "createFolderAction": "Ordner erstellen",
     "cancelFolderCreation": "Ordnererstellung abbrechen",
     "clearFilter": "Filter löschen",
-    "libraryHealth": "Duplikate & Cluster"
+    "libraryHealth": "Duplikate & Cluster",
+    "shareFolder": "Ordner {{folder}} teilen"
   },
   "contextMenu": {
     "rename": "Umbenennen",
@@ -99,7 +100,8 @@
     "moveToFolder": "📁 In Ordner verschieben",
     "inFolder": "📁 Ordner: {{folder}}",
     "deleteConfirm": "Möchtest du „{{name}}“ wirklich löschen?",
-    "leaveConfirm": "Möchtest du „{{name}}“ wirklich verlassen? Es wird aus deiner Liste offener Pads entfernt."
+    "leaveConfirm": "Möchtest du „{{name}}“ wirklich verlassen? Es wird aus deiner Liste offener Pads entfernt.",
+    "share": "Teilen…"
   },
   "dashboard": {
     "title": "Arbeitsbereich",
@@ -1881,5 +1883,46 @@
     "actionError": "Die Aktion ist fehlgeschlagen. Bitte erneut versuchen.",
     "anchor": "Zu: {{label}}",
     "toggle": "Pad-Kommentare"
+  },
+  "share": {
+    "titlePad": "„{{name}}“ teilen",
+    "titleFolder": "Ordner „{{name}}“ teilen",
+    "description": "Feine Rollen pro Person, optionales Ablaufdatum, widerrufbare Gastlinks.",
+    "people": "Personen",
+    "noMembers": "Noch hat niemand sonst Zugriff.",
+    "loading": "Zugriff wird geladen…",
+    "loadError": "Zugriff konnte nicht geladen werden.",
+    "addError": "Hinzufügen nicht möglich: Benutzername oder E-Mail prüfen (bestehendes Konto erforderlich).",
+    "updateError": "Änderung nicht möglich.",
+    "linkError": "Link-Aktion fehlgeschlagen.",
+    "copyError": "Kopieren nicht möglich.",
+    "memberAdded": "Zugriff erteilt.",
+    "memberRemoved": "Zugriff widerrufen.",
+    "inherited": "über den Ordner",
+    "expiresOn": "läuft ab am {{date}}",
+    "identityLabel": "Benutzername oder E-Mail",
+    "identityPlaceholder": "Benutzername oder E-Mail",
+    "roleLabel": "Rolle",
+    "roleFor": "Rolle von {{name}}",
+    "revokeFor": "Zugriff von {{name}} widerrufen",
+    "expiryLabel": "Läuft ab am (optional)",
+    "add": "Hinzufügen",
+    "guestLinks": "Gastlinks",
+    "linkNote": "Lesen oder kommentieren ohne Konto, mit Ablaufdatum. Die Gastseite folgt in einem späteren Schritt; das Token ist bereits über die API auflösbar.",
+    "linkRoleLabel": "Link-Rolle",
+    "linkExpiryLabel": "Link-Ablauf (optional)",
+    "createLink": "Link erstellen",
+    "revokeLink": "Link widerrufen",
+    "revoked": "widerrufen",
+    "copyLink": "Token kopieren",
+    "linkCopied": "Token kopiert.",
+    "tokenOnce": "Dieses Token wird nicht erneut angezeigt. Behandle es wie ein Passwort.",
+    "role": {
+      "owner": "Eigentümer",
+      "admin": "Admin",
+      "editor": "Bearbeiten",
+      "commenter": "Kommentieren",
+      "viewer": "Ansehen"
+    }
   }
 }

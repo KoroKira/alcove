@@ -73,7 +73,8 @@
     "createFolderAction": "Créer le dossier",
     "cancelFolderCreation": "Annuler la création du dossier",
     "clearFilter": "Effacer le filtre",
-    "libraryHealth": "Doublons & clusters"
+    "libraryHealth": "Doublons & clusters",
+    "shareFolder": "Partager le dossier {{folder}}"
   },
   "contextMenu": {
     "rename": "Renommer",
@@ -99,7 +100,8 @@
     "moveToFolder": "📁 Déplacer vers un dossier",
     "inFolder": "📁 Dossier : {{folder}}",
     "deleteConfirm": "Voulez-vous vraiment supprimer « {{name}} » ?",
-    "leaveConfirm": "Voulez-vous vraiment quitter « {{name}} » ? Il sera retiré de votre liste de pads ouverts."
+    "leaveConfirm": "Voulez-vous vraiment quitter « {{name}} » ? Il sera retiré de votre liste de pads ouverts.",
+    "share": "Partager…"
   },
   "dashboard": {
     "title": "Espace de travail",
@@ -1881,5 +1883,46 @@
     "actionError": "L'action a échoué. Réessaie.",
     "anchor": "À propos de : {{label}}",
     "toggle": "Commentaires du pad"
+  },
+  "share": {
+    "titlePad": "Partager « {{name}} »",
+    "titleFolder": "Partager le dossier « {{name}} »",
+    "description": "Rôles fins par personne, expiration optionnelle, liens invités révocables.",
+    "people": "Personnes",
+    "noMembers": "Personne d'autre n'a accès pour l'instant.",
+    "loading": "Chargement des accès…",
+    "loadError": "Impossible de charger les accès.",
+    "addError": "Ajout impossible : vérifie le nom d'utilisateur ou l'email (compte existant requis).",
+    "updateError": "Modification impossible.",
+    "linkError": "Opération sur le lien impossible.",
+    "copyError": "Copie impossible.",
+    "memberAdded": "Accès accordé.",
+    "memberRemoved": "Accès révoqué.",
+    "inherited": "via le dossier",
+    "expiresOn": "expire le {{date}}",
+    "identityLabel": "Nom d'utilisateur ou email",
+    "identityPlaceholder": "nom d'utilisateur ou email",
+    "roleLabel": "Rôle",
+    "roleFor": "Rôle de {{name}}",
+    "revokeFor": "Révoquer l'accès de {{name}}",
+    "expiryLabel": "Expire le (optionnel)",
+    "add": "Ajouter",
+    "guestLinks": "Liens invités",
+    "linkNote": "Lecture ou commentaire sans compte, avec expiration. La page invité arrive dans un prochain lot ; le jeton se résout dès maintenant via l'API.",
+    "linkRoleLabel": "Rôle du lien",
+    "linkExpiryLabel": "Expiration du lien (optionnel)",
+    "createLink": "Créer un lien",
+    "revokeLink": "Révoquer le lien",
+    "revoked": "révoqué",
+    "copyLink": "Copier le jeton",
+    "linkCopied": "Jeton copié.",
+    "tokenOnce": "Ce jeton ne sera plus affiché ensuite. Conserve-le comme un mot de passe.",
+    "role": {
+      "owner": "Propriétaire",
+      "admin": "Admin",
+      "editor": "Édition",
+      "commenter": "Commentaire",
+      "viewer": "Lecture"
+    }
   }
 }

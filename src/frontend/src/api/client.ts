@@ -332,6 +332,39 @@ export interface ApiCaptureResult {
   fetched: boolean;
 }
 
+export type ShareRole = 'viewer' | 'commenter' | 'editor' | 'admin';
+export type PadRole = ShareRole | 'owner';
+
+export interface ApiPadMember {
+  id: string;
+  pad_id: string | null;
+  folder: string | null;
+  user_id: string;
+  username: string | null;
+  email: string | null;
+  name: string | null;
+  role: PadRole;
+  /** 'pad' = direct grant (per-pad override), 'folder' = inherited. */
+  source: 'pad' | 'folder';
+  expires_at: string | null;
+  created_at: string | null;
+}
+
+export interface ApiShareLink {
+  id: string;
+  pad_id: string | null;
+  folder: string | null;
+  role: 'viewer' | 'commenter';
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_at: string | null;
+}
+
+export interface ApiShareLinkCreated extends ApiShareLink {
+  /** Raw token, returned exactly once at creation. */
+  token: string;
+}
+
 const v1 = '/api/v1';
 
 export const apiV1 = {
@@ -353,4 +386,75 @@ export const apiV1 = {
     api.post<ApiTokenCreated>(`${v1}/tokens`, { ...options, body }),
   revokeToken: (tokenId: string, options?: ApiRequestOptions) =>
     api.delete<void>(`${v1}/tokens/${encodeURIComponent(tokenId)}`, options),
+  // Fine-grained sharing (#63): pad/folder grants, expiry, guest links.
+  listPadMembers: (padId: string, options?: ApiRequestOptions) =>
+    api.get<ApiPadMember[]>(`${v1}/pads/${encodeURIComponent(padId)}/members`, options),
+  upsertPadMember: (
+    padId: string,
+    userId: string,
+    body: { user_id: string; role: ShareRole; expires_at: string | null },
+    options?: ApiRequestOptions,
+  ) => api.put<ApiPadMember>(
+    `${v1}/pads/${encodeURIComponent(padId)}/members/${encodeURIComponent(userId)}`,
+    { ...options, body },
+  ),
+  addPadMemberByIdentity: (
+    padId: string,
+    body: { identity: string; role: ShareRole; expires_at: string | null },
+    options?: ApiRequestOptions,
+  ) => api.post<ApiPadMember>(
+    `${v1}/pads/${encodeURIComponent(padId)}/members/by-identity`,
+    { ...options, body },
+  ),
+  removePadMember: (padId: string, userId: string, options?: ApiRequestOptions) =>
+    api.delete<void>(
+      `${v1}/pads/${encodeURIComponent(padId)}/members/${encodeURIComponent(userId)}`,
+      options,
+    ),
+  listFolderMembers: (folder: string, options?: ApiRequestOptions) =>
+    api.get<ApiPadMember[]>(`${v1}/folders/${encodeURIComponent(folder)}/members`, options),
+  upsertFolderMember: (
+    folder: string,
+    userId: string,
+    body: { user_id: string; role: ShareRole; expires_at: string | null },
+    options?: ApiRequestOptions,
+  ) => api.put<ApiPadMember>(
+    `${v1}/folders/${encodeURIComponent(folder)}/members/${encodeURIComponent(userId)}`,
+    { ...options, body },
+  ),
+  addFolderMemberByIdentity: (
+    folder: string,
+    body: { identity: string; role: ShareRole; expires_at: string | null },
+    options?: ApiRequestOptions,
+  ) => api.post<ApiPadMember>(
+    `${v1}/folders/${encodeURIComponent(folder)}/members/by-identity`,
+    { ...options, body },
+  ),
+  removeFolderMember: (folder: string, userId: string, options?: ApiRequestOptions) =>
+    api.delete<void>(
+      `${v1}/folders/${encodeURIComponent(folder)}/members/${encodeURIComponent(userId)}`,
+      options,
+    ),
+  listPadShareLinks: (padId: string, options?: ApiRequestOptions) =>
+    api.get<ApiShareLink[]>(`${v1}/pads/${encodeURIComponent(padId)}/share-links`, options),
+  createPadShareLink: (
+    padId: string,
+    body: { role: 'viewer' | 'commenter'; expires_at: string | null },
+    options?: ApiRequestOptions,
+  ) => api.post<ApiShareLinkCreated>(
+    `${v1}/pads/${encodeURIComponent(padId)}/share-links`,
+    { ...options, body },
+  ),
+  listFolderShareLinks: (folder: string, options?: ApiRequestOptions) =>
+    api.get<ApiShareLink[]>(`${v1}/folders/${encodeURIComponent(folder)}/share-links`, options),
+  createFolderShareLink: (
+    folder: string,
+    body: { role: 'viewer' | 'commenter'; expires_at: string | null },
+    options?: ApiRequestOptions,
+  ) => api.post<ApiShareLinkCreated>(
+    `${v1}/folders/${encodeURIComponent(folder)}/share-links`,
+    { ...options, body },
+  ),
+  revokeShareLink: (linkId: string, options?: ApiRequestOptions) =>
+    api.delete<void>(`${v1}/share-links/${encodeURIComponent(linkId)}`, options),
 };

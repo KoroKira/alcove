@@ -38,11 +38,13 @@ import {
   Network,
   Plus,
   Palette,
+  Share2,
 } from 'lucide-react';
 import { LANGUAGES, setLanguage, type LangCode } from '../i18n';
 import { getDueCounts } from '../lib/reviewActivity';
 import type { Tab } from '../hooks/usePadTabs';
 import TabContextMenu from './TabContextMenu';
+import ShareDialog from './ShareDialog';
 import AlcoveArch from './AlcoveArch';
 import MobileBottomNav from './MobileBottomNav';
 import NotificationCenter from './NotificationCenter';
@@ -191,6 +193,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     window.addEventListener('storage', count);
     return () => { clearInterval(id); window.removeEventListener('storage', count); };
   }, []);
+  const [shareFolder, setShareFolder] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({
     visible: false, x: 0, y: 0, padId: '', padName: '',
   });
@@ -628,17 +631,26 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
             if (row.kind === 'header') {
               const isCollapsed = collapsedFolders.has(row.folder);
               return (
-                <button
-                  key={`folder-${row.folder}`}
-                  className="pad-sidebar__folder-header"
-                  onClick={() => toggleFolder(row.folder)}
-                  title={row.folder}
-                >
-                  {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
-                  <Folder size={12} className="pad-sidebar__folder-icon" />
-                  <span className="pad-sidebar__folder-name">{row.folder}</span>
-                  <Badge>{row.count}</Badge>
-                </button>
+                <div key={`folder-${row.folder}`} className="pad-sidebar__folder-header">
+                  <button
+                    className="pad-sidebar__folder-toggle"
+                    onClick={() => toggleFolder(row.folder)}
+                    title={row.folder}
+                    aria-expanded={!isCollapsed}
+                  >
+                    {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+                    <Folder size={12} className="pad-sidebar__folder-icon" />
+                    <span className="pad-sidebar__folder-name">{row.folder}</span>
+                    <Badge>{row.count}</Badge>
+                  </button>
+                  <IconButton
+                    size="sm"
+                    label={t('sidebar.shareFolder', { folder: row.folder })}
+                    onClick={() => setShareFolder(row.folder)}
+                  >
+                    <Share2 size={12} />
+                  </IconButton>
+                </div>
               );
             }
             const { tab, flatIndex } = row;
@@ -826,6 +838,14 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           <Button variant="danger" size="sm" onClick={confirmBulkDelete}>{t('sidebar.bulkDelete')}</Button>
         </div>
       </Dialog>
+
+      {shareFolder !== null && (
+        <ShareDialog
+          open
+          onClose={() => setShareFolder(null)}
+          target={{ kind: 'folder', folder: shareFolder }}
+        />
+      )}
 
       {/* Context menu */}
       {contextMenu.visible && ctxTab && (

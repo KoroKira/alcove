@@ -206,7 +206,8 @@
     "switchLight": "浅色主题",
     "tagsPrompt": "标签（用逗号分隔）：",
     "deleteConfirm": "确定要删除“{{name}}”吗？",
-    "leaveConfirm": "确定要离开“{{name}}”吗？它将从你的打开列表中移除。"
+    "leaveConfirm": "确定要离开“{{name}}”吗？它将从你的打开列表中移除。",
+    "share": "分享…"
   },
   "dashboard": {
     "add": "添加",
@@ -461,7 +462,8 @@
     "createFolderAction": "创建文件夹",
     "cancelFolderCreation": "取消创建文件夹",
     "clearFilter": "清除筛选",
-    "libraryHealth": "重复与聚类"
+    "libraryHealth": "重复与聚类",
+    "shareFolder": "分享文件夹 {{folder}}"
   },
   "templates": {
     "blank": "空白",
@@ -1881,5 +1883,46 @@
     "actionError": "操作失败，请重试。",
     "anchor": "关于：{{label}}",
     "toggle": "Pad 评论"
+  },
+  "share": {
+    "titlePad": "分享「{{name}}」",
+    "titleFolder": "分享文件夹「{{name}}」",
+    "description": "按人细分的角色、可选过期时间、可撤销的访客链接。",
+    "people": "人员",
+    "noMembers": "目前还没有其他人有访问权限。",
+    "loading": "正在加载访问权限…",
+    "loadError": "无法加载访问权限。",
+    "addError": "无法添加：请检查用户名或邮箱（需要已有账号）。",
+    "updateError": "无法修改。",
+    "linkError": "链接操作失败。",
+    "copyError": "无法复制。",
+    "memberAdded": "已授予访问权限。",
+    "memberRemoved": "已撤销访问权限。",
+    "inherited": "通过文件夹",
+    "expiresOn": "{{date}} 过期",
+    "identityLabel": "用户名或邮箱",
+    "identityPlaceholder": "用户名或邮箱",
+    "roleLabel": "角色",
+    "roleFor": "{{name}} 的角色",
+    "revokeFor": "撤销 {{name}} 的访问权限",
+    "expiryLabel": "过期日期（可选）",
+    "add": "添加",
+    "guestLinks": "访客链接",
+    "linkNote": "无需账号即可阅读或评论，可设置过期。访客页面将在后续批次上线；令牌现在已可通过 API 解析。",
+    "linkRoleLabel": "链接角色",
+    "linkExpiryLabel": "链接过期（可选）",
+    "createLink": "创建链接",
+    "revokeLink": "撤销链接",
+    "revoked": "已撤销",
+    "copyLink": "复制令牌",
+    "linkCopied": "令牌已复制。",
+    "tokenOnce": "此令牌不会再次显示。请像密码一样保管。",
+    "role": {
+      "owner": "所有者",
+      "admin": "管理员",
+      "editor": "编辑",
+      "commenter": "评论",
+      "viewer": "查看"
+    }
   }
 }

@@ -73,7 +73,8 @@
     "createFolderAction": "Create the folder",
     "cancelFolderCreation": "Cancel folder creation",
     "clearFilter": "Clear filter",
-    "libraryHealth": "Duplicates & clusters"
+    "libraryHealth": "Duplicates & clusters",
+    "shareFolder": "Share folder {{folder}}"
   },
   "contextMenu": {
     "rename": "Rename",
@@ -99,7 +100,8 @@
     "moveToFolder": "📁 Move to folder",
     "inFolder": "📁 Folder: {{folder}}",
     "deleteConfirm": "Are you sure you want to delete \"{{name}}\"?",
-    "leaveConfirm": "Are you sure you want to leave \"{{name}}\"? This will remove it from your list of open pads."
+    "leaveConfirm": "Are you sure you want to leave \"{{name}}\"? This will remove it from your list of open pads.",
+    "share": "Share…"
   },
   "dashboard": {
     "title": "Workspace",
@@ -1881,5 +1883,46 @@
     "actionError": "That action failed. Try again.",
     "anchor": "About: {{label}}",
     "toggle": "Pad comments"
+  },
+  "share": {
+    "titlePad": "Share “{{name}}”",
+    "titleFolder": "Share folder “{{name}}”",
+    "description": "Fine-grained roles per person, optional expiry, revocable guest links.",
+    "people": "People",
+    "noMembers": "Nobody else has access yet.",
+    "loading": "Loading access…",
+    "loadError": "Could not load access.",
+    "addError": "Could not add: check the username or email (an existing account is required).",
+    "updateError": "Could not update.",
+    "linkError": "Link operation failed.",
+    "copyError": "Could not copy.",
+    "memberAdded": "Access granted.",
+    "memberRemoved": "Access revoked.",
+    "inherited": "via folder",
+    "expiresOn": "expires {{date}}",
+    "identityLabel": "Username or email",
+    "identityPlaceholder": "username or email",
+    "roleLabel": "Role",
+    "roleFor": "Role for {{name}}",
+    "revokeFor": "Revoke access for {{name}}",
+    "expiryLabel": "Expires on (optional)",
+    "add": "Add",
+    "guestLinks": "Guest links",
+    "linkNote": "Read or comment without an account, with expiry. The guest page lands in a later lot; the token already resolves through the API.",
+    "linkRoleLabel": "Link role",
+    "linkExpiryLabel": "Link expiry (optional)",
+    "createLink": "Create link",
+    "revokeLink": "Revoke link",
+    "revoked": "revoked",
+    "copyLink": "Copy token",
+    "linkCopied": "Token copied.",
+    "tokenOnce": "This token will not be shown again. Keep it like a password.",
+    "role": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "editor": "Edit",
+      "commenter": "Comment",
+      "viewer": "View"
+    }
   }
 }
