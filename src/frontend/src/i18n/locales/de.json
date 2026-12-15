@@ -771,7 +771,32 @@
     "duplicateWarning": "Bereits in deinem Workspace: „{{title}}“.",
     "openExisting": "Vorhandenes öffnen",
     "ingestAnyway": "Trotzdem importieren",
-    "cardsQueued": "🧠 {{count}} Frage(n) zur FSRS-Wiederholungsliste hinzugefügt"
+    "cardsQueued": "🧠 {{count}} Frage(n) zur FSRS-Wiederholungsliste hinzugefügt",
+    "suggestTitle": "Vorschläge beim Import",
+    "suggestHint": "Nichts wird ohne deine Bestätigung beim Erstellen angewendet.",
+    "suggestFolder": "Vorgeschlagener Ordner: {{folder}}",
+    "suggestFolderNew": "Neuer Ordner vorgeschlagen: {{folder}}",
+    "suggestNeighbours": "Ähnlich zu: {{titles}}",
+    "suggestFolderAccept": "Ordner übernehmen",
+    "suggestFolderAccepted": "Ordner übernommen",
+    "suggestTags": "Vorgeschlagene Tags",
+    "suggestCards": "Vorgeschlagene Fragen ({{kept}}/{{total}} behalten)",
+    "suggestCardsLoading": "Fragen werden erzeugt…",
+    "suggestCardsUnavailable": "Fragen nicht verfügbar (kein lokales Modell oder Inhalt zu kurz).",
+    "suggestKeep": "Behalten",
+    "suggestDiscard": "Verwerfen",
+    "suggestKeepAll": "Alle behalten",
+    "suggestDiscardAll": "Alle verwerfen",
+    "suggestNone": "Keine Vorschläge für diesen Inhalt.",
+    "suggestQueueSkipped": "Tag-/Fragen-/Ordnervorschläge brauchen die Einzelprüfung; in der Warteschlange wird nichts angewendet.",
+    "suggestTagsApplied": "🏷️ {{count}} übernommene(s) Tag(s) angewendet",
+    "suggestFolderApplied": "🗂️ Pad in „{{folder}}“ abgelegt",
+    "suggestTagReason": {
+      "mentioned": "Vorhandenes Tag, im Inhalt erwähnt",
+      "neighbour": "Tag der benachbarten Pads",
+      "hashtag": "Hashtag in der Quelle",
+      "ai": "Vom lokalen Modell vorgeschlagen"
+    }
   },
   "flashcardStudio": {
     "close": "Schließen",
@@ -1345,7 +1370,11 @@
     "hintUrl": "Ohne Text lädt Alcove die Seite und extrahiert ihren Inhalt.",
     "saving": "Erfassen…",
     "save": "Erfassen",
-    "failed": "Erfassen fehlgeschlagen. Bitte erneut versuchen."
+    "failed": "Erfassen fehlgeschlagen. Bitte erneut versuchen.",
+    "suggestions": "Vorschläge ansehen",
+    "suggestionsApply": "Auswahl anwenden",
+    "suggestionsApplied": "Auswahl angewendet ✓",
+    "suggestionsFailed": "Anwenden fehlgeschlagen, bitte erneut versuchen."
   },
   "errors": {
     "canvasTitle": "Die Leinwand kann nicht angezeigt werden",

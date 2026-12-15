@@ -47,6 +47,7 @@ _DEMO_ALLOWED_POSTS = frozenset({
     "/api/auth/refresh",
     "/api/ai/rag/knn",
     "/api/ai/related-pads",
+    "/api/ingest/suggestions",
 })
 
 

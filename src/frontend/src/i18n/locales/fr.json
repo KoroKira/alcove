@@ -771,7 +771,32 @@
     "duplicateWarning": "Déjà dans ton workspace : « {{title}} ».",
     "openExisting": "Ouvrir l'existant",
     "ingestAnyway": "Ingérer quand même",
-    "cardsQueued": "🧠 {{count}} question(s) ajoutée(s) à la file de révision FSRS"
+    "cardsQueued": "🧠 {{count}} question(s) ajoutée(s) à la file de révision FSRS",
+    "suggestTitle": "Suggestions à l’ingest",
+    "suggestHint": "Rien n’est appliqué sans ta validation à la création.",
+    "suggestFolder": "Dossier suggéré : {{folder}}",
+    "suggestFolderNew": "Nouveau dossier suggéré : {{folder}}",
+    "suggestNeighbours": "Proche de : {{titles}}",
+    "suggestFolderAccept": "Accepter le dossier",
+    "suggestFolderAccepted": "Dossier accepté",
+    "suggestTags": "Tags suggérés",
+    "suggestCards": "Questions suggérées ({{kept}}/{{total}} gardées)",
+    "suggestCardsLoading": "Génération des questions…",
+    "suggestCardsUnavailable": "Questions indisponibles (modèle local absent ou contenu trop court).",
+    "suggestKeep": "Garder",
+    "suggestDiscard": "Jeter",
+    "suggestKeepAll": "Tout garder",
+    "suggestDiscardAll": "Tout jeter",
+    "suggestNone": "Aucune suggestion pour ce contenu.",
+    "suggestQueueSkipped": "Suggestions tags/questions/dossier : à valider en ingest unitaire, rien appliqué en file.",
+    "suggestTagsApplied": "🏷️ {{count}} tag(s) accepté(s) appliqué(s)",
+    "suggestFolderApplied": "🗂️ Pad rangé dans « {{folder}} »",
+    "suggestTagReason": {
+      "mentioned": "Tag déjà utilisé, mentionné dans le contenu",
+      "neighbour": "Tag des pads voisins",
+      "hashtag": "Hashtag présent dans la source",
+      "ai": "Proposé par le modèle local"
+    }
   },
   "flashcardStudio": {
     "close": "Fermer",
@@ -1345,7 +1370,11 @@
     "hintUrl": "Sans texte, Alcove récupère et extrait le contenu de la page.",
     "saving": "Capture en cours…",
     "save": "Capturer",
-    "failed": "La capture a échoué. Réessaie."
+    "failed": "La capture a échoué. Réessaie.",
+    "suggestions": "Voir les suggestions",
+    "suggestionsApply": "Appliquer la sélection",
+    "suggestionsApplied": "Sélection appliquée ✓",
+    "suggestionsFailed": "Application impossible, réessaie."
   },
   "errors": {
     "canvasTitle": "Le canevas ne peut pas s’afficher",

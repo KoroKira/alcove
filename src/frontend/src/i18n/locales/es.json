@@ -771,7 +771,32 @@
     "duplicateWarning": "Ya está en tu workspace: «{{title}}».",
     "openExisting": "Abrir el existente",
     "ingestAnyway": "Importar igualmente",
-    "cardsQueued": "🧠 {{count}} pregunta(s) añadida(s) a la cola de revisión FSRS"
+    "cardsQueued": "🧠 {{count}} pregunta(s) añadida(s) a la cola de revisión FSRS",
+    "suggestTitle": "Sugerencias al importar",
+    "suggestHint": "Nada se aplica sin tu validación al crear.",
+    "suggestFolder": "Carpeta sugerida: {{folder}}",
+    "suggestFolderNew": "Nueva carpeta sugerida: {{folder}}",
+    "suggestNeighbours": "Cerca de: {{titles}}",
+    "suggestFolderAccept": "Aceptar carpeta",
+    "suggestFolderAccepted": "Carpeta aceptada",
+    "suggestTags": "Etiquetas sugeridas",
+    "suggestCards": "Preguntas sugeridas ({{kept}}/{{total}} guardadas)",
+    "suggestCardsLoading": "Generando preguntas…",
+    "suggestCardsUnavailable": "Preguntas no disponibles (sin modelo local o contenido demasiado corto).",
+    "suggestKeep": "Guardar",
+    "suggestDiscard": "Descartar",
+    "suggestKeepAll": "Guardar todo",
+    "suggestDiscardAll": "Descartar todo",
+    "suggestNone": "Sin sugerencias para este contenido.",
+    "suggestQueueSkipped": "Las sugerencias de etiquetas/preguntas/carpeta requieren revisión individual; nada se aplica en cola.",
+    "suggestTagsApplied": "🏷️ {{count}} etiqueta(s) aceptada(s) aplicada(s)",
+    "suggestFolderApplied": "🗂️ Pad guardado en «{{folder}}»",
+    "suggestTagReason": {
+      "mentioned": "Etiqueta existente mencionada en el contenido",
+      "neighbour": "Etiqueta de los pads vecinos",
+      "hashtag": "Hashtag presente en la fuente",
+      "ai": "Propuesta por el modelo local"
+    }
   },
   "flashcardStudio": {
     "close": "Cerrar",
@@ -1345,7 +1370,11 @@
     "hintUrl": "Sin texto, Alcove descarga y extrae el contenido de la página.",
     "saving": "Capturando…",
     "save": "Capturar",
-    "failed": "La captura falló. Inténtalo de nuevo."
+    "failed": "La captura falló. Inténtalo de nuevo.",
+    "suggestions": "Ver sugerencias",
+    "suggestionsApply": "Aplicar selección",
+    "suggestionsApplied": "Selección aplicada ✓",
+    "suggestionsFailed": "No se pudo aplicar, inténtalo de nuevo."
   },
   "errors": {
     "canvasTitle": "El lienzo no puede mostrarse",

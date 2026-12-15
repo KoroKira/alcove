@@ -771,7 +771,32 @@
     "duplicateWarning": "Already in your workspace: \"{{title}}\".",
     "openExisting": "Open existing",
     "ingestAnyway": "Ingest anyway",
-    "cardsQueued": "🧠 {{count}} question(s) added to the FSRS review queue"
+    "cardsQueued": "🧠 {{count}} question(s) added to the FSRS review queue",
+    "suggestTitle": "Ingest suggestions",
+    "suggestHint": "Nothing is applied without your validation at creation.",
+    "suggestFolder": "Suggested folder: {{folder}}",
+    "suggestFolderNew": "Suggested new folder: {{folder}}",
+    "suggestNeighbours": "Close to: {{titles}}",
+    "suggestFolderAccept": "Accept folder",
+    "suggestFolderAccepted": "Folder accepted",
+    "suggestTags": "Suggested tags",
+    "suggestCards": "Suggested questions ({{kept}}/{{total}} kept)",
+    "suggestCardsLoading": "Generating questions…",
+    "suggestCardsUnavailable": "Questions unavailable (no local model or content too short).",
+    "suggestKeep": "Keep",
+    "suggestDiscard": "Discard",
+    "suggestKeepAll": "Keep all",
+    "suggestDiscardAll": "Discard all",
+    "suggestNone": "No suggestions for this content.",
+    "suggestQueueSkipped": "Tag/question/folder suggestions need single-item ingest review; nothing applied in queue.",
+    "suggestTagsApplied": "🏷️ {{count}} accepted tag(s) applied",
+    "suggestFolderApplied": "🗂️ Pad filed in “{{folder}}”",
+    "suggestTagReason": {
+      "mentioned": "Existing tag mentioned in the content",
+      "neighbour": "Tag from neighbouring pads",
+      "hashtag": "Hashtag present in the source",
+      "ai": "Proposed by the local model"
+    }
   },
   "flashcardStudio": {
     "close": "Close",
@@ -1345,7 +1370,11 @@
     "hintUrl": "Without text, Alcove fetches and extracts the page content.",
     "saving": "Capturing…",
     "save": "Capture",
-    "failed": "Capture failed. Try again."
+    "failed": "Capture failed. Try again.",
+    "suggestions": "See suggestions",
+    "suggestionsApply": "Apply selection",
+    "suggestionsApplied": "Selection applied ✓",
+    "suggestionsFailed": "Could not apply, please retry."
   },
   "errors": {
     "canvasTitle": "The canvas cannot be displayed",
