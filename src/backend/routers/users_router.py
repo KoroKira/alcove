@@ -95,7 +95,7 @@ async def get_user_info(
     if os.getenv("VITE_PUBLIC_POSTHOG_KEY"):
         telemetry = user_data.copy()
         telemetry["$current_url"] = FRONTEND_URL
-        posthog.identify(distinct_id=user.id, properties=telemetry)
+        posthog.set(distinct_id=user.id, properties=telemetry)
     
     return user_data
 
