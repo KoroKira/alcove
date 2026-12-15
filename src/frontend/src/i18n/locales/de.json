@@ -347,24 +347,12 @@
   "auth": {
     "signIn": "Anmelden",
     "signOut": "Abmelden",
-    "description": "Willkommen in Ihrer <strong>Whiteboard-IDE</strong>. <br /><br /> Öffnen Sie <strong>Terminals</strong>, <strong>VSCode</strong> oder <strong>Cursor</strong> in Ihrem Pad und legen Sie sofort mit dem Programmieren los.",
-    "warning": "Dies ist ein Open-Source-Projekt in der Beta.<br /> Sichern Sie Ihre Arbeit!",
-    "logoMessage1": "Hallo!",
-    "logoMessage2": "Willkommen bei Alcove!",
-    "logoMessage3": "Bereit zum Programmieren?",
-    "logoMessage4": "Bauen wir etwas Cooles!",
-    "logoMessage5": "Programmieren, zusammenarbeiten, erschaffen!",
-    "logoMessage6": "Viel Spaß beim Programmieren!",
-    "logoMessage7": "Ideen werden hier Wirklichkeit!",
-    "logoMessage8": "Werden wir produktiv!",
-    "logoMessage9": "Verwandeln wir Ideen in Code!",
+    "description": "Ihr <strong>visueller Arbeitsbereich</strong>, selbst gehostet.<br /><br />Canvas, Dokumente, Kanban und Gantt, mit KI auf Ihrem eigenen Rechner. Zugang nur auf Einladung.",
+    "warning": "Alcove ist in der Beta: Sichern Sie Ihre Arbeit.",
     "verificationUnavailable": "Ihre Sitzung konnte nicht überprüft werden. Sie sind nicht unbedingt abgemeldet; prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "retry": "Erneut versuchen",
     "expired": "Die Anmeldung ist abgelaufen oder wurde bereits verwendet. Starten Sie sie mit der Schaltfläche unten erneut.",
-    "registrationContact": "Um ein Konto anzufordern, senden Sie eine Nachricht an <link>{{email}}</link>.",
-    "githubStar": "Star",
-    "githubStarAria": "KoroKira/alcove auf GitHub einen Stern geben",
-    "logoAlt": "Alcove-Logo"
+    "registrationContact": "Um ein Konto anzufordern, senden Sie eine Nachricht an <link>{{email}}</link>."
   },
   "ai": {
     "title": "KI-Assistent",

@@ -347,24 +347,12 @@
   "auth": {
     "signIn": "Se connecter",
     "signOut": "Se déconnecter",
-    "description": "Bienvenue dans votre <strong>IDE whiteboard</strong>. <br /><br /> Ouvrez des <strong>terminaux</strong>, <strong>VSCode</strong> ou <strong>Cursor</strong> dans votre pad, et commencez à coder tout de suite.",
-    "warning": "Ceci est un projet open-source en bêta.<br /> Sauvegardez votre travail !",
-    "logoMessage1": "Salut !",
-    "logoMessage2": "Bienvenue sur Alcove !",
-    "logoMessage3": "Prêt à coder ?",
-    "logoMessage4": "Construisons quelque chose de cool !",
-    "logoMessage5": "Code, collabore, crée !",
-    "logoMessage6": "Bon code !",
-    "logoMessage7": "Les idées deviennent réalité ici !",
-    "logoMessage8": "Au travail !",
-    "logoMessage9": "Transformons les idées en code !",
+    "description": "Ton <strong>espace de travail visuel</strong>, hébergé chez toi.<br /><br />Canvas, documents, kanban et Gantt, avec une IA qui tourne sur ta machine. Accès sur invitation uniquement.",
+    "warning": "Alcove est en bêta : pense à sauvegarder ton travail.",
     "verificationUnavailable": "Impossible de vérifier votre session. Vous n’êtes pas forcément déconnecté ; vérifiez la connexion puis réessayez.",
     "retry": "Réessayer",
     "expired": "La connexion a expiré ou a déjà été utilisée. Relancez-la avec le bouton ci-dessous.",
-    "registrationContact": "Pour demander un compte, envoyez un message à <link>{{email}}</link>.",
-    "githubStar": "Star",
-    "githubStarAria": "Mettre une étoile à KoroKira/alcove sur GitHub",
-    "logoAlt": "Logo Alcove"
+    "registrationContact": "Pour demander un compte, envoyez un message à <link>{{email}}</link>."
   },
   "ai": {
     "title": "Assistant IA",

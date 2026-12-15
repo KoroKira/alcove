@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import AuthDialog from './AuthDialog';
 
 vi.mock('@atyrode/excalidraw', () => ({
-  Dialog: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  Dialog: ({ title, children }: { title?: React.ReactNode; children: React.ReactNode }) => <div>{title}{children}</div>,
 }));
 vi.mock('../hooks/useAppConfig', () => ({ useAppConfig: () => ({ config: undefined }) }));
 vi.mock('../lib/posthog', () => ({ capture: vi.fn() }));
@@ -24,6 +24,13 @@ describe('AuthDialog', () => {
     );
     expect(screen.getByRole('button', { name: 'auth.signIn' })).toBeInTheDocument();
     await waitFor(() => expect(window.location.href).toContain('/?keep=1#workspace'));
+  });
+
+  it('brands the gate as Alcove, with no pad.ws splash or star button', () => {
+    const { container } = render(<AuthDialog />);
+    expect(screen.getByRole('heading', { name: 'Alcove' })).toBeInTheDocument();
+    expect(container.textContent).not.toContain('pad.ws');
+    expect(screen.queryByRole('link', { name: /star/i })).not.toBeInTheDocument();
   });
 
   it('does not show a login error for a normal visit', () => {
