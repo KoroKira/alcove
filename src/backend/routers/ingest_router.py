@@ -28,6 +28,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from dependencies import UserSession, require_auth
+from error_logging import log_best_effort_failure
 from routers.ai.clip import _MarkdownExtractor  # reuse the stdlib readability
 from config import SYNC_DIR
 from services.ai_admission import charge_user, inference_slot
@@ -294,6 +295,7 @@ def render_pdf_cover(data: bytes, max_width: int = 640) -> Optional[str]:
         b64 = base64.b64encode(buf.getvalue()).decode("ascii")
         return f"data:image/jpeg;base64,{b64}"
     except Exception:
+        log_best_effort_failure(logger, "pdf_thumbnail")
         return None
 
 
@@ -888,7 +890,7 @@ def _markitdown_convert(data: bytes, filename: str) -> tuple[str, str]:
         try:
             os.unlink(tmp_path)
         except OSError:
-            pass
+            logger.debug("Could not unlink temp file %s", tmp_path, exc_info=True)
     title = (getattr(result, "title", None) or "").strip() or filename
     text = (getattr(result, "text_content", None) or "").strip()
     return title, text

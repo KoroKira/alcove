@@ -13,6 +13,7 @@ Both check ownership. Neither talks to Ollama.
 Two utility functions from the pre-3B era (`_chunk_for_map`, `_parse_json_obj`)
 are kept module-level so `video_report.py` (still server-side until Phase 3D)
 and the existing tests can keep importing them."""
+import logging
 import re
 import math
 import json
@@ -28,6 +29,8 @@ from dependencies import UserSession, require_auth
 from database.database import get_session
 from database.models.pad_model import PadStore
 
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -63,6 +66,7 @@ def _parse_json_obj(raw: str) -> dict:
         try:
             return json.loads(raw[start:end])
         except Exception:
+            logger.debug("Model reply is not valid JSON", exc_info=True)
             return {}
     return {}
 
@@ -87,6 +91,7 @@ def _extract_doc_content(row: PadStore) -> str:
         try:
             return json.loads(row.data).get("content", "") or ""
         except Exception:
+            logger.debug("Pad content is not valid JSON", exc_info=True)
             return ""
     return ""
 
@@ -99,6 +104,7 @@ async def _owned_document_pads(session: AsyncSession, user_id, pad_ids: List[str
         try:
             pid = UUID(pid_str)
         except Exception:
+            logger.debug("Dropping invalid pad id %r", str(pid_str)[:64])
             continue
         row = (await session.execute(
             sa_select(PadStore).where(

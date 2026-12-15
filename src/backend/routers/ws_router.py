@@ -335,7 +335,7 @@ async def consume_pointer_updates(redis_client: aioredis.Redis, pad_id: UUID,
             await pubsub.unsubscribe(channel)
             await pubsub.close()
         except Exception:
-            pass
+            logger.debug("PubSub cleanup failed for %s", pad_id, exc_info=True)
 
 
 async def add_connection(redis_client: aioredis.Redis, pad_id: UUID, user_id: str, 
@@ -539,8 +539,10 @@ async def websocket_endpoint(
                 task.cancel()
                 try:
                     await task
-                except (asyncio.CancelledError, Exception):
+                except asyncio.CancelledError:
                     pass
+                except Exception:
+                    logger.exception("WS task failed during shutdown for %s", pad_id)
                 
     except Exception as e:
         logger.exception("Error in WebSocket connection")
@@ -584,4 +586,4 @@ async def websocket_endpoint(
             try:
                 await websocket.close()
             except Exception:
-                pass
+                logger.debug("WebSocket close failed for %s", pad_id, exc_info=True)

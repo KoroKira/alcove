@@ -87,6 +87,7 @@ async def _chat_json(client, model: str, prompt: str) -> dict:
         try:
             return json.loads(raw[s:e])
         except Exception:
+            logger.debug("Model reply is not valid JSON", exc_info=True)
             return {}
     return {}
 
