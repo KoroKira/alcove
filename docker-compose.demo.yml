@@ -134,8 +134,15 @@ services:
   proxy:
     image: nginx:stable-alpine
     container_name: alcove-demo-proxy
+    environment:
+      # Tunnel container address trusted for CF-Connecting-IP (issue #111).
+      # Default keeps the historical value; pin the tunnel IP in its own
+      # stack and set the same CIDR here. See docs/SECURITY_HARDENING.md.
+      - DEMO_TRUSTED_PROXY_CIDR=${DEMO_TRUSTED_PROXY_CIDR:-172.23.0.5/32}
+      # Only substitute DEMO_* variables; nginx $variables must survive.
+      - NGINX_ENVSUBST_FILTER=^DEMO_
     volumes:
-      - ./deploy/demo/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/demo/default.conf.template:/etc/nginx/templates/default.conf.template:ro
     restart: unless-stopped
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE, CHOWN, SETUID, SETGID]
