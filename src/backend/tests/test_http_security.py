@@ -102,7 +102,7 @@ def test_landing_nginx_sets_headers_including_asset_locations():
 
 
 def test_demo_nginx_does_not_duplicate_app_headers():
-    conf = (REPO / "deploy/demo/default.conf").read_text()
+    conf = (REPO / "deploy/demo/default.conf.template").read_text()
     assert not any(line.strip().startswith("add_header")
                    for line in conf.splitlines())
     assert "limit_req" in conf  # demo rate limiting stays at the proxy

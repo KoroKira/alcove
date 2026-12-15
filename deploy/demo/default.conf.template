@@ -1,6 +1,13 @@
 # The proxy is the only service attached to Cloudflare's ingress network.
-# Trust the dedicated Docker ingress bridge for Cloudflare's client IP header.
-set_real_ip_from 172.23.0.5/32;
+# Trust only the tunnel container for Cloudflare's client IP header: any
+# other source could forge CF-Connecting-IP and defeat the rate limits
+# below. The address comes from DEMO_TRUSTED_PROXY_CIDR (rendered by the
+# nginx image entrypoint, see docker-compose.demo.yml) instead of a
+# hard-coded /32 that silently breaks when the tunnel container is
+# recreated with a new IP (issue #111). Pin the tunnel container's IP in
+# its own stack and set the same value here; do not widen this to the
+# whole ingress subnet, every container on it could then forge the header.
+set_real_ip_from ${DEMO_TRUSTED_PROXY_CIDR};
 real_ip_header CF-Connecting-IP;
 real_ip_recursive on;
 

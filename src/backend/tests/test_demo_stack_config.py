@@ -18,7 +18,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE = (REPO_ROOT / "docker-compose.demo.yml").read_text(encoding="utf-8")
-NGINX_CONF = (REPO_ROOT / "deploy/demo/default.conf").read_text(encoding="utf-8")
+NGINX_CONF = (REPO_ROOT / "deploy/demo/default.conf.template").read_text(encoding="utf-8")
 
 
 def service_block(name: str) -> str:

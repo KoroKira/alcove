@@ -1,0 +1,19 @@
+# OPTIONAL override (issue #108) — NOT part of the production deploy until
+# the operator explicitly enables it. It moves the Keycloak administration
+# console URLs to a private hostname (e.g. a tailnet-only name):
+#
+#   KEYCLOAK_ADMIN_HOSTNAME=https://auth-admin.<tailnet>.ts.net \
+#   docker compose -f docker-compose.codicam.yml \
+#                  -f docker-compose.codicam-admin-private.yml up -d keycloak
+#
+# Read docs/SECURITY_HARDENING.md first: KC_HOSTNAME_ADMIN alone does NOT
+# block the Administration REST API on the public hostname — Keycloak's own
+# documentation says that restriction must happen at the reverse proxy
+# (Cloudflare Access / WAF on /admin/*). This override is the complement,
+# not the protection: it keeps console links and redirects off the public
+# host once /admin/* is gated at the edge.
+services:
+  keycloak:
+    environment:
+      # Full URL required when KC_HOSTNAME is a URL (it is, in prod).
+      KC_HOSTNAME_ADMIN: ${KEYCLOAK_ADMIN_HOSTNAME:?set KEYCLOAK_ADMIN_HOSTNAME to the private admin console URL}

@@ -66,9 +66,15 @@ KC_TOKEN=$(curl --fail --silent --show-error --max-time 20 -X POST \
 realm_status=$(curl --silent --show-error --max-time 20 -o /dev/null -w '%{http_code}' \
   "$KC_URL/admin/realms/$KC_REALM" -H "Authorization: Bearer $KC_TOKEN")
 case "$realm_status" in
-  200) printf 'Realm %s already exists; its policies are preserved.\n' "$KC_REALM" ;;
+  200)
+    printf 'Realm %s already exists; its policies are preserved.\n' "$KC_REALM"
+    printf 'Verify them against deploy/keycloak/alcove-realm.json with: scripts/harden-keycloak-realm.sh (dry run) then --apply.\n'
+    ;;
   404)
-    jq -n --arg realm "$KC_REALM" '{realm:$realm,enabled:true,registrationAllowed:false,bruteForceProtected:true,passwordPolicy:"length(12)"}' |
+    # Desired realm security settings are versioned (issue #108); create
+    # the realm from that file so fresh installs match hardened ones.
+    jq --arg realm "$KC_REALM" 'del(._comment) + {realm:$realm}' \
+      "$PROJECT_DIR/deploy/keycloak/alcove-realm.json" |
       curl --fail --silent --show-error --max-time 20 -X POST "$KC_URL/admin/realms" \
         -H "Authorization: Bearer $KC_TOKEN" -H 'Content-Type: application/json' --data-binary @- >/dev/null
     ;;
