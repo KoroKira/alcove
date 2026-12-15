@@ -47,6 +47,7 @@ const ChatView = lazy(() => import('./ui/ChatView'));
 const AIPanel = lazy(() => import('./ui/AIPanel'));
 const QuickCapture = lazy(() => import('./ui/QuickCapture'));
 const ObsidianImport = lazy(() => import('./ui/ObsidianImport'));
+const RecallImport = lazy(() => import('./ui/RecallImport'));
 const BookmarksImport = lazy(() => import('./ui/BookmarksImport'));
 const BookmarkletDialog = lazy(() => import('./ui/BookmarkletDialog'));
 const AddFromLink = lazy(() => import('./ui/AddFromLink'));
@@ -162,6 +163,7 @@ export default function App() {
   const [presentationMode, setPresentationMode] = useState(false);
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
   const [obsidianImportOpen, setObsidianImportOpen] = useState(false);
+  const [recallImportOpen, setRecallImportOpen] = useState(false);
   const [bookmarksImportOpen, setBookmarksImportOpen] = useState(false);
   const [bookmarkletDialogOpen, setBookmarkletDialogOpen] = useState(false);
   const [addLinkOpen, setAddLinkOpen] = useState(false);
@@ -793,6 +795,7 @@ export default function App() {
           onClose={() => setUnifiedAddOpen(false)}
           onIngest={() => { setUnifiedAddOpen(false); setAddLinkOpen(true); }}
           onImportObsidian={() => { setUnifiedAddOpen(false); setObsidianImportOpen(true); }}
+          onImportRecall={() => { setUnifiedAddOpen(false); setRecallImportOpen(true); }}
           onImportBookmarks={() => { setUnifiedAddOpen(false); setBookmarksImportOpen(true); }}
           onShowBookmarklet={() => { setUnifiedAddOpen(false); setBookmarkletDialogOpen(true); }}
           onQuickCapture={() => { setUnifiedAddOpen(false); setQuickCaptureOpen(true); }}
@@ -898,6 +901,18 @@ export default function App() {
       {obsidianImportOpen && (
         <Suspense fallback={null}><ObsidianImport
           onClose={() => setObsidianImportOpen(false)}
+          onImported={(ids) => {
+            refetchTabs();
+            const firstId = ids[0];
+            if (firstId) selectTab(firstId);
+          }}
+        /></Suspense>
+      )}
+
+      {/* ── Recall import dialog ── */}
+      {recallImportOpen && (
+        <Suspense fallback={null}><RecallImport
+          onClose={() => setRecallImportOpen(false)}
           onImported={(ids) => {
             refetchTabs();
             const firstId = ids[0];

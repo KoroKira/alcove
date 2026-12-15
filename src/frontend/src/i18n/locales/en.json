@@ -1209,6 +1209,8 @@
     "quickCaptureHint": "A flash note in the Scratch pad",
     "obsidian": "Import an Obsidian vault",
     "obsidianHint": "Markdown notes imported with their folders",
+    "recall": "Import from Recall",
+    "recallHint": "Markdown .zip export — tags, source and provenance kept",
     "bookmarks": "Import bookmarks",
     "bookmarksHint": "Chrome/Firefox/Safari .html export — each bookmark becomes a pad",
     "bookmarklet": "“Save” bookmarklet",
@@ -1241,6 +1243,23 @@
     "summary_plural": "{{count}} notes imported ✓",
     "retryFailures": "Retry the {{count}} failure",
     "retryFailures_plural": "Retry the {{count}} failures"
+  },
+  "recall": {
+    "title": "Import from Recall",
+    "archiveError": "Unreadable archive.",
+    "closeBusy": "Import in progress, closing unavailable",
+    "close": "Close import",
+    "closeWait": "Wait for the import to finish before closing this dialog.",
+    "dropTitle": "Drop your Recall export (.zip) here",
+    "dropSub": "In Recall: menu → Settings → Export. Tags, source, date and type are kept; duplicates are skipped.",
+    "dropNote": "Cards without an original tag are tagged recall/non-trié to separate the imported bulk from curated cards.",
+    "selectFiles": "Select the export",
+    "progressLabel": "Recall import progress",
+    "processed": "{{progress}} / {{total}} cards processed",
+    "report": "{{created}} created · {{duplicates}} duplicates · {{skipped}} skipped · {{errors}} errors · {{untriaged}} untriaged",
+    "moreResults": "… and {{count}} more cards (see report above)",
+    "summary": "{{count}} card imported ✓",
+    "summary_plural": "{{count}} cards imported ✓"
   },
   "bookmarks": {
     "title": "Import bookmarks",

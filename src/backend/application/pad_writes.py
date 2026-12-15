@@ -133,6 +133,8 @@ class PadWriteService:
         pad_type: str,
         content: Optional[str],
         folder: Optional[str] = None,
+        tags: Optional[list[str]] = None,
+        source_url: Optional[str] = None,
         idempotency_key: Optional[str] = None,
     ) -> tuple[dict[str, Any], bool]:
         name = " ".join(display_name.strip().split())
@@ -146,12 +148,31 @@ class PadWriteService:
         folder = folder or None
         if folder and len(folder) > 80:
             raise ValidationError("folder must be 80 characters or fewer")
+        # Importers (Recall/Obsidian) attach provenance at creation so a
+        # 12k-card import is one request per card, not create+tags+card-meta.
+        clean_tags: list[str] = []
+        for tag in tags or []:
+            cleaned = tag.strip().lstrip("#")[:50]
+            if cleaned and cleaned not in clean_tags:
+                clean_tags.append(cleaned)
+        clean_tags = clean_tags[:20]
+        source_url = source_url.strip() if source_url else None
+        source_url = source_url or None
+        if source_url and (
+            len(source_url) > 2048
+            or not source_url.lower().startswith(("http://", "https://"))
+        ):
+            raise ValidationError("source_url must be an http(s) URL of 2048 characters or fewer")
 
         payload = {"display_name": name, "pad_type": pad_type, "content": content}
         # Keep existing versioned API idempotency hashes stable for clients
         # that do not send a folder, while including it for imports.
         if folder:
             payload["folder"] = folder
+        if clean_tags:
+            payload["tags"] = clean_tags
+        if source_url:
+            payload["source_url"] = source_url
         record, replay = await self._idempotency(principal, "pad.create", idempotency_key, payload)
         if replay is not None:
             return replay, True
@@ -168,6 +189,8 @@ class PadWriteService:
             whitelist=[],
             pad_type=pad_type,
             folder=folder,
+            tags=clean_tags,
+            source_url=source_url,
         )
         self.session.add(pad)
         await self.session.flush()

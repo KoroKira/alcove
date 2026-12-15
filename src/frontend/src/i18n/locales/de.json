@@ -1209,6 +1209,8 @@
     "quickCaptureHint": "Eine Blitznotiz im Scratch-Pad",
     "obsidian": "Obsidian-Vault importieren",
     "obsidianHint": "Markdown-Notizen werden mit ihren Ordnern importiert",
+    "recall": "Aus Recall importieren",
+    "recallHint": "Markdown-.zip-Export — Tags, Quelle und Herkunft bleiben erhalten",
     "bookmarks": "Lesezeichen importieren",
     "bookmarksHint": ".html-Export aus Chrome/Firefox/Safari — jedes Lesezeichen wird ein Pad",
     "bookmarklet": "Bookmarklet „Speichern“",
@@ -1241,6 +1243,23 @@
     "summary_plural": "{{count}} Notizen importiert ✓",
     "retryFailures": "{{count}} fehlgeschlagenen Import erneut versuchen",
     "retryFailures_plural": "{{count}} fehlgeschlagene Importe erneut versuchen"
+  },
+  "recall": {
+    "title": "Aus Recall importieren",
+    "archiveError": "Archiv nicht lesbar.",
+    "closeBusy": "Import läuft, Schließen nicht möglich",
+    "close": "Import schließen",
+    "closeWait": "Warte bis zum Ende des Imports, um dieses Fenster zu schließen.",
+    "dropTitle": "Recall-Export (.zip) hier ablegen",
+    "dropSub": "In Recall: Menü → Settings → Export. Tags, Quelle, Datum und Typ bleiben erhalten; Duplikate werden übersprungen.",
+    "dropNote": "Karten ohne ursprüngliches Tag erhalten recall/non-trié, um den importierten Bestand vom kuratierten zu trennen.",
+    "selectFiles": "Export auswählen",
+    "progressLabel": "Fortschritt des Recall-Imports",
+    "processed": "{{progress}} / {{total}} Karten verarbeitet",
+    "report": "{{created}} erstellt · {{duplicates}} Duplikate · {{skipped}} übersprungen · {{errors}} Fehler · {{untriaged}} unsortiert",
+    "moreResults": "… und {{count}} weitere Karten (siehe Bericht oben)",
+    "summary": "{{count}} Karte importiert ✓",
+    "summary_plural": "{{count}} Karten importiert ✓"
   },
   "bookmarks": {
     "title": "Lesezeichen importieren",
