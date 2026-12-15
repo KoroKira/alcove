@@ -344,15 +344,13 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       const isHovered = n.id === hoveredId;
       const r = isHovered ? NODE_R + 3 : NODE_R;
 
-      // glow
+      // hover ring: flat stroke, no glow
       if (isHovered) {
-        const grd = ctx.createRadialGradient(n.x, n.y, r * 0.3, n.x, n.y, r * 2.5);
-        grd.addColorStop(0, color + '55');
-        grd.addColorStop(1, color + '00');
         ctx.beginPath();
-        ctx.arc(n.x, n.y, r * 2.5, 0, Math.PI * 2);
-        ctx.fillStyle = grd;
-        ctx.fill();
+        ctx.arc(n.x, n.y, r + 4 / scale, 0, Math.PI * 2);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5 / scale;
+        ctx.stroke();
       }
 
       ctx.globalAlpha = dimmed ? 0.18 : 1;

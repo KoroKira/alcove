@@ -1,16 +1,3 @@
-// Add these at a suitable top-level scope in your SCSS file
-@property --a {
-    syntax: '<angle>';
-    initial-value: 0deg;
-    inherits: false;
-}
-
-@keyframes a {
-    to {
-        --a: 1turn;
-    }
-}
-
 .tabs-bar {
     margin-inline-start: 0.6rem;
     height: var(--lg-button-size);
@@ -83,71 +70,26 @@
         }
 
 
-        /* Styles for tabs with 'public' sharing policy */
+        /* Public sharing: one sober violet border + the users icon.
+           No animated conic border, no SVG glow (pad.ws heritage). */
         &.tab-sharing-public {
-            --b-width: 0px;
-            --tab-border-radius: var(--border-radius-lg);
-            --l-colors: #de9457, #f7b538, #ff7b00, #c37434, #c39427, #de9457;
+            border: 1px solid color-mix(in srgb, var(--ap-accent) 55%, transparent);
 
-            --tab-inner-bg: var(--button-bg, var(--island-bg-color));
-
-            --tab-glow-dilate-radius: 1;
-            --tab-glow-blur-std-deviation: 6;
-            --tab-glow-opacity-slope: 0.5;
-
-            box-sizing: border-box;
-            border-width: var(--b-width);
-            border-color: transparent;
-
-            background-color: var(--tab-inner-bg);
-            background-image: none;
-            background-clip: padding-box;
+            .tab-users-icon.tab-position {
+                opacity: 0.85;
+            }
 
             &:hover:not(.active-pad) {
-                --b-width: 1px;
-                --tab-inner-bg: #2E2D39;
-                border-color: transparent;
-
-                .tab-users-icon.tab-position {
-                    opacity: 1;
-                }
-
-                background-image: linear-gradient(var(--tab-inner-bg), var(--tab-inner-bg)),
-                repeating-conic-gradient(from var(--a, 0deg), var(--l-colors));
-                background-clip: padding-box,
-                border-box;
-                filter: url(#glow-1);
-                animation: a 1s linear infinite;
+                border-color: var(--ap-accent);
             }
 
             &.active-pad {
-                --tab-inner-bg: var(--ap-accent);
-                border: 1px solid var(--ap-bg4);
-                background-color: var(--tab-inner-bg);
-                background-image: none;
-                background-clip: padding-box;
-
-                .tab-users-icon.tab-position {
-                    opacity: 1;
-                }
+                background-color: var(--ap-accent);
+                border: 1px solid var(--ap-accent);
 
                 .tab-position {
                     color: var(--ap-on-accent) !important;
                 }
-
-                &:hover {
-
-
-
-                    background-image: linear-gradient(var(--tab-inner-bg), var(--tab-inner-bg)),
-                        repeating-conic-gradient(from var(--a, 0deg), var(--l-colors));
-                    background-clip: padding-box,
-                        border-box;
-                    filter: url(#glow-1);
-                    animation: a 5s linear infinite;
-                }
-
-
             }
         }
 

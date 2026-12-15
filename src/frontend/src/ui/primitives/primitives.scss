@@ -286,19 +286,13 @@
 
 .ap-skeleton {
   border-radius: var(--ap-radius-sm);
-  background: linear-gradient(
-    100deg,
-    var(--ap-bg2) 40%,
-    var(--ap-bg3) 50%,
-    var(--ap-bg2) 60%
-  );
-  background-size: 200% 100%;
+  background: var(--ap-bg2);
   animation: ap-skeleton 1.4s var(--ap-ease-in-out) infinite;
 }
 
 @keyframes ap-skeleton {
-  from { background-position: 120% 0; }
-  to { background-position: -80% 0; }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
 }
 
 .ap-kbd {
