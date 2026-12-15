@@ -3,12 +3,29 @@ import { X, BookOpen, Sparkles, RotateCcw, ChevronRight, Check, Zap, AlertCircle
 import type { Tab } from '../hooks/usePadTabs';
 import { FSRSCard, Rating, review, today, newCard, migrateFromSM2 } from '../lib/fsrs';
 import { logReview } from '../lib/reviewActivity';
+import {
+  fetchQueue, saveCards, gradeCard, legacyFsrsState,
+  type ReviewCard, type CardToSave,
+} from '../lib/reviewApi';
 import './FlashcardStudio.scss';
 import { pressable } from '../lib/a11y';
 import { api } from '../api/client';
 import { useTranslation } from 'react-i18next';
 
-interface Card { q: string; a: string; padId?: string; padName?: string; }
+interface Card { q: string; a: string; padId?: string; padName?: string; serverId?: string; }
+
+function serverCardToCard(c: ReviewCard): { card: Card; fsrs: FSRSCard } {
+  return {
+    card: {
+      q: c.question, a: c.answer, serverId: c.id,
+      padId: c.pad_id ?? undefined, padName: c.pad_title ?? undefined,
+    },
+    fsrs: {
+      due: c.due_day, stability: c.stability, difficulty: c.difficulty,
+      reps: c.reps, lapses: c.lapses, state: c.state, lastReview: c.last_review_day,
+    },
+  };
+}
 interface Deck { padId: string; padName: string; cards: Card[]; }
 
 // New key — the payload shape changed from SM-2 to FSRS. The old key
@@ -103,12 +120,55 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
   const [status, setStatus] = useState<'idle' | 'loading' | 'generating'>('idle');
   const [error, setError] = useState('');
   const [topic, setTopic] = useState('');
+  // Keep/discard step (#119): extracted/generated cards wait here until
+  // the user confirms which ones enter the persisted queue.
+  const [pending, setPending] = useState<Card[] | null>(null);
+  const [pendingOrigin, setPendingOrigin] = useState<'extract' | 'generated'>('extract');
+  const [kept, setKept] = useState<Set<number>>(new Set());
+  const [queueInfo, setQueueInfo] = useState<{ total: number; due: number } | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const togglePad = (id: string) => setSelectedIds(prev => {
     const next = new Set(prev);
     next.has(id) ? next.delete(id) : next.add(id);
     return next;
   });
+
+  const startServerSession = useCallback((serverCards: ReviewCard[]) => {
+    const mapped = serverCards.map(serverCardToCard);
+    const now = today();
+    const q = mapped
+      .map((_, i) => i)
+      .filter(i => !dueOnly || (mapped[i]?.fsrs.due ?? 0) <= now)
+      .sort((a, b) => (mapped[a]?.fsrs.due ?? 0) - (mapped[b]?.fsrs.due ?? 0));
+    setCards(mapped.map(m => m.card));
+    setSrsState(mapped.map(m => m.fsrs));
+    setQueue(q);
+    setQueueIdx(0);
+    setFlipped(false);
+    setScore({ ok: 0, ko: 0 });
+    setDone(q.length === 0);
+  }, [dueOnly]);
+
+  // The persisted queue is the entry point: reopening the studio on any
+  // device shows the same due count (#119).
+  useEffect(() => {
+    let cancelled = false;
+    fetchQueue()
+      .then(data => { if (!cancelled && typeof data?.total === 'number') setQueueInfo({ total: data.total, due: data.due }); })
+      .catch(() => { /* offline/demo: extraction flow still works locally */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  const reviewDueQueue = async () => {
+    setError('');
+    try {
+      const data = await fetchQueue(dueOnly);
+      setQueueInfo({ total: data.total, due: data.due });
+      if (!data.cards.length) { setError(t('flashcardStudio.queueEmpty')); return; }
+      startServerSession(data.cards);
+    } catch { setError(t('flashcardStudio.connectionError')); }
+  };
 
   const startSession = useCallback((allCards: Card[]) => {
     const loaded = loadFSRS(allCards);
@@ -136,7 +196,9 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
       const decks: Deck[] = data.decks ?? [];
       const all: Card[] = decks.flatMap(d => d.cards.map(c => ({ ...c, padId: d.padId, padName: d.padName })));
       if (!all.length) { setError(t('flashcardStudio.noQaFound')); setStatus('idle'); return; }
-      startSession(all);
+      setPendingOrigin('extract');
+      setPending(all);
+      setKept(new Set(all.map((_, i) => i)));
     } catch { setError(t('flashcardStudio.connectionError')); }
     setStatus('idle');
   };
@@ -152,12 +214,52 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
       const raw = await quizGenerate(model, [...selectedIds], topic || undefined, 8, i18n.language.startsWith('fr') ? 'fr' : 'en');
       const all = parseFlashcards(raw, 'generated', t('ai.assistant'));
       if (!all.length) { setError(t('flashcardStudio.aiNoCards')); setStatus('idle'); return; }
-      startSession(all);
+      setPendingOrigin('generated');
+      setPending(all);
+      setKept(new Set(all.map((_, i) => i)));
     } catch (e) {
       setError(t('flashcardStudio.generateFailed', { message: e instanceof Error ? e.message : t('flashcardStudio.ollamaUnavailable') }));
     }
     setStatus('idle');
   };
+
+  const confirmPending = async () => {
+    if (!pending || !kept.size || saving) return;
+    const chosen = pending
+      .map((card, index) => ({ card, index }))
+      .filter(({ index }) => kept.has(index));
+    setSaving(true); setError('');
+    try {
+      const payload: CardToSave[] = chosen.map(({ card, index }) => ({
+        question: card.q,
+        answer: card.a,
+        // 'generated' is a synthetic pad id, not a real pad.
+        pad_id: card.padId && card.padId !== 'generated' ? card.padId : null,
+        pad_title: card.padName ?? null,
+        origin: pendingOrigin,
+        fsrs: legacyFsrsState(card.padId, index, card.q),
+      }));
+      const data = await saveCards(payload);
+      setPending(null);
+      setQueueInfo(prev => prev
+        ? { total: prev.total + data.created, due: prev.due + data.created }
+        : prev);
+      startServerSession(data.cards);
+    } catch {
+      // Server unreachable or read-only demo: keep the old local-only
+      // session rather than losing the extracted cards, and say so.
+      setError(t('flashcardStudio.saveFailedLocal'));
+      setPending(null);
+      startSession(chosen.map(({ card }) => card));
+    }
+    setSaving(false);
+  };
+
+  const toggleKept = (index: number) => setKept(prev => {
+    const next = new Set(prev);
+    next.has(index) ? next.delete(index) : next.add(index);
+    return next;
+  });
 
   const currentCardIdx = queue[queueIdx] ?? -1;
   const currentCard = currentCardIdx >= 0 ? cards[currentCardIdx] : null;
@@ -171,6 +273,20 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
     nextState[currentCardIdx] = updatedCard;
     setSrsState(nextState);
     saveFSRS(cards, nextState);
+    // Persist server-side when this card lives in the queue; the local
+    // FSRS computation above is optimistic, the server reply wins.
+    const serverId = cards[currentCardIdx]?.serverId;
+    if (serverId) {
+      gradeCard(serverId, rating)
+        .then(saved => {
+          setSrsState(prev => {
+            const next = [...prev];
+            next[currentCardIdx] = serverCardToCard(saved).fsrs;
+            return next;
+          });
+        })
+        .catch(() => setError(t('flashcardStudio.gradeSaveFailed')));
+    }
     // "Again" counts as ko, everything else as ok (Hard still means recalled).
     logReview(rating >= 2);
     setScore(s => ({
@@ -202,6 +318,17 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
 
           {/* LEFT — source selector */}
           <aside className="fc-studio__aside">
+            {queueInfo && queueInfo.total > 0 && (
+              <div className="fc-studio__queue-box">
+                <p className="fc-studio__aside-label">{t('flashcardStudio.queueTitle')}</p>
+                <p className="fc-studio__queue-count">
+                  {t('flashcardStudio.queueDue', { due: queueInfo.due, total: queueInfo.total })}
+                </p>
+                <button className="fc-studio__btn fc-studio__btn--extract" onClick={reviewDueQueue}>
+                  <BookOpen size={13} /> {t('flashcardStudio.reviewQueue')}
+                </button>
+              </div>
+            )}
             <p className="fc-studio__aside-label">{t('flashcardStudio.sourceDocuments')}</p>
             <div className="fc-studio__doc-list">
               {docTabs.length === 0 && <p className="fc-studio__no-docs">{t('flashcardStudio.noDocuments')}</p>}
@@ -259,14 +386,61 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
 
           {/* CENTER — card + controls */}
           <main className="fc-studio__main">
-            {!cards.length && (
+            {pending && (
+              <div className="fc-studio__pending">
+                <div className="fc-studio__pending-head">
+                  <h2>{t('flashcardStudio.keepTitle')}</h2>
+                  <p>{t('flashcardStudio.keepSub', { count: kept.size, total: pending.length })}</p>
+                </div>
+                <ul className="fc-studio__pending-list">
+                  {pending.map((card, index) => (
+                    <li key={index} className={`fc-studio__pending-item${kept.has(index) ? '' : ' fc-studio__pending-item--discarded'}`}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={kept.has(index)}
+                          onChange={() => toggleKept(index)}
+                          aria-label={card.q}
+                        />
+                        <span className="fc-studio__pending-text">
+                          <strong>{card.q}</strong>
+                          <span>{card.a}</span>
+                          {card.padName && <em>{card.padName}</em>}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                <div className="fc-studio__pending-actions">
+                  <button
+                    className="fc-studio__btn fc-studio__btn--extract"
+                    onClick={confirmPending}
+                    disabled={!kept.size || saving}
+                  >
+                    <Check size={13} />
+                    {saving
+                      ? t('flashcardStudio.saving')
+                      : t('flashcardStudio.addToQueue', { count: kept.size })}
+                  </button>
+                  <button
+                    className="fc-studio__btn fc-studio__btn--ghost"
+                    onClick={() => setPending(null)}
+                    disabled={saving}
+                  >
+                    {t('flashcardStudio.discardAll')}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {!pending && !cards.length && (
               <div className="fc-studio__empty">
                 <BookOpen size={48} opacity={0.15} />
                 <p>{t('flashcardStudio.emptySelect')}<br /><strong>{t('flashcardStudio.extractQa')}</strong> {t('flashcardStudio.emptyOr')} <strong>{t('flashcardStudio.generateAi')}</strong></p>
               </div>
             )}
 
-            {cards.length > 0 && !done && currentCard && (
+            {!pending && cards.length > 0 && !done && currentCard && (
               <>
                 {/* Progress */}
                 <div className="fc-studio__progress-bar">
@@ -323,7 +497,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
               </>
             )}
 
-            {cards.length > 0 && done && (
+            {!pending && cards.length > 0 && done && (
               <div className="fc-studio__done">
                 <span className="fc-studio__done-emoji">🎉</span>
                 <h2>{t('flashcardStudio.sessionDone')}</h2>
@@ -334,7 +508,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
               </div>
             )}
 
-            {cards.length > 0 && !done && queue.length === 0 && (
+            {!pending && cards.length > 0 && !done && queue.length === 0 && (
               <div className="fc-studio__done">
                 <span className="fc-studio__done-emoji">✨</span>
                 <h2>{t('flashcardStudio.noCardsDue')}</h2>

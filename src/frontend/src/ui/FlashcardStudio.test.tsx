@@ -5,10 +5,10 @@ import FlashcardStudio from './FlashcardStudio';
 import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
 
 // Tests focus on behavior visible to the user: sees the doc list, can select
-// one, can extract cards, sees the front/back of a card, can rate it, sees
-// the next card. Everything network-shaped is mocked at the fetch layer;
-// the FSRS bookkeeping in localStorage is exercised for real (that IS the
-// side-effect we care about).
+// one, can extract cards, keep/discard them into the persisted queue
+// (#119), sees the front/back of a card, can rate it, sees the next card.
+// Everything network-shaped is mocked at the fetch layer, routed by URL:
+// extract decks, the review queue/save/grade endpoints.
 
 function tab(overrides: Partial<Tab> = {}): Tab {
   return {
@@ -31,6 +31,50 @@ function jsonResponse(body: unknown): Response {
 }
 
 const noop = () => {};
+
+const TODAY = Math.floor(Date.now() / 86_400_000);
+
+function serverCard(q: string, a: string, id: string) {
+  return {
+    id, pad_id: 'pad-1', pad_title: 'Doc A', question: q, answer: a,
+    source_excerpt: null, source_timestamp_seconds: null, origin: 'extract',
+    due_day: TODAY, stability: 0, difficulty: 0, reps: 0, lapses: 0,
+    state: 'new', last_review_day: 0,
+  };
+}
+
+/** Fetch mock routing the review API like the real backend would. */
+function mockApi(decks: unknown) {
+  const calls: { url: string; body?: unknown }[] = [];
+  globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ url: String(url), body });
+    if (String(url).includes('/api/ai/quiz/extract')) return jsonResponse(decks);
+    if (String(url).includes('/api/review/queue')) {
+      return jsonResponse({ cards: [], total: 0, due: 0, today: TODAY });
+    }
+    if (String(url).includes('/api/review/cards') && init?.method === 'POST'
+        && !String(url).includes('/grade')) {
+      const cards = (body.cards as { question: string; answer: string }[])
+        .map((c, i) => serverCard(c.question, c.answer, `srv-${i}`));
+      return jsonResponse({ cards, created: cards.length, existing: 0 });
+    }
+    if (String(url).includes('/grade')) {
+      return jsonResponse({ card: { ...serverCard('Q', 'A', 'srv-0'), reps: 1, due_day: TODAY + 3 } });
+    }
+    return jsonResponse({});
+  }) as unknown as typeof fetch;
+  return calls;
+}
+
+/** Extract, then confirm the keep/discard step with everything kept. */
+async function extractAndKeepAll(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByText('Doc A'));
+  await user.click(screen.getByRole('button', { name: /flashcardStudio.extractQa/ }));
+  const add = await screen.findByRole('button', { name: /flashcardStudio.addToQueue/ });
+  await user.click(add);
+}
+
 
 beforeEach(() => vi.restoreAllMocks());
 afterEach(() => vi.restoreAllMocks());
@@ -62,15 +106,15 @@ describe('FlashcardStudio', () => {
     expect(screen.getByRole('button', { name: /flashcardStudio.generateAi/ })).toBeDisabled();
   });
 
-  it('extract → shows first card front only, then reveals back on click', async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(jsonResponse({
+  it('extract → keep/discard → shows first card front only, then reveals back on click', async () => {
+    const calls = mockApi({
       decks: [{
         padId: 'pad-1', padName: 'Doc A', cards: [
           { q: 'Capitale de la France ?', a: 'Paris' },
           { q: '2 + 2 ?', a: '4' },
         ],
       }],
-    })) as unknown as typeof fetch;
+    });
 
     const user = userEvent.setup();
     render(
@@ -81,8 +125,16 @@ describe('FlashcardStudio', () => {
       />,
     );
 
+    // Keep/discard step first: both cards listed, both kept by default.
     await user.click(screen.getByText('Doc A'));
     await user.click(screen.getByRole('button', { name: /flashcardStudio.extractQa/ }));
+    expect(await screen.findByText(/flashcardStudio.keepTitle/)).toBeInTheDocument();
+    expect(screen.getByText('Capitale de la France ?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /flashcardStudio.addToQueue/ }));
+    // The kept cards were saved to the persisted queue with provenance.
+    const save = calls.find(c => c.url.includes('/api/review/cards'));
+    expect(save).toBeTruthy();
+    expect((save!.body as { cards: { pad_id: string }[] }).cards[0]!.pad_id).toBe('pad-1');
 
     // Card order is shuffled — assert on whichever question shows first.
     // Answer text is present in the DOM (back of the flip card) but the
@@ -106,13 +158,12 @@ describe('FlashcardStudio', () => {
   });
 
   it('lets keyboard users reveal the answer with Enter or Space', async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(jsonResponse({
+    mockApi({
       decks: [{ padId: 'pad-1', padName: 'Doc A', cards: [{ q: 'Capitale de la France ?', a: 'Paris' }] }],
-    })) as unknown as typeof fetch;
+    });
     const user = userEvent.setup();
     render(<FlashcardStudio tabs={[tab({ id: 'pad-1', title: 'Doc A' })]} onClose={noop} onSelectPad={noop} />);
-    await user.click(screen.getByText('Doc A'));
-    await user.click(screen.getByRole('button', { name: /flashcardStudio.extractQa/ }));
+    await extractAndKeepAll(user);
 
     const card = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('.fc-studio__card');
@@ -128,15 +179,15 @@ describe('FlashcardStudio', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /flashcardStudio.ratingAgain/ })).toBeInTheDocument());
   });
 
-  it('answering "Bien" advances the queue and persists to localStorage', async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(jsonResponse({
+  it('answering "Bien" advances the queue and persists the grade server-side', async () => {
+    const calls = mockApi({
       decks: [{
         padId: 'pad-1', padName: 'Doc A', cards: [
           { q: 'Q1', a: 'A1' },
           { q: 'Q2', a: 'A2' },
         ],
       }],
-    })) as unknown as typeof fetch;
+    });
 
     const user = userEvent.setup();
     render(
@@ -147,10 +198,9 @@ describe('FlashcardStudio', () => {
       />,
     );
 
-    await user.click(screen.getByText('Doc A'));
-    await user.click(screen.getByRole('button', { name: /flashcardStudio.extractQa/ }));
+    await extractAndKeepAll(user);
 
-    // Queue order is shuffled — accept either Q1 or Q2 as the first card.
+    // Server queue order is due-first; both are due today, keep order.
     const firstCard = await waitFor(() => {
       const q1 = screen.queryByText('Q1');
       const q2 = screen.queryByText('Q2');
@@ -171,19 +221,16 @@ describe('FlashcardStudio', () => {
     const secondCard = firstText === 'Q1' ? 'Q2' : 'Q1';
     expect(screen.getByText(secondCard)).toBeInTheDocument();
 
-    // localStorage got an FSRS record for the answered card.
-    const stored = localStorage.getItem('alcove-quiz-fsrs');
-    expect(stored).not.toBeNull();
-    const parsed = JSON.parse(stored!);
-    const anyReviewed = Object.values(parsed).some(
-      (c: unknown) => typeof c === 'object' && c !== null && 'reps' in c
-        && typeof c.reps === 'number' && c.reps >= 1,
-    );
-    expect(anyReviewed).toBe(true);
+    // The grade was posted to the persisted queue (rating 3 = Good).
+    await waitFor(() => {
+      const grade = calls.find(c => c.url.includes('/grade'));
+      expect(grade).toBeTruthy();
+      expect((grade!.body as { rating: number }).rating).toBe(3);
+    });
   });
 
   it('shows an error when the backend returns no Q/A pairs', async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(jsonResponse({ decks: [] })) as unknown as typeof fetch;
+    mockApi({ decks: [] });
 
     const user = userEvent.setup();
     render(

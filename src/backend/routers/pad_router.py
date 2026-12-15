@@ -762,9 +762,21 @@ async def export_all_zip(
     stmt = stmt.order_by(PadStore.created_at, PadStore.id)
     pads = (await session.execute(stmt)).scalars().all()
 
+    # The FSRS review queue is part of "everything you own" (#119).
+    from database.models.flashcard_model import FlashcardStore
+
+    card_stmt = (
+        _sel(FlashcardStore)
+        .where(FlashcardStore.owner_id == real_user.id)
+        .order_by(FlashcardStore.due_day, FlashcardStore.created_at)
+    )
+    flashcards = (await session.execute(card_stmt)).scalars().all()
+
     # ZIP building is CPU/IO work over potentially thousands of pads; keep
     # it off the event loop.
-    archive = await run_in_threadpool(build_export_zip, pads, real_user)
+    archive = await run_in_threadpool(
+        build_export_zip, pads, real_user, flashcards=flashcards
+    )
     filename = f"alcove-export-{datetime.now(timezone.utc):%Y-%m-%d}.zip"
     return Response(
         archive,

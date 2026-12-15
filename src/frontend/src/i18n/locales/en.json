@@ -459,7 +459,12 @@
     "indexedPad": "✅ {{name}} — {{chunks}} chunks",
     "notebookSources": "Sources",
     "chatTitle": "Chat {{date}}",
-    "entitySource": "Source: [{{title}} on Wikipedia]({{url}})"
+    "entitySource": "Source: [{{title}} on Wikipedia]({{url}})",
+    "quizKeepLabel": "Keep in the review queue (errors pre-checked):",
+    "quizAddToQueue": "Add to queue ({{count}})",
+    "quizSaving": "Saving…",
+    "quizSavedToQueue": "Added to your review queue.",
+    "quizSaveFailed": "Could not save, try again."
   },
   "offline": "Offline — changes will sync when back online",
   "gantt": {
@@ -783,7 +788,18 @@
     "restart": "Restart",
     "noCardsDue": "No cards due",
     "allUpToDate": "All cards are up to date!",
-    "reviewAll": "Review all"
+    "reviewAll": "Review all",
+    "queueTitle": "Review queue",
+    "queueDue": "{{due}} due · {{total}} cards total",
+    "reviewQueue": "Review the queue",
+    "queueEmpty": "No cards in the queue yet.",
+    "keepTitle": "Which cards to keep?",
+    "keepSub": "{{count}} / {{total}} will join your review queue (auto-deduped).",
+    "addToQueue": "Add to queue ({{count}})",
+    "discardAll": "Discard all",
+    "saving": "Saving…",
+    "saveFailedLocal": "Server queue unreachable: local-only session, nothing persisted.",
+    "gradeSaveFailed": "Grade was not saved server-side."
   },
   "demo": {
     "banner": "Public demo — read-only · resets periodically"

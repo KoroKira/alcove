@@ -459,7 +459,12 @@
     "indexedPad": "✅ {{name}} — {{chunks}} chunks",
     "notebookSources": "Sources",
     "chatTitle": "Chat {{date}}",
-    "entitySource": "Source : [{{title}} sur Wikipédia]({{url}})"
+    "entitySource": "Source : [{{title}} sur Wikipédia]({{url}})",
+    "quizKeepLabel": "Garder dans la file de révision (erreurs pré-cochées) :",
+    "quizAddToQueue": "Ajouter à la file ({{count}})",
+    "quizSaving": "Enregistrement…",
+    "quizSavedToQueue": "Ajouté à ta file de révision.",
+    "quizSaveFailed": "Enregistrement impossible, réessaie."
   },
   "offline": "Hors-ligne — les modifications seront synchronisées au retour",
   "gantt": {
@@ -783,7 +788,18 @@
     "restart": "Recommencer",
     "noCardsDue": "Aucune carte à réviser",
     "allUpToDate": "Toutes les cartes sont à jour !",
-    "reviewAll": "Revoir tout"
+    "reviewAll": "Revoir tout",
+    "queueTitle": "File de révision",
+    "queueDue": "{{due}} dues · {{total}} cartes au total",
+    "reviewQueue": "Réviser la file",
+    "queueEmpty": "Aucune carte dans la file pour le moment.",
+    "keepTitle": "Quelles cartes garder ?",
+    "keepSub": "{{count}} / {{total}} rejoindront ta file de révision (dédup automatique).",
+    "addToQueue": "Ajouter à la file ({{count}})",
+    "discardAll": "Tout jeter",
+    "saving": "Enregistrement…",
+    "saveFailedLocal": "File serveur injoignable : session locale uniquement, rien n'est persisté.",
+    "gradeSaveFailed": "Note non enregistrée côté serveur."
   },
   "demo": {
     "banner": "Démo publique — lecture seule · réinitialisée périodiquement"

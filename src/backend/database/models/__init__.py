@@ -16,6 +16,7 @@ from .audit_event_model import AuditEventStore
 from .idempotency_model import IdempotencyRecordStore
 from .mcp_api_key_model import McpApiKey
 from .invitation_model import InvitationStore, InvitationRequestStore
+from .flashcard_model import FlashcardStore, ReviewEventStore
 
 __all__ = [
     'Base',
@@ -32,5 +33,7 @@ __all__ = [
     'McpApiKey',
     'InvitationStore',
     'InvitationRequestStore',
+    'FlashcardStore',
+    'ReviewEventStore',
     'SCHEMA_NAME',
 ]

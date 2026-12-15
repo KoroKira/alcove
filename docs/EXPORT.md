@@ -18,10 +18,12 @@ no roles.
 | `<folder>/<name>--<id>.json` | Structured pads (kanban, gantt, database, …) as a versioned envelope. |
 | `<folder>/<name>--<id>.pad.json` | Lossless envelope for document/LaTeX/canvas pads: full metadata plus the original pad data, for re-import. |
 | `trash/…` | Pads currently in your trash (same layout, `deleted_at` in metadata). Pass `?include_trash=false` to skip them. |
+| `flashcards.json` | Your FSRS review queue (`alcove.flashcards-export/v1`): question, answer, source-pad provenance and scheduling state per card. |
 | `attachments/<pad-id>/…` | Attachments embedded in pad data as `data:` URIs, extracted to real files. Attachments at an external URL are listed in the manifest; the server never fetches them. |
 
-Flashcards and other structured content live inside pad data, so they are
-covered by the envelopes. The manifest's per-pad `file` and `envelope_file`
+The persisted FSRS review queue is exported as `flashcards.json` (see
+above); other structured content lives inside pad data and is covered by
+the envelopes. The manifest's per-pad `file` and `envelope_file`
 fields point at each pad's two representations.
 
 ## Restore

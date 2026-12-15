@@ -39,6 +39,7 @@ from routers.ingest_router import ingest_router
 from routers.research_router import research_router
 from routers.latex_router import latex_router
 from routers.invitations_router import invitations_router, invite_page_router
+from routers.review_router import review_router
 from database.database import get_session
 from database.models.user_model import UserStore
 from database.models import PadStore
@@ -339,6 +340,7 @@ app.include_router(research_router)
 app.include_router(latex_router)
 app.include_router(invitations_router, prefix="/api/invitations")
 app.include_router(invite_page_router)
+app.include_router(review_router)
 from routers.mcp_router import mcp_router, mcp_metadata_router
 from routers.mcp_keys_router import mcp_keys_router
 app.include_router(mcp_router)

@@ -459,7 +459,12 @@
     "indexedPad": "✅ {{name}}: {{chunks}} fragmentos",
     "notebookSources": "Fuentes",
     "chatTitle": "Chat {{date}}",
-    "entitySource": "Fuente: [{{title}} en Wikipedia]({{url}})"
+    "entitySource": "Fuente: [{{title}} en Wikipedia]({{url}})",
+    "quizKeepLabel": "Guardar en la cola de repaso (errores preseleccionados):",
+    "quizAddToQueue": "Añadir a la cola ({{count}})",
+    "quizSaving": "Guardando…",
+    "quizSavedToQueue": "Añadido a tu cola de repaso.",
+    "quizSaveFailed": "No se pudo guardar, inténtalo de nuevo."
   },
   "offline": "Sin conexión — los cambios se sincronizarán al reconectar",
   "gantt": {
@@ -783,7 +788,18 @@
     "restart": "Reiniciar",
     "noCardsDue": "Sin tarjetas por repasar",
     "allUpToDate": "¡Todas las tarjetas están al día!",
-    "reviewAll": "Repasar todo"
+    "reviewAll": "Repasar todo",
+    "queueTitle": "Cola de repaso",
+    "queueDue": "{{due}} pendientes · {{total}} tarjetas en total",
+    "reviewQueue": "Repasar la cola",
+    "queueEmpty": "Aún no hay tarjetas en la cola.",
+    "keepTitle": "¿Qué tarjetas guardar?",
+    "keepSub": "{{count}} / {{total}} entrarán en tu cola de repaso (sin duplicados).",
+    "addToQueue": "Añadir a la cola ({{count}})",
+    "discardAll": "Descartar todo",
+    "saving": "Guardando…",
+    "saveFailedLocal": "Cola del servidor inaccesible: sesión solo local, nada guardado.",
+    "gradeSaveFailed": "La nota no se guardó en el servidor."
   },
   "demo": {
     "banner": "Demo pública — solo lectura · se reinicia periódicamente"

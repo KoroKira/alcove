@@ -109,7 +109,12 @@
     "indexedPad": "✅ {{name}} — {{chunks}} 个片段",
     "notebookSources": "来源",
     "chatTitle": "聊天 {{date}}",
-    "entitySource": "来源：[维基百科上的 {{title}}]({{url}})"
+    "entitySource": "来源：[维基百科上的 {{title}}]({{url}})",
+    "quizKeepLabel": "保留到复习队列（错题已预选）：",
+    "quizAddToQueue": "加入队列（{{count}}）",
+    "quizSaving": "保存中…",
+    "quizSavedToQueue": "已加入你的复习队列。",
+    "quizSaveFailed": "保存失败，请重试。"
   },
   "auth": {
     "signIn": "登录",
@@ -783,7 +788,18 @@
     "restart": "重新开始",
     "noCardsDue": "没有待复习的卡片",
     "allUpToDate": "所有卡片都已复习完毕！",
-    "reviewAll": "复习全部"
+    "reviewAll": "复习全部",
+    "queueTitle": "复习队列",
+    "queueDue": "{{due}} 张待复习 · 共 {{total}} 张",
+    "reviewQueue": "复习队列",
+    "queueEmpty": "队列中还没有卡片。",
+    "keepTitle": "保留哪些卡片？",
+    "keepSub": "{{count}} / {{total}} 将加入复习队列（自动去重）。",
+    "addToQueue": "加入队列（{{count}}）",
+    "discardAll": "全部丢弃",
+    "saving": "保存中…",
+    "saveFailedLocal": "无法连接服务器队列：仅本地会话，未保存任何内容。",
+    "gradeSaveFailed": "评分未能保存到服务器。"
   },
   "demo": {
     "banner": "公开演示 — 只读 · 定期重置"

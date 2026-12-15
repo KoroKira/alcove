@@ -21,6 +21,12 @@ internationalisation and agent tooling, merged PR by PR with green CI.
 
 ### Added
 
+- **Persisted FSRS review queue** (#119/#120): flashcards now live
+  server-side per user (pad provenance, dedupe, FSRS-5 state, activity
+  log) instead of browser localStorage, with a keep/discard step after
+  extraction/generation, quiz errors feeding the queue, dashboard stats
+  from the server, a read-only MCP `review_queue` tool and cards in the
+  full user export. Existing localStorage schedules migrate on first save.
 - **Internationalisation**: 1,331 keys × 5 locales (fr, en, de, es, zh-CN),
   browser-language detection with French fallback.
 - **CLI** (`0.1.0`, #92): `search`, `capture`, `list`, `export`, `whoami` —
