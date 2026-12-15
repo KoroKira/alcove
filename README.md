@@ -21,7 +21,7 @@ an audit trail, and deliberately **no delete tool**.
 [Quick start](#quick-start) ·
 [Agents & MCP](#agents-first-native-mcp) · [Comparison](#how-it-compares) ·
 [Keyboard shortcuts](docs/SHORTCUTS.md) ·
-[Setup guide](SETUP.md) · [Français](README.fr.md)
+[Setup guide](SETUP.md) · [API](docs/API.md) · [Français](README.fr.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png">
