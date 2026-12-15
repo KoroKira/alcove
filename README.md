@@ -139,16 +139,32 @@ guide: [docs/MCP.md](docs/MCP.md); copy-paste examples for Claude Code, Codex an
 
 Honest version — the others win where they win:
 
-|  | Alcove | Notion | Obsidian | pad.ws |
-|---|---|---|---|---|
-| Self-hosted / your data | ✅ MIT, Docker | ❌ SaaS | ⚠️ local files, sync is paid | ✅ |
-| Native MCP for agents | ✅ scoped, audited, no delete | ⚠️ hosted integrations | ⚠️ community plugins | ❌ |
-| Visual canvas | ✅ Excalidraw | ⚠️ whiteboard add-ons | ⚠️ plugin | ✅ |
-| Kanban / Gantt / database | ✅ typed pads | ✅ | ⚠️ plugins | ⚠️ partial |
-| LaTeX + FSRS flashcards | ✅ built in | ❌ | ⚠️ plugins | ❌ |
-| Local AI (Ollama) + RAG | ✅ | ❌ cloud AI | ⚠️ plugins | ❌ |
-| Plugin ecosystem | ❌ young | ✅ | ✅ huge | ❌ |
-| Real-time collaboration | ⚠️ Yjs, younger | ✅ mature | ⚠️ limited | ⚠️ |
+|  | Alcove | Notion | Obsidian | Recall | pad.ws |
+|---|---|---|---|---|---|
+| Self-hosted / your data | ✅ MIT, Docker | ❌ SaaS | ⚠️ local files, sync is paid | ❌ SaaS | ✅ |
+| Native MCP for agents | ✅ write, scoped, audited, no delete | ⚠️ hosted integrations | ⚠️ community plugins | ⚠️ read-only, 8 tools (`kb:read`) | ❌ |
+| AI capture & summaries | ⚠️ summaries via local Ollama, capture is manual / via MCP | ✅ cloud AI | ⚠️ plugins | ✅ polished extension / mobile / podcast capture | ❌ |
+| Automatic tags & graph | ⚠️ suggested tags/links, graph view | ⚠️ | ⚠️ graph built in, tags manual / plugins | ✅ automatic tags + graph | ❌ |
+| Visual canvas | ✅ Excalidraw | ⚠️ whiteboard add-ons | ⚠️ plugin | ❌ | ✅ |
+| Kanban / Gantt / database | ✅ typed pads | ✅ | ⚠️ plugins | ❌ | ⚠️ partial |
+| LaTeX + FSRS flashcards | ✅ built in | ❌ | ⚠️ plugins | ⚠️ review loop, no LaTeX | ❌ |
+| Local AI (Ollama) + RAG | ✅ | ❌ cloud AI | ⚠️ plugins | ❌ frontier cloud models | ❌ |
+| Plugin ecosystem | ❌ young | ✅ | ✅ huge | ⚠️ integrations, no plugins | ❌ |
+| Real-time collaboration | ⚠️ Yjs, younger | ✅ mature | ⚠️ limited | ❌ personal workspace | ⚠️ |
+| Price | ✅ free, MIT (your server) | ⚠️ free tier, paid plans | ⚠️ free, sync is paid | Plus $10/mo, Max $38/mo (annual billing) | — |
+
+[Recall](https://recall.it) deserves a specific credit: its
+capture → summary → connection → review loop is part of what inspired
+Alcove's AI side, and it is still ahead on polished capture (browser
+extension, mobile, podcasts), Listen Mode, Augmented Browsing, and frontier
+models with zero server to run. Alcove makes the opposite trade:
+self-hosted, local AI through Ollama, typed pads (canvas, kanban, Gantt,
+LaTeX), a lossless export of everything, and an MCP server agents can
+*write* through — scoped, audited, no delete — where Recall's MCP is
+read-only (8 tools, `kb:read`, per [docs.recall.it](https://docs.recall.it),
+checked 2026-12-15). If you want capture that just works, use Recall; if you
+want the workspace itself on your own machine, that's Alcove. Recall pricing
+checked 2026-12-15 on [recall.it/pricing](https://recall.it/pricing).
 
 ## Features
 
