@@ -191,6 +191,9 @@ document fails CI. `session` means interactive browser session only
 | POST | `/api/v1/tokens` | `session` |
 | GET | `/api/v1/tokens` | `session` |
 | DELETE | `/api/v1/tokens/{token_id}` | `session` |
+| GET | `/api/v1/sync/obsidian/manifest` | `pads:read` |
+| GET | `/api/v1/sync/obsidian/pads/{pad_id}` | `pads:read` |
+| PUT | `/api/v1/sync/obsidian/pads/{pad_id}` | `pads:write` |
 <!-- api-v1-inventory:end -->
 
 Shared shapes used below:
@@ -532,6 +535,35 @@ curl -s "$ALCOVE_BASE_URL/api/v1/search?q=capteur&limit=10" \
 [{ "pad_id": "3f9c…", "pad_name": "Notes", "name_match": false,
    "matches": [{ "element_id": "", "text": "…capteur…", "excerpt": "…" }] }]
 ```
+
+### GET /api/v1/sync/obsidian/manifest
+
+Scope: `pads:read`. Obsidian vault sync (issue #64, lot 1 — server
+API only, no plugin yet; full protocol in
+[OBSIDIAN_SYNC.md](OBSIDIAN_SYNC.md)). Manifest of your own Markdown
+`document` pads: vault-relative `path` hint, SHA-256 `content_hash`
+of the exact Markdown, `version` (= `updated_at`), `size_bytes`,
+sorted by path. Content is never in the manifest; shared/public pads
+and non-document pads are excluded.
+
+### GET /api/v1/sync/obsidian/pads/{pad_id}
+
+Scope: `pads:read`. One manifest entry plus the verbatim Markdown in
+`content` (wikilinks preserved). `404 not_found` if the pad does not
+exist or is not visible to you; `422 validation_error` if it is not
+a Markdown document pad.
+
+### PUT /api/v1/sync/obsidian/pads/{pad_id}
+
+Scope: `pads:write`. Push edited Markdown:
+`{"content": "…", "base_hash": "<sha256 last synced>"}`.
+`base_hash` is required — there is no force flag and no silent
+overwrite. If the server pad moved since `base_hash`, the answer is
+`409 conflict` with `details.server_content_hash` /
+`details.server_updated_at` and nothing is written; pull, merge
+locally, push again with the fresh base. Pushing content the server
+already holds is a no-op `200` with `"changed": false`. See
+[OBSIDIAN_SYNC.md](OBSIDIAN_SYNC.md) for the client algorithm.
 
 ### POST /api/v1/capture
 

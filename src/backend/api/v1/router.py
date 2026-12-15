@@ -20,6 +20,7 @@ from application.errors import (
 from application.capture import CaptureService
 from application.comments import CommentService
 from application.membership import MembershipService
+from application.obsidian_sync import ObsidianSyncService
 from application.pad_writes import PadWriteService
 from application.pads import PadQueryService, pad_content, pad_summary
 from application.principal import Principal, principal_from_session
@@ -37,6 +38,10 @@ from .schemas import (
     PadContentResponse,
     PadDataUpdateRequest,
     MemberByIdentityRequest,
+    ObsidianSyncManifest,
+    ObsidianSyncPullResponse,
+    ObsidianSyncPushRequest,
+    ObsidianSyncPushResponse,
     MyRoleResponse,
     PadMemberRequest,
     PadMemberResponse,
@@ -70,6 +75,12 @@ def get_membership_service(session: AsyncSession = Depends(get_session)) -> Memb
 
 def get_capture_service(session: AsyncSession = Depends(get_session)) -> CaptureService:
     return CaptureService(PadWriteService(session))
+
+
+def get_obsidian_sync_service(
+    session: AsyncSession = Depends(get_session),
+) -> ObsidianSyncService:
+    return ObsidianSyncService(session)
 
 
 async def require_v1_auth(
@@ -755,3 +766,58 @@ async def capture(
     if replayed:
         response.status_code = status.HTTP_200_OK
     return {"pad": pad, "fetched": fetched}
+
+
+@v1_router.get("/sync/obsidian/manifest", response_model=ObsidianSyncManifest)
+async def obsidian_sync_manifest(
+    user: Principal = Depends(require_v1_scope("pads:read")),
+    service: ObsidianSyncService = Depends(get_obsidian_sync_service),
+):
+    """Manifest of the caller's own Markdown document pads (#64 lot 1).
+
+    Each entry carries the vault-relative path hint, the SHA-256 of
+    the exact Markdown, and the pad version (updated_at). A plugin
+    diffs this against its local state to decide what to pull/push;
+    content itself is never in the manifest.
+    """
+    return await service.manifest(user)
+
+
+@v1_router.get(
+    "/sync/obsidian/pads/{pad_id}", response_model=ObsidianSyncPullResponse
+)
+async def obsidian_sync_pull(
+    pad_id: UUID,
+    user: Principal = Depends(require_v1_scope("pads:read")),
+    service: ObsidianSyncService = Depends(get_obsidian_sync_service),
+):
+    """Pull one pad's Markdown verbatim (wikilinks preserved)."""
+    try:
+        return await service.pull(user, pad_id)
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.put(
+    "/sync/obsidian/pads/{pad_id}", response_model=ObsidianSyncPushResponse
+)
+async def obsidian_sync_push(
+    pad_id: UUID,
+    body: ObsidianSyncPushRequest,
+    user: Principal = Depends(require_v1_scope("pads:write")),
+    service: ObsidianSyncService = Depends(get_obsidian_sync_service),
+):
+    """Push edited Markdown with optimistic concurrency (#64 lot 1).
+
+    ``base_hash`` is the hash the client last synced. If the server
+    pad moved on, the answer is ``409 conflict`` with the server
+    hash/version in ``detail.details`` and nothing is written; there
+    is no force flag. Pushing content the server already holds is a
+    no-op success (``changed: false``).
+    """
+    try:
+        return await service.push(
+            user, pad_id, content=body.content, base_hash=body.base_hash
+        )
+    except ApplicationError as error:
+        raise _http_error(error) from error

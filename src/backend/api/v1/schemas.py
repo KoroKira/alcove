@@ -219,3 +219,44 @@ class CaptureResponse(StrictModel):
     pad: PadSummary
     # True when the server fetched/extracted the URL (vs. text kept verbatim).
     fetched: bool
+
+
+class ObsidianSyncEntry(StrictModel):
+    """One Markdown document pad in the Obsidian sync manifest (#64)."""
+
+    pad_id: str
+    # Vault-relative ".md" path hint (folder + display name, sanitized,
+    # collision-disambiguated). pad_id is the identity, path is not.
+    path: str
+    display_name: str
+    folder: Optional[str] = None
+    tags: List[str] = Field(default_factory=list)
+    # Lowercase hex SHA-256 of the exact Markdown bytes (UTF-8).
+    content_hash: str
+    # Pad updated_at (the v1 ETag value); changes on metadata edits too.
+    version: Optional[str] = None
+    updated_at: Optional[str] = None
+    size_bytes: int
+
+
+class ObsidianSyncManifest(StrictModel):
+    generated_at: str
+    count: int
+    pads: List[ObsidianSyncEntry] = Field(default_factory=list)
+
+
+class ObsidianSyncPullResponse(ObsidianSyncEntry):
+    # Verbatim Markdown; wikilinks are preserved untouched.
+    content: str
+
+
+class ObsidianSyncPushRequest(StrictModel):
+    content: StrictStr = Field(max_length=2_000_000)
+    # SHA-256 of the Markdown the client last synced. Required: a push
+    # without a base is exactly the silent overwrite this API forbids.
+    base_hash: StrictStr = Field(min_length=64, max_length=64)
+
+
+class ObsidianSyncPushResponse(ObsidianSyncEntry):
+    # False when the server already held this exact content (no-op).
+    changed: bool
