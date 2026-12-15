@@ -3,6 +3,10 @@
 # Regenerate with `pip freeze | grep -E '^(fastapi|uvicorn|...)==' > requirements.txt`.
 
 fastapi==0.141.1
+# Direct dependency: backend TypedDict/NotRequired/Required come from
+# typing_extensions (pydantic rejects typing.TypedDict on Python < 3.12;
+# the production image runs 3.11). Do not rely on the transitive copy.
+typing_extensions==4.16.0
 uvicorn[standard]==0.52.1
 httpx==0.28.1
 jinja2==3.1.6

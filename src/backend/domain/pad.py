@@ -1,5 +1,6 @@
 from uuid import UUID
-from typing import Any, Dict, List, Optional, TypedDict
+from typing import Any, Dict, List, Optional
+from typing_extensions import TypedDict
 from datetime import datetime
 from redis import RedisError
 from sqlalchemy import delete as sa_delete, select, update as sa_update

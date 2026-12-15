@@ -10,7 +10,8 @@ Rules enforced here, once:
   - `pad_type` defaults to 'canvas', `tags` to [], `sharing_policy` to 'private'.
   - UUIDs and datetimes are stringified.
 """
-from typing import Any, List, Literal, NotRequired, Optional, TYPE_CHECKING, TypedDict, overload
+from typing import Any, List, Literal, Optional, TYPE_CHECKING, overload
+from typing_extensions import NotRequired, TypedDict
 
 from domain.json_types import JsonValue
 

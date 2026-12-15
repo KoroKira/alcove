@@ -1,4 +1,5 @@
-from typing import List, Optional, TYPE_CHECKING, TypedDict
+from typing import List, Optional, TYPE_CHECKING
+from typing_extensions import TypedDict
 from uuid import UUID
 from datetime import datetime
 

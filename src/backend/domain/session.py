@@ -1,4 +1,5 @@
-from typing import Dict, List, Optional, Tuple, TypedDict
+from typing import Dict, List, Optional, Tuple
+from typing_extensions import TypedDict
 
 from domain.json_types import JsonValue
 

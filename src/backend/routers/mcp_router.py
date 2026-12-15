@@ -32,7 +32,8 @@ import json
 import logging
 import re
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Literal, NotRequired, Optional, Required, TypedDict
+from typing import Any, Dict, List, Literal, Optional
+from typing_extensions import NotRequired, Required, TypedDict
 from uuid import UUID
 
 import httpx
