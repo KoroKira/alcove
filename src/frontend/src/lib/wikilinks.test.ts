@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { findTransclusionTargets, parseWikiLink, resolveWikiLink } from './wikilinks';
+import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
 
-const tabs = [
-  { id: 'one', title: 'Overview', folder: 'Projects/Launch', padType: 'document' },
-  { id: 'two', title: 'Overview', folder: 'Projects/Design', padType: 'document' },
-] as any;
+const tabs: Tab[] = [
+  { id: 'one', title: 'Overview', folder: 'Projects/Launch', padType: 'document', ownerId: 'u1', sharingPolicy: SharingPolicy.PRIVATE, createdAt: '2026-01-01', updatedAt: '2026-01-01' },
+  { id: 'two', title: 'Overview', folder: 'Projects/Design', padType: 'document', ownerId: 'u1', sharingPolicy: SharingPolicy.PRIVATE, createdAt: '2026-01-01', updatedAt: '2026-01-01' },
+];
 
 describe('Obsidian wikilinks', () => {
   it('resolves folder-qualified links and ignores heading fragments', () => {
@@ -30,7 +31,7 @@ describe('Obsidian wikilinks', () => {
   it('prefers the current folder when a title exists in multiple folders', () => {
     expect(resolveWikiLink('Overview', tabs, 'Projects/Design')?.id).toBe('two');
     expect(resolveWikiLink('Overview', tabs, 'Projects/Research')).toBeUndefined();
-    const withRoot = [...tabs, { id: 'root', title: 'Overview', folder: '' }];
+    const withRoot: Tab[] = [...tabs, { id: 'root', title: 'Overview', folder: '', ownerId: 'u1', sharingPolicy: SharingPolicy.PRIVATE, createdAt: '2026-01-01', updatedAt: '2026-01-01' }];
     expect(resolveWikiLink('Overview', withRoot, '')?.id).toBe('root');
   });
 

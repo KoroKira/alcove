@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import CommandPalette from './CommandPalette';
+import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
 import { apiV1 } from '../api/client';
 
 vi.mock('../api/client', () => ({
@@ -53,9 +54,9 @@ describe('CommandPalette accessibility', () => {
   });
 });
 
-const tab = (id: string, title: string, padType: string, updatedAt: string) => ({
-  id, title, padType, updatedAt, createdAt: updatedAt, ownerId: 'u1', sharingPolicy: 'private',
-}) as any;
+const tab = (id: string, title: string, padType: NonNullable<Tab['padType']>, updatedAt: string): Tab => ({
+  id, title, padType, updatedAt, createdAt: updatedAt, ownerId: 'u1', sharingPolicy: SharingPolicy.PRIVATE,
+});
 
 describe('CommandPalette listbox semantics', () => {
   const tabs = [

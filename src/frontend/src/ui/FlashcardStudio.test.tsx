@@ -176,7 +176,8 @@ describe('FlashcardStudio', () => {
     expect(stored).not.toBeNull();
     const parsed = JSON.parse(stored!);
     const anyReviewed = Object.values(parsed).some(
-      (c: any) => c && typeof c.reps === 'number' && c.reps >= 1,
+      (c: unknown) => typeof c === 'object' && c !== null && 'reps' in c
+        && typeof c.reps === 'number' && c.reps >= 1,
     );
     expect(anyReviewed).toBe(true);
   });

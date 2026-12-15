@@ -22,8 +22,9 @@ describe('citation verification', () => {
   });
 
   it('renders invented references as inert, labelled marks instead of clickable chips', () => {
-    const onCite = (() => { const calls: number[] = []; const f = (n: number) => calls.push(n); (f as any).calls = calls; return f; })();
-    render(<p>{renderWithCitations('Vrai [[2]] faux [[9]]', onCite as any, new Set([1, 2, 3]))}</p>);
+    const calls: number[] = [];
+    const onCite = Object.assign((n: number) => { calls.push(n); }, { calls });
+    render(<p>{renderWithCitations('Vrai [[2]] faux [[9]]', onCite, new Set([1, 2, 3]))}</p>);
     expect(screen.getByRole('button', { name: 'Source 2' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Source 9' })).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Citation 9 with no matching source/ })).toBeInTheDocument();

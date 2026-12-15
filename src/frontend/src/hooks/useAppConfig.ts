@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 
-interface AppConfig {
+export interface AppConfig {
   coderUrl: string;
   ttydUrl: string;
   posthogKey: string;
