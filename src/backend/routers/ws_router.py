@@ -587,3 +587,64 @@ async def websocket_endpoint(
                 await websocket.close()
             except Exception:
                 logger.debug("WebSocket close failed for %s", pad_id, exc_info=True)
+
+
+@ws_router.websocket("/ws/notifications")
+async def notifications_websocket(
+    websocket: WebSocket,
+    user: Optional[Principal] = Depends(get_ws_user),
+):
+    """Realtime notifications channel (issue #74).
+
+    One Redis pub/sub channel per user; emitters publish after commit via
+    ``application.notifications.publish``. The client treats every message
+    as a hint to refetch and also polls, so a dropped push is not a lost
+    notification.
+    """
+    origin = websocket.headers.get("origin")
+    origin_ok = PAD_DEV_MODE if origin is None else origin in ALLOWED_ORIGINS
+    if not origin_ok:
+        await websocket.close(code=4003, reason="Origin not allowed")
+        return
+    if not user:
+        await websocket.close(code=4001, reason="Authentication required")
+        return
+
+    from application.notifications import channel_for
+
+    await websocket.accept()
+    redis_client = await RedisClient.get_instance()
+    pubsub = redis_client.pubsub()
+    channel = channel_for(user.id)
+
+    async def forward() -> None:
+        await pubsub.subscribe(channel)
+        await websocket.send_text(json.dumps({"type": "notifications_connected"}))
+        while True:
+            message = await pubsub.get_message(
+                ignore_subscribe_messages=True, timeout=1.0
+            )
+            if message and message.get("data"):
+                await websocket.send_text(message["data"])
+
+    async def watch_disconnect() -> None:
+        # The client never sends payloads; any frame (or the disconnect
+        # exception) just tells us the socket is gone.
+        while True:
+            await websocket.receive_text()
+
+    tasks = [asyncio.create_task(forward()), asyncio.create_task(watch_disconnect())]
+    try:
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            exc = task.exception()
+            if exc is not None and not isinstance(exc, WebSocketDisconnect):
+                logger.exception("Notifications WebSocket failed for %s", user.id, exc_info=exc)
+    finally:
+        for task in tasks:
+            task.cancel()
+        try:
+            await pubsub.unsubscribe(channel)
+            await pubsub.close()
+        except Exception:
+            logger.debug("Notifications pubsub cleanup failed", exc_info=True)

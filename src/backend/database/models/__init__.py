@@ -17,6 +17,7 @@ from .idempotency_model import IdempotencyRecordStore
 from .mcp_api_key_model import McpApiKey
 from .invitation_model import InvitationStore, InvitationRequestStore
 from .flashcard_model import FlashcardStore, ReviewEventStore
+from .notification_model import NotificationStore, NotificationPreferenceStore
 
 __all__ = [
     'Base',
@@ -35,5 +36,7 @@ __all__ = [
     'InvitationRequestStore',
     'FlashcardStore',
     'ReviewEventStore',
+    'NotificationStore',
+    'NotificationPreferenceStore',
     'SCHEMA_NAME',
 ]

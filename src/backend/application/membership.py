@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from application.audit import record_audit
 from application.authorization import PadAction, authorize
 from application.errors import PermissionDeniedError, ResourceNotFoundError, ValidationError
+from application.notifications import notify, publish
 from application.principal import Principal
 from database.models import PadMemberStore, PadStore
 
@@ -176,7 +177,23 @@ class MembershipService:
             resource_id=member.id,
             metadata={"pad_id": str(pad.id), "user_id": str(user_id), "role": role},
         )
+        notification = None
+        if user_id != principal.id:
+            notification = await notify(
+                self.session,
+                user_id=user_id,
+                type_="pad_shared",
+                actor_user_id=principal.id,
+                actor_type="agent" if principal.is_api_token else "user",
+                pad_id=pad.id,
+                payload={
+                    "pad_name": pad.display_name,
+                    "role": role,
+                    "actor_name": principal.name or principal.username,
+                },
+            )
         await self.session.commit()
+        await publish(notification)
         await self._invalidate_cache(pad.id)
         return member
 
@@ -202,6 +219,7 @@ class MembershipService:
                 )
             )
             pad.updated_at = updated_at
+        notification = None
         if result.rowcount:
             await record_audit(
                 self.session,
@@ -211,7 +229,21 @@ class MembershipService:
                 resource_id=pad.id,
                 metadata={"user_id": str(user_id)},
             )
+            if user_id != principal.id:
+                notification = await notify(
+                    self.session,
+                    user_id=user_id,
+                    type_="pad_share_removed",
+                    actor_user_id=principal.id,
+                    actor_type="agent" if principal.is_api_token else "user",
+                    pad_id=pad.id,
+                    payload={
+                        "pad_name": pad.display_name,
+                        "actor_name": principal.name or principal.username,
+                    },
+                )
         await self.session.commit()
+        await publish(notification)
         await self._invalidate_cache(pad.id)
         return bool(result.rowcount)
 

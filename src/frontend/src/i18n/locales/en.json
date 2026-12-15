@@ -1754,5 +1754,37 @@
       "agent": "agent",
       "manual": "manual"
     }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "bellUnread": "Notifications ({{count}} unread)",
+    "close": "Close",
+    "empty": "Nothing new. Shares, invitations and agent writes will show up here.",
+    "loadError": "Could not load notifications.",
+    "retry": "Retry",
+    "markAllRead": "Mark all as read",
+    "unread": "Unread",
+    "agent": "Agent",
+    "someone": "Someone",
+    "preferences": "Preferences",
+    "padShared": "{{actor}} shared “{{pad}}” with you ({{role}})",
+    "padShareRemoved": "{{actor}} removed your access to “{{pad}}”",
+    "agentCreated": "An agent created “{{pad}}”",
+    "agentUpdated": "An agent updated “{{pad}}” ({{count}} writes)",
+    "invitationRequest": "Invitation request from {{email}}",
+    "invitationAccepted": "{{email}} accepted your invitation",
+    "role": {
+      "editor": "editor",
+      "viewer": "viewer"
+    },
+    "type": {
+      "pad_shared": "Pad shares",
+      "pad_share_removed": "Access removals",
+      "agent_write": "Agent writes (API/MCP)",
+      "invitation_request": "Invitation requests",
+      "invitation_accepted": "Accepted invitations",
+      "mention": "Mentions",
+      "comment": "Comments"
+    }
   }
 }

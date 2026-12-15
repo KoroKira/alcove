@@ -21,6 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config import FRONTEND_URL
 from database.database import get_session
 from database.models.invitation_model import InvitationRequestStore, InvitationStore
+from application.notifications import notify, publish_many
+from database.models.user_model import UserStore
 from dependencies import UserSession, require_admin
 from services.keycloak_admin import KeycloakAdminError, KeycloakAdminNotConfigured, create_user
 
@@ -88,7 +90,16 @@ async def request_invitation(payload: RequestIn, request: Request, db: AsyncSess
         InvitationRequestStore.email == email, InvitationRequestStore.status == "pending"))
     if not existing:
         db.add(InvitationRequestStore(email=email, message=payload.message.strip(), ip_hash=ip_hash))
+        # Notify admins in-app (issue #74); the webhook below stays as the
+        # out-of-band channel. Roles are a JSONB list, filtered in Python.
+        admins = (await db.execute(select(UserStore))).scalars().all()
+        notifications = [
+            await notify(db, user_id=a.id, type_="invitation_request",
+                         actor_type="system", payload={"email": email})
+            for a in admins if "admin" in (a.roles or [])
+        ]
         await db.commit()
+        await publish_many(notifications)
         logger.warning("Invitation request received for %s", email)
         webhook = os.getenv("INVITATION_NOTIFY_WEBHOOK_URL", "")
         if webhook:
@@ -157,7 +168,14 @@ async def accept_invitation(payload: AcceptIn, db: AsyncSession = Depends(get_se
         raise HTTPException(409 if "already exists" in str(exc) else 502, str(exc))
     inv.accepted_at = _now()
     inv.keycloak_user_id = user_id or None
+    notification = None
+    if inv.created_by:
+        notification = await notify(
+            db, user_id=inv.created_by, type_="invitation_accepted",
+            actor_type="system", payload={"email": inv.email},
+        )
     await db.commit()
+    await publish_many([notification])
     return {"status": "created", "email": inv.email}
 
 @invite_page_router.get("/invite", response_class=HTMLResponse)

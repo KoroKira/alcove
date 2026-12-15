@@ -1754,5 +1754,37 @@
       "agent": "agent",
       "manual": "manuel"
     }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "bellUnread": "Notifications ({{count}} non lues)",
+    "close": "Fermer",
+    "empty": "Rien de nouveau. Les partages, invitations et écritures d'agent apparaîtront ici.",
+    "loadError": "Impossible de charger les notifications.",
+    "retry": "Réessayer",
+    "markAllRead": "Tout marquer comme lu",
+    "unread": "Non lu",
+    "agent": "Agent",
+    "someone": "Quelqu'un",
+    "preferences": "Préférences",
+    "padShared": "{{actor}} a partagé « {{pad}} » avec vous ({{role}})",
+    "padShareRemoved": "{{actor}} a retiré votre accès à « {{pad}} »",
+    "agentCreated": "Un agent a créé « {{pad}} »",
+    "agentUpdated": "Un agent a modifié « {{pad}} » ({{count}} écritures)",
+    "invitationRequest": "Demande d'invitation de {{email}}",
+    "invitationAccepted": "{{email}} a accepté votre invitation",
+    "role": {
+      "editor": "éditeur",
+      "viewer": "lecteur"
+    },
+    "type": {
+      "pad_shared": "Partages de pads",
+      "pad_share_removed": "Retraits d'accès",
+      "agent_write": "Écritures d'agent (API/MCP)",
+      "invitation_request": "Demandes d'invitation",
+      "invitation_accepted": "Invitations acceptées",
+      "mention": "Mentions",
+      "comment": "Commentaires"
+    }
   }
 }

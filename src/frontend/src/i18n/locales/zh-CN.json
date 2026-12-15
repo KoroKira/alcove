@@ -1754,5 +1754,37 @@
       "agent": "Agent",
       "manual": "手动"
     }
+  },
+  "notifications": {
+    "title": "通知",
+    "bellUnread": "通知（{{count}} 条未读）",
+    "close": "关闭",
+    "empty": "暂无新通知。分享、邀请和代理写入将显示在这里。",
+    "loadError": "无法加载通知。",
+    "retry": "重试",
+    "markAllRead": "全部标为已读",
+    "unread": "未读",
+    "agent": "代理",
+    "someone": "有人",
+    "preferences": "偏好设置",
+    "padShared": "{{actor}} 与你分享了「{{pad}}」（{{role}}）",
+    "padShareRemoved": "{{actor}} 移除了你对「{{pad}}」的访问权限",
+    "agentCreated": "代理创建了「{{pad}}」",
+    "agentUpdated": "代理修改了「{{pad}}」（{{count}} 次写入）",
+    "invitationRequest": "来自 {{email}} 的邀请申请",
+    "invitationAccepted": "{{email}} 已接受你的邀请",
+    "role": {
+      "editor": "编辑者",
+      "viewer": "查看者"
+    },
+    "type": {
+      "pad_shared": "Pad 分享",
+      "pad_share_removed": "访问权限移除",
+      "agent_write": "代理写入（API/MCP）",
+      "invitation_request": "邀请申请",
+      "invitation_accepted": "已接受的邀请",
+      "mention": "提及",
+      "comment": "评论"
+    }
   }
 }
