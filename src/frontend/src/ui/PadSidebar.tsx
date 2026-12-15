@@ -44,6 +44,7 @@ import { getDueCounts } from '../lib/reviewActivity';
 import type { Tab } from '../hooks/usePadTabs';
 import TabContextMenu from './TabContextMenu';
 import AlcoveArch from './AlcoveArch';
+import MobileBottomNav from './MobileBottomNav';
 import './PadSidebar.scss';
 import { pressable } from '../lib/a11y';
 import { Button, IconButton, Input, Dialog, EmptyState, Badge, useToast } from './primitives';
@@ -440,7 +441,11 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   ] : [];
 
   if (collapsed) {
+    // Desktop keeps the icon rail; phones swap it for the thumb-first
+    // bottom bar (CSS hides one or the other at 768px, issue #117). The
+    // expanded state is the file drawer on both.
     return (
+      <>
       <nav className="pad-sidebar pad-sidebar--collapsed" aria-label={t('nav.main')}>
         <div className="pad-sidebar__brand" title="Alcove"><AlcoveArch size={24} /></div>
         {nav && (
@@ -465,10 +470,26 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           <ChevronRight size={16} /><span className="pad-sidebar__nav-tip">{t('sidebar.files')}</span>
         </IconButton>
       </nav>
+      {nav && (
+        <MobileBottomNav
+          active={nav.active}
+          reviewBadge={dueFlashcards}
+          onHome={nav.onHome}
+          onSearch={nav.onSearch}
+          onAdd={nav.onAdd}
+          onReview={nav.onReview}
+          onFiles={onToggleCollapse}
+        />
+      )}
+      </>
     );
   }
 
   return (
+    <>
+    {/* Phone drawer scrim (issue #117): tap outside to close. Hidden on
+        desktop, where the expanded sidebar is a permanent column. */}
+    <div className="pad-sidebar-backdrop" onClick={onToggleCollapse} aria-hidden="true" />
     <aside className="pad-sidebar" aria-label={t('sidebar.files')}>
       {/* Header : brand + add + collapse, then the global destinations.
           One navigation column only (issue #23). */}
@@ -833,6 +854,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         />
       )}
     </aside>
+    </>
   );
 };
 

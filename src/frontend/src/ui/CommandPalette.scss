@@ -1,7 +1,10 @@
 .command-palette-overlay {
   position: fixed;
   inset: 0;
-  z-index: 300;
+  /* Above full-screen views: the mobile dashboard overlay sits at
+     --ap-z-overlay (1000) and used to swallow the palette opened from
+     it (issue #117 audit, P0). Below toasts. */
+  z-index: var(--ap-z-modal, 9998);
   background: rgba(0, 0, 0, 0.55);
   display: flex;
   align-items: flex-start;
@@ -136,3 +139,18 @@
   }
 }
 .command-palette__item-excerpt{display:block;font-size:var(--ap-text-xs,12px);color:var(--ap-text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:420px;margin-top:2px;}
+
+/* Phone (issue #117): anchor to the top so the input and first results
+   stay visible above the virtual keyboard. */
+@media (max-width: 768px) {
+  .command-palette-overlay { padding-top: calc(12px + env(safe-area-inset-top)); }
+  .command-palette { max-height: calc(100dvh - 24px - env(safe-area-inset-top)); }
+}
+@media (max-width: 768px) {
+  /* Keyboard hints are noise on a touch screen and overflowed the
+     input row at 390px. */
+  .command-palette__hint,
+  .command-palette__item .ap-kbd { display: none; }
+  .command-palette__input { min-width: 0; }
+  .command-palette__item { min-height: 48px; }
+}

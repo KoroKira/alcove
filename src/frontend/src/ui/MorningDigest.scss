@@ -110,3 +110,15 @@
     &__folder-pads { margin-left: 0; }
   }
 }
+
+/* Phone (issue #117): compact, no boxed card-inside-the-dashboard. */
+@media (max-width: 768px) {
+  .morning-digest {
+    margin: 12px 12px 0;
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .morning-digest__cols { grid-template-columns: 1fr; gap: 10px; }
+  .morning-digest__head { margin-bottom: 8px; }
+  .morning-digest__head small { display: none; }
+}

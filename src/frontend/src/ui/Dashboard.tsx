@@ -136,6 +136,11 @@ const Dashboard: React.FC<Props> = ({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialView === 'favorites' ? 'saved' : 'all');
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('grid');
   const [tagsExpanded, setTagsExpanded] = useState(false);
+  // Phone dashboard (issue #117): filters + tag chips collapse behind a
+  // toggle so the first pads are visible without scrolling past ~600px
+  // of chrome. Desktop always shows the zone (CSS), state only gates
+  // the phone layout.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [summaries, setSummaries] = useState<Record<string, PadSummary>>({});
   const [contentImages, setContentImages] = useState<Record<string, string>>({});
@@ -181,7 +186,9 @@ const Dashboard: React.FC<Props> = ({
   }, [query, searchMode]);
 
   useEffect(() => {
-    searchRef.current?.focus();
+    // No autofocus on phones: it pops the virtual keyboard over the
+    // library before the user has seen a single pad (issue #117).
+    if (window.innerWidth >= 768) searchRef.current?.focus();
   }, []);
 
   useEffect(() => {
@@ -607,8 +614,16 @@ const Dashboard: React.FC<Props> = ({
                 ]} />
                 <IconButton size="sm" label={t('dashboard.layoutGrid')} className={layoutMode === 'grid' ? 'active' : ''} onClick={() => setLayoutMode('grid')} aria-pressed={layoutMode === 'grid'}><Grid2X2 size={14} /></IconButton>
                 <IconButton size="sm" label={t('dashboard.layoutList')} className={layoutMode === 'list' ? 'active' : ''} onClick={() => setLayoutMode('list')} aria-pressed={layoutMode === 'list'}><List size={14} /></IconButton>
+                <IconButton
+                  size="sm"
+                  label={t('dashboard.filter')}
+                  className={`dashboard__filters-toggle${filtersOpen ? ' active' : ''}${(typeFilter !== 'all' || folderFilter !== 'all' || statusFilter !== 'all' || activeTag) ? ' has-active' : ''}`}
+                  onClick={() => setFiltersOpen(v => !v)}
+                  aria-expanded={filtersOpen}
+                ><SlidersHorizontal size={14} /></IconButton>
               </div>
             </div>
+            <div className={`dashboard__filter-zone${filtersOpen ? ' dashboard__filter-zone--open' : ''}`}>
             <div className="dashboard__filters">
               <span><SlidersHorizontal size={13} /> {t('dashboard.filter')}</span>
               <Select size="sm" value={typeFilter} onChange={setTypeFilter} aria-label={t('dashboard.filterTypeLabel')} options={[
@@ -653,6 +668,7 @@ const Dashboard: React.FC<Props> = ({
                 )}
               </div>
             )}
+            </div>
             <div className="visually-hidden" role="status">
               {t('dashboard.resultsCount', { count: filtered.length })}
             </div>
