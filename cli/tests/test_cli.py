@@ -215,7 +215,14 @@ class CommandTests(unittest.TestCase):
         code, out, _ = run(["whoami"], FakeTransport((200, me)))
         self.assertEqual(code, 0)
         self.assertIn("guilhem", out)
-        self.assertIn("1 pads", out)
+        self.assertIn("(1 pad)", out)
+
+    def test_export_invalid_pad_id_is_usage_error_without_request(self):
+        transport = FakeTransport()
+        code, _, err = run(["export", "not-a-uuid"], transport)
+        self.assertEqual(code, 2)
+        self.assertIn("Invalid pad id", err)
+        self.assertEqual(transport.requests, [])
 
     def test_missing_token_env_exits_2_with_hint(self):
         code, _, err = run(["list"], FakeTransport(), env={})
@@ -314,6 +321,18 @@ class RenderTests(unittest.TestCase):
         out = render_pad_markdown(response)
         self.assertIn("```json", out)
         self.assertIn('"a": 1', out)
+
+    def test_document_export_separates_metadata_from_body(self):
+        response = {
+            "pad": PAD,
+            "content": {
+                "pad_type": "document",
+                "data": {"content": "Corps du pad.", "format": "markdown"},
+            },
+        }
+        out = render_pad_markdown(response)
+        self.assertIn("- Type: document\n", out)
+        self.assertIn("\n\nCorps du pad.\n", out)
 
     def test_workspace_index(self):
         out = render_workspace_markdown([PAD])
