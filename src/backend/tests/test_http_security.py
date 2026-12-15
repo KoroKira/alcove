@@ -66,6 +66,14 @@ def test_security_headers_on_every_response():
         assert directive in csp, directive
 
 
+def test_csp_fonts_self_hosted_no_esm_sh():
+    # Anti-slop lot 7: Excalidraw fonts are served from /fonts/ on the
+    # same origin, so font-src stays 'self' and esm.sh is never allowed.
+    csp = build_csp("https://app.example.org")
+    assert "font-src 'self' data:" in csp
+    assert "esm.sh" not in csp
+
+
 def test_no_hsts_or_upgrade_over_plain_http():
     resp = _app().get("/")
     assert "strict-transport-security" not in resp.headers

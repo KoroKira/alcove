@@ -3,7 +3,6 @@ const today = () =>
 
 export interface DocumentTemplate {
   id: string;
-  icon: string;
   titleKey: string;
   descKey: string;
   content: () => string;
@@ -12,14 +11,12 @@ export interface DocumentTemplate {
 export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
   {
     id: 'blank',
-    icon: '📄',
     titleKey: 'templates.blank',
     descKey: 'templates.blank_desc',
     content: () => '',
   },
   {
     id: 'meeting',
-    icon: '🤝',
     titleKey: 'templates.meeting',
     descKey: 'templates.meeting_desc',
     content: () => `# Réunion — ${today()}
@@ -43,7 +40,6 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
   },
   {
     id: 'project',
-    icon: '🚀',
     titleKey: 'templates.project',
     descKey: 'templates.project_desc',
     content: () => `# Nom du projet
@@ -70,7 +66,6 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
   },
   {
     id: 'daily',
-    icon: '📅',
     titleKey: 'templates.daily',
     descKey: 'templates.daily_desc',
     content: () => `# Daily — ${today()}
@@ -87,7 +82,6 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
   },
   {
     id: 'retro',
-    icon: '🔄',
     titleKey: 'templates.retro',
     descKey: 'templates.retro_desc',
     content: () => `# Rétrospective — ${today()}
@@ -107,7 +101,6 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
   },
   {
     id: 'spec',
-    icon: '📋',
     titleKey: 'templates.spec',
     descKey: 'templates.spec_desc',
     content: () => `# Spécification — [Titre]

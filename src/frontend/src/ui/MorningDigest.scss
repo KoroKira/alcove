@@ -3,7 +3,7 @@
 .morning-digest {
   margin: 22px var(--ap-space-5) 0;
   padding: 18px;
-  border-radius: 16px;
+  border-radius: var(--ap-radius-lg);
   background: color-mix(in srgb, var(--ap-accent) 5%, var(--ap-bg1));
   border: 1px solid color-mix(in srgb, var(--ap-accent) 16%, transparent);
 

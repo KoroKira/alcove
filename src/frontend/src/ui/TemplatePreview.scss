@@ -1,0 +1,35 @@
+/* Template miniature previews (anti-slop lot 7): matte neutral surface,
+   real content, violet only on the blank-template arch. No glow/gradient. */
+.tpl-preview {
+  box-sizing: border-box;
+  background: var(--ap-bg0);
+  border: 1px solid var(--ap-bg2);
+  border-radius: var(--ap-radius-md);
+  display: flex;
+  height: 64px;
+  overflow: hidden;
+  width: 100%;
+
+  &__svg { height: 100%; width: 100%; }
+
+  &--blank { align-items: center; justify-content: center; }
+  &__arch { height: 40px; width: 40px; }
+
+  &--md {
+    flex-direction: column;
+    gap: 2px;
+    padding: 7px 9px;
+  }
+
+  &__line {
+    color: var(--ap-text2);
+    font-family: var(--ap-font-mono, monospace);
+    font-size: 10px;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &--head { color: var(--ap-text0); font-weight: 700; }
+  }
+}

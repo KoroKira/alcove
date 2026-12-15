@@ -8,7 +8,7 @@
  */
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Sparkles, ChevronDown, ChevronRight } from 'lucide-react';
+import { Link2, ChevronDown, ChevronRight } from 'lucide-react';
 import type { RelatedPad } from '../hooks/useRelatedPads';
 import './RelatedPadsPanel.scss';
 
@@ -31,7 +31,7 @@ export default function RelatedPadsPanel({ related, notIndexed, onSelectPad }: P
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
       >
-        <Sparkles size={13} />
+        <Link2 size={13} />
         <span>{t('documentPad.linkedContext')}</span>
         {related.length > 0 && (
           <span className="related-panel__count">{related.length}</span>

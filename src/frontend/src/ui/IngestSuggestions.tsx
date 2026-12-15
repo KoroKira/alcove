@@ -17,7 +17,7 @@
  * still show and the questions section says so honestly.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, FolderOpen, Loader2, Sparkles, Tag, X } from 'lucide-react';
+import { Check, FolderOpen, Inbox, Loader2, Tag, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
 import './IngestSuggestions.scss';
@@ -141,7 +141,7 @@ export default function IngestSuggestions({ title, markdown, lang, excludePadId,
   return (
     <section className="ingest-suggest" aria-label={t('addFromLink.suggestTitle')}>
       <div className="ingest-suggest__head">
-        <Sparkles size={14} aria-hidden="true" />
+        <Inbox size={14} aria-hidden="true" />
         <span>{t('addFromLink.suggestTitle')}</span>
         <span className="ingest-suggest__hint">{t('addFromLink.suggestHint')}</span>
       </div>

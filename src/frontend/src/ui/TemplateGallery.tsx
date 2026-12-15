@@ -5,6 +5,7 @@ import { CANVAS_TEMPLATES, type CanvasTemplate } from '../constants/templates';
 import { DOCUMENT_TEMPLATES, type DocumentTemplate } from '../constants/documentTemplates';
 import { loadUserTemplates, type UserDocTemplate } from '../constants/userTemplates';
 import { Badge, Button, EmptyState, Input } from './primitives';
+import { CanvasTemplatePreview, MarkdownTemplatePreview } from './TemplatePreview';
 import './TemplateGallery.scss';
 
 type Category = 'all' | 'canvas' | 'document' | 'mine';
@@ -55,7 +56,7 @@ const TemplateGallery: React.FC<Props> = ({
         <div className="tpl-gallery__grid">
           {canvas.map(tpl => (
             <button key={tpl.id} className="tpl-gallery__card" onClick={() => onCreateCanvasTemplate?.(tpl)}>
-              <span className="tpl-gallery__emoji">{tpl.emoji}</span>
+              <CanvasTemplatePreview elements={tpl.elements} />
               <span className="tpl-gallery__name">{t(tpl.titleKey)}</span>
               <span className="tpl-gallery__desc">{t(tpl.descKey)}</span>
             </button>
@@ -69,7 +70,7 @@ const TemplateGallery: React.FC<Props> = ({
         <div className="tpl-gallery__grid">
           {documents.map(tpl => (
             <button key={tpl.id} className="tpl-gallery__card" onClick={() => onCreateDocumentTemplate?.(tpl)}>
-              <span className="tpl-gallery__emoji">{tpl.icon}</span>
+              <MarkdownTemplatePreview content={tpl.content()} />
               <span className="tpl-gallery__name">{t(tpl.titleKey)}</span>
               <span className="tpl-gallery__desc">{t(tpl.descKey)}</span>
             </button>
@@ -83,7 +84,7 @@ const TemplateGallery: React.FC<Props> = ({
         <div className="tpl-gallery__grid">
           {mine.map(tpl => (
             <button key={tpl.id} className="tpl-gallery__card" onClick={() => onCreateUserTemplate?.(tpl)}>
-              <span className="tpl-gallery__emoji">{tpl.icon}</span>
+              <MarkdownTemplatePreview content={tpl.content} />
               <span className="tpl-gallery__name">{tpl.title}</span>
               <span className="tpl-gallery__desc">{tpl.createdAt.slice(0, 10)}</span>
             </button>

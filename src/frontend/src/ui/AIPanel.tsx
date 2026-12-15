@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  X, Sparkles, Send, FileText, Tag, Pencil, Bot, Settings,
+  X, Send, FileText, Tag, Pencil, Bot, Settings,
   Search, Link, Zap, ArrowDownToLine, Loader, ChevronDown, ChevronUp, Workflow,
   MessageSquare, Plus, Trash2, Brain, Check, HelpCircle, Users,
 } from 'lucide-react';
@@ -501,12 +501,12 @@ export default function AIPanel({
         } else if (p.status === 'done') {
           setIndexLogs(prev => [...prev, t('ai.indexChunks', { count: p.chunks })]);
         } else if (p.status === 'error') {
-          setIndexLogs(prev => [...prev, `  ⚠️ ${p.error}`]);
+          setIndexLogs(prev => [...prev, `  ! ${p.error}`]);
         }
       });
       setIndexLogs(prev => [...prev, t('ai.indexedSummary', { pads, chunks: totalChunks })]);
     } catch (e) {
-      setIndexLogs(prev => [...prev, `❌ ${e instanceof Error ? e.message : String(e)}`]);
+      setIndexLogs(prev => [...prev, `× ${e instanceof Error ? e.message : String(e)}`]);
     } finally { setIndexing(false); }
   };
 
@@ -525,7 +525,7 @@ export default function AIPanel({
       });
       setIndexLogs([t('ai.indexedPad', { name: displayName, chunks })]);
     } catch (e) {
-      setIndexLogs([`❌ ${e instanceof Error ? e.message : String(e)}`]);
+      setIndexLogs([`× ${e instanceof Error ? e.message : String(e)}`]);
     } finally { setIndexing(false); }
   };
 
@@ -630,7 +630,7 @@ export default function AIPanel({
       {/* Header */}
       <div className="ai-panel__header">
         <div className="ai-panel__header-title">
-          <Sparkles size={14} />
+          <Bot size={14} />
           {t('ai.title')}
         </div>
         <Badge tone={!isAvailable && !starting ? 'danger' : 'accent'}>{available === null ? '…' : isAvailable ? 'Ollama' : starting ? t('ai.ollamaStarting') : t('ai.offline')}</Badge>

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Trash2 } from 'lucide-react';
 import { DOCUMENT_TEMPLATES, type DocumentTemplate } from '../constants/documentTemplates';
 import { loadUserTemplates, deleteUserTemplate, type UserDocTemplate } from '../constants/userTemplates';
+import { MarkdownTemplatePreview } from './TemplatePreview';
 import './DocumentTemplateDialog.scss';
 
 interface Props {
@@ -35,7 +36,6 @@ const DocumentTemplateDialog: React.FC<Props> = ({ onSelect, onSelectUser, onClo
       // Adapter: convert UserDocTemplate to DocumentTemplate shape
       onSelect({
         id: tpl.id,
-        icon: tpl.icon,
         titleKey: tpl.title,
         descKey: tpl.createdAt.slice(0, 10),
         content: () => tpl.content,
@@ -59,7 +59,7 @@ const DocumentTemplateDialog: React.FC<Props> = ({ onSelect, onSelectUser, onClo
         <div className="doc-tmpl__grid">
           {DOCUMENT_TEMPLATES.map(tmpl => (
             <button key={tmpl.id} className="doc-tmpl__card" onClick={() => onSelect(tmpl)}>
-              <span className="doc-tmpl__card-icon">{tmpl.icon}</span>
+              <MarkdownTemplatePreview content={tmpl.content()} />
               <span className="doc-tmpl__card-title">{t(tmpl.titleKey)}</span>
               <span className="doc-tmpl__card-desc">{t(tmpl.descKey)}</span>
             </button>
@@ -77,7 +77,7 @@ const DocumentTemplateDialog: React.FC<Props> = ({ onSelect, onSelectUser, onClo
                   className="doc-tmpl__card doc-tmpl__card--user"
                   onClick={() => handleSelectUser(tpl)}
                 >
-                  <span className="doc-tmpl__card-icon">{tpl.icon}</span>
+                  <MarkdownTemplatePreview content={tpl.content} />
                   <span className="doc-tmpl__card-title">{tpl.title}</span>
                   <span className="doc-tmpl__card-desc">{tpl.createdAt.slice(0, 10)}</span>
                   <button

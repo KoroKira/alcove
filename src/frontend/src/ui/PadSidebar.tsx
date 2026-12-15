@@ -12,7 +12,7 @@ import {
   FilePlus,
   Bookmark,
   Columns2,
-  Sparkles,
+  Bot,
   Columns3,
   GanttChart,
   Table2,
@@ -769,7 +769,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         )}
         {onToggleAI && (
           <IconButton size="sm" label={t('ai.title')} className={aiActive ? 'pad-sidebar__icon-btn--active' : undefined} onClick={onToggleAI}>
-            <Sparkles size={16} />
+            <Bot size={16} />
           </IconButton>
         )}
         {onQuickCapture && (
