@@ -35,7 +35,14 @@ services:
       retries: 10
 
   redis:
-    image: redis:8.2.13-alpine@sha256:c2f846a0f0768d6b8049518442de3de14b71e07e12a1450fcb2573602ac0dcf3
+    # Pin >= 8.12: before #143 this stack ran floating redis:alpine
+    # (8.12.2), whose RDB v17 dump.rdb is unreadable by 8.2.x; pinning
+    # 8.2.13 crash-looped the demo on 2026-12-15. NEVER pin Redis below
+    # the version that wrote an existing volume's dump.rdb. If a dump
+    # blocks startup, rename and preserve it (never delete it) and
+    # restart on an empty cache. Every compose file shares this exact
+    # pin so prod/demo/selfhost/tests cannot drift into a downgrade.
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     container_name: alcove-demo-redis
     # The sh -c command below bypasses the image entrypoint privilege
     # drop, so with cap_drop ALL root has no DAC_OVERRIDE and cannot read
