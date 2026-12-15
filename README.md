@@ -162,6 +162,7 @@ FastAPI + SQLAlchemy async backend; PostgreSQL 16 (pgvector support behind a
 feature flag), Redis, Keycloak OIDC for hosted installs. CI runs backend
 tests, database integration with backup-restore verification, frontend
 typecheck/tests/build, dependency audit and secret scanning on every change.
+The canvas engine is a fork of Excalidraw; its audit and upstream path are in [docs/EXCALIDRAW_FORK_AUDIT.md](docs/EXCALIDRAW_FORK_AUDIT.md).
 Alcove is maintained in production by its author — a personal workspace and
 a small team of agents run on it daily.
 
