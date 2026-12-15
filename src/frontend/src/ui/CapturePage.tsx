@@ -14,7 +14,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookmarkPlus, Check, ExternalLink, Link2, Loader2 } from 'lucide-react';
-import { apiV1, type ApiCaptureRequest, type ApiCaptureResult } from '../api/client';
+import { apiFetch, apiV1, type ApiCaptureRequest, type ApiCaptureResult } from '../api/client';
+import IngestSuggestions, { type IngestSelection } from './IngestSuggestions';
 import { useAuthStatus } from '../hooks/useAuthStatus';
 import { parseCaptureParams, type CaptureDraft } from '../lib/capture';
 import { applyTheme, loadSavedTheme } from '../themes';
@@ -35,7 +36,7 @@ function draftKey(draft: CaptureDraft): string {
 }
 
 export default function CapturePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isAuthenticated, isLoading: authLoading } = useAuthStatus();
   const initial = useMemo(
     () => parseCaptureParams(new URLSearchParams(window.location.search)),
@@ -47,6 +48,12 @@ export default function CapturePage() {
   const [result, setResult] = useState<ApiCaptureResult | null>(null);
   const [error, setError] = useState('');
   const autoTried = useRef(false);
+  // Lot B: after the zero-friction save, suggestions are one explicit
+  // tap away (never auto-generated on a share target, never applied
+  // without the Apply button below).
+  const [suggestContent, setSuggestContent] = useState<string | null>(null);
+  const [selection, setSelection] = useState<IngestSelection>({ tags: [], cards: [], folder: null });
+  const [applyState, setApplyState] = useState<'idle' | 'applying' | 'applied' | 'error'>('idle');
 
   const save = useCallback(async (toSave: CaptureDraft) => {
     if (!toSave.url.trim() && !toSave.text.trim()) return;
@@ -76,10 +83,60 @@ export default function CapturePage() {
     void save(initial);
   }, [arrivedWithDraft, authLoading, isAuthenticated, initial, save]);
 
+  const openSuggestions = async () => {
+    if (!result) return;
+    if (draft.text.trim()) { setSuggestContent(draft.text); return; }
+    try {
+      const resp = await apiFetch(`/api/pad/${result.pad.id}`);
+      const data = resp.ok ? await resp.json() : null;
+      setSuggestContent(typeof data?.content === 'string' ? data.content : result.pad.display_name);
+    } catch {
+      setSuggestContent(result.pad.display_name);
+    }
+  };
+
+  const applySelection = async () => {
+    if (!result || applyState === 'applying') return;
+    setApplyState('applying');
+    try {
+      const padId = result.pad.id;
+      if (selection.tags.length) {
+        const tags = [...new Set([...(result.pad.tags ?? []), ...selection.tags])].slice(0, 20);
+        await apiFetch(`/api/pad/${padId}/tags`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tags }),
+        });
+      }
+      if (selection.folder) {
+        await apiFetch(`/api/pad/${padId}/folder`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ folder: selection.folder }),
+        });
+      }
+      if (selection.cards.length) {
+        await apiFetch('/api/review/cards', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cards: selection.cards.map((c) => ({
+              question: c.question, answer: c.answer, pad_id: padId,
+              pad_title: result.pad.display_name.slice(0, 200), origin: 'generated',
+            })),
+            today: Math.floor(Date.now() / 86400000),
+          }),
+        });
+      }
+      setApplyState('applied');
+    } catch {
+      setApplyState('error');
+    }
+  };
+
   const reset = () => {
     autoTried.current = true; // manual mode from here on
     setDraft({ url: '', text: '', title: '' });
     setResult(null);
+    setSuggestContent(null);
+    setApplyState('idle');
     setStatus('idle');
     window.history.replaceState({}, '', '/capture');
   };
@@ -124,7 +181,38 @@ export default function CapturePage() {
               <button type="button" className="capture-page__ghost" onClick={reset}>
                 {t('capture.another')}
               </button>
+              {suggestContent === null && (
+                <button type="button" className="capture-page__ghost" onClick={() => void openSuggestions()}>
+                  {t('capture.suggestions')}
+                </button>
+              )}
             </div>
+            {suggestContent !== null && (
+              <>
+                <IngestSuggestions
+                  title={result.pad.display_name}
+                  markdown={suggestContent}
+                  lang={i18n.language.startsWith('fr') ? 'fr' : 'en'}
+                  onChange={setSelection}
+                />
+                {applyState === 'applied' ? (
+                  <p className="capture-page__saved">{t('capture.suggestionsApplied')}</p>
+                ) : (
+                  <button
+                    type="button"
+                    className="capture-page__primary"
+                    disabled={applyState === 'applying'
+                      || (!selection.tags.length && !selection.cards.length && !selection.folder)}
+                    onClick={() => void applySelection()}
+                  >
+                    {t('capture.suggestionsApply')}
+                  </button>
+                )}
+                {applyState === 'error' && (
+                  <p className="capture-page__error" role="alert">{t('capture.suggestionsFailed')}</p>
+                )}
+              </>
+            )}
           </div>
         ) : (
           <form

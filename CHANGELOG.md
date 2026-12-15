@@ -33,6 +33,14 @@ internationalisation and agent tooling, merged PR by PR with green CI.
 
 ### Added
 
+- **Ingest suggestions (lot B)**: the AddFromLink preview (and the capture
+  page, on demand after the zero-friction save) now proposes suggested
+  questions with per-card keep/discard into the FSRS queue, auto-tags as
+  accept/drop chips, and a folder when a nearby cluster already exists
+  (`POST /api/ingest/suggestions`, read-only, #127 centroids with a
+  labelled lexical fallback). Suggestions only: nothing is applied
+  without explicit validation, and the batch queue applies none silently.
+
 - **Persisted FSRS review queue** (#119/#120): flashcards now live
   server-side per user (pad provenance, dedupe, FSRS-5 state, activity
   log) instead of browser localStorage, with a keep/discard step after

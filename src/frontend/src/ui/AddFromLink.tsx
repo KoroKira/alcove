@@ -10,6 +10,7 @@ import type { TranscriptSegment } from '../lib/videoReport';
 import './AddFromLink.scss';
 import { apiFetch } from '../api/client';
 import { Select } from './primitives';
+import IngestSuggestions, { type IngestSelection } from './IngestSuggestions';
 
 interface Props {
   onClose: () => void;
@@ -48,7 +49,7 @@ interface Ingested {
   source_type: 'web' | 'pdf' | 'youtube' | 'media' | 'audio';
 }
 
-type ActionKey = 'summarize' | 'extractinfo' | 'tags' | 'flashcards' | 'links' | 'rag';
+type ActionKey = 'summarize' | 'extractinfo' | 'links' | 'rag';
 
 type Source = { kind: 'file'; file: File } | { kind: 'url'; url: string };
 
@@ -190,8 +191,12 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [actions, setActions] = useState<Record<ActionKey, boolean>>({
-    summarize: true, extractinfo: false, tags: true, flashcards: false, links: false, rag: true,
+    summarize: true, extractinfo: false, links: false, rag: true,
   });
+  // Lot B: tags / suggested questions / folder are proposed in the
+  // preview and only this validated selection is applied at creation.
+  const [selection, setSelection] = useState<IngestSelection>({ tags: [], cards: [], folder: null });
+  const onSelectionChange = React.useCallback((next: IngestSelection) => setSelection(next), []);
   const [target, setTarget] = useState<string>('new'); // 'new' | padId
   const [length, setLength] = useState<'short' | 'long'>('long');
   // Speaker diarization: only offered when the server tells us it's set up
@@ -266,12 +271,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       const source: Source = file ? { kind: 'file', file } : { kind: 'url', url: urlLines[0] ?? '' };
       const data = await ingestOne(source);
       setIngested(data);
-      // Audio/podcast: suggested questions on by default — capture should
-      // land in the FSRS queue, not only as a transcript (lot D). The user
-      // can still untick before creating the pad.
-      if (data.source_type === 'audio' || data.source_type === 'media') {
-        setActions(a => ({ ...a, flashcards: true }));
-      }
+      setSelection({ tags: [], cards: [], folder: null });
       setDuplicate(null);
       const sourceUrl = typeof data.metadata?.source_url === 'string'
         ? data.metadata.source_url : null;
@@ -383,9 +383,8 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
    *    Used by both the single-item flow and the batch queue. ── */
   const buildContent = async (
     ing: Ingested, actionsSel: Record<ActionKey, boolean>, len: 'short' | 'long', onStep: (s: string) => void,
-  ): Promise<{ content: string; cards: { question: string; answer: string }[] }> => {
+  ): Promise<{ content: string }> => {
     let body = '';
-    let suggestedCards: { question: string; answer: string }[] = [];
     if (actionsSel.summarize) {
       // Video sources get the dedicated pipeline: chapter-aware chunking,
       // timestamped citations, quotes with anchor points. Falls back to the
@@ -442,19 +441,6 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
 
     let content = buildDigest(ing, body, sourceTitle);
 
-    if (actionsSel.flashcards) {
-      onStep(t('addFromLink.generatingFlashcards'));
-      try {
-        const { generateFlashcards } = await import('../lib/aiPrompts');
-        const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
-        const cards = await generateFlashcards(model, ing.markdown, lang as 'fr' | 'en');
-        if (cards) {
-          content += `\n\n---\n\n## ${t('addFromLink.flashcardsHeading')}\n\n${cards}`;
-          const { parseFlashcards } = await import('../lib/flashcards');
-          suggestedCards = parseFlashcards(cards);
-        }
-      } catch { onStep(t('addFromLink.flashcardsUnavailable')); }
-    }
 
     if (actionsSel.links && tabs.length) {
       onStep(t('addFromLink.searchingLinks'));
@@ -466,12 +452,12 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       } catch { onStep(t('addFromLink.linksUnavailable')); }
     }
 
-    return { content, cards: suggestedCards };
+    return { content };
   };
 
-  /* ── Suggested questions -> FSRS review queue (server, deduped). The
-   *    flashcards action is opt-in (pre-ticked for audio), so pushing is
-   *    consented; re-ingesting never resets an existing schedule. ── */
+  /* ── Kept suggested questions -> FSRS review queue (server, deduped).
+   *    Only cards the user kept in the preview reach this; re-ingesting
+   *    never resets an existing schedule. ── */
   const pushReviewCards = async (
     padId: string, title: string,
     cards: { question: string; answer: string }[],
@@ -496,24 +482,12 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     } catch { onStep(t('addFromLink.flashcardsUnavailable')); }
   };
 
-  /* ── Shared: tags + RAG indexing, applied after a pad already exists. ── */
+  /* ── RAG indexing, applied after a pad already exists. Tags/folder are
+   *    NOT here: they come from the validated preview selection only. ── */
   const applyPostActions = async (
     padId: string, ing: Ingested, actionsSel: Record<ActionKey, boolean>, onStep: (s: string) => void,
   ): Promise<void> => {
-    if (actionsSel.tags) {
-      onStep(t('addFromLink.autoTags'));
-      try {
-        const { suggestTags } = await import('../lib/aiPrompts');
-        const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
-        const tags = await suggestTags(model, ing.markdown, ing.title, lang as 'fr' | 'en');
-        if (tags.length) {
-          await apiFetch(`/api/pad/${padId}/tags`, {
-            method: 'PUT', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tags }),
-          });
-        }
-      } catch { onStep(t('addFromLink.tagsUnavailable')); }
-    }
+    void ing;
 
     if (actionsSel.rag) {
       onStep(t('addFromLink.ragIndexing'));
@@ -530,7 +504,11 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     setStep('processing');
     setLogs([]);
     try {
-      const { content, cards } = await buildContent(ingested, actions, length, log);
+      const built = await buildContent(ingested, actions, length, log);
+      const content = selection.cards.length
+        ? `${built.content}\n\n---\n\n## ${t('addFromLink.flashcardsHeading')}\n\n`
+          + selection.cards.map(c => `Q: ${c.question}\nA: ${c.answer}`).join('\n\n')
+        : built.content;
 
       let padId: string;
       if (target === 'new') {
@@ -556,7 +534,8 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
         });
       }
 
-      await pushReviewCards(padId, ingested.title, cards, log);
+      await pushReviewCards(padId, ingested.title, selection.cards, log);
+      await applySelection(padId, target === 'new');
       await applyPostActions(padId, ingested, actions, log);
       await persistVideoMeta(padId, ingested);
       await persistThumbnail(padId, ingested);
@@ -567,6 +546,32 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setStep('preview');
+    }
+  };
+
+  /** Apply the validated preview selection: accepted tags (merged with
+   * the target pad's own tags) and, for a new pad only, the accepted
+   * folder. Never called with unreviewed suggestions. */
+  const applySelection = async (padId: string, isNewPad: boolean): Promise<void> => {
+    if (selection.tags.length) {
+      const existing = isNewPad ? [] : (tabs.find(tab => tab.id === padId)?.tags ?? []);
+      const tags = [...new Set([...existing, ...selection.tags])].slice(0, 20);
+      try {
+        await apiFetch(`/api/pad/${padId}/tags`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tags }),
+        });
+        log(t('addFromLink.suggestTagsApplied', { count: selection.tags.length }));
+      } catch { log(t('addFromLink.tagsUnavailable')); }
+    }
+    if (isNewPad && selection.folder) {
+      try {
+        await apiFetch(`/api/pad/${padId}/folder`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ folder: selection.folder }),
+        });
+        log(t('addFromLink.suggestFolderApplied', { folder: selection.folder }));
+      } catch { /* folder stays unset; the pad itself is created */ }
     }
   };
 
@@ -632,7 +637,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
   const processOne = async (
     ing: Ingested, onStep: (s: string) => void,
   ): Promise<string> => {
-    const { content, cards } = await buildContent(ing, actions, length, onStep);
+    const { content } = await buildContent(ing, actions, length, onStep);
     onStep(t('addFromLink.creatingPad'));
     const cr = await apiFetch('/api/pad/new', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -644,7 +649,9 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content, format: 'markdown' }),
     });
-    await pushReviewCards(padId, ing.title, cards, onStep);
+    // Batch queue: no per-item keep/discard, so no tags/cards/folder are
+    // applied silently here. Suggestions live in the single-item preview.
+    onStep(t('addFromLink.suggestQueueSkipped'));
     await applyPostActions(padId, ing, actions, onStep);
     await persistVideoMeta(padId, ing);
     await persistThumbnail(padId, ing);
@@ -784,6 +791,13 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
               )}
             </div>
 
+            <IngestSuggestions
+              title={ingested.title}
+              markdown={ingested.markdown}
+              lang={lang}
+              onChange={onSelectionChange}
+            />
+
             <label className="addlink__label">{t('addFromLink.summaryLength')}</label>
             <div className="addlink__seg">
               <button className={`addlink__seg-btn${length === 'short' ? ' addlink__seg-btn--on' : ''}`} onClick={() => setLength('short')}>{t('addFromLink.short')}</button>
@@ -808,8 +822,6 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
               {([
                 ['summarize', t('addFromLink.actionSummarize')],
                 ['extractinfo', t('addFromLink.actionKeyInfo')],
-                ['tags', t('addFromLink.actionTags')],
-                ['flashcards', t('addFromLink.actionFlashcards')],
                 ['links', t('addFromLink.actionLinks')],
                 ['rag', t('addFromLink.actionRag')],
               ] as [ActionKey, string][]).map(([k, label]) => (
@@ -868,8 +880,6 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
               {([
                 ['summarize', t('addFromLink.actionSummarize')],
                 ['extractinfo', t('addFromLink.actionKeyInfo')],
-                ['tags', t('addFromLink.actionTags')],
-                ['flashcards', t('addFromLink.actionFlashcards')],
                 ['links', t('addFromLink.actionLinks')],
                 ['rag', t('addFromLink.actionRag')],
               ] as [ActionKey, string][]).map(([k, label]) => (

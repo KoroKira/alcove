@@ -771,7 +771,32 @@
     "duplicateWarning": "已在你的工作区中：「{{title}}」。",
     "openExisting": "打开已有内容",
     "ingestAnyway": "仍然导入",
-    "cardsQueued": "🧠 {{count}} 个问题已加入 FSRS 复习队列"
+    "cardsQueued": "🧠 {{count}} 个问题已加入 FSRS 复习队列",
+    "suggestTitle": "导入建议",
+    "suggestHint": "未经你在创建时确认，任何建议都不会被应用。",
+    "suggestFolder": "建议文件夹：{{folder}}",
+    "suggestFolderNew": "建议新建文件夹：{{folder}}",
+    "suggestNeighbours": "与以下内容相近：{{titles}}",
+    "suggestFolderAccept": "接受文件夹",
+    "suggestFolderAccepted": "已接受文件夹",
+    "suggestTags": "建议标签",
+    "suggestCards": "建议问题（保留 {{kept}}/{{total}}）",
+    "suggestCardsLoading": "正在生成问题…",
+    "suggestCardsUnavailable": "问题不可用（无本地模型或内容太短）。",
+    "suggestKeep": "保留",
+    "suggestDiscard": "丢弃",
+    "suggestKeepAll": "全部保留",
+    "suggestDiscardAll": "全部丢弃",
+    "suggestNone": "此内容暂无建议。",
+    "suggestQueueSkipped": "标签/问题/文件夹建议需要在单个导入时确认；队列中不会应用任何建议。",
+    "suggestTagsApplied": "🏷️ 已应用 {{count}} 个接受的标签",
+    "suggestFolderApplied": "🗂️ pad 已放入「{{folder}}」",
+    "suggestTagReason": {
+      "mentioned": "内容中提到的已有标签",
+      "neighbour": "相邻 pad 的标签",
+      "hashtag": "来源中出现的 hashtag",
+      "ai": "由本地模型提出"
+    }
   },
   "flashcardStudio": {
     "close": "关闭",
@@ -1345,7 +1370,11 @@
     "hintUrl": "没有文本时，Alcove 会抓取并提取页面内容。",
     "saving": "正在捕获…",
     "save": "捕获",
-    "failed": "捕获失败，请重试。"
+    "failed": "捕获失败，请重试。",
+    "suggestions": "查看建议",
+    "suggestionsApply": "应用所选",
+    "suggestionsApplied": "已应用所选 ✓",
+    "suggestionsFailed": "应用失败，请重试。"
   },
   "errors": {
     "canvasTitle": "画布无法显示",
