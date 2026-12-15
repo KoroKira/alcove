@@ -18,7 +18,7 @@ ENV ALCOVE_BUILD_ID=$ALCOVE_BUILD_ID
 RUN yarn build
 
 # Backend stage
-FROM python:3.11-slim
+FROM python:3.15-slim
 WORKDIR /app
 
 # Copy requirements first to leverage layer caching
