@@ -93,7 +93,13 @@ def render_pad_markdown(response: dict[str, Any]) -> str:
     content = response.get("content") or {}
     data = content.get("data") or {}
     pad_type = str(pad.get("pad_type") or content.get("pad_type") or "")
-    return "\n".join(_header(pad)) + _body(pad_type, data)
+    header = "\n".join(_header(pad))
+    body = _body(pad_type, data)
+    if not body:
+        return header
+    # _header ends with one blank line; markdown needs a full empty
+    # line between the metadata list and the body.
+    return header + "\n" + body
 
 
 def render_workspace_markdown(pads: list[dict[str, Any]]) -> str:

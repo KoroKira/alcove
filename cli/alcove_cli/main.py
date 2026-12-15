@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import sys
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional, TextIO
@@ -220,6 +221,13 @@ def cmd_list(client: AlcoveClient, args: argparse.Namespace, out: TextIO) -> int
 def cmd_export(client: AlcoveClient, args: argparse.Namespace, out: TextIO) -> int:
     fmt = args.format or ("markdown" if args.pad_id else "json")
     if args.pad_id:
+        try:
+            uuid.UUID(args.pad_id)
+        except ValueError:
+            raise ConfigError(
+                f"Invalid pad id {args.pad_id!r}: expected a UUID "
+                "(see `alcove list`)."
+            ) from None
         response = client.get_pad(args.pad_id)
         text = (
             json.dumps(response, indent=2, ensure_ascii=False) + "\n"
@@ -253,7 +261,9 @@ def cmd_whoami(client: AlcoveClient, args: argparse.Namespace, out: TextIO) -> i
         _print_json(me, out)
     else:
         name = me.get("name") or me.get("username") or "?"
-        out.write(f"{name} <{me.get('email') or '?'}> ({len(me.get('pads') or [])} pads)\n")
+        count = len(me.get("pads") or [])
+        noun = "pad" if count == 1 else "pads"
+        out.write(f"{name} <{me.get('email') or '?'}> ({count} {noun})\n")
     return 0
 
 
