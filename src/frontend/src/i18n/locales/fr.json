@@ -8,7 +8,9 @@
     "review": "Révisions",
     "favorites": "À lire / favoris",
     "add": "Ajouter à Alcove",
-    "appearance": "Apparence"
+    "appearance": "Apparence",
+    "skipToContent": "Aller au contenu",
+    "withBadge": "{{label}} ({{count}} en attente)"
   },
   "sidebar": {
     "trashRestored": "{{name}} a été restauré.",
@@ -173,7 +175,9 @@
     "resumeTitle": "À reprendre",
     "resumeSubtitle": "Ta lecture en attente et tes derniers espaces actifs",
     "quotedQuery": "« {{query}} »",
-    "clearSearch": "Effacer la recherche"
+    "clearSearch": "Effacer la recherche",
+    "openPad": "Ouvrir {{title}}",
+    "resultsCount": "{{count}} pad(s)"
   },
   "search": {
     "placeholder": "Rechercher dans les pads…",
@@ -637,7 +641,10 @@
     "emptyColumnDescription": "Glisse une carte ici, ou crée la première.",
     "addCard": "Ajouter une carte",
     "emptyBoardTitle": "Aucune colonne",
-    "emptyBoardDescription": "Crée une première colonne pour organiser tes cartes — par exemple À faire, En cours, Terminé."
+    "emptyBoardDescription": "Crée une première colonne pour organiser tes cartes — par exemple À faire, En cours, Terminé.",
+    "columnLabel": "Colonne {{title}}, {{count}} carte(s)",
+    "renameColumn": "Renommer la colonne {{title}}",
+    "cardMoved": "Carte {{title}} déplacée dans {{column}}"
   },
   "documentPad": {
     "calloutNote": "Note",

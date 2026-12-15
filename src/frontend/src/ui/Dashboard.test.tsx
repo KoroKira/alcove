@@ -117,3 +117,32 @@ describe('Dashboard card mini-previews (anti-slop)', () => {
     await waitFor(() => expect(screen.getByText('dashboard.emptyKanbanHint')).toBeTruthy());
   });
 });
+
+// Screen-reader journey (issue #33): one h1, labelled search, result count
+// announced, and no interactive element nested inside the card button.
+describe("Dashboard accessibility", () => {
+  beforeEach(() => {
+    apiFetch.mockReset();
+    apiFetch.mockImplementation((url: string) =>
+      Promise.resolve({ ok: true, json: async () => (url.includes("/previews") ? previewsPayload : { counts: {} }) }),
+    );
+  });
+
+  it("exposes a labelled region, an h1 and a labelled search field", () => {
+    renderDashboard([tab({ id: "doc-1", title: "Note", padType: "document" })]);
+    expect(screen.getByRole("region")).toBeInTheDocument();
+    expect(screen.queryByRole("main")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Alcove");
+    expect(screen.getByRole("textbox", { name: "search.placeholder" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("dashboard.resultsCount:1");
+  });
+
+  it("opens a pad from a named button and keeps tag filters as sibling buttons", async () => {
+    renderDashboard([tab({ id: "doc-1", title: "Note", padType: "document", tags: ["recherche"] })]);
+    // The pad appears in both "resume" and the library grid.
+    const [open] = await screen.findAllByRole("button", { name: /dashboard\.openPad/ });
+    const [tag] = screen.getAllByRole("button", { name: /dashboard\.filterByTag/ });
+    expect(open?.contains(tag ?? null)).toBe(false);
+    expect(tag).toHaveAttribute("aria-pressed", "false");
+  });
+});

@@ -40,10 +40,10 @@ describe('MCP connections', () => {
 
   it('requires confirmation before revoking a connection', async () => {
     const fetchMock = setup([key]);
-    fireEvent.click(await screen.findByRole('button', { name: 'mcpConnections.revoke' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'mcpConnections.revoke:Codex personnel' }));
     expect(fetchMock).toHaveBeenCalledTimes(2);
     fetchMock.mockResolvedValueOnce(response({ revoked: true }));
-    fireEvent.click(screen.getByRole('button', { name: 'mcpConnections.confirmRevoke' }));
+    fireEvent.click(screen.getByRole('button', { name: 'mcpConnections.confirmRevoke:Codex personnel' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('mcpConnections.revokedMessage'));
     expect(fetchMock).toHaveBeenLastCalledWith('/api/mcp/keys/key-1/revoke', expect.objectContaining({ method: 'POST', credentials: 'include' }));
   });
@@ -58,16 +58,16 @@ describe('MCP connections', () => {
     fetchMock.mockResolvedValueOnce(response({ endpoint: 'https://alcove.example/mcp' }))
       .mockResolvedValueOnce(response({ keys: [key] }));
     fireEvent.click(screen.getByRole('button', { name: 'mcpConnections.reload' }));
-    expect(await screen.findByRole('button', { name: 'mcpConnections.revoke' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'mcpConnections.revoke:Codex personnel' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('focuses the safe cancellation action and supports Escape without revoking', async () => {
     const fetchMock = setup([key]);
-    fireEvent.click(await screen.findByRole('button', { name: 'mcpConnections.revoke' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'mcpConnections.revoke:Codex personnel' }));
     expect(screen.getByRole('button', { name: 'sidebar.bulkCancel' })).toHaveFocus();
-    fireEvent.keyDown(screen.getByRole('group', { name: 'mcpConnections.revoke' }), { key: 'Escape' });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'mcpConnections.revoke' })).toHaveFocus());
+    fireEvent.keyDown(screen.getByRole('group', { name: 'mcpConnections.revoke:Codex personnel' }), { key: 'Escape' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'mcpConnections.revoke:Codex personnel' })).toHaveFocus());
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

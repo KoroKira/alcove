@@ -8,7 +8,9 @@
     "review": "Wiederholungen",
     "favorites": "Leseliste / Favoriten",
     "add": "Zu Alcove hinzufügen",
-    "appearance": "Erscheinungsbild"
+    "appearance": "Erscheinungsbild",
+    "skipToContent": "Zum Inhalt springen",
+    "withBadge": "{{label}} ({{count}} fällig)"
   },
   "sidebar": {
     "trashRestored": "{{name}} wurde wiederhergestellt.",
@@ -173,7 +175,9 @@
     "resumeTitle": "Weitermachen",
     "resumeSubtitle": "Deine ausstehende Lektüre und deine zuletzt aktiven Bereiche",
     "quotedQuery": "„{{query}}“",
-    "clearSearch": "Suche löschen"
+    "clearSearch": "Suche löschen",
+    "openPad": "{{title}} öffnen",
+    "resultsCount": "{{count}} Pad(s)"
   },
   "search": {
     "placeholder": "In Pads suchen…",
@@ -637,7 +641,10 @@
     "emptyColumnDescription": "Ziehe eine Karte hierher oder erstelle die erste.",
     "addCard": "Karte hinzufügen",
     "emptyBoardTitle": "Noch keine Spalten",
-    "emptyBoardDescription": "Erstelle eine erste Spalte, um deine Karten zu organisieren — zum Beispiel Zu erledigen, In Arbeit, Fertig."
+    "emptyBoardDescription": "Erstelle eine erste Spalte, um deine Karten zu organisieren — zum Beispiel Zu erledigen, In Arbeit, Fertig.",
+    "columnLabel": "Spalte {{title}}, {{count}} Karte(n)",
+    "renameColumn": "Spalte {{title}} umbenennen",
+    "cardMoved": "Karte {{title}} nach {{column}} verschoben"
   },
   "documentPad": {
     "calloutNote": "Hinweis",

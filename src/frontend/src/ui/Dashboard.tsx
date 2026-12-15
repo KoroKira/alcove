@@ -440,11 +440,20 @@ const Dashboard: React.FC<Props> = ({
     const mini = coverUrl ? null : renderMiniPreview(tab);
     const count = summaryCount(tab);
     return (
-      <button
+      <div
         key={tab.id}
         className={`dashboard__card dashboard__card--${tab.padType || 'canvas'} ${selectedTabId === tab.id ? 'active' : ''} ${tab.isScratch ? 'scratch' : ''} ${isEmpty ? 'empty' : ''}`}
-        onClick={() => handleSelect(tab.id)}
       >
+        {/* Stretched open button: the card itself is not a <button>, so the
+            tag filters inside can be real buttons instead of interactive
+            elements nested in a button (invalid, unreliable in SRs). */}
+        <button
+          type="button"
+          className="dashboard__card-open"
+          aria-label={t('dashboard.openPad', { title: tab.title })}
+          aria-current={selectedTabId === tab.id ? 'true' : undefined}
+          onClick={() => handleSelect(tab.id)}
+        />
         <div className={`dashboard__card-thumb ${coverUrl ? 'dashboard__card-thumb--cover' : 'dashboard__card-thumb--mini'}`} aria-hidden="true">
           {coverUrl ? (
             <img src={coverUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
@@ -493,35 +502,36 @@ const Dashboard: React.FC<Props> = ({
           {(tab.tags || []).some(tag => tag !== 'read-later') && (
             <div className="dashboard__card-tags">
               {(tab.tags || []).filter(tag => tag !== 'read-later').slice(0, 4).map(tag => (
-                <span
+                <button
+                  type="button"
                   key={tag}
                   className="dashboard__card-tag"
-                  onClick={e => { e.stopPropagation(); setActiveTag(t => t === tag ? null : tag); }}
-                  {...pressable(() => setActiveTag(t => t === tag ? null : tag))}
+                  onClick={() => setActiveTag(t => t === tag ? null : tag)}
                   aria-pressed={activeTag === tag}
+                  aria-label={t('dashboard.filterByTag', { tag })}
                   title={t('dashboard.filterByTag', { tag })}
-                >{tag}</span>
+                >{tag}</button>
               ))}
             </div>
           )}
           <div className="dashboard__card-meta">{coverUrl ? '' : `${typeLabel} · `}{count ? `${count} · ` : ''}{formatDate(tab.updatedAt)}</div>
         </div>
-      </button>
+      </div>
     );
   };
 
   return (
     <div className="dashboard-overlay" style={{ left: leftOffset }}>
-      <div className="dashboard" role="main" aria-labelledby="dashboard-title">
+      <div className="dashboard" role="region" aria-labelledby="dashboard-title">
         {/* Header */}
         <div className="dashboard__header">
-          <div className="dashboard__title" id="dashboard-title">
-            <span className="dashboard__brand-mark"><LinkIcon size={17} /></span>
+          <h1 className="dashboard__title" id="dashboard-title">
+            <span className="dashboard__brand-mark" aria-hidden="true"><LinkIcon size={17} /></span>
             <span>
               <strong>Alcove</strong>
               <small>{t('dashboard.tagline')}</small>
             </span>
-          </div>
+          </h1>
           <div className="dashboard__actions">
             <div className="dashboard__tabs">
               <Button variant="ghost" size="sm" className={`dashboard__tab-btn ${activeView === 'pads' ? 'active' : ''}`} onClick={() => setActiveView('pads')} aria-pressed={activeView === 'pads'}>
@@ -566,6 +576,7 @@ const Dashboard: React.FC<Props> = ({
                 <Input
                   ref={searchRef}
                   className="dashboard__search"
+                  aria-label={searchMode === 'ai' ? t('search.aiPlaceholder') : t('search.placeholder')}
                   placeholder={searchMode === 'ai' ? t('search.aiPlaceholder') : t('search.placeholder')}
                   value={query}
                   onChange={e => setQuery(e.target.value)}
@@ -642,6 +653,9 @@ const Dashboard: React.FC<Props> = ({
                 )}
               </div>
             )}
+            <div className="visually-hidden" role="status">
+              {t('dashboard.resultsCount', { count: filtered.length })}
+            </div>
             <div className="dashboard__library">
               {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && !activeTag && (
                 <MorningDigest
@@ -671,10 +685,10 @@ const Dashboard: React.FC<Props> = ({
               )}
               {filtered.length > 0 && useDateGrouping && groupedByDate().map(([iso, group]) => (
                 <section key={iso} className="dashboard__section">
-                  <h3 className="dashboard__section-head">
+                  <h2 className="dashboard__section-head">
                     <span className="dashboard__section-label">{sectionLabel(iso)}</span>
                     <span className="dashboard__section-count">{group.length}</span>
-                  </h3>
+                  </h2>
                   <div className={`dashboard__grid${layoutMode === 'list' ? ' dashboard__grid--list' : ''}`}>
                     {group.map(tab => renderCard(tab))}
                   </div>

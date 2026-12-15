@@ -8,7 +8,9 @@
     "review": "Repasos",
     "favorites": "Lecturas / favoritos",
     "add": "Añadir a Alcove",
-    "appearance": "Apariencia"
+    "appearance": "Apariencia",
+    "skipToContent": "Saltar al contenido",
+    "withBadge": "{{label}} ({{count}} pendientes)"
   },
   "sidebar": {
     "trashRestored": "Se ha restaurado {{name}}.",
@@ -173,7 +175,9 @@
     "resumeTitle": "Seguir donde ibas",
     "resumeSubtitle": "Tu lectura pendiente y tus espacios activos más recientes",
     "quotedQuery": "«{{query}}»",
-    "clearSearch": "Borrar la búsqueda"
+    "clearSearch": "Borrar la búsqueda",
+    "openPad": "Abrir {{title}}",
+    "resultsCount": "{{count}} pad(s)"
   },
   "search": {
     "placeholder": "Buscar en los pads…",
@@ -637,7 +641,10 @@
     "emptyColumnDescription": "Arrastra una tarjeta aquí o crea la primera.",
     "addCard": "Añadir una tarjeta",
     "emptyBoardTitle": "Aún no hay columnas",
-    "emptyBoardDescription": "Crea una primera columna para organizar tus tarjetas, por ejemplo Por hacer, En curso y Hecho."
+    "emptyBoardDescription": "Crea una primera columna para organizar tus tarjetas, por ejemplo Por hacer, En curso y Hecho.",
+    "columnLabel": "Columna {{title}}, {{count}} tarjeta(s)",
+    "renameColumn": "Renombrar la columna {{title}}",
+    "cardMoved": "Tarjeta {{title}} movida a {{column}}"
   },
   "documentPad": {
     "calloutNote": "Nota",

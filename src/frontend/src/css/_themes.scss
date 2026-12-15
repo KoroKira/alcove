@@ -290,3 +290,37 @@ html[data-dark="0"] {
   &:hover { background: rgba(var(--ap-accent-rgb), 0.22); }
   &:disabled { cursor: default; opacity: 0.5; }
 }
+
+/* ── Screen-reader utilities ── */
+/* Visually hidden but announced (live regions, result counts). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Skip link: hidden until focused, then a matte violet chip top-left. */
+.skip-link {
+  position: fixed;
+  top: -48px;
+  left: 12px;
+  z-index: 10000;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--ap-accent);
+  color: var(--ap-on-accent, #fff);
+  font-size: var(--ap-text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  transition: top 0.15s ease;
+  &:focus-visible { top: 12px; }
+}
+
+/* Programmatic focus targets (skip-link destination, onboarding headings)
+   should not draw a ring; they are not interactive. */
+#main-content:focus,
+.onboarding__h1:focus,
+.onboarding__h2:focus { outline: none; }

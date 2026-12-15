@@ -318,3 +318,14 @@ describe('PadSidebar tags and language flags readability (anti-slop)', () => {
     expect(screen.getByRole('button', { name: '中文' }).textContent).toContain('ZH');
   });
 });
+
+// Screen-reader journey (issue #33): labelled complementary landmark,
+// files heading, and a filter field with a real label (not placeholder-only).
+describe("PadSidebar accessibility", () => {
+  it("labels the complementary landmark, the files heading and the filter", () => {
+    render(<PadSidebar {...baseProps()} />);
+    expect(screen.getByRole("complementary", { name: "sidebar.files" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: /SIDEBAR\.FILES/i })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "sidebar.filter" })).toBeInTheDocument();
+  });
+});

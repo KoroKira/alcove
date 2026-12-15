@@ -8,7 +8,9 @@
     "review": "Reviews",
     "favorites": "Reading list / favorites",
     "add": "Add to Alcove",
-    "appearance": "Appearance"
+    "appearance": "Appearance",
+    "skipToContent": "Skip to content",
+    "withBadge": "{{label}} ({{count}} due)"
   },
   "sidebar": {
     "trashRestored": "{{name}} was restored.",
@@ -173,7 +175,9 @@
     "resumeTitle": "Pick up where you left off",
     "resumeSubtitle": "Your pending reading and your most recent active spaces",
     "quotedQuery": "“{{query}}”",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "openPad": "Open {{title}}",
+    "resultsCount": "{{count}} pad(s)"
   },
   "search": {
     "placeholder": "Search in pads…",
@@ -637,7 +641,10 @@
     "emptyColumnDescription": "Drop a card here, or create the first one.",
     "addCard": "Add a card",
     "emptyBoardTitle": "No columns yet",
-    "emptyBoardDescription": "Create a first column to organize your cards — for example To do, In progress, Done."
+    "emptyBoardDescription": "Create a first column to organize your cards — for example To do, In progress, Done.",
+    "columnLabel": "Column {{title}}, {{count}} card(s)",
+    "renameColumn": "Rename column {{title}}",
+    "cardMoved": "Card {{title}} moved to {{column}}"
   },
   "documentPad": {
     "calloutNote": "Note",

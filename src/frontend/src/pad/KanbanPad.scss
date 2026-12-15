@@ -669,3 +669,13 @@
 
   .ap-empty { padding: var(--ap-space-6) var(--ap-space-5); }
 }
+
+.kanban__col-title-button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 2px 4px;
+  text-align: left;
+  &:hover { color: var(--ap-accent); }
+}
