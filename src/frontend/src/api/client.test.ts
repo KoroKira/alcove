@@ -105,6 +105,39 @@ describe('apiFetch raw variant', () => {
     }));
   });
 
+  it('passes FormData through untouched without forcing a JSON Content-Type', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    const fd = new FormData();
+    fd.append('file', new Blob(['x']), 'a.pdf');
+    const res = await apiFetch('/api/ingest/pdf', { method: 'POST', body: fd });
+    expect(res.status).toBe(200);
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
+    expect(init.body).toBe(fd);
+    expect(init.headers).toBeUndefined();
+    expect(init.credentials).toBe('include');
+  });
+
+  it('keeps the raw streaming body and caller AbortSignal for SSE callers', async () => {
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('data: {"kind":"done"}\n'));
+        controller.close();
+      },
+    });
+    const fetchMock = vi.fn().mockResolvedValue(new Response(stream, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const ctrl = new AbortController();
+    const res = await apiFetch('/api/ai/pull', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'llama3.2' }),
+      signal: ctrl.signal,
+    });
+    expect(fetchMock.mock.calls[0]![1].signal).toBe(ctrl.signal);
+    await expect(res.text()).resolves.toContain('"kind":"done"');
+  });
+
   it('retries transient GET 5xx only when opted in, never POST by default', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(json({}, 503))

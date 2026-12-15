@@ -215,7 +215,7 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
     setPullLogs([]);
 
     try {
-      const resp = await fetch('/api/ai/pull', {
+      const resp = await apiFetch('/api/ai/pull', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: modelId }),

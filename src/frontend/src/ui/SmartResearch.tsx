@@ -21,7 +21,7 @@ interface ResearchResult {
 async function runResearch(
   topic: string, lang: string, length: string, depth: number, onProgress: (msg: string) => void,
 ): Promise<ResearchResult | null> {
-  const resp = await fetch('/api/research', {
+  const resp = await apiFetch('/api/research', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ topic, lang, length, depth }),
   });
