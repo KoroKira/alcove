@@ -17,7 +17,7 @@ requests==2.34.2
 sqlalchemy==2.0.51
 alembic==1.18.5
 greenlet==3.5.4
-posthog==7.35.5
+posthog==8.16.1
 redis==8.1.0
 # Single PostgreSQL driver: asyncpg (SQLAlchemy async + Alembic async env).
 python-multipart==0.0.32
