@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
-import { SHORTCUTS, SHORTCUT_GROUPS } from '../constants/shortcuts';
+import { SHORTCUTS, SHORTCUT_GROUPS, displayShortcutKey } from '../constants/shortcuts';
 import { Input } from './primitives';
 import './ShortcutOverlay.scss';
 
@@ -20,14 +20,16 @@ export default function ShortcutOverlay({ onClose }: Props) {
     return () => document.removeEventListener('keydown', handler, true);
   }, [onClose]);
 
+  const platform = typeof navigator !== 'undefined' ? navigator.platform : '';
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
     return SHORTCUT_GROUPS.map(group => ({
       group,
       items: SHORTCUTS.filter(s => s.group === group).filter(s =>
-        !q || t(s.descKey).toLowerCase().includes(q) || s.keys.join('+').toLowerCase().includes(q)),
+        !q || t(s.descKey).toLowerCase().includes(q)
+          || s.keys.map(k => displayShortcutKey(k, platform)).join('+').toLowerCase().includes(q)),
     })).filter(g => g.items.length > 0);
-  }, [query, t]);
+  }, [query, t, platform]);
 
   return (
     <div className="shortcut__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -55,7 +57,7 @@ export default function ShortcutOverlay({ onClose }: Props) {
                   <span className="shortcut__keys">
                     {item.keys.map((k, j) => (
                       <React.Fragment key={j}>
-                        <kbd className="shortcut__key">{k}</kbd>
+                        <kbd className="shortcut__key">{displayShortcutKey(k, platform)}</kbd>
                         {j < item.keys.length - 1 && <span className="shortcut__plus">+</span>}
                       </React.Fragment>
                     ))}

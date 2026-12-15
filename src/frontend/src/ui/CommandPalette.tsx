@@ -99,7 +99,7 @@ const CommandPalette: React.FC<Props> = ({
   const wrap = (fn: () => void) => () => { fn(); onClose(); };
 
   const commands: Command[] = [
-    { id: 'new-canvas',   label: t('command.newCanvas'),    icon: <Plus size={15} />,          kbd: '⌘N',  action: wrap(onNewCanvas) },
+    { id: 'new-canvas',   label: t('command.newCanvas'),    icon: <Plus size={15} />,          action: wrap(onNewCanvas) },
     { id: 'new-doc',      label: t('command.newNote'),      icon: <FileText size={15} />,      action: wrap(onNewDocument) },
     ...(onNewKanban ? [{ id: 'new-kanban', label: t('command.newKanban'),  icon: <Columns3 size={15} />, action: wrap(onNewKanban) }] : []),
     ...(onNewGantt  ? [{ id: 'new-gantt',  label: t('command.newGantt'),   icon: <GanttChart size={15} />, action: wrap(onNewGantt) }] : []),

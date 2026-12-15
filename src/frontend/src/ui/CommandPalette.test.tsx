@@ -25,6 +25,12 @@ const callbacks = {
 };
 
 describe('CommandPalette accessibility', () => {
+  it('does not badge New Canvas with ⌘N (that opens the template picker)', () => {
+    render(<CommandPalette tabs={[]} {...callbacks} />);
+    const option = screen.getByRole('option', { name: /command\.newCanvas/ });
+    expect(option.textContent).not.toContain('⌘N');
+  });
+
   it('announces itself as a modal and keeps focus inside until it closes', () => {
     function Harness() {
       const [open, setOpen] = React.useState(false);
