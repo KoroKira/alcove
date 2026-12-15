@@ -18,7 +18,7 @@
     "katex": "^0.19.0",
     "lodash.isequal": "^4.5.0",
     "lodash.throttle": "^4.1.1",
-    "lucide-react": "^0.488.0",
+    "lucide-react": "^1.91.0",
     "marked": "^18.0.5",
     "mermaid": "^11.16.1",
     "monaco-editor": "^0.56.0",
