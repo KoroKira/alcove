@@ -1,24 +1,68 @@
 version: 2
 updates:
+  # GitHub Actions: one grouped pull request at a time, majors included
+  # (they are reviewed as a single tested batch).
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 1
+    cooldown: {default-days: 7}
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # Python dependencies: minor/patch grouped, majors handled in
+  # deliberate internal batches instead of individual Dependabot PRs.
   - package-ecosystem: pip
     directory: /src/backend
     schedule: {interval: weekly}
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
+    cooldown: {default-days: 7}
     groups: {python-minor: {update-types: [minor, patch]}}
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # Frontend dependencies: same policy as pip.
   - package-ecosystem: npm
     directory: /src/frontend
     schedule: {interval: weekly}
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
+    cooldown: {default-days: 7}
     groups: {frontend-minor: {update-types: [minor, patch]}}
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # Docker base images: no major bumps from Dependabot. Runtime images
+  # (python, node) are also pinned against minor jumps, since e.g.
+  # python 3.11 to 3.15 is only a semver minor but still a runtime
+  # migration that must be validated internally first.
   - package-ecosystem: docker
     directory: /
     schedule: {interval: monthly}
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 2
+    cooldown: {default-days: 7}
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "python"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "node"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+
+  # Compose images: no major bumps from Dependabot. Database images
+  # (postgres, pgvector) are also pinned against minor jumps, since
+  # they need a planned data migration / ALTER EXTENSION, not a bump.
   - package-ecosystem: docker-compose
     directory: /
     schedule: {interval: monthly}
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
+    cooldown: {default-days: 7}
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "pgvector/pgvector"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
