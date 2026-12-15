@@ -247,6 +247,21 @@ class ReviewCardSummary(TypedDict):
     state: str
 
 
+class SimilarPadsArgs(TypedDict):
+    pad_id: str
+    limit: NotRequired[int]
+
+
+class SimilarPadSummary(TypedDict):
+    pad_id: str
+    title: str
+    score: float
+
+
+class SimilarPadsResult(TypedDict):
+    similar: List[SimilarPadSummary]
+
+
 class ReviewQueueResult(TypedDict):
     total: int
     due_today: int
@@ -460,6 +475,22 @@ _TOOLS.extend([
         },
     },
     {
+        "name": "similar_pads",
+        "description": (
+            "Pads semantically closest to a given pad (centroid cosine "
+            "over stored embeddings, read-only). Use it to build a "
+            "thematic dossier or spot near-duplicates before writing."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "pad_id": {"type": "string"},
+                "limit": {"type": "integer", "default": 5, "minimum": 1, "maximum": 20},
+            },
+            "required": ["pad_id"],
+        },
+    },
+    {
         "name": "append_to_pad",
         "description": (
             "Append Markdown to the end of an existing DOCUMENT pad. Never "
@@ -543,7 +574,7 @@ _TOOLS.append({
     },
 })
 
-_READ_TOOLS = frozenset({"search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue"})
+_READ_TOOLS = frozenset({"search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue", "similar_pads"})
 # Tools that change existing text. Each one must be versioned and confirmed (see
 # test_no_tool_can_delete_and_only_edit_pad_changes_existing_text).
 _VERSIONED_EDIT_TOOLS = frozenset({"edit_pad"})
@@ -594,6 +625,11 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
         return True
     if name == "review_queue":
         return "limit" not in args or (type(args["limit"]) is int and 1 <= args["limit"] <= 50)
+    if name == "similar_pads":
+        return (
+            isinstance(args.get("pad_id"), str) and len(args["pad_id"]) <= 64
+            and ("limit" not in args or (type(args["limit"]) is int and 1 <= args["limit"] <= 20))
+        )
     if name == "append_to_pad":
         return (
             isinstance(args.get("pad_id"), str) and len(args["pad_id"]) <= 64
@@ -1088,6 +1124,49 @@ async def _tool_review_queue(
     }
 
 
+async def _tool_similar_pads(
+    args: SimilarPadsArgs, user_id: UUID, session: AsyncSession,
+) -> SimilarPadsResult:
+    from collections import defaultdict
+
+    from database.models.embedding_model import PadEmbedding
+    from services.similarity import centroid, cosine
+
+    try:
+        target_id = UUID(args["pad_id"])
+    except (ValueError, TypeError):
+        raise ValueError("invalid pad_id")
+    rows = (await session.execute(
+        sa_select(PadEmbedding.pad_id, PadEmbedding.embedding, PadStore.display_name)
+        .join(PadStore, PadStore.id == PadEmbedding.pad_id)
+        .where(PadStore.owner_id == user_id, PadStore.deleted_at.is_(None))
+    )).all()
+    vectors: dict[UUID, list] = defaultdict(list)
+    titles: dict[UUID, str] = {}
+    for pad_id, embedding, title in rows:
+        if embedding:
+            vectors[pad_id].append(embedding)
+            titles[pad_id] = title
+    target = centroid(vectors.get(target_id, []))
+    if target is None:
+        return {"similar": []}
+    scored = []
+    for pad_id, pad_vectors in vectors.items():
+        if pad_id == target_id:
+            continue
+        c = centroid(pad_vectors)
+        if c is not None:
+            scored.append((cosine(target, c), pad_id))
+    scored.sort(reverse=True)
+    limit = int(args.get("limit") or 5)
+    return {
+        "similar": [
+            {"pad_id": str(pid), "title": titles[pid], "score": round(score, 3)}
+            for score, pid in scored[:limit] if score >= 0.35
+        ]
+    }
+
+
 async def _tool_append_to_pad(
     args: AppendToPadArgs, user_id: UUID, session: AsyncSession,
 ) -> AppendToPadResult:
@@ -1326,6 +1405,7 @@ _TOOL_HANDLERS = {
     "list_pads": _tool_list_pads,
     "workspace_overview": _tool_workspace_overview,
     "review_queue": _tool_review_queue,
+    "similar_pads": _tool_similar_pads,
     "write_note": _tool_write_note,
     "organize_pad": _tool_organize_pad,
     "append_to_pad": _tool_append_to_pad,

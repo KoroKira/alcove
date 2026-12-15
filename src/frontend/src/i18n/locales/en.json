@@ -69,7 +69,8 @@
     "folderName": "Folder name",
     "createFolderAction": "Create the folder",
     "cancelFolderCreation": "Cancel folder creation",
-    "clearFilter": "Clear filter"
+    "clearFilter": "Clear filter",
+    "libraryHealth": "Duplicates & clusters"
   },
   "contextMenu": {
     "rename": "Rename",
@@ -1564,5 +1565,21 @@
     "descQwenCoder1_5b": "Compact version of Coder. Useful for fast code completion on constrained machines.",
     "descGemma3_12b": "Google's Gemma 3 12B. Needs 16+ GB of RAM. Very high quality with multimodal support.",
     "descMistralSmall": "Mistral AI's \"small\" model is still very powerful. Needs 16-32 GB of RAM."
+  },
+  "libraryHealth": {
+    "title": "Duplicates & clusters",
+    "loading": "Analysing your library…",
+    "loadError": "Analysis unavailable right now.",
+    "duplicatesTitle": "Probable duplicates",
+    "noDuplicates": "No probable duplicates. Your library is clean.",
+    "sameSource": "Same source",
+    "sameTitle": "Same title",
+    "nearDuplicate": "{{score}}% similar",
+    "clustersTitle": "Suggested clusters",
+    "noClusters": "No cluster to suggest: everything is filed, or not enough close pads.",
+    "clusterCount": "{{count}} unfiled pads",
+    "moveToFolder": "Move to \"{{folder}}\"",
+    "moved": "Filed",
+    "moveError": "Move failed, try again."
   }
 }

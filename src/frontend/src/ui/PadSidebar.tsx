@@ -23,6 +23,7 @@ import {
   Telescope,
   BookOpen,
   GraduationCap,
+  Copy,
   Sigma,
   Trash2,
   X,
@@ -103,6 +104,7 @@ interface PadSidebarProps {
   onSmartResearch?: (() => void) | undefined;
   onFlashcardStudio?: (() => void) | undefined;
   onReviewDashboard?: (() => void) | undefined;
+  onLibraryHealth?: (() => void) | undefined;
   onNewLatex?: (() => void) | undefined;
 }
 
@@ -158,6 +160,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   onSmartResearch,
   onFlashcardStudio,
   onReviewDashboard,
+  onLibraryHealth,
 }) => {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
@@ -714,6 +717,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           {onImportObsidian && <button role="menuitem" onClick={() => { onImportObsidian(); setToolsOpen(false); }}><Upload size={15} />{t('sidebar.importObsidian')}</button>}
           {onFlashcardStudio && <button role="menuitem" onClick={() => { onFlashcardStudio(); setToolsOpen(false); }}><BookOpen size={15} />{t('sidebar.flashcards')}{dueFlashcards > 0 && <Badge tone="accent">{dueFlashcards}</Badge>}</button>}
           {onReviewDashboard && <button role="menuitem" onClick={() => { onReviewDashboard(); setToolsOpen(false); }}><GraduationCap size={15} />{t('sidebar.review')}</button>}
+          {onLibraryHealth && <button role="menuitem" onClick={() => { onLibraryHealth(); setToolsOpen(false); }}><Copy size={15} />{t('sidebar.libraryHealth')}</button>}
         </div>
       )}
 
