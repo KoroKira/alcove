@@ -24,6 +24,11 @@ function response(id: string): Response {
 
 afterEach(() => vi.unstubAllGlobals());
 
+async function confirmPlan() {
+  fireEvent.click(await screen.findByRole('button', { name: 'obsidian.confirmImport' }));
+}
+
+
 describe('ObsidianImport', () => {
   it('imports vault Markdown notes with their folders and reports created pads', async () => {
     const fetchMock = vi.fn()
@@ -47,6 +52,9 @@ describe('ObsidianImport', () => {
       },
     });
 
+    expect(await screen.findByText('obsidian.planTitle')).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    await confirmPlan();
     expect(await screen.findByText('obsidian.summary:2')).toBeInTheDocument();
     expect(screen.getByText('Overview')).toBeInTheDocument();
     expect(screen.getByText('Design')).toBeInTheDocument();
@@ -148,6 +156,7 @@ describe('ObsidianImport', () => {
     });
 
     const dialog = screen.getByRole('dialog', { name: 'obsidian.title' });
+    await confirmPlan();
     const close = await screen.findByRole('button', { name: 'obsidian.closeBusy' });
     expect(dialog).toHaveAttribute('aria-busy', 'true');
     expect(close).toHaveAttribute('aria-disabled', 'true');
@@ -181,6 +190,7 @@ describe('ObsidianImport', () => {
       target: { files: [note('Vault/First.md', 'first'), note('Vault/Second.md', 'second')] },
     });
 
+    await confirmPlan();
     expect(await screen.findByText('obsidian.summary:1')).toBeInTheDocument();
     expect(screen.getByText('Storage temporarily unavailable')).toBeInTheDocument();
     expect(onImported).toHaveBeenCalledWith(['pad-second']);
@@ -199,6 +209,7 @@ describe('ObsidianImport', () => {
       target: { files: [note('Vault/First.md', 'first'), note('Vault/Second.md', 'second')] },
     });
 
+    await confirmPlan();
     const progress = await screen.findByRole('progressbar', { name: 'obsidian.progressLabel' });
     await waitFor(() => expect(progress).toHaveAttribute('aria-valuenow', '1'));
     expect(progress).toHaveAttribute('aria-valuemax', '2');
@@ -227,6 +238,7 @@ describe('ObsidianImport', () => {
       target: { files: [note('Vault/First.md', 'first'), note('Vault/Second.md', 'second')] },
     });
 
+    await confirmPlan();
     expect(await screen.findByText('obsidian.summary:1')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'obsidian.retryFailures:1' }));
 

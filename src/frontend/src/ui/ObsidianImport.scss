@@ -220,3 +220,25 @@
 
   &:hover { background: rgba(var(--ap-accent2-rgb), 0.18); }
 }
+
+.obs-import__plan-title {
+  color: var(--ap-text0);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.obs-import__plan-line {
+  color: var(--ap-text2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.obs-import__result-warn {
+  color: var(--ap-text2);
+  font-size: 10px;
+  flex-shrink: 0;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -249,6 +249,9 @@ class NewPadRequest(BaseModel):
     # callers create-and-fill in one round trip (e.g. the RAG chat's
     # "Add to notebook" button doesn't need a second PUT).
     content: Optional[str] = None
+    # Optional initial structured data for database/kanban/gantt pads
+    # (Notion CSV databases import atomically, no create-then-PUT window).
+    data: Optional[dict] = None
     folder: Optional[str] = Field(default=None, max_length=80)
     # Provenance attached at creation (Recall import): tags + source URL in
     # the same round trip instead of create + PUT tags + PUT card-meta.
@@ -408,6 +411,7 @@ async def create_new_pad(
                     display_name=display_name,
                     pad_type=pad_type,
                     content=req.content if pad_type == "document" else None,
+                    data=req.data,
                     folder=req.folder,
                     tags=req.tags,
                     source_url=req.source_url,
@@ -451,6 +455,8 @@ async def create_new_pad(
             ]}
         elif pad_type == "gantt":
             pad.data = {"tasks": []}
+        if req.data is not None and pad_type in ("database", "kanban", "gantt"):
+            pad.data = req.data
         elif pad_type == "latex":
             pad.data = {"source": ""}
         elif pad_type == "database":

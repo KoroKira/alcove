@@ -1340,14 +1340,14 @@
     "dailyHint": "Journal quotidien auto-généré"
   },
   "obsidian": {
-    "title": "Importer depuis Obsidian",
-    "emptyError": "Aucune note Markdown trouvée dans cette sélection.",
+    "title": "Importer depuis Obsidian / Notion",
+    "emptyError": "Aucune note Markdown ni base CSV trouvée dans cette sélection.",
     "archiveError": "Archive illisible.",
     "closeBusy": "Import en cours, fermeture indisponible",
     "close": "Fermer l'import",
     "closeWait": "Attends la fin de l'import pour fermer cette fenêtre.",
-    "dropTitle": "Glisse ton vault .zip ou tes fichiers .md ici",
-    "dropSub": "Archive zip du vault, fichiers individuels ou tout un dossier. Frontmatter, tags et wikilinks sont convertis.",
+    "dropTitle": "Glisse ton vault Obsidian ou ton export Notion (.zip, .md, .csv) ici",
+    "dropSub": "Archive zip, fichiers individuels ou tout un dossier. Frontmatter, tags, wikilinks et liens Notion sont convertis ; les CSV deviennent des pads base de données.",
     "dropNote": "Les notes sont importées avec leurs dossiers ; les images et pièces jointes ne le sont pas encore.",
     "selectFiles": "Sélectionner des fichiers",
     "selectFolder": "Sélectionner un dossier",
@@ -1356,7 +1356,13 @@
     "summary": "{{count}} note importée ✓",
     "summary_plural": "{{count}} notes importées ✓",
     "retryFailures": "Réessayer les {{count}} échec",
-    "retryFailures_plural": "Réessayer les {{count}} échecs"
+    "retryFailures_plural": "Réessayer les {{count}} échecs",
+    "planTitle": "Rapport avant import (rien n'est encore écrit)",
+    "planSummary": "{{notes}} notes · {{databases}} bases CSV · {{folders}} dossiers",
+    "planDuplicates": "{{count}} vue(s) CSV en double ignorée(s) au profit du fichier _all.csv complet",
+    "planNotion": "{{count}} identifiant(s) Notion retiré(s) des titres (conservés dans les propriétés)",
+    "planIdempotent": "Ré-importer le même export inchangé ne crée pas de doublons.",
+    "confirmImport": "Importer"
   },
   "recall": {
     "title": "Importer depuis Recall",

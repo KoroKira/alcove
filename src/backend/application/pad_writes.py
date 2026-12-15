@@ -135,6 +135,7 @@ class PadWriteService:
         pad_type: str,
         content: Optional[str],
         folder: Optional[str] = None,
+        data: Optional[dict[str, Any]] = None,
         tags: Optional[list[str]] = None,
         source_url: Optional[str] = None,
         source_type: Optional[str] = None,
@@ -147,6 +148,15 @@ class PadWriteService:
             raise ValidationError("Unsupported pad type")
         if content is not None and len(content) > MAX_DATA_BYTES:
             raise ValidationError("Initial content exceeds the 2 MB API limit")
+        # Atomic create-and-fill for structured pads (Notion CSV import):
+        # the rows land in the same transaction as the pad, so a failed
+        # import never leaves an empty database pad behind.
+        if data is not None:
+            if pad_type not in {"database", "kanban", "gantt"}:
+                raise ValidationError("Initial data is only supported for database, kanban and gantt pads")
+            if not isinstance(data, dict):
+                raise ValidationError("Initial data must be an object")
+            _check_size(data)
         folder = folder.strip() if folder else None
         folder = folder or None
         if folder and len(folder) > 80:
@@ -172,6 +182,8 @@ class PadWriteService:
         # that do not send a folder, while including it for imports.
         if folder:
             payload["folder"] = folder
+        if data is not None:
+            payload["data"] = data
         if clean_tags:
             payload["tags"] = clean_tags
         if source_url:
@@ -183,7 +195,8 @@ class PadWriteService:
         if replay is not None:
             return replay, True
 
-        data = stamp_schema_version(_initial_data(principal.id, pad_type, content))
+        initial = data if data is not None else _initial_data(principal.id, pad_type, content)
+        data = stamp_schema_version(initial)
         validate_pad_data(pad_type, data)
         _check_size(data)
         pad = PadStore(

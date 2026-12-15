@@ -252,6 +252,7 @@ async def create_pad(
             display_name=body.display_name,
             pad_type=body.pad_type,
             content=body.content,
+            data=body.data,
             idempotency_key=idempotency_key,
         )
         response.status_code = status.HTTP_200_OK if replayed else status.HTTP_201_CREATED

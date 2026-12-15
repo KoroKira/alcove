@@ -79,6 +79,9 @@ class CreatePadRequest(StrictModel):
     display_name: StrictStr = Field(min_length=1, max_length=100)
     pad_type: Literal["canvas", "document", "kanban", "gantt", "latex", "database"] = "canvas"
     content: Optional[StrictStr] = Field(default=None, max_length=2_000_000)
+    # Initial structured data (database/kanban/gantt only, enforced by
+    # PadWriteService); lets importers create-and-fill atomically.
+    data: Optional[PadContent] = None
 
 
 class PadDataUpdateRequest(StrictModel):

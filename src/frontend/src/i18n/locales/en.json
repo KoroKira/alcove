@@ -1340,14 +1340,14 @@
     "dailyHint": "Auto-generated daily journal"
   },
   "obsidian": {
-    "title": "Import from Obsidian",
-    "emptyError": "No Markdown note found in this selection.",
+    "title": "Import from Obsidian / Notion",
+    "emptyError": "No Markdown note or CSV database found in this selection.",
     "archiveError": "Unreadable archive.",
     "closeBusy": "Import in progress, closing unavailable",
     "close": "Close import",
     "closeWait": "Wait for the import to finish before closing this window.",
-    "dropTitle": "Drop your vault .zip or your .md files here",
-    "dropSub": "Vault zip archive, individual files or a whole folder. Frontmatter, tags and wikilinks are converted.",
+    "dropTitle": "Drop your Obsidian vault or Notion export (.zip, .md, .csv) here",
+    "dropSub": "Zip archive, individual files or a whole folder. Frontmatter, tags, wikilinks and Notion links are converted; CSV files become database pads.",
     "dropNote": "Notes are imported with their folders; images and attachments are not yet.",
     "selectFiles": "Select files",
     "selectFolder": "Select a folder",
@@ -1356,7 +1356,13 @@
     "summary": "{{count}} note imported ✓",
     "summary_plural": "{{count}} notes imported ✓",
     "retryFailures": "Retry the {{count}} failure",
-    "retryFailures_plural": "Retry the {{count}} failures"
+    "retryFailures_plural": "Retry the {{count}} failures",
+    "planTitle": "Pre-import report (nothing written yet)",
+    "planSummary": "{{notes}} notes · {{databases}} CSV databases · {{folders}} folders",
+    "planDuplicates": "{{count}} duplicate CSV view(s) skipped in favour of the complete _all.csv file",
+    "planNotion": "{{count}} Notion id(s) removed from titles (kept in properties)",
+    "planIdempotent": "Re-importing the same unchanged export creates no duplicates.",
+    "confirmImport": "Import"
   },
   "recall": {
     "title": "Import from Recall",
