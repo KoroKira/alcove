@@ -28,6 +28,9 @@ jobs:
         working-directory: src/backend
         run: python -m pytest tests/ -v
 
+      - name: Run CLI tests
+        run: python -m pytest cli/tests -q
+
   database-integration:
     runs-on: ubuntu-latest
     services:
