@@ -1,12 +1,56 @@
 # Durcissement sécurité — console Keycloak (#108) et réseau ingress (#111)
 
-État au 2026-12-15 : la console d'administration Keycloak répond en public
-sur `auth-alcove.codicam.fr/admin/...` sans Cloudflare Access ni rate-limit
-de login, et un conteneur étranger (`memoricam-real-test-api`) partage le
-réseau Docker `alcove_ingress` avec le pad et Keycloak de production.
-Ce document sépare ce qui est corrigé dans le repo de ce qui exige une
-action opérateur explicite (Cloudflare, tunnel, autres stacks) — rien de
-la partie opérateur n'est appliqué automatiquement.
+État initial au 2026-12-15 : la console d'administration Keycloak répondait
+en public sur `auth-alcove.codicam.fr/admin/...` sans Cloudflare Access, et
+un conteneur étranger (`memoricam-real-test-api`) partageait le réseau
+Docker `alcove_ingress` avec le pad et Keycloak de production. Les deux
+sont corrigés depuis (voir statut du 2026-12-16 ci-dessous). Ce document
+sépare ce qui est corrigé dans le repo de ce qui exige une action
+opérateur explicite (Cloudflare, tunnel, autres stacks) : rien de la
+partie opérateur n'est appliqué automatiquement.
+
+## Statut au 2026-12-16 (prod d865f1a, probes lecture seule)
+
+Opérateur appliqué le 2026-12-16 au matin sur autorisation de Guilhem,
+re-vérifié le même jour (run coordination 09h30) :
+
+- **#108 fermée.** `GET /admin/master/console/` répond 302 vers
+  Cloudflare Access (`www-authenticate: Cloudflare-Access`), plus vers
+  le login Keycloak. Realms durcis par `scripts/harden-keycloak-realm.sh
+  --apply` (brute-force master failureFactor 5, password policies,
+  événements login/admin, inscription fermée), lockout prouvé live sur
+  compte dummy (5 échecs, verrouillage temporaire). Complément
+  optionnel restant : règle WAF rate-limit sur les endpoints
+  login/token, seulement sur demande explicite.
+- **#111 : isolation faite, décision restante.** `alcove_ingress` ne
+  contient plus que les 5 membres allowlistés (demo-proxy, landing,
+  cloudflared, pad, keycloak) ; memoricam est sur son réseau dédié ;
+  `scripts/check-ingress-network.sh` tourne en timer horaire. IP du
+  tunnel épinglée côté stack cloudflared, concordante avec
+  `DEMO_TRUSTED_PROXY_CIDR`. Reste une décision produit : exposition
+  publique de `git.codicam.fr` (200, sert Gitea, sans Access) assumée
+  ou restreinte.
+- **#105 : reste la landing.** App et démo : headers complets,
+  `/docs` `/redoc` `/openapi.json` en 404, endpoints sans session 401,
+  écritures démo 403. La landing sert encore l'ancienne conf (HSTS
+  Cloudflare seul, conteneur `nginx:stable-alpine` du 2026-12-14) :
+  redéployer depuis le repo puis re-prober.
+- **#106 : restes connus.** Images à jour en prod (Postgres 16.16,
+  pgvector 0.8.7, Redis 8.12.2, Ollama 0.40.22, Keycloak 26.8.2).
+  Restent la collation glibc (procédure ci-dessous, fenêtre de
+  maintenance) et `ollama-cpu` 0.34.0 hors stack Alcove.
+- **#109 : sidecar LaTeX déployé** healthy en prod et démo, démo
+  `LATEX_ENABLED=true` ; l'app prod garde `LATEX_ENABLED=false`
+  (kill switch) : activation + compilation réelle de contrôle
+  restent à faire côté opérateur.
+- **#110 : toujours ouvert.** `/srv/backups/alcove` à 33 Go (148
+  entrées le 2026-12-16), cron de prune historique toujours cassé,
+  timers prune/drill non installés : voir `docs/BACKUPS.md`.
+- **#112 : reste le scan de l'image construite** (trivy fs bloquant,
+  lockfile hashé et `pids_limit` déployés et vérifiés en prod).
+
+L'audit du 2026-12-15 plus bas est conservé comme historique ; en cas
+de contradiction, ce statut du 2026-12-16 fait foi.
 
 ## Corrigé dans le repo
 
@@ -135,7 +179,7 @@ sur le réseau ingress (`ipv4_address:`), puis poser la même valeur dans
 `docker network inspect alcove_ingress` que l'adresse correspond, et que
 le rate-limit démo distingue bien deux IP clientes.
 
-## Audit du 2026-12-15 après déploiement de main 9ad6e8d (issues #105 à #112)
+## Audit du 2026-12-15 après déploiement de main 9ad6e8d (issues #105 à #112, historique)
 
 Vérifié en production, lecture seule, après le déploiement du
 2026-12-15 14:46 (main `9ad6e8d`, PR #128, #129, #130, #136, #139,
