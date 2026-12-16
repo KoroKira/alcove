@@ -331,7 +331,7 @@
   color: var(--ap-text1);
   background: var(--ap-bg1);
   border: 1px solid var(--ap-bg2);
-  border-radius: 999px;
+  border-radius: var(--ap-radius-sm);
 
   &--accent {
     color: color-mix(in srgb, var(--ap-accent2) 55%, var(--ap-text0));

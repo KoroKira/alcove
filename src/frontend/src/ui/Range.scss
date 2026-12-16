@@ -15,32 +15,59 @@
   }
 
   &__input {
+    /* Alcove violet, not the inherited Excalidraw orange (lot 11);
+       28px hit area around the 4px track for touch. */
     width: 100%;
-    height: 4px;
+    height: 28px;
     -webkit-appearance: none;
     appearance: none;
-    background: var(--range-track-filled);
-    border-radius: 2px;
+    background: transparent;
     outline: none;
+    cursor: pointer;
+
+    &::-webkit-slider-runnable-track {
+      height: 4px;
+      background: linear-gradient(to right, var(--ap-accent, #534ab7) var(--range-pct, 0%), var(--ap-bg3) var(--range-pct, 0%));
+      border-radius: 2px;
+    }
+
+    &::-moz-range-track {
+      height: 4px;
+      background: var(--ap-bg3);
+      border-radius: 2px;
+    }
+
+    &::-moz-range-progress {
+      height: 4px;
+      background: var(--ap-accent, #534ab7);
+      border-radius: 2px;
+    }
 
     &::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: var(--slider-thumb-size);
-      height: var(--slider-thumb-size);
-      background: var(--range-thumb-color);
+      width: 20px;
+      height: 20px;
+      margin-top: -8px;
+      background: var(--ap-accent, #534ab7);
       border-radius: 50%;
       cursor: pointer;
-      border: none;
+      border: 2px solid var(--ap-bg0);
     }
 
     &::-moz-range-thumb {
-      width: var(--slider-thumb-size);
-      height: var(--slider-thumb-size);
-      background: var(--range-thumb-color);
+      width: 16px;
+      height: 16px;
+      background: var(--ap-accent, #534ab7);
       border-radius: 50%;
       cursor: pointer;
-      border: none;
+      border: 2px solid var(--ap-bg0);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ap-accent, #534ab7);
+      outline-offset: 2px;
+      border-radius: var(--ap-radius-sm, 8px);
     }
   }
 

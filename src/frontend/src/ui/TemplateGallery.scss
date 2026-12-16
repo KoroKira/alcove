@@ -55,7 +55,7 @@
     gap: 6px;
     padding: var(--ap-space-4);
     text-align: left;
-    transition: all var(--ap-motion-fast);
+    transition: border-color var(--ap-motion-fast), background-color var(--ap-motion-fast);
 
     &:hover {
       background: rgba(var(--ap-accent-rgb), 0.06);
@@ -71,7 +71,17 @@
   &__card:disabled { cursor: wait; opacity: 0.65; }
 
   @media (max-width: 768px) {
-    &__grid { grid-template-columns: 1fr 1fr; }
-    &__card { min-height: 44px; }
+    &__grid { grid-template-columns: 1fr 1fr; gap: var(--ap-space-2); }
+    /* Cards measured 296-314px tall at 390/360px: tighter padding and
+       a 3-line description cap keep the grid scannable (lot 11). */
+    &__card { min-height: 44px; padding: var(--ap-space-3); }
+    &__desc {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    &__search { flex-basis: 100%; max-width: none; }
+    &__clone { margin-top: auto; }
   }
 }

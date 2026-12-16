@@ -40,15 +40,16 @@ export const Range = ({
       if (showValueBubble && valueRef.current) {
         const valueElement = valueRef.current;
         const inputWidth = rangeElement.offsetWidth;
-        const thumbWidth = 16; // Match the --slider-thumb-size CSS variable
+        const thumbWidth = 20;
         const position =
           ((value - min) / (max - min)) * (inputWidth - thumbWidth) + thumbWidth / 2;
         valueElement.style.left = `${position}px`;
       }
       
-      // Calculate percentage for gradient
+      // Filled-track percentage, consumed by Range.scss (Alcove violet,
+      // not the inherited Excalidraw orange track variables).
       const percentage = ((value - min) / (max - min)) * 100;
-      rangeElement.style.background = `linear-gradient(to right, var(--range-track-filled) 0%, var(--range-track-filled) ${percentage}%, var(--range-track-unfilled) ${percentage}%, var(--range-track-unfilled) 100%)`;
+      rangeElement.style.setProperty("--range-pct", `${percentage}%`);
     }
   }, [value, min, max, showValueBubble]);
 

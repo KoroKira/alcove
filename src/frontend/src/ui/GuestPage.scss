@@ -40,7 +40,7 @@
   font-weight: 600;
   color: #534ab7;
   border: 1px solid #534ab7;
-  border-radius: 999px;
+  border-radius: var(--ap-radius-sm, 8px);
   padding: 2px 10px;
   white-space: nowrap;
 }
@@ -81,8 +81,22 @@
     padding: 12px;
   }
   code { font-size: 0.92em; }
-  table { border-collapse: collapse; }
-  th, td { border: 1px solid var(--ap-bg2); padding: 6px 10px; }
+  /* Wide tables scroll in their own box; without this the columns
+     crushed to 42-53px and broke words letter by letter (lot 11). */
+  table {
+    border-collapse: collapse;
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  th, td {
+    border: 1px solid var(--ap-bg2);
+    padding: 6px 10px;
+    min-width: 88px;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
   img { max-width: 100%; }
   a { color: #534ab7; }
 }
@@ -132,8 +146,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--ap-bg2);
   border-radius: 8px;
   background: var(--ap-bg1, var(--ap-bg0));
@@ -198,7 +212,7 @@
 
 .guest-page__count {
   border: 1px solid var(--ap-bg2);
-  border-radius: 999px;
+  border-radius: var(--ap-radius-sm, 8px);
   padding: 0 7px;
   font-size: 11px;
 }
@@ -297,7 +311,7 @@
   font-weight: 600;
   cursor: pointer;
   padding: 6px 0;
-  min-height: 32px;
+  min-height: 44px;
 }
 
 .guest-page__comments {
@@ -355,7 +369,7 @@
   font-weight: 600;
   color: #534ab7;
   border: 1px solid #afa9ec;
-  border-radius: 999px;
+  border-radius: var(--ap-radius-sm, 8px);
   padding: 0 7px;
 }
 
@@ -395,7 +409,7 @@
   font-weight: 600;
   cursor: pointer;
   padding: 6px 0;
-  min-height: 32px;
+  min-height: 44px;
 }
 
 .guest-page__composer {
@@ -475,11 +489,32 @@
   border-top: 1px solid var(--ap-bg2);
   font-size: 13px;
 
-  a { color: #534ab7; }
+  a {
+    color: #534ab7;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 
 .guest-page__spin { animation: guest-page-spin 0.9s linear infinite; }
 
 @keyframes guest-page-spin {
   to { transform: rotate(360deg); }
+}
+
+@media (max-width: 768px) {
+  .guest-page { padding: 16px 12px 32px; }
+  .guest-page__body { padding: 14px; }
+  .guest-page__markdown { font-size: 14.5px; }
+  .guest-page__markdown h1 { font-size: 21px; }
+  .guest-page__replies { margin-left: 18px; }
+  .guest-page__composer { padding: 12px; }
+  .guest-page__composer input,
+  .guest-page__composer textarea { font-size: 16px; /* no iOS focus zoom */ }
+  .guest-page__canvas-details summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }

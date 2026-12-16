@@ -127,7 +127,13 @@
   &__status {
     color: var(--ap-text2);
     font-size: var(--ap-text-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-weight: 600;
+    white-space: nowrap;
   }
+}
+
+@media (max-width: 768px) {
+  .invitations-admin__input { font-size: 16px; /* no iOS focus zoom */ }
+  .invitations-admin__link .invitations-admin__input { font-size: 13px; }
+  .invitations-admin__create { flex: 1 1 auto; }
 }

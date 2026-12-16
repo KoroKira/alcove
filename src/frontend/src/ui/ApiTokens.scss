@@ -37,6 +37,13 @@
     min-height: 44px;
     cursor: pointer;
 
+    input[type="checkbox"] {
+      accent-color: var(--ap-accent, #534ab7);
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
     code {
       color: var(--ap-text1);
       font-size: var(--ap-text-sm, 0.85em);

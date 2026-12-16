@@ -53,7 +53,7 @@
     background: var(--ap-bg1);
     border: 1px solid var(--ap-bg3);
     border-radius: var(--ap-radius-lg, 14px);
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
   }
 
   &__header {
@@ -112,7 +112,12 @@
     color: var(--ap-text1);
     cursor: pointer;
 
-    input { accent-color: #534ab7; }
+    input {
+      accent-color: #534ab7;
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
   }
 
   &__list {
@@ -166,7 +171,7 @@
   &__agent-tag {
     padding: 1px 6px;
     border: 1px solid #534ab7;
-    border-radius: 999px;
+    border-radius: var(--ap-radius-sm, 8px);
     color: var(--ap-accent, #534ab7);
     font-size: 10px;
     font-weight: 650;
@@ -218,5 +223,21 @@
 
     &:hover { border-color: #534ab7; }
     &:focus-visible { outline: 2px solid #534ab7; outline-offset: 1px; }
+  }
+}
+
+@media (max-width: 768px) {
+  .notif-center {
+    /* Width too: the global rule only forced min-height, leaving the
+       bell 32px and header buttons 28px wide (lot 11). */
+    &__bell, &--rail &__bell { width: 44px; height: 44px; }
+    &__icon-btn { width: 44px; height: 44px; }
+    &__mark-all { min-height: 44px; }
+    &__pref { min-height: 44px; }
+    &__panel {
+      left: 8px;
+      width: calc(100vw - 16px);
+      max-height: calc(100dvh - 64px);
+    }
   }
 }

@@ -1523,7 +1523,12 @@
     "pendingTitle_other": "Ausstehende Anfragen ({{count}})",
     "approve": "Genehmigen",
     "reject": "Ablehnen",
-    "recentTitle": "Letzte Einladungen"
+    "recentTitle": "Letzte Einladungen",
+    "status_pending": "Ausstehend",
+    "status_accepted": "Angenommen",
+    "status_rejected": "Abgelehnt",
+    "status_expired": "Abgelaufen",
+    "status_revoked": "Widerrufen"
   },
   "settings": {
     "title": "Einstellungen",
