@@ -294,9 +294,14 @@ jobs:
     # Dockerfile/compose misconfig and repo secrets; it cannot see the
     # Debian packages baked into the python:3.11-slim base).
     #
-    # Thresholds, measured on the prod image a8f9a43 on 2026-12-16
-    # (trivy 0.77.0, DB of the day): 0 CRITICAL, 64 HIGH (11 fixable in
-    # 5 CVEs, 53 with no Debian fix yet), 131 MEDIUM, 186 LOW,
+    # Thresholds, measured 2026-12-16 (trivy 0.77.0, DB of the day).
+    # Prod image a36c67e before the fix: 0 CRITICAL, 64 HIGH (11
+    # fixable in 5 base-image CVEs, 53 with no Debian fix yet),
+    # 131 MEDIUM, 186 LOW, 48 UNKNOWN, 0 secrets. The Dockerfile now
+    # runs apt-get upgrade at build time (no newer python:3.11-slim
+    # digest existed to bump to), pulling the trixie-security builds;
+    # rebuilt image: 0 CRITICAL, 53 HIGH (all unfixed), 0 fixable
+    # HIGH/CRITICAL with NO ignore entries, 103 MEDIUM, 165 LOW,
     # 48 UNKNOWN, 0 secrets, 0 Python-package vulns. Blocking on every
     # HIGH would be permanently red for findings nobody can fix, so:
     #   - report step: every HIGH/CRITICAL incl. unfixed and ignored,
@@ -304,11 +309,10 @@ jobs:
     #     green: the 53 unfixed HIGH stay visible in the log);
     #   - blocking: any CRITICAL, fixed or not;
     #   - blocking: HIGH/CRITICAL with a fix available
-    #     (--ignore-unfixed), except the 5 CVEs listed with an expiry
-    #     in .trivyignore-image.yaml (base-image packages; the fix is
-    #     a base digest bump, dependabot docker monthly, or an apt
-    #     upgrade layer -- after 2027-01-15 those entries stop
-    #     applying and this job goes red until they are resolved);
+    #     (--ignore-unfixed), except entries listed with an expiry in
+    #     .trivyignore-image.yaml (currently empty; an entry is only
+    #     for a fixable finding that genuinely cannot be fixed yet,
+    #     and stops applying past its expired_at date);
     #   - blocking: any secret baked into the image.
     # MEDIUM/LOW/UNKNOWN are counted in the report but never block.
     # Not covered: deploy/latex/Dockerfile (sidecar image is not built

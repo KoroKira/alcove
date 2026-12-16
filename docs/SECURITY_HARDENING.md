@@ -54,14 +54,20 @@ re-vérifié le même jour (run coordination 09h30) :
   CRITICAL, sur HIGH/CRITICAL corrigeable et sur tout secret dans
   l'image ; trivy fs bloquant, lockfile hashé et `pids_limit` déjà
   déployés et vérifiés en prod). Baseline mesurée le 2026-12-16 sur
-  l'image prod a8f9a43 : 0 CRITICAL, 64 HIGH dont 53 sans correctif
+  l'image prod a36c67e : 0 CRITICAL, 64 HIGH dont 53 sans correctif
   Debian (visibles dans le rapport, non bloquants) et 11 corrigeables
-  en 5 CVE de la base `python:3.11.18-slim`, ignorées avec expiration
-  au 2027-01-15 dans `.trivyignore-image.yaml` en attendant un bump de
-  digest de base ou une couche `apt upgrade`. Restes #112 : solder ces
-  5 CVE avant expiration, scanner l'image du sidecar LaTeX (pas encore
-  buildée en CI) et les images tierces des composes (épinglées digest,
-  bumpées délibérément).
+  en 5 CVE de la base `python:3.11.18-slim`. Soldées le 2026-12-16 :
+  aucun digest `python:3.11-slim` plus récent n'existait (le tag
+  résout toujours au digest épinglé), donc les deux Dockerfiles
+  (pad + sidecar LaTeX) font `apt-get upgrade` au build et tirent les
+  builds trixie-security (libc6 deb13u6, openssl 3.5.10, libzstd1
+  +deb13u1, passwd 4.17.5) ; `.trivyignore-image.yaml` est vide et le
+  scan de l'image rebuildée donne 0 HIGH/CRITICAL corrigeable sans
+  aucun ignore (53 HIGH sans correctif restantes). Le sidecar LaTeX
+  perd aussi pip/setuptools/wheel (2 HIGH corrigeables de plus).
+  Restes #112 : scanner l'image du sidecar LaTeX en CI (pas encore
+  buildée par un workflow) et les images tierces des composes
+  (épinglées digest, bumpées délibérément).
 
 L'audit du 2026-12-15 plus bas est conservé comme historique ; en cas
 de contradiction, ce statut du 2026-12-16 fait foi.
