@@ -1273,7 +1273,32 @@
     "hint": "Saved locally · applied immediately across the whole interface",
     "deletePreset": "Delete this preset",
     "defaultBadge": "default",
-    "lightBadge": "light"
+    "lightBadge": "light",
+    "import": "Import",
+    "export": "Export this theme",
+    "resetBrand": "Back to the Alcove theme",
+    "importHint": "A .json file in alcove-theme v1 format (32 KB max). Nothing is applied before the preview.",
+    "importPreview": "Imported theme preview",
+    "importApply": "Apply this theme",
+    "importCancel": "Cancel",
+    "importedBadge": "imported",
+    "byAuthor": "by {{author}}",
+    "errors": {
+      "tooLarge": "File too large (32 KB max).",
+      "invalidJson": "This file is not valid JSON.",
+      "notObject": "The theme must be a JSON object.",
+      "unknownKey": "Unknown key: {{detail}}",
+      "badFormat": "Expected format: \"alcove-theme\".",
+      "unsupportedVersion": "Unsupported format version: {{detail}}",
+      "badName": "Missing or invalid theme name (60 characters max).",
+      "badAuthor": "Invalid author (60 characters max).",
+      "badDescription": "Invalid description (280 characters max).",
+      "badDark": "The \"dark\" field must be a boolean.",
+      "badTokens": "The \"tokens\" field must be an object of colours.",
+      "unknownToken": "Token not allowed: {{detail}}",
+      "badTokenValue": "Value not allowed for {{detail}} (hex only, e.g. #534ab7).",
+      "missingToken": "Missing required token: {{detail}}"
+    }
   },
   "common": {
     "close": "Close",
@@ -1503,7 +1528,9 @@
   "settings": {
     "title": "Settings",
     "embed": "Embed settings",
-    "embedLockTime": "Embed lock time: {{ms}} ms"
+    "embedLockTime": "Embed lock time: {{ms}} ms",
+    "theme": "Theme",
+    "themeHint": "Import a community theme, export the current theme, or go back to the Alcove theme."
   },
   "apiTokens": {
     "title": "API tokens",

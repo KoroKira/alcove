@@ -5,6 +5,10 @@ import { Range } from "./Range";
 import ApiTokens from "./ApiTokens";
 import InvitationsAdmin from "./InvitationsAdmin";
 import RestoreArchive from "./RestoreArchive";
+import ThemeImportPanel from "./ThemeImportPanel";
+import { Button } from "./primitives";
+import { applyTheme, getTheme, loadSavedTheme, type Theme } from "../themes";
+import { downloadTheme } from "../themes/community";
 import { UserSettings } from "./types";
 import { DEFAULT_SETTINGS } from "../constants";
 import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
@@ -24,6 +28,7 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const embedLockId = useId();
   const [modalIsShown, setModalIsShown] = useState(true);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
+  const [currentTheme, setCurrentTheme] = useState<Theme>(loadSavedTheme);
 
   // Get current settings from excalidrawAPI when component mounts
   useEffect(() => {
@@ -100,6 +105,27 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
             showValueBubble={false}
           />
           </div>
+        </div>
+      </div>
+      <div className="settings-dialog__section">
+        <h3 className="settings-dialog__section-title">{t('settings.theme')}</h3>
+        <p className="settings-dialog__hint">{t('settings.themeHint')}</p>
+        <ThemeImportPanel onImported={setCurrentTheme} />
+        <div className="settings-dialog__theme-actions">
+          <Button variant="ghost" size="sm" onClick={() => downloadTheme(currentTheme)}>
+            {t('themePicker.export')}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              const brand = getTheme(currentTheme.dark ? 'pad-dark' : 'pad-light');
+              applyTheme(brand);
+              setCurrentTheme(brand);
+            }}
+          >
+            {t('themePicker.resetBrand')}
+          </Button>
         </div>
       </div>
       <div className="settings-dialog__section">

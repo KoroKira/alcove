@@ -1,0 +1,96 @@
+.theme-mini {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  width: 100%;
+
+  &__sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px 7px;
+    width: 34px;
+    flex-shrink: 0;
+  }
+
+  // The Alcove arch, as a discreet outline motif.
+  &__arch {
+    border: 2px solid;
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    display: block;
+    height: 11px;
+    margin-bottom: 3px;
+    width: 12px;
+  }
+
+  &__nav {
+    border-radius: 2px;
+    display: block;
+    height: 4px;
+    opacity: 0.55;
+    width: 100%;
+
+    &--active { opacity: 1; }
+    &--short { width: 65%; }
+  }
+
+  &__main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    padding: 9px 10px;
+  }
+
+  &__title {
+    border-radius: 2px;
+    display: block;
+    height: 6px;
+    width: 55%;
+  }
+
+  &__line {
+    border-radius: 2px;
+    display: block;
+    height: 4px;
+    opacity: 0.7;
+    width: 82%;
+
+    &--card { width: 70%; }
+    &--card-short { width: 45%; }
+  }
+
+  &__card {
+    border: 1px solid;
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 2px;
+    padding: 6px 7px;
+  }
+
+  &__chip {
+    border-radius: 3px;
+    display: block;
+    height: 7px;
+    width: 26px;
+  }
+
+  &__row {
+    display: flex;
+    gap: 5px;
+    margin-top: auto;
+  }
+
+  &__block {
+    border-radius: 3px;
+    display: block;
+    flex: 1;
+    height: 10px;
+
+    &--accent { opacity: 0.85; }
+  }
+}
