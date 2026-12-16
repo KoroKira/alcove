@@ -64,6 +64,33 @@ describe("WorkspaceSwitcher (#62 lot 1)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /workspaces\.switcherLabel/ })).toHaveTextContent("Recherche"));
   });
 
+  it("renders the rail menu in a body portal, outside the clipping sidebar", async () => {
+    // Regression (#178): the menu used to be absolutely positioned inside
+    // the 58px overflow:hidden rail, so it existed in the DOM but was
+    // clipped invisible. It must escape the sidebar entirely.
+    mockFetch();
+    const { container } = render(
+      <nav className="pad-sidebar pad-sidebar--collapsed" style={{ overflow: "hidden", width: 58 }}>
+        <WorkspaceSwitcher collapsed />
+      </nav>,
+    );
+    const button = await screen.findByRole("button", { name: /workspaces\.switcherLabel/ });
+    fireEvent.click(button);
+    const menu = await screen.findByRole("menu");
+    expect(menu.parentElement).toBe(document.body);
+    expect(container.contains(menu)).toBe(false);
+    expect(menu.closest(".pad-sidebar")).toBeNull();
+    // Anchored with inline fixed coordinates, not left to CSS flow.
+    expect(menu.style.top).not.toBe("");
+    expect(menu.style.left).not.toBe("");
+    expect(menu.style.width).toBe("248px");
+    // Mousedown inside the portalled menu must not close it; outside must.
+    fireEvent.mouseDown(menu);
+    expect(screen.getByRole("menu")).toBe(menu);
+    fireEvent.mouseDown(document.body);
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  });
+
   it("stays invisible when the API is unavailable", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) })));
     const { container } = render(<WorkspaceSwitcher />);
