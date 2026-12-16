@@ -77,5 +77,11 @@ def run_migrations_offline() -> None:
 
 if context.is_offline_mode():
     run_migrations_offline()
+elif config.attributes.get("connection") is not None:
+    # Startup path (database/migration_runner.py): the caller already
+    # holds a connection (and the advisory lock on that session) and
+    # invokes us via run_sync inside the running event loop, so no
+    # asyncio.run here. CLI invocations keep the async path below.
+    do_run_migrations(config.attributes["connection"])
 else:
     asyncio.run(run_async_migrations())

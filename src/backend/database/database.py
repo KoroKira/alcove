@@ -48,17 +48,33 @@ async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False
 
 
 async def init_db() -> None:
-    """Bring the database to a runnable state.
+    """Bring the database to a runnable state at startup.
 
-    On a fresh DB (no tables at all) we create the schema and every table from
-    the ORM metadata — that keeps the local-first "just launch it" flow
-    working without asking the user to run alembic first. On a DB that
-    already has our tables, we do NOTHING here: Alembic (invoked separately
-    via `alembic upgrade head` in the deploy scripts) is the single source of
-    truth for schema evolution. This kills the previous drift where
-    `init_db` shipped its own `ALTER TABLE ADD COLUMN IF NOT EXISTS` while
-    Alembic also tracked the same columns.
+    Default path (``ALCOVE_RUN_MIGRATIONS`` unset/true): Alembic runs
+    here, under a PostgreSQL advisory lock — fresh databases are
+    bootstrapped from the ORM metadata and stamped at head, existing
+    databases are upgraded to head, concurrent starters serialise.
+    A migration failure raises so the process exits instead of
+    serving on a stale schema. See ``database/migration_runner.py``.
+
+    Opt-out (``ALCOVE_RUN_MIGRATIONS=false``): historical behaviour —
+    fresh bootstrap only, existing schema untouched — for operators
+    who migrate out-of-band with ``scripts/db-migrate.sh``.
     """
+    from .migration_runner import migrations_enabled, run_startup_migrations
+
+    try:
+        if migrations_enabled():
+            await run_startup_migrations(engine)
+            return
+    except Exception:
+        logger.exception("Error initializing database")
+        raise
+
+    logger.warning(
+        "ALCOVE_RUN_MIGRATIONS=false: startup migrations disabled, "
+        "existing schema left untouched"
+    )
     from sqlalchemy import inspect
 
     try:
@@ -81,7 +97,7 @@ async def init_db() -> None:
     except Exception:
         logger.exception("Error initializing database")
         raise
-    
+
 
 async def get_session() -> AsyncGenerator[AsyncSession, None]:
     """Get a database session"""

@@ -50,7 +50,12 @@ def upgrade() -> None:
     tables = _tables(bind)
 
     if "pad_members" in tables:
-        if "expires_at" not in _columns(bind, "pad_members"):
+        # expires_at arriving now is the pre-#63 shape marker; on a
+        # replay over a current schema it already exists and the
+        # viewer promotion below must NOT run again (it would widen
+        # deliberate read-only grants to commenter).
+        pre_sharing_shape = "expires_at" not in _columns(bind, "pad_members")
+        if pre_sharing_shape:
             op.add_column(
                 "pad_members",
                 sa.Column("expires_at", sa.DateTime(timezone=True), nullable=True),
@@ -70,10 +75,11 @@ def upgrade() -> None:
         # Every viewer row present now predates the commenter role (the
         # old constraint could not store it), so this cannot touch a
         # grant an owner deliberately set to read-only.
-        op.execute(
-            f"UPDATE {SCHEMA}.pad_members SET role = 'commenter'"
-            " WHERE role = 'viewer'"
-        )
+        if pre_sharing_shape:
+            op.execute(
+                f"UPDATE {SCHEMA}.pad_members SET role = 'commenter'"
+                " WHERE role = 'viewer'"
+            )
 
     if "folder_members" not in tables:
         op.create_table(

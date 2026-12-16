@@ -1,7 +1,7 @@
 import logging
 from typing import List, Optional, TYPE_CHECKING
 from typing_extensions import TypedDict
-from uuid import UUID
+from uuid import UUID, uuid4
 from datetime import datetime
 
 from sqlalchemy import Column, String, Text, Boolean, ForeignKey, Index, UUID as SQLUUID, select, update, func, ARRAY, DateTime
@@ -80,19 +80,17 @@ class PadStore(Base, BaseModel):
     ingested_at = Column(DateTime(timezone=True), nullable=True, default=None)
     # Soft deletion preserves pad contents and history until the owner restores it.
     deleted_at = Column(DateTime(timezone=True), nullable=True, default=None)
-    # Multi-workspace (#62 strict): the pad's single home. Every
-    # creation/move assigns exactly one workspace (application layer,
-    # resolve_creation_workspace); NULL only survives on rows written
-    # before the strict lot and is repaired to the owner's default
-    # workspace by the migration + ensure_default_workspace. The
-    # column stays nullable so the migration remains additive and
-    # reversible; SET NULL on workspace deletion is a safety net, the
-    # delete endpoint re-homes pads to each owner's default first.
+    # Multi-workspace (#62 strict): the pad's single home, NOT NULL
+    # since d62c0ffee003. Every creation/move assigns exactly one
+    # workspace (application layer, resolve_creation_workspace); the
+    # before_insert guard below is the last-resort net for direct ORM
+    # inserts that forgot one. ON DELETE RESTRICT: a workspace that
+    # still homes pads cannot be deleted — the delete endpoint
+    # re-homes every pad to its owner's default first.
     workspace_id = Column(
         SQLUUID(as_uuid=True),
-        ForeignKey(f"{SCHEMA_NAME}.workspaces.id", ondelete="SET NULL"),
-        nullable=True,
-        default=None,
+        ForeignKey(f"{SCHEMA_NAME}.workspaces.id", ondelete="RESTRICT"),
+        nullable=False,
     )
 
     # Relationships
@@ -203,3 +201,81 @@ class PadStore(Base, BaseModel):
             "created_at": self.created_at.isoformat(),
             "updated_at": self.updated_at.isoformat()
         }
+
+
+# ---------------------------------------------------------------------------
+# Last-resort home assignment (#62 strict, NOT NULL since d62c0ffee003)
+# ---------------------------------------------------------------------------
+# Primary creation paths resolve the workspace explicitly
+# (resolve_creation_workspace / ensure_default_workspace). This guard
+# covers direct PadStore(...) inserts — seed scripts, tests, future
+# code — so forgetting workspace_id homes the pad in the owner's
+# default "Personnel" workspace (creating it if needed) instead of
+# violating NOT NULL or, worse, minting an unassigned pad. PostgreSQL
+# only: SQLite test harnesses build loose DDL without the workspace
+# tables and keep their historical behaviour.
+
+from sqlalchemy import event as _sa_event, text as _sa_text
+
+
+@_sa_event.listens_for(PadStore, "before_insert")
+def _assign_default_workspace(mapper, connection, target):
+    if target.workspace_id is not None or target.owner_id is None:
+        return
+    if connection.dialect.name != "postgresql":
+        return
+    row = connection.execute(
+        _sa_text(
+            f"SELECT id FROM {SCHEMA_NAME}.workspaces "
+            "WHERE owner_id = :owner AND is_default LIMIT 1"
+        ),
+        {"owner": target.owner_id},
+    ).first()
+    if row is None:
+        workspace_id = uuid4()
+        inserted = connection.execute(
+            _sa_text(
+                f"INSERT INTO {SCHEMA_NAME}.workspaces "
+                "(id, name, owner_id, is_default) "
+                "VALUES (:id, 'Personnel', :owner, true) "
+                "ON CONFLICT (owner_id) WHERE is_default DO NOTHING "
+                "RETURNING id"
+            ),
+            {"id": workspace_id, "owner": target.owner_id},
+        ).first()
+        if inserted is None:
+            # Lost a race against a concurrent creator; take theirs.
+            row = connection.execute(
+                _sa_text(
+                    f"SELECT id FROM {SCHEMA_NAME}.workspaces "
+                    "WHERE owner_id = :owner AND is_default LIMIT 1"
+                ),
+                {"owner": target.owner_id},
+            ).first()
+            workspace_id = row[0]
+        else:
+            workspace_id = inserted[0]
+        connection.execute(
+            _sa_text(
+                f"INSERT INTO {SCHEMA_NAME}.workspace_members "
+                "(id, workspace_id, user_id, role) "
+                "VALUES (:id, :ws, :user, 'owner') "
+                "ON CONFLICT (workspace_id, user_id) DO NOTHING"
+            ),
+            {"id": uuid4(), "ws": workspace_id, "user": target.owner_id},
+        )
+        connection.execute(
+            _sa_text(
+                f"UPDATE {SCHEMA_NAME}.users SET active_workspace_id = :ws "
+                "WHERE id = :user AND active_workspace_id IS NULL"
+            ),
+            {"ws": workspace_id, "user": target.owner_id},
+        )
+        target.workspace_id = workspace_id
+    else:
+        target.workspace_id = row[0]
+    logger.info(
+        "Pad %s inserted without workspace_id; homed in owner default "
+        "workspace %s (#62 guard)",
+        target.id, target.workspace_id,
+    )

@@ -110,6 +110,7 @@ services:
       - LATEX_ENABLED=true
       - LATEX_COMPILE_URL=http://latex:8077
       - API_WORKERS=1
+      - ALCOVE_RUN_MIGRATIONS=${ALCOVE_RUN_MIGRATIONS:-true}
     # No published port: the proxy service (ingress network) is the only
     # entry point, and demo-network is internal (no egress).
     user: "10001:10001"

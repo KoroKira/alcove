@@ -26,14 +26,20 @@ SCHEMA = "pad_ws"
 
 
 def upgrade() -> None:
-    op.add_column("pads", sa.Column("source_type", sa.String(30), nullable=True), schema=SCHEMA)
-    op.add_column("pads", sa.Column("source_author", sa.String(200), nullable=True), schema=SCHEMA)
-    op.add_column("pads", sa.Column("source_transform", sa.String(60), nullable=True), schema=SCHEMA)
-    op.add_column(
-        "pads",
-        sa.Column("ingested_at", sa.DateTime(timezone=True), nullable=True),
-        schema=SCHEMA,
-    )
+    # Guarded for startup-migration replay on unstamped create_all databases
+    # (see database/migration_runner.py); old-schema behaviour unchanged.
+    bind = op.get_bind()
+    columns = {c["name"] for c in sa.inspect(bind).get_columns("pads", schema=SCHEMA)}
+    for name, column in (
+        ("source_type", sa.Column("source_type", sa.String(30), nullable=True)),
+        ("source_author", sa.Column("source_author", sa.String(200), nullable=True)),
+        ("source_transform", sa.Column("source_transform", sa.String(60), nullable=True)),
+        ("ingested_at", sa.Column("ingested_at", sa.DateTime(timezone=True), nullable=True)),
+    ):
+        if name not in columns:
+            op.add_column("pads", column, schema=SCHEMA)
+    # Only fill still-unknown provenance: replaying on a current schema
+    # must never overwrite values recorded since.
     op.execute(
         f"""
         UPDATE {SCHEMA}.pads
@@ -45,9 +51,9 @@ def upgrade() -> None:
             END,
             ingested_at = created_at
         WHERE source_url IS NOT NULL AND source_url <> ''
+          AND source_type IS NULL
         """
     )
-
 
 def downgrade() -> None:
     op.drop_column("pads", "ingested_at", schema=SCHEMA)

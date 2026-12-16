@@ -1,8 +1,38 @@
 # Migrations de base de données (Alembic)
 
-Le schéma est versionné avec Alembic. `init_db()` conserve uniquement le
-bootstrap local d'une base réellement vide ; il ne modifie jamais une base
-existante. Les changements de schéma passent par des révisions reviewables.
+Le schéma est versionné avec Alembic. Les changements de schéma passent
+par des révisions reviewables.
+
+## Migration au démarrage (défaut)
+
+Au boot, `init_db()` exécute `alembic upgrade head` sous un advisory lock
+PostgreSQL (`database/migration_runner.py`) : le premier processus migre,
+les autres (workers, réplique, seed démo) attendent puis constatent
+`head` et ne font rien. Une base réellement vide est bootstrapée depuis
+les métadonnées ORM puis stampée à `head` ; une base existante jamais
+stampée (ancien bootstrap `create_all`) rejoue les migrations depuis la
+baseline — chaque étape est gardée par inspect, donc le DDL déjà présent
+est sauté et les backfills sensibles (promotion viewer #63, membres,
+provenance) ne se rejouent pas sur un schéma actuel. Tout échec de
+migration fait échouer le démarrage (le processus sort) plutôt que de
+servir sur un schéma périmé : corriger, restaurer le dump pré-déploiement
+ou rollback l'image.
+
+`ALCOVE_RUN_MIGRATIONS=false` désactive ce comportement (bootstrap frais
+uniquement, schéma existant intact) pour les opérateurs qui migrent hors
+bande avec la procédure backup-first ci-dessous. Une valeur non booléenne
+est une erreur de démarrage.
+
+Ordre de bascule prod/démo : dump frais vérifié + Borg, puis swap
+d'image — la migration part au boot du nouveau conteneur, avant
+d'accepter du trafic (healthcheck en échec pendant une longue migration,
+c'est attendu). Rollback : l'ancienne image tourne sur le schéma migré
+tant que la migration est additive/rétrocompatible ; pour
+`d62c0ffee003` (`pads.workspace_id` NOT NULL + FK RESTRICT), l'ancien
+code assigne déjà toujours un workspace, donc le rollback image seul
+reste sûr ; le downgrade Alembic (nullable + SET NULL, suppression des
+index de dérive) n'est nécessaire que pour revenir à un schéma
+pré-strict, backup d'abord.
 
 Toutes les commandes se lancent depuis `src/backend/` avec les variables
 `POSTGRES_*` chargées. `env.py` est la source unique de l'URL SQLAlchemy.
