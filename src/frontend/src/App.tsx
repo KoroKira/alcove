@@ -581,6 +581,7 @@ export default function App() {
     onHome: () => { if (isAuthenticated) { setDashboardInitialView('pads'); setDashboardOpen(v => !v); } },
     onUnifiedAdd: () => { if (isAuthenticated) setUnifiedAddOpen(v => !v); },
     onChat: () => { if (isAuthenticated) setChatViewOpen(v => !v); },
+    onWorkspaceSwitcher: () => { if (isAuthenticated) window.dispatchEvent(new CustomEvent('alcove:workspace-switcher')); },
   });
 
   // Escape exits focus mode

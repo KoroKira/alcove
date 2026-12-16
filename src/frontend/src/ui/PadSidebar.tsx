@@ -49,6 +49,7 @@ import ShareDialog from './ShareDialog';
 import AlcoveArch from './AlcoveArch';
 import MobileBottomNav from './MobileBottomNav';
 import NotificationCenter from './NotificationCenter';
+import WorkspaceSwitcher from './WorkspaceSwitcher';
 import './PadSidebar.scss';
 import { pressable } from '../lib/a11y';
 import { Button, IconButton, Input, Dialog, EmptyState, Badge, useToast } from './primitives';
@@ -465,6 +466,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       <>
       <nav className="pad-sidebar pad-sidebar--collapsed" aria-label={t('nav.main')}>
         <div className="pad-sidebar__brand" title="Alcove"><AlcoveArch size={24} /></div>
+        {isAuthenticated && <WorkspaceSwitcher collapsed />}
         {nav && (
           <button className="pad-sidebar__add" onClick={nav.onAdd} title={t('nav.add')} aria-label={t('nav.add')} data-focus-return="add"><Plus size={21} /></button>
         )}
@@ -524,6 +526,8 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           <ChevronLeft size={15} />
         </IconButton>
       </div>
+
+      {isAuthenticated && <WorkspaceSwitcher />}
 
       {nav && (
         <nav className="pad-sidebar__nav" aria-label={t('nav.main')}>

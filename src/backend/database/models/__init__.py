@@ -21,6 +21,7 @@ from .flashcard_model import FlashcardStore, ReviewEventStore
 from .notification_model import NotificationStore, NotificationPreferenceStore
 from .webhook_model import WebhookStore, WebhookDeliveryStore
 from .pad_comment_model import PadCommentStore
+from .workspace_model import WORKSPACE_ROLES, WorkspaceMemberStore, WorkspaceStore
 
 __all__ = [
     'Base',
@@ -46,5 +47,8 @@ __all__ = [
     'WebhookStore',
     'WebhookDeliveryStore',
     'PadCommentStore',
+    'WORKSPACE_ROLES',
+    'WorkspaceMemberStore',
+    'WorkspaceStore',
     'SCHEMA_NAME',
 ]

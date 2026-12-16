@@ -15,7 +15,7 @@
 export type ShortcutHandlerName =
   | 'onNewPad' | 'onSearch' | 'onToggleGrid' | 'onDashboard'
   | 'onCommandPalette' | 'onDailyNote' | 'onGraph' | 'onToggleSidebar'
-  | 'onFocusMode' | 'onQuickCapture' | 'onShortcuts' | 'onHome'
+  | 'onFocusMode' | 'onQuickCapture' | 'onShortcuts' | 'onHome' | 'onWorkspaceSwitcher'
   | 'onUnifiedAdd' | 'onChat';
 
 export type ShortcutGroupId = 'navigation' | 'create' | 'interface' | 'presentation' | 'kanban';
@@ -50,6 +50,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'chat', group: 'navigation', keys: ['⌘', '⇧', 'O'], descKey: 'shortcuts.chat', handler: 'onChat', key: 'O', shift: true },
   { id: 'sidebar', group: 'navigation', keys: ['⌘', '\\'], descKey: 'shortcuts.sidebar', handler: 'onToggleSidebar', key: '\\' },
   { id: 'help', group: 'navigation', keys: ['⌘', '/'], descKey: 'shortcuts.help', handler: 'onShortcuts', key: '/' },
+  { id: 'workspace-switcher', group: 'navigation', keys: ['⌘', '⇧', 'W'], descKey: 'shortcuts.workspaceSwitcher', handler: 'onWorkspaceSwitcher', key: 'W', shift: true },
   // Create
   { id: 'new-pad', group: 'create', keys: ['⌘', 'N'], descKey: 'shortcuts.newPad', handler: 'onNewPad', key: 'n', shift: false, skipWhenTyping: true },
   { id: 'unified-add', group: 'create', keys: ['⌘', '⇧', 'A'], descKey: 'shortcuts.unifiedAdd', handler: 'onUnifiedAdd', key: 'A', shift: true },

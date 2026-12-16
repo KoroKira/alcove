@@ -940,7 +940,8 @@
     "exitFocus": "Salir del enfoque",
     "linkGraph": "Grafo de enlaces",
     "presentationNav": "Presentación: navegación",
-    "closeHint": "para cerrar"
+    "closeHint": "para cerrar",
+    "workspaceSwitcher": "Cambiar de espacio de trabajo"
   },
   "mcpConnections": {
     "title": "Conectar un asistente a Alcove",
@@ -1984,5 +1985,18 @@
     "replying": "Respuesta a un hilo.",
     "guestBadge": "invitado",
     "openAlcove": "Descubrir Alcove"
+  },
+  "workspaces": {
+    "title": "Espacios de trabajo",
+    "switcherLabel": "Espacio de trabajo: {{name}}",
+    "create": "Crear",
+    "newPlaceholder": "Nuevo espacio…",
+    "members": "{{count}} miembro(s)",
+    "role": {
+      "owner": "propietario",
+      "admin": "admin",
+      "editor": "editor",
+      "viewer": "lector"
+    }
   }
 }
