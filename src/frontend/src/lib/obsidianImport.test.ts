@@ -219,7 +219,7 @@ describe('Notion export import (lot 2)', () => {
       note('config.md', 'Export/.obsidian/config.md', 'secret'),
     ]);
     expect(plan).toEqual({
-      notes: 2, databases: 1, folders: 1, skippedDuplicates: 1, notionIds: 2,
+      notes: 2, htmlPages: 0, databases: 1, folders: 1, skippedDuplicates: 1, notionIds: 2,
       attachments: 1, attachmentBytes: 0, oversizedAttachments: 0, total: 4,
     });
   });
@@ -370,5 +370,186 @@ describe('attachments import (#35)', () => {
     const body = bodyOf(request);
     expect(body.content).toContain('![img](data:image/png;base64,');
     expect(body.content).toContain('[doc](data:application/pdf;base64,');
+  });
+});
+
+describe('Notion HTML export import (#35)', () => {
+  const ID = '1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d';
+  const ID2 = '9f8e7d6c5b4a39281706f5e4d3c2b1a0';
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+
+  const okRequest = () => vi.fn().mockResolvedValue({
+    ok: true, status: 200, json: async () => ({ id: 'pad-html' }),
+  }) as unknown as typeof fetch;
+  const bodyOf = (request: typeof fetch) => {
+    const calls = (request as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown[][];
+    return JSON.parse((calls[0]![1] as RequestInit).body as string);
+  };
+  function binary(name: string, path: string, bytes: Uint8Array): File {
+    return {
+      name, size: bytes.length, webkitRelativePath: path,
+      arrayBuffer: vi.fn().mockResolvedValue(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)),
+      text: vi.fn().mockResolvedValue(''),
+    } as unknown as File;
+  }
+
+  const page = `<!DOCTYPE html><html><head><title>Ma page</title>
+    <style>body{color:red}</style></head><body>
+    <article class="page sans"><header>
+      <h1 class="page-title">Ma page</h1>
+      <p class="page-description">Description courte</p>
+      <table class="properties"><tbody>
+        <tr><th>Statut</th><td>En cours</td></tr>
+        <tr><th>Lien</th><td><a href="https://example.com">site</a></td></tr>
+      </tbody></table>
+    </header><div class="page-body">
+      <h1>Section</h1><h2>Sous-section</h2>
+      <p>Texte <strong>gras</strong>, <em>italique</em>, <code>code</code>,
+         <a href="https://example.com/x">externe</a> et
+         <a href="Ma%20page%20${ID}/Sous-page%20${ID2}.html">Sous-page</a>.</p>
+      <ul><li>Un</li><li>Deux<ul><li>Imbriqué</li></ul></li></ul>
+      <ol><li>Premier</li><li>Second</li></ol>
+      <ul class="to-do-list"><li><input type="checkbox" checked/>Fait</li>
+      <li><input type="checkbox"/>À faire</li></ul>
+      <blockquote>Citation</blockquote>
+      <pre><code class="language-ts">const x = 1;</code></pre>
+      <hr/>
+      <figure class="image"><a href="Ma%20page%20${ID}/schema.png"><img src="Ma%20page%20${ID}/schema.png" alt="schéma"/></a>
+      <figcaption>Légende</figcaption></figure>
+      <table><thead><tr><th>Nom</th><th>Valeur</th></tr></thead>
+      <tbody><tr><td>a|b</td><td>1</td></tr></tbody></table>
+      <details><summary>Toggle</summary><p>Contenu caché</p></details>
+    </div></article></body></html>`;
+
+  it('converts a Notion HTML page: title, headings, lists, links, table, properties, embedded image', async () => {
+    const request = okRequest();
+    const results = await importObsidianFiles([
+      note(`Ma page ${ID}.html`, `Export/Ma page ${ID}.html`, page),
+      binary('schema.png', `Export/Ma page ${ID}/schema.png`, PNG),
+    ], undefined, request);
+    expect(results[0]).toMatchObject({ name: 'Ma page', id: 'pad-html', kind: 'document', attachments: 1 });
+    const body = bodyOf(request);
+    expect(body.pad_type).toBe('document');
+    expect(body.display_name).toBe('Ma page');
+    expect(body.content).toContain('*Description courte*');
+    expect(body.content).toContain('# Section');
+    expect(body.content).toContain('## Sous-section');
+    expect(body.content).toContain('**gras**');
+    expect(body.content).toContain('[externe](https://example.com/x)');
+    expect(body.content).toContain('[[Sous-page]]');
+    expect(body.content).toContain('- Un');
+    expect(body.content).toContain('  - Imbriqué');
+    expect(body.content).toContain('1. Premier');
+    expect(body.content).toContain('- [x] Fait');
+    expect(body.content).toContain('- [ ] À faire');
+    expect(body.content).toContain('> Citation');
+    expect(body.content).toContain('```ts\nconst x = 1;\n```');
+    expect(body.content).toContain('![schéma](data:image/png;base64,');
+    expect(body.content).toContain('*Légende*');
+    expect(body.content).toContain('| Nom | Valeur |');
+    expect(body.content).toContain('| a\\|b | 1 |');
+    expect(body.content).toContain('**Toggle**');
+    expect(body.content).toContain('Contenu caché');
+    expect(body.content).toContain('Statut** : En cours');
+    expect(body.content).toContain(`notion-id** : ${ID}`);
+    expect(body.content).not.toContain('<style');
+  });
+
+  it('strips scripts, handlers and unsafe URLs, with warnings, never emitting raw HTML', async () => {
+    const { convertNotionHtml } = await import('./obsidianImport');
+    const evil = `<html><head><title>X</title><script>alert(1)</script></head><body>
+      <article><div class="page-body">
+      <p onclick="alert(1)">Clique <a href="javascript:alert(1)">ici</a>
+      <a href="JaVaScRiPt:alert(2)">là</a>
+      <a href="data:text/html;base64,PHNjcmlwdD4=">data</a>
+      <a href="vbscript:msgbox">vb</a></p>
+      <img src="x.png" onerror="alert(1)" alt="pic"/>
+      <img src="data:image/svg+xml;base64,PHN2Zz4=" alt="svg"/>
+      <iframe src="https://example.com/embed"></iframe>
+      <form action="https://evil.example"><input type="text" value="v"/></form>
+      <p>&lt;script&gt;texte&lt;/script&gt;</p>
+      <svg onload="alert(1)"><circle/></svg>
+      </div></article></body></html>`;
+    const converted = convertNotionHtml(evil);
+    expect(converted.content.replace(/\\</g, '')).not.toMatch(/<script|onclick|onerror|onload|javascript:|vbscript:|data:text\/html|data:image\/svg|<iframe|<form|<svg/i);
+    expect(converted.content).toContain('Clique ici');
+    expect(converted.content).toContain('![pic](x.png)');
+    expect(converted.content).toContain('[Contenu intégré (iframe)](https://example.com/embed)');
+    expect(converted.content).toContain('\\<script\\>texte\\</script\\>');
+    expect(converted.warnings.join(' ')).toContain('schéma d\'URL refusé (javascript:)');
+    expect(converted.warnings.join(' ')).toContain('<script>');
+    expect(converted.warnings.join(' ')).toContain('<iframe>');
+  });
+
+  it('survives malformed HTML and reports an empty page instead of crashing', async () => {
+    const { convertNotionHtml } = await import('./obsidianImport');
+    const broken = convertNotionHtml('<div class="page-body"><h1>Titre<p>Paragraphe <strong>gras<ul><li>item<li>autre');
+    expect(broken.content).toContain('Paragraphe');
+    expect(broken.content).toContain('item');
+    const empty = convertNotionHtml('<html><body><article><div class="page-body"></div></article></body></html>');
+    expect(empty.content).toBe('');
+    expect(empty.warnings.join(' ')).toContain('sans contenu convertible');
+  });
+
+  it('keeps a missing relative image as a link with an explicit warning', async () => {
+    const request = okRequest();
+    const html = `<article><header><h1 class="page-title">P</h1></header>
+      <div class="page-body"><figure><img src="P/absent.png" alt="absent"/></figure></div></article>`;
+    const results = await importObsidianFiles(
+      [note('P.html', 'Export/P.html', html)], undefined, request,
+    );
+    expect(results[0]!.warning).toContain('introuvable : absent.png');
+    expect(bodyOf(request).content).toContain('![absent](P/absent.png)');
+  });
+
+  it('bounds oversized HTML pages explicitly instead of truncating', async () => {
+    const { convertNotionHtml, MAX_HTML_BYTES } = await import('./obsidianImport');
+    expect(() => convertNotionHtml(`<p>${'x'.repeat(MAX_HTML_BYTES)}</p>`)).toThrow('trop volumineuse');
+    const request = okRequest();
+    const huge = { ...note('Gros.html', 'Export/Gros.html', '<p>x</p>'), size: MAX_HTML_BYTES + 1 } as unknown as File;
+    const results = await importObsidianFiles([huge], undefined, request);
+    expect(results[0]!.error).toContain('trop volumineuse');
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('dry-run counts HTML pages and re-import reuses the SHA-256 idempotency key', async () => {
+    const { planVaultImport } = await import('./obsidianImport');
+    const plan = planVaultImport([
+      note(`Page ${ID}.html`, `Export/Page ${ID}.html`, page),
+      note('Note.md', 'Export/Note.md', '# N'),
+      binary('schema.png', 'Export/schema.png', PNG),
+    ]);
+    expect(plan).toMatchObject({ notes: 2, htmlPages: 1, databases: 0, notionIds: 1, attachments: 1, total: 2 });
+
+    const request = okRequest();
+    const mk = (content: string) => [note('P.html', 'Export/P.html', content)];
+    const first = await importObsidianFiles(mk(page), undefined, request);
+    const again = await importObsidianFiles(mk(page), undefined, request);
+    const changed = await importObsidianFiles(mk(`${page}<!-- édité -->`), undefined, request);
+    expect(first[0]!.idempotencyKey).toMatch(/^vault-import-[0-9a-f]{48}$/);
+    expect(again[0]!.idempotencyKey).toBe(first[0]!.idempotencyKey);
+    expect(changed[0]!.idempotencyKey).not.toBe(first[0]!.idempotencyKey);
+  });
+
+  it('imports a synthetic Notion HTML zip export end to end', async () => {
+    const JSZip = (await import('jszip')).default;
+    const { expandVaultZip, planVaultImport } = await import('./obsidianImport');
+    const zip = new JSZip();
+    zip.file(`Export/Ma page ${ID}.html`, page);
+    zip.file(`Export/Ma page ${ID}/schema.png`, PNG);
+    zip.file(`Export/Ma page ${ID}/Sous-page ${ID2}.html`,
+      '<article><header><h1 class="page-title">Sous-page</h1></header><div class="page-body"><p>Corps</p></div></article>');
+    zip.file('Export/.obsidian/config.html', '<p>secret</p>');
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const files = await expandVaultZip(new File([blob], 'notion-html.zip'));
+    expect(files.map(f => f.name).sort()).toEqual(
+      [`Ma page ${ID}.html`, `Sous-page ${ID2}.html`, 'schema.png'].sort());
+    expect(planVaultImport(files)).toMatchObject({ notes: 2, htmlPages: 2, attachments: 1 });
+
+    const request = okRequest();
+    const results = await importObsidianFiles(files, undefined, request);
+    expect(results).toHaveLength(2);
+    expect(results.map(r => r.name).sort()).toEqual(['Ma page', 'Sous-page']);
+    expect(results.every(r => r.id === 'pad-html' && !r.error)).toBe(true);
   });
 });
