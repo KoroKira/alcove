@@ -38,7 +38,7 @@ re-vérifié le même jour (run coordination 09h30) :
   Cloudflare seul, conteneur `nginx:stable-alpine` du 2026-12-14) :
   redéployer depuis le repo puis re-prober.
 - **#106 : restes connus.** Images à jour en prod (Postgres 16.16,
-  pgvector 0.8.7, Redis 8.12.2, Ollama 0.40.22, Keycloak 26.8.2).
+  pgvector 0.8.7, Redis 8.12.2, Ollama 0.40.22, Keycloak 26.8.3).
   Restent la collation glibc (procédure ci-dessous, fenêtre de
   maintenance) et `ollama-cpu` 0.34.0 hors stack Alcove.
 - **#109 : sidecar LaTeX déployé** healthy en prod et démo, démo
@@ -82,7 +82,20 @@ re-vérifié le même jour (run coordination 09h30) :
   83 HIGH sans correctif), postgres 16.16-bookworm 1/52 (idem, plus
   1 secret : la clé snakeoil Debian livrée dans l’image amont),
   keycloak 26.8.2 0/1 (1 HIGH sans correctif), redis 8.12.2-alpine
-  0/3 (0) ; soit 204 lignes HIGH corrigeables au total. On ne rebuild
+  0/3 (0) ; soit 204 lignes HIGH corrigeables au total. Lot de bump
+  des pins le 2026-12-16 (même trivy, scans avant/après) : nginx
+  1.31.0 -> 1.31.11-alpine (CRITICAL corrigeable 1 -> 0, HIGH 70 -> 3),
+  postgres 16.16-bookworm digest rafraîchi sur le rebuild amont du
+  2026-12-16 (HIGH 52 -> 37, CRITICAL gosu toujours présent, gosu 1.20
+  go1.24.6 vérifié dans l’image), keycloak 26.8.2 -> 26.8.3 (HIGH
+  corrigeable 1 -> 0), coder v2.40.1 -> v2.40.2 (HIGH 17 -> 12) ;
+  total HIGH corrigeables 204 -> 116. Inchangés faute de mieux :
+  pgvector 0.8.7-pg16 (aucun rebuild 0.8.x depuis le 2026-11-12 ;
+  1.0.0-pg16-bookworm, major d’extension, scanné à chiffres identiques
+  1/52 plus le secret snakeoil, donc aucun gain sécu), redis 8.12.2
+  (dernier 8.12 publié, digest déjà courant), ollama 0.40.22 (dernier
+  stable, 0.40.23 en rc seulement), bases python:3.11.18-slim et
+  node:22.24.0-slim (digests déjà courants). On ne rebuild
   pas ces images, on ne peut que bumper le pin quand l’amont republie,
   et certains pins portent des données (redis 8.12.2 a écrit le dump
   actuel, forward-only, jamais épingler en dessous ; postgres/pgvector
@@ -92,14 +105,18 @@ re-vérifié le même jour (run coordination 09h30) :
   (advisory, jamais silencieux), bloquant sur CRITICAL corrigeable ou
   secret hors baseline datée
   `scripts/third-party-image-scan-baseline.json` (1 entrée par
-  digest + finding, jamais d’ignore global ; 4 entrées actuelles,
+  digest + finding, jamais d’ignore global ; 3 entrées actuelles
+  après le lot de bump (nginx soldé),
   expiration 2027-01-15, expirée = rouge jusqu’au bump ou au
   renouvellement conscient), HIGH et CRITICAL sans correctif en
   advisory. Critère de promotion : quand un lot de bump de pins prouve
   HIGH corrigeable à zéro, HIGH devient bloquant dans la même PR.
-  Reste #112 : le lot de bump des pins (nginx, pgvector/postgres en
-  priorité CRITICAL) avant le 2027-01-15, avec ses contrôles données,
-  puis promotion du gate HIGH si la baseline le permet.
+  Reste #112 : le CRITICAL gosu pgvector/postgres avant le
+  2027-01-15 (rebuild amont avec gosu patché, ou lot pgvector 1.0
+  délibéré avec ALTER EXTENSION + drill ; le bump seul ne corrige
+  rien, prouvé par scan), puis promotion du gate HIGH quand les
+  116 lignes HIGH corrigeables restantes seront soldées par des
+  rebuilds amont.
 
 L'audit du 2026-12-15 plus bas est conservé comme historique ; en cas
 de contradiction, ce statut du 2026-12-16 fait foi.

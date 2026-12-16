@@ -52,8 +52,8 @@ compose exec -T keycloak-postgres pg_dump \
   --username "${KEYCLOAK_DB_USER:-keycloak}" "${KEYCLOAK_DB_NAME:-keycloak}" > "$WORK_DIR/keycloak.dump"
 
 tar -C "$DATA_ROOT" -czf "$WORK_DIR/pads.tgz" pads
-docker run --rm -v "$WORK_DIR:/backup:ro" postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37 pg_restore --list /backup/alcove.dump >/dev/null
-docker run --rm -v "$WORK_DIR:/backup:ro" postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37 pg_restore --list /backup/keycloak.dump >/dev/null
+docker run --rm -v "$WORK_DIR:/backup:ro" postgres:16.16-bookworm@sha256:8689d381567b857f523c0ec651a5b9143b352dc8b6c96c6823c566ba54a7458a pg_restore --list /backup/alcove.dump >/dev/null
+docker run --rm -v "$WORK_DIR:/backup:ro" postgres:16.16-bookworm@sha256:8689d381567b857f523c0ec651a5b9143b352dc8b6c96c6823c566ba54a7458a pg_restore --list /backup/keycloak.dump >/dev/null
 tar -tzf "$WORK_DIR/pads.tgz" >/dev/null
 
 # Runtime metadata works for release tarballs without a .git directory too.

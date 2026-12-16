@@ -166,7 +166,7 @@ jobs:
           # major version matches the PostgreSQL 16 service: a newer pg_dump or
           # pg_restore emits settings (transaction_timeout) PostgreSQL 16 rejects.
           mkdir -p "$RUNNER_TEMP/backup"
-          docker run --rm --network host -e PGPASSWORD=postgres postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37 \
+          docker run --rm --network host -e PGPASSWORD=postgres postgres:16.16-bookworm@sha256:8689d381567b857f523c0ec651a5b9143b352dc8b6c96c6823c566ba54a7458a \
             pg_dump -Fc --no-owner --no-acl -h 127.0.0.1 -p 55432 -U postgres alcove_existing > "$RUNNER_TEMP/backup/alcove.dump"
           (cd "$RUNNER_TEMP/backup" && sha256sum alcove.dump > SHA256SUMS)
           # Bind-mount paths are job-container paths the host daemon cannot
@@ -174,7 +174,7 @@ jobs:
           tar -cf - -C "$GITHUB_WORKSPACE" scripts -C "$RUNNER_TEMP" backup | \
             docker run --rm -i --network host \
               -e VERIFY_PG_HOST=127.0.0.1 -e VERIFY_PG_PORT=55432 -e VERIFY_PG_PASSWORD=postgres \
-              postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37 sh -c 'tar -xf - && sh scripts/verify-restore.sh backup'
+              postgres:16.16-bookworm@sha256:8689d381567b857f523c0ec651a5b9143b352dc8b6c96c6823c566ba54a7458a sh -c 'tar -xf - && sh scripts/verify-restore.sh backup'
 
       - name: Verify migration rollback and re-upgrade
         working-directory: src/backend
@@ -436,12 +436,17 @@ jobs:
     # scripts/scan_third_party_images.py, never a hard-coded list: a new
     # digest-pinned service joins the scan automatically, an unpinned
     # third-party image fails the job). Measured 2026-12-16 (trivy
-    # 0.77.0) on the 7 images then referenced: fixable HIGH rows on every
-    # image (coder 17, nginx 70, ollama 9, pgvector 52, postgres 52,
-    # keycloak 1, redis 3 = 204 rows), fixable CRITICAL on nginx (1,
-    # brotli-libs), pgvector (1) and postgres (1, same Go stdlib in the
-    # gosu binary), unfixed CRITICAL 3 + HIGH 83 on each of
-    # pgvector/postgres, 1 secret (Debian snakeoil key inside postgres).
+    # 0.77.0) on the 7 images referenced, after the same-day pin-bump
+    # lot (nginx 1.31.0 -> 1.31.11-alpine, postgres 16.16-bookworm
+    # digest refreshed to the 2026-12-16 upstream rebuild, keycloak
+    # 26.8.2 -> 26.8.3, coder v2.40.1 -> v2.40.2): fixable HIGH rows
+    # coder 12, nginx 3, ollama 9, pgvector 52, postgres 37, keycloak 0,
+    # redis 3 = 116 rows (204 before the lot), fixable CRITICAL only on
+    # pgvector (1) and postgres (1, same Go stdlib v1.24.6 in the gosu
+    # binary, still shipped by the rebuilt postgres; pgvector 1.0.0
+    # scans identically so the extension major buys nothing), unfixed
+    # CRITICAL 3 + HIGH 83 on each of pgvector/postgres, 1 secret
+    # (Debian snakeoil key inside postgres).
     # We cannot rebuild these images, only bump the pin when upstream
     # republishes, and some pins are data-sensitive (redis 8.12.2 wrote
     # the current dump, forward-only: never pin below it; postgres /
@@ -453,7 +458,7 @@ jobs:
     #   - blocking: fixable CRITICAL or secret outside the dated
     #     baseline scripts/third-party-image-scan-baseline.json (one
     #     entry per image-digest + finding, expiry 2027-01-15 for the
-    #     4 current entries; expired = red until pin bump or conscious
+    #     3 current entries; expired = red until pin bump or conscious
     #     renewal, never a global ignore);
     #   - advisory: HIGH and unfixed CRITICAL. Promotion criterion:
     #     once a pin-bump lot proves fixable HIGH at zero, flip HIGH to

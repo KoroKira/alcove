@@ -66,7 +66,7 @@ else
   # Install cleanup before creating anything, and give the scratch DB no
   # network access. Restore and checks use only its local Unix socket.
   trap cleanup EXIT INT TERM
-  docker run -d --rm --network none --name "$CONTAINER" -e POSTGRES_PASSWORD="$SCRATCH_PW" postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37 >/dev/null
+  docker run -d --rm --network none --name "$CONTAINER" -e POSTGRES_PASSWORD="$SCRATCH_PW" postgres:16.16-bookworm@sha256:8689d381567b857f523c0ec651a5b9143b352dc8b6c96c6823c566ba54a7458a >/dev/null
   i=0
   # The official image briefly starts a temporary server to initialize the
   # data directory, then shuts it down and launches the real server. `pg_isready`
