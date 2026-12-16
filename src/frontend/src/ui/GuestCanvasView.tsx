@@ -29,8 +29,9 @@ export default function GuestCanvasView({ scene }: { scene: GuestCanvasScene }) 
   const { t, i18n } = useTranslation();
   const apiRef = useRef<ExcalidrawImperativeAPI | null>(null);
 
+  const guestTheme = useMemo(() => loadSavedTheme(), []);
   const initialData = useMemo(() => {
-    const theme = loadSavedTheme();
+    const theme = guestTheme;
     const bg = canvasPaperColor(theme.vars['--ap-bg0'] ?? '#fafafa', theme.dark);
     const ink = theme.vars['--ap-text0'] ?? (theme.dark ? '#cdd6f4' : '#1f2328');
     // Same normalisation + paper adaptation as the authenticated
@@ -64,6 +65,7 @@ export default function GuestCanvasView({ scene }: { scene: GuestCanvasScene }) 
           requestAnimationFrame(fit);
         }}
         initialData={initialData as never}
+        theme={guestTheme.dark ? 'dark' : 'light'}
         langCode={i18n.language.startsWith('fr') ? 'fr-FR' : 'en-EN'}
         viewModeEnabled
         renderScrollbars={false}

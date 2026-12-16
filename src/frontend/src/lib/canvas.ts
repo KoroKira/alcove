@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS } from '../constants';
+import { DEFAULT_SETTINGS, INITIAL_APP_DATA } from '../constants';
 import type { AppState } from '@atyrode/excalidraw/types';
 
 /** Keep Excalidraw's renderer-required collaborator collection on partial updates. */
@@ -136,4 +136,22 @@ export function normalizeCanvasData<T extends object>(
   }
 
   return { ...data, appState };
+}
+
+/**
+ * Scene handed to Excalidraw as `initialData` on first mount, already
+ * themed. The fork applies initialData asynchronously (`await
+ * this.props.initialData`) AFTER mount, so a static unthemed initial
+ * scene (white paper, hardcoded dark theme) clobbers the theme effect
+ * App.tsx fires when the imperative API appears: in a dark app theme
+ * the canvas painted white until the pad fetch landed, and in a light
+ * theme it transiently carried the `theme--dark` class. Theming the
+ * initial scene itself (plus the `theme` prop) makes the first paint
+ * the final paper; the pad fetch then only swaps in the elements.
+ */
+export function initialCanvasData(colors: { bg: string; ink: string; dark: boolean }) {
+  return adaptSceneToTheme(
+    INITIAL_APP_DATA as unknown as { elements: unknown; files: unknown; appState?: unknown },
+    colors.bg, colors.ink, colors.dark,
+  );
 }
