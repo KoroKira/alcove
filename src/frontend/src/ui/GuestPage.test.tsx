@@ -2,6 +2,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import GuestPage from './GuestPage';
 
+// The lazy Excalidraw chunk is replaced by a marker that records the
+// prepared scene it received; the real renderer is covered by the
+// dev-instance screenshot check, not jsdom.
+vi.mock('./GuestCanvasView', () => ({
+  default: ({ scene }: { scene: { elements: { id?: string }[] } }) => (
+    <div data-testid="guest-canvas-mock">
+      {scene.elements.map(element => element.id).join(',')}
+    </div>
+  ),
+}));
+
 const pad = {
   id: 'pad-1', owner_id: 'u-owner', display_name: 'Thermo notes',
   created_at: null, updated_at: '2026-12-15T10:00:00Z',
@@ -112,6 +123,51 @@ describe('GuestPage (#63)', () => {
     )));
     render(<GuestPage />);
     expect(await screen.findByText('guest.invalidTitle')).toBeInTheDocument();
+  });
+
+  it('renders canvas shapes read-only through the lazy view, text kept as fallback', async () => {
+    window.history.pushState({}, '', '/guest#canvas-token');
+    const canvasPad = { ...pad, display_name: 'Schéma thermique', pad_type: 'canvas' };
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.startsWith('/api/v1/share-links/resolve')) {
+        return json({
+          role: 'viewer', folder: null, pads: [canvasPad],
+          content: {
+            pad_id: 'pad-1', pad_type: 'canvas', updated_at: pad.updated_at,
+            data: {
+              elements: [
+                { id: 'rect-1', type: 'rectangle', x: 0, y: 0, width: 120, height: 60 },
+                { id: 'label', type: 'text', x: 10, y: 10, text: 'Caloduc' },
+              ],
+              files: {},
+            },
+          },
+        });
+      }
+      if (url.startsWith('/api/v1/share-links/comments')) {
+        return json({
+          threads: [], participants: [], can_comment: false,
+          role: 'viewer', current_user_id: null, open_count: 0,
+        });
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<GuestPage />);
+    const canvas = await screen.findByTestId('guest-canvas-mock');
+    expect(canvas).toHaveTextContent('rect-1,label');
+    expect(screen.getByText('guest.canvasNote')).toBeInTheDocument();
+    // Accessible text version stays available under the canvas.
+    expect(screen.getByText('guest.canvasTextVersion')).toBeInTheDocument();
+    expect(screen.getByText('Caloduc')).toBeInTheDocument();
+    // Viewer link on a canvas: still no composer, no editing surface.
+    expect(screen.queryByLabelText('guest.commentLabel')).toBeNull();
+  });
+
+  it('does not mount the canvas view for a document pad', async () => {
+    setup('viewer');
+    expect(await screen.findByText('Thermo notes')).toBeInTheDocument();
+    expect(screen.queryByTestId('guest-canvas-mock')).toBeNull();
   });
 
   it('lists folder pads, then opens one', async () => {

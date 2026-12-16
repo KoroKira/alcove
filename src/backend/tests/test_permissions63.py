@@ -22,7 +22,7 @@ from application.authorization import (
 )
 from application.errors import PermissionDeniedError, ResourceNotFoundError
 from application.membership import MembershipService
-from application.pads import PadQueryService
+from application.pads import PadQueryService, pad_content
 from application.principal import Principal
 
 ALL_ACTIONS = list(PadAction)
@@ -373,3 +373,31 @@ async def test_policy_transition_keeps_read_roles_drops_write_roles(integration_
     assert await effective_role(integration_session, pad, ids["commenter"]) is PadRole.COMMENTER
     assert await authorize(integration_session, ids["commenter"], pad, PadAction.COMMENT)
     assert not await authorize(integration_session, ids["commenter"], pad, PadAction.WRITE)
+
+
+def test_guest_canvas_content_keeps_shapes_drops_per_user_app_state():
+    """Guest canvas rendering (#63) reuses the resolve payload: shapes
+    and inline files are there, but no user's appState leaks through
+    the nil guest viewer id."""
+    from uuid import UUID
+
+    owner_id = uuid4()
+    pad = SimpleNamespace(
+        pad_type="canvas",
+        updated_at=None,
+        data={
+            "elements": [
+                {"id": "rect-1", "type": "rectangle", "x": 0, "y": 0},
+                {"id": "label", "type": "text", "text": "Caloduc"},
+            ],
+            "files": {"f1": {"id": "f1", "dataURL": "data:image/png;base64,AAAA"}},
+            "appState": {str(owner_id): {"viewBackgroundColor": "#000000",
+                                         "selectedElementIds": {"rect-1": True}}},
+        },
+    )
+    content = pad_content(pad, UUID(int=0))
+    assert [e["id"] for e in content["elements"]] == ["rect-1", "label"]
+    assert content["files"]["f1"]["dataURL"].startswith("data:image/")
+    assert content["appState"] == {}
+    # The cached domain object is not mutated by the read.
+    assert str(owner_id) in pad.data["appState"]
