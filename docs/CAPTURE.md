@@ -6,10 +6,11 @@ toutes branchées sur le même endpoint `POST /api/v1/capture`
 tagué `capture`, avec sa provenance (`source_url`, `source_type`,
 `ingested_at`) quand il vient d'une page.
 
-Règle commune : si tu envoies du **texte** (sélection, note), il est
-conservé tel quel et la page n'est pas re-téléchargée. Si tu envoies
-seulement une **URL**, le serveur récupère la page et en extrait le
-contenu (même pipeline que « Ajouter depuis un lien », protégé SSRF).
+Règle commune : si tu envoies du **texte** (sélection, note, texte de
+page nettoyé) ou une **capture d'écran**, c'est conservé tel quel et la
+page n'est pas re-téléchargée. Si tu envoies seulement une **URL**, le
+serveur récupère la page et en extrait le contenu (même pipeline que
+« Ajouter depuis un lien », protégé SSRF).
 
 ## 1. Bookmarklet (desktop, zéro installation)
 
@@ -46,12 +47,25 @@ du dépôt. Elle n'est pas publiée sur les stores : installation manuelle.
 3. Clique l'icône Alcove, ouvre **Instance et token**, colle l'URL de
    ton instance (ex. `https://app-alcove.codicam.fr`) et le token,
    **Enregistrer** (le navigateur demande l'accès à cette seule
-   origine), puis **Capturer** sur n'importe quelle page.
+   origine), puis clippe n'importe quelle page.
 
-Le token `capture:write` ne peut que créer des pads de capture : il ne
-peut ni lire, ni modifier, ni partager tes pads existants. Le token
-reste stocké dans le navigateur et n'est envoyé qu'à ton instance.
-Révocation immédiate depuis Réglages → Tokens API.
+Trois modes : **Sélection** (texte sélectionné, modifiable), **Page**
+(texte nettoyé extrait localement dans l'onglet ; repli extraction
+serveur si la page est trop maigre) et **Écran** (capture de l'onglet
+visible en JPEG, avec aperçu). La **destination** se choisit dans le
+popup : nouveau pad, ou ajout en section à la fin d'un pad document
+existant (liste des titres via `GET /api/v1/capture/destinations`,
+contenu jamais exposé). Détails et développement :
+[`extensions/browser/README.md`](../extensions/browser/README.md) ;
+checklist de soumission stores (rien n'est soumis) :
+[`STORE_SUBMISSION.md`](../extensions/browser/STORE_SUBMISSION.md).
+
+Le token `capture:write` peut créer des pads de capture, lister les
+titres de destination et ajouter un clip à un pad choisi : il ne peut
+ni lire le contenu de tes pads, ni le remplacer, le supprimer ou le
+partager. Aucun mot de passe n'est demandé ni stocké. Le token reste
+dans le navigateur et n'est envoyé qu'à ton instance. Révocation
+immédiate depuis Réglages → Tokens API.
 
 ## 4. Script / raccourci (API)
 

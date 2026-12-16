@@ -1516,7 +1516,7 @@
     "scopePadsWrite": "创建和编辑 pads",
     "scopePadsShare": "分享 pads",
     "scopeSearchRead": "搜索",
-    "scopeCaptureWrite": "捕获（仅创建捕获的 pad）",
+    "scopeCaptureWrite": "捕获（创建捕获的 pad、列出目标标题、追加剪藏）",
     "scopesRequired": "请至少选择一项权限。",
     "expiryLabel": "过期时间",
     "expiryDays": "{{count}} 天",

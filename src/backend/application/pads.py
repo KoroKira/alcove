@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from application.authorization import authorize_read
+from application.authorization import PadAction, authorize, authorize_read
 from application.errors import PermissionDeniedError, ResourceNotFoundError
 from application.principal import Principal
 from database.models import FolderMemberStore, PadMemberStore, PadStore
@@ -190,6 +190,75 @@ class PadQueryService:
     async def list_pads(self, user_id: UUID) -> List[PadSummaryDict]:
         stores = await self.list_accessible_stores(user_id)
         return [pad_summary(store) for store in stores]
+
+    async def list_capture_destinations(
+        self, principal: Principal, *, limit: int = 100
+    ) -> List[dict]:
+        """Document pads the caller may append a capture to (#66 picker).
+
+        Deliberately minimal: id, title, folder, updated_at — never
+        content, tags or sharing state. This is the only listing a
+        ``capture:write`` token can see, and only pads it could actually
+        append to (write authorization, so viewer/commenter grants and
+        public read-only pads are excluded). Candidates are pre-filtered
+        in SQL (owner, editor+ direct/folder grant, legacy whitelist),
+        then ``authorize`` applies the exact override/expiry/public
+        rules per pad.
+        """
+        user_id = principal.id
+        now = datetime.now(timezone.utc)
+        not_expired = lambda column: or_(column.is_(None), column > now)  # noqa: E731
+        write_roles = ["owner", "admin", "editor"]
+        direct = exists().where(
+            PadMemberStore.pad_id == PadStore.id,
+            PadMemberStore.user_id == user_id,
+            PadMemberStore.role.in_(write_roles),
+            not_expired(PadMemberStore.expires_at),
+        )
+        folder_grant = exists().where(
+            FolderMemberStore.owner_id == PadStore.owner_id,
+            FolderMemberStore.folder == PadStore.folder,
+            FolderMemberStore.user_id == user_id,
+            FolderMemberStore.role.in_(write_roles),
+            not_expired(FolderMemberStore.expires_at),
+        )
+        any_members = exists().where(PadMemberStore.pad_id == PadStore.id)
+        legacy_whitelist = and_(
+            ~any_members,
+            PadStore.sharing_policy == "whitelist",
+            PadStore.whitelist.any(user_id),
+        )
+        stmt = (
+            select(PadStore)
+            .where(
+                PadStore.deleted_at.is_(None),
+                PadStore.pad_type == "document",
+                or_(
+                    PadStore.owner_id == user_id,
+                    direct,
+                    folder_grant,
+                    legacy_whitelist,
+                ),
+            )
+            .order_by(PadStore.updated_at.desc())
+            .limit(max(limit * 3, limit))
+        )
+        stores = list((await self.session.execute(stmt)).scalars().all())
+        destinations = []
+        for store in stores:
+            if not await authorize(self.session, principal, store, PadAction.WRITE):
+                continue
+            destinations.append(
+                {
+                    "id": str(store.id),
+                    "display_name": store.display_name,
+                    "folder": store.folder,
+                    "updated_at": store.updated_at.isoformat() if store.updated_at else None,
+                }
+            )
+            if len(destinations) >= limit:
+                break
+        return destinations
 
     async def get_me(self, user_id: UUID, session_user: Principal) -> MeDict:
         user = await User.get_by_id(self.session, user_id)

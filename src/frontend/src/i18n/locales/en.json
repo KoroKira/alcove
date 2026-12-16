@@ -1516,7 +1516,7 @@
     "scopePadsWrite": "Create and edit pads",
     "scopePadsShare": "Share pads",
     "scopeSearchRead": "Search",
-    "scopeCaptureWrite": "Capture (create captured pads only)",
+    "scopeCaptureWrite": "Capture (create captured pads, list destination titles, append clips)",
     "scopesRequired": "Choose at least one permission.",
     "expiryLabel": "Expires after",
     "expiryDays": "{{count}} days",
