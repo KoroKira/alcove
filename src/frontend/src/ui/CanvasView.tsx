@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, Maximize2, Play } from "lucide-react";
 import { Excalidraw, MainMenu } from "@atyrode/excalidraw";
@@ -12,7 +12,8 @@ import "@atyrode/excalidraw/index.css";
 import { MainMenuConfig } from "./MainMenu";
 import Collab from "../lib/collab/Collab";
 import { lockEmbeddables, renderCustomEmbeddable } from "../CustomEmbeddableRenderer";
-import { INITIAL_APP_DATA, HIDDEN_UI_ELEMENTS } from "../constants";
+import { HIDDEN_UI_ELEMENTS } from "../constants";
+import { initialCanvasData } from "../lib/canvas";
 import type { UserInfo } from "../hooks/useAuthStatus";
 
 export interface CanvasViewProps {
@@ -23,6 +24,8 @@ export interface CanvasViewProps {
   isAuthenticated: boolean | undefined;
   isLoadingAuth: boolean;
   padId: string;
+  /** Paper/ink/polarity for the selected pad, resolved by App.tsx. */
+  canvasColors: { bg: string; ink: string; dark: boolean };
   onOpenDashboard: () => void;
   onNewDocument: () => void;
   onCommandPalette: () => void;
@@ -52,6 +55,7 @@ export default function CanvasView({
   isAuthenticated,
   isLoadingAuth,
   padId,
+  canvasColors,
   onOpenDashboard,
   onNewDocument,
   onCommandPalette,
@@ -62,10 +66,19 @@ export default function CanvasView({
   onExportPng,
 }: CanvasViewProps) {
   const { t } = useTranslation();
+  // First paint must already carry the final paper: the fork applies
+  // initialData asynchronously after mount, so an unthemed initial
+  // scene overwrote App's theme effect and the dark canvas flashed
+  // white until the pad fetch landed (see initialCanvasData). Capture
+  // the mount-time colours only — later theme/pad switches go through
+  // App's updateScene effect and the controlled `theme` prop below.
+  const mountColorsRef = useRef(canvasColors);
+  const initialData = useMemo(() => initialCanvasData(mountColorsRef.current), []);
   return (
     <Excalidraw
       excalidrawAPI={excalidrawRefCallback}
-      initialData={INITIAL_APP_DATA}
+      initialData={initialData}
+      theme={canvasColors.dark ? "dark" : "light"}
       langCode={langCode}
       UIOptions={{ hiddenElements: HIDDEN_UI_ELEMENTS }}
       onScrollChange={() => lockEmbeddables(excalidrawAPI?.getAppState())}

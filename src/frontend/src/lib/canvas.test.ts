@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adaptSceneToTheme, canvasPaperColor, ensureCanvasCollaborators, mixHex, normalizeCanvasData, resolveCanvasItemColors } from './canvas';
+import { adaptSceneToTheme, canvasPaperColor, ensureCanvasCollaborators, initialCanvasData, mixHex, normalizeCanvasData, resolveCanvasItemColors } from './canvas';
 import { INITIAL_APP_DATA } from '../constants';
 
 describe('initial canvas data', () => {
@@ -95,5 +95,28 @@ describe('user-chosen canvas colours', () => {
         '#fafafa',
       ).currentItemBackgroundColor,
     ).toBe('transparent');
+  });
+});
+
+describe('initialCanvasData (first-load dark canvas race)', () => {
+  it('mounts a dark app theme on dark paper, never the white default', () => {
+    const data = initialCanvasData({ bg: '#17171a', ink: '#fafafa', dark: true });
+    expect(data.appState.theme).toBe('dark');
+    expect(data.appState.viewBackgroundColor).toBe('#17171a');
+    expect(data.appState.currentItemStrokeColor).toBe('#fafafa');
+  });
+
+  it('mounts a light app theme as light, not the hardcoded dark initial theme', () => {
+    const data = initialCanvasData({ bg: '#fafafa', ink: '#333333', dark: false });
+    expect(data.appState.theme).toBe('light');
+    expect(data.appState.viewBackgroundColor).toBe('#fafafa');
+    expect(data.appState.currentItemStrokeColor).toBe('#333333');
+  });
+
+  it('keeps the mount invariants Excalidraw needs (collaborators, grid, empty scene)', () => {
+    const data = initialCanvasData({ bg: '#17171a', ink: '#fafafa', dark: true });
+    expect(data.appState.collaborators).toBeInstanceOf(Map);
+    expect(data.appState.gridModeEnabled).toBe(true);
+    expect(data.elements).toEqual([]);
   });
 });

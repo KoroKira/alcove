@@ -746,6 +746,7 @@ export default function App() {
             isAuthenticated={isAuthenticated}
             isLoadingAuth={isLoadingAuth}
             padId={selectedTabId}
+            canvasColors={canvasColors(selectedTab?.theme)}
             onOpenDashboard={() => setDashboardOpen(true)}
             onNewDocument={() => createNewDocumentAsync()}
             onCommandPalette={() => setCommandPaletteOpen(true)}
