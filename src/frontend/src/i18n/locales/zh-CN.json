@@ -2002,5 +2002,35 @@
       "editor": "编辑者",
       "viewer": "查看者"
     }
+  },
+  "restore": {
+    "title": "导出与恢复",
+    "intro": "将您拥有的全部内容导出为开放的 ZIP 归档，或恢复一个 Alcove 导出归档。恢复始终创建全新的私有副本：不会覆盖任何现有内容。",
+    "exportButton": "导出全部 (ZIP)",
+    "pickButton": "选择要恢复的归档",
+    "notZip": "请选择 Alcove 导出的 .zip 归档。",
+    "tooLarge": "归档过大（最大 {{size}}）。",
+    "previewing": "正在分析归档…",
+    "previewFailed": "无法分析此归档。",
+    "previewTitle": "恢复预览",
+    "countPads": "将恢复 {{count}} 个活动 pad",
+    "countTrashed": "回收站中有 {{count}} 个 pad",
+    "countFlashcards": "{{count}} 张闪卡",
+    "countFolders": "{{count}} 个文件夹",
+    "archiveSize": "归档大小：{{size}}",
+    "exportedAt": "导出于 {{date}}",
+    "sourceUser": "源账户：{{username}}",
+    "collisions": "已有 {{count}} 个 pad 在同一文件夹中使用相同名称：它们将作为副本恢复，不会覆盖。",
+    "nonDestructive": "恢复的 pad 将归您所有且为私有；共享设置永不恢复。",
+    "includeTrash": "同时恢复回收站",
+    "includeFlashcards": "同时恢复闪卡",
+    "invalidArchive": "此归档无法恢复：",
+    "confirmButton": "恢复归档",
+    "applyFailed": "恢复失败，未写入任何内容。",
+    "doneTitle": "恢复完成",
+    "donePads": "已恢复 {{count}} 个 pad",
+    "doneTrashed": "其中 {{count}} 个在回收站中",
+    "doneFlashcards": "已恢复 {{count}} 张闪卡",
+    "doneFolders": "已添加 {{count}} 个文件夹"
   }
 }

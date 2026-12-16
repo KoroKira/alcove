@@ -2002,5 +2002,35 @@
       "editor": "Editor",
       "viewer": "Betrachter"
     }
+  },
+  "restore": {
+    "title": "Export und Wiederherstellung",
+    "intro": "Exportieren Sie alles, was Ihnen gehört, als offenes ZIP-Archiv, oder stellen Sie ein Alcove-Exportarchiv wieder her. Die Wiederherstellung erstellt immer neue private Kopien: Nichts Bestehendes wird überschrieben.",
+    "exportButton": "Alles exportieren (ZIP)",
+    "pickButton": "Archiv zur Wiederherstellung wählen",
+    "notZip": "Wählen Sie ein Alcove-Exportarchiv (.zip).",
+    "tooLarge": "Archiv zu groß (max. {{size}}).",
+    "previewing": "Archiv wird analysiert…",
+    "previewFailed": "Dieses Archiv konnte nicht analysiert werden.",
+    "previewTitle": "Vorschau der Wiederherstellung",
+    "countPads": "{{count}} aktive(s) Pad(s) wiederherzustellen",
+    "countTrashed": "{{count}} Pad(s) im Papierkorb",
+    "countFlashcards": "{{count}} Lernkarte(n)",
+    "countFolders": "{{count}} Ordner",
+    "archiveSize": "Archivgröße: {{size}}",
+    "exportedAt": "Exportiert am {{date}}",
+    "sourceUser": "Quellkonto: {{username}}",
+    "collisions": "{{count}} Pad(s) haben bereits denselben Namen im selben Ordner: Sie werden als Kopien wiederhergestellt, ohne Überschreiben.",
+    "nonDestructive": "Wiederhergestellte Pads sind privat und gehören Ihnen; Freigaben werden nie wiederhergestellt.",
+    "includeTrash": "Papierkorb ebenfalls wiederherstellen",
+    "includeFlashcards": "Lernkarten ebenfalls wiederherstellen",
+    "invalidArchive": "Dieses Archiv kann nicht wiederhergestellt werden:",
+    "confirmButton": "Archiv wiederherstellen",
+    "applyFailed": "Wiederherstellung fehlgeschlagen, nichts wurde geschrieben.",
+    "doneTitle": "Wiederherstellung abgeschlossen",
+    "donePads": "{{count}} Pad(s) wiederhergestellt",
+    "doneTrashed": "davon {{count}} im Papierkorb",
+    "doneFlashcards": "{{count}} Lernkarte(n) wiederhergestellt",
+    "doneFolders": "{{count}} Ordner hinzugefügt"
   }
 }

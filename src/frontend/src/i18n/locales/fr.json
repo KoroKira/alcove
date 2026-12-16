@@ -2002,5 +2002,35 @@
       "editor": "éditeur",
       "viewer": "lecteur"
     }
+  },
+  "restore": {
+    "title": "Export et restauration",
+    "intro": "Exportez tout ce que vous possédez dans une archive ZIP ouverte, ou restaurez une archive d'export Alcove. La restauration crée toujours des copies privées neuves : rien d'existant n'est écrasé.",
+    "exportButton": "Exporter tout (ZIP)",
+    "pickButton": "Choisir une archive à restaurer",
+    "notZip": "Choisissez une archive .zip d'export Alcove.",
+    "tooLarge": "Archive trop volumineuse (max {{size}}).",
+    "previewing": "Analyse de l'archive…",
+    "previewFailed": "Impossible d'analyser cette archive.",
+    "previewTitle": "Aperçu de la restauration",
+    "countPads": "{{count}} pad(s) actif(s) à restaurer",
+    "countTrashed": "{{count}} pad(s) dans la corbeille",
+    "countFlashcards": "{{count}} flashcard(s)",
+    "countFolders": "{{count}} dossier(s)",
+    "archiveSize": "Taille de l'archive : {{size}}",
+    "exportedAt": "Exporté le {{date}}",
+    "sourceUser": "compte source : {{username}}",
+    "collisions": "{{count}} pad(s) portent déjà le même nom dans le même dossier : ils seront restaurés en copies, sans écrasement.",
+    "nonDestructive": "Les pads restaurés seront privés et vous appartiendront ; les partages ne sont jamais restaurés.",
+    "includeTrash": "Restaurer aussi la corbeille",
+    "includeFlashcards": "Restaurer aussi les flashcards",
+    "invalidArchive": "Cette archive ne peut pas être restaurée :",
+    "confirmButton": "Restaurer l'archive",
+    "applyFailed": "Échec de la restauration, rien n'a été écrit.",
+    "doneTitle": "Restauration terminée",
+    "donePads": "{{count}} pad(s) restauré(s)",
+    "doneTrashed": "dont {{count}} dans la corbeille",
+    "doneFlashcards": "{{count}} flashcard(s) restaurée(s)",
+    "doneFolders": "{{count}} dossier(s) ajouté(s)"
   }
 }

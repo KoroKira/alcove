@@ -53,42 +53,54 @@ jobs:
 
   database-integration:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-      redis:
-        # Same pin everywhere (see docker-compose.demo.yml): stacks that ran
-        # floating redis:alpine may hold RDB v17 dumps unreadable by 8.2.x,
-        # so never pin Redis below the version that wrote an existing dump.
-        image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
+    # No `services:` block: the Gitea runner runs job containers with host
+    # networking, so a service container binds its native port on the host
+    # itself. On 2026-12-16 the redis service died before any step ran
+    # ("Could not create server TCP listening socket *:6379: bind: Address
+    # in use", run 71651) because something else on node-01 held 6379 at
+    # that moment. Starting the containers explicitly lets us publish them
+    # on the same uncommon ports as scripts/test-integration.sh
+    # (55432/56379), away from the standard ports local stacks and parallel
+    # test runs use. Same pinned images as before.
     env:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_HOST: 127.0.0.1
-      POSTGRES_PORT: 5432
+      POSTGRES_PORT: 55432
       REDIS_HOST: 127.0.0.1
-      REDIS_PORT: 6379
+      REDIS_PORT: 56379
       REDIS_PASSWORD: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Start PostgreSQL and Redis on uncommon ports (see job comment)
+        env:
+          PG_CONTAINER: alcove-ci-pg-${{ github.run_id }}-${{ github.run_attempt }}
+          REDIS_CONTAINER: alcove-ci-redis-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          docker rm -f "$PG_CONTAINER" "$REDIS_CONTAINER" >/dev/null 2>&1 || true
+          docker run -d --name "$PG_CONTAINER" \
+            -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=postgres \
+            -p 127.0.0.1:55432:5432 \
+            pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+          # Same pin everywhere (see docker-compose.demo.yml): stacks that ran
+          # floating redis:alpine may hold RDB v17 dumps unreadable by 8.2.x,
+          # so never pin Redis below the version that wrote an existing dump.
+          docker run -d --name "$REDIS_CONTAINER" \
+            -p 127.0.0.1:56379:6379 \
+            redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+          for i in $(seq 1 60); do
+            if docker exec "$PG_CONTAINER" pg_isready -U postgres -d postgres >/dev/null 2>&1 \
+               && docker exec "$REDIS_CONTAINER" redis-cli ping >/dev/null 2>&1; then
+              echo "postgres and redis ready after ${i}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs "$PG_CONTAINER" || true
+          docker logs "$REDIS_CONTAINER" || true
+          echo "postgres/redis did not become ready in 60s" >&2
+          exit 1
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
@@ -118,7 +130,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql --host 127.0.0.1 --username postgres --dbname postgres -v ON_ERROR_STOP=1 \
+          psql --host 127.0.0.1 --port 55432 --username postgres --dbname postgres -v ON_ERROR_STOP=1 \
             -c "CREATE DATABASE alcove_fresh" \
             -c "CREATE DATABASE alcove_existing"
 
@@ -143,9 +155,9 @@ jobs:
         working-directory: src/backend
         env:
           POSTGRES_DB: alcove_existing
-          TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/alcove_existing
-          ALCOVE_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/alcove_existing
-          TEST_REDIS_URL: redis://127.0.0.1:6379/15
+          TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:55432/alcove_existing
+          ALCOVE_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:55432/alcove_existing
+          TEST_REDIS_URL: redis://127.0.0.1:56379/15
         run: PYTHONPATH=. python -m pytest tests/ -m integration -v
 
       - name: Verify a backup can be restored in isolation
@@ -155,13 +167,13 @@ jobs:
           # pg_restore emits settings (transaction_timeout) PostgreSQL 16 rejects.
           mkdir -p "$RUNNER_TEMP/backup"
           docker run --rm --network host -e PGPASSWORD=postgres postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37 \
-            pg_dump -Fc --no-owner --no-acl -h 127.0.0.1 -U postgres alcove_existing > "$RUNNER_TEMP/backup/alcove.dump"
+            pg_dump -Fc --no-owner --no-acl -h 127.0.0.1 -p 55432 -U postgres alcove_existing > "$RUNNER_TEMP/backup/alcove.dump"
           (cd "$RUNNER_TEMP/backup" && sha256sum alcove.dump > SHA256SUMS)
           # Bind-mount paths are job-container paths the host daemon cannot
           # see on the Gitea runner; stream scripts+backup in via tar instead.
           tar -cf - -C "$GITHUB_WORKSPACE" scripts -C "$RUNNER_TEMP" backup | \
             docker run --rm -i --network host \
-              -e VERIFY_PG_HOST=127.0.0.1 -e VERIFY_PG_PASSWORD=postgres \
+              -e VERIFY_PG_HOST=127.0.0.1 -e VERIFY_PG_PORT=55432 -e VERIFY_PG_PASSWORD=postgres \
               postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37 sh -c 'tar -xf - && sh scripts/verify-restore.sh backup'
 
       - name: Verify migration rollback and re-upgrade
@@ -173,6 +185,13 @@ jobs:
           alembic downgrade c8d1f2a3b4e5
           alembic upgrade head
           python ../../scripts/verify-existing-backfill.py
+
+      - name: Stop PostgreSQL and Redis containers
+        if: always()
+        env:
+          PG_CONTAINER: alcove-ci-pg-${{ github.run_id }}-${{ github.run_attempt }}
+          REDIS_CONTAINER: alcove-ci-redis-${{ github.run_id }}-${{ github.run_attempt }}
+        run: docker rm -f "$PG_CONTAINER" "$REDIS_CONTAINER" >/dev/null 2>&1 || true
 
   frontend:
     runs-on: ubuntu-latest

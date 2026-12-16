@@ -33,6 +33,7 @@ from routers.auth_router import auth_router
 from routers.users_router import users_router
 from routers.workspace_router import workspace_router
 from routers.pad_router import pad_router
+from routers.restore_router import restore_router
 from routers.app_router import app_router
 from routers.ws_router import ws_router
 from routers.ai import ai_router
@@ -388,6 +389,7 @@ app.include_router(auth_router, prefix="/api/auth")
 app.include_router(users_router, prefix="/api/users")
 app.include_router(workspace_router, prefix="/api/workspace")
 app.include_router(pad_router, prefix="/api/pad")
+app.include_router(restore_router, prefix="/api/pad")
 app.include_router(app_router, prefix="/api/app")
 app.include_router(ws_router)
 app.include_router(ai_router)

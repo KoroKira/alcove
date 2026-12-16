@@ -13,6 +13,8 @@ multipart framing:
 
 * ``/api/ingest/pdf`` and ``/api/ingest/file``: ``MAX_UPLOAD_BYTES``
   (default 25 MiB)
+* ``/api/pad/restore`` and ``/api/pad/restore/preview``:
+  ``RESTORE_MAX_BYTES`` (default 100 MiB, export archives carry attachments)
 * ``/api/ingest/media/transcribe``: ``MEDIA_MAX_MB`` (default 20 GiB, the
   existing generous media cap — this only makes it enforceable early)
 
@@ -37,9 +39,12 @@ def ingest_upload_caps() -> dict:
     """Path -> max request-body bytes, from the same env vars as the router."""
     upload = _int_env("MAX_UPLOAD_BYTES", 25 * 1024 * 1024)
     media = _int_env("MEDIA_MAX_MB", 20000) * 1024 * 1024
+    restore = _int_env("RESTORE_MAX_BYTES", 100 * 1024 * 1024)
     return {
         "/api/ingest/pdf": upload + _MULTIPART_OVERHEAD,
         "/api/ingest/file": upload + _MULTIPART_OVERHEAD,
+        "/api/pad/restore": restore + _MULTIPART_OVERHEAD,
+        "/api/pad/restore/preview": restore + _MULTIPART_OVERHEAD,
         "/api/ingest/media/transcribe": media + _MULTIPART_OVERHEAD,
     }
 
