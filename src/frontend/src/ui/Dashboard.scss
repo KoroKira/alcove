@@ -171,7 +171,7 @@
     display: flex;
     gap: 2px;
     background: var(--ap-bg2);
-    border-radius: 999px;
+    border-radius: var(--ap-radius-md);
     padding: 2px;
   }
 
@@ -183,7 +183,7 @@
     font-weight: 600;
     letter-spacing: 0.06em;
     padding: 3px 10px;
-    border-radius: 999px;
+    border-radius: var(--ap-radius-md);
     cursor: pointer;
     transition: background var(--ap-motion-fast), color 0.12s;
 
@@ -435,7 +435,7 @@
     align-items: center;
     gap: 5px;
     padding: var(--ap-space-1) 9px;
-    border-radius: 999px;
+    border-radius: var(--ap-radius-md);
     background: var(--ap-bg1);
     border: 1px solid var(--ap-hair, color-mix(in srgb, var(--ap-text0) 14%, transparent));
     color: var(--ap-text1);
@@ -621,7 +621,7 @@
     cursor: pointer;
     font-size: var(--ap-text-xs);
     padding: var(--ap-space-1) 10px;
-    transition: all var(--ap-motion-fast);
+    transition: background var(--ap-motion-fast), color var(--ap-motion-fast), border-color var(--ap-motion-fast);
 
     &.active {
       background: var(--ap-bg0);
@@ -663,7 +663,7 @@
     padding: var(--ap-space-4);
     cursor: pointer;
     text-align: left;
-    transition: all var(--ap-motion-fast);
+    transition: background var(--ap-motion-fast), color var(--ap-motion-fast), border-color var(--ap-motion-fast);
 
     &:hover {
       border-color: var(--ap-accent2);
@@ -699,7 +699,7 @@
     cursor: pointer;
     font-size: var(--ap-text-xs);
     padding: 3px 10px;
-    transition: all var(--ap-motion-fast);
+    transition: background var(--ap-motion-fast), color var(--ap-motion-fast), border-color var(--ap-motion-fast);
 
     &:hover { border-color: var(--ap-accent); color: var(--ap-accent); }
     &.active { background: rgba(var(--ap-accent-rgb),0.12); border-color: var(--ap-accent); color: var(--ap-accent); }
@@ -718,7 +718,7 @@
     // au lieu d'un fond opaque plein donne un rendu plus éditorial.
     background: color-mix(in srgb, rgb(var(--card-tint)) 10%, transparent);
     border: 1px solid color-mix(in srgb, rgb(var(--card-tint)) 28%, transparent);
-    border-radius: 999px;
+    border-radius: var(--ap-radius-md);
     color: color-mix(in srgb, rgb(var(--card-tint)) 85%, var(--ap-text0));
     cursor: pointer;
     font-size: var(--ap-text-xs);
@@ -920,4 +920,27 @@ h1.dashboard__title { margin: 0; }
   .dashboard .dashboard__mini-dates { display: none; }
   .dashboard .dashboard__mini-thead > span:nth-child(n+3),
   .dashboard .dashboard__mini-trow > span:nth-child(n+3) { display: none; }
+}
+
+/* Phone card tags (anti-slop 12 + #117): a long tag (#acceptation-machine)
+   overflowed its 165px card at 360px (right edge 373px, past the
+   viewport). Bound the chip to the card and ellipsize; the full tag
+   stays in the filter zone. */
+@media (max-width: 768px) {
+  .dashboard .dashboard__card-tags { min-width: 0; }
+  .dashboard .dashboard__grid .dashboard__card .dashboard__card-tags .dashboard__card-tag {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Phone saved-badge (anti-slop 12): the read-later bookmark sat on top
+   of the real-content preview text. Reserve room under the preview
+   when the badge is present: a left gutter for the badge. */
+@media (max-width: 768px) {
+  .dashboard .dashboard__card:has(.dashboard__card-saved) .dashboard__mini {
+    padding-left: 42px;
+  }
 }

@@ -443,7 +443,7 @@
 
   &__tools-count {
     background: var(--ap-red);
-    border-radius: 999px;
+    border-radius: var(--ap-radius-sm);
     color: var(--ap-bg0);
     font-size: var(--ap-text-xs);
     font-weight: 700;
@@ -471,7 +471,7 @@
     display: flex;
     gap: 3px;
     padding: var(--ap-space-1) 6px;
-    transition: all var(--ap-motion-fast);
+    transition: background var(--ap-motion-fast), color var(--ap-motion-fast), border-color var(--ap-motion-fast);
 
     &:hover { background: rgba(255, 255, 255, 0.1); color: var(--ap-text0); }
 
@@ -553,7 +553,7 @@
   min-width: 14px;
   height: 14px;
   padding: 0 3px;
-  border-radius: 999px;
+  border-radius: var(--ap-radius-sm);
   background: var(--ap-red);
   color: var(--ap-bg0);
   font-size: var(--ap-text-xs);
@@ -706,7 +706,7 @@
   font-size: var(--ap-text-xs);
   color: var(--ap-text2);
   background: rgba(255, 255, 255, 0.05);
-  border-radius: 999px;
+  border-radius: var(--ap-radius-sm);
   padding: 0 6px;
   flex-shrink: 0;
 }
@@ -735,5 +735,48 @@ h2.pad-sidebar__section-label { margin: 0; }
     inset: 0;
     z-index: 1090;
     background: rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* Phone drawer density (anti-slop 12 + #117): measured 390x844, the
+   expanded drawer stacked header 66 + workspace 54 + nav 330 (7 rows)
+   + filter 50 + reading 78 + tags 117 + bottom 61 + bottom-bar 107,
+   which squeezed the files section (the drawer's whole point) to 0px
+   and hid every folder/pad. Compact the secondary chrome so the file
+   list gets real height back: destinations in a 2-column grid (the
+   bottom bar already carries home/search/review), tags on one
+   swipeable row, language/appearance/shortcuts on one swipeable row.
+   Every target stays >= 44px. Desktop unchanged. */
+@media (max-width: 768px) {
+  .pad-sidebar:not(.pad-sidebar--collapsed) {
+    .pad-sidebar__header { padding: 10px var(--ap-space-2) 6px 14px; }
+    .pad-sidebar__nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px;
+      padding-bottom: 6px;
+    }
+    .pad-sidebar__nav-item { min-height: 44px; min-width: 0; }
+    .pad-sidebar__section-header { padding-top: 8px; }
+    .pad-sidebar__tags {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      max-height: none;
+      padding-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .pad-sidebar__tags::-webkit-scrollbar { display: none; }
+    .pad-sidebar__tag { flex-shrink: 0; min-width: 44px; justify-content: center; }
+    .pad-sidebar__bottom { padding: 4px 10px 6px; }
+    .pad-sidebar__bottom-bar {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 4px 10px calc(6px + env(safe-area-inset-bottom));
+    }
+    .pad-sidebar__bottom-bar::-webkit-scrollbar { display: none; }
+    .pad-sidebar__lang-compact { flex: 0 0 auto; justify-content: flex-start; }
+    .pad-sidebar__lang-flag { min-width: 44px; min-height: 44px; justify-content: center; }
   }
 }
