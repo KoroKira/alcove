@@ -21,7 +21,7 @@ an audit trail, and deliberately **no delete tool**.
 [Quick start](#quick-start) ·
 [Agents & MCP](#agents-first-native-mcp) · [Comparison](#how-it-compares) ·
 [Keyboard shortcuts](docs/SHORTCUTS.md) ·
-[Setup guide](SETUP.md) · [API](docs/API.md) · [Français](README.fr.md)
+[Setup guide](SETUP.md) · [API](docs/API.md) · [Benchmark](docs/BENCHMARK.md) · [Français](README.fr.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png">
@@ -138,6 +138,8 @@ guide: [docs/MCP.md](docs/MCP.md); copy-paste examples for Claude Code, Codex an
 ## How it compares
 
 Honest version — the others win where they win:
+
+Measured Alcove numbers, weaknesses included, are in [docs/BENCHMARK.md](docs/BENCHMARK.md); competitor figures are not invented there.
 
 |  | Alcove | Notion | Obsidian | Recall | pad.ws |
 |---|---|---|---|---|---|
