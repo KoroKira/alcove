@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useWorkspace, WorkspaceIntegrationDisabledError } from './useWorkspace';
 
@@ -45,6 +45,7 @@ describe('useWorkspace optional Coder response', () => {
   it.each([
     ['FastAPI object detail', { code: 'workspace_integration_disabled', message: 'Workspace management is not configured on this Alcove instance.' }],
     ['string detail', 'Workspace management is not configured on this Alcove instance.'],
+    ['code with reworded message', { code: 'workspace_integration_disabled', message: 'Gestion des espaces indisponible.' }],
   ])('recognizes a disabled workspace from %s', async (_label, detail) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: false,
@@ -60,6 +61,33 @@ describe('useWorkspace optional Coder response', () => {
     await waitFor(() => {
       expect(result.current.stateError).toBeInstanceOf(WorkspaceIntegrationDisabledError);
     });
+    queryClient.clear();
+  });
+
+  it('surfaces the detail message, not [object Object], when start fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) =>
+      url === '/api/workspace/start'
+        ? {
+            ok: false,
+            status: 404,
+            json: async () => ({ detail: { code: 'coder_user_not_found', message: 'Coder user not found' } }),
+          }
+        : {
+            ok: true,
+            status: 200,
+            json: async () => ({ id: '1', state: 'stopped', name: 'ws', username: 'u', base_url: '', agent: 'main' }),
+          },
+    ));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
+    const { result } = renderHook(() => useWorkspace(), { wrapper });
+    await waitFor(() => expect(result.current.workspaceState?.state).toBe('stopped'));
+    act(() => result.current.startWorkspace());
+    await waitFor(() => expect(result.current.isStartError).toBe(true));
+    expect(result.current.startError?.message).toBe('Coder user not found');
     queryClient.clear();
   });
 });

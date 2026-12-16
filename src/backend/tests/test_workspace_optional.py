@@ -1,5 +1,8 @@
 """The Coder workspace integration is optional for an Alcove deployment."""
 
+import logging
+from types import SimpleNamespace
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -33,3 +36,54 @@ def test_workspace_routes_report_optional_integration_as_unavailable(monkeypatch
             "code": "workspace_integration_disabled",
             "message": "Workspace management is not configured on this Alcove instance.",
         }
+
+
+class _FakeCoderApi:
+    def __init__(self, coder_user, workspace=None):
+        self._coder_user = coder_user
+        self._workspace = workspace
+
+    def get_user_by_email(self, email):
+        return self._coder_user
+
+    def get_workspace_status_for_user(self, username):
+        return self._workspace
+
+
+def _client_with_coder(coder_api):
+    app = FastAPI()
+    app.include_router(workspace_router, prefix="/api/workspace")
+    app.dependency_overrides[get_optional_coder_api] = lambda: coder_api
+    app.dependency_overrides[require_auth] = lambda: SimpleNamespace(
+        id="user-123", email="someone@example.test"
+    )
+    return TestClient(app)
+
+
+def test_coder_user_missing_is_404_without_leaking_identity(caplog):
+    client = _client_with_coder(_FakeCoderApi(coder_user=None))
+
+    with caplog.at_level(logging.WARNING, logger="routers.workspace_router"):
+        response = client.get("/api/workspace/state")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Coder user not found"
+    assert "someone@example.test" not in response.text
+    assert "someone@example.test" not in caplog.text
+    assert "{user.email}" not in caplog.text
+    assert "user-123" in caplog.text
+
+
+def test_coder_workspace_missing_is_404_without_leaking_identity(caplog):
+    client = _client_with_coder(
+        _FakeCoderApi(coder_user={"username": "someone"}, workspace=None)
+    )
+
+    with caplog.at_level(logging.WARNING, logger="routers.workspace_router"):
+        response = client.get("/api/workspace/state")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Coder workspace not found"
+    assert "someone@example.test" not in response.text
+    assert "{user.email}" not in caplog.text
+    assert "user-123" in caplog.text

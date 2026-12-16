@@ -29,6 +29,22 @@ const detailMessage = (detail: unknown): string | undefined => {
   return undefined;
 };
 
+const detailCode = (detail: unknown): string | undefined => {
+  if (detail && typeof detail === 'object' && 'code' in detail && typeof detail.code === 'string') {
+    return detail.code;
+  }
+  return undefined;
+};
+
+// The backend contract is the stable detail.code; the message substring is
+// only a fallback for string details from older deployments. Keying on the
+// English message alone would silently re-enable retries and 5 s polling
+// forever if the wording ever changed.
+const isDisabledDetail = (status: number, detail: unknown): boolean =>
+  status === 503 &&
+  (detailCode(detail) === 'workspace_integration_disabled' ||
+    (detailMessage(detail)?.includes('not configured') ?? false));
+
 const WORKSPACE_QUERY_KEY = ['workspaceState'];
 
 // API function to fetch workspace state (https://pkg.go.dev/github.com/coder/coder/codersdk#WorkspaceStatus)
@@ -38,13 +54,15 @@ const fetchWorkspaceState = async (): Promise<WorkspaceState> => {
 
     if (!response.ok) {
       let errorMessage = `Failed to fetch workspace state. Status: ${response.status}`;
+      let detail: unknown;
       try {
         const errorData = await response.json();
-        errorMessage = detailMessage(errorData?.detail) ?? errorMessage;
+        detail = errorData?.detail;
+        errorMessage = detailMessage(detail) ?? errorMessage;
       } catch (e) {
         // Ignore if error response cannot be parsed
       }
-      if (response.status === 503 && errorMessage.includes('not configured')) {
+      if (isDisabledDetail(response.status, detail)) {
         throw new WorkspaceIntegrationDisabledError();
       }
       throw new Error(errorMessage);
@@ -63,45 +81,33 @@ const fetchWorkspaceState = async (): Promise<WorkspaceState> => {
   }
 };
 
-// API function to start the workspace
-const callStartWorkspace = async (): Promise<unknown> => {
-  const response = await apiFetch('/api/workspace/start', {
-    method: 'POST',
-  });
+const callWorkspaceAction = async (path: string, fallback: string): Promise<unknown> => {
+  const response = await apiFetch(path, { method: 'POST' });
   if (!response.ok) {
-    let errorMessage = 'Failed to start workspace.';
+    let detail: unknown;
     try {
       const errorData = await response.json();
-      if (errorData && errorData.detail) {
-        errorMessage = errorData.detail;
-      }
+      detail = errorData?.detail;
     } catch (e) {
       // Error response parsing failed
     }
-    throw new Error(errorMessage);
+    if (isDisabledDetail(response.status, detail)) {
+      throw new WorkspaceIntegrationDisabledError();
+    }
+    // detail can be an object ({code, message}); never surface it raw or
+    // the UI shows "[object Object]".
+    throw new Error(detailMessage(detail) ?? fallback);
   }
   return response.json();
 };
 
+// API function to start the workspace
+const callStartWorkspace = (): Promise<unknown> =>
+  callWorkspaceAction('/api/workspace/start', 'Failed to start workspace.');
+
 // API function to stop the workspace
-const callStopWorkspace = async (): Promise<unknown> => {
-  const response = await apiFetch('/api/workspace/stop', {
-    method: 'POST',
-  });
-  if (!response.ok) {
-    let errorMessage = 'Failed to stop workspace.';
-    try {
-      const errorData = await response.json();
-      if (errorData && errorData.detail) {
-        errorMessage = errorData.detail;
-      }
-    } catch (e) {
-      // Error response parsing failed
-    }
-    throw new Error(errorMessage);
-  }
-  return response.json();
-};
+const callStopWorkspace = (): Promise<unknown> =>
+  callWorkspaceAction('/api/workspace/stop', 'Failed to stop workspace.');
 
 export const useWorkspace = () => {
   const queryClient = useQueryClient();

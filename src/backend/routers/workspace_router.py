@@ -27,7 +27,14 @@ async def get_workspace_state(
     coder_api: CoderAPI | None = Depends(get_optional_coder_api),
 ):
     """
-    Get the current state of the user's workspace
+    Get the current state of the user's Coder workspace.
+
+    Coder is an optional integration, unrelated to the multi-workspace
+    API at /api/workspaces (plural). When it is not configured this
+    returns 503 with code "workspace_integration_disabled": that is a
+    permanent configuration state, not an account problem, and the
+    frontend keys on the code to stop retrying/polling and render the
+    disabled UI. Do not turn it into a 200/404.
     """
 
     if coder_api is None:
@@ -41,18 +48,18 @@ async def get_workspace_state(
 
     coder_user: dict = await asyncio.to_thread(coder_api.get_user_by_email, user.email)
     if not coder_user:
-        logger.warning("Coder user not found for user {user.email} ({user.id})")
-        raise HTTPException(status_code=404, detail=f"Coder user not found for user {user.email} ({user.id})")
+        logger.warning("Coder user not found for user %s", user.id)
+        raise HTTPException(status_code=404, detail="Coder user not found")
     
     coder_username: str = coder_user.get('username', None)
     if not coder_username:
-        logger.warning("Coder username not found for user {user.email} ({user.id})")
-        raise HTTPException(status_code=404, detail=f"Coder username not found for user {user.email} ({user.id})")
+        logger.warning("Coder username not found for user %s", user.id)
+        raise HTTPException(status_code=404, detail="Coder username not found")
     
     workspace: dict = await asyncio.to_thread(coder_api.get_workspace_status_for_user, coder_username)
     if not workspace:
-        logger.warning("Coder workspace not found for user {user.email} ({user.id})")
-        raise HTTPException(status_code=404, detail=f"Coder Workspace not found for user {user.email} ({user.id})")
+        logger.warning("Coder workspace not found for user %s", user.id)
+        raise HTTPException(status_code=404, detail="Coder workspace not found")
     
     latest_build: dict = workspace.get('latest_build', {})
     latest_build_status: str = latest_build.get('status', 'error')
