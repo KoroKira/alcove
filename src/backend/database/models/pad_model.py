@@ -28,6 +28,7 @@ class PadStoreDict(TypedDict):
     data: JsonObject
     sharing_policy: str
     whitelist: List[str]
+    workspace_id: Optional[str]  # always present from to_dict
     created_at: str
     updated_at: str
 
@@ -79,9 +80,14 @@ class PadStore(Base, BaseModel):
     ingested_at = Column(DateTime(timezone=True), nullable=True, default=None)
     # Soft deletion preserves pad contents and history until the owner restores it.
     deleted_at = Column(DateTime(timezone=True), nullable=True, default=None)
-    # Multi-workspace (#62): NULL = legacy/unassigned, treated as the
-    # owner's default workspace. Lot 2 scopes reads by this column when
-    # the caller supplies a workspace_id; assignment is never lossy.
+    # Multi-workspace (#62 strict): the pad's single home. Every
+    # creation/move assigns exactly one workspace (application layer,
+    # resolve_creation_workspace); NULL only survives on rows written
+    # before the strict lot and is repaired to the owner's default
+    # workspace by the migration + ensure_default_workspace. The
+    # column stays nullable so the migration remains additive and
+    # reversible; SET NULL on workspace deletion is a safety net, the
+    # delete endpoint re-homes pads to each owner's default first.
     workspace_id = Column(
         SQLUUID(as_uuid=True),
         ForeignKey(f"{SCHEMA_NAME}.workspaces.id", ondelete="SET NULL"),
@@ -103,15 +109,26 @@ class PadStore(Base, BaseModel):
         display_name: str,
         data: JsonObject,
         sharing_policy: str = "private",
-        whitelist: List[UUID] = []
+        whitelist: List[UUID] = [],
+        workspace_id: Optional[UUID] = None
     ) -> 'PadStore':
-        """Create a new pad"""
+        """Create a new pad in exactly one workspace (#62 strict).
+
+        ``workspace_id=None`` resolves through
+        ``resolve_creation_workspace`` (active, else default) so no
+        caller can mint an unassigned pad by omission.
+        """
+        if workspace_id is None:
+            from application.workspaces import resolve_creation_workspace
+
+            workspace_id = await resolve_creation_workspace(session, owner_id)
         pad = cls(
             owner_id=owner_id,
             display_name=display_name,
             data=data,
             sharing_policy=sharing_policy,
-            whitelist=whitelist
+            whitelist=whitelist,
+            workspace_id=workspace_id
         )
         session.add(pad)
         await session.commit()
@@ -182,6 +199,7 @@ class PadStore(Base, BaseModel):
             "data": self.data,
             "sharing_policy": self.sharing_policy,
             "whitelist": [str(uid) for uid in self.whitelist] if self.whitelist else [],
+            "workspace_id": str(self.workspace_id) if self.workspace_id else None,
             "created_at": self.created_at.isoformat(),
             "updated_at": self.updated_at.isoformat()
         }

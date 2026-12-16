@@ -48,6 +48,7 @@ async def build_daily_digest(
     card_limit: int = 5,
     folder_limit: int = 3,
     dormant_days: int = DORMANT_DAYS,
+    workspace_id: Optional[UUID] = None,
 ) -> Dict[str, Any]:
     """Read-only digest for one owner. ``today_day`` is the FSRS
     day-index (client-local, like the review queue); ``now`` anchors
@@ -60,7 +61,14 @@ async def build_daily_digest(
             FlashcardStore.pad_title, FlashcardStore.due_day,
             FlashcardStore.state,
         )
-        .where(FlashcardStore.owner_id == owner_id)
+        .where(
+            FlashcardStore.owner_id == owner_id,
+            # Bound credential (#62 strict): only cards whose source
+            # pad lives in the bound workspace.
+            *([FlashcardStore.pad_id.in_(
+                select(PadStore.id).where(PadStore.workspace_id == workspace_id)
+            )] if workspace_id is not None else []),
+        )
         .order_by(FlashcardStore.due_day, FlashcardStore.created_at)
     )).all()
     due = [c for c in cards if c.due_day <= today_day]
@@ -95,6 +103,8 @@ async def build_daily_digest(
             PadStore.is_scratch.is_not(True),
             PadStore.folder.is_not(None),
             PadStore.folder != "",
+            *([PadStore.workspace_id == workspace_id]
+              if workspace_id is not None else []),
         )
         .order_by(PadStore.updated_at.desc())
         .limit(20000)

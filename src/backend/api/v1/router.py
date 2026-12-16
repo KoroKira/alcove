@@ -23,7 +23,7 @@ from application.membership import MembershipService
 from application.obsidian_sync import ObsidianSyncService
 from application.pad_writes import PadWriteService
 from application.pads import PadQueryService, pad_content, pad_summary
-from application.workspaces import resolve_workspace_scope
+from application.workspaces import resolve_bound_scope
 from application.principal import Principal, principal_from_session
 from database.database import get_session
 from dependencies import require_auth
@@ -218,21 +218,27 @@ def _token_response(token: Any) -> dict[str, Any]:
         "expires_at": token.expires_at,
         "revoked_at": token.revoked_at,
         "last_used_at": token.last_used_at,
+        "workspace_id": getattr(token, "workspace_id", None),
     }
 
 
 async def _workspace_scope(
-    service: PadQueryService, user_id: UUID, workspace_id: UUID | None
+    service: PadQueryService, user: Principal, workspace_id: UUID | None
 ) -> UUID | None:
-    """#62 lot 2: optional ``?workspace_id=`` scope for read endpoints.
+    """#62 strict scope for read endpoints.
 
-    Absent = legacy unscoped behaviour. Present but not a workspace the
-    caller belongs to = 404, so existence is never leaked.
+    A workspace-bound token is confined to its single home whatever
+    ``?workspace_id=`` says (a different id is the indistinguishable
+    404). Unbound callers: absent = global view, present but not a
+    workspace the caller belongs to = 404.
     """
-    if workspace_id is None:
+    bound = getattr(user, "workspace_id", None)
+    if workspace_id is None and bound is None:
         return None
     try:
-        return await resolve_workspace_scope(service.session, user_id, workspace_id)
+        return await resolve_bound_scope(
+            service.session, user.id, workspace_id, bound
+        )
     except ApplicationError as error:
         raise _http_error(error) from error
 
@@ -243,7 +249,7 @@ async def get_me(
     service: PadQueryService = Depends(get_pad_query_service),
     workspace_id: UUID | None = Query(default=None),
 ):
-    scope = await _workspace_scope(service, user.id, workspace_id)
+    scope = await _workspace_scope(service, user, workspace_id)
     try:
         return await service.get_me(user.id, user, scope)
     except ApplicationError as error:
@@ -256,7 +262,7 @@ async def list_pads(
     service: PadQueryService = Depends(get_pad_query_service),
     workspace_id: UUID | None = Query(default=None),
 ):
-    scope = await _workspace_scope(service, user.id, workspace_id)
+    scope = await _workspace_scope(service, user, workspace_id)
     return await service.list_pads(user.id, scope)
 
 
@@ -276,6 +282,7 @@ async def create_pad(
             content=body.content,
             data=body.data,
             idempotency_key=idempotency_key,
+            workspace_id=body.workspace_id,
         )
         response.status_code = status.HTTP_200_OK if replayed else status.HTTP_201_CREATED
         response.headers["ETag"] = _etag(datetime.fromisoformat(result["updated_at"].replace("Z", "+00:00")))
@@ -292,7 +299,7 @@ async def read_pad(
     service: PadQueryService = Depends(get_pad_query_service),
 ):
     try:
-        pad, data = await service.get_pad_content(pad_id, user.id)
+        pad, data = await service.get_pad_content(pad_id, user.id, getattr(user, "workspace_id", None))
         response.headers["ETag"] = _etag(pad.updated_at)
         return {
             "pad": pad_summary(pad),
@@ -319,7 +326,7 @@ async def read_pad_content(
     service: PadQueryService = Depends(get_pad_query_service),
 ):
     try:
-        pad, data = await service.get_pad_content(pad_id, user.id)
+        pad, data = await service.get_pad_content(pad_id, user.id, getattr(user, "workspace_id", None))
         response.headers["ETag"] = _etag(pad.updated_at)
         return {
             "pad_id": str(pad.id),
@@ -723,7 +730,7 @@ async def search_pads(
     service: PadQueryService = Depends(get_pad_query_service),
     workspace_id: UUID | None = Query(default=None),
 ):
-    scope = await _workspace_scope(service, user.id, workspace_id)
+    scope = await _workspace_scope(service, user, workspace_id)
     return await service.search(user.id, q, limit=limit, workspace_id=scope)
 
 
@@ -735,7 +742,9 @@ async def create_api_token(
 ):
     try:
         token, raw = await ApiTokenService(session).create(
-            user, name=body.name, scopes=body.scopes, expires_in_days=body.expires_in_days
+            user, name=body.name, scopes=body.scopes,
+            expires_in_days=body.expires_in_days,
+            workspace_id=body.workspace_id,
         )
         return {**_token_response(token), "token": raw}
     except ApiTokenError as error:

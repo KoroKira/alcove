@@ -44,6 +44,7 @@ class SerializedPad(TypedDict):
     source_author: Optional[str]
     source_transform: Optional[str]
     ingested_at: Optional[str]
+    workspace_id: NotRequired[Optional[str]]
     data: NotRequired[Optional[JsonValue]]
     whitelist: NotRequired[List[str]]
     worker_id: NotRequired[Optional[str]]
@@ -98,6 +99,9 @@ def serialize_pad(obj: Any, *, include_data: bool = False,
         "source_author": getattr(obj, "source_author", None) or None,
         "source_transform": getattr(obj, "source_transform", None) or None,
         "ingested_at": _iso(getattr(obj, "ingested_at", None)),
+        # #62 strict: the pad's single home workspace (None only on
+        # pre-strict rows not yet repaired).
+        "workspace_id": (str(obj.workspace_id) if getattr(obj, "workspace_id", None) else None),
     }
     if include_data:
         out["data"] = getattr(obj, "data", None)

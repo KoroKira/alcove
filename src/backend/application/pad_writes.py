@@ -104,6 +104,10 @@ class PadWriteService:
         return pad
 
     async def _require_write(self, principal: Principal, pad: PadStore) -> None:
+        # Bound credential (#62 strict): a pad whose single home is
+        # another workspace is indistinguishable from nonexistent.
+        if principal.workspace_id is not None and pad.workspace_id != principal.workspace_id:
+            raise ResourceNotFoundError("Pad not found")
         if not await authorize(self.session, principal, pad, PadAction.WRITE):
             raise PermissionDeniedError("Not authorized to write this pad")
 
@@ -169,6 +173,7 @@ class PadWriteService:
         source_url: Optional[str] = None,
         source_type: Optional[str] = None,
         idempotency_key: Optional[str] = None,
+        workspace_id: Optional[UUID] = None,
     ) -> tuple[dict[str, Any], bool]:
         name = " ".join(display_name.strip().split())
         if not 1 <= len(name) <= 100:
@@ -220,6 +225,8 @@ class PadWriteService:
         source_type = (source_type or "").strip()[:30] or None
         if source_type:
             payload["source_type"] = source_type
+        if workspace_id is not None:
+            payload["workspace_id"] = str(workspace_id)
         initial = data if data is not None else _initial_data(principal.id, pad_type, content)
         _enforce_schema(pad_type, initial, source="create")
         data = stamp_schema_version(initial)
@@ -229,6 +236,14 @@ class PadWriteService:
         if replay is not None:
             return replay, True
 
+        # Exactly one home (#62 strict): explicit id (editor role),
+        # bound credential's workspace, active, else default.
+        from application.workspaces import resolve_creation_workspace
+
+        home_workspace_id = await resolve_creation_workspace(
+            self.session, principal.id, workspace_id,
+            bound=principal.workspace_id,
+        )
         pad = PadStore(
             id=uuid4(),
             owner_id=principal.id,
@@ -242,6 +257,7 @@ class PadWriteService:
             source_url=source_url,
             source_type=source_type,
             ingested_at=datetime.now(timezone.utc) if (source_url or source_type) else None,
+            workspace_id=home_workspace_id,
         )
         self.session.add(pad)
         await self.session.flush()
@@ -256,7 +272,7 @@ class PadWriteService:
             action="pad.created",
             resource_type="pad",
             resource_id=pad.id,
-            metadata={"pad_type": pad_type},
+            metadata={"pad_type": pad_type, "workspace_id": str(home_workspace_id)},
         )
         notification = None
         if principal.is_api_token:
@@ -455,10 +471,15 @@ class PadWriteService:
         if expected_updated_at is None:
             raise PreconditionRequiredError("If-Match is required for pad writes")
         pad = await self._get_pad(pad_id)
+        if "workspace_id" in changes and pad.owner_id != principal.id:
+            # Move is owner-only (#62 strict) and indistinguishable
+            # from a nonexistent pad, checked before the generic
+            # write authorization would answer 403.
+            raise ResourceNotFoundError("Pad not found")
         await self._require_write(principal, pad)
         if not changes:
             raise ValidationError("At least one metadata field is required")
-        allowed = {"display_name", "theme", "tags", "folder"}
+        allowed = {"display_name", "theme", "tags", "folder", "workspace_id"}
         if set(changes) - allowed:
             raise ValidationError("Unsupported pad metadata field")
         if "display_name" in changes:
@@ -476,8 +497,30 @@ class PadWriteService:
             changes["tags"] = [str(tag).strip()[:50] for tag in changes["tags"] if str(tag).strip()]
         if "folder" in changes:
             changes["folder"] = (str(changes["folder"]).strip()[:80] or None) if changes["folder"] else None
+        if "workspace_id" in changes:
+            # Move (#62 strict): the pad's single home changes, never
+            # multiplies. Owner only, editor role in the target,
+            # non-member target = indistinguishable 404, and a bound
+            # credential can never move a pad out of its workspace.
+            raw_ws = changes["workspace_id"]
+            try:
+                target_ws = UUID(str(raw_ws))
+            except (ValueError, TypeError, AttributeError):
+                raise ValidationError("workspace_id must be a workspace UUID") from None
+            if principal.workspace_id is not None and target_ws != principal.workspace_id:
+                raise ResourceNotFoundError("Pad not found")
+            if pad.owner_id != principal.id:
+                raise ResourceNotFoundError("Pad not found")
+            from application.workspaces import require_workspace_role
 
-        payload = {"pad_id": str(pad_id), "changes": changes, "expected_updated_at": expected_updated_at.isoformat()}
+            await require_workspace_role(
+                self.session, principal.id, target_ws, "editor"
+            )
+            changes["workspace_id"] = target_ws
+
+        payload = {"pad_id": str(pad_id),
+                   "changes": {k: (str(v) if isinstance(v, UUID) else v) for k, v in changes.items()},
+                   "expected_updated_at": expected_updated_at.isoformat()}
         record, replay = await self._idempotency(principal, "pad.update_metadata", idempotency_key, payload)
         if replay is not None:
             return replay, True
@@ -495,7 +538,8 @@ class PadWriteService:
                 "The pad was modified by another client",
                 details={"server_updated_at": current.isoformat() if current else None},
             )
-        response = {"ok": True, "pad_id": str(pad.id), "updated_at": updated_at.isoformat(), **changes}
+        response = {"ok": True, "pad_id": str(pad.id), "updated_at": updated_at.isoformat(),
+                    **{k: (str(v) if isinstance(v, UUID) else v) for k, v in changes.items()}}
         if record:
             record.response = response
             record.resource_id = pad.id

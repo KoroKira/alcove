@@ -988,7 +988,11 @@
     "created": "Connection created. Copy the key before closing this window.",
     "createFailed": "Couldn’t create it.",
     "revokeFailed": "Couldn’t revoke it.",
-    "revokedMessage": "The “{{name}}” connection has been revoked."
+    "revokedMessage": "The “{{name}}” connection has been revoked.",
+    "workspaceLabel": "Key workspace",
+    "workspaceAll": "All workspaces (unbound key)",
+    "workspaceHint": "A bound key only sees and creates pads in that workspace. Unbound, it sees every readable pad.",
+    "boundWorkspace": "· workspace: {{name}}"
   },
   "mainMenu": {
     "loadingUser": "Loading…",

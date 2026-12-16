@@ -10,6 +10,13 @@ interface McpKey {
   scopes: string[];
   expires_at: string | null;
   revoked_at: string | null;
+  workspace_id?: string | null;
+}
+
+interface WorkspaceOption {
+  id: string;
+  name: string;
+  role: string;
 }
 
 interface McpConnectionResponse {
@@ -48,6 +55,8 @@ export default function McpConnections() {
   const [name, setName] = useState('');
   const [allowWrite, setAllowWrite] = useState(false);
   const [expiresDays, setExpiresDays] = useState('90');
+  const [workspaces, setWorkspaces] = useState<WorkspaceOption[]>([]);
+  const [workspaceId, setWorkspaceId] = useState('');
   const [token, setToken] = useState('');
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -68,11 +77,16 @@ export default function McpConnections() {
     Promise.all([
       withFallback(api.get<McpConnectionResponse>('/api/mcp/connection', { signal: controller.signal }), t('mcpConnections.connectionUnavailable')),
       withFallback(api.get<McpKeysResponse>('/api/mcp/keys', { signal: controller.signal }), t('mcpConnections.loadFailed')),
-    ]).then(([connection, result]) => {
+      // Workspace binding options (#62 strict): best-effort, an
+      // unavailable list only hides the selector, never the keys.
+      api.get<{ workspaces?: WorkspaceOption[] }>('/api/workspaces', { signal: controller.signal })
+        .catch(() => ({ workspaces: [] as WorkspaceOption[] })),
+    ]).then(([connection, result, workspaceResult]) => {
       if (controller.signal.aborted) return;
       setEndpoint(connection.endpoint);
       setOauthReady(connection.oauth?.enabled === true);
       setKeys(Array.isArray(result.keys) ? result.keys : []);
+      setWorkspaces(Array.isArray(workspaceResult.workspaces) ? workspaceResult.workspaces : []);
       setReady(true);
       if (loadAttempt > 0) window.setTimeout(() => nameRef.current?.focus(), 0);
     }).catch(cause => {
@@ -114,7 +128,12 @@ export default function McpConnections() {
     setBusy(true); setError(''); setMessage('');
     try {
       const result = await withFallback(api.post<McpCreateKeyResponse>('/api/mcp/keys', {
-        body: { name: name.trim(), allow_write: allowWrite, expires_days: Number(expiresDays) },
+        body: {
+          name: name.trim(), allow_write: allowWrite, expires_days: Number(expiresDays),
+          // #62 strict: bind the key to one workspace when picked;
+          // absent = unbound legacy behaviour.
+          ...(workspaceId ? { workspace_id: workspaceId } : {}),
+        },
       }), t('mcpConnections.createFailedRetry'));
       setToken(result.token); setVisible(false);
       setKeys(previous => [result.key, ...previous]);
@@ -160,6 +179,14 @@ export default function McpConnections() {
             { value: '90', label: t('mcpConnections.expiryDays', { count: 90 }) },
             { value: '365', label: t('mcpConnections.expiryOneYear') },
           ]} />
+          {workspaces.length > 0 && <>
+            <label htmlFor={`${id}-workspace`}>{t('mcpConnections.workspaceLabel')}</label>
+            <Select id={`${id}-workspace`} value={workspaceId} onChange={setWorkspaceId} options={[
+              { value: '', label: t('mcpConnections.workspaceAll') },
+              ...workspaces.map(ws => ({ value: ws.id, label: ws.name })),
+            ]} />
+            <p>{t('mcpConnections.workspaceHint')}</p>
+          </>}
           <p>{t('mcpConnections.readIncluded')}</p>
           <label className="mcp-connections__checkbox"><input type="checkbox" checked={allowWrite} onChange={e => setAllowWrite(e.target.checked)} />{t('mcpConnections.allowWrite')}</label>
           <button type="submit" disabled={!name.trim() || busy || Boolean(token)}>{busy ? t('mcpConnections.busy') : t('mcpConnections.createKey')}</button>
@@ -179,6 +206,9 @@ export default function McpConnections() {
       {keys.length === 0 && <p>{t('mcpConnections.noKeys')}</p>}
       <ul>{keys.map(key => <li key={key.public_id}>
         <strong>{key.name}</strong> — {key.scopes.includes('write') ? t('mcpConnections.scopeWrite') : t('mcpConnections.scopeReadOnly')}
+        {key.workspace_id && <span> {t('mcpConnections.boundWorkspace', {
+          name: workspaces.find(ws => ws.id === key.workspace_id)?.name ?? key.workspace_id,
+        })}</span>}
         <span> {key.revoked_at ? t('mcpConnections.revoked') : key.expires_at ? t('mcpConnections.expiresOn', { date: new Date(key.expires_at).toLocaleDateString(i18n.language) }) : t('mcpConnections.noExpiry')}</span>
         {!key.revoked_at && (confirmRevoke === key.public_id ? <div className="mcp-connections__row" role="group" aria-label={t('mcpConnections.revoke', { name: key.name })} onKeyDown={event => {
           if (event.key === 'Escape' && !busy) {

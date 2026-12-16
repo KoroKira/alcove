@@ -187,6 +187,7 @@ class ReadPadResult(TypedDict):
     links: List[WikilinkRef]
     source_url: Optional[str]
     updated_at: Optional[str]
+    workspace_id: Optional[str]
 
 
 class ListRecentArgs(TypedDict, total=False):
@@ -203,6 +204,7 @@ class McpPadSummary(TypedDict):
     tags: List[str]
     source_url: Optional[str]
     updated_at: Optional[str]
+    workspace_id: Optional[str]
 
 
 class ListRecentResult(TypedDict):
@@ -376,6 +378,7 @@ class WriteNoteArgs(TypedDict, total=False):
     content: Required[str]
     tags: List[str]
     folder: str
+    workspace_id: str
 
 
 class WriteNoteResult(TypedDict):
@@ -384,6 +387,7 @@ class WriteNoteResult(TypedDict):
     url: str
     folder: Optional[str]
     created_at: str
+    workspace_id: Optional[str]
 
 
 class OrganizePadArgs(TypedDict, total=False):
@@ -391,11 +395,13 @@ class OrganizePadArgs(TypedDict, total=False):
     expected_updated_at: Required[str]
     folder: str
     add_tags: List[str]
+    workspace_id: str
 
 
 class OrganizePadChanges(TypedDict, total=False):
     folder: str
     tags: List[str]
+    workspace_id: str
 
 
 class OrganizePadResult(TypedDict):
@@ -404,6 +410,7 @@ class OrganizePadResult(TypedDict):
     folder: Optional[str]
     tags: List[str]
     updated_at: str
+    workspace_id: Optional[str]
 
 
 class ReadPadCommentsArgs(TypedDict, total=False):
@@ -521,6 +528,7 @@ _TOOLS: List[McpTool] = [
                 "content": {"type": "string", "description": "Markdown body."},
                 "tags": {"type": "array", "items": {"type": "string"}, "default": []},
                 "folder": {"type": "string", "description": "Folder to file the new pad in (created if new)."},
+                "workspace_id": {"type": "string", "description": "The pad's single home workspace (see list_workspaces). Omit for the active/default workspace. A workspace-bound key always creates in its own workspace."},
             },
             "required": ["title", "content"],
         },
@@ -682,7 +690,9 @@ _TOOLS.extend([
 _TOOLS.append({
     "name": "organize_pad",
     "description": (
-        "File an existing pad: move it to a folder and/or add tags. Never "
+        "File an existing pad: move it to a folder, add tags, and/or move "
+        "it to another workspace (its single home changes, owner + editor "
+        "role there required). Never "
         "changes the content and never removes a tag. Requires the "
         "updated_at returned by read_pad or list_pads (optimistic check)."
     ),
@@ -693,6 +703,7 @@ _TOOLS.append({
             "expected_updated_at": {"type": "string", "description": "updated_at from read_pad/list_pads."},
             "folder": {"type": "string", "description": "Destination folder (created if new)."},
             "add_tags": {"type": "array", "items": {"type": "string"}, "maxItems": 20},
+            "workspace_id": {"type": "string", "description": "Move the pad to this workspace (see list_workspaces)."},
         },
         "required": ["pad_id", "expected_updated_at"],
     },
@@ -725,7 +736,8 @@ _TOOLS.append({
         "default/active flags). Pass a workspace_id to search_pads, "
         "list_pads, list_recent, workspace_overview or similar_pads to "
         "scope those reads to one workspace; omit it to read across "
-        "every readable pad as before."
+        "every readable pad as before. A workspace-bound key only ever "
+        "sees its own workspace here and in every other tool."
     ),
     "inputSchema": {"type": "object", "properties": {}},
 })
@@ -841,6 +853,7 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
             and len(tags) <= 20
             and all(isinstance(tag, str) and len(tag.strip()) <= 50 for tag in tags)
             and ("folder" not in args or _valid_folder(args["folder"]))
+            and _valid_workspace_arg(args)
         )
     if name == "read_pad_comments":
         return (
@@ -854,7 +867,8 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
             isinstance(args.get("pad_id"), str) and len(args["pad_id"]) <= 64
             and isinstance(args.get("expected_updated_at"), str)
             and len(args["expected_updated_at"]) <= 64
-            and ("folder" in args or "add_tags" in args)
+            and ("folder" in args or "add_tags" in args or "workspace_id" in args)
+            and _valid_workspace_arg(args)
             and ("folder" not in args or _valid_folder(args["folder"]))
             and isinstance(tags, list) and len(tags) <= 20
             and all(isinstance(tag, str) and 1 <= len(tag.strip()) <= 50 for tag in tags)
@@ -939,26 +953,31 @@ async def _embed_query(text: str, model: str = _EMBED_MODEL_DEFAULT) -> Optional
 
 # ── Tool implementations ───────────────────────────────────────────────────
 async def _workspace_scope(
-    args: dict, user_id: UUID, session: AsyncSession
+    args: dict, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> Optional[UUID]:
-    """#62 lot 2: optional ``workspace_id`` tool argument.
+    """#62 strict ``workspace_id`` tool argument + key binding.
 
-    Absent = legacy unscoped behaviour. Present but invalid or not a
-    workspace the caller belongs to = the same indistinguishable error
-    as an unreadable pad, so existence is never leaked.
+    A workspace-bound key is confined to its single home: absent arg
+    means the bound workspace, a different arg is the same
+    indistinguishable error as an unreadable pad. Unbound: absent =
+    global view, present but invalid/not a member workspace = that
+    same error, so existence is never leaked.
     """
     raw = args.get("workspace_id")
-    if raw is None:
-        return None
+    workspace_id = None
+    if raw is not None:
+        try:
+            workspace_id = UUID(raw)
+        except (ValueError, TypeError, AttributeError):
+            raise ValueError("workspace not found or access denied") from None
     from application.errors import ResourceNotFoundError
-    from application.workspaces import resolve_workspace_scope
+    from application.workspaces import resolve_bound_scope
 
     try:
-        workspace_id = UUID(raw)
-    except (ValueError, TypeError, AttributeError):
-        raise ValueError("workspace not found or access denied") from None
-    try:
-        return await resolve_workspace_scope(session, user_id, workspace_id)
+        return await resolve_bound_scope(
+            session, user_id, workspace_id, bound_workspace_id
+        )
     except ResourceNotFoundError:
         raise ValueError("workspace not found or access denied") from None
 
@@ -1043,6 +1062,7 @@ def _rank_candidates(query: str, emb: Optional[List[float]], candidates, top_k: 
 
 async def _tool_search_pads(
     args: SearchPadsArgs, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> SearchPadsResult:
     query = (args.get("query") or "").strip()
     top_k = int(args.get("top_k") or 5)
@@ -1054,7 +1074,7 @@ async def _tool_search_pads(
     # folders and indexed content. Any reason the semantic half cannot answer
     # is reported to the caller instead of being swallowed.
     from fastapi.concurrency import run_in_threadpool
-    scope = await _workspace_scope(args, user_id, session)
+    scope = await _workspace_scope(args, user_id, session, bound_workspace_id)
     filters = _search_filters(args)
     if scope is not None:
         filters.append(PadStore.workspace_id == scope)
@@ -1139,7 +1159,8 @@ async def _tool_search_pads(
 _WIKILINK_RE = re.compile(r"\[\[([^\]|#\n]{1,100})(?:[#|][^\]\n]*)?\]\]")
 
 
-async def _resolve_wikilinks(content: str, user_id: UUID, session: AsyncSession) -> List[WikilinkRef]:
+async def _resolve_wikilinks(content: str, user_id: UUID, session: AsyncSession,
+                             workspace_id: Optional[UUID] = None) -> List[WikilinkRef]:
     """Wikilinks of a document, resolved to readable pads when the title matches."""
     names: List[str] = []
     for match in _WIKILINK_RE.finditer(content):
@@ -1153,7 +1174,7 @@ async def _resolve_wikilinks(content: str, user_id: UUID, session: AsyncSession)
     from application.pads import PadQueryService
     rows = (await session.execute(
         sa_select(PadStore.id, PadStore.display_name)
-        .where(PadQueryService.readable_filter(user_id))
+        .where(PadQueryService.readable_filter(user_id, workspace_id))
         .order_by(PadStore.updated_at.desc())
         .limit(5000)
     )).all()
@@ -1165,6 +1186,7 @@ async def _resolve_wikilinks(content: str, user_id: UUID, session: AsyncSession)
 
 async def _tool_read_pad(
     args: ReadPadArgs, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> ReadPadResult:
     try:
         pid = UUID(args.get("pad_id") or "")
@@ -1173,7 +1195,7 @@ async def _tool_read_pad(
     from application.pads import PadQueryService
     stmt = sa_select(PadStore).where(
         PadStore.id == pid,
-        PadQueryService.readable_filter(user_id),
+        PadQueryService.readable_filter(user_id, bound_workspace_id),
     )
     pad = (await session.execute(stmt)).scalar_one_or_none()
     if pad is None:
@@ -1193,7 +1215,7 @@ async def _tool_read_pad(
     truncated = char_count > _MAX_READ_CHARS
     if truncated:
         content = content[:_MAX_READ_CHARS]
-    links = await _resolve_wikilinks(content, user_id, session) if pad_type == "document" else []
+    links = await _resolve_wikilinks(content, user_id, session, bound_workspace_id) if pad_type == "document" else []
     return {
         "pad_id": str(pad.id),
         "title": pad.display_name,
@@ -1208,20 +1230,23 @@ async def _tool_read_pad(
         "links": links,
         "source_url": pad.source_url,
         "updated_at": pad.updated_at.isoformat() if pad.updated_at else None,
+        "workspace_id": str(pad.workspace_id) if pad.workspace_id else None,
     }
 
 
 async def _tool_list_recent(
     args: ListRecentArgs, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> ListRecentResult:
     limit = int(args.get("limit") or 20)
     limit = max(1, min(100, limit))
     from application.pads import PadQueryService
-    scope = await _workspace_scope(args, user_id, session)
+    scope = await _workspace_scope(args, user_id, session, bound_workspace_id)
     stmt = (
         sa_select(
             PadStore.id, PadStore.display_name, PadStore.pad_type,
             PadStore.tags, PadStore.updated_at, PadStore.source_url, PadStore.folder,
+            PadStore.workspace_id,
         )
         .where(PadQueryService.readable_filter(user_id, scope))
         .order_by(PadStore.updated_at.desc())
@@ -1241,15 +1266,17 @@ def _pad_summary(r: Any) -> McpPadSummary:
         "tags": list(r.tags or []),
         "source_url": r.source_url,
         "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+        "workspace_id": str(r.workspace_id) if getattr(r, "workspace_id", None) else None,
     }
 
 
 async def _tool_list_pads(
     args: ListPadsArgs, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> ListPadsResult:
     from sqlalchemy import func
     from application.pads import PadQueryService
-    scope = await _workspace_scope(args, user_id, session)
+    scope = await _workspace_scope(args, user_id, session, bound_workspace_id)
     conditions = [PadQueryService.readable_filter(user_id, scope)]
     if "folder" in args:
         conditions.append(PadStore.folder == args["folder"])
@@ -1264,6 +1291,7 @@ async def _tool_list_pads(
         sa_select(
             PadStore.id, PadStore.display_name, PadStore.pad_type, PadStore.tags,
             PadStore.updated_at, PadStore.source_url, PadStore.folder,
+            PadStore.workspace_id,
         )
         .where(*conditions)
         .order_by(PadStore.updated_at.desc(), PadStore.id)
@@ -1279,10 +1307,11 @@ async def _tool_list_pads(
 
 async def _tool_workspace_overview(
     args: WorkspaceOverviewArgs, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> WorkspaceOverviewResult:
     from collections import Counter
     from application.pads import PadQueryService
-    scope = await _workspace_scope(args, user_id, session)
+    scope = await _workspace_scope(args, user_id, session, bound_workspace_id)
     rows = (await session.execute(
         sa_select(PadStore.pad_type, PadStore.folder, PadStore.tags)
         .where(PadQueryService.readable_filter(user_id, scope))
@@ -1306,6 +1335,7 @@ async def _tool_workspace_overview(
 
 async def _tool_review_queue(
     args: ReviewQueueArgs, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> ReviewQueueResult:
     from database.models.flashcard_model import FlashcardStore
     from services.fsrs import today as _fsrs_today
@@ -1316,7 +1346,14 @@ async def _tool_review_queue(
             FlashcardStore.question, FlashcardStore.pad_title,
             FlashcardStore.due_day, FlashcardStore.state,
         )
-        .where(FlashcardStore.owner_id == user_id)
+        .where(
+            FlashcardStore.owner_id == user_id,
+            *([FlashcardStore.pad_id.in_(
+                sa_select(PadStore.id).where(
+                    PadStore.workspace_id == bound_workspace_id
+                )
+            )] if bound_workspace_id is not None else []),
+        )
         .order_by(FlashcardStore.due_day, FlashcardStore.created_at)
     )).all()
     due = [row for row in rows if row.due_day <= day]
@@ -1339,6 +1376,7 @@ async def _tool_review_queue(
 
 async def _tool_daily_digest(
     args: DailyDigestArgs, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> DailyDigestResult:
     from services.daily_digest import build_daily_digest
     from services.fsrs import today as _fsrs_today
@@ -1347,11 +1385,13 @@ async def _tool_daily_digest(
         session, user_id, _fsrs_today(),
         card_limit=int(args.get("card_limit") or 5),
         folder_limit=int(args.get("folder_limit") or 3),
+        workspace_id=bound_workspace_id,
     )
 
 
 async def _tool_similar_pads(
     args: SimilarPadsArgs, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> SimilarPadsResult:
     from collections import defaultdict
 
@@ -1362,7 +1402,7 @@ async def _tool_similar_pads(
         target_id = UUID(args["pad_id"])
     except (ValueError, TypeError):
         raise ValueError("invalid pad_id")
-    scope = await _workspace_scope(args, user_id, session)
+    scope = await _workspace_scope(args, user_id, session, bound_workspace_id)
     conditions = [PadStore.owner_id == user_id, PadStore.deleted_at.is_(None)]
     if scope is not None:
         # Scoped: target and candidates all live in the workspace.
@@ -1400,6 +1440,7 @@ async def _tool_similar_pads(
 
 async def _tool_append_to_pad(
     args: AppendToPadArgs, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> AppendToPadResult:
     from application.errors import ApplicationError, ConflictError
     from application.pad_writes import PadWriteService
@@ -1415,7 +1456,7 @@ async def _tool_append_to_pad(
         raise ValueError("expected_updated_at must include a timezone, as returned by read_pad")
 
     pad = (await session.execute(
-        sa_select(PadStore).where(PadStore.id == pid, PadQueryService.readable_filter(user_id))
+        sa_select(PadStore).where(PadStore.id == pid, PadQueryService.readable_filter(user_id, bound_workspace_id))
     )).scalar_one_or_none()
     if pad is None:
         raise ValueError("pad not found or access denied")
@@ -1428,7 +1469,8 @@ async def _tool_append_to_pad(
     data["content"] = f"{existing.rstrip()}\n\n{addition}\n" if existing.strip() else f"{addition}\n"
     data.setdefault("format", "markdown")
 
-    principal = Principal(id=user_id, auth_type="api_token", scopes=frozenset({"pads:write"}))
+    principal = Principal(id=user_id, auth_type="api_token", scopes=frozenset({"pads:write"}),
+                      workspace_id=bound_workspace_id)
     try:
         response, _ = await PadWriteService(session).update_data(principal, pid, data, expected)
     except ConflictError:
@@ -1445,6 +1487,7 @@ async def _tool_append_to_pad(
 
 async def _tool_edit_pad(
     args: EditPadArgs, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> EditPadResult:
     """Targeted, confirmed, versioned edits of a document pad.
 
@@ -1470,7 +1513,7 @@ async def _tool_edit_pad(
         raise ValueError("expected_updated_at must include a timezone, as returned by read_pad")
 
     pad = (await session.execute(
-        sa_select(PadStore).where(PadStore.id == pid, PadQueryService.readable_filter(user_id))
+        sa_select(PadStore).where(PadStore.id == pid, PadQueryService.readable_filter(user_id, bound_workspace_id))
     )).scalar_one_or_none()
     if pad is None:
         raise ValueError("pad not found or access denied")
@@ -1480,7 +1523,8 @@ async def _tool_edit_pad(
     if pad.updated_at != expected:  # cheap pre-check; update_data re-checks atomically
         raise ValueError(conflict)
 
-    principal = Principal(id=user_id, auth_type="api_token", scopes=frozenset({"pads:write"}))
+    principal = Principal(id=user_id, auth_type="api_token", scopes=frozenset({"pads:write"}),
+                      workspace_id=bound_workspace_id)
     if not await authorize(session, principal, pad, PadAction.WRITE):
         raise ValueError("Not authorized to write this pad")
 
@@ -1521,17 +1565,37 @@ async def _tool_edit_pad(
 
 async def _tool_write_note(
     args: WriteNoteArgs, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> WriteNoteResult:
     title = (args.get("title") or "").strip()
     content = args.get("content") or ""
     tags = args.get("tags") or []
     if not title:
         raise ValueError("title is required")
+    from application.errors import ApplicationError
+    from application.workspaces import resolve_creation_workspace
     from domain.pad import Pad
+
+    requested_ws = None
+    if args.get("workspace_id"):
+        try:
+            requested_ws = UUID(args["workspace_id"])
+        except (ValueError, TypeError, AttributeError):
+            raise ValueError("workspace not found or access denied") from None
+    try:
+        home_workspace_id = await resolve_creation_workspace(
+            session, user_id, requested_ws, bound=bound_workspace_id
+        )
+    except ApplicationError as exc:
+        raise ValueError(
+            "workspace not found or access denied"
+            if exc.status_code == 404 else exc.message
+        ) from None
     pad = await Pad.create(
         session,
         owner_id=user_id,
         display_name=title[:100],
+        workspace_id=home_workspace_id,
     )
     # Set as document type + content + tags via direct SQL to bypass
     # pad.save() which we've been keeping thin around a few columns.
@@ -1582,11 +1646,13 @@ async def _tool_write_note(
         "url": _pad_url(pad.id),
         "folder": (args.get("folder") or "").strip()[:80] or None,
         "created_at": datetime.now(timezone.utc).isoformat(),
+        "workspace_id": str(home_workspace_id),
     }
 
 
 async def _tool_organize_pad(
     args: OrganizePadArgs, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> OrganizePadResult:
     """Move a pad to a folder and/or add tags — metadata only, never content."""
     from application.errors import ApplicationError, ConflictError
@@ -1602,12 +1668,14 @@ async def _tool_organize_pad(
     if expected.tzinfo is None:
         raise ValueError("expected_updated_at must include a timezone, as returned by read_pad")
     pad = (await session.execute(
-        sa_select(PadStore).where(PadStore.id == pid, PadQueryService.readable_filter(user_id))
+        sa_select(PadStore).where(PadStore.id == pid, PadQueryService.readable_filter(user_id, bound_workspace_id))
     )).scalar_one_or_none()
     if pad is None:
         raise ValueError("pad not found or access denied")
 
     changes: OrganizePadChanges = {}
+    if "workspace_id" in args:
+        changes["workspace_id"] = args["workspace_id"]
     if "folder" in args:
         changes["folder"] = args["folder"].strip()[:80]
     if args.get("add_tags"):
@@ -1617,9 +1685,10 @@ async def _tool_organize_pad(
             raise ValueError("a pad keeps at most 20 tags; this would exceed it")
         changes["tags"] = merged
     if not changes:
-        raise ValueError("nothing to change: pass folder and/or add_tags")
+        raise ValueError("nothing to change: pass folder, add_tags and/or workspace_id")
 
-    principal = Principal(id=user_id, auth_type="api_token", scopes=frozenset({"pads:write"}))
+    principal = Principal(id=user_id, auth_type="api_token", scopes=frozenset({"pads:write"}),
+                      workspace_id=bound_workspace_id)
     try:
         response, _ = await PadWriteService(session).update_metadata(principal, pid, changes, expected)
     except ConflictError:
@@ -1632,11 +1701,16 @@ async def _tool_organize_pad(
         "folder": response.get("folder", pad.folder),
         "tags": response.get("tags", list(pad.tags or [])),
         "updated_at": response["updated_at"],
+        "workspace_id": response.get(
+            "workspace_id",
+            str(pad.workspace_id) if pad.workspace_id else None,
+        ),
     }
 
 
 async def _tool_read_pad_comments(
     args: ReadPadCommentsArgs, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> ReadPadCommentsResult:
     try:
         pid = UUID(args.get("pad_id") or "")
@@ -1646,6 +1720,13 @@ async def _tool_read_pad_comments(
 
     from application.comments import CommentService
     from application.errors import ApplicationError
+
+    if bound_workspace_id is not None:
+        home = (await session.execute(
+            sa_select(PadStore.workspace_id).where(PadStore.id == pid)
+        )).scalar_one_or_none()
+        if home != bound_workspace_id:
+            raise ValueError("pad not found or access denied")
 
     try:
         data = await CommentService(session).list_threads(
@@ -1679,6 +1760,7 @@ async def _tool_read_pad_comments(
 
 async def _tool_list_workspaces(
     args: ListWorkspacesArgs, user_id: UUID, session: AsyncSession,
+    bound_workspace_id: Optional[UUID] = None,
 ) -> ListWorkspacesResult:
     from application.workspaces import list_memberships
     from database.models.user_model import UserStore
@@ -1686,6 +1768,10 @@ async def _tool_list_workspaces(
     me = await UserStore.get_by_id(session, user_id)
     active_id = me.active_workspace_id if me else None
     rows = await list_memberships(session, user_id)
+    if bound_workspace_id is not None:
+        # Bound key: its single home is the whole visible universe.
+        rows = [row for row in rows if row[0].id == bound_workspace_id]
+        active_id = bound_workspace_id
     return {
         "workspaces": [
             {
@@ -1832,7 +1918,8 @@ async def mcp_endpoint(request: Request) -> Response:
             # dispatching manually here, so we bypass the dep system.
             async for session in get_session():
                 try:
-                    result = await handler(arguments, user_id, session)
+                    result = await handler(arguments, user_id, session,
+                                               bound_workspace_id=principal.workspace_id)
                 except ValueError as ve:
                     return JSONResponse(_rpc_error(req.id, -32602, str(ve)), status_code=200)
                 except Exception:

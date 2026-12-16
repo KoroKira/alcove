@@ -44,6 +44,9 @@ API_KEY_SCOPES = frozenset({"read", "write"})
 class McpPrincipal:
     owner_id: UUID
     scopes: frozenset[str]
+    # #62 strict: single-workspace binding of the key, None = unbound
+    # (legacy keys and OAuth principals).
+    workspace_id: Optional[UUID] = None
 
 
 def normalize_scopes(scopes) -> list[str]:
@@ -84,6 +87,7 @@ async def create_api_key(
     name: Optional[str] = None,
     expires_at: Optional[datetime] = None,
     scopes=("read",),
+    workspace_id: Optional[UUID] = None,
 ) -> Tuple[str, McpApiKey]:
     """Mint a new MCP API key bound to owner_id.
 
@@ -92,6 +96,16 @@ async def create_api_key(
     rotated (see rotate_api_key).
     """
     scopes = normalize_scopes(scopes)
+    if workspace_id is not None:
+        # Binding requires membership; a write key requires the editor
+        # role. Non-member and insufficient role both raise ValueError
+        # here — the router maps it to the indistinguishable 404.
+        from application.workspaces import ROLE_RANK, get_membership
+
+        found = await get_membership(session, workspace_id, owner_id)
+        minimum = "editor" if "write" in scopes else "viewer"
+        if found is None or ROLE_RANK[found[1].role] < ROLE_RANK[minimum]:
+            raise ValueError("workspace not found or access denied")
     public_id, secret, secret_hash = _generate_key_material()
     row = McpApiKey(
         owner_id=owner_id,
@@ -100,6 +114,7 @@ async def create_api_key(
         name=name,
         expires_at=expires_at,
         scopes=scopes,
+        workspace_id=workspace_id,
     )
     session.add(row)
     await session.commit()
@@ -146,9 +161,24 @@ async def verify_api_key_principal(session: AsyncSession, token: Optional[str]) 
     except ValueError:
         return None
 
+    workspace_id = getattr(row, "workspace_id", None)
+    if workspace_id is not None:
+        # Bound key (#62 strict): membership is re-checked on every
+        # use, so leaving/being removed from the workspace (or its
+        # deletion) kills the key instead of widening it. A downgrade
+        # to viewer drops the write scope, never the read confinement.
+        from application.workspaces import ROLE_RANK, get_membership
+
+        found = await get_membership(session, workspace_id, row.owner_id)
+        if found is None:
+            return None
+        if ROLE_RANK[found[1].role] < ROLE_RANK["editor"]:
+            scopes = frozenset(s for s in scopes if s != "write")
+            if not scopes:
+                return None
     row.last_used_at = datetime.now(timezone.utc)
     await session.commit()
-    return McpPrincipal(row.owner_id, scopes)
+    return McpPrincipal(row.owner_id, scopes, workspace_id)
 
 
 async def revoke_api_key(session: AsyncSession, public_id: str) -> bool:
@@ -187,6 +217,7 @@ async def rotate_api_key(
         name=row.name,
         expires_at=row.expires_at,
         scopes=scopes,
+        workspace_id=getattr(row, "workspace_id", None),
     )
     session.add(new_row)
     await session.commit()

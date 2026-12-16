@@ -13,18 +13,35 @@ La connexion donne accès aux pads du compte authentifié, jamais à ceux d'un a
 | `read_pad_comments` | Lire les fils de commentaires d'un pad (auteurs, réponses, ancres, état résolu) ; voir [COMMENTS.md](COMMENTS.md) | Lecture |
 | `list_pads` | Lister par dossier, tag ou type, avec pagination | Lecture |
 | `list_recent` | Retrouver ses derniers pads | Lecture |
-| `write_note` | Créer un nouveau document, avec tags et dossier (`folder`) facultatifs | Écriture, opt-in |
+| `write_note` | Créer un nouveau document, avec tags, dossier (`folder`) et workspace (`workspace_id`) facultatifs | Écriture, opt-in |
 | `append_to_pad` | Ajouter du texte à la fin d'un document existant | Écriture, opt-in |
 | `edit_pad` | Remplacements exacts et uniques, `confirm: true`, version précédente conservée | Écriture, opt-in |
-| `organize_pad` | Classer un pad : dossier et/ou ajout de tags (métadonnées seulement : jamais le contenu, aucun tag retiré ; contrôle `expected_updated_at`) | Écriture, opt-in |
+| `organize_pad` | Classer un pad : dossier, ajout de tags et/ou déplacement vers un workspace (`workspace_id`) (métadonnées seulement : jamais le contenu, aucun tag retiré ; contrôle `expected_updated_at`) | Écriture, opt-in |
+
+**Un pad = un workspace, strict** (décision du 2026-12-16, issue #62) :
+un pad n'est jamais partagé entre workspaces, il a un seul espace
+d'origine (`workspace_id`, renvoyé par `read_pad`/`list_pads`).
+`write_note` accepte un `workspace_id` optionnel (sinon workspace
+actif, sinon workspace par défaut) et `organize_pad` peut déplacer un
+pad vers un autre workspace (propriétaire + rôle éditeur là-bas).
 
 Les outils de lecture `search_pads`, `list_pads`, `list_recent`,
 `workspace_overview` et `similar_pads` acceptent un argument optionnel
-`workspace_id` (multi-workspace, issue #62 ; ids via `list_workspaces`) :
-seuls les pads assignés à ce workspace sont renvoyés, et un workspace
-dont le compte n'est pas membre donne la même erreur qu'un pad
-illisible. Sans `workspace_id`, le comportement est inchangé (tous les
-pads lisibles du compte).
+`workspace_id` (ids via `list_workspaces`) : seuls les pads assignés à
+ce workspace sont renvoyés, et un workspace dont le compte n'est pas
+membre donne la même erreur qu'un pad illisible. Sans `workspace_id`,
+la vue est globale (tous les pads lisibles du compte).
+
+**Clés MCP liées à un workspace** : à la création d'une clé
+(Réglages → Connexions MCP, ou `POST /api/mcp/keys` avec
+`workspace_id`), on peut lier la clé à un seul workspace. Une clé
+liée ne voit, ne lit, ne crée et ne modifie que des pads de cet
+espace — tous les outils sont confinés, y compris `read_pad`,
+`review_queue` et `daily_digest` — et `list_workspaces` ne lui montre
+que cet espace. Quitter le workspace (ou sa suppression) révoque
+l'accès de la clé ; passer en rôle lecteur retire son écriture. Une
+clé sans liaison garde le comportement historique (tous les pads
+lisibles). Les jetons OAuth ne sont pas liés à un workspace.
 
 Il n'existe **aucun outil de suppression ni de réécriture** : un agent ne peut
 ni effacer ni remplacer du contenu. `append_to_pad` exige le `updated_at` obtenu

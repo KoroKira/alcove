@@ -95,6 +95,10 @@ class MembershipService:
         return pad
 
     async def _require_share(self, principal: Principal, pad: PadStore) -> None:
+        # Bound credential (#62 strict): sharing management only for
+        # pads whose single home is the bound workspace.
+        if principal.workspace_id is not None and pad.workspace_id != principal.workspace_id:
+            raise ResourceNotFoundError("Pad not found")
         if not await authorize(self.session, principal, pad, PadAction.SHARE):
             raise PermissionDeniedError(
                 "Only the pad owner or an admin can manage sharing"
@@ -394,6 +398,8 @@ class MembershipService:
 
     async def my_role(self, principal: Principal, pad_id: UUID) -> Optional[PadRole]:
         pad = await self._get_pad(pad_id)
+        if principal.workspace_id is not None and pad.workspace_id != principal.workspace_id:
+            raise ResourceNotFoundError("Pad not found")
         return await effective_role(self.session, pad, principal.id)
 
     # -- Folder grants ---------------------------------------------------
@@ -402,6 +408,10 @@ class MembershipService:
     async def _require_folder_share(
         self, principal: Principal, owner_id: UUID, folder: str
     ) -> None:
+        if principal.workspace_id is not None:
+            # Folders span workspaces; a bound credential must not
+            # manage folder grants/links that reach other homes.
+            raise ResourceNotFoundError("Folder not found")
         if principal.id == owner_id:
             return
         row = (await self.session.execute(

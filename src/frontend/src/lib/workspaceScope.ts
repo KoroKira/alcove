@@ -1,19 +1,18 @@
 /**
  * Workspace filter scope (#62, UI lot).
  *
- * The backend scopes pad/search/RAG reads only when a `workspace_id`
- * is supplied (lot 2: absent = legacy unscoped behaviour, non-member
- * = 404). The web UI therefore treats the selection as an optional
- * filter: `null` ("Tous") sends nothing and changes nothing, a
- * workspace id narrows the pad lists and the search surfaces.
+ * Strict model (Guilhem, 2026-12-16): one pad = one workspace,
+ * never shared between spaces. The backend scopes pad/search/RAG
+ * reads when a `workspace_id` is supplied (non-member = 404);
+ * `null` ("Tous") is the deliberate global view across every home,
+ * a workspace id narrows lists/search to that single home, and pad
+ * creation while a workspace is selected lands in that workspace.
  *
  * The choice persists locally (this browser) so a reload keeps the
- * filter; the server-side `active_workspace_id` (lot 1 activate) is
- * still updated when a workspace is picked, but picking "Tous" is a
- * purely local un-filter and never rewrites server state. Whether
- * pads shared by other users belong in a workspace view is an open
- * product question: this module only forwards the id, the backend
- * readable boundary decides what comes back.
+ * filter; the server-side `active_workspace_id` is still updated
+ * when a workspace is picked, but picking "Tous" is a purely local
+ * un-filter and never rewrites server state (creation then falls
+ * back to the active/default workspace server-side).
  */
 
 export const WORKSPACE_SCOPE_KEY = 'alcove-workspace-scope';

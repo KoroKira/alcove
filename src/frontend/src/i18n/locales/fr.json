@@ -988,7 +988,11 @@
     "created": "Connexion créée. Copiez la clé avant de fermer cette fenêtre.",
     "createFailed": "Création impossible.",
     "revokeFailed": "Révocation impossible.",
-    "revokedMessage": "La connexion « {{name}} » est révoquée."
+    "revokedMessage": "La connexion « {{name}} » est révoquée.",
+    "workspaceLabel": "Espace de travail de la clé",
+    "workspaceAll": "Tous les espaces (clé non liée)",
+    "workspaceHint": "Une clé liée ne voit et ne crée que des pads de cet espace. Sans liaison, elle voit tous les pads lisibles.",
+    "boundWorkspace": "· espace : {{name}}"
   },
   "mainMenu": {
     "loadingUser": "Chargement…",

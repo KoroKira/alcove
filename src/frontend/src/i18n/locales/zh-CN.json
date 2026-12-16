@@ -988,7 +988,11 @@
     "created": "连接已创建。请在关闭此窗口前复制密钥。",
     "createFailed": "创建失败。",
     "revokeFailed": "撤销失败。",
-    "revokedMessage": "连接“{{name}}”已撤销。"
+    "revokedMessage": "连接“{{name}}”已撤销。",
+    "workspaceLabel": "密钥工作区",
+    "workspaceAll": "所有工作区（未绑定密钥）",
+    "workspaceHint": "绑定的密钥只能查看和创建该工作区中的 pad。未绑定时可查看所有可读 pad。",
+    "boundWorkspace": "· 工作区：{{name}}"
   },
   "mainMenu": {
     "loadingUser": "加载中…",

@@ -988,7 +988,11 @@
     "created": "Conexión creada. Copia la clave antes de cerrar esta ventana.",
     "createFailed": "No se pudo crear.",
     "revokeFailed": "No se pudo revocar.",
-    "revokedMessage": "La conexión «{{name}}» ha sido revocada."
+    "revokedMessage": "La conexión «{{name}}» ha sido revocada.",
+    "workspaceLabel": "Espacio de trabajo de la clave",
+    "workspaceAll": "Todos los espacios (clave sin vincular)",
+    "workspaceHint": "Una clave vinculada solo ve y crea pads en ese espacio. Sin vincular, ve todos los pads legibles.",
+    "boundWorkspace": "· espacio: {{name}}"
   },
   "mainMenu": {
     "loadingUser": "Cargando…",

@@ -71,6 +71,7 @@ def pad_summary(pad: Union[Pad, PadStore]) -> PadSummaryDict:
         "source_author": raw.get("source_author"),
         "source_transform": raw.get("source_transform"),
         "ingested_at": raw.get("ingested_at"),
+        "workspace_id": raw.get("workspace_id"),
     }
 
 
@@ -190,7 +191,13 @@ class PadQueryService:
         stmt = stmt.order_by(PadStore.created_at)
         return list((await self.session.execute(stmt)).scalars().all())
 
-    async def get_pad(self, pad_id: UUID, user_id: UUID) -> Pad:
+    async def get_pad(
+        self, pad_id: UUID, user_id: UUID,
+        workspace_id: Optional[UUID] = None,
+    ) -> Pad:
+        # ``workspace_id`` = a workspace-bound credential's single
+        # home (#62 strict): a pad living elsewhere is the same
+        # indistinguishable 404 as a nonexistent pad.
         # Authorize against a current database row before consulting Redis.
         # Redis is a content/cache optimization and must not decide whether a
         # policy transition or membership revocation is effective.
@@ -199,6 +206,8 @@ class PadQueryService:
         )).scalar_one_or_none()
         if not store:
             raise ResourceNotFoundError("Pad not found")
+        if workspace_id is not None and store.workspace_id != workspace_id:
+            raise ResourceNotFoundError("Pad not found")
         if not await authorize_read(self.session, user_id, store):
             raise PermissionDeniedError("Not authorized to access this pad")
         pad = await Pad.get_by_id(self.session, pad_id, fresh_store=store)
@@ -206,8 +215,11 @@ class PadQueryService:
             raise ResourceNotFoundError("Pad not found")
         return pad
 
-    async def get_pad_content(self, pad_id: UUID, user_id: UUID) -> tuple[Pad, PadContent]:
-        pad = await self.get_pad(pad_id, user_id)
+    async def get_pad_content(
+        self, pad_id: UUID, user_id: UUID,
+        workspace_id: Optional[UUID] = None,
+    ) -> tuple[Pad, PadContent]:
+        pad = await self.get_pad(pad_id, user_id, workspace_id)
         return pad, pad_content(pad, user_id)
 
     async def list_pads(
@@ -260,6 +272,10 @@ class PadQueryService:
             .where(
                 PadStore.deleted_at.is_(None),
                 PadStore.pad_type == "document",
+                # Bound capture token (#62 strict): destinations only
+                # inside its single workspace.
+                *([PadStore.workspace_id == principal.workspace_id]
+                  if principal.workspace_id is not None else []),
                 or_(
                     PadStore.owner_id == user_id,
                     direct,
