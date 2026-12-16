@@ -334,22 +334,22 @@
   border-radius: 999px;
 
   &--accent {
-    color: var(--ap-accent2);
+    color: color-mix(in srgb, var(--ap-accent2) 55%, var(--ap-text0));
     background: rgba(var(--ap-accent-rgb), 0.12);
     border-color: rgba(var(--ap-accent-rgb), 0.35);
   }
   &--success {
-    color: var(--ap-green);
+    color: color-mix(in srgb, var(--ap-green) 55%, var(--ap-text0));
     background: rgba(var(--ap-green-rgb), 0.12);
     border-color: rgba(var(--ap-green-rgb), 0.35);
   }
   &--danger {
-    color: var(--ap-red);
+    color: color-mix(in srgb, var(--ap-red) 55%, var(--ap-text0));
     background: rgba(var(--ap-red-rgb), 0.12);
     border-color: rgba(var(--ap-red-rgb), 0.35);
   }
   &--warning {
-    color: var(--ap-yellow);
+    color: color-mix(in srgb, var(--ap-yellow) 55%, var(--ap-text0));
     background: rgba(var(--ap-yellow-rgb), 0.12);
     border-color: rgba(var(--ap-yellow-rgb), 0.35);
   }

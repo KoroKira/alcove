@@ -47,7 +47,7 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
   }
 
   &__label {
@@ -60,7 +60,7 @@
 
   &__cycles {
     font-size: 10px;
-    color: var(--ap-bg3);
+    color: var(--ap-text2);
     background: rgba(255, 255, 255, 0.04);
     border-radius: var(--ap-radius-lg);
     padding: 1px 5px;
@@ -74,7 +74,7 @@
   &__icon-btn {
     background: none;
     border: none;
-    color: var(--ap-bg3);
+    color: var(--ap-text2);
     cursor: pointer;
     width: 20px;
     height: 20px;
@@ -86,7 +86,7 @@
     transition: color 0.1s, background 0.1s;
 
     &:hover {
-      color: var(--ap-text2);
+      color: var(--ap-text0);
       background: rgba(255, 255, 255, 0.06);
     }
   }

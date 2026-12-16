@@ -266,7 +266,7 @@
   padding: var(--ap-space-1) 2px var(--ap-space-2);
 
   &:focus-visible { border-bottom-color: rgba(var(--ap-accent-rgb, 83,74,183), 0.4); box-shadow: none; }
-  &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
+  &::placeholder { color: var(--ap-text2); }
 }
 
 .gantt__detail-field {
@@ -340,7 +340,7 @@
   padding: 2px var(--ap-space-1);
 
   &:focus-visible { border-bottom-color: rgba(var(--ap-accent-rgb, 83,74,183), 0.4); box-shadow: none; }
-  &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
+  &::placeholder { color: var(--ap-text2); }
 }
 
 .gantt__detail-textarea {
@@ -357,7 +357,7 @@
   width: 100%;
 
   &:focus { border-color: rgba(var(--ap-accent-rgb, 83,74,183), 0.3); }
-  &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
+  &::placeholder { color: var(--ap-text2); }
 }
 
 .gantt__detail-deps {

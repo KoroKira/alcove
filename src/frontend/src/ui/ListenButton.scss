@@ -6,7 +6,7 @@
 
   &__progress {
     font-size: var(--ap-text-xs);
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
     font-variant-numeric: tabular-nums;
   }
 
@@ -20,7 +20,7 @@
     background: none;
     border: 1px solid transparent;
     border-radius: var(--ap-radius-sm);
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
     font-size: var(--ap-text-xs);
     padding: 2px 5px;
     cursor: pointer;

@@ -170,7 +170,7 @@
     min-height: 54px;
 
     &:focus { outline: none; border-color: var(--ap-accent); }
-    &::placeholder { color: var(--ap-overlay0); }
+    &::placeholder { color: var(--ap-text2); }
   }
 }
 
@@ -965,7 +965,7 @@
   padding: 14px;
   text-align: center;
   font-size: var(--ap-text-xs);
-  color: var(--ap-overlay0, var(--ap-text2));
+  color: var(--ap-text2);
 }
 
 .ai-panel__conv-item {
@@ -997,7 +997,7 @@
 
 .ai-panel__conv-item-count {
   font-size: var(--ap-text-xs);
-  color: var(--ap-overlay0, var(--ap-text2));
+  color: var(--ap-text2);
   flex-shrink: 0;
 }
 

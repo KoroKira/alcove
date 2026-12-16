@@ -32,7 +32,7 @@
   &__close {
     background: none;
     border: none;
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
     cursor: pointer;
     min-width: 44px;
     min-height: 44px;
@@ -59,7 +59,7 @@
     padding: 20px;
     text-align: center;
     font-size: 12px;
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
   }
 
   &__error {
@@ -104,16 +104,16 @@
       border-radius: var(--ap-radius-xs);
       flex-shrink: 0;
 
-      &--auto { background: rgba(var(--ap-green-rgb), 0.15); color: var(--ap-green); }
-      &--manual { background: rgba(var(--ap-accent2-rgb), 0.15); color: var(--ap-accent2); }
-      &--pre-restore { background: rgba(var(--ap-yellow-rgb), 0.15); color: var(--ap-yellow); }
+      &--auto { background: rgba(var(--ap-green-rgb), 0.15); color: color-mix(in srgb, var(--ap-green) 55%, var(--ap-text0)); }
+      &--manual { background: rgba(var(--ap-accent2-rgb), 0.15); color: color-mix(in srgb, var(--ap-accent2) 55%, var(--ap-text0)); }
+      &--pre-restore { background: rgba(var(--ap-yellow-rgb), 0.15); color: color-mix(in srgb, var(--ap-yellow) 55%, var(--ap-text0)); }
     }
   }
 
   &__restore-btn {
     background: none;
     border: none;
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
     cursor: pointer;
     min-width: 44px;
     min-height: 44px;
@@ -161,7 +161,7 @@
       font-size: 10px;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--ap-overlay0);
+      color: var(--ap-text2);
       padding: 6px 14px 2px;
     }
 
@@ -287,7 +287,7 @@
 
     &--gap {
       justify-content: center;
-      color: var(--ap-overlay0);
+      color: var(--ap-text2);
       font-family: inherit;
       font-size: 10px;
       padding-top: 3px;
@@ -306,7 +306,7 @@
     flex-shrink: 0;
     min-width: 28px;
     text-align: right;
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
     font-variant-numeric: tabular-nums;
     user-select: none;
   }
@@ -320,7 +320,7 @@
   &__diff-more {
     margin: 6px 14px 0;
     font-size: 10px;
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
   }
 
   &__diff-by-type {
@@ -340,7 +340,7 @@
 
   &__diff-element-type {
     font-family: var(--ap-font-mono);
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
   }
 
   &__diff-group {

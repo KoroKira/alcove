@@ -33,7 +33,7 @@
 
 .qc__header-title {
   align-items: center;
-  color: rgba(var(--ap-accent-rgb), 0.85);
+  color: var(--ap-text0);
   display: flex;
   font-size: 12px;
   font-weight: 600;
@@ -65,7 +65,7 @@
   resize: none;
   width: 100%;
 
-  &::placeholder { color: rgba(var(--ap-text2-rgb), 0.35); }
+  &::placeholder { color: var(--ap-text2); }
 }
 
 .qc__footer {
@@ -77,15 +77,15 @@
 }
 
 .qc__hint {
-  color: rgba(var(--ap-text2-rgb), 0.4);
+  color: var(--ap-text2);
   font-size: 10px;
 }
 
 .qc__save-btn {
-  background: rgba(var(--ap-accent-rgb), 0.12);
-  border: 1px solid rgba(var(--ap-accent-rgb), 0.3);
+  background: var(--ap-accent);
+  border: 1px solid var(--ap-accent);
   border-radius: var(--ap-radius-sm);
-  color: var(--ap-accent);
+  color: var(--ap-on-accent);
   cursor: pointer;
   font-family: inherit;
   font-size: 12px;
@@ -93,12 +93,12 @@
   padding: 5px 14px;
   transition: all var(--ap-motion-fast);
 
-  &:hover:not(:disabled) { background: rgba(var(--ap-accent-rgb), 0.2); }
+  &:hover:not(:disabled) { background: var(--ap-accent2); border-color: var(--ap-accent2); }
   &:disabled { cursor: default; opacity: 0.5; }
 
   &--ok {
     background: rgba(var(--ap-green-rgb), 0.14);
     border-color: rgba(var(--ap-green-rgb), 0.35);
-    color: var(--ap-green);
+    color: color-mix(in srgb, var(--ap-green) 55%, var(--ap-text0));
   }
 }

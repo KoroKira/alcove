@@ -36,7 +36,7 @@
 
   &__hint {
     font-size: 11px;
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
   }
 
   &__close {
@@ -89,6 +89,7 @@
     outline: none;
     font-size: 11px;
     color: var(--ap-text0);
+    &:focus-visible { outline: 2px solid var(--ap-accent); outline-offset: 1px; }
     width: 140px;
     &::placeholder { color: var(--ap-text2); }
   }
@@ -166,7 +167,7 @@
 }
 
 .graph-controls__groups-hint {
-  color: var(--ap-overlay0);
+  color: var(--ap-text2);
   font-weight: 400;
 }
 
@@ -200,6 +201,7 @@
     outline: none;
     font-size: 11px;
     color: var(--ap-text0);
+    &:focus-visible { outline: 2px solid var(--ap-accent); outline-offset: 1px; }
     &::placeholder { color: var(--ap-text2); }
   }
 }
@@ -258,6 +260,7 @@
   max-width: 140px;
   transition: border-color var(--ap-motion-fast) ease;
   &:hover { border-color: var(--ap-bg3); }
+  &:focus-visible { outline: 2px solid var(--ap-accent); outline-offset: 1px; }
 }
 
 .graph-controls__preset-delete {
@@ -302,6 +305,7 @@
     outline: none;
     font-size: 11px;
     color: var(--ap-text0);
+    &:focus-visible { outline: 2px solid var(--ap-accent); outline-offset: 1px; }
     width: 130px;
     &::placeholder { color: var(--ap-text2); }
   }

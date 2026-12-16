@@ -826,7 +826,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       )}
 
       {loading && (
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ap-overlay0)', fontSize: 14 }}>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ap-text2)', fontSize: 14 }}>
           {t('graph.loading')}
         </div>
       )}

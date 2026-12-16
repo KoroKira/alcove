@@ -487,7 +487,7 @@
   width: 100%;
 
   &:focus { border-bottom-color: rgba(var(--ap-accent-rgb, 83,74,183), 0.4); }
-  &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
+  &::placeholder { color: var(--ap-text2); }
 }
 
 .card-modal__colors {
@@ -543,7 +543,7 @@
   transition: border-color var(--ap-motion-fast);
 
   &:focus { border-color: rgba(var(--ap-accent-rgb, 83,74,183), 0.3); }
-  &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
+  &::placeholder { color: var(--ap-text2); }
 }
 
 .card-modal__due-row {
