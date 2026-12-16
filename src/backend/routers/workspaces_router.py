@@ -1,15 +1,16 @@
-"""Multi-workspace API (issue #62, lots 1-2): CRUD, members, switcher.
+"""Multi-workspace API (issue #62, strict lot): CRUD, members, switcher.
 
 Mounted at ``/api/workspaces``. The legacy Coder integration keeps
 ``/api/workspace`` (singular) untouched.
 
-Isolation: non-members always get 404 (existence is not leaked);
-members with an insufficient role get 403. Lot 2 scopes the existing
-pad/search/RAG/export/MCP reads when the caller supplies a
-``workspace_id`` (see ``application.workspaces.resolve_workspace_scope``);
-without one, behaviour is unchanged. This router scopes the workspace
-API itself, workspace pad listing/assignment, and the persisted
-active-workspace selection.
+Strict model (Guilhem, 2026-12-16): one pad = one workspace. Moving a
+pad changes its single home; deleting a workspace re-homes its pads
+to each owner's default workspace (never deletes, never unassigns)
+and revokes credentials bound to it. Isolation: non-members always
+get 404 (existence is not leaked); members with an insufficient role
+get 403. Workspace membership alone never grants reading another
+member's pad — the pad sharing rules (#63) still decide that, here
+and in every scoped read.
 """
 
 from __future__ import annotations
@@ -19,7 +20,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select, update
+from datetime import datetime, timezone
+
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.workspaces import (
@@ -179,15 +182,43 @@ async def delete_workspace(
     _require_role(member, "owner")
     if ws.is_default:
         raise HTTPException(409, "The default workspace cannot be deleted")
-    # Pads are never deleted with a workspace: they fall back to
-    # unassigned (legacy) and keep working through the existing APIs.
-    await session.execute(
-        update(PadStore).where(PadStore.workspace_id == ws.id).values(workspace_id=None)
-    )
-    await session.execute(
-        update(UserStore).where(UserStore.active_workspace_id == ws.id)
-        .values(active_workspace_id=None)
-    )
+    # Strict re-homing (#62): pads are never deleted with a workspace
+    # and never left unassigned — each pad moves to its owner's
+    # default workspace. Credentials bound to this workspace are
+    # revoked (a bound key must never widen to unbound), and users
+    # whose active space this was fall back to their default.
+    owner_ids = [row[0] for row in (await session.execute(
+        select(PadStore.owner_id).where(PadStore.workspace_id == ws.id).distinct()
+    )).all()]
+    for owner_id in owner_ids:
+        owner = await UserStore.get_by_id(session, owner_id)
+        if owner is None:
+            continue
+        default = await ensure_default_workspace(session, owner)
+        await session.execute(
+            update(PadStore)
+            .where(PadStore.workspace_id == ws.id, PadStore.owner_id == owner_id)
+            .values(workspace_id=default.id)
+        )
+    from database.models.api_token_model import ApiTokenStore
+    from database.models.mcp_api_key_model import McpApiKey
+
+    now = datetime.now(timezone.utc)
+    for model in (McpApiKey, ApiTokenStore):
+        await session.execute(
+            update(model)
+            .where(model.workspace_id == ws.id, model.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+    active_user_ids = [row[0] for row in (await session.execute(
+        select(UserStore.id).where(UserStore.active_workspace_id == ws.id)
+    )).all()]
+    for active_user_id in active_user_ids:
+        active_user = await UserStore.get_by_id(session, active_user_id)
+        if active_user is None:
+            continue
+        default = await ensure_default_workspace(session, active_user)
+        active_user.active_workspace_id = default.id
     await session.execute(
         delete(WorkspaceMemberStore).where(WorkspaceMemberStore.workspace_id == ws.id)
     )
@@ -312,12 +343,10 @@ async def remove_member(
     if target_member.role == "owner":
         raise HTTPException(409, "The owner cannot leave or be removed")
     await session.delete(target_member)
-    await session.execute(
-        update(UserStore).where(
-            UserStore.id == member_user_id,
-            UserStore.active_workspace_id == ws.id,
-        ).values(active_workspace_id=None)
-    )
+    target_user = await UserStore.get_by_id(session, member_user_id)
+    if target_user is not None and target_user.active_workspace_id == ws.id:
+        default = await ensure_default_workspace(session, target_user)
+        target_user.active_workspace_id = default.id
     await session.commit()
     return None
 
@@ -328,15 +357,26 @@ async def list_workspace_pads(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
 ):
-    """Pads assigned to this workspace. Members only; the main
-    pad/search/RAG reads scope the same way when given a workspace_id."""
+    """Pads assigned to this workspace that the caller may read.
+
+    Members only (non-member 404), and membership alone is not a read
+    grant: only the caller's own pads and public pads are listed here.
+    Pads shared with the caller through #63 grants surface through the
+    scoped main reads (``?workspace_id=``), which apply the full
+    readable boundary. Listing every pad title in the workspace to
+    every member was a cross-member leak, fixed in the strict lot.
+    """
     ws, _member = await _member_or_404(session, workspace_id, user.id)
     rows = (await session.execute(
         select(
             PadStore.id, PadStore.display_name, PadStore.owner_id,
             PadStore.pad_type, PadStore.updated_at,
         )
-        .where(PadStore.workspace_id == ws.id, PadStore.deleted_at.is_(None))
+        .where(
+            PadStore.workspace_id == ws.id,
+            PadStore.deleted_at.is_(None),
+            or_(PadStore.owner_id == user.id, PadStore.sharing_policy == "public"),
+        )
         .order_by(PadStore.updated_at.desc())
     )).all()
     return {
@@ -364,11 +404,20 @@ async def assign_pad(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
 ):
-    """Move one of your own pads into a workspace you can edit in."""
+    """Move one of your own pads into a workspace you can edit in.
+
+    Strict model: this changes the pad's single home; it never adds
+    a second one. Trashed pads and other users' pads are the same
+    indistinguishable 404.
+    """
     ws, member = await _member_or_404(session, workspace_id, user.id)
     _require_role(member, "editor")
     pad = (await session.execute(
-        select(PadStore).where(PadStore.id == pad_id, PadStore.owner_id == user.id)
+        select(PadStore).where(
+            PadStore.id == pad_id,
+            PadStore.owner_id == user.id,
+            PadStore.deleted_at.is_(None),
+        )
     )).scalar_one_or_none()
     if pad is None:
         raise HTTPException(404, "Pad not found")

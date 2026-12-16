@@ -221,7 +221,7 @@ def test_tools_call_with_valid_token_dispatches_with_resolved_owner(monkeypatch)
 
     captured = {}
 
-    async def fake_handler(args, user_id, session):
+    async def fake_handler(args, user_id, session, bound_workspace_id=None):
         captured["user_id"] = user_id
         return {"ok": True}
 
@@ -246,7 +246,7 @@ def test_dev_mode_tools_call_still_uses_dev_user_id_unchanged(monkeypatch):
 
     captured = {}
 
-    async def fake_handler(args, user_id, session):
+    async def fake_handler(args, user_id, session, bound_workspace_id=None):
         captured["user_id"] = user_id
         return {"ok": True}
 

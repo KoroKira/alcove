@@ -134,6 +134,12 @@ async def restore_archive(
         raise HTTPException(status_code=401)
 
     collisions = await _name_collisions(session, real_user.id, plan)
+    # #62 strict: restored copies land in the caller's default
+    # workspace (the archive's workspace ids belong to another
+    # instance/account and are never trusted).
+    from application.workspaces import ensure_default_workspace
+
+    restore_workspace_id = (await ensure_default_workspace(session, real_user)).id
     pads_to_restore = [pad for pad in plan.pads if include_trash or not pad.trashed]
     skipped_trash = len(plan.pads) - len(pads_to_restore)
 
@@ -161,6 +167,7 @@ async def restore_archive(
                 source_transform=pad.source_transform,
                 ingested_at=pad.ingested_at,
                 deleted_at=pad.deleted_at,
+                workspace_id=restore_workspace_id,
             )
             if pad.created_at is not None:
                 store.created_at = pad.created_at

@@ -44,6 +44,7 @@ class ApiTokenService:
         name: str,
         scopes: Iterable[str],
         expires_in_days: int,
+        workspace_id: UUID | None = None,
     ) -> tuple[ApiTokenStore, str]:
         name = " ".join(name.strip().split())
         if not 1 <= len(name) <= 120:
@@ -52,6 +53,17 @@ class ApiTokenService:
             raise ApiTokenError("Token expiration must be between 1 and 365 days")
 
         normalized_scopes = self.validate_scopes(scopes)
+        if workspace_id is not None:
+            # Same binding contract as MCP keys (#62 strict): member
+            # required, editor when any write-ish scope is granted.
+            # Non-member = indistinguishable "not found" wording.
+            from application.workspaces import ROLE_RANK, get_membership
+
+            found = await get_membership(self.session, workspace_id, principal.id)
+            write_scopes = {"pads:write", "pads:share", "capture:write"}
+            minimum = "editor" if write_scopes & set(normalized_scopes) else "viewer"
+            if found is None or ROLE_RANK[found[1].role] < ROLE_RANK[minimum]:
+                raise ApiTokenError("Workspace not found")
         raw_secret = secrets.token_urlsafe(32)
         # The prefix is parsed as the third underscore-delimited component of
         # the credential. Hex avoids the '_' character that token_urlsafe may
@@ -65,6 +77,7 @@ class ApiTokenService:
             token_hash=_hash_token(raw_token),
             scopes=normalized_scopes,
             expires_at=datetime.now(timezone.utc) + timedelta(days=expires_in_days),
+            workspace_id=workspace_id,
         )
         self.session.add(token)
         await self.session.flush()
@@ -74,7 +87,8 @@ class ApiTokenService:
             action="api_token.created",
             resource_type="api_token",
             resource_id=token.id,
-            metadata={"scopes": normalized_scopes, "expires_in_days": expires_in_days},
+            metadata={"scopes": normalized_scopes, "expires_in_days": expires_in_days,
+                      "workspace_id": str(workspace_id) if workspace_id else None},
         )
         await self.session.commit()
         await self.session.refresh(token)
@@ -101,14 +115,34 @@ class ApiTokenService:
         if not user:
             return None
 
+        workspace_id = getattr(token, "workspace_id", None)
+        scopes = frozenset(token.scopes or [])
+        if workspace_id is not None:
+            # Bound token (#62 strict): membership re-checked on every
+            # use; leaving the workspace kills the token, a viewer
+            # downgrade drops write-ish scopes. Never widens.
+            from application.workspaces import ROLE_RANK, get_membership
+
+            found = await get_membership(self.session, workspace_id, token.user_id)
+            if found is None:
+                return None
+            if ROLE_RANK[found[1].role] < ROLE_RANK["editor"]:
+                scopes = frozenset(
+                    s for s in scopes
+                    if s not in {"pads:write", "pads:share", "capture:write"}
+                )
+                if not scopes:
+                    return None
+
         token.last_used_at = now
         await record_audit(
             self.session,
             Principal(
                 id=user.id,
                 auth_type="api_token",
-                scopes=frozenset(token.scopes or []),
+                scopes=scopes,
                 token_id=token.id,
+                workspace_id=workspace_id,
                 username=user.username,
                 email=user.email,
                 roles=tuple(user.roles or []),
@@ -121,8 +155,9 @@ class ApiTokenService:
         return Principal(
             id=user.id,
             auth_type="api_token",
-            scopes=frozenset(token.scopes or []),
+            scopes=scopes,
             token_id=token.id,
+            workspace_id=workspace_id,
             username=user.username,
             email=user.email,
             email_verified=user.email_verified,

@@ -271,6 +271,10 @@ class NewPadRequest(BaseModel):
     # the same round trip instead of create + PUT tags + PUT card-meta.
     tags: Optional[List[str]] = Field(default=None, max_length=20)
     source_url: Optional[str] = Field(default=None, max_length=2048)
+    # #62 strict: the new pad's single home. Absent = active (else
+    # default) workspace; a workspace the caller cannot edit in is
+    # 404 (non-member) / 403 (viewer), never a silent fallback.
+    workspace_id: Optional[UUID] = None
 
 class DocSaveRequest(BaseModel):
     content: str
@@ -398,11 +402,32 @@ async def get_or_create_scratch_pad(
     result = await session.execute(stmt)
     store = result.scalars().first()
     if store:
+        if store.workspace_id is None:
+            # Strict repair: scratch lives in the default workspace.
+            from application.workspaces import ensure_default_workspace
+            from database.models.user_model import UserStore
+
+            owner = await UserStore.get_by_id(session, owner_id)
+            if owner is not None:
+                default = await ensure_default_workspace(session, owner)
+                store.workspace_id = default.id
+                await session.commit()
         from cache import RedisClient
         redis = await RedisClient.get_instance()
         pad = Pad.from_store(store, redis)
     else:
-        pad = await Pad.create(session, owner_id=owner_id, display_name="Scratch")
+        from application.workspaces import ensure_default_workspace
+        from database.models.user_model import UserStore
+
+        owner = await UserStore.get_by_id(session, owner_id)
+        default_id = None
+        if owner is not None:
+            default_id = (await ensure_default_workspace(session, owner)).id
+            await session.commit()
+        pad = await Pad.create(
+            session, owner_id=owner_id, display_name="Scratch",
+            workspace_id=default_id,
+        )
         pad.is_scratch = True
         await pad.save(session)
     return pad.to_dict()
@@ -442,11 +467,20 @@ async def create_new_pad(
                     tags=req.tags,
                     source_url=req.source_url,
                     idempotency_key=idempotency_key,
+                    workspace_id=req.workspace_id,
                 )
             except ConflictError as error:
                 raise HTTPException(status_code=409, detail=str(error)) from error
             except ValidationError as error:
                 raise HTTPException(status_code=422, detail=str(error)) from error
+            except Exception as error:
+                from application.errors import ApplicationError
+
+                if isinstance(error, ApplicationError):
+                    raise HTTPException(
+                        status_code=error.status_code, detail=str(error)
+                    ) from error
+                raise
 
             try:
                 pad_id = UUID(created["id"])
@@ -464,10 +498,24 @@ async def create_new_pad(
             except PadDataValidationError as error:
                 raise HTTPException(status_code=422, detail=str(error)) from error
 
+        home_workspace_id = req.workspace_id
+        if home_workspace_id is not None:
+            from application.errors import ApplicationError
+            from application.workspaces import require_workspace_role
+
+            try:
+                await require_workspace_role(
+                    session, user.id, home_workspace_id, "editor"
+                )
+            except ApplicationError as error:
+                raise HTTPException(
+                    status_code=error.status_code, detail=str(error)
+                ) from error
         pad = await Pad.create(
             session=session,
             owner_id=user.id,
             display_name=display_name,
+            workspace_id=home_workspace_id,
         )
         pad.pad_type = pad_type
         pad.folder = (req.folder or "").strip() or None

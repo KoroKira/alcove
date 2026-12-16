@@ -25,6 +25,9 @@ class McpKeyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     allow_write: bool = Field(default=False, strict=True)
     expires_days: int = Field(default=90, ge=1, le=365, strict=True)
+    # #62 strict: bind the key to one workspace. Absent = unbound
+    # (legacy behaviour, every readable pad).
+    workspace_id: UUID | None = None
 
     @field_validator("name")
     @classmethod
@@ -44,6 +47,7 @@ def _safe_key(row: McpApiKey) -> dict:
         "expires_at": row.expires_at,
         "last_used_at": row.last_used_at,
         "revoked_at": row.revoked_at,
+        "workspace_id": str(row.workspace_id) if getattr(row, "workspace_id", None) else None,
     }
 
 
@@ -102,10 +106,16 @@ async def create_key(
     if active >= 20:
         raise HTTPException(status_code=409, detail="Révoquez une connexion inutilisée avant d’en créer une autre (limite : 20).")
     scopes = ["read", "write"] if body.allow_write else ["read"]
-    token, row = await create_api_key(
-        session, UUID(str(user.id)), name=body.name,
-        expires_at=now + timedelta(days=body.expires_days), scopes=scopes,
-    )
+    try:
+        token, row = await create_api_key(
+            session, UUID(str(user.id)), name=body.name,
+            expires_at=now + timedelta(days=body.expires_days), scopes=scopes,
+            workspace_id=body.workspace_id,
+        )
+    except ValueError:
+        # Non-member workspace (or viewer asking for write): the same
+        # indistinguishable 404 as a workspace that does not exist.
+        raise HTTPException(status_code=404, detail="Espace introuvable.") from None
     return _private_json({"key": _safe_key(row), "token": token}, status_code=201)
 
 

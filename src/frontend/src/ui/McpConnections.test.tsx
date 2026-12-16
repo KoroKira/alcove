@@ -7,7 +7,11 @@ const response = (body: unknown, status = 200) => ({ ok: status < 400, json: asy
 function setup(keys: unknown[] = []) {
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(response({ endpoint: 'https://alcove.example/mcp', oauth: { enabled: true } }))
-    .mockResolvedValueOnce(response({ keys }));
+    .mockResolvedValueOnce(response({ keys }))
+    .mockResolvedValueOnce(response({ workspaces: [
+      { id: 'ws-1', name: 'Personnel', role: 'owner' },
+      { id: 'ws-2', name: 'Équipe', role: 'editor' },
+    ] }));
   vi.stubGlobal('fetch', fetchMock);
   render(<McpConnections />);
   return fetchMock;
@@ -41,7 +45,7 @@ describe('MCP connections', () => {
   it('requires confirmation before revoking a connection', async () => {
     const fetchMock = setup([key]);
     fireEvent.click(await screen.findByRole('button', { name: 'mcpConnections.revoke:Codex personnel' }));
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     fetchMock.mockResolvedValueOnce(response({ revoked: true }));
     fireEvent.click(screen.getByRole('button', { name: 'mcpConnections.confirmRevoke:Codex personnel' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('mcpConnections.revokedMessage'));
@@ -56,7 +60,8 @@ describe('MCP connections', () => {
     expect(screen.queryByText('mcpConnections.noKeys')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'mcpConnections.createKey' })).not.toBeInTheDocument();
     fetchMock.mockResolvedValueOnce(response({ endpoint: 'https://alcove.example/mcp' }))
-      .mockResolvedValueOnce(response({ keys: [key] }));
+      .mockResolvedValueOnce(response({ keys: [key] }))
+      .mockResolvedValueOnce(response({ workspaces: [] }));
     fireEvent.click(screen.getByRole('button', { name: 'mcpConnections.reload' }));
     expect(await screen.findByRole('button', { name: 'mcpConnections.revoke:Codex personnel' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -68,7 +73,24 @@ describe('MCP connections', () => {
     expect(screen.getByRole('button', { name: 'sidebar.bulkCancel' })).toHaveFocus();
     fireEvent.keyDown(screen.getByRole('group', { name: 'mcpConnections.revoke:Codex personnel' }), { key: 'Escape' });
     await waitFor(() => expect(screen.getByRole('button', { name: 'mcpConnections.revoke:Codex personnel' })).toHaveFocus());
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+
+  it('binds a new key to the picked workspace and labels bound keys', async () => {
+    const boundKey = { ...key, workspace_id: 'ws-2' };
+    const fetchMock = setup([boundKey]);
+    expect(await screen.findByText(/mcpConnections\.boundWorkspace/)).toBeInTheDocument();
+    fetchMock.mockResolvedValueOnce(response({ key: { ...boundKey, public_id: 'key-2' }, token: 'amk_bound_secret' }, 201));
+    fireEvent.change(screen.getByLabelText('mcpConnections.nameLabel'), { target: { value: 'Agent équipe' } });
+    fireEvent.click(screen.getByLabelText('mcpConnections.workspaceLabel'));
+    fireEvent.click(screen.getByRole('option', { name: 'Équipe' }));
+    fireEvent.click(screen.getByRole('button', { name: 'mcpConnections.createKey' }));
+    await screen.findByLabelText('mcpConnections.tokenLabel');
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/mcp/keys', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ name: 'Agent équipe', allow_write: false, expires_days: 90, workspace_id: 'ws-2' }),
+    }));
   });
 
 });

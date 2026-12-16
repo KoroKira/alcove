@@ -36,6 +36,10 @@ class Principal:
     given_name: str = ""
     family_name: str = ""
     roles: tuple[str, ...] = ()
+    # Workspace-bound credential (#62 strict): when set, every read
+    # and write through this principal is confined to that single
+    # workspace. None = unbound (browser session or legacy token).
+    workspace_id: Optional[UUID] = None
 
     @property
     def is_api_token(self) -> bool:

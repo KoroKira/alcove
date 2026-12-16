@@ -44,7 +44,7 @@ function makeWrapper() {
   return { queryClient, wrapper };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
 
 describe('usePadTabs pad creation', () => {
   it('keeps folders visible and selects the created document through server confirmation', async () => {
@@ -153,6 +153,27 @@ describe('usePadTabs pad creation', () => {
     expect(result.current.selectedTabId).toBe('pad-daily');
     expect(result.current.folders).toEqual(['Projects', 'Journal']);
 
+    unmount();
+    queryClient.clear();
+  });
+
+  it('creates the pad in the selected workspace (#62 strict)', async () => {
+    localStorage.setItem('alcove-workspace-scope', 'ws-42');
+    const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/users/me') {
+        return Promise.resolve(response({ pads: [existingPad], folders: [], last_selected_pad: 'pad-existing' }));
+      }
+      if (url === '/api/pad/new') return Promise.resolve(response(createdPad));
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { queryClient, wrapper } = makeWrapper();
+    const { result, unmount } = renderHook(() => usePadTabs(true), { wrapper });
+    await waitFor(() => expect(result.current.tabs.map(tab => tab.id)).toEqual(['pad-existing']));
+    await act(async () => { await result.current.createNewDocumentAsync(); });
+    const body = JSON.parse(String(fetchMock.mock.calls.find(([url]) => String(url) === '/api/pad/new')?.[1]?.body));
+    expect(body).toEqual({ pad_type: 'document', display_name: 'New document', workspace_id: 'ws-42' });
     unmount();
     queryClient.clear();
   });

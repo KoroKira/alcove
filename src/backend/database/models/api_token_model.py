@@ -12,6 +12,7 @@ class ApiTokenStore(Base, BaseModel):
     __table_args__ = (
         Index("ix_api_tokens_user_id", "user_id"),
         Index("ix_api_tokens_token_hash", "token_hash"),
+        Index("ix_api_tokens_workspace_id", "workspace_id"),
         {"schema": SCHEMA_NAME},
     )
 
@@ -27,3 +28,11 @@ class ApiTokenStore(Base, BaseModel):
     expires_at = Column(DateTime(timezone=True), nullable=False)
     revoked_at = Column(DateTime(timezone=True), nullable=True)
     last_used_at = Column(DateTime(timezone=True), nullable=True)
+    # #62 strict: optional single-workspace binding, same contract as
+    # McpApiKey.workspace_id (NULL = legacy unbound).
+    workspace_id = Column(
+        PGUUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA_NAME}.workspaces.id", ondelete="SET NULL"),
+        nullable=True,
+        default=None,
+    )

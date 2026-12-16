@@ -988,7 +988,11 @@
     "created": "Verbindung erstellt. Kopieren Sie den Schlüssel, bevor Sie dieses Fenster schließen.",
     "createFailed": "Erstellung nicht möglich.",
     "revokeFailed": "Widerruf nicht möglich.",
-    "revokedMessage": "Die Verbindung „{{name}}“ wurde widerrufen."
+    "revokedMessage": "Die Verbindung „{{name}}“ wurde widerrufen.",
+    "workspaceLabel": "Arbeitsbereich des Schlüssels",
+    "workspaceAll": "Alle Arbeitsbereiche (ungebundener Schlüssel)",
+    "workspaceHint": "Ein gebundener Schlüssel sieht und erstellt nur Pads in diesem Arbeitsbereich. Ungebunden sieht er alle lesbaren Pads.",
+    "boundWorkspace": "· Arbeitsbereich: {{name}}"
   },
   "mainMenu": {
     "loadingUser": "Wird geladen…",

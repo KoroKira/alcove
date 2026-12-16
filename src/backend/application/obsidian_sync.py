@@ -391,6 +391,9 @@ class ObsidianSyncService:
                 PadStore.owner_id == principal.id,
                 PadStore.pad_type == "document",
                 PadStore.deleted_at.is_(None),
+                # Bound token (#62 strict): manifest confined to its home.
+                *([PadStore.workspace_id == principal.workspace_id]
+                  if principal.workspace_id is not None else []),
             )
             .order_by(PadStore.created_at)
         )
@@ -411,6 +414,8 @@ class ObsidianSyncService:
         # Same rule as the v1 pad read: a pad the caller cannot read is
         # indistinguishable from a nonexistent one.
         if pad is None or not await authorize_read(self.session, principal, pad):
+            raise ResourceNotFoundError("Pad not found")
+        if principal.workspace_id is not None and pad.workspace_id != principal.workspace_id:
             raise ResourceNotFoundError("Pad not found")
         return pad
 

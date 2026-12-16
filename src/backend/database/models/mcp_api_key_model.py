@@ -19,6 +19,7 @@ class McpApiKey(Base, BaseModel):
     __tablename__ = "mcp_api_keys"
     __table_args__ = (
         Index("ix_mcp_api_keys_owner_id", "owner_id"),
+        Index("ix_mcp_api_keys_workspace_id", "workspace_id"),
         CheckConstraint("cardinality(scopes) > 0 AND scopes <@ ARRAY['read', 'write']::varchar[]",
                         name="ck_mcp_api_keys_scopes"),
         {"schema": SCHEMA_NAME},
@@ -37,6 +38,18 @@ class McpApiKey(Base, BaseModel):
     last_used_at = Column(DateTime(timezone=True), nullable=True)
     scopes = Column(ARRAY(String(16)), nullable=False, default=lambda: ["read"],
                     server_default=text("ARRAY['read']::varchar[]"))
+    # #62 strict: optional single-workspace binding. NULL = legacy
+    # unbound key (all readable pads, unchanged behaviour); set = the
+    # key only ever sees/creates pads whose home is this workspace.
+    # SET NULL is only a DB safety net: verification re-checks
+    # membership, and workspace deletion revokes bound keys first, so
+    # a bound key can never silently widen to unbound.
+    workspace_id = Column(
+        SQLUUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA_NAME}.workspaces.id", ondelete="SET NULL"),
+        nullable=True,
+        default=None,
+    )
 
     def __repr__(self) -> str:
         return f"<McpApiKey(id='{self.id}', owner_id='{self.owner_id}', public_id='{self.public_id}')>"

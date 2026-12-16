@@ -45,7 +45,7 @@ class FakeService:
             "source_url": None,
         }]
 
-    async def get_pad_content(self, pad_id, user_id):
+    async def get_pad_content(self, pad_id, user_id, workspace_id=None):
         raise PermissionDeniedError("Not authorized to access this pad")
 
     async def search(self, user_id, query, limit=50, workspace_id=None):
@@ -133,7 +133,7 @@ def test_v1_token_management_requires_session_and_returns_created_at(monkeypatch
         def __init__(self, session):
             pass
 
-        async def create(self, principal, *, name, scopes, expires_in_days):
+        async def create(self, principal, *, name, scopes, expires_in_days, workspace_id=None):
             assert principal.is_session
             assert (name, scopes, expires_in_days) == ("CLI portable", ["pads:read"], 90)
             return stored, "fake-test-token"

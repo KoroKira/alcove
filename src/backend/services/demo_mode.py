@@ -248,6 +248,11 @@ async def seed_demo_workspace(session) -> int:
 
     await session.execute(delete(PadStore).where(PadStore.owner_id == DEMO_USER_ID))
 
+    # #62 strict: demo pads live in the demo user's default workspace.
+    from application.workspaces import ensure_default_workspace
+
+    demo_workspace_id = (await ensure_default_workspace(session, user)).id
+
     pad_ids = []
     for spec in DEMO_PADS:
         pad_id = _pad_id(spec["slug"])
@@ -263,6 +268,7 @@ async def seed_demo_workspace(session) -> int:
             pad_type=spec["pad_type"],
             tags=spec["tags"],
             folder=spec["folder"],
+            workspace_id=demo_workspace_id,
         ))
 
     user.folders = ["Demo"]

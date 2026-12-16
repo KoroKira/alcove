@@ -1,6 +1,6 @@
 from uuid import UUID
 from typing import Any, Dict, List, Optional
-from typing_extensions import TypedDict
+from typing_extensions import NotRequired, TypedDict
 from datetime import datetime
 from redis import RedisError
 from sqlalchemy import delete as sa_delete, select, update as sa_update
@@ -34,6 +34,7 @@ class PadSummaryDict(TypedDict):
     source_author: Optional[str]
     source_transform: Optional[str]
     ingested_at: Optional[str]
+    workspace_id: NotRequired[Optional[str]]
 
 
 class PadDict(PadSummaryDict):
@@ -81,6 +82,7 @@ class Pad:
         source_author: Optional[str] = None,
         source_transform: Optional[str] = None,
         ingested_at: Optional[datetime] = None,
+        workspace_id: Optional[UUID] = None,
     ):
         self.id = id
         self.owner_id = owner_id
@@ -106,6 +108,8 @@ class Pad:
         self.source_author = source_author or None
         self.source_transform = source_transform or None
         self.ingested_at = ingested_at
+        # #62 strict: the pad's single home workspace.
+        self.workspace_id = workspace_id
 
     @classmethod
     async def create(
@@ -116,8 +120,14 @@ class Pad:
         data: PadContent = default_pad,
         sharing_policy: str = "private",
         whitelist: List[UUID] = None,
+        workspace_id: Optional[UUID] = None,
     ) -> 'Pad':
-        """Create a new pad with multi-user app state support"""
+        """Create a new pad with multi-user app state support.
+
+        ``workspace_id=None`` resolves to the owner's active (else
+        default) workspace in ``PadStore.create_pad`` — a new pad
+        always has exactly one home (#62 strict).
+        """
         # Create a deep copy of the default template
         pad_data = {
             "files": data.get("files", {}),
@@ -133,7 +143,8 @@ class Pad:
             display_name=display_name,
             data=pad_data,
             sharing_policy=sharing_policy or "private",
-            whitelist=whitelist or []
+            whitelist=whitelist or [],
+            workspace_id=workspace_id
         )
         # Keep newly-created pads represented in the durable authorization
         # layer. Legacy fields remain populated for older clients.
@@ -175,6 +186,8 @@ class Pad:
             # Get worker_id from cache (cache-only field)
             worker_id = cached_data.get('worker_id', None)
             theme = cached_data.get('theme') or None
+            workspace_raw = cached_data.get('workspace_id') or None
+            workspace_id = UUID(workspace_raw) if workspace_raw else None
 
             # Create a minimal PadStore instance
             store = PadStore(
@@ -185,7 +198,8 @@ class Pad:
                 created_at=created_at,
                 updated_at=updated_at,
                 sharing_policy=sharing_policy,
-                whitelist=whitelist
+                whitelist=whitelist,
+                workspace_id=workspace_id
             )
 
             return cls(
@@ -205,6 +219,7 @@ class Pad:
                 pad_type=cached_data.get('pad_type', 'canvas') or 'canvas',
                 tags=json.loads(cached_data.get('tags', '[]')),
                 folder=cached_data.get('folder') or None,
+                workspace_id=workspace_id,
             )
         except (json.JSONDecodeError, KeyError, ValueError, RedisError) as e:
             return None
@@ -268,6 +283,7 @@ class Pad:
             source_author=getattr(store, 'source_author', None) or None,
             source_transform=getattr(store, 'source_transform', None) or None,
             ingested_at=getattr(store, 'ingested_at', None),
+            workspace_id=getattr(store, 'workspace_id', None),
         )
 
     async def save(self, session: AsyncSession) -> 'Pad':
@@ -281,6 +297,10 @@ class Pad:
         self._store.pad_type = self.pad_type
         self._store.tags = self.tags
         self._store.folder = self.folder
+        # workspace_id is deliberately NOT written here: moves go
+        # through the workspace assign endpoint / metadata update
+        # (targeted UPDATEs), so a stale Redis snapshot can never
+        # silently re-home a pad (#62 strict).
         # thumbnail_url et source_url sont gérés exclusivement par les
         # endpoints /card-meta et /video-meta via des UPDATE SQL ciblés.
         # NE PAS les écraser ici — un Pad chargé du cache Redis peut avoir
@@ -388,6 +408,7 @@ class Pad:
             'pad_type': self.pad_type or 'canvas',
             'tags': json.dumps(self.tags or []),
             'folder': self.folder or '',  # Redis hash can't store None
+            'workspace_id': str(self.workspace_id) if self.workspace_id else '',
         }
 
     async def cache(self) -> None:

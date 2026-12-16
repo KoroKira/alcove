@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect, useRef } from 'react';
 import { capture } from "../lib/posthog";
 import { apiFetch } from '../api/client';
+import { getWorkspaceScope } from '../lib/workspaceScope';
 import { useToast } from '../ui/primitives';
 
 export enum SharingPolicy {
@@ -36,6 +37,8 @@ export interface Tab {
     sourceAuthor?: string;
     sourceTransform?: string;
     ingestedAt?: string;
+    // #62 strict: the pad's single home workspace.
+    workspaceId?: string;
 }
 
 interface PadResponse {
@@ -148,10 +151,19 @@ const PAD_DEFAULT_NAMES: Record<PadType, string> = {
 };
 
 const createNewPad = async (padType: PadType = 'canvas'): Promise<Tab> => {
+    // #62 strict: a pad has exactly one home. When a workspace is
+    // selected in the switcher, the new pad is created there;
+    // "Tous" sends nothing and the backend uses the active/default
+    // workspace. Never a shared pad.
+    const workspaceId = getWorkspaceScope();
     const response = await apiFetch('/api/pad/new', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pad_type: padType, display_name: PAD_DEFAULT_NAMES[padType] }),
+        body: JSON.stringify({
+            pad_type: padType,
+            display_name: PAD_DEFAULT_NAMES[padType],
+            ...(workspaceId ? { workspace_id: workspaceId } : {}),
+        }),
     });
     if (!response.ok) {
         let errorMessage = 'Failed to create new pad';

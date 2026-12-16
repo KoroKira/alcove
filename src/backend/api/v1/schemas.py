@@ -29,6 +29,7 @@ class PadSummary(StrictModel):
     source_author: Optional[str] = None
     source_transform: Optional[str] = None
     ingested_at: Optional[str] = None
+    workspace_id: Optional[str] = None
 
 
 class UserMeResponse(StrictModel):
@@ -82,6 +83,9 @@ class CreatePadRequest(StrictModel):
     # Initial structured data (database/kanban/gantt only, enforced by
     # PadWriteService); lets importers create-and-fill atomically.
     data: Optional[PadContent] = None
+    # #62 strict: the new pad's single home. Absent = bound token's
+    # workspace, else active, else default.
+    workspace_id: Optional[UUID] = None
 
 
 class PadDataUpdateRequest(StrictModel):
@@ -96,6 +100,9 @@ class PadMetadataUpdateRequest(StrictModel):
     theme: Optional[Literal["light", "dark"]] = None
     tags: Optional[List[Annotated[StrictStr, Field(max_length=50)]]] = Field(default=None, max_length=20)
     folder: Optional[StrictStr] = Field(default=None, max_length=80)
+    # Move to another workspace (owner + editor role there). The pad
+    # keeps exactly one home; null is rejected by the service.
+    workspace_id: Optional[UUID] = None
 
 
 # Fine-grained roles (#63), weakest to strongest. "owner" is never
@@ -186,6 +193,9 @@ class ApiTokenCreateRequest(StrictModel):
     name: StrictStr = Field(min_length=1, max_length=120)
     scopes: List[StrictStr] = Field(min_length=1, max_length=20)
     expires_in_days: int = Field(default=90, ge=1, le=365)
+    # #62 strict: bind the token to one workspace (member required,
+    # editor for write scopes). Absent = legacy unbound token.
+    workspace_id: Optional[UUID] = None
 
 
 class ApiTokenResponse(StrictModel):
@@ -197,6 +207,7 @@ class ApiTokenResponse(StrictModel):
     expires_at: datetime
     revoked_at: Optional[datetime] = None
     last_used_at: Optional[datetime] = None
+    workspace_id: Optional[UUID] = None
 
 
 class ApiTokenCreatedResponse(ApiTokenResponse):

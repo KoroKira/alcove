@@ -18,6 +18,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from database.database import get_session
+from database.models.api_token_model import ApiTokenStore
+from database.models.mcp_api_key_model import McpApiKey
 from database.models.workspace_model import WorkspaceMemberStore, WorkspaceStore
 from dependencies import require_auth
 from routers.workspaces_router import workspaces_router
@@ -69,6 +71,12 @@ def env():
                 await conn.run_sync(
                     lambda sync, m=model: m.__table__.create(sync, checkfirst=True)
                 )
+            # Bound-credential tables (#62 strict): workspace deletion
+            # revokes keys/tokens bound to the deleted workspace.
+            for model in (McpApiKey, ApiTokenStore):
+                cols = ", ".join(f'"{c.name}"' for c in model.__table__.columns)
+                await conn.execute(text(
+                    f"CREATE TABLE pad_ws.{model.__tablename__} ({cols})"))
 
     asyncio.run(setup())
     state = {"user": ALICE}
@@ -185,7 +193,8 @@ def test_cross_workspace_pad_isolation_and_delete(env):
     assert client.get("/api/workspaces").json()["active_workspace_id"] == ws2["id"]
     default = [w for w in client.get("/api/workspaces").json()["workspaces"] if w["is_default"]][0]
     assert client.delete(f"/api/workspaces/{default['id']}").status_code == 409
-    # Deleting a workspace unassigns its pads, never deletes them.
+    # Deleting a workspace re-homes its pads to the owner's default
+    # workspace (#62 strict), never deletes or unassigns them.
     assert client.delete(f"/api/workspaces/{ws1['id']}").status_code == 204
     assert client.get(f"/api/workspaces/{ws1['id']}").status_code == 404
 
@@ -196,4 +205,5 @@ def test_cross_workspace_pad_isolation_and_delete(env):
             ), {"id": PAD_A.hex})).first()
             return row[0] if row else "missing"
 
-    assert asyncio.run(pad_workspace()) is None
+    from uuid import UUID
+    assert UUID(asyncio.run(pad_workspace())) == UUID(default['id'])

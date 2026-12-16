@@ -102,23 +102,43 @@ are scoped per user and per operation:
 Use a fresh UUID per logical operation and reuse it only for retries
 of that operation.
 
-### Workspace scoping (`?workspace_id=`)
+### Workspaces: one pad, one home (`?workspace_id=`)
+
+Strict model (issue #62, decision 2026-12-16): **a pad belongs to
+exactly one workspace** and is never shared between workspaces. Pad
+summaries carry `workspace_id`. Creation assigns the home:
+`POST /api/v1/pads` accepts an optional `workspace_id` (editor role
+required there; non-member `404`, viewer `403`); absent, the pad
+lands in the caller's active workspace, else their default one.
+`PATCH /api/v1/pads/{id}` with `workspace_id` moves a pad (owner
+only, editor role in the target) — the home changes, it never
+multiplies.
 
 `GET /api/v1/me`, `GET /api/v1/pads` and `GET /api/v1/search` accept an
-optional `workspace_id` query parameter (multi-workspace, issue #62).
-When present, only pads assigned to that workspace are returned; the
-caller must be a member of the workspace, otherwise the response is
-`404 not_found` (a non-member cannot tell whether the workspace
-exists). When absent, behaviour is unchanged: every pad the caller may
-read is returned. Scoping only narrows the readable set — workspace
-membership alone does not grant reading another member's pad, the
-sharing model below still decides that. The same optional parameter
-exists on the internal read endpoints (`/api/pad/search`, `graph`,
-`previews`, `activity`, `trash`, `duplicates`, `cluster-suggestions`,
+optional `workspace_id` query parameter. When present, only pads
+assigned to that workspace are returned; the caller must be a member
+of the workspace, otherwise the response is `404 not_found` (a
+non-member cannot tell whether the workspace exists). When absent,
+the view is global: every pad the caller may read is returned.
+Scoping only narrows the readable set — workspace membership alone
+does not grant reading another member's pad, the sharing model below
+still decides that. The same optional parameter exists on the
+internal read endpoints (`/api/pad/search`, `graph`, `previews`,
+`activity`, `trash`, `duplicates`, `cluster-suggestions`,
 `export/zip`, `/api/ai/rag/indexable-list`) and as a `workspace_id`
 field on `POST /api/ai/rag/knn` and `POST /api/ai/related-pads`; MCP
 read tools take a `workspace_id` argument (see MCP.md,
 `list_workspaces`).
+
+**Workspace-bound tokens**: `POST /api/v1/tokens` accepts an optional
+`workspace_id` binding the token to that single workspace (member
+required, editor for write scopes). A bound token is confined to
+that home on every endpoint — lists/search are forced to it, pads
+living elsewhere are `404`, creation lands there, folder sharing is
+refused — whatever `?workspace_id=` says. Losing membership kills
+the token; a viewer downgrade drops its write scopes. Unbound tokens
+keep the historical behaviour. MCP keys support the same binding
+(see MCP.md).
 
 ### Size limits
 

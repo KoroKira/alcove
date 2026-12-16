@@ -85,6 +85,14 @@ async def _get_memory_pad(
     )
     pad = (await session.execute(stmt)).scalar_one_or_none()
     if pad is None and create:
+        # Agent memory is personal: default workspace (#62 strict).
+        from application.workspaces import ensure_default_workspace
+        from database.models.user_model import UserStore
+
+        owner = await UserStore.get_by_id(session, owner_id)
+        home_id = None
+        if owner is not None:
+            home_id = (await ensure_default_workspace(session, owner)).id
         pad = PadStore(
             owner_id=owner_id,
             display_name=slug,
@@ -92,6 +100,7 @@ async def _get_memory_pad(
             pad_type="document",
             folder=AGENT_FOLDER,
             tags=["agent-memory"],
+            workspace_id=home_id,
         )
         session.add(pad)
         await session.commit()
