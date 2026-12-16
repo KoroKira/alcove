@@ -287,6 +287,94 @@ jobs:
           tar -xzf trivy_0.77.0_Linux-64bit.tar.gz trivy
           ./trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 --no-progress .
 
+  image-scan:
+    runs-on: ubuntu-latest
+    # Issue #112, last piece: scan the image that would actually ship,
+    # not just the filesystem (trivy-scan above covers repo deps,
+    # Dockerfile/compose misconfig and repo secrets; it cannot see the
+    # Debian packages baked into the python:3.11-slim base).
+    #
+    # Thresholds, measured on the prod image a8f9a43 on 2026-12-16
+    # (trivy 0.77.0, DB of the day): 0 CRITICAL, 64 HIGH (11 fixable in
+    # 5 CVEs, 53 with no Debian fix yet), 131 MEDIUM, 186 LOW,
+    # 48 UNKNOWN, 0 secrets, 0 Python-package vulns. Blocking on every
+    # HIGH would be permanently red for findings nobody can fix, so:
+    #   - report step: every HIGH/CRITICAL incl. unfixed and ignored,
+    #     plus all-severity counts, printed on every run (no silent
+    #     green: the 53 unfixed HIGH stay visible in the log);
+    #   - blocking: any CRITICAL, fixed or not;
+    #   - blocking: HIGH/CRITICAL with a fix available
+    #     (--ignore-unfixed), except the 5 CVEs listed with an expiry
+    #     in .trivyignore-image.yaml (base-image packages; the fix is
+    #     a base digest bump, dependabot docker monthly, or an apt
+    #     upgrade layer -- after 2027-01-15 those entries stop
+    #     applying and this job goes red until they are resolved);
+    #   - blocking: any secret baked into the image.
+    # MEDIUM/LOW/UNKNOWN are counted in the report but never block.
+    # Not covered: deploy/latex/Dockerfile (sidecar image is not built
+    # by any workflow yet) and the third-party compose images
+    # (postgres/redis/keycloak/...), which are digest-pinned and
+    # bumped deliberately.
+    #
+    # Plain `docker build`, no buildx and no type=gha cache: that cache
+    # is unreachable from the Gitea runner bridge and is what keeps
+    # docker-build.yml (GHCR) non-blocking. The runner talks to the
+    # host daemon (docker.sock, host networking, same as
+    # database-integration), so the build reuses the host layer cache
+    # and trivy reads the image back through the same socket.
+    timeout-minutes: 45
+    env:
+      SCAN_IMAGE: alcove-ci-scan:${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the production image (plain docker, no buildx cache)
+        run: |
+          docker build --build-arg ALCOVE_BUILD_ID=${{ github.sha }} -t "$SCAN_IMAGE" .
+          docker image inspect "$SCAN_IMAGE" --format 'built {{.Id}} size={{.Size}}'
+
+      # Same pinned binary + checksum as trivy-scan above; bump both
+      # jobs together.
+      - name: Install trivy (pinned, checksum-verified)
+        run: |
+          curl -sSfLO https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy_0.77.0_Linux-64bit.tar.gz" | sha256sum -c -
+          tar -xzf trivy_0.77.0_Linux-64bit.tar.gz trivy
+          ./trivy --version
+
+      - name: "Report: all findings in the built image (never blocks, always printed)"
+        run: |
+          ./trivy image --scanners vuln,secret --ignorefile "" --exit-code 0 \
+            --no-progress --list-all-pkgs=false --format json \
+            --output "$RUNNER_TEMP/image-scan-all.json" "$SCAN_IMAGE"
+          echo "findings by severity (vuln+secret, all severities):"
+          grep -o '"Severity": *"[A-Z]*"' "$RUNNER_TEMP/image-scan-all.json" | sort | uniq -c || echo "  (none)"
+          ./trivy image --scanners vuln,secret --severity HIGH,CRITICAL \
+            --ignorefile "" --exit-code 0 --no-progress \
+            --list-all-pkgs=false "$SCAN_IMAGE"
+
+      - name: "Block: any CRITICAL in the built image (fixed or not)"
+        run: |
+          ./trivy image --scanners vuln --severity CRITICAL --ignorefile "" \
+            --exit-code 1 --no-progress --list-all-pkgs=false "$SCAN_IMAGE"
+
+      - name: "Block: HIGH/CRITICAL with a fix available (expiring ignores only)"
+        run: |
+          ./trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile .trivyignore-image.yaml --exit-code 1 --no-progress \
+            --list-all-pkgs=false "$SCAN_IMAGE"
+
+      - name: "Block: any secret baked into the built image"
+        run: |
+          ./trivy image --scanners secret --ignorefile "" --exit-code 1 \
+            --no-progress --list-all-pkgs=false "$SCAN_IMAGE"
+
+      # The tag is unique per run; layers stay in the host cache for the
+      # next build. Never remove anything else from the shared daemon.
+      - name: Remove the scan image tag
+        if: always()
+        run: docker rmi "$SCAN_IMAGE" >/dev/null 2>&1 || true
+
   secret-scan:
     runs-on: ubuntu-latest
     steps:

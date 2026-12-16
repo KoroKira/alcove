@@ -46,8 +46,20 @@ re-vérifié le même jour (run coordination 09h30) :
 - **#110 : toujours ouvert.** `/srv/backups/alcove` à 33 Go (148
   entrées le 2026-12-16), cron de prune historique toujours cassé,
   timers prune/drill non installés : voir `docs/BACKUPS.md`.
-- **#112 : reste le scan de l'image construite** (trivy fs bloquant,
-  lockfile hashé et `pids_limit` déployés et vérifiés en prod).
+- **#112 : scan de l'image construite ajouté en CI** (job `image-scan`
+  de `.github/workflows/ci.yml` : build docker plain sans cache buildx,
+  rapport complet HIGH/CRITICAL à chaque run, bloquant sur tout
+  CRITICAL, sur HIGH/CRITICAL corrigeable et sur tout secret dans
+  l'image ; trivy fs bloquant, lockfile hashé et `pids_limit` déjà
+  déployés et vérifiés en prod). Baseline mesurée le 2026-12-16 sur
+  l'image prod a8f9a43 : 0 CRITICAL, 64 HIGH dont 53 sans correctif
+  Debian (visibles dans le rapport, non bloquants) et 11 corrigeables
+  en 5 CVE de la base `python:3.11.18-slim`, ignorées avec expiration
+  au 2027-01-15 dans `.trivyignore-image.yaml` en attendant un bump de
+  digest de base ou une couche `apt upgrade`. Restes #112 : solder ces
+  5 CVE avant expiration, scanner l'image du sidecar LaTeX (pas encore
+  buildée en CI) et les images tierces des composes (épinglées digest,
+  bumpées délibérément).
 
 L'audit du 2026-12-15 plus bas est conservé comme historique ; en cas
 de contradiction, ce statut du 2026-12-16 fait foi.

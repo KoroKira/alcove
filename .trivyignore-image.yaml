@@ -1,0 +1,35 @@
+# Expiring ignores for the CI image scan (job image-scan in
+# .github/workflows/ci.yml, issue #112). Loaded ONLY by that job via
+# --ignorefile; the trivy fs job does not read this file.
+#
+# These 5 CVEs (11 package rows) are the only HIGH findings with a fix
+# available in the image built from a8f9a43, measured 2026-12-16 with
+# trivy 0.77.0. They are all Debian base packages of the pinned
+# python:3.11.18-slim digest: the Dockerfile only apt-installs curl, so
+# nothing pulls the fixed libc/openssl/zstd/passwd builds in. The real
+# fix is a base-image digest bump (dependabot docker, monthly) or an
+# apt upgrade layer in the Dockerfile; either way, delete the entry
+# here in the same PR once the scan is clean without it.
+#
+# expired_at is a forcing function, verified locally 2026-12-16: past
+# that date trivy stops applying the entry and image-scan goes red
+# until the CVE is fixed or the expiry is consciously renewed with a
+# fresh justification. Do not add entries without an expiry and a
+# statement, and never for CRITICAL or secret findings (those steps
+# run with --ignorefile "" and cannot be ignored from here).
+vulnerabilities:
+  - id: CVE-2026-136270
+    statement: "glibc libc6/libc-bin 2.41-12+deb13u5, fixed in deb13u6; awaiting base digest bump or apt upgrade layer (#112)"
+    expired_at: 2027-01-15
+  - id: CVE-2026-107494
+    statement: "openssl/libssl3t64 3.5.9-1~deb13u1, fixed in 3.5.10-1~deb13u1; awaiting base digest bump or apt upgrade layer (#112)"
+    expired_at: 2027-01-15
+  - id: CVE-2026-124709
+    statement: "openssl/libssl3t64 3.5.9-1~deb13u1, fixed in 3.5.10-1~deb13u1; awaiting base digest bump or apt upgrade layer (#112)"
+    expired_at: 2027-01-15
+  - id: CVE-2026-124851
+    statement: "libzstd1 1.5.7+dfsg-1, fixed in 1.5.7+dfsg-1+deb13u1; awaiting base digest bump or apt upgrade layer (#112)"
+    expired_at: 2027-01-15
+  - id: CVE-2026-150246
+    statement: "passwd/login.defs 1:4.17.4-2, fixed in 1:4.17.5-0+deb13u1; awaiting base digest bump or apt upgrade layer (#112)"
+    expired_at: 2027-01-15
