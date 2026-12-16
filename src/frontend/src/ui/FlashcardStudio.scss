@@ -122,6 +122,7 @@
     font-size: 12px;
     padding: 6px 8px;
     width: 100%;
+    box-sizing: border-box;
     &::placeholder { color: var(--ap-text2, var(--ap-text2)); }
   }
 
@@ -143,7 +144,7 @@
     gap: 6px;
     justify-content: center;
     padding: 8px 12px;
-    transition: all var(--ap-motion-fast);
+    transition: background var(--ap-motion-fast), border-color var(--ap-motion-fast);
 
     &:disabled { cursor: default; opacity: 0.4; }
 
@@ -279,6 +280,9 @@
     justify-content: center;
     left: 0;
     padding: 24px;
+    /* height:100% + padding sans border-box = face de 308px dans une
+       carte de 260px (192 mobile), source sous les boutons de réponse. */
+    box-sizing: border-box;
     position: absolute;
     right: 0;
     text-align: center;
@@ -362,7 +366,7 @@
     justify-content: center;
     max-width: 140px;
     padding: 10px 16px;
-    transition: all var(--ap-motion-fast);
+    transition: filter var(--ap-motion-fast);
     &:hover { filter: brightness(1.15); }
 
     &--ko   { background: rgba(var(--ap-red-rgb),0.15);    border: 1px solid rgba(var(--ap-red-rgb),0.25);    color: var(--ap-red); }
@@ -454,4 +458,85 @@
     color: var(--ap-text1);
     &:hover:not(:disabled) { background: rgba(255,255,255,0.05); }
   }
+}
+
+/* Téléphone (#117, anti-slop 13) : mesuré avant à 390px, l'aside fixe de
+   220px (+ padding) laissait 129px à la zone carte, carte de 65px de large
+   et boutons de réponse débordant jusqu'à x=496. En colonne : sources
+   compactes en haut (liste scrollable bornée), carte pleine largeur,
+   réponses en grille 2x2 au pouce. Desktop inchangé. */
+@media (max-width: 768px) {
+  .fc-studio__panel {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .fc-studio__header { padding: 8px 12px; }
+  .fc-studio__body { flex-direction: column; }
+  .fc-studio__aside {
+    width: auto;
+    flex-shrink: 0;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    gap: 8px;
+    padding: 10px 12px;
+    overflow: visible;
+  }
+  .fc-studio__queue-box {
+    padding: 8px 10px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .fc-studio__queue-box .fc-studio__aside-label { flex: 1 1 100%; }
+  .fc-studio__queue-count { flex: 1; min-width: 0; }
+  .fc-studio__doc-list {
+    flex: none;
+    max-height: 92px;
+  }
+  .fc-studio__doc-item { min-height: 44px; padding: 6px 8px; box-sizing: border-box; }
+  .fc-studio__doc-item span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fc-studio__due-toggle { min-height: 44px; }
+  .fc-studio__actions { flex-direction: row; }
+  .fc-studio__actions .fc-studio__btn { flex: 1; min-width: 0; }
+  .fc-studio__main {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    justify-content: flex-start;
+    padding: 14px 12px calc(14px + env(safe-area-inset-bottom));
+  }
+  .fc-studio__empty { margin: auto 0; }
+  .fc-studio__progress-label { margin-bottom: 10px; }
+  .fc-studio__card { height: 192px; }
+  .fc-studio__card-front,
+  .fc-studio__card-back { padding: 16px 16px 52px; border-radius: var(--ap-radius-lg); }
+  .fc-studio__card-text { font-size: 16px; overflow-wrap: anywhere; }
+  .fc-studio__card-src {
+    left: 12px;
+    right: 12px;
+    justify-content: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fc-studio__btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  body .fc-studio .fc-studio__btns button.fc-studio__ans { max-width: none; min-height: 52px; padding: 10px 8px; }
+  .fc-studio__pending-actions { flex-wrap: wrap; }
+  .fc-studio__pending-actions .fc-studio__btn { flex: 1; }
+  .fc-studio__pending-item label { min-height: 44px; align-items: center; }
 }

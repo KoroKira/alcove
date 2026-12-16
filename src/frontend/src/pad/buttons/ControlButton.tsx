@@ -58,17 +58,10 @@ export const ControlButton: React.FC = () => {
     }
   };
 
+  // Optional Coder integration absent: no start/stop affordance at all,
+  // rather than a permanently disabled button (see StateIndicator).
   if (stateError instanceof WorkspaceIntegrationDisabledError) {
-    return (
-      <button
-        className="control-button control-button--disabled"
-        disabled={true}
-        aria-label={t('workspace.notConfigured')}
-        title={t('workspace.notConfiguredHint')}
-      >
-        <Play className="control-icon" color="black" />
-      </button>
-    );
+    return null;
   }
 
   if (currentUiStatus === 'loading' || currentUiStatus === 'starting' || currentUiStatus === 'stopping' || isStarting || isStopping) {

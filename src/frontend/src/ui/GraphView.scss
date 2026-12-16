@@ -54,7 +54,26 @@
   }
 }
 
-@media (max-width: 768px) { .graph-overlay { left: 52px; } }
+.graph-header__legend {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.graph-header__legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--ap-text2);
+}
+.graph-header__legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
 
 .graph-empty {
   background: var(--ap-bg1);
@@ -336,6 +355,8 @@
 
 .graph-canvas {
   flex: 1;
+  min-height: 0;
+  width: 100%;
   display: block;
   cursor: grab;
 
@@ -354,4 +375,50 @@
   z-index: 260;
   white-space: nowrap;
   box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+}
+
+/* Téléphone (#117, anti-slop 13) : mesuré avant à 390px, le header faisait
+   182px de haut, la recherche partait à x=467 et le bouton filtres était
+   hors viewport (inatteignable au pouce). Le reliquat left:52px est retiré
+   (--ap-nav-width vaut 0, bottom-nav). Header en 3 rangées : titre +
+   filtres/fermer, recherche pleine largeur, légende swipeable. */
+@media (max-width: 768px) {
+  .graph-header {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .graph-header__title { flex: 1; min-width: 0; }
+  .graph-header__actions { display: contents; }
+  .graph-header__filters-btn { order: 2; }
+  .graph-header__close { order: 2; }
+  .graph-search { order: 3; flex: 1 1 100%; box-sizing: border-box; }
+  .graph-search input { flex: 1; min-width: 0; width: auto; }
+  .graph-header__legend {
+    order: 4;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .graph-header__legend::-webkit-scrollbar { display: none; }
+  .graph-header__legend-item { flex-shrink: 0; }
+  .graph-empty {
+    width: calc(100vw - 32px);
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
+  }
+  .graph-controls { align-items: stretch; padding: 10px 12px; gap: 10px; }
+  .graph-controls__row { flex-wrap: wrap; white-space: normal; min-height: 44px; }
+  .graph-controls__timeline { width: 100%; }
+  .graph-controls__group-row { width: 100%; }
+  .graph-controls__group-row input[type="color"] { width: 44px; height: 44px; flex-shrink: 0; }
+  .graph-controls__group-row input[type="text"] { flex: 1; min-width: 0; width: auto; }
+  .graph-controls__preset-select { flex: 1 1 140px; min-width: 0; max-width: none; }
+  .graph-controls__preset-save-form { flex: 1 1 160px; flex-wrap: wrap; }
+  .graph-controls__preset-save-form input { flex: 1; min-width: 0; width: auto; }
+  .graph-controls__preset-save { white-space: normal; }
+  .graph-controls input[type="range"] { height: 44px; }
+  .graph-controls__row--slider input[type="range"] { flex: 1; min-width: 0; width: auto; }
 }

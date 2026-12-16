@@ -162,12 +162,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
     };
   }, []);
 
+  const coderDisabled = stateError instanceof WorkspaceIntegrationDisabledError;
+
   return (
     <div className="dashboard" ref={dashboardRef}>
-      <div className={`dashboard__top-section ${!showBottomSection ? 'dashboard__top-section--full-height' : ''}`}>
-        <StateIndicator />
-        <ControlButton />
-      </div>
+      {!coderDisabled && (
+        <div className={`dashboard__top-section ${!showBottomSection ? 'dashboard__top-section--full-height' : ''}`}>
+          <StateIndicator />
+          <ControlButton />
+        </div>
+      )}
       {showBottomSection && (
         <div className="dashboard__bottom-section">
           {workspaceState?.state === 'running' ? (
@@ -176,7 +180,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               element={element}
               excalidrawAPI={excalidrawAPI}
             />
-          ) : stateError instanceof WorkspaceIntegrationDisabledError ? null : (
+          ) : coderDisabled ? null : (
             <div className="dashboard__welcome-message">
               <h1 className="dashboard__welcome-message__title">
                 {getWelcomeMessage()}

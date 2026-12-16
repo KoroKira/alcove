@@ -637,10 +637,10 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
   const presentTypes = Array.from(new Set(nodesRef.current.map(n => n.type)));
   const nodeColors = getNodeColors();
   const Legend = () => (
-    <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+    <div className="graph-header__legend">
       {(presentTypes.length ? presentTypes : ['canvas', 'document'] as const).map(type => (
-        <div key={type} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--ap-text2)' }}>
-          <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: '50%', background: nodeColors[type] }} />
+        <div key={type} className="graph-header__legend-item">
+          <span className="graph-header__legend-dot" style={{ background: nodeColors[type] }} />
           {t(TYPE_LABEL_KEYS[type])}
         </div>
       ))}
