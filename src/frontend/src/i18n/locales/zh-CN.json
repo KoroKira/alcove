@@ -1995,6 +1995,10 @@
   "workspaces": {
     "title": "工作区",
     "switcherLabel": "工作区：{{name}}",
+    "all": "所有工作区",
+    "emptyTitle": "此工作区中没有 pad",
+    "emptyDescription": "归入此工作区的 pad 会显示在这里。创建一个 pad，或切回“全部”查看整个资料库。",
+    "showAll": "显示所有 pad",
     "create": "创建",
     "newPlaceholder": "新工作区…",
     "members": "{{count}} 名成员",
