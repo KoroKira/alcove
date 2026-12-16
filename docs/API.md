@@ -557,18 +557,20 @@ curl -s "$ALCOVE_BASE_URL/api/v1/search?q=capteur&limit=10" \
 
 ### GET /api/v1/sync/obsidian/manifest
 
-Scope: `pads:read`. Obsidian vault sync (issue #64, lot 1 — server
-API only, no plugin yet; full protocol in
-[OBSIDIAN_SYNC.md](OBSIDIAN_SYNC.md)). Manifest of your own Markdown
-`document` pads: vault-relative `path` hint, SHA-256 `content_hash`
-of the exact Markdown, `version` (= `updated_at`), `size_bytes`,
-sorted by path. Content is never in the manifest; shared/public pads
-and non-document pads are excluded.
+Scope: `pads:read`. Obsidian vault sync (issue #64; full protocol
+in [OBSIDIAN_SYNC.md](OBSIDIAN_SYNC.md)). Manifest of your own
+Markdown `document` pads: vault-relative `path` hint, SHA-256
+`content_hash` of the exact canonical Markdown, `version`
+(= `updated_at`), `size_bytes`, and the embedded-attachment
+inventory (`attachments` metadata + `attachment_warnings` codes,
+never bytes), sorted by path. Content is never in the manifest;
+shared/public pads and non-document pads are excluded.
 
 ### GET /api/v1/sync/obsidian/pads/{pad_id}
 
 Scope: `pads:read`. One manifest entry plus the verbatim Markdown in
-`content` (wikilinks preserved). `404 not_found` if the pad does not
+`content` (wikilinks preserved, attachments inline as base64 data
+URIs — the canonical form). `404 not_found` if the pad does not
 exist or is not visible to you; `422 validation_error` if it is not
 a Markdown document pad.
 
@@ -581,7 +583,12 @@ overwrite. If the server pad moved since `base_hash`, the answer is
 `409 conflict` with `details.server_content_hash` /
 `details.server_updated_at` and nothing is written; pull, merge
 locally, push again with the fresh base. Pushing content the server
-already holds is a no-op `200` with `"changed": false`. See
+already holds is a no-op `200` with `"changed": false`. Newly
+introduced data-URI attachments that are unsupported (MIME outside
+the image/PDF/audio/video set, e.g. SVG/HTML), malformed, or over
+1,400,000 decoded bytes are `422` with
+`details.attachment_problems` and nothing is written; pre-existing
+ones are grandfathered and reported as `attachment_warnings`. See
 [OBSIDIAN_SYNC.md](OBSIDIAN_SYNC.md) for the client algorithm.
 
 ### POST /api/v1/capture

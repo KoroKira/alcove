@@ -819,12 +819,13 @@ async def obsidian_sync_manifest(
     user: Principal = Depends(require_v1_scope("pads:read")),
     service: ObsidianSyncService = Depends(get_obsidian_sync_service),
 ):
-    """Manifest of the caller's own Markdown document pads (#64 lot 1).
+    """Manifest of the caller's own Markdown document pads (#64).
 
     Each entry carries the vault-relative path hint, the SHA-256 of
-    the exact Markdown, and the pad version (updated_at). A plugin
-    diffs this against its local state to decide what to pull/push;
-    content itself is never in the manifest.
+    the exact Markdown, the pad version (updated_at) and the embedded
+    attachment inventory (metadata only, lot 3). A plugin diffs this
+    against its local state to decide what to pull/push; content
+    itself is never in the manifest.
     """
     return await service.manifest(user)
 
@@ -853,13 +854,15 @@ async def obsidian_sync_push(
     user: Principal = Depends(require_v1_scope("pads:write")),
     service: ObsidianSyncService = Depends(get_obsidian_sync_service),
 ):
-    """Push edited Markdown with optimistic concurrency (#64 lot 1).
+    """Push edited Markdown with optimistic concurrency (#64).
 
     ``base_hash`` is the hash the client last synced. If the server
     pad moved on, the answer is ``409 conflict`` with the server
     hash/version in ``detail.details`` and nothing is written; there
     is no force flag. Pushing content the server already holds is a
-    no-op success (``changed: false``).
+    no-op success (``changed: false``). Newly introduced data-URI
+    attachments that are unsupported, malformed or oversized are
+    ``422`` with ``detail.details.attachment_problems`` (lot 3).
     """
     try:
         return await service.push(

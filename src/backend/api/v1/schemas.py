@@ -243,6 +243,22 @@ class CaptureDestination(StrictModel):
     updated_at: Optional[str] = None
 
 
+class ObsidianSyncAttachment(StrictModel):
+    """One embedded attachment of a syncable pad (#64 lot 3).
+
+    Attachments live inline in the Markdown as base64 ``data:`` URIs
+    (no server file storage); this is metadata only, never bytes.
+    ``sha256`` is over the decoded bytes, ``name`` a traversal-safe
+    file-name hint derived from the Markdown label + MIME type.
+    """
+
+    name: str
+    mime: str
+    size_bytes: int
+    sha256: str
+    occurrences: int = 1
+
+
 class ObsidianSyncEntry(StrictModel):
     """One Markdown document pad in the Obsidian sync manifest (#64)."""
 
@@ -259,6 +275,12 @@ class ObsidianSyncEntry(StrictModel):
     version: Optional[str] = None
     updated_at: Optional[str] = None
     size_bytes: int
+    # Embedded data-URI attachments (lot 3), deduplicated by sha256.
+    attachments: List[ObsidianSyncAttachment] = Field(default_factory=list)
+    # Machine-readable codes for embedded data URIs that cannot sync
+    # as files (unsupported_mime:…, oversized_attachment:…, …). The
+    # URI stays verbatim in the content; nothing is silently dropped.
+    attachment_warnings: List[str] = Field(default_factory=list)
 
 
 class ObsidianSyncManifest(StrictModel):

@@ -235,7 +235,29 @@ class FakeSyncService:
         self.pad_id = uuid4()
 
     async def manifest(self, user):
-        return {"generated_at": UPDATED.isoformat(), "count": 0, "pads": []}
+        return {
+            "generated_at": UPDATED.isoformat(),
+            "count": 1,
+            "pads": [{
+                "pad_id": str(self.pad_id),
+                "path": "Notes.md",
+                "display_name": "Notes",
+                "folder": None,
+                "tags": [],
+                "content_hash": content_hash("server"),
+                "version": UPDATED.isoformat(),
+                "updated_at": UPDATED.isoformat(),
+                "size_bytes": 6,
+                "attachments": [{
+                    "name": "photo.png",
+                    "mime": "image/png",
+                    "size_bytes": 3,
+                    "sha256": content_hash("png"),
+                    "occurrences": 1,
+                }],
+                "attachment_warnings": ["unsupported_mime:image/svg+xml"],
+            }],
+        }
 
     async def pull(self, user, pad_id):
         raise ResourceNotFoundError("Pad not found")
@@ -285,3 +307,185 @@ def test_http_pull_404_and_push_409_envelopes():
     detail = conflict.json()["detail"]
     assert detail["code"] == "conflict"
     assert detail["details"]["server_content_hash"] == content_hash("server")
+
+
+# --- attachments (lot 3) --------------------------------------------------
+
+import base64
+import hashlib
+
+from application.obsidian_sync import (
+    MAX_ATTACHMENT_BYTES,
+    scan_attachments,
+)
+
+PNG_BYTES = b"\x89PNG\r\n\x1a\nfake-png-payload"
+PNG_URI = "data:image/png;base64," + base64.b64encode(PNG_BYTES).decode()
+PDF_BYTES = b"%PDF-1.4 fake"
+PDF_URI = "data:application/pdf;base64," + base64.b64encode(PDF_BYTES).decode()
+
+
+def test_scan_attachments_inventory_dedup_and_name_hints():
+    markdown = (
+        f"# Note\n\n![photo.png]({PNG_URI})\n\n"
+        f"Again ![photo.png]({PNG_URI}) and [doc.pdf]({PDF_URI}#page=2)\n"
+        f"Pasted ![image]({PNG_URI})\n"
+    )
+    scan = scan_attachments(markdown)
+    assert scan["attachment_warnings"] == []
+    by_mime = {item["mime"]: item for item in scan["attachments"]}
+    png = by_mime["image/png"]
+    assert png["name"] == "photo.png"  # first label wins
+    assert png["size_bytes"] == len(PNG_BYTES)
+    assert png["sha256"] == hashlib.sha256(PNG_BYTES).hexdigest()
+    assert png["occurrences"] == 3
+    assert by_mime["application/pdf"]["name"] == "doc.pdf"
+    assert by_mime["application/pdf"]["occurrences"] == 1
+
+
+def test_scan_attachments_name_hint_can_never_traverse_or_smuggle_type():
+    scan = scan_attachments(f"![../../etc/passwd.png]({PNG_URI})")
+    assert scan["attachments"][0]["name"] == "passwd.png"
+    scan = scan_attachments(f"![evil.exe]({PNG_URI})")
+    assert scan["attachments"][0]["name"] == "evil.exe.png"
+    scan = scan_attachments(f"![image]({PNG_URI})")
+    assert scan["attachments"][0]["name"] == "image.png"
+
+
+def test_scan_attachments_warnings_never_drop_the_uri():
+    svg = "data:image/svg+xml;base64," + base64.b64encode(b"<svg/>").decode()
+    html = "data:text/html;base64," + base64.b64encode(b"<script/>").decode()
+    markdown = (
+        f"![icon]({svg})\n[x]({html})\n"
+        "![plain](data:image/png,not-base64)\n"
+        "![broken](data:image/png;base64,!!!not-base64!!!)\n"
+        f'<img src="{PNG_URI}">\n'
+        "Quoted in prose: data:image/png;base64,iVBORw0KGgo= is not a link.\n"
+    )
+    scan = scan_attachments(markdown)
+    assert scan["attachment_warnings"] == [
+        "unsupported_mime:image/svg+xml",
+        "unsupported_mime:text/html",
+        "unsupported_encoding:image/png",
+        "malformed_data_uri:image/png",
+    ]
+    # Only the real <img> attachment is inventoried; the prose quote is not.
+    assert len(scan["attachments"]) == 1
+    assert scan["attachments"][0]["occurrences"] == 1
+
+
+def test_scan_attachments_oversized_and_too_many():
+    big = b"x" * (MAX_ATTACHMENT_BYTES + 1)
+    big_uri = "data:image/png;base64," + base64.b64encode(big).decode()
+    scan = scan_attachments(f"![big.png]({big_uri})")
+    assert scan["attachment_warnings"] == [
+        f"oversized_attachment:big.png:{MAX_ATTACHMENT_BYTES + 1}"
+    ]
+    # Still inventoried (metadata), so a client can warn before pulling.
+    assert scan["attachments"][0]["size_bytes"] == MAX_ATTACHMENT_BYTES + 1
+
+    many = "\n".join(f"![a{i}.png]({PNG_URI})" for i in range(101))
+    scan = scan_attachments(many)
+    assert "too_many_attachments:101" in scan["attachment_warnings"]
+
+
+def test_manifest_and_pull_carry_attachment_inventory(monkeypatch):
+    pad = make_pad(data={
+        "content": f"# Launch\n\n![photo.png]({PNG_URI})",
+        "format": "markdown",
+    })
+    service = make_service(monkeypatch, FakeSession([pad], [pad]))
+    manifest = asyncio.run(service.manifest(principal()))
+    entry = manifest["pads"][0]
+    assert entry["attachments"][0]["name"] == "photo.png"
+    assert entry["attachment_warnings"] == []
+    pulled = asyncio.run(service.pull(principal(), pad.id))
+    assert pulled["attachments"] == entry["attachments"]
+    assert PNG_URI in pulled["content"]  # canonical form stays verbatim
+
+
+def test_push_new_supported_attachment_writes_and_reports(monkeypatch):
+    pad = make_pad(data={"content": "old", "format": "markdown"})
+    writes = FakeWrites()
+    service = make_service(monkeypatch, FakeSession([pad]), writes=writes)
+    content = f"new\n\n![photo.png]({PNG_URI})"
+    result = asyncio.run(service.push(
+        principal(), pad.id, content=content, base_hash=content_hash("old"),
+    ))
+    assert result["changed"] is True
+    assert result["attachments"][0]["sha256"] == (
+        hashlib.sha256(PNG_BYTES).hexdigest()
+    )
+    assert writes.calls[0][2]["content"] == content
+
+
+def test_push_new_unsupported_attachment_is_422_without_write(monkeypatch):
+    pad = make_pad(data={"content": "old", "format": "markdown"})
+    writes = FakeWrites()
+    service = make_service(monkeypatch, FakeSession([pad]), writes=writes)
+    svg = "data:image/svg+xml;base64," + base64.b64encode(b"<svg/>").decode()
+    with pytest.raises(ValidationError) as error:
+        asyncio.run(service.push(
+            principal(), pad.id, content=f"new ![icon]({svg})",
+            base_hash=content_hash("old"),
+        ))
+    assert error.value.status_code == 422
+    assert error.value.details["attachment_problems"] == [
+        "unsupported_mime:image/svg+xml"
+    ]
+    assert writes.calls == []
+
+
+def test_push_new_malformed_or_oversized_attachment_is_422(monkeypatch):
+    pad = make_pad(data={"content": "old", "format": "markdown"})
+    writes = FakeWrites()
+    service = make_service(monkeypatch, FakeSession([pad], [pad]), writes=writes)
+    with pytest.raises(ValidationError) as error:
+        asyncio.run(service.push(
+            principal(), pad.id,
+            content="new ![x](data:image/png;base64,!!!)",
+            base_hash=content_hash("old"),
+        ))
+    assert error.value.details["attachment_problems"] == [
+        "malformed_data_uri:image/png"
+    ]
+    big_uri = "data:image/png;base64," + base64.b64encode(
+        b"x" * (MAX_ATTACHMENT_BYTES + 1)
+    ).decode()
+    with pytest.raises(ValidationError) as error:
+        asyncio.run(service.push(
+            principal(), pad.id, content=f"new ![big.png]({big_uri})",
+            base_hash=content_hash("old"),
+        ))
+    assert error.value.details["attachment_problems"][0].startswith(
+        "oversized_attachment:big.png:"
+    )
+    assert writes.calls == []
+
+
+def test_push_grandfathers_preexisting_unsupported_attachment(monkeypatch):
+    # A pad that already holds an SVG data URI (legacy/API-written)
+    # stays editable: the URI is kept, surfaced as a warning, and only
+    # *new* problem attachments are rejected.
+    svg = "data:image/svg+xml;base64," + base64.b64encode(b"<svg/>").decode()
+    current = f"old ![icon]({svg})"
+    pad = make_pad(data={"content": current, "format": "markdown"})
+    writes = FakeWrites()
+    service = make_service(monkeypatch, FakeSession([pad]), writes=writes)
+    result = asyncio.run(service.push(
+        principal(), pad.id, content=f"edited ![icon]({svg})",
+        base_hash=content_hash(current),
+    ))
+    assert result["changed"] is True
+    assert result["attachment_warnings"] == ["unsupported_mime:image/svg+xml"]
+    assert result["attachments"] == []
+    assert len(writes.calls) == 1
+
+
+def test_http_manifest_attachment_inventory_matches_schema():
+    client = make_client(("pads:read",))
+    response = client.get("/api/v1/sync/obsidian/manifest")
+    assert response.status_code == 200
+    pad = response.json()["pads"][0]
+    assert pad["attachments"][0]["name"] == "photo.png"
+    assert pad["attachment_warnings"] == ["unsupported_mime:image/svg+xml"]
