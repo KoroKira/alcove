@@ -2,16 +2,20 @@
  * Guest page (issue #63) — where a guest share link lands.
  *
  * Rendered instead of the full app (see index.tsx): no account, no
- * sidebar, no canvas editor. The token comes from the URL fragment
+ * sidebar, no canvas editor (canvas pads render read-only, shapes
+ * included, through the lazy GuestCanvasView chunk). The token comes
+ * from the URL fragment
  * (``/guest#<token>``, see lib/guestLink) and travels to the API in
  * the ``X-Share-Token`` header. A viewer link reads the pad and its
  * comment threads; a commenter link also posts under a typed display
  * name. Folder links list the folder's pads first.
  *
  * Content is rendered read-only per pad type from the resolve payload:
- * document markdown (sanitized), canvas text in reading order, kanban
- * columns, gantt tasks, database table, latex source. Matte surfaces,
- * violet kept to the arch mark, the role badge and progress bars.
+ * document markdown (sanitized), canvas shapes in a view-mode
+ * Excalidraw (lazy chunk, text fallback kept for screen readers and
+ * chunk failures), kanban columns, gantt tasks, database table, latex
+ * source. Matte surfaces, violet kept to the arch mark, the role
+ * badge and progress bars.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +29,7 @@ import {
   type ApiPadSummary,
 } from '../api/client';
 import { parseGuestToken } from '../lib/guestLink';
+import { prepareGuestCanvas, type GuestCanvasScene } from '../lib/guestCanvas';
 import { applyTheme, loadSavedTheme } from '../themes';
 import AlcoveArch from './AlcoveArch';
 import './GuestPage.scss';
@@ -50,6 +55,69 @@ function MarkdownBody({ source }: { source: string }) {
   );
   // Sanitized above with DOMPurify, same pipeline as DocumentPad.
   return <div className="guest-page__markdown" dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+type GuestCanvasViewComp = React.ComponentType<{ scene: GuestCanvasScene }>;
+
+/**
+ * Canvas pad body: the Excalidraw fork loads lazily, only when a guest
+ * opens a canvas pad (issue #34 split, reused). While it downloads —
+ * or if the chunk fails, e.g. a stale index.html after a deploy — the
+ * text elements in reading order stay visible, so the guest is never
+ * left with a blank pad. The same text list remains available under
+ * the canvas as the accessible version.
+ */
+function GuestCanvas({ data, padId }: { data: unknown; padId: string }) {
+  const { t } = useTranslation();
+  const scene = useMemo(() => prepareGuestCanvas(data), [data]);
+  const [View, setView] = useState<GuestCanvasViewComp | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    import('./GuestCanvasView')
+      .then(module => { if (!cancelled) setView(() => module.default); })
+      .catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, []);
+
+  if (scene.visibleCount === 0) {
+    return <p className="guest-page__muted">{t('guest.emptyPad')}</p>;
+  }
+
+  const textList = scene.texts.length > 0 ? (
+    <div>
+      {scene.texts.map(item => (
+        <p key={item.id} className="guest-page__canvas-text">{item.text}</p>
+      ))}
+    </div>
+  ) : null;
+
+  if (!View) {
+    return (
+      <div>
+        <p className="guest-page__muted" role="status">
+          {failed ? t('guest.canvasFallback') : t('guest.canvasLoading')}
+        </p>
+        {textList ?? <p className="guest-page__muted">{t('guest.canvasNoText')}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <p className="guest-page__muted">{t('guest.canvasNote')}</p>
+      {/* Keyed by pad: a folder guest opening another canvas remounts
+          with that pad's scene instead of keeping the previous one. */}
+      <View key={padId} scene={scene} />
+      {textList && (
+        <details className="guest-page__canvas-details">
+          <summary>{t('guest.canvasTextVersion')}</summary>
+          {textList}
+        </details>
+      )}
+    </div>
+  );
 }
 
 function PadBody({ resolved }: { resolved: ApiGuestResolve }) {
@@ -175,29 +243,25 @@ function PadBody({ resolved }: { resolved: ApiGuestResolve }) {
     );
   }
 
-  // Canvas (and anything unknown): text elements in reading order.
-  // Shapes/images have no faithful static rendering here; the note
-  // says so instead of pretending this is the canvas.
-  const elements = asArray(data.elements).map(asRecord)
-    .filter(element => element.isDeleted !== true);
-  const texts = elements
-    .filter(element => element.type === 'text' && asText(element.text).trim())
-    .sort((a, b) => (Number(a.y) || 0) - (Number(b.y) || 0)
-      || (Number(a.x) || 0) - (Number(b.x) || 0));
-  if (texts.length === 0) {
+  if (content.pad_type === 'canvas') {
+    return <GuestCanvas data={data} padId={content.pad_id} />;
+  }
+
+  // Unknown pad type: text elements in reading order, if any. The
+  // Excalidraw chunk is never loaded for a type we do not recognise.
+  const scene = prepareGuestCanvas(data);
+  if (scene.texts.length === 0) {
     return (
       <p className="guest-page__muted">
-        {elements.length > 0 ? t('guest.canvasNoText') : t('guest.emptyPad')}
+        {scene.visibleCount > 0 ? t('guest.canvasNoText') : t('guest.emptyPad')}
       </p>
     );
   }
   return (
     <div>
-      <p className="guest-page__muted">{t('guest.canvasNote')}</p>
-      {texts.map((element, index) => (
-        <p key={asText(element.id) || index} className="guest-page__canvas-text">
-          {asText(element.text)}
-        </p>
+      <p className="guest-page__muted">{t('guest.canvasFallback')}</p>
+      {scene.texts.map(item => (
+        <p key={item.id} className="guest-page__canvas-text">{item.text}</p>
       ))}
     </div>
   );

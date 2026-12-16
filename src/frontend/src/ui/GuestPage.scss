@@ -100,6 +100,79 @@
   margin: 0 0 10px;
 }
 
+/* Read-only canvas (#63): matte framed viewport, violet only on the
+   fit button hover. No glow, no glass, no gradient. */
+.guest-page__canvas {
+  position: relative;
+  height: min(68dvh, 620px);
+  min-height: 360px;
+  border: 1px solid var(--ap-bg2);
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 10px 0 4px;
+  background: var(--ap-bg0);
+
+  /* View mode leaves an empty bottom bar island; a guest frame
+     should show the drawing, not dead chrome. */
+  .excalidraw .App-bottom-bar { display: none; }
+
+  .excalidraw {
+    --color-primary: #534ab7;
+    --color-primary-darker: #453e9e;
+    --color-primary-darkest: #38317f;
+    --color-primary-light: #eceaf7;
+  }
+}
+
+.guest-page__canvas-fit {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--ap-bg2);
+  border-radius: 8px;
+  background: var(--ap-bg1, var(--ap-bg0));
+  color: var(--ap-text2);
+  cursor: pointer;
+
+  &:hover, &:focus-visible {
+    color: #534ab7;
+    border-color: #534ab7;
+  }
+}
+
+.guest-page__canvas-embed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ap-text2);
+  background: var(--ap-bg1, var(--ap-bg0));
+  border: 1px dashed var(--ap-bg2);
+  border-radius: 8px;
+}
+
+.guest-page__canvas-details {
+  margin-top: 10px;
+  font-size: 13px;
+
+  summary {
+    cursor: pointer;
+    color: var(--ap-text2);
+    padding: 4px 0;
+  }
+}
+
 .guest-page__kanban {
   display: flex;
   gap: 14px;
