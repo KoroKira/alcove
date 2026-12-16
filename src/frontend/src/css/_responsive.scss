@@ -37,7 +37,7 @@
   .pad-sidebar:not(.pad-sidebar--collapsed) {
     left: 0;
     width: min(84vw, 320px);
-    box-shadow: 0 0 48px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
     /* Above the mobile dashboard overlay (--ap-z-overlay: 1000), below modals. */
     z-index: 1100;
   }

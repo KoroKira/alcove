@@ -122,3 +122,36 @@
   .morning-digest__head { margin-bottom: 8px; }
   .morning-digest__head small { display: none; }
 }
+
+/* Phone digest density (anti-slop 12 + #117): measured 458px tall at
+   390px (180px on desktop) before the first pad card, because every
+   due-card / dormant-folder row is a stacked 44px target. On a phone
+   the digest is an invitation, not the library: keep the due count,
+   the review CTA, one due card and the dormant folder rows; the full
+   lists stay on desktop and behind the review session. */
+@media (max-width: 768px) {
+  .morning-digest__cards li:nth-child(n+2) { display: none; }
+  .morning-digest__folder-pads { display: none; }
+  .morning-digest__cards, .morning-digest__folders { gap: 2px; margin-top: 6px; }
+  .morning-digest__cards li { flex-direction: row; align-items: baseline; gap: 8px; min-width: 0; }
+  .morning-digest__cards button {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .morning-digest__cards button { flex: 1 1 auto; }
+  .morning-digest__cards li small { flex: 0 1 38%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .morning-digest__folder { min-width: 0; }
+  .morning-digest__folder-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Grid items default to min-content: the nowrap due-card row pushed
+   the pad title past the digest border at 360px. */
+@media (max-width: 768px) {
+  .morning-digest__cols > *, .morning-digest__cards, .morning-digest__folders { min-width: 0; }
+}

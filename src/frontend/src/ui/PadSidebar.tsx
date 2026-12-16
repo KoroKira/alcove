@@ -537,7 +537,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       {nav && (
         <nav className="pad-sidebar__nav" aria-label={t('nav.main')}>
           {destinations.map(d => (
-            <button key={d.id} className={`pad-sidebar__nav-item${nav.active === d.id ? ' pad-sidebar__nav-item--active' : ''}`} onClick={d.onClick} aria-current={nav.active === d.id ? 'page' : undefined}>
+            <button key={d.id} className={`pad-sidebar__nav-item${nav.active === d.id ? ' pad-sidebar__nav-item--active' : ''}`} onClick={d.onClick} title={d.label} aria-current={nav.active === d.id ? 'page' : undefined}>
               <span className="pad-sidebar__nav-item-icon">{d.icon}</span>
               <span className="pad-sidebar__nav-item-label">{d.label}</span>
               {d.badge ? <Badge tone="accent">{d.badge > 99 ? '99+' : d.badge}</Badge> : null}
