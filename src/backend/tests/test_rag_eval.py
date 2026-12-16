@@ -162,6 +162,22 @@ def test_committed_baseline_matches_fixture_and_holds():
             baseline["modes"]["hybrid"][metric] - 0.02
 
 
+def test_evaluate_records_embedder_model():
+    class FakeOllama:
+        name = "ollama"
+        model = "nomic-embed-text"
+
+        def embed(self, texts):
+            return HashingEmbedder().embed(texts)
+
+    result = evaluate(load_fixture(), FakeOllama(), modes=("hybrid",))
+    assert result["embedder"] == "ollama"
+    assert result["embedder_model"] == "nomic-embed-text"
+    proxy = evaluate(load_fixture(), HashingEmbedder(), modes=("hybrid",),
+                     semantic_floor=0.0)
+    assert proxy["embedder_model"] is None
+
+
 # ── CLI ──────────────────────────────────────────────────────────────────
 
 def test_cli_writes_json_and_checks_baseline(tmp_path, capsys):

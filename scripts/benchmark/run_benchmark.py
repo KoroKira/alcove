@@ -219,11 +219,15 @@ def bench_search(quick: bool, embedder_name: str) -> dict:
     fixture = load_fixture()
     embedder = (OllamaEmbedder() if embedder_name == "ollama"
                 else HashingEmbedder())
-    quality = evaluate(fixture, embedder)
+    # Hashing cosines are not on the nomic scale the production floor
+    # was tuned for; the rag_eval CLI defaults the floor to 0.0 there.
+    quality = evaluate(fixture, embedder,
+                       semantic_floor=0.0 if embedder_name == "hashing" else None)
     quality = {
         "fixture_pads": quality["pads"],
         "fixture_queries": quality["queries"],
         "embedder": quality["embedder"],
+        "embedder_model": quality.get("embedder_model"),
         "modes": {mode: {"recall_at_5": round(m["recall@5"], 3),
                          "mrr": round(m["mrr"], 3)}
                   for mode, m in quality["modes"].items()},

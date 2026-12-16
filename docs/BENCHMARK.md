@@ -87,7 +87,23 @@ the production embedding model; see [RAG_EVAL.md](RAG_EVAL.md)):
 |---|---:|---:|
 | lexical | 0.920 | 0.910 |
 | semantic | 0.717 | 0.651 |
-| hybrid | 0.920 | 0.910 |
+| hybrid | 0.913 | 0.910 |
+
+(An earlier revision of this table showed hybrid 0.920: the benchmark
+script applied the production semantic floor to hashing cosines,
+which are not on the nomic scale. The script now uses floor 0.0 for
+the hashing embedder, matching the rag_eval CLI and the committed
+baseline.)
+
+With the production embedding model instead (nomic-embed-text,
+2026-12-16, same fixture, production weight/floor; full method and
+sweeps in [RAG_EVAL.md](RAG_EVAL.md)):
+
+| mode | recall@5 | MRR |
+|---|---:|---:|
+| lexical | 0.920 | 0.910 |
+| semantic | 0.790 | 0.657 |
+| hybrid | **0.973** | **0.932** |
 
 Weaknesses, plainly:
 
@@ -101,10 +117,12 @@ Weaknesses, plainly:
 - The numbers above exclude the database fetch and the Ollama
   embedding call, so end-to-end search latency is higher and
   currently unmeasured.
-- Paraphrase queries (no shared vocabulary with the pad) are the
+- Paraphrase queries (no shared vocabulary with the pad) were the
   known quality hole: recall@5 0.67 in that category with the
-  hashing proxy. The production embedder should do better; that is
-  a claim this run does not prove.
+  hashing proxy. The production embedder does do better — 0.917
+  hybrid on the same fixture (2026-12-16, see above) — but the
+  fixture is small and now nearly saturated, so quality at
+  realistic workspace scale remains unmeasured.
 
 ## Vault import speed (transform only)
 
