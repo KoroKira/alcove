@@ -55,12 +55,17 @@
     text-transform: lowercase;
   }
 
+  /* Portalled to <body> (see WorkspaceSwitcher.tsx): the sidebar clips
+     with overflow:hidden, so the menu must not live inside it. Fixed +
+     overlay z, top/left/width set inline from the button rect. */
   &__menu {
-    position: absolute;
-    z-index: var(--ap-z-dropdown, 1200);
-    left: 8px;
-    right: 8px;
-    top: calc(100% + 2px);
+    position: fixed;
+    /* Above the mobile drawer (1100) + its scrim (1090) since the portal
+       leaves the sidebar stacking context; still far below modals. */
+    z-index: calc(var(--ap-z-overlay, 1000) + 200);
+    box-sizing: border-box;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
     padding: 6px;
     background: var(--ap-bg1);
     border: 1px solid var(--ap-bg3);
@@ -154,6 +159,5 @@
     justify-content: center;
 
     .ws-switcher__button { width: 40px; height: 40px; justify-content: center; padding: 0; }
-    .ws-switcher__menu { left: 52px; right: auto; top: 0; width: 240px; }
   }
 }

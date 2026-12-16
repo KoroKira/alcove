@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { apiRequest } from "../api/client";
@@ -12,6 +13,12 @@ import "./WorkspaceSwitcher.scss";
  * extra state. Switching persists server-side (active_workspace_id)
  * and broadcasts `alcove:workspace-changed`; scoping pad/search/RAG
  * reads by workspace is lot 2, so nothing else re-renders yet.
+ *
+ * The menu is portalled to <body> and fixed-positioned from the button
+ * rect: the sidebar is `overflow: hidden` (58px rail when collapsed),
+ * so an absolutely-positioned menu inside it is clipped away entirely
+ * no matter its z-index — that shipped invisible in #178. Same escape
+ * hatch as NotificationCenter / TabContextMenu (fixed + overlay z).
  */
 
 export interface WorkspaceSummary {
@@ -41,6 +48,9 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -63,12 +73,46 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
     return () => window.removeEventListener(WORKSPACE_SWITCHER_EVENT, toggle);
   }, []);
 
+  // Anchor the portalled menu to the button: to the right of the rail,
+  // under the full-width row when expanded. Recomputed on resize/scroll
+  // (capture, so inner scrollers count) and clamped inside the viewport.
+  useLayoutEffect(() => {
+    if (!open) { setMenuPos(null); return; }
+    const place = () => {
+      const btn = buttonRef.current;
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const width = collapsed ? 248 : Math.max(rect.width, 220);
+      const menuH = menuRef.current?.offsetHeight ?? 0;
+      let left = collapsed ? rect.right + 10 : rect.left;
+      let top = collapsed ? rect.top : rect.bottom + 2;
+      left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
+      if (menuH > 0) top = Math.max(8, Math.min(top, window.innerHeight - menuH - 8));
+      setMenuPos((prev) =>
+        prev && prev.top === top && prev.left === left && prev.width === width
+          ? prev
+          : { top, left, width });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, collapsed, items.length]);
+
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      // The menu lives in a portal outside rootRef: check both.
+      if (rootRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setOpen(false); buttonRef.current?.focus(); }
+    };
     document.addEventListener("mousedown", onPointer);
     document.addEventListener("keydown", onKey);
     return () => {
@@ -116,6 +160,7 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
   return (
     <div className={`ws-switcher${collapsed ? " ws-switcher--rail" : ""}`} ref={rootRef}>
       <button
+        ref={buttonRef}
         type="button"
         className="ws-switcher__button"
         aria-haspopup="menu"
@@ -135,8 +180,16 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
           </>
         )}
       </button>
-      {open && (
-        <div className="ws-switcher__menu" role="menu" aria-label={t("workspaces.title")}>
+      {open && createPortal(
+        <div
+          ref={menuRef}
+          className="ws-switcher__menu"
+          role="menu"
+          aria-label={t("workspaces.title")}
+          style={menuPos
+            ? { top: menuPos.top, left: menuPos.left, width: menuPos.width }
+            : { visibility: "hidden" as const }}
+        >
           <div className="ws-switcher__menu-title">{t("workspaces.title")}</div>
           {items.map((ws) => (
             <button
@@ -181,7 +234,8 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
               {t("workspaces.create")}
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
