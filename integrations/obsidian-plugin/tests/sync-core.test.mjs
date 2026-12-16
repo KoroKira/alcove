@@ -94,6 +94,11 @@ test("conflictPath and uniquePath", () => {
   const taken = new Set(["Foo.md", "Foo 2.md"]);
   assert.equal(uniquePath("Foo.md", (c) => taken.has(c)), "Foo 3.md");
   assert.equal(uniquePath("Bar.md", (c) => taken.has(c)), "Bar.md");
+  const takenBin = new Set(["a/photo.png"]);
+  assert.equal(
+    uniquePath("a/photo.png", (c) => takenBin.has(c)),
+    "a/photo 2.png",
+  );
 });
 
 test("parseManifest validates shape and hashes", () => {
@@ -216,4 +221,265 @@ test("summarize counts every kind", () => {
   assert.equal(counts.pull, 1);
   assert.equal(counts.adopt, 1);
   assert.equal(counts.conflict, 0);
+});
+
+// --- attachments (lot 3) ----------------------------------------------------
+
+import {
+  MAX_ATTACHMENT_BYTES,
+  attachmentFileName,
+  base64ToBytes,
+  blockingAttachmentWarnings,
+  bytesToBase64,
+  describeServerAttachmentWarning,
+  embedAttachments,
+  extractAttachments,
+  findAttachmentRefs,
+  resolveAttachmentPath,
+  sha256Bytes,
+} from "../.test-build/sync-core.mjs";
+
+const PNG = new TextEncoder().encode("fake-png-bytes");
+const PNG_B64 = Buffer.from(PNG).toString("base64");
+const PNG_URI = `data:image/png;base64,${PNG_B64}`;
+const PNG_SHA = createHash("sha256").update(PNG).digest("hex");
+
+test("base64 codec is canonical and strict", () => {
+  for (const bytes of [
+    new Uint8Array([]),
+    new Uint8Array([0]),
+    new Uint8Array([0, 255, 128, 64, 32]),
+    new Uint8Array(1000).map((_, i) => i % 256),
+  ]) {
+    assert.equal(bytesToBase64(bytes), Buffer.from(bytes).toString("base64"));
+    assert.deepEqual(base64ToBytes(bytesToBase64(bytes)), bytes);
+  }
+  assert.equal(base64ToBytes("!!!"), null);
+  assert.equal(base64ToBytes("abc"), null); // bad length/padding
+  assert.equal(base64ToBytes("AB=="), null); // non-canonical trailing bits
+  assert.equal(sha256Bytes(PNG), PNG_SHA);
+});
+
+test("attachmentFileName is hash-suffixed, typed and traversal-safe", () => {
+  assert.equal(
+    attachmentFileName("photo.png", "image/png", PNG_SHA),
+    `photo-${PNG_SHA.slice(0, 12)}.png`,
+  );
+  assert.equal(
+    attachmentFileName("../../etc/passwd.png", "image/png", PNG_SHA),
+    `passwd-${PNG_SHA.slice(0, 12)}.png`,
+  );
+  assert.equal(
+    attachmentFileName("evil.exe", "image/png", PNG_SHA),
+    `evil.exe-${PNG_SHA.slice(0, 12)}.png`,
+  );
+  assert.equal(
+    attachmentFileName("image", "image/jpeg", PNG_SHA),
+    `image-${PNG_SHA.slice(0, 12)}.jpg`,
+  );
+  // Already-suffixed stem is not suffixed twice.
+  const once = attachmentFileName("photo.png", "image/png", PNG_SHA);
+  assert.equal(attachmentFileName(once, "image/png", PNG_SHA), once);
+});
+
+test("extractAttachments writes files and rewrites links, deduped", () => {
+  const md = `# Note\n\n![photo.png](${PNG_URI})\n\nAgain ![photo.png](${PNG_URI})\n`;
+  const out = extractAttachments(md, "Alcove/Notes/Foo.md", "attachments");
+  assert.deepEqual(out.warnings, []);
+  assert.equal(out.files.length, 1);
+  assert.equal(
+    out.files[0].path,
+    `Alcove/Notes/attachments/photo-${PNG_SHA.slice(0, 12)}.png`,
+  );
+  assert.deepEqual(out.files[0].bytes, PNG);
+  assert.ok(
+    out.content.includes(
+      `![photo.png](attachments/photo-${PNG_SHA.slice(0, 12)}.png)`,
+    ),
+  );
+  assert.ok(!out.content.includes("data:"));
+});
+
+test("pull -> push round-trip is byte-identical (idempotent)", () => {
+  const server =
+    `# Note [[Roadmap]]\n\n![photo.png](${PNG_URI})\n\n` +
+    `[doc.pdf](data:application/pdf;base64,${Buffer.from("%PDF").toString("base64")}#page=2)\n`;
+  const pulled = extractAttachments(server, "Alcove/Foo.md", "attachments");
+  assert.deepEqual(pulled.warnings, []);
+  const resolved = new Map();
+  for (const ref of findAttachmentRefs(pulled.content)) {
+    const file = pulled.files.find((f) =>
+      ref.href.endsWith(f.path.split("/").pop()),
+    );
+    resolved.set(ref.href, { status: "ok", path: file.path, bytes: file.bytes });
+  }
+  const pushed = embedAttachments(pulled.content, resolved);
+  assert.deepEqual(pushed.warnings, []);
+  assert.equal(pushed.content, server);
+  assert.equal(sha256Hex(pushed.content), sha256Hex(server));
+});
+
+test("extractAttachments keeps unsupported/malformed/oversized inline", () => {
+  const svg = `data:image/svg+xml;base64,${Buffer.from("<svg/>").toString("base64")}`;
+  const big = `data:image/png;base64,${Buffer.alloc(MAX_ATTACHMENT_BYTES + 1).toString("base64")}`;
+  const md = `![icon](${svg})\n![broken](data:image/png;base64,!!!)\n![big.png](${big})\n`;
+  const out = extractAttachments(md, "Foo.md", "attachments");
+  assert.equal(out.content, md); // verbatim, nothing dropped
+  assert.equal(out.files.length, 0);
+  assert.deepEqual(
+    out.warnings.map((w) => w.code),
+    ["unsupported-inline", "malformed-inline", "oversized-inline"],
+  );
+});
+
+test("extractAttachments rejects a traversing attachment folder", () => {
+  const out = extractAttachments(`![photo.png](${PNG_URI})`, "Foo.md", "../evil");
+  assert.equal(out.warnings.length, 1);
+  assert.ok(out.files[0].path.startsWith("attachments/"));
+  assert.ok(!out.files[0].path.includes(".."));
+});
+
+test("findAttachmentRefs sees wikilinks and markdown, ignores notes/web", () => {
+  const md = [
+    "![[photo.png]]",
+    "[[doc.pdf|Le doc]]",
+    "![alt](attachments/pic%20one.jpg)",
+    "[[Roadmap]] and [[Roadmap#Section]]",
+    "[web](https://example.com/photo.png)",
+    "[note](Other.md)",
+    `![inline](${PNG_URI})`,
+  ].join("\n");
+  const refs = findAttachmentRefs(md);
+  assert.deepEqual(
+    refs.map((r) => [r.kind, r.href, r.bang]),
+    [
+      ["wikilink", "photo.png", true],
+      ["wikilink", "doc.pdf", false],
+      ["markdown", "attachments/pic one.jpg", true],
+    ],
+  );
+});
+
+test("resolveAttachmentPath: relative, root, unique basename, no escape", () => {
+  const vault = [
+    "Alcove/Notes/attachments/photo.png",
+    "Alcove/attachments/photo.png",
+    "Docs/doc.pdf",
+    "a/same.png",
+    "b/same.png",
+  ];
+  assert.deepEqual(
+    resolveAttachmentPath("Alcove/Notes/Foo.md", "attachments/photo.png", vault),
+    { status: "ok", path: "Alcove/Notes/attachments/photo.png" },
+  );
+  assert.deepEqual(
+    resolveAttachmentPath("Alcove/Notes/Foo.md", "../attachments/photo.png", vault),
+    { status: "ok", path: "Alcove/attachments/photo.png" },
+  );
+  assert.deepEqual(
+    resolveAttachmentPath("Alcove/Notes/Foo.md", "doc.pdf", vault),
+    { status: "ok", path: "Docs/doc.pdf" },
+  );
+  assert.deepEqual(
+    resolveAttachmentPath("Foo.md", "same.png", vault),
+    { status: "ambiguous" },
+  );
+  assert.deepEqual(
+    resolveAttachmentPath("Foo.md", "missing.png", vault),
+    { status: "missing" },
+  );
+  assert.deepEqual(
+    resolveAttachmentPath("Foo.md", "../../etc/passwd.png", vault),
+    { status: "missing" },
+  );
+});
+
+test("embedAttachments embeds wikilinks and markdown refs", () => {
+  const resolved = new Map([
+    ["photo.png", { status: "ok", path: "attachments/photo.png", bytes: PNG }],
+    ["doc.pdf", { status: "ok", path: "doc.pdf", bytes: new TextEncoder().encode("%PDF") }],
+  ]);
+  const out = embedAttachments("![[photo.png]]\n[[doc.pdf|Le doc]]\n", resolved);
+  assert.deepEqual(out.warnings, []);
+  assert.ok(out.content.includes(`![photo.png](${PNG_URI})`));
+  assert.ok(out.content.includes("[Le doc](data:application/pdf;base64,"));
+  assert.equal(out.embedded.length, 2);
+});
+
+test("embedAttachments warns and keeps the link when it cannot embed", () => {
+  const md = [
+    "![gone](attachments/gone.png)",
+    "![amb](same.png)",
+    "![icon](icon.svg)",
+    "![big](big.png)",
+  ].join("\n");
+  const resolved = new Map([
+    ["attachments/gone.png", { status: "missing" }],
+    ["same.png", { status: "ambiguous" }],
+    ["big.png", {
+      status: "ok",
+      path: "big.png",
+      bytes: new Uint8Array(MAX_ATTACHMENT_BYTES + 1),
+    }],
+  ]);
+  const out = embedAttachments(md, resolved);
+  assert.equal(out.content, md); // every link kept verbatim
+  assert.deepEqual(
+    out.warnings.map((w) => w.code),
+    ["missing", "ambiguous", "unsupported", "oversized"],
+  );
+});
+
+test("embedAttachments warns on inline data URIs the backend would reject", () => {
+  const svg = `data:image/svg+xml;base64,${Buffer.from("<svg/>").toString("base64")}`;
+  const md = `![icon](${svg})\n![photo.png](${PNG_URI})\n`;
+  const out = embedAttachments(md, new Map());
+  assert.equal(out.content, md);
+  assert.deepEqual(out.warnings.map((w) => w.code), ["unsupported-inline"]);
+  // Already on the server verbatim -> grandfathered, push not blocked.
+  assert.deepEqual(blockingAttachmentWarnings(out.warnings, md), []);
+  assert.equal(blockingAttachmentWarnings(out.warnings, "other").length, 1);
+});
+
+test("parseManifest carries the attachment inventory", () => {
+  const e = {
+    ...entry("p1", "hello"),
+    attachments: [{
+      name: "photo.png", mime: "image/png", size_bytes: 3,
+      sha256: PNG_SHA, occurrences: 2,
+    }],
+    attachment_warnings: ["unsupported_mime:image/svg+xml"],
+  };
+  const parsed = parseManifest({ pads: [e] });
+  assert.equal(parsed[0].attachments[0].name, "photo.png");
+  assert.equal(parsed[0].attachments[0].occurrences, 2);
+  assert.deepEqual(parsed[0].attachment_warnings, [
+    "unsupported_mime:image/svg+xml",
+  ]);
+  // Old server without the fields still parses.
+  const old = parseManifest({ pads: [entry("p2", "hi")] });
+  assert.deepEqual(old[0].attachments, []);
+  assert.deepEqual(old[0].attachment_warnings, []);
+  assert.ok(describeServerAttachmentWarning("unsupported_mime:image/svg+xml")
+    .includes("image/svg+xml"));
+});
+
+test("extract/embed preserve titles, spaces and same-folder mode", () => {
+  const server = `![my photo.png](${PNG_URI} "Légende")\n`;
+  const pulled = extractAttachments(server, "Notes/Foo.md", "");
+  assert.deepEqual(pulled.warnings, []);
+  assert.equal(
+    pulled.files[0].path,
+    `Notes/my photo-${PNG_SHA.slice(0, 12)}.png`,
+  );
+  assert.ok(pulled.content.includes("%20"));
+  assert.ok(pulled.content.includes('"Légende"'));
+  const refs = findAttachmentRefs(pulled.content);
+  assert.equal(refs.length, 1);
+  const resolved = new Map([
+    [refs[0].href, { status: "ok", path: pulled.files[0].path, bytes: PNG }],
+  ]);
+  const pushed = embedAttachments(pulled.content, resolved);
+  assert.deepEqual(pushed.warnings, []);
+  assert.equal(pushed.content, server);
 });

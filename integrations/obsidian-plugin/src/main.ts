@@ -1,5 +1,5 @@
 // Alcove Sync: Obsidian plugin client for the Alcove sync API
-// (issue #64, lot 2). Protocol: docs/OBSIDIAN_SYNC.md in the Alcove
+// (issue #64, lots 2-3). Protocol: docs/OBSIDIAN_SYNC.md in the Alcove
 // repo. Rules that shape this file:
 //  - identity is pad_id; vault paths are a local mapping, kept in state
 //  - content_hash decides what moved; conflicts are never overwritten,
@@ -9,7 +9,15 @@
 //  - the API token lives in the plugin settings (data.json in the
 //    vault), is only sent as an Authorization header, and is never
 //    logged or included in notices/reports
-//  - deletions/renames do not propagate in this lot; they are reported
+//  - deletions/renames do not propagate; they are reported
+//  - attachments (lot 3): canonical server form is a base64 data URI
+//    inline in the Markdown, vault form is a real file + link. The
+//    plugin extracts on pull and re-embeds before hashing/pushing, so
+//    content_hash always covers the canonical form. A push whose
+//    attachment references cannot be embedded (missing/ambiguous/
+//    oversized/unsupported) is blocked with a report instead of
+//    replacing embedded bytes with an unresolvable reference, unless
+//    that exact reference is already what the server holds
 
 import {
   App,
@@ -23,14 +31,24 @@ import {
   requestUrl,
 } from "obsidian";
 import {
+  AttachmentWarning,
+  EmbedResult,
+  ExtractedFile,
   ManifestEntry,
   PlannedAction,
+  ResolvedAttachment,
   SyncMode,
   TrackedPad,
+  blockingAttachmentWarnings,
   conflictPath,
+  embedAttachments,
+  extractAttachments,
+  findAttachmentRefs,
   normalizeBaseUrl,
   parseManifest,
   planSync,
+  resolveAttachmentPath,
+  sha256Bytes,
   sha256Hex,
   summarize,
   uniquePath,
@@ -39,6 +57,8 @@ import {
 
 interface AlcoveSettings {
   baseUrl: string;
+  /** Folder for extracted attachments, relative to each note. */
+  attachmentFolder: string;
   token: string;
   prefixFolder: string;
 }
@@ -49,7 +69,12 @@ interface PluginData {
 }
 
 const DEFAULT_DATA: PluginData = {
-  settings: { baseUrl: "", token: "", prefixFolder: "Alcove" },
+  settings: {
+    baseUrl: "",
+    token: "",
+    prefixFolder: "Alcove",
+    attachmentFolder: "attachments",
+  },
   tracked: {},
 };
 
@@ -209,6 +234,114 @@ export default class AlcoveSyncPlugin extends Plugin {
     return payload.content;
   }
 
+  /**
+   * Vault Markdown -> canonical server Markdown: referenced attachment
+   * files are embedded as data URIs. Unresolvable/oversized/
+   * unsupported references keep their link and warn (sync-core).
+   */
+  private async canonicalize(
+    notePath: string,
+    markdown: string,
+  ): Promise<EmbedResult> {
+    const refs = findAttachmentRefs(markdown);
+    const resolved = new Map<string, ResolvedAttachment>();
+    if (refs.length > 0) {
+      const vaultPaths = this.app.vault.getFiles().map((f) => f.path);
+      const bytesByPath = new Map<string, Uint8Array>();
+      for (const ref of refs) {
+        if (resolved.has(ref.href)) continue;
+        const target = resolveAttachmentPath(notePath, ref.href, vaultPaths);
+        if (target.status !== "ok") {
+          resolved.set(ref.href, target);
+          continue;
+        }
+        let bytes = bytesByPath.get(target.path);
+        if (!bytes) {
+          const file = this.fileAt(target.path);
+          bytes = file
+            ? new Uint8Array(await this.app.vault.readBinary(file))
+            : new Uint8Array();
+          bytesByPath.set(target.path, bytes);
+        }
+        resolved.set(ref.href, { status: "ok", path: target.path, bytes });
+      }
+    }
+    return embedAttachments(markdown, resolved);
+  }
+
+  /**
+   * Write extracted attachment files, never overwriting different
+   * bytes: an existing file with the same hash is kept, a different
+   * one (user edited the extracted file in place) forces a numbered
+   * variant and the note link is rewritten to it. Returns the note
+   * content adjusted for any variant, plus report lines.
+   */
+  private async writeAttachmentFiles(
+    files: ExtractedFile[],
+    content: string,
+    issues: string[],
+  ): Promise<string> {
+    let adjusted = content;
+    for (const file of files) {
+      const existing = this.fileAt(file.path);
+      if (existing) {
+        const current = new Uint8Array(
+          await this.app.vault.readBinary(existing),
+        );
+        if (sha256Bytes(current) === file.sha256) continue;
+        const variant = uniquePath(file.path, (c) => this.fileAt(c) !== null);
+        await this.ensureFolderFor(variant);
+        await this.app.vault.createBinary(
+          normalizePath(variant),
+          file.bytes.buffer.slice(
+            file.bytes.byteOffset,
+            file.bytes.byteOffset + file.bytes.byteLength,
+          ) as ArrayBuffer,
+        );
+        const name = file.path.split("/").pop()!;
+        const variantName = variant.split("/").pop()!;
+        adjusted = adjusted
+          .split(encodeURIComponent(name))
+          .join(encodeURIComponent(variantName));
+        issues.push(
+          `${file.path} : fichier existant avec un autre contenu, ` +
+            `pièce jointe Alcove écrite dans « ${variant} », rien écrasé.`,
+        );
+        continue;
+      }
+      await this.ensureFolderFor(file.path);
+      await this.app.vault.createBinary(
+        normalizePath(file.path),
+        file.bytes.buffer.slice(
+          file.bytes.byteOffset,
+          file.bytes.byteOffset + file.bytes.byteLength,
+        ) as ArrayBuffer,
+      );
+    }
+    return adjusted;
+  }
+
+  /**
+   * Server Markdown -> vault Markdown: extract attachments to files
+   * (written before the note, so links never dangle), collect the
+   * extraction warnings as report lines.
+   */
+  private async materialize(
+    serverContent: string,
+    notePath: string,
+    issues: string[],
+  ): Promise<string> {
+    const extraction = extractAttachments(
+      serverContent,
+      notePath,
+      this.data.settings.attachmentFolder,
+    );
+    for (const warning of extraction.warnings) {
+      issues.push(`${notePath} : ${warning.message}.`);
+    }
+    return this.writeAttachmentFiles(extraction.files, extraction.content, issues);
+  }
+
   /** Returns the new server content_hash. Throws ApiError 409 on conflict. */
   private async pushPad(
     padId: string,
@@ -274,8 +407,13 @@ export default class AlcoveSyncPlugin extends Plugin {
   async testConnection(): Promise<void> {
     try {
       const entries = await this.fetchManifest();
+      const attachments = entries.reduce(
+        (total, entry) => total + entry.attachments.length,
+        0,
+      );
       new Notice(
-        `Alcove OK : ${entries.length} pad(s) document synchronisable(s).`,
+        `Alcove OK : ${entries.length} pad(s) document synchronisable(s), ` +
+          `${attachments} pièce(s) jointe(s) intégrée(s).`,
       );
     } catch (error) {
       new Notice(`Alcove : ${errorMessage(error)}`, 8000);
@@ -294,16 +432,28 @@ export default class AlcoveSyncPlugin extends Plugin {
       const entries = await this.fetchManifest();
       const prefix = this.data.settings.prefixFolder;
 
-      // Hash the mapped local files (tracked path, else suggested path).
+      // Hash the mapped local files (tracked path, else suggested
+      // path) in canonical form: attachment files embedded as data
+      // URIs, exactly what the server hashes. The canonical result is
+      // kept so push reuses it instead of re-reading the vault.
       const localHashByPadId: Record<string, string | null> = {};
+      const localByPadId: Record<
+        string,
+        { content: string; canonical: EmbedResult }
+      > = {};
       for (const entry of entries) {
         const path =
           this.data.tracked[entry.pad_id]?.path ??
           vaultPathFor(prefix, entry.path);
         const file = path ? this.fileAt(path) : null;
-        localHashByPadId[entry.pad_id] = file
-          ? sha256Hex(await this.app.vault.read(file))
-          : null;
+        if (file && path) {
+          const content = await this.app.vault.read(file);
+          const canonical = await this.canonicalize(path, content);
+          localByPadId[entry.pad_id] = { content, canonical };
+          localHashByPadId[entry.pad_id] = sha256Hex(canonical.content);
+        } else {
+          localHashByPadId[entry.pad_id] = null;
+        }
       }
 
       const plan = planSync(
@@ -320,7 +470,11 @@ export default class AlcoveSyncPlugin extends Plugin {
 
       for (const action of plan.actions) {
         try {
-          const outcome = await this.execute(action);
+          const outcome = await this.execute(
+            action,
+            localByPadId[action.entry.pad_id],
+            issues,
+          );
           if (outcome === "pulled") pulled++;
           if (outcome === "pushed") pushed++;
           if (outcome === "conflict") conflicts++;
@@ -365,19 +519,55 @@ export default class AlcoveSyncPlugin extends Plugin {
   }
 
   /** Execute one planned action; returns a short outcome tag. */
-  private async execute(action: PlannedAction): Promise<string> {
+  private async execute(
+    action: PlannedAction,
+    local: { content: string; canonical: EmbedResult } | undefined,
+    issues: string[],
+  ): Promise<string> {
     const { entry, localPath } = action;
+    const warnIssues = (warnings: AttachmentWarning[]) => {
+      for (const warning of warnings) {
+        issues.push(`${localPath} : ${warning.message}.`);
+      }
+    };
     switch (action.kind) {
       case "noop":
+      case "adopt": {
+        if (action.kind === "adopt") {
+          this.data.tracked[entry.pad_id] = {
+            path: localPath,
+            lastSyncedHash: entry.content_hash,
+          };
+        }
+        if (local) {
+          warnIssues(local.canonical.warnings);
+          // Upgrade a pre-lot-3 vault file (attachments inline as data
+          // URIs) to real files. Canonical content is unchanged, so
+          // this is not a sync change, just the vault form catching up.
+          const extraction = extractAttachments(
+            local.content,
+            localPath,
+            this.data.settings.attachmentFolder,
+          );
+          warnIssues(extraction.warnings.filter((w) => w.link === ""));
+          if (extraction.files.length > 0) {
+            const adjusted = await this.writeAttachmentFiles(
+              extraction.files,
+              extraction.content,
+              issues,
+            );
+            await this.writeVaultFile(localPath, adjusted);
+            issues.push(
+              `${localPath} : ${extraction.files.length} pièce(s) ` +
+                `jointe(s) extraite(s) en fichier(s) dans le vault.`,
+            );
+          }
+        }
         return "noop";
-      case "adopt":
-        this.data.tracked[entry.pad_id] = {
-          path: localPath,
-          lastSyncedHash: entry.content_hash,
-        };
-        return "noop";
+      }
       case "pull": {
-        const content = await this.fetchPadContent(entry.pad_id);
+        const serverContent = await this.fetchPadContent(entry.pad_id);
+        const content = await this.materialize(serverContent, localPath, issues);
         await this.writeVaultFile(localPath, content);
         this.data.tracked[entry.pad_id] = {
           path: localPath,
@@ -386,12 +576,32 @@ export default class AlcoveSyncPlugin extends Plugin {
         return "pulled";
       }
       case "push": {
-        const file = this.fileAt(localPath);
-        if (!file) return `issue:${localPath} : fichier disparu avant push.`;
-        const content = await this.app.vault.read(file);
+        if (!local) return `issue:${localPath} : fichier disparu avant push.`;
+        const warnings = local.canonical.warnings;
+        if (warnings.length > 0) {
+          // Never replace embedded bytes (or a working reference)
+          // with a reference Alcove cannot resolve: block the push
+          // unless the server already holds that exact reference
+          // (pre-existing broken/oversized link, grandfathered).
+          const serverContent = await this.fetchPadContent(entry.pad_id);
+          const blocking = blockingAttachmentWarnings(warnings, serverContent);
+          if (blocking.length > 0) {
+            warnIssues(blocking);
+            return (
+              `issue:${localPath} : push bloqué, pièce(s) jointe(s) non ` +
+              `intégrable(s) ci-dessus. Rien n'a été poussé pour ne pas ` +
+              `perdre les octets côté Alcove ; corrige puis relance.`
+            );
+          }
+        }
+        warnIssues(warnings);
         const baseHash = this.data.tracked[entry.pad_id]!.lastSyncedHash;
         try {
-          const newHash = await this.pushPad(entry.pad_id, content, baseHash);
+          const newHash = await this.pushPad(
+            entry.pad_id,
+            local.canonical.content,
+            baseHash,
+          );
           this.data.tracked[entry.pad_id] = {
             path: localPath,
             lastSyncedHash: newHash,
@@ -401,13 +611,13 @@ export default class AlcoveSyncPlugin extends Plugin {
           if (error instanceof ApiError && error.status === 409) {
             // Server moved between manifest and push: same handling as
             // a both-changed conflict, local file stays untouched.
-            return this.recordConflict(action);
+            return this.recordConflict(action, issues);
           }
           throw error;
         }
       }
       case "conflict":
-        return this.recordConflict(action);
+        return this.recordConflict(action, issues);
       case "conflict-pending":
         return (
           `issue:${localPath} : conflit déjà signalé, copie serveur à côté. ` +
@@ -433,10 +643,17 @@ export default class AlcoveSyncPlugin extends Plugin {
     }
   }
 
-  private async recordConflict(action: PlannedAction): Promise<string> {
+  private async recordConflict(
+    action: PlannedAction,
+    issues: string[],
+  ): Promise<string> {
     const { entry, localPath } = action;
     const serverContent = await this.fetchPadContent(entry.pad_id);
-    const copyPath = await this.writeConflictCopy(localPath, serverContent);
+    // The conflict copy is vault form (attachments extracted to
+    // files, hash-named so they cannot collide with the local ones);
+    // the tracked pending hash stays the canonical server hash.
+    const vaultContent = await this.materialize(serverContent, localPath, issues);
+    const copyPath = await this.writeConflictCopy(localPath, vaultContent);
     const previous = this.data.tracked[entry.pad_id];
     this.data.tracked[entry.pad_id] = {
       path: localPath,
@@ -489,7 +706,8 @@ export default class AlcoveSyncPlugin extends Plugin {
         return;
       }
       const content = await this.app.vault.read(active);
-      if (sha256Hex(content) === entry.content_hash) {
+      const canonical = await this.canonicalize(active.path, content);
+      if (sha256Hex(canonical.content) === entry.content_hash) {
         this.data.tracked[padId] = {
           path: active.path,
           lastSyncedHash: entry.content_hash,
@@ -498,7 +716,27 @@ export default class AlcoveSyncPlugin extends Plugin {
         new Notice("Alcove : déjà identique côté serveur, conflit clos.");
         return;
       }
-      const newHash = await this.pushPad(padId, content, entry.content_hash);
+      if (canonical.warnings.length > 0) {
+        const serverContent = await this.fetchPadContent(padId);
+        const blocking = blockingAttachmentWarnings(
+          canonical.warnings,
+          serverContent,
+        );
+        if (blocking.length > 0) {
+          new Notice(
+            "Alcove : push bloqué, pièce(s) jointe(s) non intégrable(s) : " +
+              blocking.map((w) => w.message).join(" ; ") +
+              ". Rien n'a été poussé.",
+            10000,
+          );
+          return;
+        }
+      }
+      const newHash = await this.pushPad(
+        padId,
+        canonical.content,
+        entry.content_hash,
+      );
       this.data.tracked[padId] = {
         path: active.path,
         lastSyncedHash: newHash,
@@ -662,6 +900,25 @@ class AlcoveSettingTab extends PluginSettingTab {
           .setValue(this.plugin.data.settings.prefixFolder)
           .onChange(async (value) => {
             this.plugin.data.settings.prefixFolder = value.trim();
+            await this.plugin.savePluginData();
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName("Dossier des pièces jointes")
+      .setDesc(
+        "Dossier, relatif à chaque note, où les pièces jointes " +
+          "extraites d'Alcove sont écrites (vide = à côté de la note). " +
+          "Les fichiers référencés par tes notes sont intégrés au push " +
+          "dans la limite de 1,4 Mo par fichier ; au-delà, le push de " +
+          "la note est bloqué et signalé, jamais tronqué.",
+      )
+      .addText((text) =>
+        text
+          .setPlaceholder("attachments")
+          .setValue(this.plugin.data.settings.attachmentFolder)
+          .onChange(async (value) => {
+            this.plugin.data.settings.attachmentFolder = value.trim();
             await this.plugin.savePluginData();
           }),
       );

@@ -1,4 +1,4 @@
-// Pure sync logic for the Alcove Obsidian plugin (issue #64, lot 2).
+// Pure sync logic for the Alcove Obsidian plugin (issue #64, lots 2-3).
 //
 // No Obsidian imports here: everything in this file is unit-tested with
 // `node --test` (see tests/sync-core.test.mjs). The normative protocol
@@ -16,6 +16,10 @@ export interface ManifestEntry {
   version: string;
   updated_at: string;
   size_bytes: number;
+  /** Embedded data-URI attachments inventory (lot 3, metadata only). */
+  attachments: AttachmentInfo[];
+  /** Backend warning codes for attachments that cannot sync as files. */
+  attachment_warnings: string[];
 }
 
 /** Local state kept per pad, keyed by pad_id in the plugin data. */
@@ -136,9 +140,11 @@ export function uniquePath(
   exists: (candidate: string) => boolean,
 ): string {
   if (!exists(path)) return path;
-  const dot = path.toLowerCase().endsWith(".md") ? path.length - 3 : -1;
-  const stem = dot >= 0 ? path.slice(0, dot) : path;
-  const ext = dot >= 0 ? path.slice(dot) : "";
+  const slash = path.lastIndexOf("/");
+  const dot = path.lastIndexOf(".");
+  const hasExt = dot > slash + 1;
+  const stem = hasExt ? path.slice(0, dot) : path;
+  const ext = hasExt ? path.slice(dot) : "";
   for (let n = 2; ; n++) {
     const candidate = `${stem} ${n}${ext}`;
     if (!exists(candidate)) return candidate;
@@ -177,6 +183,29 @@ export function parseManifest(payload: unknown): ManifestEntry[] {
       version: typeof e.version === "string" ? e.version : "",
       updated_at: typeof e.updated_at === "string" ? e.updated_at : "",
       size_bytes: typeof e.size_bytes === "number" ? e.size_bytes : 0,
+      attachments: Array.isArray(e.attachments)
+        ? e.attachments.filter(
+            (a): a is AttachmentInfo =>
+              typeof a === "object" &&
+              a !== null &&
+              typeof (a as AttachmentInfo).name === "string" &&
+              typeof (a as AttachmentInfo).mime === "string" &&
+              typeof (a as AttachmentInfo).size_bytes === "number" &&
+              isSha256((a as AttachmentInfo).sha256),
+          ).map((a) => ({
+            name: a.name,
+            mime: a.mime,
+            size_bytes: a.size_bytes,
+            sha256: a.sha256,
+            occurrences:
+              typeof a.occurrences === "number" ? a.occurrences : 1,
+          }))
+        : [],
+      attachment_warnings: Array.isArray(e.attachment_warnings)
+        ? e.attachment_warnings.filter(
+            (w): w is string => typeof w === "string",
+          )
+        : [],
     });
   }
   return entries;
@@ -314,7 +343,10 @@ const K = new Uint32Array([
 ]);
 
 export function sha256Hex(text: string): string {
-  const bytes = new TextEncoder().encode(text);
+  return sha256Bytes(new TextEncoder().encode(text));
+}
+
+export function sha256Bytes(bytes: Uint8Array): string {
   const bitLength = bytes.length * 8;
   const paddedLength = (((bytes.length + 9 + 63) // 0x80 + 8-byte length
     / 64) | 0) * 64;
@@ -361,4 +393,600 @@ export function sha256Hex(text: string): string {
   return [h0, h1, h2, h3, h4, h5, h6, h7]
     .map((x) => (x >>> 0).toString(16).padStart(8, "0"))
     .join("");
+}
+
+// ---------------------------------------------------------------------------
+// Attachments (issue #64, lot 3).
+//
+// Alcove has no file-storage upload endpoint: a document pad's
+// attachments live inline in the Markdown as base64 `data:` URIs
+// (paste-image and the vault importer embed that way). That inline
+// form is the canonical server form, and `content_hash` covers it.
+// The vault form is real files plus ordinary links. The plugin
+// transforms at the boundary:
+//
+//   pull:  extractAttachments()  data URI  -> vault file + link
+//   push:  embedAttachments()    vault file + link -> data URI
+//
+// Hashing/planning always uses the canonical (embedded) form, so a
+// note with attachments is a noop when nothing moved, an attachment
+// file edited locally is a local change, and a server-side attachment
+// change is a pull. Bounds mirror the importer and the backend
+// (application/obsidian_sync.py): 1.4 MB decoded per attachment,
+// canonical content under 1.9 M chars, the exact MIME set the
+// Markdown sanitizer renders (no SVG/HTML). Anything past a bound or
+// unresolvable keeps its original link verbatim and produces a
+// warning; it is never dropped, truncated or guessed.
+// ---------------------------------------------------------------------------
+
+/** Decoded bytes per attachment (importer + backend bound). */
+export const MAX_ATTACHMENT_BYTES = 1_400_000;
+/** Canonical (embedded) Markdown length the plugin will push. */
+export const MAX_CANONICAL_CONTENT_CHARS = 1_900_000;
+
+/** Extension -> MIME, the set the importer embeds / sanitizer renders. */
+export const ATTACHMENT_MIME: Record<string, string> = {
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+  gif: "image/gif", webp: "image/webp", avif: "image/avif",
+  bmp: "image/bmp", pdf: "application/pdf", mp3: "audio/mpeg",
+  wav: "audio/wav", ogg: "audio/ogg", mp4: "video/mp4",
+  webm: "video/webm",
+};
+
+const MIME_TO_EXT: Record<string, string> = {
+  "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif",
+  "image/webp": "webp", "image/avif": "avif", "image/bmp": "bmp",
+  "application/pdf": "pdf", "audio/mpeg": "mp3", "audio/wav": "wav",
+  "audio/ogg": "ogg", "video/mp4": "mp4", "video/webm": "webm",
+};
+
+export function attachmentMime(name: string): string | undefined {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  return ATTACHMENT_MIME[ext];
+}
+
+export interface AttachmentInfo {
+  name: string;
+  mime: string;
+  size_bytes: number;
+  sha256: string;
+  occurrences: number;
+}
+
+export type AttachmentWarningCode =
+  | "missing" // referenced vault file not found
+  | "ambiguous" // several vault files share the referenced basename
+  | "oversized" // vault file over MAX_ATTACHMENT_BYTES
+  | "unsupported" // referenced file type Alcove cannot embed (svg, zip…)
+  | "note-full" // embedding would exceed the canonical content bound
+  | "unsupported-inline" // data URI in the note with an unsupported MIME
+  | "malformed-inline" // data URI that is not canonical base64
+  | "oversized-inline" // embedded data URI over the per-file bound
+  | "collision"; // extraction target exists with different bytes
+
+export interface AttachmentWarning {
+  code: AttachmentWarningCode;
+  message: string;
+  /**
+   * The verbatim link as it appears in the vault Markdown. A push is
+   * blocked while a warning's link is not already present verbatim in
+   * the server content: pushing would replace embedded bytes (or a
+   * working reference) with a reference Alcove cannot resolve.
+   */
+  link: string;
+}
+
+/** Warnings that must block a push given the current server content. */
+export function blockingAttachmentWarnings(
+  warnings: AttachmentWarning[],
+  serverContent: string,
+): AttachmentWarning[] {
+  return warnings.filter((w) => !serverContent.includes(w.link));
+}
+
+/** Human (French) rendering of a backend attachment warning code. */
+export function describeServerAttachmentWarning(code: string): string {
+  const [kind, rest] = [code.split(":")[0], code.slice(code.indexOf(":") + 1)];
+  switch (kind) {
+    case "unsupported_mime":
+      return `pièce jointe intégrée non prise en charge (${rest}), conservée telle quelle dans le pad`;
+    case "unsupported_encoding":
+      return `pièce jointe intégrée non base64 (${rest}), conservée telle quelle dans le pad`;
+    case "malformed_data_uri":
+      return `pièce jointe intégrée illisible (${rest}), conservée telle quelle dans le pad`;
+    case "oversized_attachment":
+      return `pièce jointe intégrée trop volumineuse (${rest}), conservée en ligne dans la note`;
+    case "too_many_attachments":
+      return `trop de pièces jointes intégrées (${rest})`;
+    default:
+      return code;
+  }
+}
+
+// -- base64 (pure, canonical) ----------------------------------------------
+
+const B64_ALPHABET =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+export function bytesToBase64(bytes: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i]!;
+    const b = bytes[i + 1];
+    const c = bytes[i + 2];
+    out += B64_ALPHABET[a >> 2];
+    out += B64_ALPHABET[((a & 3) << 4) | ((b ?? 0) >> 4)];
+    out += b === undefined ? "=" : B64_ALPHABET[((b & 15) << 2) | ((c ?? 0) >> 6)];
+    out += c === undefined ? "=" : B64_ALPHABET[c & 63];
+  }
+  return out;
+}
+
+/** Strict canonical base64 decode; null when malformed/non-canonical. */
+export function base64ToBytes(payload: string): Uint8Array | null {
+  if (payload.length % 4 !== 0) return null;
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(payload)) return null;
+  const padding = payload.endsWith("==") ? 2 : payload.endsWith("=") ? 1 : 0;
+  const bytes = new Uint8Array((payload.length / 4) * 3 - padding);
+  let pos = 0;
+  for (let i = 0; i < payload.length; i += 4) {
+    const values = [0, 1, 2, 3].map((j) => {
+      const ch = payload[i + j]!;
+      return ch === "=" ? 0 : B64_ALPHABET.indexOf(ch);
+    });
+    const triple =
+      (values[0]! << 18) | (values[1]! << 12) | (values[2]! << 6) | values[3]!;
+    if (pos < bytes.length) bytes[pos++] = (triple >> 16) & 0xff;
+    if (pos < bytes.length) bytes[pos++] = (triple >> 8) & 0xff;
+    if (pos < bytes.length) bytes[pos++] = triple & 0xff;
+  }
+  // Canonical form only: re-encoding must reproduce the payload, so a
+  // round-trip through the vault can never change the canonical bytes.
+  return bytesToBase64(bytes) === payload ? bytes : null;
+}
+
+// -- file naming -------------------------------------------------------------
+
+function safeSegment(raw: string, fallback: string): string {
+  const cleaned = raw
+    .replace(/[/\\<>:"|?*\x00-\x1f]/g, "-")
+    .replace(/\s+/g, " ")
+    .replace(/^[. ]+|[. ]+$/g, "");
+  return cleaned || fallback;
+}
+
+/**
+ * Vault file name for an extracted attachment: sanitized label stem,
+ * content-hash suffix, extension forced from the MIME type. The hash
+ * suffix makes extraction idempotent and collision-free (two
+ * different `image.png` pastes are two files; the same bytes always
+ * land on the same path), and the name can never traverse or smuggle
+ * a different type.
+ */
+export function attachmentFileName(
+  label: string,
+  mime: string,
+  sha256: string,
+): string {
+  const ext = MIME_TO_EXT[mime] ?? "bin";
+  const base = (label || "").replace(/\\/g, "/").split("/").pop()!.trim();
+  let stem = base;
+  const dot = base.lastIndexOf(".");
+  if (dot > 0) {
+    const suffix = base.slice(dot + 1).toLowerCase();
+    if (ATTACHMENT_MIME[suffix]) stem = base.slice(0, dot);
+  }
+  stem = safeSegment(stem, "attachment");
+  const short = sha256.slice(0, 12);
+  if (!stem.toLowerCase().endsWith(`-${short}`)) stem = `${stem}-${short}`;
+  return `${stem}.${ext}`;
+}
+
+// -- pull: server Markdown -> vault Markdown + files -------------------------
+
+export interface ExtractedFile {
+  /** Vault-relative path the bytes belong at. */
+  path: string;
+  bytes: Uint8Array;
+  sha256: string;
+  mime: string;
+}
+
+export interface ExtractionResult {
+  content: string;
+  files: ExtractedFile[];
+  warnings: AttachmentWarning[];
+}
+
+const MD_DATA_LINK_RE =
+  /(!?)\[([^\]]*)\]\(\s*(data:[^)\s]+?)(?:\s+"([^"]*)")?\s*\)/g;
+
+function encodePathForLink(path: string): string {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
+
+/**
+ * Extract supported embedded attachments to vault files.
+ * `attachmentFolder` is relative to the note's folder ("" = same
+ * folder); an unsafe folder falls back to "attachments" with a
+ * warning. Unsupported/malformed/oversized data URIs stay verbatim
+ * in the content with a warning, so pull -> push stays idempotent.
+ */
+export function extractAttachments(
+  markdown: string,
+  notePath: string,
+  attachmentFolder: string,
+): ExtractionResult {
+  const warnings: AttachmentWarning[] = [];
+  let folder = attachmentFolder.trim()
+    ? sanitizeRelativePath(attachmentFolder)
+    : "";
+  if (folder === null) {
+    warnings.push({
+      code: "unsupported",
+      message:
+        `dossier de pièces jointes invalide « ${attachmentFolder} », ` +
+        `repli sur « attachments »`,
+      link: "",
+    });
+    folder = "attachments";
+  }
+  const noteDir = notePath.includes("/")
+    ? notePath.slice(0, notePath.lastIndexOf("/"))
+    : "";
+  const targetDir = [noteDir, folder].filter(Boolean).join("/");
+
+  const filesByPath = new Map<string, ExtractedFile>();
+  const content = markdown.replace(
+    MD_DATA_LINK_RE,
+    (whole, bang: string, label: string, uri: string, title?: string) => {
+      const hashAt = uri.indexOf("#");
+      const body = hashAt >= 0 ? uri.slice(0, hashAt) : uri;
+      const fragment = hashAt >= 0 ? uri.slice(hashAt) : "";
+      const match = /^data:([^;,]*)(;base64)?,([\s\S]*)$/i.exec(body);
+      const mime = (match?.[1] ?? "").toLowerCase();
+      if (!MIME_TO_EXT[mime]) {
+        warnings.push({
+          code: "unsupported-inline",
+          message: `pièce jointe intégrée non prise en charge (${mime || "type inconnu"}), conservée en ligne dans la note`,
+          link: whole,
+        });
+        return whole;
+      }
+      if (!match?.[2]) {
+        warnings.push({
+          code: "unsupported-inline",
+          message: `pièce jointe intégrée non base64 (${mime}), conservée en ligne dans la note`,
+          link: whole,
+        });
+        return whole;
+      }
+      const bytes = base64ToBytes(match[3]!);
+      if (bytes === null) {
+        warnings.push({
+          code: "malformed-inline",
+          message: `pièce jointe intégrée illisible (${mime}), conservée en ligne dans la note`,
+          link: whole,
+        });
+        return whole;
+      }
+      if (bytes.length > MAX_ATTACHMENT_BYTES) {
+        warnings.push({
+          code: "oversized-inline",
+          message:
+            `pièce jointe intégrée trop volumineuse ` +
+            `(${(bytes.length / 1_000_000).toFixed(1)} Mo, maximum ` +
+            `${(MAX_ATTACHMENT_BYTES / 1_000_000).toFixed(1)} Mo), ` +
+            `conservée en ligne dans la note`,
+          link: whole,
+        });
+        return whole;
+      }
+      const sha256 = sha256Bytes(bytes);
+      let name = attachmentFileName(label, mime, sha256);
+      let path = targetDir ? `${targetDir}/${name}` : name;
+      const existing = filesByPath.get(path);
+      if (existing && existing.sha256 !== sha256) {
+        // 12-hex prefix collision between different bytes: widen.
+        name = name.replace(`-${sha256.slice(0, 12)}.`, `-${sha256}.`);
+        path = targetDir ? `${targetDir}/${name}` : name;
+      }
+      if (!filesByPath.has(path)) {
+        filesByPath.set(path, { path, bytes, sha256, mime });
+      }
+      const linkPath = folder ? `${folder}/${name}` : name;
+      const titlePart = title ? ` "${title}"` : "";
+      return `${bang}[${label}](${encodePathForLink(linkPath)}${fragment}${titlePart})`;
+    },
+  );
+  return { content, files: [...filesByPath.values()], warnings };
+}
+
+// -- push: vault Markdown + files -> canonical server Markdown ---------------
+
+export interface AttachmentRef {
+  whole: string;
+  /** Decoded href/target as written (fragment stripped). */
+  href: string;
+  fragment: string;
+  label: string;
+  bang: boolean;
+  kind: "markdown" | "wikilink";
+}
+
+const WIKILINK_RE = /(!?)\[\[([^\]]+)\]\]/g;
+const MD_LINK_RE = /(!?)\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g;
+
+function refExtension(href: string): string {
+  const base = href.split("/").pop() ?? "";
+  const dot = base.lastIndexOf(".");
+  return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
+}
+
+/** True for hrefs that are never attachment files (notes, web, anchors). */
+function isNonAttachmentHref(href: string): boolean {
+  if (!href || href.startsWith("#") || href.startsWith("//")) return true;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return true; // http:, data:, mailto:
+  const ext = refExtension(href);
+  return ext === "" || ext === "md" || ext === "csv" || ext === "html" || ext === "htm";
+}
+
+/**
+ * Attachment references in vault Markdown: Markdown image/links and
+ * Obsidian wikilink embeds/links pointing at a file (supported or
+ * not; unsupported ones are reported by embedAttachments, note links
+ * and external URLs are not refs at all).
+ */
+export function findAttachmentRefs(markdown: string): AttachmentRef[] {
+  const refs: AttachmentRef[] = [];
+  for (const match of markdown.matchAll(WIKILINK_RE)) {
+    const [rawTarget, ...labelParts] = (match[2] ?? "").split("|");
+    const target = (rawTarget ?? "").trim();
+    const [path, ...fragmentParts] = target.split("#");
+    if (!path || isNonAttachmentHref(path)) continue;
+    refs.push({
+      whole: match[0],
+      href: path,
+      fragment: fragmentParts.length ? `#${fragmentParts.join("#")}` : "",
+      label: labelParts.join("|").trim(),
+      bang: match[1] === "!",
+      kind: "wikilink",
+    });
+  }
+  for (const match of markdown.matchAll(MD_LINK_RE)) {
+    let href = match[3] ?? "";
+    try {
+      href = decodeURIComponent(href);
+    } catch {
+      // keep raw href
+    }
+    const [path, ...fragmentParts] = href.split("#");
+    if (!path || isNonAttachmentHref(path)) continue;
+    refs.push({
+      whole: match[0],
+      href: path,
+      fragment: fragmentParts.length ? `#${fragmentParts.join("#")}` : "",
+      label: match[2] ?? "",
+      bang: match[1] === "!",
+      kind: "markdown",
+    });
+  }
+  return refs;
+}
+
+/**
+ * Resolve an attachment href against the vault file list, Obsidian
+ * style: relative to the note, then vault root, then a unique
+ * basename. `..` may climb inside the vault but never escape it.
+ */
+export function resolveAttachmentPath(
+  notePath: string,
+  href: string,
+  vaultPaths: string[],
+): { status: "ok"; path: string } | { status: "missing" } | { status: "ambiguous" } {
+  const byLower = new Map<string, string[]>();
+  const byBasename = new Map<string, string[]>();
+  for (const path of vaultPaths) {
+    const lower = path.toLowerCase();
+    byLower.set(lower, [...(byLower.get(lower) ?? []), path]);
+    const base = lower.split("/").pop()!;
+    byBasename.set(base, [...(byBasename.get(base) ?? []), path]);
+  }
+  const normalize = (parts: string[]): string | null => {
+    const out: string[] = [];
+    for (const part of parts) {
+      if (!part || part === ".") continue;
+      if (part === "..") {
+        if (out.length === 0) return null; // would escape the vault
+        out.pop();
+      } else {
+        out.push(part);
+      }
+    }
+    return out.join("/");
+  };
+  const noteDir = notePath.includes("/")
+    ? notePath.slice(0, notePath.lastIndexOf("/")).split("/")
+    : [];
+  const candidates = [
+    href.startsWith("/") ? null : normalize([...noteDir, ...href.split("/")]),
+    normalize(href.replace(/^\//, "").split("/")),
+  ].filter((c): c is string => Boolean(c));
+  for (const candidate of candidates) {
+    const hits = byLower.get(candidate.toLowerCase()) ?? [];
+    if (hits.length === 1) return { status: "ok", path: hits[0]! };
+    if (hits.length > 1) return { status: "ambiguous" };
+  }
+  const base = (href.split("/").pop() ?? "").toLowerCase();
+  const matches = byBasename.get(base) ?? [];
+  if (matches.length === 1) return { status: "ok", path: matches[0]! };
+  return matches.length > 1 ? { status: "ambiguous" } : { status: "missing" };
+}
+
+export type ResolvedAttachment =
+  | { status: "ok"; path: string; bytes: Uint8Array }
+  | { status: "missing" }
+  | { status: "ambiguous" };
+
+export interface EmbedResult {
+  content: string;
+  warnings: AttachmentWarning[];
+  embedded: { path: string; sha256: string; sizeBytes: number }[];
+}
+
+/**
+ * Embed referenced vault files as data URIs (canonical form).
+ * `resolved` is keyed by ref href (see findAttachmentRefs); the
+ * caller reads the files. Unresolvable, unsupported or oversized
+ * references keep their original link and warn. Inline data URIs
+ * already in the note pass through, with a warning when the backend
+ * would reject them as new (unsupported/malformed/oversized).
+ */
+export function embedAttachments(
+  markdown: string,
+  resolved: Map<string, ResolvedAttachment>,
+): EmbedResult {
+  const warnings: AttachmentWarning[] = [];
+  const warned = new Set<string>();
+  const warn = (warning: AttachmentWarning) => {
+    const key = `${warning.code}:${warning.link}`;
+    if (!warned.has(key)) {
+      warned.add(key);
+      warnings.push(warning);
+    }
+  };
+  const embedded = new Map<string, { path: string; sha256: string; sizeBytes: number }>();
+  let projectedLength = markdown.length;
+
+  const embedRef = (
+    whole: string,
+    href: string,
+    fragment: string,
+    label: string,
+    bang: boolean,
+    title?: string,
+  ): string => {
+    const mime = attachmentMime(href);
+    const filename = href.split("/").pop() || href;
+    if (!mime) {
+      warn({
+        code: "unsupported",
+        message: `pièce jointe non prise en charge : ${filename} (lien conservé)`,
+        link: whole,
+      });
+      return whole;
+    }
+    const target = resolved.get(href);
+    if (!target || target.status !== "ok") {
+      warn({
+        code: target?.status === "ambiguous" ? "ambiguous" : "missing",
+        message:
+          target?.status === "ambiguous"
+            ? `pièce jointe ambiguë (plusieurs fichiers du même nom) : ${filename} (lien conservé)`
+            : `pièce jointe introuvable : ${filename} (lien conservé)`,
+        link: whole,
+      });
+      return whole;
+    }
+    if (target.bytes.length > MAX_ATTACHMENT_BYTES) {
+      warn({
+        code: "oversized",
+        message:
+          `pièce jointe trop volumineuse : ${filename} ` +
+          `(${(target.bytes.length / 1_000_000).toFixed(1)} Mo, maximum ` +
+          `${(MAX_ATTACHMENT_BYTES / 1_000_000).toFixed(1)} Mo, lien conservé)`,
+        link: whole,
+      });
+      return whole;
+    }
+    const safeLabel = (label.trim() || filename).replace(/[\[\]]/g, "");
+    const titlePart = title ? ` "${title}"` : "";
+    const text =
+      `${bang ? "!" : ""}[${safeLabel}]` +
+      `(data:${mime};base64,${bytesToBase64(target.bytes)}${fragment}${titlePart})`;
+    if (projectedLength + (text.length - whole.length) > MAX_CANONICAL_CONTENT_CHARS) {
+      warn({
+        code: "note-full",
+        message: `pièce jointe non intégrée (note pleine) : ${filename} (lien conservé)`,
+        link: whole,
+      });
+      return whole;
+    }
+    projectedLength += text.length - whole.length;
+    const sha256 = sha256Bytes(target.bytes);
+    embedded.set(`${target.path}:${sha256}`, {
+      path: target.path,
+      sha256,
+      sizeBytes: target.bytes.length,
+    });
+    return text;
+  };
+
+  // Wikilinks first (they contain brackets the Markdown pass would
+  // otherwise misread), then Markdown links. The Markdown pass also
+  // sees the data URIs just produced and inline ones already present:
+  // those are validated for warnings but never rewritten.
+  let result = markdown.replace(WIKILINK_RE, (whole, bangMark: string, inner: string) => {
+    const [rawTarget, ...labelParts] = inner.split("|");
+    const target = (rawTarget ?? "").trim();
+    const [path, ...fragmentParts] = target.split("#");
+    if (!path || isNonAttachmentHref(path)) return whole;
+    return embedRef(
+      whole,
+      path,
+      fragmentParts.length ? `#${fragmentParts.join("#")}` : "",
+      labelParts.join("|").trim(),
+      bangMark === "!",
+    );
+  });
+  result = result.replace(
+    MD_LINK_RE,
+    (whole, bangMark: string, label: string, rawHref: string, title?: string) => {
+      if (/^data:/i.test(rawHref)) {
+        const body = rawHref.split("#")[0]!;
+        const match = /^data:([^;,]*)(;base64)?,([\s\S]*)$/i.exec(body);
+        const mime = (match?.[1] ?? "").toLowerCase();
+        if (!MIME_TO_EXT[mime] || !match?.[2]) {
+          warn({
+            code: "unsupported-inline",
+            message: `pièce jointe intégrée non prise en charge (${mime || "type inconnu"}), conservée telle quelle`,
+            link: whole,
+          });
+        } else {
+          const bytes = base64ToBytes(match[3]!);
+          if (bytes === null) {
+            warn({
+              code: "malformed-inline",
+              message: `pièce jointe intégrée illisible (${mime}), conservée telle quelle`,
+              link: whole,
+            });
+          } else if (bytes.length > MAX_ATTACHMENT_BYTES) {
+            warn({
+              code: "oversized-inline",
+              message: `pièce jointe intégrée trop volumineuse (${(bytes.length / 1_000_000).toFixed(1)} Mo), conservée telle quelle`,
+              link: whole,
+            });
+          }
+        }
+        return whole;
+      }
+      let href = rawHref;
+      try {
+        href = decodeURIComponent(rawHref);
+      } catch {
+        // keep raw href
+      }
+      const [path, ...fragmentParts] = href.split("#");
+      if (!path || isNonAttachmentHref(path)) return whole;
+      return embedRef(
+        whole,
+        path,
+        fragmentParts.length ? `#${fragmentParts.join("#")}` : "",
+        label,
+        bangMark === "!",
+        title,
+      );
+    },
+  );
+  return { content: result, warnings, embedded: [...embedded.values()] };
 }
