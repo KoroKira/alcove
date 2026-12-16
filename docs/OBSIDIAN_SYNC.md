@@ -1,10 +1,11 @@
-# Obsidian sync — protocol (issue #64, lot 1: server API)
+# Obsidian sync — protocol and plugin (issue #64)
 
-Status: **server side only**. This document specifies the sync API a
-future Obsidian plugin will speak. There is no plugin yet, nothing to
-install, and nothing published externally. Lot 1 is deliberately
-bounded: manifest, pull, push with optimistic concurrency, for the
-caller's **own Markdown document pads** only.
+Status: **server API (lot 1) + Obsidian plugin client (lot 2)**. The
+plugin lives in [`integrations/obsidian-plugin/`](../integrations/obsidian-plugin/)
+(manual install only, not published to the Obsidian community store;
+see its README). The scope stays deliberately bounded: manifest,
+pull, push with optimistic concurrency, for the caller's **own
+Markdown document pads** only.
 
 The existing one-shot vault importer (create document pads from a
 vault folder, idempotent per note) is unchanged; this API is the
@@ -111,7 +112,7 @@ effects: audit event, agent-write notification, webhook
 `pad.updated`, cache invalidation and search reindexing. Unrelated
 keys in the pad's stored data are preserved.
 
-## Client sync algorithm (normative for the future plugin)
+## Client sync algorithm (implemented by the plugin)
 
 Per pad, the plugin stores `pad_id`, local `path`, and
 `last_synced_hash`. On each sync:
@@ -127,9 +128,13 @@ Per pad, the plugin stores `pad_id`, local `path`, and
      `base_hash = last_synced_hash`; on `200`, update
      `last_synced_hash` to the returned `content_hash`.
    - both changed: **conflict**. Do not push. Pull the server
-     version aside (e.g. `Name (Alcove conflict 2026-12-15).md`),
-     keep the local file untouched, and let the user merge. After
-     merging, push with `base_hash` = the current server hash.
+     version aside (`Name (Alcove conflict 2026-12-15).md` in the
+     plugin), keep the local file untouched, and let the user merge.
+     After merging, the plugin's explicit resolve command pushes
+     with `base_hash` = the current server hash (confirmation
+     required; a further server move still 409s). One conflict copy
+     per server hash: the plugin records the pending server hash so
+     repeated syncs do not pile up copies.
    - `409` on push (server moved between manifest and push): treat
      exactly like both-changed; re-read the manifest entry first.
 3. Entries present locally but absent from the manifest (pad
@@ -145,9 +150,10 @@ Webhooks (`pad.updated`, see [WEBHOOKS.md](WEBHOOKS.md)) exist
 server-side but a desktop plugin has no public endpoint to receive
 them; a future lot may add a long-poll or SSE change feed.
 
-## Explicitly not in lot 1
+## Explicitly not in lots 1-2
 
-- The Obsidian plugin itself (skeleton, settings UI, install docs).
+- Publishing to the Obsidian community store (manual install only),
+  and automatic/background sync (the plugin syncs on command).
 - Attachments / embedded files sync.
 - Deletions, renames and moves propagating in either direction
   (a rename server-side changes the manifest `path` hint only).
@@ -157,6 +163,14 @@ them; a future lot may add a long-poll or SSE change feed.
 - Pagination / incremental (`since=`) manifest.
 
 ## Tests
+
+The plugin's pure logic
+(`integrations/obsidian-plugin/src/sync-core.ts`: path
+mapping/sanitization, manifest diff planning, conflict states,
+SHA-256) is covered by
+`integrations/obsidian-plugin/tests/sync-core.test.mjs` (`npm test`,
+also run by the `obsidian-plugin` CI job with typecheck and bundle).
+A real Obsidian install still needs a human pass.
 
 `src/backend/tests/test_obsidian_sync.py` covers hash/path
 sanitization (including traversal attempts), manifest sorting and

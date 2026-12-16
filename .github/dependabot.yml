@@ -34,6 +34,17 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
+# Obsidian plugin dependencies: same policy as the frontend.
+  - package-ecosystem: npm
+    directory: /integrations/obsidian-plugin
+    schedule: {interval: weekly}
+    open-pull-requests-limit: 3
+    cooldown: {default-days: 7}
+    groups: {obsidian-plugin-minor: {update-types: [minor, patch]}}
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   # Docker base images: no major bumps from Dependabot. Runtime images
   # (python, node) are also pinned against minor jumps, since e.g.
   # python 3.11 to 3.15 is only a semver minor but still a runtime

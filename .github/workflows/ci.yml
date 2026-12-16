@@ -220,6 +220,31 @@ jobs:
       - name: Build
         run: yarn build
 
+  obsidian-plugin:
+    runs-on: ubuntu-latest
+    # Issue #64 lot 2: the Obsidian plugin client. Pure-logic tests
+    # (node --test), tsc typecheck and the esbuild bundle, so a broken
+    # plugin fails the PR instead of the first manual install.
+    defaults:
+      run:
+        working-directory: integrations/obsidian-plugin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: integrations/obsidian-plugin/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Unit tests (pure sync logic)
+        run: npm test
+      - name: Typecheck + bundle
+        run: npm run build
+      - name: Bundle and manifest sanity
+        run: |
+          test -s main.js
+          node -e "const m=require("./manifest.json"); if(m.id!=="alcove-sync") process.exit(1)"
+
   dependency-audit:
     runs-on: ubuntu-latest
     # Blocking since issue #112: both audits were clean when this was
