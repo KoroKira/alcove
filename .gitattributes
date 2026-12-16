@@ -5,3 +5,7 @@
 *.sh text eol=lf
 *.command text eol=lf
 Dockerfile text eol=lf
+
+# Path C mirror of the @atyrode/excalidraw fork tarball (31 MB, issue #28):
+# LFS object only, never plain git history. See vendor/excalidraw/README.md.
+vendor/excalidraw/*.tgz filter=lfs diff=lfs merge=lfs -text

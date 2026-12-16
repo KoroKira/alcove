@@ -6,6 +6,12 @@ import {
   extractJsxProps,
 } from '../../../../scripts/check-excalidraw-fork.mjs';
 import manifest from '../../../../scripts/excalidraw-fork-manifest.json';
+import {
+  checkMirror,
+  collectMirrorState,
+  parseLfsPointer,
+} from '../../../../scripts/verify-excalidraw-mirror.mjs';
+import mirrorManifest from '../../../../scripts/excalidraw-fork-mirror.json';
 
 /**
  * Excalidraw fork guard (issue #28).
@@ -95,5 +101,90 @@ describe('excalidraw fork guard (#28)', () => {
     const inv = clone(inventory);
     mutate(inv);
     expect(checkAgainstManifest(inv, manifest).length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * Path C mirror guard (issue #28, audit sections 8-9).
+ *
+ * The exact published fork tarball is mirrored in vendor/excalidraw/ as a
+ * Git LFS object, so the build Alcove depends on survives the personal npm
+ * scope or the fork GitHub repo disappearing. This suite runs the same
+ * check as `node scripts/verify-excalidraw-mirror.mjs` against the real
+ * tree: in CI the checkout holds only the LFS pointer, whose oid is the
+ * SHA-256 of the mirrored object; locally with the object pulled, the real
+ * tarball hashes are verified instead. Negative controls prove checksum,
+ * pointer, licence and lockfile drift all fail, on in-memory copies only.
+ */
+describe('excalidraw fork mirror, Path C (#28)', () => {
+  const state = collectMirrorState(ROOT);
+
+  it('matches the pinned mirror manifest on the real tree', () => {
+    expect(checkMirror(state)).toEqual([]);
+  });
+
+  it('pins the exact mirrored tarball and provenance', () => {
+    expect(mirrorManifest.version).toBe('0.18.0-15');
+    expect(mirrorManifest.mirror.path).toBe(
+      'vendor/excalidraw/atyrode-excalidraw-0.18.0-15.tgz',
+    );
+    expect(mirrorManifest.mirror.sizeBytes).toBe(31288076);
+    expect(mirrorManifest.mirror.sha256).toBe(
+      'e323ccefccae53eec83e40b0a7155d2d45e6aad92ab8a7dd5b84dc4a8a74bd00',
+    );
+    expect(mirrorManifest.mirror.sha512Integrity).toBe(inventory.lockIntegrity);
+    expect(mirrorManifest.source.gitHead).toBe(
+      '7001c92e1b0b0b22d4da462934b2366842b5f74a',
+    );
+    expect(mirrorManifest.license.spdx).toBe('MIT');
+    // Exactly one form is present: pointer (CI) or materialised tarball.
+    expect(state.pointerText === null).not.toBe(state.tarball === null);
+  });
+
+  it('parses LFS pointers and rejects non-pointers', () => {
+    const pointer = [
+      'version https://git-lfs.github.com/spec/v1',
+      `oid sha256:${mirrorManifest.mirror.sha256}`,
+      `size ${mirrorManifest.mirror.sizeBytes}`,
+      '',
+    ].join('\n');
+    expect(parseLfsPointer(pointer)).toEqual({
+      oid: mirrorManifest.mirror.sha256,
+      size: mirrorManifest.mirror.sizeBytes,
+    });
+    expect(parseLfsPointer('not a pointer')).toBeNull();
+  });
+
+  // Negative controls: each simulated drift must fail the mirror check.
+  it.each([
+    ['pinned sha256 drift', (st: typeof state) => { st.manifest.mirror.sha256 = '0'.repeat(64); }],
+    ['pinned size drift', (st: typeof state) => { st.manifest.mirror.sizeBytes += 1; }],
+    ['lockfile integrity drift', (st: typeof state) => { st.lockIntegrity = 'sha512-tampered'; }],
+    ['lockfile version drift', (st: typeof state) => { st.lockVersion = '0.18.0-16'; }],
+    ['mirror file missing', (st: typeof state) => { st.pointerText = null; st.tarball = null; }],
+    ['LFS pointer oid drift', (st: typeof state) => {
+      st.tarball = null;
+      st.pointerText = [
+        'version https://git-lfs.github.com/spec/v1',
+        `oid sha256:${'0'.repeat(64)}`,
+        `size ${mirrorManifest.mirror.sizeBytes}`,
+        '',
+      ].join('\n');
+    }],
+    ['tarball hash drift', (st: typeof state) => {
+      st.pointerText = null;
+      st.tarball = {
+        size: mirrorManifest.mirror.sizeBytes,
+        sha256: '0'.repeat(64),
+        sha512Integrity: mirrorManifest.mirror.sha512Integrity,
+        sha1: mirrorManifest.mirror.sha1,
+      };
+    }],
+    ['MIT notice stripped', (st: typeof state) => { st.licenseText = 'MIT'; }],
+    ['LFS gitattributes rule removed', (st: typeof state) => { st.gitattributesText = ''; }],
+  ])('fails on %s', (_label, mutate) => {
+    const st = clone(state);
+    mutate(st);
+    expect(checkMirror(st).length).toBeGreaterThan(0);
   });
 });
