@@ -1349,7 +1349,7 @@
     "closeWait": "Espera a que termine la importación para cerrar esta ventana.",
     "dropTitle": "Suelta aquí tu vault de Obsidian o tu exportación de Notion (.zip, .md, .csv)",
     "dropSub": "Archivo zip, archivos individuales o una carpeta entera. El frontmatter, las etiquetas, los wikilinks y los enlaces de Notion se convierten; los CSV se convierten en pads de base de datos.",
-    "dropNote": "Las notas se importan con sus carpetas; las imágenes y los adjuntos aún no.",
+    "dropNote": "Las notas se importan con sus carpetas; las imágenes y los adjuntos referenciados (1,4 MB máx. por archivo) se integran en las notas.",
     "selectFiles": "Seleccionar archivos",
     "selectFolder": "Seleccionar una carpeta",
     "progressLabel": "Progreso de la importación de Obsidian",
@@ -1362,6 +1362,8 @@
     "planSummary": "{{notes}} notas · {{databases}} bases CSV · {{folders}} carpetas",
     "planDuplicates": "{{count}} vista(s) CSV duplicada(s) omitida(s) en favor del archivo _all.csv completo",
     "planNotion": "{{count}} identificador(es) de Notion retirado(s) de los títulos (conservados en las propiedades)",
+    "planAttachments": "{{count}} adjunto(s) referenciado(s) para integrar en las notas",
+    "planOversized": "de los cuales {{count}} demasiado grande(s): se conservan como enlace y se señalan en el informe",
     "planIdempotent": "Reimportar la misma exportación sin cambios no crea duplicados.",
     "confirmImport": "Importar"
   },

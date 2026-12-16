@@ -1349,7 +1349,7 @@
     "closeWait": "请等导入完成后再关闭此窗口。",
     "dropTitle": "把 Obsidian vault 或 Notion 导出文件（.zip、.md、.csv）拖到这里",
     "dropSub": "zip 压缩包、单个文件或整个文件夹。Frontmatter、标签、wikilinks 和 Notion 链接会被转换；CSV 文件会变成数据库 pad。",
-    "dropNote": "笔记会连同文件夹一起导入；图片和附件暂不支持。",
+    "dropNote": "笔记会连同文件夹一起导入；引用的图片和附件（每个文件最大 1.4 MB）会嵌入笔记中。",
     "selectFiles": "选择文件",
     "selectFolder": "选择文件夹",
     "progressLabel": "Obsidian 导入进度",
@@ -1362,6 +1362,8 @@
     "planSummary": "{{notes}} 篇笔记 · {{databases}} 个 CSV 数据库 · {{folders}} 个文件夹",
     "planDuplicates": "已跳过 {{count}} 个重复的 CSV 视图，改用完整的 _all.csv 文件",
     "planNotion": "已从标题中移除 {{count}} 个 Notion ID（保留在属性中）",
+    "planAttachments": "{{count}} 个引用的附件将嵌入笔记",
+    "planOversized": "其中 {{count}} 个过大：将保留为链接并在报告中标出",
     "planIdempotent": "重新导入同一份未更改的导出不会产生重复内容。",
     "confirmImport": "导入"
   },

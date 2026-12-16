@@ -149,9 +149,9 @@ describe('vault zip', () => {
     zip.file('MyVault/photo.png', 'binary');
     const blob = await zip.generateAsync({ type: 'blob' });
     const files = await expandVaultZip(new File([blob], 'vault.zip'));
-    expect(files).toHaveLength(2);
+    expect(files).toHaveLength(3);
     const paths = files.map(f => (f as File & { webkitRelativePath?: string }).webkitRelativePath).sort();
-    expect(paths).toEqual(['vault/Projects/Note.md', 'vault/Racine.md']);
+    expect(paths).toEqual(['vault/Projects/Note.md', 'vault/Racine.md', 'vault/photo.png']);
     expect(await files[0]!.text()).toContain('#');
   });
 });
@@ -218,7 +218,10 @@ describe('Notion export import (lot 2)', () => {
       note('photo.png', 'Export/photo.png', 'binary'),
       note('config.md', 'Export/.obsidian/config.md', 'secret'),
     ]);
-    expect(plan).toEqual({ notes: 2, databases: 1, folders: 1, skippedDuplicates: 1, notionIds: 2, total: 4 });
+    expect(plan).toEqual({
+      notes: 2, databases: 1, folders: 1, skippedDuplicates: 1, notionIds: 2,
+      attachments: 1, attachmentBytes: 0, oversizedAttachments: 0, total: 4,
+    });
   });
 
   it('re-importing unchanged content reuses the deterministic idempotency key', async () => {
@@ -240,6 +243,132 @@ describe('Notion export import (lot 2)', () => {
     zip.file('Export/image.png', 'binary');
     const blob = await zip.generateAsync({ type: 'blob' });
     const files = await expandVaultZip(new File([blob], 'notion.zip'));
-    expect(files.map(f => f.name).sort()).toEqual([`Base ${ID}_all.csv`, `Page ${ID}.md`]);
+    expect(files.map(f => f.name).sort()).toEqual([`Base ${ID}_all.csv`, `Page ${ID}.md`, 'image.png']);
+  });
+});
+
+describe('attachments import (#35)', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  const PDF = new TextEncoder().encode('%PDF-1.4 fake');
+
+  function binary(name: string, path: string, bytes: Uint8Array, size = bytes.length): File {
+    return {
+      name,
+      size,
+      webkitRelativePath: path,
+      arrayBuffer: vi.fn().mockResolvedValue(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)),
+      text: vi.fn().mockResolvedValue(''),
+    } as unknown as File;
+  }
+
+  const okRequest = () => vi.fn().mockResolvedValue({
+    ok: true, status: 200, json: async () => ({ id: 'pad-att' }),
+  }) as unknown as typeof fetch;
+
+  const bodyOf = (request: typeof fetch) => {
+    const calls = (request as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown[][];
+    return JSON.parse((calls[0]![1] as RequestInit).body as string);
+  };
+
+  it('embeds a referenced image and PDF, keeps broken/unsupported links with warnings, dedupes repeats', async () => {
+    const request = okRequest();
+    const content = [
+      '# Note',
+      '![schéma](img/schema.png)',
+      'Encore ![schéma](img/schema.png)',
+      'Voir [[docs/rapport.pdf|le rapport]]',
+      'Cassé ![absent](img/absent.png)',
+      'Autre [doc](docs/notes.docx)',
+      'Externe ![x](https://example.com/x.png)',
+    ].join('\n');
+    const results = await importObsidianFiles([
+      note('Note.md', 'Vault/Projet/Note.md', content),
+      binary('schema.png', 'Vault/Projet/img/schema.png', PNG),
+      binary('rapport.pdf', 'Vault/Projet/docs/rapport.pdf', PDF),
+      binary('notes.docx', 'Vault/Projet/docs/notes.docx', PDF),
+    ], undefined, request);
+
+    expect(results[0]).toMatchObject({ id: 'pad-att', attachments: 2 });
+    expect(results[0]!.warning).toContain('introuvable : absent.png');
+    expect(results[0]!.warning).toContain('non prise en charge : notes.docx');
+    const body = bodyOf(request);
+    const pngUri = `data:image/png;base64,${btoa(String.fromCharCode(...PNG))}`;
+    expect(body.content.split(pngUri)).toHaveLength(3); // embedded twice, same URI
+    expect(body.content).toContain('[le rapport](data:application/pdf;base64,');
+    expect(body.content).toContain('![absent](img/absent.png)');
+    expect(body.content).toContain('[doc](docs/notes.docx)');
+    expect(body.content).toContain('![x](https://example.com/x.png)');
+  });
+
+  it('resolves Obsidian embeds by unique basename and reports ambiguous basenames', async () => {
+    const request = okRequest();
+    const results = await importObsidianFiles([
+      note('Note.md', 'Vault/Note.md', '![[unique.png]] et ![[double.png]]'),
+      binary('unique.png', 'Vault/assets/unique.png', PNG),
+      binary('double.png', 'Vault/a/double.png', PNG),
+      binary('double.png', 'Vault/b/double.png', PNG),
+    ], undefined, request);
+    expect(results[0]).toMatchObject({ attachments: 1 });
+    expect(results[0]!.warning).toContain('ambiguë');
+    const body = bodyOf(request);
+    expect(body.content).toContain('![unique.png](data:image/png;base64,');
+    expect(body.content).toContain('![double.png](double.png)');
+  });
+
+  it('keeps oversized attachments as links and reports them, never truncates', async () => {
+    const request = okRequest();
+    const results = await importObsidianFiles([
+      note('Note.md', 'Vault/Note.md', '![gros](gros.png)'),
+      binary('gros.png', 'Vault/gros.png', PNG, 5_000_000),
+    ], undefined, request);
+    expect(results[0]!.attachments).toBeUndefined();
+    expect(results[0]!.warning).toContain('trop volumineuse : gros.png');
+    expect(bodyOf(request).content).toContain('![gros](gros.png)');
+  });
+
+  it('attachment bytes join the idempotency key: same image replays, changed image differs', async () => {
+    const request = okRequest();
+    const mk = (bytes: Uint8Array) => [
+      note('Note.md', 'Vault/Note.md', '![i](i.png)'),
+      binary('i.png', 'Vault/i.png', bytes),
+    ];
+    const first = await importObsidianFiles(mk(PNG), undefined, request);
+    const again = await importObsidianFiles(mk(PNG), undefined, request);
+    const changed = await importObsidianFiles(mk(new Uint8Array([9, 9, 9])), undefined, request);
+    expect(again[0]!.idempotencyKey).toBe(first[0]!.idempotencyKey);
+    expect(changed[0]!.idempotencyKey).not.toBe(first[0]!.idempotencyKey);
+  });
+
+  it('dry-run plan counts attachments, bytes and oversized files', async () => {
+    const { planVaultImport, MAX_ATTACHMENT_BYTES } = await import('./obsidianImport');
+    const plan = planVaultImport([
+      note('Note.md', 'Vault/Note.md', '# N'),
+      binary('a.png', 'Vault/a.png', PNG),
+      binary('b.pdf', 'Vault/b.pdf', PDF, MAX_ATTACHMENT_BYTES + 1),
+      binary('c.docx', 'Vault/c.docx', PDF),
+    ]);
+    expect(plan.attachments).toBe(2);
+    expect(plan.attachmentBytes).toBe(PNG.length + MAX_ATTACHMENT_BYTES + 1);
+    expect(plan.oversizedAttachments).toBe(1);
+  });
+
+  it('imports attachments from a synthetic Notion/Obsidian zip fixture end to end', async () => {
+    const JSZip = (await import('jszip')).default;
+    const { expandVaultZip, planVaultImport } = await import('./obsidianImport');
+    const zip = new JSZip();
+    zip.file('Export/Page.md', '# Page\n\n![img](Page/img.png)\n\n[doc](Page/doc.pdf)\n\n![cassé](Page/absent.png)');
+    zip.file('Export/Page/img.png', PNG);
+    zip.file('Export/Page/doc.pdf', PDF);
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const files = await expandVaultZip(new File([blob], 'export.zip'));
+    expect(planVaultImport(files)).toMatchObject({ notes: 1, attachments: 2, oversizedAttachments: 0 });
+
+    const request = okRequest();
+    const results = await importObsidianFiles(files, undefined, request);
+    expect(results[0]).toMatchObject({ id: 'pad-att', attachments: 2 });
+    expect(results[0]!.warning).toContain('introuvable : absent.png');
+    const body = bodyOf(request);
+    expect(body.content).toContain('![img](data:image/png;base64,');
+    expect(body.content).toContain('[doc](data:application/pdf;base64,');
   });
 });

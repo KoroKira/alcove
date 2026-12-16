@@ -89,18 +89,14 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
   const runImport = async (inputFiles: File[], retry = false) => {
     if (importing) return;
     const files = inputFiles;
-    const mdFiles = files.filter(file => {
-      if (!/\.(md|csv)$/i.test(file.name)) return false;
-      const path = (file as File & { webkitRelativePath?: string }).webkitRelativePath || '';
-      return !path.split(/[\\/]/).some(part => part === '.obsidian' || part === '.trash');
-    });
-    if (!mdFiles.length) {
+    const plan = planVaultImport(files);
+    if (!plan.notes && !plan.databases) {
       setEmptyError(t('obsidian.emptyError'));
       return;
     }
     setPending(null);
 
-    setTotal(mdFiles.length);
+    setTotal(plan.total);
     setProgress(0);
     setDone(false);
     setEmptyError('');
@@ -112,11 +108,14 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
     setImporting(true);
     closeRef.current?.focus();
     try {
-      const imported = await importObsidianFiles(mdFiles, setProgress, fetch, importKeys.current);
-      const fileByIdempotencyKey = new Map(mdFiles.map(file => [importKeys.current.get(file), file]));
-      setFailedFiles(imported.flatMap(result => result.error && result.idempotencyKey && fileByIdempotencyKey.has(result.idempotencyKey)
+      const imported = await importObsidianFiles(files, setProgress, fetch, importKeys.current);
+      const fileByIdempotencyKey = new Map(files.map(file => [importKeys.current.get(file), file]));
+      const failedNotes = imported.flatMap(result => result.error && result.idempotencyKey && fileByIdempotencyKey.has(result.idempotencyKey)
         ? [fileByIdempotencyKey.get(result.idempotencyKey)!]
-        : []));
+        : []);
+      setFailedFiles(failedNotes.length
+        ? [...failedNotes, ...files.filter(file => !/\.(md|csv)$/i.test(file.name))]
+        : []);
       setResults(current => {
         if (!retry) return imported;
         const bySource = new Map(current.map(result => [result.idempotencyKey || result.sourceKey, result]));
@@ -172,6 +171,12 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
             {pending.plan.skippedDuplicates > 0 && (
               <div className="obs-import__plan-line">{t('obsidian.planDuplicates', { count: pending.plan.skippedDuplicates })}</div>
             )}
+            {pending.plan.attachments > 0 && (
+              <div className="obs-import__plan-line">
+                {t('obsidian.planAttachments', { count: pending.plan.attachments })}
+                {pending.plan.oversizedAttachments > 0 && ` ${t('obsidian.planOversized', { count: pending.plan.oversizedAttachments })}`}
+              </div>
+            )}
             {pending.plan.notionIds > 0 && (
               <div className="obs-import__plan-line">{t('obsidian.planNotion', { count: pending.plan.notionIds })}</div>
             )}
@@ -207,7 +212,7 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
             </div>
 
             {/* Hidden inputs */}
-            <input ref={fileRef} type="file" accept=".md,.csv,.zip" multiple style={{ display: 'none' }} onChange={handleFiles} />
+            <input ref={fileRef} type="file" accept=".md,.csv,.zip,.png,.jpg,.jpeg,.gif,.webp,.avif,.bmp,.pdf,.mp3,.wav,.ogg,.mp4,.webm" multiple style={{ display: 'none' }} onChange={handleFiles} />
             <input
               ref={folderRef}
               type="file"

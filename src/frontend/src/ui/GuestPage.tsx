@@ -20,7 +20,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { marked } from 'marked';
-import DOMPurify from 'dompurify';
+import { sanitizeMarkdownHtml } from '../lib/markdownSanitize';
 import { ArrowLeft, Check, Loader2, MessageSquare } from 'lucide-react';
 import {
   apiV1,
@@ -50,7 +50,7 @@ function asText(value: unknown): string {
 
 function MarkdownBody({ source }: { source: string }) {
   const html = useMemo(
-    () => DOMPurify.sanitize(marked.parse(source, { async: false }) as string),
+    () => sanitizeMarkdownHtml(marked.parse(source, { async: false }) as string),
     [source],
   );
   // Sanitized above with DOMPurify, same pipeline as DocumentPad.
