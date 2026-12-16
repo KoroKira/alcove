@@ -1523,7 +1523,12 @@
     "pendingTitle_other": "Demandes en attente ({{count}})",
     "approve": "Approuver",
     "reject": "Refuser",
-    "recentTitle": "Invitations récentes"
+    "recentTitle": "Invitations récentes",
+    "status_pending": "En attente",
+    "status_accepted": "Acceptée",
+    "status_rejected": "Refusée",
+    "status_expired": "Expirée",
+    "status_revoked": "Révoquée"
   },
   "settings": {
     "title": "Réglages",

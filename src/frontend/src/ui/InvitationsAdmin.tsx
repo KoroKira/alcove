@@ -101,7 +101,7 @@ export default function InvitationsAdmin() {
             {invites.slice(0, 10).map(i => (
               <li key={i.id} className="invitations-admin__invite">
                 <span>{i.email}</span>
-                <span className="invitations-admin__status">{i.status}</span>
+                <span className="invitations-admin__status">{t(`invitations.status_${i.status}`, { defaultValue: i.status })}</span>
               </li>
             ))}
           </ul>

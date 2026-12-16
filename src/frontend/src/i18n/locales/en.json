@@ -1523,7 +1523,12 @@
     "pendingTitle_other": "Pending requests ({{count}})",
     "approve": "Approve",
     "reject": "Reject",
-    "recentTitle": "Recent invitations"
+    "recentTitle": "Recent invitations",
+    "status_pending": "Pending",
+    "status_accepted": "Accepted",
+    "status_rejected": "Rejected",
+    "status_expired": "Expired",
+    "status_revoked": "Revoked"
   },
   "settings": {
     "title": "Settings",

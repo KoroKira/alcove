@@ -1523,7 +1523,12 @@
     "pendingTitle_other": "待处理请求（{{count}}）",
     "approve": "批准",
     "reject": "拒绝",
-    "recentTitle": "最近的邀请"
+    "recentTitle": "最近的邀请",
+    "status_pending": "待处理",
+    "status_accepted": "已接受",
+    "status_rejected": "已拒绝",
+    "status_expired": "已过期",
+    "status_revoked": "已撤销"
   },
   "settings": {
     "title": "设置",
