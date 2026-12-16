@@ -2,12 +2,12 @@
 
 Status of issue #33 after the contrast/keyboard pass (PR #43), the
 screen-reader pass (`fix/a11y-screenreader`), the automated axe +
-keyboard harness pass of 2026-12-16 (branch `feat/a11y-restore-ui-33`) and
-the contrast follow-up lot of 2026-12-16 (branch `fix/a11y-contrast-33`).
-This document records what is implemented, what automated tests prove, and
-what still needs a human with a real screen reader. **No NVDA/VoiceOver
-session has been run yet** — the checklist below is the smoke test to run,
-not a record of one. Issue #33 stays open until that session happens.
+keyboard harness pass of 2026-12-16 (branch `feat/a11y-restore-ui-33`), the
+contrast follow-up lot of 2026-12-16 (branch `fix/a11y-contrast-33`) and a
+real VoiceOver session on iPhone by Guilhem on 2026-12-16 (recorded
+below). This document records what is implemented, what automated tests
+prove, the keyboard-only journey screen by screen, and what a real
+screen-reader session did and did not cover.
 
 ## Implemented
 
@@ -130,11 +130,54 @@ Keyboard defects found and fixed in the same pass:
 - Select primitive: `aria-controls` pointed at the listbox id even while
   closed and unmounted; it is now only set while open.
 
+## Real screen-reader session (2026-12-16, VoiceOver on iPhone)
+
+Guilhem ran a guided session on the production app
+(`app-alcove.codicam.fr`) with VoiceOver on iPhone: swipe navigation
+through the interface, opening a pad, and search. Verdict, in his words:
+« Ça marche bien j'ai l'impression » — no mute or garbled element reported.
+
+Limits, stated plainly: the session was short and guided, on iOS only. It
+did not run the formal 9-step protocol below (which targets desktop
+VoiceOver/NVDA: skip link, landmark rotor, Cmd+K browsing, kanban move
+announcement, toast, onboarding, settings trap, restore flow), and it says
+nothing about NVDA or macOS VoiceOver announcement wording/order. It
+proves the mobile swipe journey is usable; the desktop protocol remains
+the reference for closing #33 formally, and can be run by anyone with a
+Mac or Windows machine in about 5 minutes.
+
+## Keyboard-only journey, screen by screen (verified in code, 2026-12-16)
+
+Acceptance journey from issue #33 — login, Cmd-K, open pad, edit, kanban
+move, settings — plus the screens around it. "Verified" means read in the
+code at `49c9f5c` and, where a test exists, covered by it; it is not a
+claim that a human ran the whole journey end to end.
+
+| Screen | Keyboard path | Evidence |
+|---|---|---|
+| Login gate | Sign-in is a real `<button>` in a labelled modal dialog; the credential form itself is Keycloak's hosted page (outside this repo). Retry and contact link are native button/link. | `src/ui/AuthDialog.tsx`, `AuthDialog.test.tsx`; axe login screen 0 violations |
+| Skip link / landmarks | First Tab stop is the skip link to `#main-content` (`tabIndex=-1`); nav, sidebar and main are labelled landmarks. | `src/App.tsx`, `PadSidebar.test.tsx` |
+| Dashboard | Search is a labelled field; each card opens from a stretched named button (Enter/Space), tag filters are sibling toggle buttons, result count in `role="status"`. | `src/ui/Dashboard.test.tsx` |
+| Command palette | Cmd+K / Cmd+P opens (global shortcut registry), input autofocused as combobox, ArrowUp/Down move `aria-activedescendant`, Enter opens, Escape closes, result count announced. | `src/constants/shortcuts.ts`, `src/ui/CommandPalette.tsx`, `CommandPalette.test.tsx` |
+| Document pad (edit) | Monaco editor is Tab-reachable with `ariaLabel`; typing edits, autosave needs no shortcut. Known limit: inside Monaco, Tab indents instead of leaving the editor (Monaco's own behaviour; its screen-reader mode and Ctrl+M focus toggle were not exercised in a real session). Toolbar actions are labelled icon buttons. | `src/pad/DocumentPad.tsx` |
+| Kanban pad (move) | Card title is a real button (Enter opens the card dialog, title autofocused, focus trapped, Escape saves and closes); column move is a labelled native `<select>` in that dialog; the move is announced in a polite live region; focus returns to the card button on close (fixed 2026-12-16, was dropped to `<body>`). Column rename is a button, Enter commits, Escape cancels. Drag & drop remains mouse/touch only, with the dialog as the keyboard equivalent. | `src/pad/KanbanPad.tsx`, `KanbanPad.test.tsx` |
+| Settings | Shared `Dialog` primitive: focus trapped (Tab/Shift+Tab cycle inside), Escape closes, focus restored to the opener; sliders/selects carry visible labels. | `src/ui/primitives/Dialog.tsx`, `src/a11y/screens.axe.test.tsx` |
+| Onboarding | Modal dialog; each step heading receives focus on step change. | `src/ui/Onboarding.test.tsx` |
+| Restore (settings) | File picker reachable by Tab with the focus ring painted on its visible label; preview/report headings take focus and are announced. | `src/ui/RestoreArchive.tsx`, axe harness |
+| Canvas pad | Chrome (toolbar, menus) is labelled and Tab-reachable; the drawing surface itself (Excalidraw) has no keyboard equivalent for scene content — accepted limit, see below. | `docs/ACCESSIBILITY.md` §Not proven |
+
+Focus visibility: global `:focus-visible` violet ring on buttons, inputs,
+textareas, selects, links, `[role="button"]` and `[tabindex]`
+(`src/css/_themes.scss`); no `outline: none` without replacement was found
+in the journey screens. Focus traps exist only inside modal dialogs
+(shared `Dialog`, card modal, command palette combobox pattern).
+
 ## Not proven without a real screen reader
 
 - Actual announcement wording/order in NVDA (Windows) and VoiceOver (macOS),
   especially: Cmd+K option browsing, kanban move announcement timing, toast
-  politeness, onboarding step transitions.
+  politeness, onboarding step transitions. (iOS VoiceOver swipe navigation,
+  pad opening and search were exercised 2026-12-16 — see above.)
 - Canvas pads (Excalidraw): drawing content is inherently visual; only the
   surrounding chrome is labelled. No text alternative for scene elements.
 - Monaco editor screen-reader mode behaviour (it has its own accessibility
@@ -165,6 +208,10 @@ Keyboard defects found and fixed in the same pass:
    order, and confirming announces the completion heading.
 
 Record browser + screen-reader versions and any defect found on issue #33.
-That session — NVDA + Chrome/Edge on Windows and/or VoiceOver + Safari on
-macOS, steps 1-9 above — is the only remaining blocker for closing #33;
+State after 2026-12-16: contrast audit (14 themes, locked by tests),
+keyboard journey documented screen by screen above, and a real iOS
+VoiceOver session with a positive verdict are done. The desktop run of
+steps 1-9 (NVDA + Chrome/Edge on Windows and/or VoiceOver + Safari on
+macOS) has not been run yet; it is the only remaining item before #33 can
+be closed without asterisks, and it needs a human at a desktop machine —
 everything automatable is covered by the harness described above.

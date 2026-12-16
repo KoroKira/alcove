@@ -137,6 +137,22 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
     t('kanban.colorMutedViolet'), t('kanban.colorDarkGrey'), t('kanban.colorPaleViolet'), t('kanban.colorSlate'),
   ];
   const modalRef = useRef<HTMLDivElement>(null);
+  // Return focus to the card button that opened the dialog (issue #33
+  // keyboard journey): without this, closing dropped focus to <body> and
+  // the next Tab restarted from the top of the page. If the card was
+  // deleted or moved out of the DOM, the element is gone and we skip.
+  // Captured during the first render, before the title textarea's
+  // autoFocus steals focus; an effect would already see the textarea.
+  const [opener] = useState(() => document.activeElement);
+  useEffect(() => () => {
+    // A column move re-creates the card button in the new column, so the
+    // captured opener may be disconnected; fall back to the card's current
+    // button. If the card was deleted, neither exists and focus stays put.
+    const target = (opener instanceof HTMLElement && document.contains(opener))
+      ? opener
+      : document.querySelector<HTMLElement>(`[data-kanban-card-button="${CSS.escape(card.id)}"]`);
+    target?.focus();
+  }, [opener, card.id]);
   const [draft, setDraft] = useState<KanbanCard>({ ...card });
   const [saveTplName, setSaveTplName] = useState('');
   const [showSaveTpl, setShowSaveTpl] = useState(false);
@@ -425,6 +441,7 @@ function Card({
         <button
           type="button"
           className="kanban__card-title kanban__card-title-button"
+          data-kanban-card-button={card.id}
           aria-label={t('kanban.editCard', { title: card.title || t('kanban.untitled') })}
           onClick={onEdit}
         >{card.title || t('kanban.untitled')}</button>

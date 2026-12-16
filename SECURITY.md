@@ -7,10 +7,10 @@ Please **do not open a public issue** for security vulnerabilities.
 Instead, use [GitHub's private vulnerability reporting](https://github.com/KoroKira/alcove/security/advisories/new) ("Report a vulnerability" on the Security tab).
 
 Response targets (best effort, single maintainer — not a contractual SLA):
-acknowledgement within **3 business days**, triage within **7 days**,
-remediation best-effort with a status update at least every 14 days until
-closure. Please give us a reasonable window to fix before public disclosure;
-we will credit reporters who want it.
+acknowledgement within **3 business days**, triage within **7 days**, then
+remediation best-effort according to severity. **No fix date is promised.**
+Please give us a reasonable window to fix before public disclosure; we will
+credit reporters who want it.
 
 The threat model, trust boundaries and OWASP ASVS mapping are in
 [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md); operator hardening state is in

@@ -36,6 +36,29 @@ describe('KanbanPad accessibility', () => {
     expect(screen.getByRole('textbox', { name: 'kanban.columnName:À faire' })).toHaveFocus();
   });
 
+  it('returns focus to the card button when the card dialog closes (Escape)', async () => {
+    const user = userEvent.setup();
+    render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
+    const cardButton = screen.getByRole('button', { name: 'kanban.editCard:Relire le plan' });
+    await user.click(cardButton);
+    expect(screen.getByRole('textbox', { name: 'kanban.cardTitle' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(cardButton).toHaveFocus();
+  });
+
+  it('keeps focus on the card after a keyboard column move and close', async () => {
+    const user = userEvent.setup();
+    render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
+    const cardButton = screen.getByRole('button', { name: 'kanban.editCard:Relire le plan' });
+    await user.click(cardButton);
+    await user.selectOptions(screen.getByLabelText('kanban.column'), 'done');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // The move re-creates the card button in the target column: re-query it.
+    expect(screen.getByRole('button', { name: 'kanban.editCard:Relire le plan' })).toHaveFocus();
+  });
+
   it('announces a card move made from the card dialog', async () => {
     const user = userEvent.setup();
     render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
