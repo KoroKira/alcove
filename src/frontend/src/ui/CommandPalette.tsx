@@ -8,6 +8,7 @@ import { Tab } from '../hooks/usePadTabs';
 import { fuzzyFilter } from '../lib/fuzzy';
 import { cleanSnippet } from '../lib/plainText';
 import { apiV1, type ApiSearchResult } from '../api/client';
+import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
 import { Kbd } from './primitives';
 import './CommandPalette.scss';
 
@@ -48,6 +49,7 @@ const CommandPalette: React.FC<Props> = ({
   onOpenGuide, onAddFromLink, onSmartResearch, onShortcuts,
 }) => {
   const { t } = useTranslation();
+  const workspaceScope = useWorkspaceScope();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -80,7 +82,7 @@ const CommandPalette: React.FC<Props> = ({
     setSearching(true);
     setSearchError(false);
     const timer = setTimeout(() => {
-      apiV1.search(q)
+      apiV1.search(q, 50, workspaceScope)
         .then(next => {
           if (requestId === requestIdRef.current) setFullResults(next);
         })
@@ -95,7 +97,7 @@ const CommandPalette: React.FC<Props> = ({
         });
     }, 250);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, workspaceScope]);
 
   const wrap = (fn: () => void) => () => { fn(); onClose(); };
 

@@ -33,7 +33,9 @@ const GanttPad = lazy(() => import('./pad/GanttPad'));
 import type { GanttData } from './pad/GanttPad';
 const DatabasePad = lazy(() => import('./pad/DatabasePad'));
 import type { DatabaseData } from './pad/DatabasePad';
-import { apiFetch } from './api/client';
+import { apiFetch, apiV1 } from './api/client';
+import { useWorkspaceScope } from './hooks/useWorkspaceScope';
+import { filterByWorkspaceIds, setWorkspaceScope } from './lib/workspaceScope';
 import type { TextAnchor } from './lib/commentAnchors';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
@@ -138,6 +140,38 @@ export default function App() {
     createFolder,
     refetchTabs,
   } = usePadTabs(isAuthenticated);
+
+  // Workspace filter (#62 UI lot): null = Tous, the pad lists below get
+  // the exact legacy `tabs`. When a workspace is selected, the scoped
+  // backend read (GET /api/v1/pads?workspace_id=, readable boundary
+  // included) decides which pad ids belong to the view; the main
+  // /api/users/me list itself stays unscoped and open/selected pads
+  // are never closed or hidden from the editor by the filter.
+  const workspaceScope = useWorkspaceScope();
+  const [scopedPadIds, setScopedPadIds] = useState<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    if (!workspaceScope || !isAuthenticated) {
+      setScopedPadIds(null);
+      return;
+    }
+    let cancelled = false;
+    apiV1.listPads(workspaceScope)
+      .then(pads => {
+        if (!cancelled) setScopedPadIds(new Set(pads.map(pad => pad.id)));
+      })
+      .catch(() => {
+        // 404 = workspace deleted or membership revoked: fall back to
+        // Tous rather than an empty library. Other errors do the same
+        // (filter is a view, never a lock-out).
+        if (!cancelled) {
+          setScopedPadIds(null);
+          setWorkspaceScope(null);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [workspaceScope, isAuthenticated, tabs.length]);
+  const visibleTabs = filterByWorkspaceIds(tabs, workspaceScope ? scopedPadIds : null);
+  const workspaceFiltered = Boolean(workspaceScope && scopedPadIds);
 
   const [excalidrawAPI, excalidrawRefCallback] = useCallbackRefState<ExcalidrawImperativeAPI>();
   const [trashOpen, setTrashOpen] = useState(false);
@@ -650,7 +684,9 @@ export default function App() {
           onAdd: () => { setUnifiedAddOpen(true); closeDrawerOnMobile(); },
           onTheme: () => { setThemePickerOpen(true); closeDrawerOnMobile(); },
         }}
-        tabs={tabs}
+        tabs={visibleTabs}
+        workspaceFiltered={workspaceFiltered}
+        onShowAllWorkspaces={() => setWorkspaceScope(null)}
         folders={folders}
         selectedTabId={selectedTabId ?? ''}
         isAuthenticated={isAuthenticated ?? false}
@@ -973,7 +1009,9 @@ export default function App() {
         <Dashboard
           initialView={dashboardInitialView}
           leftOffset={sidebarWidth}
-          tabs={tabs}
+          tabs={visibleTabs}
+          workspaceFiltered={workspaceFiltered}
+          onShowAllWorkspaces={() => setWorkspaceScope(null)}
           folders={folders}
           selectedTabId={selectedTabId ?? ''}
           onSelectPad={(padId) => { selectTab(padId); setDashboardOpen(false); }}
@@ -1008,7 +1046,7 @@ export default function App() {
 
       {commandPaletteOpen && isAuthenticated && (
         <Suspense fallback={null}><CommandPalette
-          tabs={tabs}
+          tabs={visibleTabs}
           onSelectPad={selectTab}
           onClose={() => setCommandPaletteOpen(false)}
           onNewCanvas={() => createNewPadAsync()}

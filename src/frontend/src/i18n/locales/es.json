@@ -1996,6 +1996,10 @@
   "workspaces": {
     "title": "Espacios de trabajo",
     "switcherLabel": "Espacio de trabajo: {{name}}",
+    "all": "Todos los espacios",
+    "emptyTitle": "Ningún pad en este espacio",
+    "emptyDescription": "Los pads guardados en este espacio de trabajo aparecerán aquí. Crea un pad o vuelve a Todos para ver toda tu biblioteca.",
+    "showAll": "Mostrar todos los pads",
     "create": "Crear",
     "newPlaceholder": "Nuevo espacio…",
     "members": "{{count}} miembro(s)",

@@ -1,8 +1,13 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronDown, Plus } from "lucide-react";
+import { Check, ChevronDown, Layers, Plus } from "lucide-react";
 import { apiRequest } from "../api/client";
+import {
+  WORKSPACE_CHANGED_EVENT,
+  getWorkspaceScope,
+  setWorkspaceScope,
+} from "../lib/workspaceScope";
 import "./WorkspaceSwitcher.scss";
 
 /**
@@ -10,10 +15,13 @@ import "./WorkspaceSwitcher.scss";
  * under the sidebar header: current workspace, role, and a small menu
  * to switch or create one. Cmd/Ctrl+Shift+W (registry handler in App)
  * toggles the menu through a window event so the sidebar owns no
- * extra state. Switching persists server-side (active_workspace_id)
- * and broadcasts `alcove:workspace-changed`. The backend scopes
- * pad/search/RAG/export/MCP reads when given a workspace_id (#62
- * lot 2); the web UI does not pass one yet, so nothing re-renders.
+ * extra state. The selection is an optional filter (#62 UI lot):
+ * "Tous" (the default) passes no workspace_id anywhere, so lists and
+ * search keep the exact legacy behaviour; picking a workspace
+ * persists locally (lib/workspaceScope), still activates server-side
+ * (active_workspace_id), and broadcasts `alcove:workspace-changed`
+ * so pad lists and search re-scope. Picking "Tous" only clears the
+ * local filter, it never rewrites server state.
  *
  * The menu is portalled to <body> and fixed-positioned from the button
  * rect: the sidebar is `overflow: hidden` (58px rail when collapsed),
@@ -38,12 +46,15 @@ interface WorkspaceList {
 }
 
 export const WORKSPACE_SWITCHER_EVENT = "alcove:workspace-switcher";
-export const WORKSPACE_CHANGED_EVENT = "alcove:workspace-changed";
+export { WORKSPACE_CHANGED_EVENT };
 
 const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = false }) => {
   const { t } = useTranslation();
   const [items, setItems] = useState<WorkspaceSummary[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  // Filter scope: null = Tous (unscoped). Deliberately NOT seeded from
+  // the server active_workspace_id: rolling this out must not suddenly
+  // hide pads (unassigned/shared) from users who never picked a filter.
+  const [scopeId, setScopeId] = useState<string | null>(() => getWorkspaceScope());
   const [open, setOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,7 +68,15 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
     try {
       const data = await apiRequest<WorkspaceList>("/api/workspaces");
       setItems(data.workspaces);
-      setActiveId(data.active_workspace_id ?? data.workspaces[0]?.id ?? null);
+      // A persisted scope pointing at a deleted/revoked workspace
+      // falls back to Tous instead of filtering everything out.
+      const scope = getWorkspaceScope();
+      if (scope && !data.workspaces.some((w) => w.id === scope)) {
+        setWorkspaceScope(null);
+        setScopeId(null);
+      } else {
+        setScopeId(scope);
+      }
       setError(false);
     } catch {
       // Unauthenticated/demo or backend without #62 yet: stay invisible
@@ -122,17 +141,28 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
     };
   }, [open]);
 
-  const active = items.find((w) => w.id === activeId) ?? items[0];
-  if (error || !active) return null;
+  const active = items.find((w) => w.id === scopeId) ?? null;
+  if (error || items.length === 0) return null;
+  const activeName = active ? active.name : t("workspaces.all");
+
+  const selectAll = () => {
+    setOpen(false);
+    if (scopeId === null) return;
+    setScopeId(null);
+    setWorkspaceScope(null);
+  };
 
   const activate = async (ws: WorkspaceSummary) => {
     setOpen(false);
-    if (ws.id === active.id) return;
-    setActiveId(ws.id);
+    if (ws.id === scopeId) return;
+    const previous = scopeId;
+    setScopeId(ws.id);
+    setWorkspaceScope(ws.id);
     try {
       await apiRequest(`/api/workspaces/${ws.id}/activate`, { method: "POST" });
-      window.dispatchEvent(new CustomEvent(WORKSPACE_CHANGED_EVENT, { detail: { id: ws.id } }));
     } catch {
+      setScopeId(previous);
+      setWorkspaceScope(previous);
       void load();
     }
   };
@@ -147,10 +177,10 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
         body: { name },
       });
       setItems((prev) => [...prev, ws]);
-      setActiveId(ws.id);
+      setScopeId(ws.id);
+      setWorkspaceScope(ws.id);
       setNewName("");
       setOpen(false);
-      window.dispatchEvent(new CustomEvent(WORKSPACE_CHANGED_EVENT, { detail: { id: ws.id } }));
     } catch {
       void load();
     } finally {
@@ -166,17 +196,21 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
         className="ws-switcher__button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={t("workspaces.switcherLabel", { name: active.name })}
-        title={collapsed ? active.name : undefined}
+        aria-label={t("workspaces.switcherLabel", { name: activeName })}
+        title={collapsed ? activeName : undefined}
         onClick={() => setOpen((v) => !v)}
       >
         <span className="ws-switcher__mark" aria-hidden="true">
-          {active.name.trim().charAt(0).toUpperCase() || "A"}
+          {active
+            ? active.name.trim().charAt(0).toUpperCase() || "A"
+            : <Layers size={13} />}
         </span>
         {!collapsed && (
           <>
-            <span className="ws-switcher__name">{active.name}</span>
-            <span className="ws-switcher__role">{t(`workspaces.role.${active.role}`)}</span>
+            <span className="ws-switcher__name">{activeName}</span>
+            {active && (
+              <span className="ws-switcher__role">{t(`workspaces.role.${active.role}`)}</span>
+            )}
             <ChevronDown size={14} aria-hidden="true" />
           </>
         )}
@@ -192,12 +226,25 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
             : { visibility: "hidden" as const }}
         >
           <div className="ws-switcher__menu-title">{t("workspaces.title")}</div>
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={scopeId === null}
+            className="ws-switcher__item"
+            onClick={selectAll}
+          >
+            <span className="ws-switcher__mark ws-switcher__mark--sm" aria-hidden="true">
+              <Layers size={11} />
+            </span>
+            <span className="ws-switcher__item-name">{t("workspaces.all")}</span>
+            {scopeId === null && <Check size={14} aria-hidden="true" />}
+          </button>
           {items.map((ws) => (
             <button
               key={ws.id}
               type="button"
               role="menuitemradio"
-              aria-checked={ws.id === active.id}
+              aria-checked={ws.id === scopeId}
               className="ws-switcher__item"
               onClick={() => void activate(ws)}
             >
@@ -213,7 +260,7 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
                 {" · "}
                 {ws.member_count}
               </span>
-              {ws.id === active.id && <Check size={14} aria-hidden="true" />}
+              {ws.id === scopeId && <Check size={14} aria-hidden="true" />}
             </button>
           ))}
           <div className="ws-switcher__create">

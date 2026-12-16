@@ -1996,6 +1996,10 @@
   "workspaces": {
     "title": "Arbeitsbereiche",
     "switcherLabel": "Arbeitsbereich: {{name}}",
+    "all": "Alle Arbeitsbereiche",
+    "emptyTitle": "Keine Pads in diesem Arbeitsbereich",
+    "emptyDescription": "Pads, die in diesem Arbeitsbereich abgelegt sind, erscheinen hier. Erstelle ein Pad oder wechsle zurück zu Alle, um deine ganze Bibliothek zu sehen.",
+    "showAll": "Alle Pads anzeigen",
     "create": "Erstellen",
     "newPlaceholder": "Neuer Arbeitsbereich…",
     "members": "{{count}} Mitglied(er)",

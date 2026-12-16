@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Dashboard from './Dashboard';
 import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
 
@@ -144,5 +144,43 @@ describe("Dashboard accessibility", () => {
     const [tag] = screen.getAllByRole("button", { name: /dashboard\.filterByTag/ });
     expect(open?.contains(tag ?? null)).toBe(false);
     expect(tag).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+describe('Dashboard workspace empty state (#62)', () => {
+  beforeEach(() => {
+    apiFetch.mockReset();
+    apiFetch.mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true,
+        json: async () => (url.includes('/previews') ? previewsPayload : { counts: {} }),
+      }),
+    );
+    localStorage.clear();
+  });
+
+  it('guides back to Tous when the selected workspace has no pads', async () => {
+    const onShowAll = vi.fn();
+    render(
+      <Dashboard
+        tabs={[]}
+        workspaceFiltered
+        onShowAllWorkspaces={onShowAll}
+        selectedTabId=""
+        onSelectPad={vi.fn()}
+        onUnifiedAdd={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText('workspaces.emptyTitle')).toBeInTheDocument();
+    expect(screen.getByText('workspaces.emptyDescription')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'workspaces.showAll' }));
+    expect(onShowAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the plain no-results state when unscoped (Tous)', async () => {
+    renderDashboard([]);
+    expect(await screen.findByText('search.noResults')).toBeInTheDocument();
+    expect(screen.queryByText('workspaces.emptyTitle')).toBeNull();
   });
 });

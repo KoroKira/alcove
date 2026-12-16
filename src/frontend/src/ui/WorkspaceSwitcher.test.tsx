@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import WorkspaceSwitcher, { WORKSPACE_SWITCHER_EVENT } from "./WorkspaceSwitcher";
+import { WORKSPACE_SCOPE_KEY, getWorkspaceScope } from "../lib/workspaceScope";
 
 const personal = {
   id: "ws-1", name: "Personnel", description: null, owner_id: "u1",
@@ -30,15 +31,23 @@ function mockFetch() {
   return fetchMock;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 
 describe("WorkspaceSwitcher (#62 lot 1)", () => {
-  it("shows the active workspace and switches through the menu", async () => {
+  it("defaults to Tous (unscoped) and filters+persist when picking a workspace", async () => {
     const fetchMock = mockFetch();
     render(<WorkspaceSwitcher />);
     const button = await screen.findByRole("button", { name: /workspaces\.switcherLabel/ });
-    expect(button).toHaveTextContent("Personnel");
+    // Default rollout: no local scope = Tous, even though the server
+    // reports an active workspace; nothing is hidden by surprise.
+    expect(button).toHaveTextContent("workspaces.all");
+    expect(getWorkspaceScope()).toBeNull();
     fireEvent.click(button);
+    const all = await screen.findByRole("menuitemradio", { name: /workspaces\.all/ });
+    expect(all).toHaveAttribute("aria-checked", "true");
     const item = await screen.findByRole("menuitemradio", { name: /Thermo/ });
     expect(item).toHaveAttribute("aria-checked", "false");
     fireEvent.click(item);
@@ -47,6 +56,26 @@ describe("WorkspaceSwitcher (#62 lot 1)", () => {
       expect.objectContaining({ method: "POST" }),
     ));
     await waitFor(() => expect(button).toHaveTextContent("Thermo"));
+    expect(localStorage.getItem(WORKSPACE_SCOPE_KEY)).toBe("ws-2");
+    // Back to Tous: local filter cleared, no server call needed.
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /workspaces\.all/ }));
+    await waitFor(() => expect(button).toHaveTextContent("workspaces.all"));
+    expect(getWorkspaceScope()).toBeNull();
+  });
+
+  it("restores a persisted scope and drops a stale one", async () => {
+    localStorage.setItem(WORKSPACE_SCOPE_KEY, "ws-2");
+    mockFetch();
+    const { unmount } = render(<WorkspaceSwitcher />);
+    const button = await screen.findByRole("button", { name: /workspaces\.switcherLabel/ });
+    await waitFor(() => expect(button).toHaveTextContent("Thermo"));
+    unmount();
+    localStorage.setItem(WORKSPACE_SCOPE_KEY, "ws-gone");
+    render(<WorkspaceSwitcher />);
+    const button2 = await screen.findByRole("button", { name: /workspaces\.switcherLabel/ });
+    await waitFor(() => expect(button2).toHaveTextContent("workspaces.all"));
+    expect(getWorkspaceScope()).toBeNull();
   });
 
   it("opens from the keyboard-shortcut event and creates a workspace", async () => {
@@ -62,6 +91,7 @@ describe("WorkspaceSwitcher (#62 lot 1)", () => {
       expect.objectContaining({ method: "POST", body: JSON.stringify({ name: "Recherche" }) }),
     ));
     await waitFor(() => expect(screen.getByRole("button", { name: /workspaces\.switcherLabel/ })).toHaveTextContent("Recherche"));
+    expect(localStorage.getItem(WORKSPACE_SCOPE_KEY)).toBe("ws-3");
   });
 
   it("renders the rail menu in a body portal, outside the clipping sidebar", async () => {

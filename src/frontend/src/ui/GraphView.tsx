@@ -3,6 +3,8 @@ import { X, Network, Search, SlidersHorizontal } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { searchRag } from '../lib/rag';
 import { api, apiV1 } from '../api/client';
+import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
+import { withWorkspaceScope } from '../lib/workspaceScope';
 import './GraphView.scss';
 
 interface GraphNode {
@@ -95,6 +97,7 @@ const GROUP_PRESETS_KEY = 'alcove-graph-group-presets';
 
 const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
   const { t, i18n } = useTranslation();
+  const workspaceScope = useWorkspaceScope();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nodesRef  = useRef<GraphNode[]>([]);
   const edgesRef  = useRef<GraphEdge[]>([]);
@@ -166,10 +169,10 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
           if (raw.startsWith('~')) {
             const q = raw.slice(1).trim();
             if (q.length < 2) return;
-            const matches = await searchRag(q, 40);
+            const matches = await searchRag(q, 40, { workspaceId: workspaceScope });
             ids = matches.filter(m => m.score >= SEMANTIC_MIN_SCORE).map(m => m.pad_id);
           } else {
-            const results = await apiV1.search(raw);
+            const results = await apiV1.search(raw, 50, workspaceScope);
             ids = results.map(m => m.pad_id);
           }
           if (groupReqIdRef.current[g.id] !== reqId) return; // superseded by a newer query
@@ -186,7 +189,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       }, 400);
     });
     return () => timers.forEach(t => { if (t) clearTimeout(t); });
-  }, [groups, requestDraw]);
+  }, [groups, requestDraw, workspaceScope]);
 
   const addGroup = useCallback(() => {
     setGroups(gs => [...gs, {
@@ -487,7 +490,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
 
   // ── Load data ─────────────────────────────────────────────────────────────
   useEffect(() => {
-    api.get<{ nodes: Array<Omit<GraphNode, 'x' | 'y' | 'vx' | 'vy'>>; edges: GraphEdge[]; indexed_nodes?: number }>('/api/pad/graph')
+    api.get<{ nodes: Array<Omit<GraphNode, 'x' | 'y' | 'vx' | 'vy'>>; edges: GraphEdge[]; indexed_nodes?: number }>(withWorkspaceScope('/api/pad/graph', workspaceScope))
       .then(({ nodes, edges, indexed_nodes }) => {
         const W = canvasRef.current?.width  || 800;
         const H = canvasRef.current?.height || 600;
@@ -526,7 +529,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         loop();
       })
       .catch((error) => { setLoadError(error instanceof Error ? error.message : String(error)); setLoading(false); });
-  }, [loop]);
+  }, [loop, workspaceScope]);
 
   // ── Canvas resize ─────────────────────────────────────────────────────────
   useEffect(() => {
