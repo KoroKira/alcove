@@ -40,7 +40,7 @@ services:
       - pad-network
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406
+    image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
     container_name: keycloak
     command: start
     environment:
@@ -69,7 +69,7 @@ services:
       - pad-network
 
   coder:
-    image: ghcr.io/coder/coder:v2.40.1@sha256:6b9775ff95e561d6ed4777fc14be397682d0c5e91673e40e3e7c84eb31f06cf5
+    image: ghcr.io/coder/coder:v2.40.2@sha256:16a783a01a206a836e1fce306786b49f54c75b772aeb0fe98cc95853d033fdb5
     container_name: coder
     environment:
       CODER_ACCESS_URL: http://localhost:${CODER_PORT}

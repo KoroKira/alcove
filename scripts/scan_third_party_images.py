@@ -12,8 +12,11 @@ carry the production data). A "fixable" finding here means the distro
 package fix exists, not that a rebuilt upstream image exists yet.
 
 Measured 2026-12-16 (trivy 0.77.0, DB of the day) on the 7 digest-pinned
-third-party images referenced by the compose files: fixable HIGH rows on
-every image (204 rows total), fixable CRITICAL on nginx/pgvector/postgres,
+third-party images referenced by the compose files, after the same-day
+pin-bump lot (nginx 1.31.11-alpine, postgres 16.16-bookworm rebuilt
+digest, keycloak 26.8.3, coder v2.40.2): 116 fixable HIGH rows total
+(204 before), fixable CRITICAL only on pgvector/postgres (gosu Go
+stdlib, no patched upstream rebuild yet; pgvector 1.0.0 scans the same),
 unfixed CRITICAL/HIGH on the Debian-based postgres/pgvector. Blocking CI
 on fixable HIGH would be permanently red and would pressure unsafe pin
 bumps, so the gate is deliberately narrower and documented:

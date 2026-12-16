@@ -1,29 +1,23 @@
 {
-  "_comment": "Dated baseline for scripts/scan_third_party_images.py (issue #112). One entry per image-digest + finding, never a global ignore: a pin bump changes the digest and the entry stops matching, an expired entry stops applying and CI goes red. Measured 2026-12-16 with trivy 0.77.0. Delete an entry in the same PR that bumps the pin past the finding; renew only with a fresh statement.",
+  "_comment": "Dated baseline for scripts/scan_third_party_images.py (issue #112). One entry per image-digest + finding, never a global ignore: a pin bump changes the digest and the entry stops matching, an expired entry stops applying and CI goes red. Measured 2026-12-16 with trivy 0.77.0; pin-bump lot the same day removed the nginx entry (1.31.0 -> 1.31.11-alpine, fixable CRITICAL 1 -> 0, HIGH 70 -> 3) and refreshed the postgres digest (16.16-bookworm rebuilt upstream 2026-12-16, fixable HIGH 52 -> 37) without clearing the gosu finding below. Delete an entry in the same PR that bumps the pin past the finding; renew only with a fresh statement.",
   "entries": [
     {
       "expires": "2027-01-15",
-      "image": "nginx:1.31.0-alpine@sha256:2f07d83bf561b506400dc183b1b2003803e39efbd22451f848adaba14d28c7c7",
-      "statement": "brotli-libs 1.2.0-r0, Alpine fix 1.2.1-r0 exists but no rebuilt nginx image pinned yet; landing/demo static file serving only. Fix = pin-bump lot with before/after scan, before expiry.",
-      "vulnerability_id": "CVE-2026-111497"
-    },
-    {
-      "expires": "2027-01-15",
       "image": "pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f",
-      "statement": "Go stdlib v1.24.6 in the gosu helper binary, fix exists upstream; production database image, pin bump needs the data-safety checks of a database lot (dump/restore drill), not a drive-by. Fix = pin-bump lot before expiry.",
+      "statement": "Go stdlib v1.24.6 in the gosu helper binary, fix exists upstream; production database image. Re-checked 2026-12-16: no 0.8.x rebuild since 2026-11-12, and the only newer pin (1.0.0-pg16-bookworm, extension major) scans identically (fixable CRITICAL 1, HIGH 52, plus the snakeoil secret appears), so it buys no security and is not taken as a drive-by. Fix = upstream rebuild with patched gosu, or a deliberate pgvector 1.0 lot with ALTER EXTENSION + restore drill, before expiry.",
       "vulnerability_id": "CVE-2025-68121"
     },
     {
       "expires": "2027-01-15",
-      "image": "postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37",
-      "statement": "Same Go stdlib v1.24.6 gosu binary as pgvector (shared postgres base); Keycloak/test/friends database image. Fix = same pin-bump lot as pgvector, before expiry.",
+      "image": "postgres:16.16-bookworm@sha256:8689d381567b857f523c0ec651a5b9143b352dc8b6c96c6823c566ba54a7458a",
+      "statement": "Same Go stdlib v1.24.6 gosu binary as pgvector (shared postgres base), still present in the 2026-12-16 upstream rebuild of 16.16-bookworm pinned here (gosu 1.20 go1.24.6 verified in-image); Keycloak/test/friends database image. Fix = next upstream rebuild with patched gosu, before expiry.",
       "vulnerability_id": "CVE-2025-68121"
     },
     {
       "expires": "2027-01-15",
-      "image": "postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37",
+      "image": "postgres:16.16-bookworm@sha256:8689d381567b857f523c0ec651a5b9143b352dc8b6c96c6823c566ba54a7458a",
       "secret_rule": "private-key",
-      "statement": "Debian ssl-cert snakeoil default key shipped inside the upstream postgres image, not an Alcove secret; re-check on every pin bump that it stays the upstream default and nothing of ours.",
+      "statement": "Debian ssl-cert snakeoil default key shipped inside the upstream postgres image, not an Alcove secret; re-checked on the 2026-12-16 pin bump, still the upstream default path and nothing of ours.",
       "target": "/etc/ssl/private/ssl-cert-snakeoil.key"
     }
   ]
