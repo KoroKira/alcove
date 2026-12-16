@@ -684,12 +684,12 @@ export default function AIPanel({
             >
               <Search size={12} /> {t('ai.ragMode')}
             </Button>
-            <IconButton size="sm" label={t('ai.memoryTabTitle')}
+            <Button variant="ghost" size="sm" aria-label={t('ai.memoryTabTitle')}
               className={`ai-panel__mode-tab${panelMode === 'memory' ? ' ai-panel__mode-tab--active' : ''}`}
               onClick={() => setPanelMode('memory')}
             >
               <Brain size={12} /> {t('ai.memoryMode')}
-            </IconButton>
+            </Button>
           </div>
 
           {/* ── CHAT MODE ── */}
@@ -706,14 +706,14 @@ export default function AIPanel({
                   <span>{t('ai.convHistory')}</span>
                   {conversations.length > 0 && <span className="ai-panel__conv-count">{conversations.length}</span>}
                 </Button>
-                <IconButton size="sm" label={t('ai.convNew')}
+                <Button variant="ghost" size="sm"
                   className="ai-panel__conv-btn"
                   onClick={newConversation}
                   disabled={messages.length === 0 && !activeConvId}
                 >
                   <Plus size={13} />
                   <span>{t('ai.convNew')}</span>
-                </IconButton>
+                </Button>
               </div>
 
               {showHistory && (

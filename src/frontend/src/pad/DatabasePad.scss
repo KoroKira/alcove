@@ -101,6 +101,14 @@
   &__th-add { width: 40px; }
 
   &__col-head { align-items: center; display: flex; gap: var(--ap-space-1); padding: 0 var(--ap-space-1); }
+  /* Column floor: without it the table squeezes every column to fit
+     (69px columns, 10px-wide header inputs at 390px) instead of letting
+     the wrap scroll horizontally. */
+  &__table th, &__table td { min-width: 148px; }
+  &__table th.dbpad__th-num, &__table td.dbpad__td-num { min-width: 42px; }
+  &__table th.dbpad__th-add { min-width: 40px; }
+  &__table td:last-child { min-width: 40px; }
+  &__col-name { flex: 1; min-width: 0; }
 
   /* Cell/header editors compose the Input primitive, flattened into the grid. */
   &__col-name, &__cell {
@@ -213,4 +221,33 @@
     margin-top: var(--ap-space-1);
     padding: var(--ap-space-1) var(--ap-space-2);
   }
+}
+
+
+/* ── Mobile #117 (anti-slop lot 10, audit 390/360px) ─────────────────────
+   Board toolbar overflowed: group-by select ended at 428px and the
+   add-row button sat entirely off-screen (left 452px) at 390/360px.
+   Selects were 12px (component specificity beats the global 16px
+   anti-iOS-zoom rule). Row/column delete buttons are hover-only. */
+@media (max-width: 768px) {
+  .dbpad__toolbar { flex-wrap: wrap; padding: var(--ap-space-2) var(--ap-space-3); }
+  .dbpad__groupby {
+    order: 3;
+    flex: 1 1 100%;
+    min-width: 0;
+    select { flex: 1; min-width: 0; font-size: 16px; }
+  }
+  .dbpad__card-move { font-size: 16px; min-height: 44px; }
+
+  .dbpad__table-wrap { padding: var(--ap-space-3); -webkit-overflow-scrolling: touch; }
+  .dbpad__board { scroll-snap-type: x mandatory; scroll-padding-left: var(--ap-space-4); -webkit-overflow-scrolling: touch; }
+  .dbpad__board-col { scroll-snap-align: start; }
+
+  /* Touch has no hover: deletes must be visible, with a 44px target.
+     The number column widens so the button does not cover the cell. */
+  .dbpad__col-del, .dbpad__row-del { opacity: 0.55; }
+  .dbpad__table th.dbpad__th-num, .dbpad__table td.dbpad__td-num { min-width: 52px; width: 52px; }
+  .dbpad__th-add { width: 48px; }
+  .dbpad__table th.dbpad__th-add { min-width: 48px; }
+  .dbpad__table td:last-child { min-width: 48px; }
 }

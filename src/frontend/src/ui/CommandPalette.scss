@@ -20,7 +20,7 @@
   max-height: 62vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   overflow: hidden;
 
   &__input-wrap {
@@ -138,7 +138,7 @@
     font-size: 14px;
   }
 }
-.command-palette__item-excerpt{display:block;font-size:var(--ap-text-xs,12px);color:var(--ap-text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:420px;margin-top:2px;}
+.command-palette__item-excerpt{display:block;font-size:var(--ap-text-xs,12px);color:var(--ap-text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(420px,100%);margin-top:2px;}
 
 /* Phone (issue #117): anchor to the top so the input and first results
    stay visible above the virtual keyboard. */
@@ -153,4 +153,13 @@
   .command-palette__item .ap-kbd { display: none; }
   .command-palette__input { min-width: 0; }
   .command-palette__item { min-height: 48px; }
+}
+
+/* Anti-slop lot 10: the global _responsive.scss width (100vw - 16px)
+   loses to this file's min(640px, 92vw), leaving 361px at 390px.
+   Restate it here; the type badge eats ~90px of title on a phone. */
+@media (max-width: 768px) {
+  .command-palette { width: calc(100vw - 16px); max-width: calc(100vw - 16px); box-sizing: border-box; }
+  .command-palette__item-badge { display: none; }
+  .command-palette__item-label { min-width: 0; }
 }
