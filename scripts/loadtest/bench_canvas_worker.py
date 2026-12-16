@@ -12,6 +12,13 @@ the canvas worker does for every realtime ``scene_update`` message:
 - ``drag_second``  60 incremental messages back to back, each paying
   reconcile + cache dumps + cache loads (what an unthrottled 60 fps drag
   used to ask of the worker, minus Redis/DB round trips)
+- ``reconcile_indexed``  the same 1-element diff applied through the
+  worker-held ``ElementIndex`` (O(diff), in place)
+- ``drag_second_debounced``  60 indexed applies + ONE cache dumps: the
+  in-memory worker state with debounced flush (structural lot, #55).
+  Excludes the per-message hmget freshness check and the flush eval
+  (Redis round trips, small fields) and the schema-validation walk the
+  fast path skips; includes the one flush a drag second pays.
 
 Pure stdlib: imports only ``workers/canvas_reconcile.py`` (no FastAPI /
 Redis / Postgres), so it runs anywhere Python 3.11+ does:
@@ -34,7 +41,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "backend"))
 
-from workers.canvas_reconcile import reconcile_elements  # noqa: E402
+from workers.canvas_reconcile import ElementIndex, reconcile_elements  # noqa: E402
 
 SIZES = (1_000, 5_000, 10_000)
 
@@ -42,9 +49,12 @@ SIZES = (1_000, 5_000, 10_000)
 # docs/CANVAS_PERFORMANCE.md. --check allows a further +20%.
 BUDGETS_MS = {
     # size: {metric: budget_ms}
-    1_000: {"reconcile_incremental": 2.0, "cache_dumps": 8.0, "cache_loads": 8.0},
-    5_000: {"reconcile_incremental": 8.0, "cache_dumps": 40.0, "cache_loads": 40.0},
-    10_000: {"reconcile_incremental": 16.0, "cache_dumps": 80.0, "cache_loads": 80.0},
+    1_000: {"reconcile_incremental": 2.0, "cache_dumps": 8.0, "cache_loads": 8.0,
+            "reconcile_indexed": 0.5, "drag_second_debounced": 12.0},
+    5_000: {"reconcile_incremental": 8.0, "cache_dumps": 40.0, "cache_loads": 40.0,
+            "reconcile_indexed": 0.5, "drag_second_debounced": 60.0},
+    10_000: {"reconcile_incremental": 16.0, "cache_dumps": 80.0, "cache_loads": 80.0,
+             "reconcile_indexed": 0.5, "drag_second_debounced": 120.0},
 }
 
 
@@ -125,6 +135,26 @@ def bench_size(n: int) -> dict:
             blob = json.dumps({"elements": current, "appState": pad["appState"], "files": {}})
             json.loads(blob)
 
+    # Indexed in-place apply: each call must carry a fresh version or
+    # the merge (correctly) reports no change and skips the replace.
+    indexed_elements = copy.deepcopy(elements)
+    index = ElementIndex.build(indexed_elements)
+    assert index is not None
+    counter = {"version": changed["version"]}
+
+    def apply_indexed():
+        counter["version"] += 1
+        moved = dict(changed, x=changed["x"] + counter["version"],
+                     version=counter["version"],
+                     versionNonce=changed["versionNonce"] + counter["version"])
+        assert index.apply([moved]) is True
+
+    def drag_second_debounced():
+        for _ in range(60):
+            apply_indexed()
+        json.dumps({"elements": indexed_elements,
+                    "appState": pad["appState"], "files": {}})
+
     return {
         "elements": n,
         "payload_bytes": len(serialized),
@@ -138,6 +168,8 @@ def bench_size(n: int) -> dict:
         "cache_dumps_ms": median_ms(lambda: json.dumps(pad), repeats),
         "cache_loads_ms": median_ms(lambda: json.loads(serialized), repeats),
         "drag_second_ms": median_ms(drag_second, 2),
+        "reconcile_indexed_ms": median_ms(apply_indexed, repeats * 4),
+        "drag_second_debounced_ms": median_ms(drag_second_debounced, 2),
     }
 
 
@@ -155,7 +187,8 @@ def main() -> int:
     else:
         print(f"{'elements':>8} {'payload':>10} {'diff':>7} "
               f"{'recon-inc':>10} {'recon-full=':>11} {'recon-full~':>11} "
-              f"{'dumps':>8} {'loads':>8} {'drag60':>9}")
+              f"{'dumps':>8} {'loads':>8} {'drag60':>9} "
+              f"{'recon-idx':>10} {'drag60-deb':>11}")
         for r in results:
             print(f"{r['elements']:>8} {r['payload_bytes']/1e6:>8.2f}MB "
                   f"{r['diff_payload_bytes']:>6}B "
@@ -163,7 +196,9 @@ def main() -> int:
                   f"{r['reconcile_full_identical_ms']:>9.2f}ms "
                   f"{r['reconcile_full_one_change_ms']:>9.2f}ms "
                   f"{r['cache_dumps_ms']:>6.2f}ms {r['cache_loads_ms']:>6.2f}ms "
-                  f"{r['drag_second_ms']:>7.0f}ms")
+                  f"{r['drag_second_ms']:>7.0f}ms "
+                  f"{r['reconcile_indexed_ms']:>8.3f}ms "
+                  f"{r['drag_second_debounced_ms']:>9.0f}ms")
 
     if args.check:
         failures = []

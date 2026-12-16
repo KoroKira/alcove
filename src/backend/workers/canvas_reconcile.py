@@ -174,3 +174,77 @@ def _reconcile_rebuild(
             reconciled_elements.append(server_elem)
 
     return order_by_fractional_index(reconciled_elements), has_changes
+
+
+class ElementIndex:
+    """Position index over a stored element list for O(diff) merges.
+
+    ``reconcile_elements`` rebuilds the id->position map and re-checks
+    fractional-index order on every call: O(pad) per realtime message
+    even for a 1-element drag diff (issue #55). A worker that holds the
+    pad in memory can build this index once and apply the common case
+    (existing elements, unchanged ``index``) in place in O(diff).
+
+    ``apply`` returns ``None`` without mutating anything when the diff
+    needs the full merge (new element, ``index`` change); the caller
+    then falls back to ``reconcile_elements`` and rebuilds the index.
+    Construction returns ``None`` (via ``build``) for stored lists the
+    fast path cannot represent: non-dict entries, missing/duplicate
+    ids, or a list not already in fractional-index order. Those pads
+    keep the exact legacy behaviour, including its handling of legacy
+    schema deviations.
+    """
+
+    __slots__ = ("elements", "positions")
+
+    def __init__(self, elements: List[JsonObject], positions: Dict[object, int]):
+        self.elements = elements
+        self.positions = positions
+
+    @classmethod
+    def build(cls, elements: object) -> Optional["ElementIndex"]:
+        if not isinstance(elements, list):
+            return None
+        positions: Dict[object, int] = {}
+        for position, elem in enumerate(elements):
+            if not isinstance(elem, dict):
+                return None
+            elem_id = elem.get("id")
+            if not elem_id or elem_id in positions:
+                return None
+            positions[elem_id] = position
+        if not _is_in_index_order(elements):
+            return None
+        return cls(elements, positions)
+
+    def apply(self, client_elements: List[JsonObject]) -> Optional[bool]:
+        """Merge a diff in place; True/False = changed, None = fallback."""
+        # Pre-scan (no mutation): anything the in-place merge cannot
+        # represent defers to reconcile_elements on the untouched list.
+        processed_ids = set()
+        accepted = []
+        for client_elem in client_elements:
+            elem_id = client_elem.get("id")
+            if not elem_id or elem_id in processed_ids:
+                continue
+            processed_ids.add(elem_id)
+            position = self.positions.get(elem_id)
+            if position is None:
+                return None  # new element: insertion + sort
+            server_elem = self.elements[position]
+            if should_discard_client_element(server_elem, client_elem):
+                continue
+            if client_elem.get("index") != server_elem.get("index"):
+                return None  # reorder: full merge sorts
+            accepted.append((position, server_elem, client_elem))
+
+        has_changes = False
+        for position, server_elem, client_elem in accepted:
+            if (
+                client_elem.get("version", 0) != server_elem.get("version", 0)
+                or client_elem.get("versionNonce", 0) != server_elem.get("versionNonce", 0)
+                or client_elem != server_elem
+            ):
+                has_changes = True
+            self.elements[position] = client_elem
+        return has_changes
