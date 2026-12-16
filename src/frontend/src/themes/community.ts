@@ -53,7 +53,7 @@ export interface ThemeValidationError {
     | 'too-large' | 'invalid-json' | 'not-an-object' | 'unknown-key'
     | 'bad-format' | 'unsupported-version' | 'bad-name' | 'bad-author'
     | 'bad-description' | 'bad-dark' | 'bad-tokens' | 'unknown-token'
-    | 'bad-token-value' | 'missing-token';
+    | 'bad-token-value' | 'missing-token' | 'low-contrast';
   /** Offending key/token when applicable, for the error message. */
   detail?: string;
 }
@@ -75,6 +75,68 @@ function cleanText(value: unknown, max: number): string | null {
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > max || UNSAFE_TEXT_RE.test(trimmed)) return null;
   return trimmed;
+}
+
+/**
+ * Contrast minimums (issue #36): WCAG AA 4.5:1 for every text token on
+ * the main surfaces and for text on the accent, 3:1 for the accent
+ * itself as a UI component (WCAG 1.4.11). A theme that would make text
+ * unreadable is rejected as a whole, like any other invalid file.
+ */
+export const CONTRAST_MINIMUMS: ReadonlyArray<{
+  fg: ThemeToken; bg: ThemeToken; min: number;
+}> = [
+  { fg: '--ap-text0', bg: '--ap-bg0', min: 4.5 },
+  { fg: '--ap-text0', bg: '--ap-bg1', min: 4.5 },
+  { fg: '--ap-text1', bg: '--ap-bg0', min: 4.5 },
+  { fg: '--ap-text1', bg: '--ap-bg1', min: 4.5 },
+  { fg: '--ap-text2', bg: '--ap-bg0', min: 4.5 },
+  { fg: '--ap-text2', bg: '--ap-bg1', min: 4.5 },
+  { fg: '--ap-on-accent', bg: '--ap-accent', min: 4.5 },
+  { fg: '--ap-accent', bg: '--ap-bg0', min: 3 },
+];
+
+function relativeLuminance(hex: string): number {
+  const n = parseInt(normalizeHex(hex).slice(1), 16);
+  const channel = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel((n >> 16) & 255)
+    + 0.7152 * channel((n >> 8) & 255)
+    + 0.0722 * channel(n & 255);
+}
+
+/** WCAG contrast ratio between two literal hex colours (1 to 21). */
+export function contrastRatio(a: string, b: string): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/**
+ * Check every contrast minimum whose two tokens are present. Pairs with
+ * an omitted token are skipped here (it inherits the brand base); the
+ * import flow re-checks the materialized theme so inherited tokens are
+ * covered too.
+ */
+export function checkThemeContrast(
+  vars: Partial<Record<ThemeToken, string>>,
+): ThemeValidationError[] {
+  const errors: ThemeValidationError[] = [];
+  for (const { fg, bg, min } of CONTRAST_MINIMUMS) {
+    const fgValue = vars[fg];
+    const bgValue = vars[bg];
+    if (!fgValue || !bgValue) continue;
+    const ratio = contrastRatio(fgValue, bgValue);
+    if (ratio < min) {
+      errors.push({
+        code: 'low-contrast',
+        detail: `${fg} / ${bg} (${ratio.toFixed(2)}:1 < ${min}:1)`,
+      });
+    }
+  }
+  return errors;
 }
 
 /** Validate an already-parsed JSON value against the v1 schema. */
@@ -129,6 +191,7 @@ export function validateCommunityTheme(raw: unknown): ThemeParseResult {
         errors.push({ code: 'missing-token', detail: required });
       }
     }
+    errors.push(...checkThemeContrast(tokens));
   }
 
   if (errors.length > 0 || !name || typeof obj.dark !== 'boolean') {
