@@ -13,7 +13,7 @@ USER_ID = uuid4()
 
 
 class FakeService:
-    async def get_me(self, user_id, session_user):
+    async def get_me(self, user_id, session_user, workspace_id=None):
         return {
             "id": str(USER_ID),
             "username": "alice",
@@ -28,7 +28,7 @@ class FakeService:
             "pads": [],
         }
 
-    async def list_pads(self, user_id):
+    async def list_pads(self, user_id, workspace_id=None):
         return [{
             "id": str(uuid4()),
             "owner_id": str(USER_ID),
@@ -48,7 +48,7 @@ class FakeService:
     async def get_pad_content(self, pad_id, user_id):
         raise PermissionDeniedError("Not authorized to access this pad")
 
-    async def search(self, user_id, query, limit=50):
+    async def search(self, user_id, query, limit=50, workspace_id=None):
         return [{"pad_id": "pad-1", "pad_name": "Notes", "name_match": True, "matches": []}]
 
 

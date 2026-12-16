@@ -102,6 +102,24 @@ are scoped per user and per operation:
 Use a fresh UUID per logical operation and reuse it only for retries
 of that operation.
 
+### Workspace scoping (`?workspace_id=`)
+
+`GET /api/v1/me`, `GET /api/v1/pads` and `GET /api/v1/search` accept an
+optional `workspace_id` query parameter (multi-workspace, issue #62).
+When present, only pads assigned to that workspace are returned; the
+caller must be a member of the workspace, otherwise the response is
+`404 not_found` (a non-member cannot tell whether the workspace
+exists). When absent, behaviour is unchanged: every pad the caller may
+read is returned. Scoping only narrows the readable set — workspace
+membership alone does not grant reading another member's pad, the
+sharing model below still decides that. The same optional parameter
+exists on the internal read endpoints (`/api/pad/search`, `graph`,
+`previews`, `activity`, `trash`, `duplicates`, `cluster-suggestions`,
+`export/zip`, `/api/ai/rag/indexable-list`) and as a `workspace_id`
+field on `POST /api/ai/rag/knn` and `POST /api/ai/related-pads`; MCP
+read tools take a `workspace_id` argument (see MCP.md,
+`list_workspaces`).
+
 ### Size limits
 
 Pad content is capped at **2 MB** of JSON per write (initial `content`

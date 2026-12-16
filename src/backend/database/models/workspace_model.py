@@ -1,14 +1,14 @@
-"""Multi-workspace model (issue #62, lot 1).
+"""Multi-workspace model (issue #62, lots 1-2).
 
 A workspace is a named container a user belongs to with a role
 (owner/admin/editor/viewer). Every user has exactly one default
 (``is_default``) workspace: the migration backfills it for existing
 users and assigns their legacy pads to it, so the pre-#62 behaviour
 (one personal space) is preserved bit for bit. ``pads.workspace_id``
-and ``users.active_workspace_id`` are nullable on purpose: lot 1 does
-not scope pad/search/RAG reads yet, it only records membership and
-which workspace the switcher has selected. Scoping those reads is
-lot 2 (see the PR description).
+and ``users.active_workspace_id`` are nullable on purpose. Lot 2
+scopes pad/search/RAG/export/MCP reads when the caller supplies a
+``workspace_id`` (membership checked, non-member 404); without one the
+pre-#62 unscoped behaviour is unchanged.
 """
 
 from sqlalchemy import (

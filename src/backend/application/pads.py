@@ -105,17 +105,28 @@ class PadQueryService:
         self.session = session
 
     @staticmethod
-    def readable_filter(user_id: Optional[UUID]):
+    def readable_filter(
+        user_id: Optional[UUID], workspace_id: Optional[UUID] = None
+    ):
         """Build the DB-level read boundary for a pad listing.
 
         Durable membership is authoritative for migrated pads. The legacy
         whitelist fallback is deliberately guarded by the absence of *any*
         membership row, so a stale whitelist cannot leak a pad after a member
         was removed or downgraded. Anonymous callers see only public pads.
+
+        ``workspace_id`` (#62 lot 2) narrows the boundary to pads assigned
+        to that workspace. It never widens it: callers must first pass the
+        id through ``application.workspaces.resolve_workspace_scope`` so a
+        non-member gets a 404, and pad-level sharing still decides which
+        pads inside the workspace this caller may read.
         """
         public = PadStore.sharing_policy == "public"
         if user_id is None:
-            return public
+            base = public
+            if workspace_id is not None:
+                base = and_(base, PadStore.workspace_id == workspace_id)
+            return base
 
         # Every grantable role can read, so the listing boundary is simply
         # "a non-expired direct grant OR a non-expired inherited folder
@@ -144,7 +155,7 @@ class PadQueryService:
             PadStore.sharing_policy == "whitelist",
             PadStore.whitelist.any(user_id),
         )
-        return and_(
+        readable = and_(
             PadStore.deleted_at.is_(None),
             or_(
                 public,
@@ -154,14 +165,20 @@ class PadQueryService:
                 legacy_whitelist,
             ),
         )
+        if workspace_id is not None:
+            readable = and_(readable, PadStore.workspace_id == workspace_id)
+        return readable
 
     async def list_accessible_stores(
         self,
         user_id: Optional[UUID],
         *,
         pad_type: Optional[str] = None,
+        workspace_id: Optional[UUID] = None,
     ) -> List[PadStore]:
-        stmt = select(PadStore).where(self.readable_filter(user_id))
+        stmt = select(PadStore).where(
+            self.readable_filter(user_id, workspace_id)
+        )
         if pad_type is not None:
             stmt = stmt.where(PadStore.pad_type == pad_type)
         stmt = stmt.order_by(PadStore.created_at)
@@ -187,8 +204,12 @@ class PadQueryService:
         pad = await self.get_pad(pad_id, user_id)
         return pad, pad_content(pad, user_id)
 
-    async def list_pads(self, user_id: UUID) -> List[PadSummaryDict]:
-        stores = await self.list_accessible_stores(user_id)
+    async def list_pads(
+        self, user_id: UUID, workspace_id: Optional[UUID] = None
+    ) -> List[PadSummaryDict]:
+        stores = await self.list_accessible_stores(
+            user_id, workspace_id=workspace_id
+        )
         return [pad_summary(store) for store in stores]
 
     async def list_capture_destinations(
@@ -260,7 +281,12 @@ class PadQueryService:
                 break
         return destinations
 
-    async def get_me(self, user_id: UUID, session_user: Principal) -> MeDict:
+    async def get_me(
+        self,
+        user_id: UUID,
+        session_user: Principal,
+        workspace_id: Optional[UUID] = None,
+    ) -> MeDict:
         user = await User.get_by_id(self.session, user_id)
         if not user or not user._store:
             raise ResourceNotFoundError("User not found")
@@ -275,15 +301,23 @@ class PadQueryService:
             "roles": session_user.roles,
             "last_selected_pad": str(user.last_selected_pad) if user.last_selected_pad else None,
             "folders": list(user._store.folders or []),
-            "pads": await self.list_pads(user_id),
+            "pads": await self.list_pads(user_id, workspace_id),
         }
 
-    async def search(self, user_id: UUID, query: str, limit: int = 50) -> List[SearchResultDict]:
+    async def search(
+        self,
+        user_id: UUID,
+        query: str,
+        limit: int = 50,
+        workspace_id: Optional[UUID] = None,
+    ) -> List[SearchResultDict]:
         query = query.strip().lower()
         if len(query) < 2:
             return []
 
-        stores = await self.list_accessible_stores(user_id)
+        stores = await self.list_accessible_stores(
+            user_id, workspace_id=workspace_id
+        )
         results = []
         for store in stores:
             pad_type = getattr(store, "pad_type", "canvas") or "canvas"

@@ -87,19 +87,26 @@ class PadEmbedding(Base, BaseModel):
             ))
 
     @classmethod
-    async def get_all_for_owner(cls, session: AsyncSession, owner_id: UUID):
-        """Legacy JSONB read path: every readable chunk (visibility-filtered)."""
+    async def get_all_for_owner(
+        cls, session: AsyncSession, owner_id: UUID, workspace_id=None
+    ):
+        """Legacy JSONB read path: every readable chunk (visibility-filtered).
+
+        ``workspace_id`` (#62 lot 2) narrows to chunks of pads assigned
+        to that workspace; membership is checked by the caller through
+        ``resolve_workspace_scope``.
+        """
         from .pad_model import PadStore
         from application.pads import PadQueryService
         stmt = (
             select(cls.pad_id, cls.chunk_text, cls.embedding, PadStore.display_name)
             .join(PadStore, PadStore.id == cls.pad_id)
-            .where(PadQueryService.readable_filter(owner_id))
+            .where(PadQueryService.readable_filter(owner_id, workspace_id))
         )
         return (await session.execute(stmt)).all()
 
     @classmethod
-    def _knn_stmt(cls, owner_id, query_vec, limit, extra_filters=()):
+    def _knn_stmt(cls, owner_id, query_vec, limit, extra_filters=(), workspace_id=None):
         from .pad_model import PadStore
         from application.pads import PadQueryService
         distance = cls.embedding_vec.op("<=>", return_type=Float)(list(query_vec))
@@ -110,7 +117,7 @@ class PadEmbedding(Base, BaseModel):
             )
             .join(PadStore, PadStore.id == cls.pad_id)
             .where(
-                PadQueryService.readable_filter(owner_id),
+                PadQueryService.readable_filter(owner_id, workspace_id),
                 cls.embedding_vec.is_not(None),
                 *extra_filters,
             )
@@ -119,14 +126,24 @@ class PadEmbedding(Base, BaseModel):
         )
 
     @classmethod
-    async def knn(cls, session: AsyncSession, owner_id: UUID, query_vec, limit: int):
+    async def knn(
+        cls, session: AsyncSession, owner_id: UUID, query_vec, limit: int,
+        workspace_id=None,
+    ):
         """pgvector KNN over readable chunks; score = cosine similarity."""
-        return (await session.execute(cls._knn_stmt(owner_id, query_vec, limit))).all()
+        return (await session.execute(
+            cls._knn_stmt(owner_id, query_vec, limit, workspace_id=workspace_id)
+        )).all()
 
     @classmethod
-    async def semantic_top_chunks(cls, session, owner_id, query_vec, filters, limit=200):
+    async def semantic_top_chunks(
+        cls, session, owner_id, query_vec, filters, limit=200, workspace_id=None
+    ):
         """Top semantic chunks for hybrid search; caller keeps best per pad
         and fuses with the unchanged lexical ranking."""
         return (await session.execute(
-            cls._knn_stmt(owner_id, query_vec, limit, tuple(filters))
+            cls._knn_stmt(
+                owner_id, query_vec, limit, tuple(filters),
+                workspace_id=workspace_id,
+            )
         )).all()

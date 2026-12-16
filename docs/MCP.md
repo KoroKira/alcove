@@ -6,6 +6,7 @@ La connexion donne accès aux pads du compte authentifié, jamais à ceux d'un a
 
 | Outil | Utilisation | Permission |
 |---|---|---|
+| `list_workspaces` | Lister les workspaces du compte (id, nom, rôle, défaut/actif) | Lecture |
 | `workspace_overview` | Comprendre l'organisation : types de pads, dossiers, tags | Lecture |
 | `search_pads` | Rechercher : hybride (sens + mots exacts des titres, tags, dossiers et contenu), un résultat par pad ; filtres `folder`, `tag`, `exclude_folders`, `exclude_tags` | Lecture |
 | `read_pad` | Lire un pad de n'importe quel type (texte, wikilinks résolus, dossier, tags) | Lecture |
@@ -16,6 +17,14 @@ La connexion donne accès aux pads du compte authentifié, jamais à ceux d'un a
 | `append_to_pad` | Ajouter du texte à la fin d'un document existant | Écriture, opt-in |
 | `edit_pad` | Remplacements exacts et uniques, `confirm: true`, version précédente conservée | Écriture, opt-in |
 | `organize_pad` | Classer un pad : dossier et/ou ajout de tags (métadonnées seulement : jamais le contenu, aucun tag retiré ; contrôle `expected_updated_at`) | Écriture, opt-in |
+
+Les outils de lecture `search_pads`, `list_pads`, `list_recent`,
+`workspace_overview` et `similar_pads` acceptent un argument optionnel
+`workspace_id` (multi-workspace, issue #62 ; ids via `list_workspaces`) :
+seuls les pads assignés à ce workspace sont renvoyés, et un workspace
+dont le compte n'est pas membre donne la même erreur qu'un pad
+illisible. Sans `workspace_id`, le comportement est inchangé (tous les
+pads lisibles du compte).
 
 Il n'existe **aucun outil de suppression ni de réécriture** : un agent ne peut
 ni effacer ni remplacer du contenu. `append_to_pad` exige le `updated_at` obtenu

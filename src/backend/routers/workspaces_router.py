@@ -1,14 +1,15 @@
-"""Multi-workspace API (issue #62, lot 1): CRUD, members, switcher state.
+"""Multi-workspace API (issue #62, lots 1-2): CRUD, members, switcher.
 
 Mounted at ``/api/workspaces``. The legacy Coder integration keeps
 ``/api/workspace`` (singular) untouched.
 
 Isolation: non-members always get 404 (existence is not leaked);
-members with an insufficient role get 403. Lot 1 deliberately does
-not scope the existing pad/search/RAG reads by workspace: the
-default workspace reproduces today's behaviour, and scoping those
-reads is lot 2. What lot 1 does scope: this API, workspace pad
-listing/assignment, and the persisted active-workspace selection.
+members with an insufficient role get 403. Lot 2 scopes the existing
+pad/search/RAG/export/MCP reads when the caller supplies a
+``workspace_id`` (see ``application.workspaces.resolve_workspace_scope``);
+without one, behaviour is unchanged. This router scopes the workspace
+API itself, workspace pad listing/assignment, and the persisted
+active-workspace selection.
 """
 
 from __future__ import annotations
@@ -327,8 +328,8 @@ async def list_workspace_pads(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
 ):
-    """Pads assigned to this workspace. Members only; lot 2 scopes the
-    main pad/search/RAG reads the same way."""
+    """Pads assigned to this workspace. Members only; the main
+    pad/search/RAG reads scope the same way when given a workspace_id."""
     ws, _member = await _member_or_404(session, workspace_id, user.id)
     rows = (await session.execute(
         select(
