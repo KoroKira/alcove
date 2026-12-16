@@ -1,0 +1,116 @@
+// Export / restore section in Settings (issue #59).
+// Matte neutral surfaces, violet accent kept rare (focus ring + primary
+// confirm via the shared Button), no gradient/glass/glow.
+.restore-archive {
+  margin-top: var(--ap-space-6);
+  overflow-wrap: anywhere;
+
+  &__title {
+    color: var(--ap-text0);
+    font-size: var(--ap-text-md);
+    font-weight: var(--ap-weight-semibold);
+    margin: 0 0 var(--ap-space-2);
+  }
+
+  &__intro,
+  &__meta,
+  &__status,
+  &__filename {
+    color: var(--ap-text1);
+    line-height: 1.5;
+    margin: 0 0 var(--ap-space-3);
+  }
+
+  &__filename {
+    font-size: var(--ap-text-sm, 0.85em);
+    margin-top: var(--ap-space-2);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ap-space-3);
+    align-items: center;
+  }
+
+  &__pick {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--ap-space-4);
+    border: 1px solid var(--ap-bg4);
+    border-radius: var(--ap-radius-md);
+    background: var(--ap-bg1);
+    color: var(--ap-text0);
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--ap-accent);
+    }
+  }
+
+  // Visually hidden but keyboard/screen-reader reachable via the label.
+  &__file {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+  }
+
+  &__preview,
+  &__report {
+    margin-top: var(--ap-space-4);
+    background-color: var(--ap-bg1);
+    border: 1px solid var(--ap-bg3);
+    border-radius: var(--ap-radius-md);
+    padding: var(--ap-space-3);
+  }
+
+  &__preview-title {
+    color: var(--ap-text0);
+    font-size: var(--ap-text-base);
+    font-weight: var(--ap-weight-semibold);
+    margin: 0 0 var(--ap-space-3);
+  }
+
+  &__counts {
+    color: var(--ap-text1);
+    line-height: 1.6;
+    margin: 0 0 var(--ap-space-3);
+    padding-left: var(--ap-space-4);
+  }
+
+  &__option {
+    display: flex;
+    align-items: center;
+    gap: var(--ap-space-2);
+    min-height: 44px;
+    color: var(--ap-text1);
+    cursor: pointer;
+
+    input {
+      accent-color: var(--ap-accent);
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  &__issues {
+    color: var(--ap-text1);
+    font-size: var(--ap-text-sm, 0.85em);
+    line-height: 1.5;
+    margin: 0 0 var(--ap-space-3);
+    padding-left: var(--ap-space-4);
+
+    &--errors {
+      color: var(--ap-danger, #c0392b);
+    }
+  }
+
+  &__error {
+    color: var(--ap-danger, #c0392b);
+    line-height: 1.5;
+    margin: var(--ap-space-3) 0;
+  }
+}

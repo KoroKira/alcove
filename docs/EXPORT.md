@@ -28,8 +28,28 @@ fields point at each pad's two representations.
 
 ## Restore
 
+**Settings → Export and restore** restores an export archive in one click
+(`POST /api/pad/restore`, with a dry-run at `POST /api/pad/restore/preview`
+that validates the archive and reports counts, folders, errors and name
+collisions before anything is written).
+
+Restore is non-destructive by construction:
+
+- Every pad is recreated with a fresh id, owned by the importing user;
+  nothing existing is overwritten or deleted, and restoring the same
+  archive twice creates copies (the report says so).
+- Sharing is never restored: restored pads are private, with an empty
+  whitelist, because the export carries no other users' identifiers.
+- Trashed pads come back into the trash (opt-out in the preview),
+  flashcards are restored with their FSRS state and provenance remapped to
+  the new pad ids (duplicates skipped), and folders merge as a union.
+- The whole archive is schema-validated before any write and applied in a
+  single transaction: a corrupt or partial archive writes nothing.
+  Uploads are capped (`RESTORE_MAX_BYTES`, default 100 MiB) and archives
+  are rejected on path traversal, duplicate/encrypted entries, or
+  zip-bomb expansion.
+
 The envelopes are the restore source of truth: each one carries the pad's
 metadata (name, type, folder, tags, timestamps) and its original `data`
-verbatim. A one-click import endpoint is tracked separately; until then the
-Markdown/LaTeX/Excalidraw files open anywhere, and the JSON envelopes keep
-everything needed to rebuild the workspace without loss.
+verbatim, so embedded `data:` attachments survive the round-trip inside
+the pad data; the Markdown/LaTeX/Excalidraw files also open anywhere.

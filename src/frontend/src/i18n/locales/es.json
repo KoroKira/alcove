@@ -2002,5 +2002,35 @@
       "editor": "editor",
       "viewer": "lector"
     }
+  },
+  "restore": {
+    "title": "Exportar y restaurar",
+    "intro": "Exporte todo lo que posee en un archivo ZIP abierto, o restaure un archivo de exportación de Alcove. La restauración siempre crea copias privadas nuevas: nada existente se sobrescribe.",
+    "exportButton": "Exportar todo (ZIP)",
+    "pickButton": "Elegir un archivo para restaurar",
+    "notZip": "Elija un archivo .zip de exportación de Alcove.",
+    "tooLarge": "Archivo demasiado grande (máx. {{size}}).",
+    "previewing": "Analizando el archivo…",
+    "previewFailed": "No se pudo analizar este archivo.",
+    "previewTitle": "Vista previa de la restauración",
+    "countPads": "{{count}} pad(s) activo(s) para restaurar",
+    "countTrashed": "{{count}} pad(s) en la papelera",
+    "countFlashcards": "{{count}} tarjeta(s) de repaso",
+    "countFolders": "{{count}} carpeta(s)",
+    "archiveSize": "Tamaño del archivo: {{size}}",
+    "exportedAt": "Exportado el {{date}}",
+    "sourceUser": "cuenta de origen: {{username}}",
+    "collisions": "{{count}} pad(s) ya tienen el mismo nombre en la misma carpeta: se restaurarán como copias, sin sobrescribir.",
+    "nonDestructive": "Los pads restaurados serán privados y suyos; los compartidos nunca se restauran.",
+    "includeTrash": "Restaurar también la papelera",
+    "includeFlashcards": "Restaurar también las tarjetas de repaso",
+    "invalidArchive": "Este archivo no se puede restaurar:",
+    "confirmButton": "Restaurar archivo",
+    "applyFailed": "La restauración falló, no se escribió nada.",
+    "doneTitle": "Restauración completada",
+    "donePads": "{{count}} pad(s) restaurado(s)",
+    "doneTrashed": "incluidos {{count}} en la papelera",
+    "doneFlashcards": "{{count}} tarjeta(s) de repaso restaurada(s)",
+    "doneFolders": "{{count}} carpeta(s) añadida(s)"
   }
 }

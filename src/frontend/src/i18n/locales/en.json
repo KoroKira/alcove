@@ -2002,5 +2002,35 @@
       "editor": "editor",
       "viewer": "viewer"
     }
+  },
+  "restore": {
+    "title": "Export and restore",
+    "intro": "Export everything you own as an open ZIP archive, or restore an Alcove export archive. Restoring always creates fresh private copies: nothing existing is overwritten.",
+    "exportButton": "Export all (ZIP)",
+    "pickButton": "Choose an archive to restore",
+    "notZip": "Choose an Alcove export .zip archive.",
+    "tooLarge": "Archive too large (max {{size}}).",
+    "previewing": "Analyzing the archive…",
+    "previewFailed": "Could not analyze this archive.",
+    "previewTitle": "Restore preview",
+    "countPads": "{{count}} active pad(s) to restore",
+    "countTrashed": "{{count}} pad(s) in trash",
+    "countFlashcards": "{{count}} flashcard(s)",
+    "countFolders": "{{count}} folder(s)",
+    "archiveSize": "Archive size: {{size}}",
+    "exportedAt": "Exported on {{date}}",
+    "sourceUser": "source account: {{username}}",
+    "collisions": "{{count}} pad(s) already have the same name in the same folder: they will be restored as copies, without overwriting.",
+    "nonDestructive": "Restored pads will be private and owned by you; sharing is never restored.",
+    "includeTrash": "Also restore the trash",
+    "includeFlashcards": "Also restore flashcards",
+    "invalidArchive": "This archive cannot be restored:",
+    "confirmButton": "Restore archive",
+    "applyFailed": "Restore failed, nothing was written.",
+    "doneTitle": "Restore complete",
+    "donePads": "{{count}} pad(s) restored",
+    "doneTrashed": "including {{count}} in trash",
+    "doneFlashcards": "{{count}} flashcard(s) restored",
+    "doneFolders": "{{count}} folder(s) added"
   }
 }
