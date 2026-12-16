@@ -38,8 +38,16 @@ RUN pip install --no-cache-dir --upgrade pip==26.3.1 setuptools==84.2.1 wheel==0
     pip install --no-cache-dir --require-hashes -r requirements.lock && \
     pip uninstall -y pip setuptools wheel
 
-# Install curl for healthcheck
-RUN apt-get update && apt-get install -y --no-install-recommends curl && \
+# Install curl for healthcheck, and upgrade the Debian base packages
+# first (issue #112): the pinned python:3.11.18-slim digest ships
+# libc/openssl/zstd/passwd builds with HIGH CVEs that Debian has
+# already fixed in trixie-security, and no newer 3.11-slim digest
+# exists to bump to (checked 2026-12-16: 3.11-slim == this digest).
+# apt-get upgrade pulls exactly those security fixes at build time;
+# the CI image-scan job blocks on any fixable HIGH/CRITICAL left.
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && \
+    apt-get install -y --no-install-recommends curl && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
