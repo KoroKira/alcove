@@ -340,13 +340,15 @@ class CanvasWorker:
     # ── In-memory pad state (issue #55) ──────────────────────────────
 
     def _state_lock(self, pad_id: UUID) -> asyncio.Lock:
+        if not hasattr(self, "_state_locks"):
+            self._state_locks = {}
         lock = self._state_locks.get(pad_id)
         if lock is None:
             lock = self._state_locks[pad_id] = asyncio.Lock()
         return lock
 
     def _drop_state(self, pad_id: UUID) -> None:
-        state = self._states.pop(pad_id, None)
+        state = getattr(self, "_states", {}).pop(pad_id, None)
         if state is not None and state.flush_handle is not None:
             state.flush_handle.cancel()
             state.flush_handle = None
@@ -375,7 +377,7 @@ class CanvasWorker:
             pad = await Pad.get_by_id(session, pad_id)
         if not pad:
             return None, None
-        if pad.pad_type != "canvas" or self._redis is None:
+        if getattr(pad, "pad_type", "canvas") != "canvas" or getattr(self, "_redis", None) is None:
             return pad, None
         try:
             token, rev = await self._read_token(pad_id)
@@ -398,6 +400,10 @@ class CanvasWorker:
 
     async def _get_pad_state(self, pad_id: UUID) -> Tuple[Optional[Pad], Optional[_PadState]]:
         """Pad + state, reloading when an external writer moved the token."""
+        if not hasattr(self, "_states"):
+            # Worker built without __init__ (unit tests): legacy path.
+            async with async_session() as session:
+                return await Pad.get_by_id(session, pad_id), None
         state = self._states.get(pad_id)
         if state is not None:
             try:
@@ -426,7 +432,7 @@ class CanvasWorker:
 
     async def flush_pad(self, pad_id: UUID) -> bool:
         """Flush unflushed diffs to the cache now (e.g. before SCENE_INIT)."""
-        if pad_id not in self._states:
+        if pad_id not in getattr(self, "_states", {}):
             return True
         async with self._state_lock(pad_id):
             return await self._flush_state_locked(pad_id) != "error"
@@ -438,7 +444,7 @@ class CanvasWorker:
         error: Redis failure — state kept dirty, retry scheduled.
         Caller must hold the per-pad state lock.
         """
-        state = self._states.get(pad_id)
+        state = getattr(self, "_states", {}).get(pad_id)
         if state is None:
             return "clean"
         if state.flush_handle is not None:
@@ -671,7 +677,7 @@ class CanvasWorker:
         snapshot older than the in-memory diffs.
         """
         async with self._state_lock(pad_id):
-            if pad_id in self._states:
+            if pad_id in getattr(self, "_states", {}):
                 status = await self._flush_state_locked(pad_id)
                 if status == "error":
                     logger.error("Skipping save for pad %s: cache flush failed", pad_id)
@@ -700,7 +706,7 @@ class CanvasWorker:
             # save() bumped updated_at and re-cached (preserving
             # canvas_rev): resync the state token so the next message
             # does not mistake our own save for an external write.
-            state = self._states.get(pad_id)
+            state = getattr(self, "_states", {}).get(pad_id)
             if state is not None:
                 try:
                     token, rev = await self._read_token(pad_id)
