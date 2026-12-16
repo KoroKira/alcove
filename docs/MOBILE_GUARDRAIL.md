@@ -1,10 +1,10 @@
 # Mobile / anti-slop guardrail (#117)
 
 Two layers, cheap one first. The static check runs in CI on every PR
-(advisory step in the `frontend` job); the screenshot audit is the
+(blocking step in the `frontend` job since lot 16); the screenshot audit is the
 real proof and runs per UI lot, by hand, on an isolated dev instance.
 
-## 1. Static check (CI, advisory)
+## 1. Static check (CI, blocking)
 
 ```bash
 node scripts/check-mobile-guardrail.mjs
@@ -22,12 +22,11 @@ audits kept re-fixing:
   (tab fade mask, slider fill, guest wide-table scroll shadows).
   Adding a file to the allowlist needs the functional reason in the
   same commit.
-- `transition: all` — ratchet budget in the script. Lower it when a
-  lot targets more occurrences; never raise it to make CI pass.
+- `transition: all` — banned, budget 0 since lot 16. Name the
+  properties that actually animate (background-color, color, ...).
 
-The CI step is `continue-on-error` on purpose: it must stay visible
-without blocking merges while the budget is still being paid down.
-Promote it to blocking once `transition: all` reaches 0.
+The CI step is blocking since `transition: all` reached 0 (lot 16);
+it was advisory while the budget was being paid down.
 
 ## 2. Screenshot audit (per UI lot)
 

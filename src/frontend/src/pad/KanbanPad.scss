@@ -48,7 +48,7 @@
   font-size: var(--ap-text-xs);
   gap: 5px;
   padding: var(--ap-space-1) 10px;
-  transition: all var(--ap-motion-fast);
+  transition: background-color var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-accent-rgb, 83,74,183), 0.16); }
 }

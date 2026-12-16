@@ -66,7 +66,7 @@
   margin: 16px 20px 20px;
   padding: 20px 24px;
   text-align: center;
-  transition: all var(--ap-motion-fast);
+  transition: background-color var(--ap-motion-fast), border-color var(--ap-motion-fast), color var(--ap-motion-fast);
 
   &--over {
     background: rgba(var(--ap-accent2-rgb), 0.05);
@@ -117,7 +117,7 @@
   font-family: inherit;
   font-size: 12px;
   padding: 6px 14px;
-  transition: all var(--ap-motion-fast);
+  transition: background-color var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-accent2-rgb), 0.18); }
 }
@@ -216,7 +216,7 @@
   font-size: 12px;
   font-weight: 600;
   padding: 5px 14px;
-  transition: all var(--ap-motion-fast);
+  transition: background-color var(--ap-motion-fast);
 
   &:hover { background: rgba(var(--ap-accent2-rgb), 0.18); }
 }

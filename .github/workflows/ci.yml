@@ -213,9 +213,8 @@ jobs:
       - name: Unit tests
         run: yarn test
       # Issue #117 anti-slop/mobile ratchet (docs/MOBILE_GUARDRAIL.md):
-      # advisory until the transition:all budget reaches 0.
-      - name: Mobile guardrail (advisory)
-        continue-on-error: true
+      # blocking since the transition:all budget reached 0 (lot 16).
+      - name: Mobile guardrail
         working-directory: .
         run: node scripts/check-mobile-guardrail.mjs
       # Issue #55 budget guard: Alcove-side canvas scans/serialization on

@@ -22,7 +22,7 @@
   background: var(--ap-bg3, var(--ap-bg3));
   border-radius: 50%;
   height: 7px;
-  transition: all 0.2s;
+  transition: background-color 0.2s, transform 0.2s, width 0.2s, border-radius 0.2s;
   width: 7px;
 
   &--active {
