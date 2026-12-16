@@ -46,9 +46,15 @@ async def test_obsidian_import_payload_persists_markdown_and_vault_folder(
     assert stored.pad_type == "document"
     assert stored.display_name == "Launch notes"
     assert stored.folder == "Projects/Launch"
+    # Exact payload, including the schema stamp: since #27 the legacy
+    # create path stamps schema_version like PadWriteService already did.
+    # The stamp is additive only (unknown keys pass through readers,
+    # export envelopes and restore verbatim), so content/format are
+    # unchanged and the version key is asserted explicitly, not ignored.
     assert stored.data == {
         "content": "# Launch\n\nImported from an isolated vault.",
         "format": "markdown",
+        "schema_version": 1,
     }
 
 
