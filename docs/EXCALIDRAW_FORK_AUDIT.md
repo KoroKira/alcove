@@ -2,13 +2,15 @@
 
 Status: audit + automated guard, no version change. Written 2026-12-15
 against `main` at `48fe0f9`; refreshed 2026-12-16 against `main` at
-`41b1472` with the exact inventory below and a drift guard (§7). Tracks
+`41b1472` with the exact inventory below and a drift guard (§7);
+§8 (2026-12-16, `main` `678a732`) closes Step 1: fork source found,
+real patch inventory, licence verified, recommendation updated. Tracks
 issue #28 ("Audit the Excalidraw fork (@atyrode) and plan upstream path").
 Related: #34 (lazy-loading) is **done** since the first version of this
 audit — the canvas now loads behind `src/ui/CanvasView.tsx` /
 `src/ui/GuestCanvasView.tsx` dynamic imports, stylesheet included.
 
-Method and limits: this audit is based **only on what is in this repository**
+Method and limits (§1–§7): this audit is based **only on what is in this repository**
 (`package.json`, `yarn.lock`, source imports, CSS, docs). The fork's own
 source repository, its commit history, and the current upstream
 `@excalidraw/excalidraw` release were **not** inspected, so the patch
@@ -371,3 +373,125 @@ with eyes open about the recurring cost. C only as a hedge.
 Updating the manifest is the deliberate act that records a change: same
 PR must update this document with the reason. Removing coupling (fewer
 symbols/props/touchpoints) never fails the guard — only growth does.
+
+## 8. Step 1 done: fork source found, patch inventory (2026-12-16)
+
+Reproducible with `node scripts/excalidraw-fork-inventory.mjs` (read-only:
+npm registry JSON, GitHub REST API, upstream `index.d.ts` as plain text; the
+tarball is never downloaded or executed). Everything in §1–§6 that was
+marked **unknown** about the fork itself is resolved below; the §6 costings
+are updated at the end of this section.
+
+### Source and provenance
+
+| Fact | Evidence |
+| --- | --- |
+| Source is public: `github.com/atyrode/excalidraw`, a GitHub fork of `excalidraw/excalidraw`, created 2025-04-22, not archived | GitHub API |
+| Two branches: `master` (mirror of upstream) and `pad.ws` (all customisations); process documented in the fork's `FORK.md` (rebase `pad.ws` on `master`, manual `yarn build:esm` + `npm publish --access public`) | `FORK.md` on `pad.ws` |
+| Published `0.18.0-15` (2025-05-14T23:08Z) has npm `gitHead` `7001c92e…`, which is exactly the current `pad.ws` branch tip — the tarball is traceable to source | npm metadata + GitHub branches |
+| 16 versions published 2025-04-22 → 2025-05-14 (`0.18.0`, then `-1`…`-15`); `latest` = `0.18.0-15`; **nothing published since** (≈19 months at 2026-12-16), `master` mirror also frozen at the 2025-05-14 upstream commit | npm `time`/`dist-tags`, GitHub API |
+| Single npm maintainer/publisher: `atyrode` (the pad.ws author, not Guilhem). No npm provenance attestation; registry signature only. Lockfile integrity (manifest §7) remains the pin | npm metadata |
+| Base is **not** the `0.18.0` release (2025-03-10, gitHead `52b50607…`): merge base of `pad.ws` vs `master` is upstream master `0a534f1b…` (2025-05-14, "never show snap lines when lasso tool active (#9523)"), whose `package.json` still said `0.18.0` — hence the version scheme | GitHub compare API |
+| Upstream has moved on: latest release `@excalidraw/excalidraw@0.18.1` (2026-04-20), upstream `master` 463 commits ahead of the fork base (checked 2026-12-16) | npm metadata, GitHub compare API |
+
+### Patch inventory vs upstream base `0a534f1b`
+
+47 commits on `pad.ws`: 8 upstream merges, 15 version bumps, **24
+substantive**, all by the fork author, 2025-04-22 → 2025-05-14. Net diff:
+**13 files, +398/−40**; excluding `FORK.md` (+76) and `yarn.lock` (+169),
+**11 code files, +153/−40**. Patches are marked `/* atyrode */` in source.
+Grouped:
+
+1. **Extra root exports** (`packages/excalidraw/index.tsx`, +37/−2, plus
+   `ContextMenuProps` made exportable): `Dialog`/`DialogProps`/`DialogSize`,
+   `Range`, `Stack`, `Section`, `ContextMenu` (+types), `Tooltip`/
+   `getTooltipDiv`/`updateTooltipPosition`, `RadioGroup`, `ErrorDialog`,
+   `Island`, `Bounds`, `AbortError`, `t`, `withBatchedUpdates`,
+   `trackEvent`, `compressData`, encryption helpers, `getDefaultAppState`,
+   assorted `@excalidraw/common`/`element` utils and constants. Alcove uses
+   6 of these: `Dialog`, `Stack`, `Section`, `Tooltip`, `getTooltipDiv`,
+   `updateTooltipPosition` — exactly the §3 "fork-internal-suspected" set
+   minus `Button`, which upstream does export.
+2. **`appState.pad`** (`types.ts`, `appState.ts`, `StaticCanvas.tsx`):
+   `{ userSettings, uniqueId, displayName }`, defaulted in
+   `getDefaultAppState`, storage config `browser/export/server: false`.
+   Alcove depends on `pad.userSettings` (§3).
+3. **`UIOptions.hiddenElements`** (`types.ts`, `LayerUI.tsx`,
+   `footer/Footer.tsx`): `{ toolbar, zoomControls, undoRedo, helpButton,
+   mainMenu, sidebar }`. Alcove hides `sidebar` on the authenticated canvas
+   (`HIDDEN_UI_ELEMENTS`) and all six in the guest view.
+4. **Embeddable `customData` behaviours** (`components/App.tsx` +36/−7,
+   `renderer/staticScene.ts`): `showClickableHint: false` (no hint, no
+   pointer cursor), `showHyperlinkIcon: false` (no link icon/tooltip/
+   redirect), `borderOffsets {left,right,top,bottom}` (inset embeddable
+   container with transparent borders). Alcove's `elementFactory.ts` sets
+   all three on **every** embeddable pad (`borderOffsets` 10/10/40/10).
+5. **Branding/packaging**: `APP_NAME = "pad.ws"`, package renamed to
+   `@atyrode/excalidraw`, repository/homepage/bugs URLs, `FORK.md`,
+   `yarn.lock`.
+
+So the patches are small and well isolated, but groups 1–4 are all
+load-bearing for Alcove today. There is no hidden patch beyond these:
+the diff above is the complete divergence from the upstream base.
+
+### Tarball vs upstream `@excalidraw/excalidraw@0.18.0`
+
+File-list comparison (jsDelivr flat listing, no extraction): fork 1 039
+files / 47 116 677 B unpacked, upstream 1 029 files / 46 802 737 B.
+Differences are mostly the Mar→May 2025 upstream monorepo restructure
+(fork ships `dist/types/{common,element,math,utils}/src/*.d.ts` trees and
+hashed chunk names differ; 132 common files differ in size, nearly all
+`.d.ts`). Export map: fork adds type-only subpaths `./common/*`,
+`./element/*`, `./math/*`, `./utils/*`; upstream (0.18.0 and 0.18.1) has
+only `.`, `./*`, `./index.css`. Alcove's two type subpaths still resolve
+upstream via `./*` (`/types` → `dist/types/excalidraw/types.d.ts`,
+`/element/types` → `dist/types/excalidraw/element/types.d.ts`) and all 13
+type symbols Alcove imports are present in upstream 0.18.1's declarations
+(verified by text scan); `index.css` exists upstream. The 7
+"assumed-upstream" root symbols plus `Button` are all exported by upstream
+0.18.1; the 6 fork-only symbols in group 1 are not. Dependencies: same 31;
+only `@radix-ui/react-tabs` differs vs 0.18.0 (fork 1.1.3, upstream 1.0.2);
+vs 0.18.1 also `@excalidraw/mermaid-to-excalidraw` (fork 1.1.2, upstream
+2.2.2). Upstream `UIOptions` has no `hiddenElements` and upstream
+`AppState` has no `pad` (0.18.1 declarations).
+
+### Licence
+
+MIT, closed: npm metadata and `packages/excalidraw/package.json` declare
+`MIT`; repo-root `LICENSE` is MIT, © 2020 Excalidraw. Caveat: the tarball
+ships only `dist/*` + `package.json` + `README.md` — **no `LICENSE` file**
+(upstream's tarball has the same omission). MIT redistribution (self-host
+images, public demo) is fine provided the copyright/permission notice is
+retained; Alcove should carry that notice itself (e.g. third-party notices
+in the image/docs) instead of relying on the tarball. Vendoring (Path C) is
+licence-clean on the same condition.
+
+### Updated recommendation (supersedes §6 Step 3 costing)
+
+Step 1 verdict per §6 criteria: source found, licence clean, but the patch
+list is load-bearing and there is no sign the fork will be maintained
+(nothing since 2025-05-14; single external publisher). Pure Path A now has
+quantified blockers: 6 missing root symbols, `hiddenElements`,
+`appState.pad`, and the embeddable `customData` behaviours, for which
+upstream has no equivalent — A means Alcove-side replacements plus
+accepting or CSS-hacking the embeddable chrome behaviour.
+
+1. **Path C hedge now (0.5 d)**: mirror the exact `0.18.0-15` tarball
+   (integrity already pinned) into infrastructure Alcove controls, with
+   the MIT notice attached. Removes the personal-scope availability risk
+   regardless of the destination chosen.
+2. **Path B as destination (2–4 d initial)**: rebase the +153/−40 patch
+   set onto current upstream (0.18.1 or master), publish under an Alcove
+   scope with CI + changelog. Cheaper than §6 feared because the source
+   and exact base are now known; main rebase risk is `index.tsx` exports
+   and `App.tsx`/`LayerUI.tsx` drift over 463 upstream commits. Then
+   0.5–1 d per absorbed upstream release, as §6 said.
+3. **Path A only if Guilhem accepts the regressions (5.5–10 d total)**:
+   §6 Step 2 decoupling (2.5–4 d) + rename/verification (3–6 d), with
+   `borderOffsets`/hint/icon behaviour dropped or re-implemented
+   Alcove-side and `hiddenElements` replaced by CSS hiding. Zero ongoing
+   fork cost is the payoff.
+
+No version change in this lot; the guard (§7) still holds the surface.
+Decision needed from Guilhem: C now + B, or C now + A with accepted
+embeddable-chrome regressions.
