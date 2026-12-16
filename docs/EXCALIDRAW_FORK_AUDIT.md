@@ -1,8 +1,12 @@
 # Excalidraw fork audit
 
-Status: audit only, no code change. Written 2026-12-15 against `main` at
-`48fe0f9`. Tracks issue #28 ("Audit the Excalidraw fork (@atyrode) and plan
-upstream path"). Related: #34 (lazy-loading study), not treated here.
+Status: audit + automated guard, no version change. Written 2026-12-15
+against `main` at `48fe0f9`; refreshed 2026-12-16 against `main` at
+`41b1472` with the exact inventory below and a drift guard (§7). Tracks
+issue #28 ("Audit the Excalidraw fork (@atyrode) and plan upstream path").
+Related: #34 (lazy-loading) is **done** since the first version of this
+audit — the canvas now loads behind `src/ui/CanvasView.tsx` /
+`src/ui/GuestCanvasView.tsx` dynamic imports, stylesheet included.
 
 Method and limits: this audit is based **only on what is in this repository**
 (`package.json`, `yarn.lock`, source imports, CSS, docs). The fork's own
@@ -20,7 +24,9 @@ marked **unknown** rather than asserted.
 | Lockfile resolves exactly `0.18.0-15` from `registry.yarnpkg.com`, with an integrity hash | `src/frontend/yarn.lock` |
 | No local patch mechanism: no `patches/` directory (root or frontend), no `patch-package`, no `patchedDependencies` | repo tree, `package.json` |
 | The `-15` suffix is a pre-release-style build number; which upstream commit it is based on is **unknown** from this repo | version string only |
-| 26 files under `src/frontend/src` + `index.tsx` reference the package; 44 single-line imports, 38 of them `import type` | `grep -rl` / `grep -rh "^import"` |
+| 26 files under `src/frontend/src` reference the package (25 production + `collabConvergence.test.tsx`); 52 import statements (static, type, dynamic, side-effect CSS), 29 recorded symbols | `node scripts/check-excalidraw-fork.mjs --report` (2026-12-16, `41b1472`) |
+| 31 transitive dependencies declared by the fork in `yarn.lock` | same report |
+| Build-time patch of the fork: `vite.config.mts` `excalidrawFonts()` rewrites the `ASSETS_FALLBACK_URL` esm.sh font fallback out of the fork's code and copies `node_modules/@atyrode/excalidraw/dist/prod/fonts` into the build; the build fails loudly if that shape changes | `src/frontend/vite.config.mts` |
 
 So there is no in-repo patch set to inventory: every fork modification lives
 inside the published `@atyrode/excalidraw@0.18.0-15` tarball, outside this
@@ -41,7 +47,7 @@ overrides, which is concrete evidence of the maintenance cost:
   (fork asks `3.3.3`), `sass ^1.106.1` (fork asks `1.51.0`),
   `dompurify ^3.5.1`, `katex ^0.19.0`, `uuid ^14.0.1`, `undici ^8.10.2`, …
 
-The fork's own dependency list in `yarn.lock` (30 entries) includes old
+The fork's own dependency list in `yarn.lock` (31 entries) includes old
 pins such as `nanoid 3.3.3`, `sass 1.51.0`, `clsx 1.1.1`,
 `@radix-ui/react-popover 1.1.6`, `jotai 2.11.0`. Whether any of these carry
 known CVEs is **unknown** from the repo alone; the `resolutions` block shows
@@ -49,30 +55,31 @@ somebody already had to force-upgrade several of them.
 
 ## 2. How it is loaded
 
-- **Eager, in the initial bundle.** `src/frontend/src/App.tsx` statically
-  imports `{ Excalidraw, MainMenu }`, and `src/frontend/index.tsx` statically
-  imports `@atyrode/excalidraw/index.css`. Unlike the document/kanban/gantt
-  pads (all `lazy()` in `App.tsx`), the canvas is not code-split at the
-  component level.
-- Vite does split it into its own chunk: `manualChunks` in
-  `src/frontend/vite.config.mts` returns an `excalidraw` chunk for any
-  `@atyrode/excalidraw` module, so it caches independently — but it is still
-  module-preloaded on first visit, and the PWA precache
-  (`globPatterns: **/*.{css,html,ico,js,png,svg,woff2}`) includes it.
+- **Lazy, since #34 landed.** `src/frontend/src/ui/CanvasView.tsx` (and
+  `GuestCanvasView.tsx` for guest links, #63) statically import
+  `{ Excalidraw, MainMenu }` and `@atyrode/excalidraw/index.css`, and both
+  modules sit behind dynamic imports, so the fork chunk + stylesheet only
+  download when a canvas pad actually opens. `App.tsx` holds only a
+  type-only import plus the imperative API handle (null until the chunk
+  mounts) and one dynamic `exportToBlob` import.
+- Vite splits it into its own chunk (`manualChunks` in
+  `src/frontend/vite.config.mts`), so it caches independently.
 - Two dynamic imports exist (`exportToBlob` in `App.tsx` and
-  `src/lib/thumbnailSnapshot.ts`), but they resolve to the already-loaded
-  chunk; they do not defer anything.
-- **Bundle size: not re-measured in this audit.** The worktree has no
-  `node_modules` and no `dist`, and a full build was out of scope. Issue #34
-  states "~4 MB" for Excalidraw and an initial JS of 303 KB after earlier
-  splitting; treat those as the issue's figures, not re-verified here.
+  `src/lib/thumbnailSnapshot.ts`); they resolve to the already-loaded
+  chunk when the canvas has mounted.
+- **Bundle size: not re-measured in this audit.** Issue #34 put the fork
+  at ~4 MB; treat that as the issue's figure, not re-verified here.
   `vite.config.mts` comments put mermaid at ~5.5 MiB and monaco at ~3.3 MB
   for scale.
+- The build also **patches the fork at build time** (fonts, §1) and
+  `vitest.config.mts` inlines `@atyrode/*` so Vite transforms its JSON
+  imports for the collab convergence suite. Both are coupling points any
+  replacement build must re-prove.
 
-This is exactly the surface issue #34 studies; nothing here pre-empts it,
-except one note: any lazy-loading work and any upstream migration touch the
-same import sites, so doing them in the wrong order means doing the import
-surgery twice.
+The import-surgery ordering concern from the first version of this audit
+is resolved: #34 already moved every runtime import behind the two canvas
+view modules, so an upstream migration now touches a known, guarded
+surface (§3, §7) instead of the whole app shell.
 
 ## 3. Alcove-side customisation surface
 
@@ -82,17 +89,18 @@ the same surface, each line is work.
 
 ### Runtime imports beyond the component itself
 
-Only 6 of the 44 single-line imports are runtime imports, plus one
-multi-line one:
+Of the 52 import statements, the runtime surface is 14 symbols from the
+package root plus the stylesheet; the rest is type-only:
 
 | Import | File | Note |
 | --- | --- | --- |
 | `Excalidraw`, `MainMenu` | `src/App.tsx` | core component |
-| `Dialog` | `src/ui/AccountDialog.tsx`, `src/ui/AuthDialog.tsx` | internal UI primitive |
+| `Dialog` | `src/ui/AccountDialog.tsx` | internal UI primitive |
 | `Stack`, `Button`, `Section`, `Tooltip` | `src/ui/Tabs.tsx` | internal UI primitives |
 | `Tooltip`, `updateTooltipPosition`, `getTooltipDiv` | `src/pad/editors/Editor.tsx` | internal tooltip helpers |
 | `viewportCoordsToSceneCoords`, `getSceneVersion`, `reconcileElements`, `restoreElements` | `src/lib/collab/Collab.tsx` | collab reconciliation |
-| `@atyrode/excalidraw/index.css` | `index.tsx` | stylesheet entry point |
+| `@atyrode/excalidraw/index.css` | `src/ui/CanvasView.tsx`, `src/ui/GuestCanvasView.tsx` | stylesheet entry point |
+| `exportToBlob` (dynamic) | `src/App.tsx`, `src/lib/thumbnailSnapshot.ts` | PNG export / thumbnails |
 
 Whether upstream exports `Dialog`/`Stack`/`Button`/`Section`/`Tooltip` and
 the tooltip helpers from its package root is **unknown** from this repo, but
@@ -103,18 +111,46 @@ check against upstream's export map.
 
 ### Type imports
 
-38 type-only imports, all from two subpaths: `@atyrode/excalidraw/types`
+13 type symbols, all from two subpaths: `@atyrode/excalidraw/types`
 (`ExcalidrawImperativeAPI`, `AppState`, `BinaryFiles`, `SocketId`,
 `Collaborator`) and `@atyrode/excalidraw/element/types` (`ExcalidrawElement`,
-`ExcalidrawEmbeddableElement`, `NonDeleted`, `OrderedExcalidrawElement`).
+`ExcalidrawEmbeddableElement`, `ExcalidrawIframeElement`, `FillStyle`,
+`NonDeleted`, `OrderedExcalidrawElement`, `RoundnessType`, `StrokeStyle`),
+plus `MainMenu` imported as a type from the root in `src/ui/MainMenu.tsx`.
 A package rename touches all 26 files mechanically; whether upstream
 publishes the same subpaths is **unknown** from here.
+
+### Component props and imperative API actually used
+
+15 distinct `<Excalidraw>` props across the two canvas views (guard-
+recorded, §7): `excalidrawAPI`, `initialData`, `theme`, `langCode`,
+`UIOptions`, `validateEmbeddable`, `renderEmbeddable`, `renderTopRightUI`,
+`onScrollChange` (authenticated canvas) and `viewModeEnabled`,
+`renderScrollbars`, `gridModeEnabled`, `handleKeyboardGlobally`,
+`autoFocus`, `onLinkOpen` (guest canvas). Two behaviours are load-bearing
+and documented in code: the fork applies `initialData` **asynchronously
+after mount** (`CanvasView.tsx` captures mount-time paper/ink so the
+async scene cannot flash the wrong theme — any replacement must be
+checked for the same ordering), and it does **not** render
+`renderTopRightUI` in view mode (`GuestCanvasView.tsx` renders its fit
+button outside the component). `theme` is controlled (`"dark"`/`"light"`
+from Alcove's own theme system); canvas elements themselves are never
+recoloured by Alcove.
+
+10 imperative-API methods are called: `updateScene` (26 call sites),
+`getSceneElementsIncludingDeleted` (16), `getAppState` (14),
+`getSceneElements` (8), `scrollToContent` (6), `onChange` (3, collab),
+`setActiveTool` (2), `getFiles` (2), `onPointerDown`/`onPointerUp` (1
+each, collab). All read as public Excalidraw API by name, but none is
+verified against a current upstream release from this repo.
 
 ### Non-standard scene state: `appState.pad`
 
 `src/lib/canvas.ts` (`normalizeCanvasData`) reads and writes
 `appState.pad.userSettings`, merging `DEFAULT_SETTINGS` into every loaded
-scene, and the type comes from the fork's `AppState` (`Partial<AppState['pad']>`).
+scene, and the type comes from the fork's `AppState` (`Partial<AppState['pad']>`);
+`src/ui/SettingsDialog.tsx` also spreads `appState.pad`. Those are the
+only two touchpoints (guard-enforced, §7).
 A `pad` field on `AppState` is a pad.ws-era extension, not something this
 repo can prove upstream has. It is persisted inside saved scenes, so it is
 also a data-format coupling (see §5).
@@ -174,7 +210,7 @@ collab payloads) — comes from a personal npm scope (`@atyrode`) at a
 pre-release-style version, with no source, changelog, or provenance in this
 repo. The lockfile integrity hash pins the tarball, which protects against
 silent replacement, but nothing here records who can publish to that scope,
-how the tarball was built, or how fast a CVE in it (or in its 30 pinned
+how the tarball was built, or how fast a CVE in it (or in its 31 pinned
 transitive deps) would be patched. The `resolutions` block shows the
 mitigation so far has been manual force-pinning from the Alcove side.
 Update lag versus upstream is **unknown** and unknowable from this repo:
@@ -182,10 +218,11 @@ Update lag versus upstream is **unknown** and unknowable from this repo:
 from current upstream is recorded anywhere in the tree.
 
 **Maintenance.** One person (whoever controls `@atyrode`) is the release
-pipeline for Alcove's core surface. React is pinned at exactly `19.0.0` in
-`package.json` — whether the fork constrains that is **unknown**, but it is
-the kind of pin a fork imposes. The dual-mermaid situation (10.9.8 for the
-fork, ^11.16.1 for the app) is a standing bundle-size and audit-noise cost.
+pipeline for Alcove's core surface. React has since moved to `19.3.1` in
+`package.json` with the fork unchanged, so the exact `19.0.0` pin noted in
+the first version of this audit was not fork-imposed. The dual-mermaid
+situation (10.9.8 for the fork, ^11.16.1 for the app) is a standing
+bundle-size and audit-noise cost.
 
 **Licence.** Alcove itself is MIT (`LICENSE`, pad.ws + Guilhem). Excalidraw
 upstream is credited in `README.md`. The fork tarball's own licence file is
@@ -217,57 +254,120 @@ scenes) **before** the new engine writes anything in production, and
 `appState.pad` must either be preserved verbatim or migrated explicitly —
 never silently dropped by a stricter `restoreElements`.
 
-## 6. Recommendation
+## 6. Upstream plan, costed (2026-12-16)
 
-**Short term (now): assume the fork, but make it auditable.** The fork works
-and the surface above is deep (internal UI primitives, `appState.pad`,
-embeddable semantics, 135 lines of internal-selector CSS). A blind swap to
-upstream is the riskiest option on the table. Instead, close the unknowns
-this audit could not, in order:
+Effort figures are engineer-days for one person who knows this codebase,
+including tests and screenshot regression where stated; they are planning
+estimates, not commitments. Nothing here changes the Excalidraw version:
+that stays a deliberate, separately validated step.
 
-1. Locate the fork source (the `@atyrode` repo), record here: base upstream
-   commit/version, full patch list vs that base, licence file, publish
-   process. *Effort: ~0.5 day, mostly archaeology.* This alone satisfies
-   issue #28's "patch inventory" criterion, which this document cannot.
-2. Check upstream's current export map for `Dialog`/`Stack`/`Button`/
-   `Section`/`Tooltip`/tooltip helpers and the `/types` + `/element/types`
-   subpaths. *Effort: ~1 hour.* This decides whether upstream is a rename
-   or a rewrite of Alcove's chrome.
-3. Vendor-or-mirror decision: if the fork source cannot be found or is
-   unmaintained, vendor the exact `0.18.0-15` tarball (or rebuild it from
-   source) into infrastructure Alcove controls, so the supply chain stops
-   depending on a personal scope's availability. *Effort: ~0.5–1 day.*
+### Step 0 — done in this lot: freeze the surface
 
-**Medium term: shrink the coupling before swapping anything.**
-Replace Alcove's use of fork-internal UI primitives (`Dialog`, `Stack`,
-`Button`, `Section`, `Tooltip`) with Alcove's own primitives, and move
-`appState.pad.userSettings` out of the scene into Alcove-owned storage
-(keeping a read-fallback for old scenes). Each step is independently
-shippable on the current fork and directly reduces the swap cost.
-*Effort: ~2–4 days total, guess-level.*
+The guard (§7) makes the dependency auditable from the repo: exact
+version/provenance/integrity, 31 transitive pins, 4 fork resolutions, 29
+imported symbols classified (7 assumed-upstream, 7 fork-internal-
+suspected, 14 unknown-subpath), 15 props, 2 `appState.pad` touchpoints,
+build-time font patch, CSS override ceiling. Any growth of the coupling
+now fails CI until recorded here. Cost: this lot. Risk: none (no runtime
+change).
 
-**Then, and only then, choose:**
+### Step 1 — close the unknowns (gates everything else)
 
-- **Path A — rebase the fork onto current upstream** and keep publishing
-  `@atyrode/excalidraw` (or an Alcove scope), with the patch list from step 1
-  as the rebase checklist and a documented release process. Right if the
-  patches turn out to be load-bearing (e.g. embeddable or `appState.pad`
-  behaviour upstream lacks). *Effort: unknown until step 1; budget 2–5 days
-  plus a scene-corpus regression pass.*
-- **Path B — migrate to upstream `@excalidraw/excalidraw`**, contributing
-  back anything generally useful. Right if step 2 shows the export surface
-  exists or the medium-term decoupling removed the need for it.
-  *Effort: 1 day mechanical (26 files) + 2–5 days behavioural verification
-  (embeddables, collab reconciliation, CSS variable/selector re-check with
-  screenshots, scene corpus load/resave).* Sequence it with issue #34 so
-  the import surgery happens once.
-- **Path C — replace the canvas engine.** Not recommended: embeddable pads
-  are the product, and §5 makes any replacement a data migration. Listed
-  only for completeness.
+| Task | Effort | Output |
+| --- | --- | --- |
+| Locate the `@atyrode` fork source; record base upstream commit/version, patch list vs that base, licence, publish process, who can publish | 0.5 d | The real patch inventory issue #28 asks for |
+| Check current upstream `@excalidraw/excalidraw` export map for the 7 fork-internal-suspected symbols, the `/types` + `/element/types` subpaths, `index.css` path, and the 15 props / 10 imperative methods | 0.5 d | Rename-vs-rewrite verdict per symbol |
+| Read the published tarball's `LICENSE`/`package.json` (provenance, licence, engines) | 0.1 d | Licence risk closed or escalated |
 
-**Unknowns that gate the decision** (none resolvable from this repo):
-fork source location and patch list; base upstream version/date and thus
-real security lag; upstream's current exports/subpaths; fork tarball
-licence; who can publish to `@atyrode`; whether React `19.0.0` exact pin is
-fork-imposed; measured bundle size of the `excalidraw` chunk on current
-`main`.
+If the fork source cannot be found, that fact itself decides: options B
+and C below become the only honest paths, and vendoring (C) becomes
+urgent rather than optional.
+
+### Step 2 — shrink coupling on the current fork (each step shippable alone)
+
+| Task | Effort | Risk |
+| --- | --- | --- |
+| Replace `Dialog`/`Stack`/`Button`/`Section`/`Tooltip` + tooltip helpers with Alcove primitives (`AccountDialog`, `Tabs`, `Editor`) | 1–2 d | Visual drift in dialogs/tabs; screenshot check |
+| Move `appState.pad.userSettings` to Alcove-owned storage, read-fallback for old scenes, never drop on resave | 1 d | Scene-format; covered by `canvas.test.ts` + corpus |
+| Reduce CSS internal-selector overrides where Alcove tokens suffice (61 `!important` ceiling only ratchets down) | 0.5–1 d | Visual only; screenshot check |
+
+### Step 3 — choose one path (decision: Guilhem, criteria below)
+
+**Path A — return to upstream `@excalidraw/excalidraw`.**
+Mechanical rename across 26 files (0.5 d) + behavioural verification:
+embeddable/iframe pads, collab reconciliation, `initialData` async
+ordering, `theme` control, CSS variables/selectors with screenshots,
+scene-corpus load-and-resave losslessness, guest view mode (2–5 d).
+Total **3–6 d**. Ongoing cost: near zero (upstream releases, security
+fixes arrive). Risk: a fork patch turns out load-bearing (embeddable or
+`appState.pad` behaviour upstream lacks) and the verification pass is
+where that surfaces — before prod, on the corpus, or not at all.
+Right if Step 1 shows the export surface exists or Step 2 removed the
+need for it, and the fork patch list is empty/small/upstreamable.
+
+**Path B — own fork, properly published.**
+Rebase the fork patches onto current upstream, publish under an Alcove
+scope (or keep `@atyrode` if Guilhem controls it), documented release
+process, changelog per release, CI on the fork itself. Initial
+**2–5 d** (unknown until Step 1's patch list; more if the base is far
+behind), then **0.5–1 d per upstream release** Alcove wants to absorb,
+forever. Risk: Alcove becomes the maintenance bottleneck for its largest
+dependency; security lag becomes Guilhem's response time. Right only if
+the patches are load-bearing *and* not upstreamable (e.g. embeddable
+semantics upstream rejects).
+
+**Path C — vendor the exact tarball.**
+Mirror `0.18.0-15` (integrity already pinned) into infrastructure Alcove
+controls — private registry or vendored tarball in the repo/image build —
+so installs stop depending on a personal scope's availability.
+**0.5–1 d**. Risk: freezes the security lag permanently; licence of the
+tarball must allow redistribution (Step 1). Right as an immediate
+supply-chain hedge if the fork source/owner is unreachable, or as a
+bridge while A/B is executed. It is not a destination.
+
+**Path D — replace the canvas engine.** Not recommended, unchanged from
+the first audit: embeddable pads are the product and §5 makes any
+replacement a data migration. Listed only for completeness; no estimate.
+
+### Decision criteria for Guilhem
+
+1. **Fork source found?** No → C now (hedge), then A. Yes → read the
+   patch list before choosing.
+2. **Patch list size/nature?** Empty or cosmetic → A. Load-bearing and
+   upstreamable → A + contribute back. Load-bearing and rejected
+   upstream → B.
+3. **Appetite for perpetual fork maintenance** (0.5–1 d per absorbed
+   upstream release, CVE response on Alcove)? No → A even if it costs
+   the Step 2 decoupling first.
+4. **Licence/provenance clean?** No → C is blocked too; A becomes the
+   only path and its priority jumps.
+5. **Timing:** A/B both need a scene-corpus regression pass and a
+   screenshot pass; neither should ride along with a launch or a data
+   migration. The guard (§7) holds the line safely until then, so there
+   is no deadline pressure from drift — only from upstream security lag,
+   which Step 1 quantifies.
+
+Recommendation, unchanged in direction, now costed: Step 1 (1.1 d) →
+Step 2 (2.5–4 d, independently shippable) → Path A (3–6 d) unless Step 1
+proves the patches load-bearing and non-upstreamable, in which case B
+with eyes open about the recurring cost. C only as a hedge.
+
+## 7. The guard (this lot)
+
+- `scripts/excalidraw-fork-manifest.json` — the recorded surface (§6
+  Step 0), with per-symbol classification.
+- `scripts/check-excalidraw-fork.mjs` — dependency-free Node check;
+  `--report` prints the full inventory JSON, default mode exits 1 on any
+  drift (version, range, registry URL, integrity, transitive pins,
+  resolutions, new patch mechanism, direct upstream dep appearing, new
+  imported symbol/subpath, new `<Excalidraw>` prop, new `appState.pad`
+  touchpoint, build-time font patch disappearing, CSS `!important`
+  growth past 61).
+- `src/frontend/src/lib/excalidrawForkGuard.test.ts` — runs the same check
+  in the existing vitest suite (so existing CI enforces it; no workflow
+  change) plus 14 negative controls proving each drift class fails, on
+  in-memory mutated copies.
+
+Updating the manifest is the deliberate act that records a change: same
+PR must update this document with the reason. Removing coupling (fewer
+symbols/props/touchpoints) never fails the guard — only growth does.
