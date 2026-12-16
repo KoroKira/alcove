@@ -3,6 +3,7 @@ import { X, Check, Plus, Trash2, Download, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { BRAND_THEME_IDS, THEMES, applyTheme, getTheme, isBrandTheme, type Theme } from '../themes';
 import { downloadTheme, loadCustomThemes, saveCustomThemes } from '../themes/community';
+import { GALLERY_THEMES, galleryStoredId } from '../themes/gallery';
 import { Badge, Button, IconButton } from './primitives';
 import ThemeImportPanel from './ThemeImportPanel';
 import ThemeMiniPreview from './ThemeMiniPreview';
@@ -38,6 +39,17 @@ export default function ThemePicker({ currentThemeId, onClose, onSelect, onOpenB
       const wasDark = customThemes.find(th => th.id === id)?.dark ?? false;
       select(getTheme(wasDark ? 'pad-dark' : 'pad-light'));
     }
+  };
+
+  const applyGallery = (theme: Theme) => {
+    // Applying a gallery theme stores it locally under a stable id,
+    // exactly like importing its file: it then lives in "My themes",
+    // can be re-exported or deleted, and survives reloads.
+    const stored: Theme = { ...theme, id: galleryStoredId(theme), source: 'imported' };
+    const next = [stored, ...customThemes.filter(th => th.id !== stored.id)];
+    setCustomThemes(next);
+    saveCustomThemes(next);
+    select(stored);
   };
 
   const onImported = (theme: Theme) => {
@@ -99,6 +111,20 @@ export default function ThemePicker({ currentThemeId, onClose, onSelect, onOpenB
             {communityThemes.map(theme => <ThemeCard key={theme.id} theme={theme} active={theme.id === currentThemeId} onSelect={select} />)}
           </div>
 
+          <p className="theme-picker__section-label">{t('themePicker.gallery')}</p>
+          <div className="theme-picker__grid">
+            {GALLERY_THEMES.map(theme => (
+              <ThemeCard
+                key={theme.id}
+                theme={theme}
+                active={galleryStoredId(theme) === currentThemeId}
+                onSelect={applyGallery}
+                gallery
+              />
+            ))}
+          </div>
+          <p className="theme-picker__gallery-hint">{t('themePicker.galleryHint')}</p>
+
           {customThemes.length > 0 && (
             <>
               <p className="theme-picker__section-label theme-picker__section-label--custom">{t('themePicker.myThemes')}</p>
@@ -127,13 +153,14 @@ export default function ThemePicker({ currentThemeId, onClose, onSelect, onOpenB
 }
 
 function ThemeCard({
-  theme, active, onSelect, onDelete, custom, brand,
+  theme, active, onSelect, onDelete, custom, brand, gallery,
 }: {
   theme: Theme; active: boolean;
   onSelect: (t: Theme) => void;
   onDelete?: (id: string) => void;
   custom?: boolean;
   brand?: boolean;
+  gallery?: boolean;
 }) {
   const { t } = useTranslation();
   const stop = (e: React.SyntheticEvent) => { e.preventDefault(); e.stopPropagation(); };
@@ -146,7 +173,7 @@ function ThemeCard({
       <div className="theme-picker__preview">
         <ThemeMiniPreview theme={theme} />
         {active && <div className="theme-picker__check"><Check size={12} /></div>}
-        {custom && (
+        {(custom || gallery) && (
           <span className="theme-picker__card-actions">
             <span
               className="theme-picker__action"
@@ -180,14 +207,19 @@ function ThemeCard({
         <span className="theme-picker__card-name">{theme.name}</span>
         {brand
           ? <Badge tone="accent">{t('themePicker.defaultBadge')}</Badge>
-          : theme.source === 'imported'
-            ? <Badge>{t('themePicker.importedBadge')}</Badge>
-            : !theme.dark && <Badge>{t('themePicker.lightBadge')}</Badge>}
+          : gallery
+            ? !theme.dark && <Badge>{t('themePicker.lightBadge')}</Badge>
+            : theme.source === 'imported'
+              ? <Badge>{t('themePicker.importedBadge')}</Badge>
+              : !theme.dark && <Badge>{t('themePicker.lightBadge')}</Badge>}
       </div>
       {theme.author && (
         <div className="theme-picker__card-author">
           {t('themePicker.byAuthor', { author: theme.author })}
         </div>
+      )}
+      {gallery && theme.description && (
+        <div className="theme-picker__card-desc">{theme.description}</div>
       )}
     </button>
   );

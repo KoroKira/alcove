@@ -179,3 +179,23 @@
   padding: 0 10px 7px;
   text-align: left;
 }
+
+.theme-picker__gallery-hint {
+  color: var(--ap-text2);
+  font-size: var(--ap-text-xs);
+  margin: 0;
+  padding: 0 18px 10px;
+}
+
+.theme-picker__card-desc {
+  background: var(--ap-bg1);
+  color: var(--ap-text2);
+  display: -webkit-box;
+  font-size: var(--ap-text-xs);
+  line-height: 1.35;
+  overflow: hidden;
+  padding: 0 10px 8px;
+  text-align: left;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
