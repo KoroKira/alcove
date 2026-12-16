@@ -8,7 +8,11 @@ FROM python:3.11.18-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425
 # (siunitx etc.) + French babel + recommended fonts. Deliberately NOT
 # texlive-full / texlive-latex-extra (multi-GB, huge CVE surface); add a
 # package here deliberately when a real document needs it.
+# apt-get upgrade first (issue #112): same pinned python:3.11.18-slim
+# base as the pad image, same Debian security fixes pulled at build
+# time (libc/openssl/zstd/passwd HIGH CVEs, no newer 3.11 digest).
 RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
         texlive-latex-base \
         texlive-latex-recommended \
@@ -19,6 +23,13 @@ RUN apt-get update && \
         lmodern && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
+
+# Stdlib-only server: remove the installer toolchain from the runtime
+# image, same as the pad Dockerfile (issue #112). The base ships
+# pip 24.0 / setuptools 79.0.1 / wheel 0.46.3 with fixable HIGH CVEs
+# (jaraco.context vendored in setuptools, wheel); nothing at runtime
+# may install packages.
+RUN pip uninstall -y pip setuptools wheel
 
 COPY server.py /app/server.py
 RUN chmod 644 /app/server.py
