@@ -940,7 +940,8 @@
     "exitFocus": "退出专注",
     "linkGraph": "链接图谱",
     "presentationNav": "演示 — 导航",
-    "closeHint": "关闭"
+    "closeHint": "关闭",
+    "workspaceSwitcher": "切换工作区"
   },
   "mcpConnections": {
     "title": "将助手连接到 Alcove",
@@ -1988,5 +1989,18 @@
     "replying": "正在回复一个讨论串。",
     "guestBadge": "访客",
     "openAlcove": "了解 Alcove"
+  },
+  "workspaces": {
+    "title": "工作区",
+    "switcherLabel": "工作区：{{name}}",
+    "create": "创建",
+    "newPlaceholder": "新工作区…",
+    "members": "{{count}} 名成员",
+    "role": {
+      "owner": "所有者",
+      "admin": "管理员",
+      "editor": "编辑者",
+      "viewer": "查看者"
+    }
   }
 }

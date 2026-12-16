@@ -3,7 +3,7 @@ from typing_extensions import TypedDict
 from uuid import UUID
 from datetime import datetime
 
-from sqlalchemy import Column, Index, String, UUID as SQLUUID, Boolean, select, update, delete, func, ARRAY, and_, or_, text
+from sqlalchemy import Column, ForeignKey, Index, String, UUID as SQLUUID, Boolean, select, update, delete, func, ARRAY, and_, or_, text
 from sqlalchemy.dialects.postgresql import JSONB, array
 from sqlalchemy.orm import relationship, Mapped
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,6 +30,7 @@ class UserStoreDict(TypedDict):
     folders: List[str]
     open_pads: List[str]
     last_selected_pad: Optional[str]
+    active_workspace_id: Optional[str]
     created_at: str
     updated_at: str
 
@@ -51,6 +52,7 @@ class UserStoreUpdate(TypedDict, total=False):
     folders: List[str]
     open_pads: List[UUID]
     last_selected_pad: Optional[UUID]
+    active_workspace_id: Optional[UUID]
 
 
 class UserStore(Base, BaseModel):
@@ -78,6 +80,12 @@ class UserStore(Base, BaseModel):
     folders = Column(JSONB, nullable=False, default=list)
     open_pads = Column(ARRAY(SQLUUID(as_uuid=True)), nullable=False, default=[])
     last_selected_pad = Column(SQLUUID(as_uuid=True), nullable=True)
+    # Workspace switcher selection (#62 lot 1). NULL = default workspace.
+    active_workspace_id = Column(
+        SQLUUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA_NAME}.workspaces.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     
     # Relationships
     pads: Mapped[List["PadStore"]] = relationship(
@@ -230,6 +238,7 @@ class UserStore(Base, BaseModel):
             "folders": list(self.folders or []),
             "open_pads": [str(pid) for pid in self.open_pads] if self.open_pads else [],
             "last_selected_pad": str(self.last_selected_pad) if self.last_selected_pad else None,
+            "active_workspace_id": str(self.active_workspace_id) if self.active_workspace_id else None,
             "created_at": self.created_at.isoformat(),
             "updated_at": self.updated_at.isoformat()
         }

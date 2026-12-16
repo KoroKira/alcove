@@ -19,6 +19,7 @@
 | ⌘ + ⇧ + O | Full-screen AI assistant |
 | ⌘ + \ | Show / hide sidebar |
 | ⌘ + / | Help & shortcuts |
+| ⌘ + ⇧ + W | Switch workspace |
 
 ## Create
 
@@ -45,6 +46,7 @@
 | Space + → + ↓ | Next slide |
 | ← + ↑ | Previous slide |
 | Esc | Exit presentation |
+| N | Speaker notes (document / kanban presentation) |
 
 ## Kanban
 

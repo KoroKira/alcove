@@ -39,6 +39,7 @@ class PadStore(Base, BaseModel):
         Index("ix_pads_owner_id", "owner_id"),
         Index("ix_pads_display_name", "display_name"),
         Index("ix_pads_owner_deleted_at", "owner_id", "deleted_at"),
+        Index("ix_pads_workspace_id", "workspace_id"),
         {"schema": SCHEMA_NAME}
     )
 
@@ -78,6 +79,15 @@ class PadStore(Base, BaseModel):
     ingested_at = Column(DateTime(timezone=True), nullable=True, default=None)
     # Soft deletion preserves pad contents and history until the owner restores it.
     deleted_at = Column(DateTime(timezone=True), nullable=True, default=None)
+    # Multi-workspace (#62 lot 1): NULL = legacy/unassigned, treated as
+    # the owner's default workspace. Existing pad reads are not scoped
+    # by this column yet (lot 2); assignment is recorded, never lossy.
+    workspace_id = Column(
+        SQLUUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA_NAME}.workspaces.id", ondelete="SET NULL"),
+        nullable=True,
+        default=None,
+    )
 
     # Relationships
     owner: Mapped["UserStore"] = relationship("UserStore", back_populates="pads")
