@@ -18,6 +18,8 @@
   --ap-yellow: #cc7700;
   --ap-orange: #ff7d1a;
   --ap-on-accent: #ffffff;
+  /* Decorative/scrim only: overlay0 is below AA as text in every theme
+     (2.1-4.5:1); muted text uses --ap-text2 (AA on bg0/bg1/bg2). */
   --ap-overlay0: #999999;
   --ap-sidebar-bg-rgb: 238,238,238;
   --ap-bg0-rgb: 250,250,250;

@@ -41,7 +41,7 @@
 
   &__subtitle {
     font-size: 13px;
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
     margin: 0;
   }
 
@@ -83,7 +83,7 @@
 
   &__card-desc {
     font-size: 11px;
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
     line-height: 1.3;
   }
 
@@ -96,10 +96,12 @@
     text-transform: uppercase;
   }
 
-  &__card--user {
+  &__card-wrap {
     position: relative;
+    display: flex;
 
-    &:hover .doc-tmpl__card-del { opacity: 1; }
+    .doc-tmpl__card { flex: 1; }
+    &:hover .doc-tmpl__card-del, &:focus-within .doc-tmpl__card-del { opacity: 1; }
   }
 
   &__card-del {
@@ -119,5 +121,6 @@
     transition: opacity var(--ap-motion-fast);
 
     &:hover { background: rgba(var(--ap-red-rgb, 243,139,168), 0.25); }
+    &:focus-visible { opacity: 1; }
   }
 }

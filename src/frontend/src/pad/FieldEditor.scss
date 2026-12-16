@@ -79,7 +79,7 @@
   width: 100%;
 
   &:focus { border-color: rgba(var(--ap-accent-rgb), 0.4); }
-  &::placeholder { color: rgba(var(--ap-text2-rgb), 0.5); }
+  &::placeholder { color: var(--ap-text2); }
 }
 
 .schema-editor__type-sel {
@@ -172,7 +172,7 @@
   transition: border-color var(--ap-motion-fast);
 
   &:focus { border-color: rgba(var(--ap-accent-rgb), 0.5); }
-  &::placeholder { color: rgba(var(--ap-text2-rgb), 0.4); }
+  &::placeholder { color: var(--ap-text2); }
 
   &--date { cursor: pointer; }
   &--num { width: 80px; }

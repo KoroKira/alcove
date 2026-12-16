@@ -753,8 +753,8 @@ export default function AIPanel({
 
               {/* Model picker */}
               <div className="ai-panel__model-bar">
-                <label>{t('ai.model')}</label>
-                <select value={model} onChange={e => saveModel(e.target.value)} disabled={!models.length}>
+                <label htmlFor="ai-panel-model">{t('ai.model')}</label>
+                <select id="ai-panel-model" value={model} onChange={e => saveModel(e.target.value)} disabled={!models.length}>
                   {models.length === 0
                     ? <option value={defaultModel}>{defaultModel}</option>
                     : models.map(m => <option key={m} value={m}>{m}</option>)

@@ -1490,7 +1490,7 @@ ${renderedHtml}
 
   if (loading) {
     return (
-      <div className="document-pad document-pad--loading" aria-busy="true" aria-label={t('editor.loading')}>
+      <div className="document-pad document-pad--loading" role="status" aria-busy="true" aria-label={t('editor.loading')}>
         <Skeleton height={28} width="45%" />
         <Skeleton height={14} />
         <Skeleton height={14} width="92%" />

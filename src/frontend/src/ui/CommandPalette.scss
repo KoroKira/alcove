@@ -33,7 +33,7 @@
   }
 
   &__icon {
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
     flex-shrink: 0;
   }
 
@@ -45,7 +45,7 @@
     color: var(--ap-text0);
     font-size: 15px;
 
-    &::placeholder { color: var(--ap-overlay0); }
+    &::placeholder { color: var(--ap-text2); }
   }
 
   &__hint {
@@ -91,7 +91,7 @@
   }
 
   &__item-icon {
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
     flex-shrink: 0;
     display: flex;
   }
@@ -133,7 +133,7 @@
 
   &__empty {
     text-align: center;
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
     padding: 32px;
     font-size: 14px;
   }

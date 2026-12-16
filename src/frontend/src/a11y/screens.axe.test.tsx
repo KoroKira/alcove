@@ -9,6 +9,12 @@ import SettingsDialog from '../ui/SettingsDialog';
 import RestoreArchive from '../ui/RestoreArchive';
 import KanbanPad, { type KanbanData } from '../pad/KanbanPad';
 import DocumentPad from '../pad/DocumentPad';
+import CommandPalette from '../ui/CommandPalette';
+import DocumentTemplateDialog from '../ui/DocumentTemplateDialog';
+import HistoryPanel from '../pad/HistoryPanel';
+import PomodoroTimer from '../ui/PomodoroTimer';
+import QuickCapture from '../ui/QuickCapture';
+import SplitDocPanel from '../ui/SplitDocPanel';
 import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
 
 /**
@@ -62,11 +68,19 @@ vi.mock('../api/client', () => ({
     // demo), which is the seeded state we want on the dashboard.
     get: vi.fn(async (url: string) => {
       if (url.includes('/digest')) throw new Error('no digest in harness');
+      if (url.includes('/versions')) {
+        return {
+          versions: [
+            { id: 'v2', pad_type: 'document', snapshot_reason: 'manual', created_at: '2026-12-15T10:00:00Z' },
+            { id: 'v1', pad_type: 'document', snapshot_reason: 'auto', created_at: '2026-12-14T10:00:00Z' },
+          ],
+        };
+      }
       return {};
     }),
     post: vi.fn(async () => ({})),
   },
-  apiV1: { listTokens: vi.fn(async () => []) },
+  apiV1: { listTokens: vi.fn(async () => []), search: vi.fn(async () => []) },
 }));
 
 vi.mock('../ui/primitives', async importOriginal => {
@@ -223,6 +237,60 @@ describe('axe-core on key screens (#33)', () => {
     expect(await screen.findByText('restore.previewTitle')).toBeInTheDocument();
     await expectNoSeriousViolations(container, 'restore-preview');
   });
+
+  // Screens whose muted text used --ap-overlay0 (below AA in every theme)
+  // until the 2026-12-16 contrast lot; kept in the harness so a serious
+  // regression (unnamed button, dangling aria, nested interactive) fails.
+  // GraphView is measured in real Chromium instead (canvas physics loop
+  // does not run under jsdom); see docs/ACCESSIBILITY.md.
+
+  it('command palette', async () => {
+    const { container } = render(
+      <CommandPalette
+        tabs={[tab()]}
+        onSelectPad={vi.fn()} onClose={vi.fn()} onNewCanvas={vi.fn()}
+        onNewDocument={vi.fn()} onDailyNote={vi.fn()} onGraph={vi.fn()}
+        onDashboard={vi.fn()} onToggleGrid={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    await expectNoSeriousViolations(container, 'command-palette');
+  });
+
+  it('document template dialog', async () => {
+    const { container } = render(
+      <DocumentTemplateDialog onSelect={vi.fn()} onClose={vi.fn()} />,
+    );
+    expect(screen.getByRole('dialog', { name: 'templates.title' })).toBeInTheDocument();
+    await expectNoSeriousViolations(container, 'template-dialog');
+  });
+
+  it('history panel', async () => {
+    const { container } = render(
+      <HistoryPanel padId="doc-1" onClose={vi.fn()} onRestore={vi.fn()} />,
+    );
+    expect(await screen.findAllByRole('button', { name: /history\.restoreLabel/ })).toHaveLength(2);
+    await expectNoSeriousViolations(container, 'history');
+  });
+
+  it('pomodoro timer', async () => {
+    const { container } = render(<PomodoroTimer onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'pomodoro.start' })).toBeInTheDocument();
+    await expectNoSeriousViolations(container, 'pomodoro');
+  });
+
+  it('quick capture', async () => {
+    const { container } = render(<QuickCapture scratchPadId="doc-1" onClose={vi.fn()} />);
+    await expectNoSeriousViolations(container, 'quick-capture');
+  });
+
+  it('split document panel', async () => {
+    const { container } = render(
+      <SplitDocPanel tabs={[tab()]} docTabId="doc-1" onChangeDoc={vi.fn()} onClose={vi.fn()} />,
+    );
+    expect(screen.getByRole('button', { name: 'common.close' })).toBeInTheDocument();
+    await expectNoSeriousViolations(container, 'split-panel');
+  });
 });
 
 describe('keyboard journey (#33)', () => {
@@ -322,5 +390,58 @@ describe('keyboard journey (#33)', () => {
     fireEvent.change(input!, { target: { files: [file] } });
     const heading = await screen.findByRole('heading', { name: 'restore.previewTitle' });
     await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it('command palette with no results has no empty listbox', async () => {
+    const user = userEvent.setup();
+    render(
+      <CommandPalette
+        tabs={[tab()]}
+        onSelectPad={vi.fn()} onClose={vi.fn()} onNewCanvas={vi.fn()}
+        onNewDocument={vi.fn()} onDailyNote={vi.fn()} onGraph={vi.fn()}
+        onDashboard={vi.fn()} onToggleGrid={vi.fn()}
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    await user.type(input, 'zzz-introuvable');
+    expect(await screen.findByText('search.noResults')).toBeInTheDocument();
+    // An empty listbox (or a status node inside one) is an axe critical
+    // aria-required-children; the combobox must collapse instead.
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(input).not.toHaveAttribute('aria-controls');
+  });
+
+  it('template dialog traps Tab, closes on Escape and restores focus', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <>
+        <button type="button">opener</button>
+        <DocumentTemplateDialog onSelect={vi.fn()} onClose={onClose} />
+      </>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'templates.title' });
+    // Focus starts on the first template card, never on <body> behind.
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    const focusable = dialog.querySelectorAll('button:not([disabled])');
+    for (let i = 0; i < focusable.length * 2; i += 1) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('pomodoro icon buttons are named and collapse state is exposed', async () => {
+    const user = userEvent.setup();
+    render(<PomodoroTimer onClose={vi.fn()} />);
+    for (const name of ['pomodoro.minimize', 'pomodoro.close', 'pomodoro.reset', 'pomodoro.start', 'pomodoro.skip']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+    const minimize = screen.getByRole('button', { name: 'pomodoro.minimize' });
+    expect(minimize).toHaveAttribute('aria-expanded', 'true');
+    await user.click(minimize);
+    expect(minimize).toHaveAttribute('aria-expanded', 'false');
   });
 });

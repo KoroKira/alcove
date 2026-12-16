@@ -46,6 +46,8 @@ const SplitDocPanel: React.FC<Props> = ({ tabs, docTabId, onChangeDoc, onClose }
         <button
           className="split-panel__tab-btn"
           onClick={() => setPickerOpen(v => !v)}
+          aria-expanded={pickerOpen}
+          aria-haspopup="true"
         >
           <span className="split-panel__tab-title">{currentTab?.title || t('split.document')}</span>
           <ChevronDown size={12} />
@@ -66,8 +68,8 @@ const SplitDocPanel: React.FC<Props> = ({ tabs, docTabId, onChangeDoc, onClose }
             )}
           </div>
         )}
-        <button className="split-panel__close" onClick={onClose}>
-          <X size={14} />
+        <button className="split-panel__close" onClick={onClose} aria-label={t('common.close')}>
+          <X size={14} aria-hidden="true" />
         </button>
       </div>
       <div className="split-panel__body">

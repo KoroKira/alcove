@@ -1,8 +1,9 @@
 # Accessibility — screen-reader journey
 
 Status of issue #33 after the contrast/keyboard pass (PR #43), the
-screen-reader pass (`fix/a11y-screenreader`) and the automated axe +
-keyboard harness pass of 2026-12-16 (branch `feat/a11y-restore-ui-33`).
+screen-reader pass (`fix/a11y-screenreader`), the automated axe +
+keyboard harness pass of 2026-12-16 (branch `feat/a11y-restore-ui-33`) and
+the contrast follow-up lot of 2026-12-16 (branch `fix/a11y-contrast-33`).
 This document records what is implemented, what automated tests prove, and
 what still needs a human with a real screen reader. **No NVDA/VoiceOver
 session has been run yet** — the checklist below is the smoke test to run,
@@ -78,10 +79,41 @@ Root cause of the contrast failures: `--ap-overlay0` / `--ap-bg4`
 (#999999 on the default light theme) used as small-text colour, plus
 opacity-muted status text. Fixed on the measured screens by using the
 muted-text token `--ap-text2` and the brand accent `#534AB7` for the active
-tag chip. 20 `color: var(--ap-overlay0)` uses remain on unmeasured screens
-(HistoryPanel, AIPanel, ListenButton, DocumentTemplateDialog, GraphView,
-PomodoroTimer, CommandPalette) — follow-up lot, same fix pattern, and other
-themes than the default light one were not measured.
+tag chip.
+
+### Contrast follow-up lot (2026-12-16, branch `fix/a11y-contrast-33`)
+
+The remaining `color: var(--ap-overlay0)` uses and their equivalents were
+audited across the whole frontend and fixed with the same pattern:
+
+- 24 overlay0 text/icon colours (HistoryPanel, AIPanel, ListenButton,
+  DocumentTemplateDialog, GraphView, PomodoroTimer, CommandPalette,
+  PadSidebar), 4 surface-token text colours (`--ap-bg3`/`--ap-bg4` in
+  PomodoroTimer and SplitDocPanel) and 11 alpha-muted text/placeholder
+  colours (Gantt, field editor, kanban, quick capture, presentation hint,
+  unified-add hint) now use `--ap-text2`. That token is proven >= 4.5:1 on
+  bg0/bg1/bg2 in all 14 themes by `src/themes/index.test.ts`; overlay0 was
+  2.1-4.5:1 depending on theme and surface. `src/a11y/contrastTokens.test.ts`
+  now fails the suite if a surface/overlay token or alpha muting comes back
+  as a text colour (backgrounds, borders and the dialog scrim are exempt).
+- Tinted semantic chips (history reason, badge tones, quick-capture saved
+  state) mix their semantic colour 55% toward `--ap-text0`, which darkens
+  on light themes and lightens on dark ones: the measured light-theme
+  failures (2.67-3.96:1) are gone in both brand themes.
+- The axe harness now also renders command palette, template dialog,
+  history panel, pomodoro, quick capture and split panel (12 screens).
+  GraphView stays measured in real Chromium only (its canvas physics loop
+  does not run under jsdom).
+- Real-Chromium axe pass (fr-FR, seeded harness, both brand themes):
+  palette with an empty query, templates, history, pomodoro, graph, AI
+  panel conversations and quick capture went from 1-7 serious/critical
+  violations per screen to **0 on all 7 screens in light and dark**.
+  That pass also caught, and this lot fixed: an empty command-palette
+  listbox (axe critical `aria-required-children`), the template dialog
+  having no dialog role/focus trap/initial focus and a delete button nested
+  inside the card button, title-only pomodoro icon buttons, an unnamed
+  split-panel close button, an unlabelled AI model select, and the
+  document loading placeholder carrying `aria-label` with no role.
 
 Keyboard defects found and fixed in the same pass:
 
