@@ -1,0 +1,11 @@
+[Unit]
+Description=Monthly Alcove restore drill (issue #110)
+
+[Timer]
+OnCalendar=monthly
+Persistent=true
+RandomizedDelaySec=1h
+Unit=alcove-restore-drill.service
+
+[Install]
+WantedBy=timers.target

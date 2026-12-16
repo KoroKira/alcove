@@ -1,0 +1,14 @@
+[Unit]
+Description=Prune old Alcove backups (issue #110)
+# Wire OnFailure to the alert channel once it exists, e.g.:
+# OnFailure=alcove-alert@%n.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+Nice=10
+Environment=BACKUP_DIR=/srv/backups/alcove
+Environment=BACKUP_PRUNE_LOG=/var/log/alcove-backup-prune.log
+ExecStart=/srv/alcove/current/scripts/prune-backups.sh --apply

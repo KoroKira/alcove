@@ -1,0 +1,14 @@
+[Unit]
+Description=Daily Alcove backup retention (issue #110)
+
+[Timer]
+# After the 03:17 daily backup and the 04:30 Borg run, so pruning never
+# races either. Replaces the broken 04:10 cron (docker exec on a
+# container that no longer exists, failing silently).
+OnCalendar=*-*-* 05:30:00
+Persistent=true
+RandomizedDelaySec=5m
+Unit=alcove-backup-prune.service
+
+[Install]
+WantedBy=timers.target
