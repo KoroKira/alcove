@@ -209,6 +209,9 @@ services:
       AI_MAX_EMBED_CHARS: ${AI_MAX_EMBED_CHARS:-16000}
       SYNC_DIR: /data/pads
       API_WORKERS: ${API_WORKERS:-1}
+      # Startup runs alembic upgrade head under an advisory lock;
+      # set false only when migrating out-of-band (MIGRATIONS.md).
+      ALCOVE_RUN_MIGRATIONS: ${ALCOVE_RUN_MIGRATIONS:-true}
       DOCUMENT_MAX_MB: ${DOCUMENT_MAX_MB:-50}
       MEDIA_MAX_MB: ${MEDIA_MAX_MB:-2048}
     volumes:

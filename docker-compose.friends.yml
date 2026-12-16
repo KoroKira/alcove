@@ -91,6 +91,7 @@ services:
       - OLLAMA_DEFAULT_MODEL=llama3.2
       - SYNC_DIR=/data/pads
       - API_WORKERS=1
+      - ALCOVE_RUN_MIGRATIONS=${ALCOVE_RUN_MIGRATIONS:-true}
     volumes:
       - ./pads:/data/pads
     ports:

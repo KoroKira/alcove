@@ -22,12 +22,16 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        'pads',
-        sa.Column('thumbnail_url', sa.Text(), nullable=True),
-        schema='pad_ws',
-    )
-
+    # Guarded for startup-migration replay on unstamped create_all databases
+    # (see database/migration_runner.py); old-schema behaviour unchanged.
+    bind = op.get_bind()
+    columns = {c["name"] for c in sa.inspect(bind).get_columns("pads", schema="pad_ws")}
+    if "thumbnail_url" not in columns:
+        op.add_column(
+            'pads',
+            sa.Column('thumbnail_url', sa.Text(), nullable=True),
+            schema='pad_ws',
+        )
 
 def downgrade() -> None:
     op.drop_column('pads', 'thumbnail_url', schema='pad_ws')

@@ -65,6 +65,7 @@ services:
       - REDIS_PORT=6379
       - SYNC_DIR=/data/pads
       - API_WORKERS=1
+      - ALCOVE_RUN_MIGRATIONS=${ALCOVE_RUN_MIGRATIONS:-true}
       - OLLAMA_URL=${OLLAMA_URL:-http://host.docker.internal:11434}
       - OLLAMA_DEFAULT_MODEL=${OLLAMA_DEFAULT_MODEL:-llama3.2}
       - DB_POOL_SIZE=5

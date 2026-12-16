@@ -18,17 +18,21 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        'users',
-        sa.Column(
-            'folders',
-            postgresql.JSONB(astext_type=sa.Text()),
-            nullable=False,
-            server_default=sa.text("'[]'::jsonb"),
-        ),
-        schema='pad_ws',
-    )
-
+    # Guarded for startup-migration replay on unstamped create_all databases
+    # (see database/migration_runner.py); old-schema behaviour unchanged.
+    bind = op.get_bind()
+    columns = {c["name"] for c in sa.inspect(bind).get_columns("users", schema="pad_ws")}
+    if "folders" not in columns:
+        op.add_column(
+            'users',
+            sa.Column(
+                'folders',
+                postgresql.JSONB(astext_type=sa.Text()),
+                nullable=False,
+                server_default=sa.text("'[]'::jsonb"),
+            ),
+            schema='pad_ws',
+        )
 
 def downgrade() -> None:
     op.drop_column('users', 'folders', schema='pad_ws')
