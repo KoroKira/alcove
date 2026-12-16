@@ -4,7 +4,10 @@ Status: audit + automated guard, no version change. Written 2026-12-15
 against `main` at `48fe0f9`; refreshed 2026-12-16 against `main` at
 `41b1472` with the exact inventory below and a drift guard (§7);
 §8 (2026-12-16, `main` `678a732`) closes Step 1: fork source found,
-real patch inventory, licence verified, recommendation updated. Tracks
+real patch inventory, licence verified, recommendation updated.
+§9 (2026-12-16) implements Path C at Guilhem's decision (mirror first,
+Path B rebase later): the exact tarball is mirrored in-repo as a Git LFS
+object with pinned checksums and the MIT notice Alcove now carries. Tracks
 issue #28 ("Audit the Excalidraw fork (@atyrode) and plan upstream path").
 Related: #34 (lazy-loading) is **done** since the first version of this
 audit — the canvas now loads behind `src/ui/CanvasView.tsx` /
@@ -495,3 +498,59 @@ accepting or CSS-hacking the embeddable chrome behaviour.
 No version change in this lot; the guard (§7) still holds the surface.
 Decision needed from Guilhem: C now + B, or C now + A with accepted
 embeddable-chrome regressions.
+
+## 9. Path C done: exact tarball mirrored in-repo (2026-12-16)
+
+Decision (Guilhem, 2026-12-16): Path C mirror first, then Path B (rebase
+upstream) as the destination. This lot implements Path C only; no version
+change, no runtime behaviour change, installs still resolve
+`@atyrode/excalidraw@0.18.0-15` from the registry exactly as before.
+
+- **Mirror**: `vendor/excalidraw/atyrode-excalidraw-0.18.0-15.tgz`, the
+  byte-exact published tarball (31,288,076 bytes, 1,039 files), stored as a
+  **Git LFS object**. Plain git was rejected on size: 31 MB would more
+  than triple the repository pack (13.7 MiB at mirror time, largest
+  tracked file 3.9 MB) and tax every clone, CI checkout and Docker build
+  context forever. With LFS the history carries only a pointer whose
+  `oid` is the tarball SHA-256, checkouts that do not need the tarball
+  never download it, and `.dockerignore` excludes `vendor/` from image
+  builds. Consequence to know: pushing to the public GitHub mirror also
+  pushes the 31 MB LFS object there (downloaded only by clones that run
+  `git lfs pull`).
+- **Checksums, verified at mirror time against `yarn.lock`** and pinned in
+  `scripts/excalidraw-fork-mirror.json` with full provenance (registry URL,
+  publish date 2025-05-14T23:08:00Z, publisher, fork repo/branch,
+  `gitHead 7001c92e1b0b0b22d4da462934b2366842b5f74a`, upstream base
+  `0a534f1b…`): SHA-256
+  `e323ccefccae53eec83e40b0a7155d2d45e6aad92ab8a7dd5b84dc4a8a74bd00`,
+  SHA-512 integrity identical to the lockfile pin, SHA-1
+  `c330633ff8b60473aa30668b4b0c3196f6ad90f3` identical to the lockfile
+  resolved-URL fragment.
+- **Licence notice**: the tarball ships no `LICENSE` file (§8), so Alcove
+  now carries the complete MIT notice itself —
+  `vendor/excalidraw/LICENSE` next to the mirror and
+  `docs/THIRD_PARTY_NOTICES.md` — `Copyright (c) 2020 Excalidraw`, text
+  taken from the fork repository root `LICENSE` at the pinned `gitHead`.
+- **Guard**: `scripts/verify-excalidraw-mirror.mjs` fails on any drift
+  between the mirror manifest, `yarn.lock`, the fork guard manifest, the
+  LFS pointer (or the materialised tarball hashes, when pulled), the
+  `.gitattributes` LFS rule and the MIT notice. It runs in CI through the
+  existing vitest guard suite (pointer-only checkout; the pointer `oid`
+  pins the exact bytes), with negative controls per drift class.
+  `--fetch` re-creates the mirror from the pinned registry URL and refuses
+  to write anything whose checksums differ.
+- **Recovery**: `git lfs pull --include="vendor/excalidraw/atyrode-excalidraw-0.18.0-15.tgz"`
+  materialises the exact build from infrastructure Alcove controls, no
+  npm or GitHub involved; `vendor/excalidraw/README.md` documents
+  provenance, verification, and the `file:` resolution switch to make
+  installs use the mirror if the registry ever disappears. That switch is
+  deliberately **not** flipped in this lot.
+
+What this protects: the exact canvas build Alcove depends on can no
+longer vanish with the personal npm scope or the fork repository, and any
+silent replacement is caught by the pinned checksums. What it does not
+do: it freezes the 2025-05-14 build (security lag unchanged) and does not
+make installs registry-independent until the documented `file:` switch is
+flipped. Destination remains **Path B** (2–4 d initial, §8): rebase the
++153/−40 patch set onto current upstream, publish under an Alcove scope
+with CI + changelog, then retire this mirror.

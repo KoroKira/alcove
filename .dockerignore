@@ -14,3 +14,6 @@ src/frontend/dist
 data
 pads
 notify.log
+
+# Mirrored third-party tarballs (Git LFS): never part of the image build.
+vendor/

@@ -130,8 +130,11 @@ internationalisation and agent tooling, merged PR by PR with green CI.
 ### Known limitations
 
 - **Excalidraw fork** (#28): the canvas uses a forked `@atyrode` build
-  (0.18.0-15) with no in-repo patch; its divergence cannot be audited from
-  this repository yet (see
+  (0.18.0-15, frozen since 2025-05-14) whose patch set is now inventoried
+  and whose exact tarball is mirrored in-repo as a Git LFS object with
+  pinned checksums (Path C), so it survives the personal npm scope
+  disappearing; the destination is Path B, rebasing the patches onto
+  current upstream under an Alcove scope (see
   [docs/EXCALIDRAW_FORK_AUDIT.md](docs/EXCALIDRAW_FORK_AUDIT.md)).
 - **JSONB embeddings** (#26): the legacy JSONB embedding column is kept as a
   fallback during the pgvector observation window and is scheduled for
