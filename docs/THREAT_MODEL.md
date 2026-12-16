@@ -1,7 +1,9 @@
 # Alcove threat model and OWASP ASVS mapping (issue #69)
 
-Status: written 2026-12-16 against `main` `a8f9a43` (the version then running
-in production). Every claim below was checked in the code at that commit;
+Status: written 2026-12-16 against `main` `a8f9a43`, then re-verified the
+same day against `main` `49c9f5c` for the sections that had moved since
+(workspace decision §4, built-image scan §7.10, checklist §10). Every claim
+below was checked in the code at one of those commits;
 file paths are the evidence. This document separates **implemented**,
 **partial**, **missing** and **accepted risk**. It is a self-assessment to
 prepare an external review, not a certification and not a penetration test:
@@ -161,9 +163,10 @@ Partial / missing / accepted:
   another member's pads — pad authorization still decides
   (`application/workspaces.py`). Workspace scoping of pads/search/RAG/export/
   MCP is optional per request; absent scope means the previous behaviour.
-  The shared-pads-in-workspace decision is still open, so workspace
-  isolation must not be oversold: it is a filter and a membership boundary,
-  not yet a sharing model.
+  Decision (Guilhem, 2026-12-16, #62): one pad belongs to exactly one
+  workspace, strictly — no pad is shared across workspaces. Workspace
+  isolation is therefore a membership boundary plus scoping filter; pad
+  authorization above still decides who reads what inside it.
 - WebSocket canvas: Origin allowlist on handshake (missing Origin refused
   outside dev mode), session or API-token auth, pad access checked at join,
   re-checked periodically (revoked/expired token or lost access closes the
@@ -382,6 +385,12 @@ uptime/log based, not security-event based.
   eval and benchmark (advisory). GitHub Actions are SHA-pinned; Dependabot
   is configured with major updates ignored and a cooldown after review of
   dangerous majors.
+- `image-scan`: builds the production pad image and the LaTeX sidecar
+  image and scans both with Trivy — full HIGH/CRITICAL report on every
+  run, blocking on any CRITICAL, on any fixable HIGH/CRITICAL and on any
+  secret baked into the image (expiring ignore files, currently empty;
+  baseline 2026-12-16: 0 CRITICAL, 0 fixable HIGH on both images,
+  SECURITY_HARDENING #112).
 - CodeQL workflow exists for GitHub (push/PR/weekly); it does not run on
   the Gitea runner.
 - Images are digest-pinned; the runtime image drops pip/setuptools; pad
@@ -389,9 +398,10 @@ uptime/log based, not security-event based.
   `cap_drop: ALL`, `no-new-privileges`, memory/pids limits
   (`docker-compose.codicam.yml`).
 
-Residuals: no scan of the **built image** (fs scan covers deps/Dockerfile/
-secrets; OS packages of the digest-pinned base are the gap, #112); the
-Excalidraw fork (`@atyrode`) has no in-repo patch set, so its divergence
+Residuals: third-party compose images are digest-pinned and bumped
+deliberately, scanned only on advisory (#112 remainder); unfixable HIGH
+findings in the Debian base stay visible in the image-scan report without
+blocking. The Excalidraw fork (`@atyrode`) has no in-repo patch set, so its divergence
 from upstream is unauditable from this repo (#28); desktop client is
 unsigned by decision (friends-only distribution); extension store
 submission is a checklist, not yet a reviewed listing.
@@ -438,7 +448,7 @@ job; this table tells them where to look and what we already know is weak.
 | V7 Error handling & logging | Partial | Query redaction, no token logging, audit writer, Keycloak events. Partial audit coverage, no security alerting |
 | V8 Data protection | Partial | Invite-only, local AI, optional analytics. External images/Gravatar leak IPs; backups contain secrets, same-node only |
 | V9 Communications | Implemented (main paths) | HTTPS everywhere public, internal-only DB/Redis/Ollama/LaTeX, pinned-IP outbound fetching. Landing headers pending redeploy (#105) |
-| V10 Malicious code | Partial | gitleaks/Trivy/pip-audit/yarn audit blocking, SHA-pinned actions, digest-pinned images. No built-image scan; Excalidraw fork divergence unauditable |
+| V10 Malicious code | Partial | gitleaks/Trivy fs + built-image scan/pip-audit/yarn audit blocking, SHA-pinned actions, digest-pinned images. Excalidraw fork divergence unauditable; third-party compose images scanned on advisory only |
 | V11 Business logic | Partial | Invite-only onboarding, quotas, sync conflict semantics, demo read-only. Guest-comment spam only rate-limited; no abuse workflow |
 | V12 Files & resources | Partial | Streaming caps, SSRF-pinned fetching, LaTeX sidecar, restore caps. yt-dlp in-process (host check fixed in this change); 20 GiB media default |
 | V13 API & web service | Partial | Scoped tokens, MCP confirm for edits, API docs off in prod, CSRF Origin guard, CORS allowlist. No per-token rate limit; token lifetime up to 365 days |
@@ -460,7 +470,8 @@ job; this table tells them where to look and what we already know is weak.
    pad process; media cap default 20 GiB.
 6. **Prompt injection into write-scoped agents** (§5): inherent; keep
    scopes narrow, confirm destructive edits, never give agents admin.
-7. **Built-image scan + Excalidraw fork provenance** (§7.10, #112/#28).
+7. **Excalidraw fork provenance + third-party image advisories**
+   (§7.10, #28/#112 remainder). Built-image scanning itself is done.
 8. **Error-detail leakage and partial audit/alerting** (§7.9).
 9. **Landing header drift** (#105) and the open `git.codicam.fr` public
    exposure decision (#111) — operator items, tracked in
@@ -468,7 +479,25 @@ job; this table tells them where to look and what we already know is weak.
 10. **Long-lived bearer tokens** (365 days, no IP binding): shorten
     defaults, surface last-used in UI (already stored).
 
-## 10. Disclosure and review process
+## 10. Issue #69 checklist, item by item (verified 2026-12-16, `49c9f5c`)
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| Threat model document | Done | This file (§1–§7, §9) |
+| OWASP ASVS checklist mapped to code | Done, chapter level | §8, ASVS 4.0.3, honest Partial/Implemented per chapter; requirement-level verification is the external reviewer's job |
+| SECURITY.md disclosure SLA | Done | SECURITY.md: acknowledgement 3 business days, triage 7 days, remediation best-effort by severity, no promised fix date (soft SLA decided by Guilhem 2026-12-16); hosted invite-only + self-hosted scope stated |
+| Dependency and secret scanning in CI verified | Done | `.github/workflows/ci.yml` at `49c9f5c`: `secret-scan` (gitleaks, full history), `dependency-audit` (pip-audit on hashed lock + yarn audit high), `trivy-scan` (fs, HIGH/CRITICAL blocking), `image-scan` (built pad + LaTeX images, blocking thresholds §7.10). None carries `continue-on-error` |
+
+Operator remainders — **not** done, not claimed done, tracked in
+SECURITY_HARDENING.md / BACKUPS.md: landing redeploy for complete headers
+(#105), Postgres glibc collation maintenance window (#106), LaTeX sidecar
+activation in prod + control compile (#109), backup retention/prune timers
+and off-node copy (#110, the top residual risk §9.1), public exposure
+decision for `git.codicam.fr` (#111), MFA for the admin account and PKCE
+(§3). Nothing in this list blocks an external review; all of it should be
+handed to the reviewer as known state.
+
+## 11. Disclosure and review process
 
 Reporting, scope and response targets live in [SECURITY.md](../SECURITY.md).
 This document must be updated when a new surface ships (new fetcher, new
