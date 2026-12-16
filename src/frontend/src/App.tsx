@@ -68,7 +68,7 @@ const UnifiedAddModal = lazy(() => import('./ui/UnifiedAddModal'));
 const ThemePicker = lazy(() => import('./ui/ThemePicker'));
 const ThemeBuilder = lazy(() => import('./ui/ThemeBuilder'));
 const ShortcutOverlay = lazy(() => import('./ui/ShortcutOverlay'));
-import { applyTheme, loadSavedTheme, getTheme, DEFAULT_THEME_ID, type Theme } from './themes';
+import { applyTheme, loadSavedTheme, resolveTheme, DEFAULT_THEME_ID, type Theme } from './themes';
 
 // Apply theme before first render (no FOUC)
 applyTheme(loadSavedTheme());
@@ -229,7 +229,7 @@ export default function App() {
   const [libraryHealthOpen, setLibraryHealthOpen] = useState(false);
   const [unifiedAddOpen, setUnifiedAddOpen] = useState(false);
   const [currentThemeId, setCurrentThemeId] = useState(() => loadSavedTheme().id ?? DEFAULT_THEME_ID);
-  const activeTheme = getTheme(currentThemeId);
+  const activeTheme = resolveTheme(currentThemeId);
 
   // Canvas colours follow the active paper while Excalidraw's contrast model
   // follows its polarity. CSS disables Excalidraw's old invert filter, so the
@@ -758,7 +758,7 @@ export default function App() {
             <DocumentPad
               padId={selectedTabId}
               {...(selectedTab?.theme !== undefined ? { theme: selectedTab.theme } : {})}
-              globalThemeDark={getTheme(currentThemeId).dark}
+              globalThemeDark={activeTheme.dark}
               tabs={tabs}
               onSelectPad={selectTab}
               focusMode={focusMode}

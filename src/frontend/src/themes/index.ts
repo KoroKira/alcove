@@ -1,6 +1,13 @@
+import { ALLOWED_THEME_TOKENS, loadCustomThemes } from './community';
+
 export interface Theme {
   id: string;
   name: string;
+  /** Community themes only: free-text credit from the theme file. */
+  author?: string;
+  description?: string;
+  /** Set for locally stored themes (theme builder or imported file). */
+  source?: 'builder' | 'imported';
   dark: boolean;
   swatches: [string, string, string, string];
   vars: Record<string, string>;
@@ -400,6 +407,13 @@ export const THEMES: Theme[] = [
 // unrelated editor palette.
 export const DEFAULT_THEME_ID = 'pad-light';
 
+/** Preset, locally stored custom theme, or the brand default. */
+export function resolveTheme(id: string): Theme {
+  return THEMES.find(t => t.id === id)
+    ?? loadCustomThemes().find(t => t.id === id)
+    ?? getTheme(DEFAULT_THEME_ID);
+}
+
 export function getTheme(id: string): Theme {
   const theme = THEMES.find(t => t.id === id) ?? THEMES[0];
   if (!theme) throw new Error('No themes defined');
@@ -413,17 +427,27 @@ function hexToRgb(hex: string): string | null {
   return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
 }
 
+const HEX_VALUE_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
 export function applyTheme(theme: Theme): void {
   const root = document.documentElement;
-  Object.entries(theme.vars).forEach(([k, v]) => {
-    root.style.setProperty(k, v);
+  // Defense in depth for community themes: only whitelisted tokens with
+  // literal hex values are ever written to the DOM, and tokens a custom
+  // theme omits fall back to the brand base instead of leaking values
+  // from the previously applied theme.
+  const brandBase = getTheme(theme.dark ? 'pad-dark' : 'pad-light');
+  for (const token of ALLOWED_THEME_TOKENS) {
+    const own = theme.vars[token];
+    const value = own && HEX_VALUE_RE.test(own) ? own : brandBase.vars[token];
+    if (!value) continue;
+    root.style.setProperty(token, value);
     // Derive an "-rgb" companion for every hex var so SCSS can do rgba(var(--x-rgb), a)
     // without each theme having to declare the triplets by hand
-    if (!k.endsWith('-rgb')) {
-      const rgb = hexToRgb(v);
-      if (rgb) root.style.setProperty(`${k}-rgb`, rgb);
-    }
-  });
+    const rgb = hexToRgb(value.length === 4
+      ? `#${value[1]}${value[1]}${value[2]}${value[2]}${value[3]}${value[3]}`
+      : value);
+    if (rgb) root.style.setProperty(`${token}-rgb`, rgb);
+  }
   root.setAttribute('data-theme', theme.id);
   root.setAttribute('data-dark', theme.dark ? '1' : '0');
   localStorage.setItem('alcove-theme', theme.id);
@@ -437,5 +461,14 @@ export function loadSavedTheme(): Theme {
     localStorage.setItem('alcove-theme-v2', '1');
     return getTheme(DEFAULT_THEME_ID);
   }
-  return getTheme(saved ?? DEFAULT_THEME_ID);
+  if (saved) {
+    const preset = THEMES.find(t => t.id === saved);
+    if (preset) return preset;
+    // Custom themes persist locally; a stored entry that no longer
+    // validates (or was deleted) falls back to the brand theme instead
+    // of breaking the UI.
+    const custom = loadCustomThemes().find(t => t.id === saved);
+    if (custom) return custom;
+  }
+  return getTheme(DEFAULT_THEME_ID);
 }

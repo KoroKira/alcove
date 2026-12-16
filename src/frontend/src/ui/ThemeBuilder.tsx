@@ -1,18 +1,13 @@
 import React, { useState, useCallback } from 'react';
 import { X, SlidersHorizontal, Save, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { THEMES, type Theme, applyTheme, getTheme } from '../themes';
+import { THEMES, type Theme, applyTheme, resolveTheme } from '../themes';
+import { loadCustomThemes, saveCustomThemes } from '../themes/community';
 import './ThemeBuilder.scss';
 
-const CUSTOM_KEY = 'alcove-custom-themes';
-
-export function loadCustomThemes(): Theme[] {
-  try { return JSON.parse(localStorage.getItem(CUSTOM_KEY) ?? '[]'); } catch { return []; }
-}
-
-export function saveCustomThemes(themes: Theme[]) {
-  localStorage.setItem(CUSTOM_KEY, JSON.stringify(themes));
-}
+// Storage lives in themes/community.ts: every theme read back from
+// localStorage is re-validated there (whitelist tokens, hex only).
+export { loadCustomThemes, saveCustomThemes };
 
 const COLOR_GROUPS = [
   {
@@ -62,6 +57,7 @@ function varsToTheme(name: string, dark: boolean, vars: Record<string, string>):
   return {
     id: `custom-${Date.now()}`,
     name,
+    source: 'builder',
     dark,
     swatches: [
       vars['--ap-bg0'] ?? '#1e1e2e',
@@ -91,7 +87,7 @@ interface Props {
 
 export default function ThemeBuilder({ onClose, onSaved, onApply, initialThemeId }: Props) {
   const { t } = useTranslation();
-  const base = getTheme(initialThemeId ?? '');
+  const base = resolveTheme(initialThemeId ?? '');
 
   const [name, setName] = useState(() => t('themeBuilder.defaultName'));
   const [dark, setDark] = useState(base.dark);
