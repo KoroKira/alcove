@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog } from "./primitives";
 import { Range } from "./Range";
@@ -21,6 +21,7 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
+  const embedLockId = useId();
   const [modalIsShown, setModalIsShown] = useState(true);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
 
@@ -79,11 +80,12 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
       <div className="settings-dialog__section">
         <h3 className="settings-dialog__section-title">{t('settings.embed')}</h3>
         <div className="settings-dialog__setting">
-          <label className="settings-dialog__label">
+          <label className="settings-dialog__label" htmlFor={embedLockId}>
             {t('settings.embedLockTime', { ms: settings.embedLockDebounceTime })}
           </label>
           <div className="settings-dialog__range-container">
           <Range
+            id={embedLockId}
             value={Math.round(((settings.embedLockDebounceTime || 350) - 150) / 4850 * 100)}
             onChange={(value) => updateSetting(
               'embedLockDebounceTime',

@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../api/client';
@@ -70,8 +70,20 @@ export default function RestoreArchive() {
   const [preview, setPreview] = useState<RestorePreview | null>(null);
   const [report, setReport] = useState<RestoreReport | null>(null);
   const [error, setError] = useState('');
+  const previewTitleRef = useRef<HTMLHeadingElement>(null);
+  const reportTitleRef = useRef<HTMLHeadingElement>(null);
   const [includeTrash, setIncludeTrash] = useState(true);
   const [includeFlashcards, setIncludeFlashcards] = useState(true);
+
+  // Keyboard / screen-reader journey (#33): picking a file used to drop
+  // focus to <body> when the preview replaced the picker state, so the
+  // dry-run result was never announced and Tab restarted from the top.
+  // Move focus to the preview (then report) heading instead; it is
+  // tabIndex=-1 so it never enters the normal tab order.
+  useEffect(() => {
+    if (phase === 'preview') previewTitleRef.current?.focus();
+    if (phase === 'done') reportTitleRef.current?.focus();
+  }, [phase]);
 
   const downloadExport = () => {
     const a = document.createElement('a');
@@ -148,9 +160,9 @@ export default function RestoreArchive() {
         <Button variant="ghost" onClick={downloadExport}>
           {t('restore.exportButton')}
         </Button>
-        <label className="restore-archive__pick" htmlFor={fileInputId}>
-          {t('restore.pickButton')}
-        </label>
+        {/* Input first so :focus-visible + label can paint the ring on
+            the visible label; the input itself is 1px/opacity 0, so
+            focusing it alone showed no visible focus at all. */}
         <input
           id={fileInputId}
           className="restore-archive__file"
@@ -158,6 +170,9 @@ export default function RestoreArchive() {
           accept=".zip,application/zip"
           onChange={onPickFile}
         />
+        <label className="restore-archive__pick" htmlFor={fileInputId}>
+          {t('restore.pickButton')}
+        </label>
       </div>
       {fileName ? <p className="restore-archive__filename">{fileName}</p> : null}
       {phase === 'previewing' ? (
@@ -169,7 +184,9 @@ export default function RestoreArchive() {
 
       {preview && phase !== 'done' ? (
         <div className="restore-archive__preview">
-          <h4 className="restore-archive__preview-title">{t('restore.previewTitle')}</h4>
+          <h4 className="restore-archive__preview-title" ref={previewTitleRef} tabIndex={-1}>
+            {t('restore.previewTitle')}
+          </h4>
           {preview.valid ? (
             <>
               <ul className="restore-archive__counts">
@@ -237,7 +254,9 @@ export default function RestoreArchive() {
 
       {report && phase === 'done' ? (
         <div className="restore-archive__report" role="status">
-          <h4 className="restore-archive__preview-title">{t('restore.doneTitle')}</h4>
+          <h4 className="restore-archive__preview-title" ref={reportTitleRef} tabIndex={-1}>
+            {t('restore.doneTitle')}
+          </h4>
           <ul className="restore-archive__counts">
             <li>{t('restore.donePads', { count: report.restored_pads })}</li>
             <li>{t('restore.doneTrashed', { count: report.restored_trashed_pads })}</li>

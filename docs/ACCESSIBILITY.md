@@ -1,10 +1,12 @@
 # Accessibility — screen-reader journey
 
-Status of issue #33 after the contrast/keyboard pass (PR #43) and the
-screen-reader pass (`fix/a11y-screenreader`). This document records what is
-implemented, what automated tests prove, and what still needs a human with a
-real screen reader. **No NVDA/VoiceOver session has been run yet** — the
-checklist below is the smoke test to run, not a record of one.
+Status of issue #33 after the contrast/keyboard pass (PR #43), the
+screen-reader pass (`fix/a11y-screenreader`) and the automated axe +
+keyboard harness pass of 2026-12-16 (branch `feat/a11y-restore-ui-33`).
+This document records what is implemented, what automated tests prove, and
+what still needs a human with a real screen reader. **No NVDA/VoiceOver
+session has been run yet** — the checklist below is the smoke test to run,
+not a record of one. Issue #33 stays open until that session happens.
 
 ## Implemented
 
@@ -34,9 +36,7 @@ checklist below is the smoke test to run, not a record of one.
 
 ## Proven by automated tests
 
-`vitest` + Testing Library role/label queries (no axe dependency added —
-role/name assertions cover the defects fixed here; axe would mainly add
-contrast/landmark rules already handled):
+`vitest` + Testing Library role/label queries:
 
 - `src/ui/Onboarding.test.tsx` — dialog semantics, focus follows the step.
 - `src/pad/KanbanPad.test.tsx` — column regions, keyboard rename, move announced.
@@ -46,6 +46,57 @@ contrast/landmark rules already handled):
 - `src/ui/PadSidebar.test.tsx` — complementary label, files heading, filter label.
 - Existing: `CommandPalette.test.tsx`, keyboard tests for AI panel/chat,
   locale parity for the new labels (fr/en/de/es/zh-CN).
+
+### axe-core harness (2026-12-16)
+
+`src/frontend/src/a11y/screens.axe.test.tsx` renders the key screens with
+seeded mocked data — login gate, dashboard, document pad, kanban pad,
+settings dialog (incl. the restore section) and the restore dry-run
+preview — and runs axe-core 4.11 (WCAG 2.0/2.1 A + AA tags). Serious or
+critical violations fail the suite. The same file carries the keyboard
+journey tests: settings dialog focus trap (Tab and Shift+Tab never escape,
+Escape closes), restore file picker reachable by Tab, settings slider named
+by its visible label, closed selects carry no dangling `aria-controls`,
+restore preview moves focus to its heading.
+
+jsdom limits, stated plainly: axe cannot measure colour contrast, target
+size or reflow without a layout engine, so those rules return
+"incomplete" in the suite and are not proven there. The 2026-12-16 pass
+therefore also ran axe in a real Chromium against an isolated dev instance
+with seeded data (default light theme, fr-FR). Results:
+
+| Screen | Before | After |
+| --- | --- | --- |
+| Login | 0 violations | 0 |
+| Dashboard | serious `color-contrast` x4 (1.7:1 inactive tab, 2.63:1 tag chips, 3.91:1 active chip) | 0 |
+| Document | serious `color-contrast` x3 (2.53-3.03:1 stats/status/related-empty) | 0 |
+| Kanban | 0 | 0 |
+| Settings | 0 violations, 1 incomplete `aria-valid-attr-value` (dangling `aria-controls`) | 0, no incomplete |
+| Restore idle / preview / done | 0 | 0 |
+
+Root cause of the contrast failures: `--ap-overlay0` / `--ap-bg4`
+(#999999 on the default light theme) used as small-text colour, plus
+opacity-muted status text. Fixed on the measured screens by using the
+muted-text token `--ap-text2` and the brand accent `#534AB7` for the active
+tag chip. 20 `color: var(--ap-overlay0)` uses remain on unmeasured screens
+(HistoryPanel, AIPanel, ListenButton, DocumentTemplateDialog, GraphView,
+PomodoroTimer, CommandPalette) — follow-up lot, same fix pattern, and other
+themes than the default light one were not measured.
+
+Keyboard defects found and fixed in the same pass:
+
+- Restore file picker: the visually hidden input took Tab focus with the
+  ring painted on a 1x1px box — invisible. The ring now paints on the
+  visible label (`:focus-visible + label`, verified computed style in
+  Chromium: `solid 2px` on the label).
+- Restore preview/report: focus dropped to `<body>` after picking a file,
+  so the dry-run result was never announced. Focus now moves to the
+  preview (then report) heading, `tabIndex=-1`.
+- Settings embed-lock slider: its visible label was not associated and the
+  `Range` wrapper label gave it the accessible name "150ms 5000ms". The
+  label is now associated via `htmlFor`/`id` and the wrapper is a `div`.
+- Select primitive: `aria-controls` pointed at the listbox id even while
+  closed and unmounted; it is now only set while open.
 
 ## Not proven without a real screen reader
 
@@ -73,5 +124,15 @@ contrast/landmark rules already handled):
 6. Trigger a toast (e.g. save a pad): announced once, without moving focus.
 7. First-run onboarding (clear `alcove_onboarded` in localStorage): each step
    heading is announced as you advance.
+8. Settings: the embed-lock slider reads its label and value; Tab cycles
+   inside the dialog and never reaches the page behind it; Escape closes
+   and focus returns to the opener.
+9. Settings, Export and restore: Tab reaches "Choose an archive to
+   restore" with a visible ring; after picking an export ZIP, the restore
+   preview heading is announced, the counts and options are reachable in
+   order, and confirming announces the completion heading.
 
 Record browser + screen-reader versions and any defect found on issue #33.
+That session — NVDA + Chrome/Edge on Windows and/or VoiceOver + Safari on
+macOS, steps 1-9 above — is the only remaining blocker for closing #33;
+everything automatable is covered by the harness described above.

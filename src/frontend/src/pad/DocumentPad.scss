@@ -74,7 +74,7 @@
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: var(--ap-radius-sm);
-    color: var(--ap-bg4);
+    color: var(--ap-text2);
     cursor: pointer;
     width: 28px;
     height: 28px;
@@ -140,7 +140,7 @@
     background: none;
     border: 1px solid transparent;
     border-radius: var(--ap-radius-sm);
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
     cursor: pointer;
     font-size: var(--ap-text-xs);
     padding: 3px 7px;
@@ -244,14 +244,14 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
     border-bottom: 1px solid var(--ap-bg2);
     flex-shrink: 0;
 
     button {
       background: none;
       border: none;
-      color: var(--ap-overlay0);
+      color: var(--ap-text2);
       cursor: pointer;
       font-size: var(--ap-text-md);
       padding: 0;
@@ -285,17 +285,19 @@
 
     &--h2 { padding-left: 12px; font-weight: 600; }
     &--h3 { padding-left: 24px; font-size: var(--ap-text-xs); }
-    &--h4 { padding-left: 36px; font-size: var(--ap-text-xs); color: var(--ap-overlay0); }
+    &--h4 { padding-left: 36px; font-size: var(--ap-text-xs); color: var(--ap-text2); }
   }
 
   &__status {
     font-size: var(--ap-text-xs);
-    opacity: 0.6;
+    // No opacity muting: it dragged the saved colour to 3.03:1 (axe
+    // serious). State is carried by the text itself, not hue alone.
+    color: var(--ap-text2);
     padding: 0 var(--ap-space-1);
 
-    &--unsaved { color: var(--ap-yellow); opacity: 0.8; }
-    &--saving { color: var(--ap-accent2); opacity: 0.8; }
-    &--saved { color: var(--ap-green); opacity: 0.7; }
+    &--unsaved { color: var(--ap-text0); font-weight: 600; }
+    &--saving { color: var(--ap-accent); }
+    &--saved { color: var(--ap-text2); }
   }
 
   &__retry-save {
@@ -581,7 +583,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
     margin-bottom: 8px;
   }
 
@@ -639,7 +641,7 @@
     align-items: center;
     gap: var(--ap-space-2);
     font-size: var(--ap-text-xs);
-    color: var(--ap-overlay0);
+    color: var(--ap-text2);
     padding: 10px 14px;
     background: none;
   }
@@ -725,7 +727,7 @@
 
     &__dot {
       background: var(--ap-bg3);
-      border-color: var(--ap-bg4);
+      border-color: var(--ap-text2);
     }
   }
 }

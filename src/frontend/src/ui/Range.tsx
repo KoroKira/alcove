@@ -3,6 +3,10 @@ import React, { useEffect } from "react";
 import "./Range.scss";
 
 export type RangeProps = {
+  /** Id for the input, so a visible <label htmlFor> can name it. */
+  id?: string;
+  /** Accessible name when no visible label is associated. */
+  ariaLabel?: string;
   value: number;
   onChange: (value: number) => void;
   min?: number;
@@ -14,6 +18,8 @@ export type RangeProps = {
 };
 
 export const Range = ({
+  id,
+  ariaLabel,
   value,
   onChange,
   min = 0,
@@ -46,11 +52,16 @@ export const Range = ({
     }
   }, [value, min, max, showValueBubble]);
 
+  // Not a <label>: the wrapper only holds the min/max captions, and
+  // wrapping the input gave it a nonsense accessible name
+  // ("150ms 5000ms") plus a second label once Settings associates its own.
   return (
-    <label className="range range__control-label">
+    <div className="range range__control-label">
       <div className="range__wrapper">
         <input
           ref={rangeRef}
+          id={id}
+          aria-label={ariaLabel}
           type="range"
           min={min}
           max={max}
@@ -73,6 +84,6 @@ export const Range = ({
         )}
         <div className="range__label range__label--max">{maxLabel || max}</div>
       </div>
-    </label>
+    </div>
   );
 };
