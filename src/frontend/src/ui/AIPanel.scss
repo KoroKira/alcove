@@ -647,7 +647,7 @@
   border: 1px solid var(--ap-bg2);
   background: transparent;
   color: var(--ap-text0);
-  border-radius: 999px;
+  border-radius: var(--ap-radius-sm);
   padding: var(--ap-space-1) 10px;
   font-size: var(--ap-text-xs);
   cursor: pointer;
@@ -748,7 +748,7 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--ap-radius-xs);
   background: var(--ap-bg2);
   color: var(--ap-text2);
 
@@ -946,7 +946,7 @@
 .ai-panel__conv-count {
   background: var(--ap-bg3);
   color: var(--ap-text1);
-  border-radius: 999px;
+  border-radius: var(--ap-radius-xs);
   padding: 0 5px;
   font-size: var(--ap-text-xs);
   font-weight: 700;
@@ -1199,4 +1199,50 @@
   max-width: 520px;
   text-align: left;
   width: 100%;
+}
+
+
+/* ── Mobile #117 (anti-slop lot 10, audit 390/360px) ─────────────────────
+   The global _responsive.scss rule `.ai-panel { width: 100vw }` loses the
+   cascade to this file (component styles load after it), so the panel
+   stayed 360px + border: a 29px strip of app showing at 390px and the
+   left border clipped at 360px. Same story for the 12px model select /
+   prompt textarea beating the global 16px anti-iOS-zoom rule on
+   specificity. Fixes live here, in the component file. */
+@media (max-width: 768px) {
+  .ai-panel {
+    box-sizing: border-box;
+    width: 100vw;
+    border-left: none;
+  }
+  .ai-panel__header { padding-top: calc(var(--ap-space-3) + env(safe-area-inset-top)); }
+  .ai-panel__input-area { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+
+  /* 16px fields: iOS zooms the page on focus below that. */
+  .ai-panel__model-bar select,
+  .ai-panel__prompt-settings textarea { font-size: 16px; }
+  .ai-panel__model-bar select { min-width: 0; }
+
+  /* Quick actions wrapped to 3 rows (~150px) and starved the message
+     list; one swipeable row keeps the tool dense. */
+  .ai-panel__quick-actions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ai-panel__quick-actions::-webkit-scrollbar { display: none; }
+  .ai-panel__quick-btn { flex-shrink: 0; }
+
+  /* Hover-only affordances are invisible (but tappable) on touch. */
+  .ai-panel__conv-item-action { opacity: 0.65; }
+
+  /* Small text buttons still need a full 44px target width. */
+  .ai-panel__link-actions button { min-width: 44px; }
+  .ai-panel__memory-slot-open {
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
 }

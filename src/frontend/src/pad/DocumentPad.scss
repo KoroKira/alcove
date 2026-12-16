@@ -91,7 +91,7 @@
 
   &__stats {
     font-size: var(--ap-text-xs);
-    color: var(--ap-bg3);
+    color: var(--ap-text2);
     padding: 0 var(--ap-space-1);
     white-space: nowrap;
   }
@@ -630,7 +630,7 @@
     font-weight: 600;
     opacity: 0.75;
     padding: 1px 6px;
-    border-radius: 999px;
+    border-radius: var(--ap-radius-xs);
     background: rgba(var(--ap-accent-rgb), 0.18);
   }
 
@@ -892,20 +892,64 @@
 
 @media (pointer: coarse), (max-width: 640px) {
   .document-pad {
+    /* One 56px row instead of two stacked rows (113px measured at
+       390px): view switcher fixed, actions swipe horizontally. The
+       word-count stats are the first thing to go on a phone. */
     &__toolbar {
       height: auto;
       min-height: 44px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: var(--ap-space-2);
     }
 
+    &__view-btns { flex-shrink: 0; }
+    &__stats { display: none; }
+
     &__toolbar-right {
-      max-width: 100%;
+      flex: 1;
+      min-width: 0;
       overflow-x: auto;
       padding: 2px;
-      scrollbar-width: thin;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
       > * { flex-shrink: 0; }
     }
+    &__toolbar-right::-webkit-scrollbar { display: none; }
+
+    /* Split view side by side halves a phone into two ~180px columns
+       (preview text column ~120px after padding). Stack editor over
+       preview instead; edit-only and preview-only are unaffected. */
+    &__body { flex-direction: column; }
+    &__editor {
+      flex: 1;
+      min-height: 0;
+      border-right: none;
+      border-bottom: 1px solid var(--ap-bg2);
+    }
+    &__preview-wrap { flex: 1; min-height: 0; }
+
+    /* Reading column: 36px side padding + 32px h1 left a 318px column
+       and a 219px-tall title at 390px. */
+    &__preview {
+      padding: 16px;
+      h1 { font-size: 1.6em; }
+      h2 { font-size: 1.3em; }
+      img { max-width: 100%; height: auto; }
+      /* Wide markdown tables (461px measured) scroll inside their own
+         box instead of dragging the whole preview sideways. */
+      table {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+    }
+    &--focus &__preview { padding: 24px 16px; }
+    &__backlinks { padding: 12px 16px; }
+
+    &__toc { max-width: calc(100vw - 24px); }
+    &__toc-header button { min-width: 44px; min-height: 44px; }
+    &__toc-item { min-height: 44px; }
 
     &__toolbar-btn,
     &__view-btn,
@@ -969,4 +1013,13 @@
     background: rgba(175, 169, 236, 0.22);
     border-bottom: 2px solid #534ab7;
   }
+}
+
+
+/* Anti-slop lot 10, mobile #117: selection comment button was 32px,
+   habit tracker could not wrap its dot grid on a phone. */
+@media (max-width: 640px) {
+  .document-pad__comment-selection { min-height: 44px; }
+  .habit-tracker { flex-wrap: wrap; }
+  .habit-tracker__name { white-space: normal; }
 }
