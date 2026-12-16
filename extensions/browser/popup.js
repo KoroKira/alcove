@@ -52,10 +52,31 @@ async function loadSettings() {
   return stored;
 }
 
-async function ensureHostPermission(instance) {
+function ensureHostPermission(instance) {
+  // Firefox: permissions.request() may only be called from a user
+  // input handler, and any await before it (e.g. a contains() check)
+  // loses that context and the request is refused outright (proven
+  // on Firefox 162, real-extension test 2026-12-16). Call request()
+  // synchronously in the click handler instead: when the permission
+  // is already granted it resolves true without showing a prompt,
+  // in Chrome and Firefox alike. Callers must invoke this before
+  // their first await.
   const origins = [core.permissionPattern(instance)];
-  if (await chrome.permissions.contains({ origins })) return true;
-  return chrome.permissions.request({ origins });
+  let request;
+  try {
+    request = chrome.permissions.request({ origins });
+  } catch {
+    request = Promise.resolve(false);
+  }
+  // If the request could not run (no user-input context) but the
+  // permission was already granted earlier, contains() still says
+  // yes and the clip can proceed. A real user refusal leaves
+  // contains() false, so this never overrides a "no".
+  return Promise.resolve(request).then(
+    async (granted) => granted
+      || chrome.permissions.contains({ origins }).catch(() => false),
+    async () => chrome.permissions.contains({ origins }).catch(() => false),
+  );
 }
 
 async function hasHostPermission(instance) {
@@ -252,6 +273,15 @@ async function capture() {
   button.disabled = true;
   $('open-wrap').hidden = true;
   try {
+    // Start the host-permission request synchronously, inside the
+    // click handler: Firefox refuses permissions.request() after any
+    // await (see ensureHostPermission). The form is prefilled from
+    // storage on load, so the instance is readable synchronously;
+    // the stored-settings fallback below only covers an empty form.
+    const formInstance = core.normalizeInstance($('instance').value);
+    const permissionPromise = formInstance
+      ? ensureHostPermission(formInstance).catch(() => false)
+      : null;
     const stored = await loadSettings();
     const { instance, token } = settingsFromForm(stored);
     if (!instance || !token) {
@@ -263,7 +293,9 @@ async function capture() {
       setStatus('Cette page ne peut pas être clippée (URL non http/https).', 'error');
       return;
     }
-    const granted = await ensureHostPermission(instance).catch(() => false);
+    const granted = permissionPromise && instance === formInstance
+      ? await permissionPromise
+      : await ensureHostPermission(instance).catch(() => false);
     if (!granted) {
       setStatus('Permission refusée pour cette instance : le clip ne pourra pas partir.', 'error');
       return;
@@ -347,9 +379,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('capture').addEventListener('click', capture);
   $('save-settings').addEventListener('click', saveSettings);
   $('refresh-destinations').addEventListener('click', async () => {
+    // Same Firefox rule as capture(): request synchronously in the
+    // handler, before any await.
+    const formInstance = core.normalizeInstance($('instance').value);
+    const permissionPromise = formInstance
+      ? ensureHostPermission(formInstance).catch(() => false)
+      : null;
     const fresh = await loadSettings();
     const settings = settingsFromForm(fresh);
-    if (settings.instance) {
+    if (permissionPromise && settings.instance === formInstance) {
+      await permissionPromise;
+    } else if (settings.instance) {
       await ensureHostPermission(settings.instance).catch(() => false);
     }
     await loadDestinations(settings);
