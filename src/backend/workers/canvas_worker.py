@@ -11,6 +11,7 @@ from datetime import datetime
 from database.database import async_session
 from domain.json_types import JsonObject
 from domain.pad import Pad
+from domain.pad_schema import PadDataValidationError, enforce_pad_data
 from workers.canvas_reconcile import reconcile_elements
 
 logger = logging.getLogger(__name__)
@@ -288,23 +289,40 @@ class CanvasWorker:
                 
                 client_elements = data.get("elements", [])
                 client_files = data.get("files", {})
-                
-                changes_made = False
-                
+
+                if not isinstance(pad.data, dict):
+                    pad.data = {}
+                candidate = dict(pad.data)
+
                 # Update files if needed
-                if client_files and client_files != pad.data.get("files", {}):
-                    pad.data["files"] = client_files
-                    changes_made = True
-                
+                if client_files and client_files != candidate.get("files", {}):
+                    candidate["files"] = client_files
+
                 # Reconcile elements if needed
                 if client_elements:
-                    current_elements = pad.data.get("elements", [])
-                    reconciled_elements, elements_changed = reconcile_elements(current_elements, client_elements)
-                    if elements_changed:
-                        pad.data["elements"] = reconciled_elements
-                        changes_made = True
-                        
-                if changes_made:
+                    current_elements = candidate.get("elements", [])
+                    if not isinstance(current_elements, list):
+                        current_elements = []
+                    if isinstance(client_elements, list) and all(
+                        isinstance(el, dict) for el in client_elements
+                    ):
+                        reconciled_elements, elements_changed = reconcile_elements(current_elements, client_elements)
+                        if elements_changed:
+                            candidate["elements"] = reconciled_elements
+                    else:
+                        # Malformed envelope: let enforce_pad_data log
+                        # and reject it below instead of crashing here.
+                        candidate["elements"] = client_elements
+
+                if candidate != pad.data:
+                    try:
+                        enforce_pad_data(
+                            "canvas", candidate, pad_id=pad_id,
+                            existing=pad.data, source="canvas_worker",
+                        )
+                    except PadDataValidationError:
+                        return  # logged as pad_schema_rejected; drop update
+                    pad.data = candidate
                     await pad.cache()
                 
         except Exception as e:
@@ -319,8 +337,14 @@ class CanvasWorker:
         """Handle an appstate_update message from a client. Last writer wins for entire appState."""
         try:
             new_appstate = data.get("appState", {})
-            
-            if not new_appstate:
+
+            if not new_appstate or not isinstance(new_appstate, dict):
+                if new_appstate:
+                    logger.warning(
+                        "pad_schema_rejected pad_id=%s pad_type=canvas "
+                        "source=canvas_worker issue_count=1 "
+                        "issues=appState:dict_type", pad_id,
+                    )
                 return
             
             async with async_session() as session:
@@ -330,7 +354,17 @@ class CanvasWorker:
                     return
                     
                 # Update the user's appState (last writer wins - replace entirely)
-                if "appState" not in pad.data:
+                if not isinstance(pad.data, dict):
+                    pad.data = {}
+                if not isinstance(pad.data.get("appState"), dict):
+                    if "appState" in pad.data:
+                        # Legacy deviation: preserve it, skip this update.
+                        logger.warning(
+                            "pad_schema_legacy_deviation pad_id=%s "
+                            "pad_type=canvas source=canvas_worker "
+                            "issue_count=1 issues=appState:dict_type", pad_id,
+                        )
+                        return
                     pad.data["appState"] = {}
 
                 if pad.data["appState"].get(user_id) == new_appstate:

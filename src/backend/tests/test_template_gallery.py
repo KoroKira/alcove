@@ -43,8 +43,11 @@ def test_shipped_templates_are_valid_and_cover_required_types():
         assert tpl["id"] not in ids
         ids.add(tpl["id"])
         pad_types.add(tpl["pad_type"])
-        # Content must match the tolerant pad schema with zero warnings.
-        assert validate_pad_data(tpl["pad_type"], tpl["data"]) == []
+        # Materialized content (date placeholders substituted, ids
+        # regenerated, exactly what a clone stores) must match the pad
+        # schema with zero warnings. Raw tpl["data"] still carries
+        # {{today}} placeholders, which are not valid pad content.
+        assert validate_pad_data(tpl["pad_type"], materialize(tpl)) == []
         # Real content, not an empty shell.
         assert preview_lines(tpl)
     # Issue #57: document / kanban / gantt / flashcards / database.
