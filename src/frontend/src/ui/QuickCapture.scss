@@ -16,11 +16,12 @@
   background: var(--ap-bg2);
   border: 1px solid var(--ap-bg3);
   border-radius: var(--ap-radius-xl);
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  width: 540px;
+  width: min(542px, calc(100vw - 24px));
 }
 
 .qc__header {
@@ -55,6 +56,7 @@
 
 .qc__textarea {
   background: none;
+  box-sizing: border-box;
   border: none;
   color: var(--ap-text0);
   font-family: inherit;
@@ -91,7 +93,7 @@
   font-size: 12px;
   font-weight: 600;
   padding: 5px 14px;
-  transition: all var(--ap-motion-fast);
+  transition: background var(--ap-motion-fast), border-color var(--ap-motion-fast), color var(--ap-motion-fast);
 
   &:hover:not(:disabled) { background: var(--ap-accent2); border-color: var(--ap-accent2); }
   &:disabled { cursor: default; opacity: 0.5; }
@@ -101,4 +103,11 @@
     border-color: rgba(var(--ap-green-rgb), 0.35);
     color: color-mix(in srgb, var(--ap-green) 55%, var(--ap-text0));
   }
+}
+
+/* Phone (#117): the 100px top offset wastes the first screenful and
+   pushes the panel under the keyboard; anchor near the top instead. */
+@media (max-width: 768px) {
+  .qc__backdrop { padding-top: calc(12px + env(safe-area-inset-top)); }
+  .qc__footer { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
 }

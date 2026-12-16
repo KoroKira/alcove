@@ -15,12 +15,13 @@
   background: var(--ap-bg2);
   border: 1px solid var(--ap-bg3);
   border-radius: var(--ap-radius-xl);
-  box-shadow: 0 16px 64px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   max-height: 80vh;
   overflow: hidden;
-  width: 480px;
+  width: min(480px, calc(100vw - 24px));
 }
 
 .shortcut__header {
@@ -129,6 +130,6 @@
 .shortcut__search { padding: 12px 18px 0; }
 .shortcut__empty { color: var(--ap-text2); font-size: var(--ap-text-sm); padding: 4px 18px 14px; }
 @media (max-width: 560px) {
-  .shortcut__panel { width: calc(100vw - 24px); }
+  .shortcut__panel { max-height: calc(100dvh - 24px - env(safe-area-inset-bottom)); }
   .shortcut__body { column-count: 1; }
 }

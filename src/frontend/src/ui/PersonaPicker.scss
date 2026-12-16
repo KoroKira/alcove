@@ -26,8 +26,8 @@
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  min-width: 220px;
-  max-width: 300px;
+  min-width: min(220px, calc(100vw - 24px));
+  max-width: min(300px, calc(100vw - 24px));
   background: var(--ap-bg1);
   border: 1px solid var(--ap-bg2);
   border-radius: var(--ap-radius-md, 10px);
@@ -151,4 +151,17 @@
       &:disabled { opacity: 0.5; cursor: default; }
     }
   }
+}
+
+/* Touch (#117): hover does not exist, so rename/delete must be
+   visible 44px targets instead of display:none. */
+@media (max-width: 768px), (pointer: coarse) {
+  .persona-picker__item-main { min-height: 44px; }
+  .persona-picker__item-action {
+    display: flex;
+    width: 44px;
+    height: 44px;
+  }
+  .persona-picker__add { min-height: 44px; }
+  .persona-picker__editor-actions button { min-height: 44px; min-width: 44px; }
 }

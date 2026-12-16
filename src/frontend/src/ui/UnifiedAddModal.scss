@@ -19,14 +19,15 @@
   background: var(--ap-bg2);
   border: 1px solid var(--ap-bg3);
   border-radius: var(--ap-radius-xl, 16px);
-  box-shadow: 0 20px 64px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 20px;
   max-height: 88vh;
   overflow-y: auto;
   padding: 22px 24px 26px;
-  width: 640px;
+  width: 688px;
   max-width: 94vw;
   animation: unified-add-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -162,4 +163,25 @@
   color: var(--ap-text2);
   font-size: 11.5px;
   line-height: 1.35;
+}
+
+/* Phone (#117): two tile columns instead of one stacked column, and a
+   card bounded by the viewport instead of the _responsive full-bleed
+   sheet (100vh + padding overflowed). */
+@media (max-width: 768px) {
+  .unified-add {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    height: auto;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
+    border-radius: var(--ap-radius-xl, 16px);
+    gap: 14px;
+    padding: 16px 14px calc(18px + env(safe-area-inset-bottom));
+  }
+  .unified-add__grid--ingest,
+  .unified-add__grid--create { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .unified-add__tile { gap: 8px; padding: 10px; }
+  .unified-add__tile-icon { height: 30px; width: 30px; }
+  .unified-add__tile-title { font-size: 13px; }
+  .unified-add__tile-hint { font-size: 11px; overflow-wrap: anywhere; }
 }

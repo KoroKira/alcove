@@ -26,6 +26,7 @@ export default function PersonaPicker({ onChange }: Props) {
   const [editing, setEditing] = useState<Persona | null>(null);
   const [draftName, setDraftName] = useState('');
   const [draftInstructions, setDraftInstructions] = useState('');
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties | undefined>(undefined);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -71,7 +72,16 @@ export default function PersonaPicker({ onChange }: Props) {
     <div className="persona-picker" ref={rootRef}>
       <button
         className={`persona-picker__trigger${active ? ' persona-picker__trigger--active' : ''}`}
-        onClick={() => { setOpen(v => !v); setEditing(null); }}
+        onClick={() => {
+          // Phone (#117): the menu is wider than the trigger and anchored
+          // to its right edge, which pushed it off the left of the screen
+          // (left=-54px measured). Pin it to the viewport under the trigger.
+          const rect = rootRef.current?.getBoundingClientRect();
+          setMenuStyle(rect && window.innerWidth <= 768
+            ? { position: 'fixed', left: 12, right: 12, top: rect.bottom + 6, minWidth: 0, maxWidth: 'none', boxSizing: 'border-box' }
+            : undefined);
+          setOpen(v => !v); setEditing(null);
+        }}
         title={t('ai.personaTitle')}
       >
         <User size={12} />
@@ -80,7 +90,7 @@ export default function PersonaPicker({ onChange }: Props) {
       </button>
 
       {open && (
-        <div className="persona-picker__menu">
+        <div className="persona-picker__menu" style={menuStyle}>
           {editing ? (
             <div className="persona-picker__editor">
               <input
