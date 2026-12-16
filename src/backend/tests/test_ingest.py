@@ -1,5 +1,6 @@
 """Tests for the pure caption/transcript parsers in ingest_router."""
 from routers.ingest_router import (
+    _is_youtube_url,
     parse_json3_captions,
     parse_vtt_captions,
     _pick_caption_track,
@@ -174,3 +175,32 @@ def test_ingest_audio_endpoint_shape(monkeypatch):
     assert body["metadata"]["duration"] == 65
     assert body["metadata"]["author"] == "Studio X"
     assert body["metadata"]["transcript_segments"][0]["end"] == 65.0
+
+
+def test_is_youtube_url_accepts_real_youtube_hosts():
+    for url in [
+        "https://www.youtube.com/watch?v=abcdefghijk",
+        "https://youtube.com/watch?v=abcdefghijk",
+        "https://m.youtube.com/watch?v=abcdefghijk",
+        "https://music.youtube.com/watch?v=abcdefghijk",
+        "https://youtu.be/abcdefghijk",
+        "https://www.youtube-nocookie.com/embed/abcdefghijk",
+    ]:
+        assert _is_youtube_url(url), url
+
+
+def test_is_youtube_url_rejects_substring_ssrf_bypasses():
+    # Regression (issue #69): the old check was `"youtube.com" in url`, so
+    # internal URLs merely containing the substring reached yt-dlp.
+    for url in [
+        "http://keycloak:8080/youtube.com",
+        "http://169.254.169.254/latest/meta-data/youtube.com",
+        "http://localhost:11434/api/tags?x=youtube.com",
+        "https://youtube.com.evil.example/watch?v=abcdefghijk",
+        "https://evil.example/?next=youtube.com",
+        "https://www.youtube.com@evil.example/watch",
+        "ftp://www.youtube.com/watch?v=abcdefghijk",
+        "javascript:youtube.com",
+        "",
+    ]:
+        assert not _is_youtube_url(url), url
