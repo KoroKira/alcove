@@ -70,8 +70,36 @@ re-vérifié le même jour (run coordination 09h30) :
   `.trivyignore-latex-image.yaml`, vide) : baseline mesurée sur build
   froid, 0 CRITICAL, 84 HIGH toutes sans correctif Debian
   (0 corrigeable, toutes sévérités), 172 MEDIUM, 568 LOW,
-  39 UNKNOWN, 0 secret. Reste #112 : les images tierces des composes
-  (épinglées digest, bumpées délibérément), hors scope sauf advisory.
+  39 UNKNOWN, 0 secret.
+  Images tierces des composes scannées en CI depuis le 2026-12-16
+  (job `third-party-image-scan`, `scripts/scan_third_party_images.py` :
+  liste extraite des `docker-compose*.yml`, jamais codée en dur, image
+  tierce non épinglée digest = job rouge). Baseline mesurée le
+  2026-12-16 (trivy 0.77.0) sur les 7 images épinglées alors
+  référencées, lignes CRITICAL/HIGH corrigeables vs sans correctif :
+  coder v2.40.1 0/17 (0 sans correctif), nginx 1.31.0-alpine 1/70 (0),
+  ollama 0.40.22 0/9 (0), pgvector 0.8.7-pg16 1/52 (3 CRITICAL et
+  83 HIGH sans correctif), postgres 16.16-bookworm 1/52 (idem, plus
+  1 secret : la clé snakeoil Debian livrée dans l’image amont),
+  keycloak 26.8.2 0/1 (1 HIGH sans correctif), redis 8.12.2-alpine
+  0/3 (0) ; soit 204 lignes HIGH corrigeables au total. On ne rebuild
+  pas ces images, on ne peut que bumper le pin quand l’amont republie,
+  et certains pins portent des données (redis 8.12.2 a écrit le dump
+  actuel, forward-only, jamais épingler en dessous ; postgres/pgvector
+  portent la prod) : bloquer sur HIGH corrigeable serait rouge en
+  permanence et pousserait à des bumps dangereux. Gate retenu, plus
+  étroit et documenté : rapport complet par image à chaque run
+  (advisory, jamais silencieux), bloquant sur CRITICAL corrigeable ou
+  secret hors baseline datée
+  `scripts/third-party-image-scan-baseline.json` (1 entrée par
+  digest + finding, jamais d’ignore global ; 4 entrées actuelles,
+  expiration 2027-01-15, expirée = rouge jusqu’au bump ou au
+  renouvellement conscient), HIGH et CRITICAL sans correctif en
+  advisory. Critère de promotion : quand un lot de bump de pins prouve
+  HIGH corrigeable à zéro, HIGH devient bloquant dans la même PR.
+  Reste #112 : le lot de bump des pins (nginx, pgvector/postgres en
+  priorité CRITICAL) avant le 2027-01-15, avec ses contrôles données,
+  puis promotion du gate HIGH si la baseline le permet.
 
 L'audit du 2026-12-15 plus bas est conservé comme historique ; en cas
 de contradiction, ce statut du 2026-12-16 fait foi.

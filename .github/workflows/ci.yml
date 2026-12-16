@@ -330,9 +330,9 @@ jobs:
     # ignores live in .trivyignore-latex-image.yaml (empty), separate
     # from the pad file so an entry for one image can never silence
     # the other.
-    # Not covered: the third-party compose images
-    # (postgres/redis/keycloak/...), which are digest-pinned and
-    # bumped deliberately.
+    # The third-party compose images (postgres/redis/keycloak/...) are
+    # covered by the third-party-image-scan job below, with a narrower
+    # documented gate (we pull those, we do not build them).
     #
     # Plain `docker build`, no buildx and no type=gha cache: that cache
     # is unreachable from the Gitea runner bridge and is what keeps
@@ -425,6 +425,55 @@ jobs:
       - name: Remove the scan image tags
         if: always()
         run: docker rmi "$SCAN_IMAGE" "$LATEX_SCAN_IMAGE" >/dev/null 2>&1 || true
+
+  third-party-image-scan:
+    runs-on: ubuntu-latest
+    # Issue #112, third-party piece: the digest-pinned images we pull
+    # rather than build (extracted from the compose files by
+    # scripts/scan_third_party_images.py, never a hard-coded list: a new
+    # digest-pinned service joins the scan automatically, an unpinned
+    # third-party image fails the job). Measured 2026-12-16 (trivy
+    # 0.77.0) on the 7 images then referenced: fixable HIGH rows on every
+    # image (coder 17, nginx 70, ollama 9, pgvector 52, postgres 52,
+    # keycloak 1, redis 3 = 204 rows), fixable CRITICAL on nginx (1,
+    # brotli-libs), pgvector (1) and postgres (1, same Go stdlib in the
+    # gosu binary), unfixed CRITICAL 3 + HIGH 83 on each of
+    # pgvector/postgres, 1 secret (Debian snakeoil key inside postgres).
+    # We cannot rebuild these images, only bump the pin when upstream
+    # republishes, and some pins are data-sensitive (redis 8.12.2 wrote
+    # the current dump, forward-only: never pin below it; postgres /
+    # pgvector carry production data). Blocking on fixable HIGH would
+    # be permanently red and pressure unsafe bumps, so:
+    #   - report step: per image CRITICAL/HIGH fixable vs unfixed,
+    #     MEDIUM/LOW/UNKNOWN counts, secrets, fixable CVE ids, printed
+    #     on every run (advisory, never silent);
+    #   - blocking: fixable CRITICAL or secret outside the dated
+    #     baseline scripts/third-party-image-scan-baseline.json (one
+    #     entry per image-digest + finding, expiry 2027-01-15 for the
+    #     4 current entries; expired = red until pin bump or conscious
+    #     renewal, never a global ignore);
+    #   - advisory: HIGH and unfixed CRITICAL. Promotion criterion:
+    #     once a pin-bump lot proves fixable HIGH at zero, flip HIGH to
+    #     blocking in that same PR.
+    # Full rationale in the script header and docs/SECURITY_HARDENING.md.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+
+      # Same pinned binary + checksum as trivy-scan / image-scan above;
+      # bump all three jobs together.
+      - name: Install trivy (pinned, checksum-verified)
+        run: |
+          curl -sSfLO https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy_0.77.0_Linux-64bit.tar.gz" | sha256sum -c -
+          tar -xzf trivy_0.77.0_Linux-64bit.tar.gz trivy
+          ./trivy --version
+
+      - name: "Scan third-party compose images (report all, block new fixable CRITICAL / secret)"
+        run: python3 scripts/scan_third_party_images.py --trivy ./trivy
 
   secret-scan:
     runs-on: ubuntu-latest
