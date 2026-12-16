@@ -234,8 +234,8 @@ const CommandPalette: React.FC<Props> = ({
             ref={inputRef}
             className="command-palette__input"
             role="combobox"
-            aria-expanded="true"
-            aria-controls={listboxId}
+            aria-expanded={items.length > 0}
+            aria-controls={items.length > 0 ? listboxId : undefined}
             aria-autocomplete="list"
             aria-activedescendant={activeOptionId}
             aria-label={t('command.placeholder')}
@@ -252,16 +252,17 @@ const CommandPalette: React.FC<Props> = ({
           {items.length > 0 ? t('command.resultsCount', { count: items.length }) : ''}
         </div>
 
+        {searching && (
+          <div className="command-palette__empty" role="status">{t('search.loading')}</div>
+        )}
+        {searchError && (
+          <div className="command-palette__empty" role="alert">{t('command.searchUnavailable')}</div>
+        )}
+        {items.length === 0 && !searching && !searchError && (
+          <div className="command-palette__empty" role="status">{t('search.noResults')}</div>
+        )}
+        {items.length > 0 && (
         <div className="command-palette__results" ref={listRef} role="listbox" id={listboxId} aria-label={t('command.placeholder')} aria-busy={searching}>
-          {searching && (
-            <div className="command-palette__empty" role="status">{t('search.loading')}</div>
-          )}
-          {searchError && (
-            <div className="command-palette__empty" role="alert">{t('command.searchUnavailable')}</div>
-          )}
-          {items.length === 0 && !searching && !searchError && (
-            <div className="command-palette__empty" role="status">{t('search.noResults')}</div>
-          )}
 
           {groups.map(group => {
             const labelId = `command-palette-group-${group.kind}`;
@@ -330,6 +331,7 @@ const CommandPalette: React.FC<Props> = ({
             );
           })}
         </div>
+        )}
       </div>
     </div>
   );

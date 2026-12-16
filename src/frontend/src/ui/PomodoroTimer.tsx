@@ -82,10 +82,10 @@ const PomodoroTimer: React.FC<Props> = ({ onClose }) => {
           {cycles > 0 && <span className="pomodoro__cycles">{cycles}×</span>}
         </div>
         <div className="pomodoro__header-btns">
-          <button onClick={() => setCollapsed(v => !v)} className="pomodoro__icon-btn" title={t('pomodoro.minimize')}>
+          <button onClick={() => setCollapsed(v => !v)} className="pomodoro__icon-btn" title={t('pomodoro.minimize')} aria-label={t('pomodoro.minimize')} aria-expanded={!collapsed}>
             {collapsed ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </button>
-          <button onClick={onClose} className="pomodoro__icon-btn" title={t('pomodoro.close')}>
+          <button onClick={onClose} className="pomodoro__icon-btn" title={t('pomodoro.close')} aria-label={t('pomodoro.close')}>
             <X size={12} />
           </button>
         </div>
@@ -107,17 +107,18 @@ const PomodoroTimer: React.FC<Props> = ({ onClose }) => {
           </div>
 
           <div className="pomodoro__controls">
-            <button className="pomodoro__icon-btn" onClick={reset} title={t('pomodoro.reset')}>
+            <button className="pomodoro__icon-btn" onClick={reset} title={t('pomodoro.reset')} aria-label={t('pomodoro.reset')}>
               <RotateCcw size={14} />
             </button>
             <button
               className="pomodoro__play-btn"
               onClick={() => { setRunning(v => !v); requestNotifPerm(); }}
               title={running ? t('pomodoro.pause') : t('pomodoro.start')}
+              aria-label={running ? t('pomodoro.pause') : t('pomodoro.start')}
             >
               {running ? <Pause size={16} /> : <Play size={16} />}
             </button>
-            <button className="pomodoro__icon-btn" onClick={skipPhase} title={t('pomodoro.skip')}>
+            <button className="pomodoro__icon-btn" onClick={skipPhase} title={t('pomodoro.skip')} aria-label={t('pomodoro.skip')}>
               <ChevronDown size={14} style={{ transform: 'rotate(-90deg)' }} />
             </button>
           </div>

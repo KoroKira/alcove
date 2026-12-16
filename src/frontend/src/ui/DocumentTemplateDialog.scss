@@ -96,9 +96,11 @@
     text-transform: uppercase;
   }
 
-  &__card--user {
+  &__card-wrap {
     position: relative;
+    display: flex;
 
+    .doc-tmpl__card { flex: 1; }
     &:hover .doc-tmpl__card-del, &:focus-within .doc-tmpl__card-del { opacity: 1; }
   }
 
