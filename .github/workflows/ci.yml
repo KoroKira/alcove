@@ -289,7 +289,7 @@ jobs:
 
   image-scan:
     runs-on: ubuntu-latest
-    # Issue #112, last piece: scan the image that would actually ship,
+    # Issue #112, last piece: scan the images that would actually ship,
     # not just the filesystem (trivy-scan above covers repo deps,
     # Dockerfile/compose misconfig and repo secrets; it cannot see the
     # Debian packages baked into the python:3.11-slim base).
@@ -315,8 +315,22 @@ jobs:
     #     and stops applying past its expired_at date);
     #   - blocking: any secret baked into the image.
     # MEDIUM/LOW/UNKNOWN are counted in the report but never block.
-    # Not covered: deploy/latex/Dockerfile (sidecar image is not built
-    # by any workflow yet) and the third-party compose images
+    #
+    # The LaTeX sidecar (deploy/latex/Dockerfile, issue #109) is built
+    # and scanned in this same job with the same thresholds: it is the
+    # other image we build ourselves and it compiles untrusted input,
+    # so it gets no weaker gate than the pad. Same job, not a second
+    # one: a single Gitea runner would run them serially anyway, and
+    # sharing the job shares the checkout, the pinned trivy binary and
+    # its vulnerability DB download. Measured 2026-12-16: latex build
+    # 71 s cold (--no-cache; ~6 s on the host layer cache), scan ~7 s,
+    # image 1.04 GB / 167 Debian packages: 0 CRITICAL, 84 HIGH (all
+    # unfixed, 0 fixable at any severity), 172 MEDIUM, 568 LOW,
+    # 39 UNKNOWN, 0 secrets, 0 Python-package vulns. Its expiring
+    # ignores live in .trivyignore-latex-image.yaml (empty), separate
+    # from the pad file so an entry for one image can never silence
+    # the other.
+    # Not covered: the third-party compose images
     # (postgres/redis/keycloak/...), which are digest-pinned and
     # bumped deliberately.
     #
@@ -329,6 +343,7 @@ jobs:
     timeout-minutes: 45
     env:
       SCAN_IMAGE: alcove-ci-scan:${{ github.run_id }}-${{ github.run_attempt }}
+      LATEX_SCAN_IMAGE: alcove-ci-latex-scan:${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -336,6 +351,11 @@ jobs:
         run: |
           docker build --build-arg ALCOVE_BUILD_ID=${{ github.sha }} -t "$SCAN_IMAGE" .
           docker image inspect "$SCAN_IMAGE" --format 'built {{.Id}} size={{.Size}}'
+
+      - name: Build the LaTeX sidecar image (plain docker, no buildx cache)
+        run: |
+          docker build -t "$LATEX_SCAN_IMAGE" deploy/latex
+          docker image inspect "$LATEX_SCAN_IMAGE" --format 'built {{.Id}} size={{.Size}}'
 
       # Same pinned binary + checksum as trivy-scan above; bump both
       # jobs together.
@@ -346,7 +366,7 @@ jobs:
           tar -xzf trivy_0.77.0_Linux-64bit.tar.gz trivy
           ./trivy --version
 
-      - name: "Report: all findings in the built image (never blocks, always printed)"
+      - name: "Report: all findings in the built pad image (never blocks, always printed)"
         run: |
           ./trivy image --scanners vuln,secret --ignorefile "" --exit-code 0 \
             --no-progress --list-all-pkgs=false --format json \
@@ -357,27 +377,54 @@ jobs:
             --ignorefile "" --exit-code 0 --no-progress \
             --list-all-pkgs=false "$SCAN_IMAGE"
 
-      - name: "Block: any CRITICAL in the built image (fixed or not)"
+      - name: "Report: all findings in the built LaTeX image (never blocks, always printed)"
+        run: |
+          ./trivy image --scanners vuln,secret --ignorefile "" --exit-code 0 \
+            --no-progress --list-all-pkgs=false --format json \
+            --output "$RUNNER_TEMP/latex-image-scan-all.json" "$LATEX_SCAN_IMAGE"
+          echo "findings by severity (vuln+secret, all severities):"
+          grep -o '"Severity": *"[A-Z]*"' "$RUNNER_TEMP/latex-image-scan-all.json" | sort | uniq -c || echo "  (none)"
+          ./trivy image --scanners vuln,secret --severity HIGH,CRITICAL \
+            --ignorefile "" --exit-code 0 --no-progress \
+            --list-all-pkgs=false "$LATEX_SCAN_IMAGE"
+
+      - name: "Block: any CRITICAL in the built pad image (fixed or not)"
         run: |
           ./trivy image --scanners vuln --severity CRITICAL --ignorefile "" \
             --exit-code 1 --no-progress --list-all-pkgs=false "$SCAN_IMAGE"
 
-      - name: "Block: HIGH/CRITICAL with a fix available (expiring ignores only)"
+      - name: "Block: pad HIGH/CRITICAL with a fix available (expiring ignores only)"
         run: |
           ./trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
             --ignorefile .trivyignore-image.yaml --exit-code 1 --no-progress \
             --list-all-pkgs=false "$SCAN_IMAGE"
 
-      - name: "Block: any secret baked into the built image"
+      - name: "Block: any secret baked into the built pad image"
         run: |
           ./trivy image --scanners secret --ignorefile "" --exit-code 1 \
             --no-progress --list-all-pkgs=false "$SCAN_IMAGE"
 
-      # The tag is unique per run; layers stay in the host cache for the
-      # next build. Never remove anything else from the shared daemon.
-      - name: Remove the scan image tag
+      - name: "Block: any CRITICAL in the built LaTeX image (fixed or not)"
+        run: |
+          ./trivy image --scanners vuln --severity CRITICAL --ignorefile "" \
+            --exit-code 1 --no-progress --list-all-pkgs=false "$LATEX_SCAN_IMAGE"
+
+      - name: "Block: LaTeX HIGH/CRITICAL with a fix available (expiring ignores only)"
+        run: |
+          ./trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile .trivyignore-latex-image.yaml --exit-code 1 --no-progress \
+            --list-all-pkgs=false "$LATEX_SCAN_IMAGE"
+
+      - name: "Block: any secret baked into the built LaTeX image"
+        run: |
+          ./trivy image --scanners secret --ignorefile "" --exit-code 1 \
+            --no-progress --list-all-pkgs=false "$LATEX_SCAN_IMAGE"
+
+      # The tags are unique per run; layers stay in the host cache for
+      # the next build. Never remove anything else from the shared daemon.
+      - name: Remove the scan image tags
         if: always()
-        run: docker rmi "$SCAN_IMAGE" >/dev/null 2>&1 || true
+        run: docker rmi "$SCAN_IMAGE" "$LATEX_SCAN_IMAGE" >/dev/null 2>&1 || true
 
   secret-scan:
     runs-on: ubuntu-latest

@@ -11,6 +11,8 @@ FROM python:3.11.18-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425
 # apt-get upgrade first (issue #112): same pinned python:3.11.18-slim
 # base as the pad image, same Debian security fixes pulled at build
 # time (libc/openssl/zstd/passwd HIGH CVEs, no newer 3.11 digest).
+# The CI image-scan job builds this image and blocks on any fixable
+# HIGH/CRITICAL left, same gate as the pad image.
 RUN apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
