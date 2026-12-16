@@ -1,0 +1,30 @@
+{
+  "_comment": "Dated baseline for scripts/scan_third_party_images.py (issue #112). One entry per image-digest + finding, never a global ignore: a pin bump changes the digest and the entry stops matching, an expired entry stops applying and CI goes red. Measured 2026-12-16 with trivy 0.77.0. Delete an entry in the same PR that bumps the pin past the finding; renew only with a fresh statement.",
+  "entries": [
+    {
+      "expires": "2027-01-15",
+      "image": "nginx:1.31.0-alpine@sha256:2f07d83bf561b506400dc183b1b2003803e39efbd22451f848adaba14d28c7c7",
+      "statement": "brotli-libs 1.2.0-r0, Alpine fix 1.2.1-r0 exists but no rebuilt nginx image pinned yet; landing/demo static file serving only. Fix = pin-bump lot with before/after scan, before expiry.",
+      "vulnerability_id": "CVE-2026-111497"
+    },
+    {
+      "expires": "2027-01-15",
+      "image": "pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f",
+      "statement": "Go stdlib v1.24.6 in the gosu helper binary, fix exists upstream; production database image, pin bump needs the data-safety checks of a database lot (dump/restore drill), not a drive-by. Fix = pin-bump lot before expiry.",
+      "vulnerability_id": "CVE-2025-68121"
+    },
+    {
+      "expires": "2027-01-15",
+      "image": "postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37",
+      "statement": "Same Go stdlib v1.24.6 gosu binary as pgvector (shared postgres base); Keycloak/test/friends database image. Fix = same pin-bump lot as pgvector, before expiry.",
+      "vulnerability_id": "CVE-2025-68121"
+    },
+    {
+      "expires": "2027-01-15",
+      "image": "postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37",
+      "secret_rule": "private-key",
+      "statement": "Debian ssl-cert snakeoil default key shipped inside the upstream postgres image, not an Alcove secret; re-check on every pin bump that it stays the upstream default and nothing of ours.",
+      "target": "/etc/ssl/private/ssl-cert-snakeoil.key"
+    }
+  ]
+}
