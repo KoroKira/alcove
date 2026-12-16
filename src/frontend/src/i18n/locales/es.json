@@ -1273,7 +1273,32 @@
     "hint": "Guardado localmente · aplicado de inmediato en toda la interfaz",
     "deletePreset": "Eliminar este preset",
     "defaultBadge": "predeterminado",
-    "lightBadge": "claro"
+    "lightBadge": "claro",
+    "import": "Importar",
+    "export": "Exportar este tema",
+    "resetBrand": "Volver al tema Alcove",
+    "importHint": "Un archivo .json en formato alcove-theme v1 (32 KB máx.). Nada se aplica antes de la vista previa.",
+    "importPreview": "Vista previa del tema importado",
+    "importApply": "Aplicar este tema",
+    "importCancel": "Cancelar",
+    "importedBadge": "importado",
+    "byAuthor": "por {{author}}",
+    "errors": {
+      "tooLarge": "Archivo demasiado grande (32 KB máx.).",
+      "invalidJson": "Este archivo no es JSON válido.",
+      "notObject": "El tema debe ser un objeto JSON.",
+      "unknownKey": "Clave desconocida: {{detail}}",
+      "badFormat": "Formato esperado: \"alcove-theme\".",
+      "unsupportedVersion": "Versión de formato no compatible: {{detail}}",
+      "badName": "Nombre de tema ausente o no válido (60 caracteres máx.).",
+      "badAuthor": "Autor no válido (60 caracteres máx.).",
+      "badDescription": "Descripción no válida (280 caracteres máx.).",
+      "badDark": "El campo \"dark\" debe ser un booleano.",
+      "badTokens": "El campo \"tokens\" debe ser un objeto de colores.",
+      "unknownToken": "Token no permitido: {{detail}}",
+      "badTokenValue": "Valor no permitido para {{detail}} (solo hexadecimal, p. ej. #534ab7).",
+      "missingToken": "Falta un token obligatorio: {{detail}}"
+    }
   },
   "common": {
     "close": "Cerrar",
@@ -1502,7 +1527,9 @@
   "settings": {
     "title": "Ajustes",
     "embed": "Ajustes de inserción",
-    "embedLockTime": "Tiempo de bloqueo de inserciones: {{ms}} ms"
+    "embedLockTime": "Tiempo de bloqueo de inserciones: {{ms}} ms",
+    "theme": "Tema",
+    "themeHint": "Importa un tema de la comunidad, exporta el tema actual o vuelve al tema Alcove."
   },
   "apiTokens": {
     "title": "Tokens de API",

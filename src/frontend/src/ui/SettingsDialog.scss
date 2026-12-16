@@ -33,3 +33,15 @@
     margin: var(--ap-space-4) 0;
   }
 }
+
+.settings-dialog__hint {
+  color: var(--ap-text2);
+  font-size: var(--ap-text-xs);
+  margin: 0 0 10px;
+}
+
+.settings-dialog__theme-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}

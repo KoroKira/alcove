@@ -1273,7 +1273,32 @@
     "hint": "Sauvegardé localement · appliqué immédiatement sur toute l'interface",
     "deletePreset": "Supprimer ce preset",
     "defaultBadge": "défaut",
-    "lightBadge": "clair"
+    "lightBadge": "clair",
+    "import": "Importer",
+    "export": "Exporter ce thème",
+    "resetBrand": "Revenir au thème Alcove",
+    "importHint": "Fichier .json au format alcove-theme v1 (32 Ko max). Rien n’est appliqué avant l’aperçu.",
+    "importPreview": "Aperçu du thème importé",
+    "importApply": "Appliquer ce thème",
+    "importCancel": "Annuler",
+    "importedBadge": "importé",
+    "byAuthor": "par {{author}}",
+    "errors": {
+      "tooLarge": "Fichier trop volumineux (32 Ko max).",
+      "invalidJson": "Ce fichier n’est pas du JSON valide.",
+      "notObject": "Le thème doit être un objet JSON.",
+      "unknownKey": "Clé inconnue : {{detail}}",
+      "badFormat": "Format attendu : \"alcove-theme\".",
+      "unsupportedVersion": "Version de format non prise en charge : {{detail}}",
+      "badName": "Nom de thème manquant ou invalide (60 caractères max).",
+      "badAuthor": "Auteur invalide (60 caractères max).",
+      "badDescription": "Description invalide (280 caractères max).",
+      "badDark": "Le champ \"dark\" doit être un booléen.",
+      "badTokens": "Le champ \"tokens\" doit être un objet de couleurs.",
+      "unknownToken": "Token non autorisé : {{detail}}",
+      "badTokenValue": "Valeur non autorisée pour {{detail}} (hexadécimal uniquement, ex. #534ab7).",
+      "missingToken": "Token requis manquant : {{detail}}"
+    }
   },
   "common": {
     "close": "Fermer",
@@ -1502,7 +1527,9 @@
   "settings": {
     "title": "Réglages",
     "embed": "Réglages d'intégration",
-    "embedLockTime": "Délai de verrouillage des intégrations : {{ms}} ms"
+    "embedLockTime": "Délai de verrouillage des intégrations : {{ms}} ms",
+    "theme": "Thème",
+    "themeHint": "Importez un thème communautaire, exportez le thème actuel ou revenez au thème Alcove."
   },
   "apiTokens": {
     "title": "Tokens API",

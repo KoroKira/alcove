@@ -1273,7 +1273,32 @@
     "hint": "本地保存 · 立即应用于整个界面",
     "deletePreset": "删除此预设",
     "defaultBadge": "默认",
-    "lightBadge": "浅色"
+    "lightBadge": "浅色",
+    "import": "导入",
+    "export": "导出此主题",
+    "resetBrand": "回到 Alcove 主题",
+    "importHint": "alcove-theme v1 格式的 .json 文件（最大 32 KB）。预览之前不会应用任何更改。",
+    "importPreview": "导入主题预览",
+    "importApply": "应用此主题",
+    "importCancel": "取消",
+    "importedBadge": "已导入",
+    "byAuthor": "作者：{{author}}",
+    "errors": {
+      "tooLarge": "文件过大（最大 32 KB）。",
+      "invalidJson": "此文件不是有效的 JSON。",
+      "notObject": "主题必须是 JSON 对象。",
+      "unknownKey": "未知键：{{detail}}",
+      "badFormat": "预期格式：\"alcove-theme\"。",
+      "unsupportedVersion": "不支持的格式版本：{{detail}}",
+      "badName": "主题名称缺失或无效（最多 60 个字符）。",
+      "badAuthor": "作者无效（最多 60 个字符）。",
+      "badDescription": "描述无效（最多 280 个字符）。",
+      "badDark": "\"dark\" 字段必须是布尔值。",
+      "badTokens": "\"tokens\" 字段必须是颜色对象。",
+      "unknownToken": "不允许的令牌：{{detail}}",
+      "badTokenValue": "{{detail}} 的值不被允许（仅限十六进制，例如 #534ab7）。",
+      "missingToken": "缺少必需的令牌：{{detail}}"
+    }
   },
   "common": {
     "close": "关闭",
@@ -1502,7 +1527,9 @@
   "settings": {
     "title": "设置",
     "embed": "嵌入设置",
-    "embedLockTime": "嵌入锁定时间：{{ms}} 毫秒"
+    "embedLockTime": "嵌入锁定时间：{{ms}} 毫秒",
+    "theme": "主题",
+    "themeHint": "导入社区主题、导出当前主题，或回到 Alcove 主题。"
   },
   "apiTokens": {
     "title": "API 令牌",
