@@ -34,6 +34,7 @@ def _summary(result: dict, sweep: list[dict] | None, fixture_path: Path) -> dict
         "pads": result["pads"],
         "queries": result["queries"],
         "embedder": result["embedder"],
+        "embedder_model": result.get("embedder_model"),
         "top_k": top_k,
         "production_fusion": {
             "lexical_weight": hybrid_search.LEXICAL_WEIGHT,

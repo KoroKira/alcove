@@ -105,6 +105,9 @@ def evaluate(fixture: Fixture, embedder: Embedder, modes: Sequence[str] = MODES,
         "pads": len(fixture.pads),
         "queries": len(fixture.queries),
         "embedder": embedder.name,
+        # Which real model produced the numbers (None for the hashing
+        # proxy): a real-model summary must be self-describing.
+        "embedder_model": getattr(embedder, "model", None),
         "top_k": top_k,
         "modes": {},
     }
