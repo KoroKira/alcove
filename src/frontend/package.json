@@ -69,6 +69,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.0",
     "@vitest/ui": "^4.1.11",
+    "axe-core": "4.11.0",
     "jsdom": "^30.0.1",
     "typescript": "^5",
     "vite": "^8.4.2",

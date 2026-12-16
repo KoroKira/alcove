@@ -50,12 +50,20 @@
   }
 
   // Visually hidden but keyboard/screen-reader reachable via the label.
+  // The global input:focus-visible ring would land on this 1px box and
+  // be invisible, so paint the same ring on the label instead.
   &__file {
     position: absolute;
     width: 1px;
     height: 1px;
     opacity: 0;
     overflow: hidden;
+
+    &:focus-visible + .restore-archive__pick {
+      outline: 2px solid var(--ap-accent);
+      outline-offset: 2px;
+      border-color: var(--ap-accent);
+    }
   }
 
   &__preview,
@@ -68,17 +76,31 @@
   }
 
   &__preview-title {
+    // Programmatic focus target (see RestoreArchive.tsx): no ring, it is
+    // a heading, not an interactive element.
+    &:focus { outline: none; }
     color: var(--ap-text0);
     font-size: var(--ap-text-base);
     font-weight: var(--ap-weight-semibold);
     margin: 0 0 var(--ap-space-3);
   }
 
+  // Dry-run counts as dense tool rows, not a bulleted marketing list:
+  // tabular figures so the numbers line up when scanning.
   &__counts {
     color: var(--ap-text1);
+    font-variant-numeric: tabular-nums;
     line-height: 1.6;
+    list-style: none;
     margin: 0 0 var(--ap-space-3);
-    padding-left: var(--ap-space-4);
+    padding: 0;
+
+    li {
+      padding: 2px 0;
+      border-top: 1px solid var(--ap-bg2);
+
+      &:first-child { border-top: none; }
+    }
   }
 
   &__option {

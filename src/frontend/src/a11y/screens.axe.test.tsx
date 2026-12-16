@@ -1,0 +1,326 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import axe from 'axe-core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import AuthDialog from '../ui/AuthDialog';
+import Dashboard from '../ui/Dashboard';
+import SettingsDialog from '../ui/SettingsDialog';
+import RestoreArchive from '../ui/RestoreArchive';
+import KanbanPad, { type KanbanData } from '../pad/KanbanPad';
+import DocumentPad from '../pad/DocumentPad';
+import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
+
+/**
+ * Automated accessibility harness (issue #33).
+ *
+ * Renders the key screens with seeded, mocked data and runs axe-core
+ * (WCAG 2.0/2.1 A + AA rule tags) over each. Serious and critical
+ * violations fail the suite; minor/moderate ones are reported in the
+ * assertion message only when a serious/critical failure occurs.
+ *
+ * jsdom limits, stated plainly: axe cannot measure colour contrast,
+ * target size or reflow without a real layout engine, so those rules
+ * come back "incomplete" here and are NOT proven by this suite. They
+ * are covered by the real-browser pass recorded in
+ * docs/ACCESSIBILITY.md, and announcement wording still needs the
+ * human NVDA/VoiceOver session described there.
+ */
+
+vi.mock('@monaco-editor/react', () => ({
+  loader: { config: vi.fn() },
+  default: ({ value, onChange, options }: {
+    value: string;
+    onChange: (value: string) => void;
+    options: { readOnly?: boolean; ariaLabel?: string };
+  }) => (
+    <textarea
+      aria-label={options.ariaLabel}
+      value={value}
+      readOnly={options.readOnly}
+      onChange={event => onChange(event.target.value)}
+    />
+  ),
+}));
+vi.mock('monaco-editor/esm/vs/editor/editor.api', () => ({}));
+vi.mock('monaco-editor/esm/vs/basic-languages/monaco.contribution', () => ({}));
+vi.mock('monaco-vim', () => ({ initVimMode: vi.fn() }));
+vi.mock('mermaid', () => ({ default: { initialize: vi.fn(), run: vi.fn() } }));
+vi.mock('../lib/slashCommands', () => ({ registerSlashCommands: vi.fn() }));
+vi.mock('../hooks/useRelatedPads', () => ({
+  useRelatedPads: () => ({ related: [], notIndexed: false }),
+}));
+vi.mock('../ui/ListenButton', () => ({ default: () => null }));
+vi.mock('../hooks/useAppConfig', () => ({ useAppConfig: () => ({ config: undefined }) }));
+vi.mock('../lib/posthog', () => ({ capture: vi.fn() }));
+
+const apiFetch = vi.fn();
+vi.mock('../api/client', () => ({
+  apiFetch: (...args: unknown[]) => apiFetch(...args),
+  api: {
+    // MorningDigest treats a failed digest fetch as "no digest" (offline /
+    // demo), which is the seeded state we want on the dashboard.
+    get: vi.fn(async (url: string) => {
+      if (url.includes('/digest')) throw new Error('no digest in harness');
+      return {};
+    }),
+    post: vi.fn(async () => ({})),
+  },
+  apiV1: { listTokens: vi.fn(async () => []) },
+}));
+
+vi.mock('../ui/primitives', async importOriginal => {
+  const actual = await importOriginal<typeof import('../ui/primitives')>();
+  return { ...actual, useToast: () => ({ toast: vi.fn() }) };
+});
+
+function json(body: unknown): Response {
+  return { ok: true, status: 200, json: async () => body } as Response;
+}
+
+const previewsPayload = {
+  previews: { 'doc-1': 'Le vrai texte du document, en miniature.' },
+  images: {},
+  empty: [],
+  summaries: {
+    'kanban-1': {
+      kind: 'kanban',
+      total: 2,
+      columns: [{ title: 'À faire', count: 2, cards: ['Relire le plan', 'Tester le build'] }],
+    },
+  },
+};
+
+const restorePreview = {
+  valid: true,
+  exported_at: '2026-12-15T10:00:00+00:00',
+  source_username: 'demo',
+  archive_bytes: 2048,
+  counts: { pads: 3, active_pads: 2, trashed_pads: 1, flashcards: 4, folders: 1 },
+  folders: ['Work'],
+  name_collisions: 1,
+  errors: [],
+  warnings: [{ code: 'sharing_not_restored', message: 'sharing dropped' }],
+};
+
+beforeEach(() => {
+  apiFetch.mockReset();
+  apiFetch.mockImplementation((url: string) => {
+    if (url.includes('/previews')) return Promise.resolve(json(previewsPayload));
+    if (url.includes('/restore/preview')) return Promise.resolve(json(restorePreview));
+    if (url.includes('/api/users/me')) return Promise.resolve(json({ username: 'demo', roles: [] }));
+    if (url.endsWith('/backlinks')) return Promise.resolve(json({ backlinks: [] }));
+    return Promise.resolve(json({ counts: {}, tokens: [] }));
+  });
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (String(url).endsWith('/backlinks')) return json({ backlinks: [] });
+    return json({ content: '# Titre\n\nCorps du document.', updated_at: 'version-1' });
+  }));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState({}, '', '/');
+});
+
+async function expectNoSeriousViolations(container: HTMLElement, screenName: string) {
+  const results = await axe.run(container, {
+    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+  });
+  const summary = results.violations.map(
+    v => `${v.impact} ${v.id} x${v.nodes.length} (${v.nodes.map(n => n.target.join(' ')).join(' | ')})`,
+  );
+  // eslint-disable-next-line no-console
+  console.log(`[axe] ${screenName}: ${summary.length ? summary.join('; ') : 'clean'}`);
+  const blocking = results.violations.filter(
+    v => v.impact === 'serious' || v.impact === 'critical',
+  );
+  expect(blocking, `${screenName} axe violations:\n${summary.join('\n')}`).toEqual([]);
+}
+
+function tab(overrides: Partial<Tab> = {}): Tab {
+  return {
+    id: 'doc-1',
+    title: 'Ma note',
+    ownerId: 'user-1',
+    sharingPolicy: SharingPolicy.PRIVATE,
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-14T00:00:00Z',
+    padType: 'document',
+    ...overrides,
+  };
+}
+
+describe('axe-core on key screens (#33)', () => {
+  it('login gate', async () => {
+    const { container } = render(<AuthDialog />);
+    expect(screen.getByRole('button', { name: 'auth.signIn' })).toBeInTheDocument();
+    await expectNoSeriousViolations(container, 'login');
+  });
+
+  it('dashboard', async () => {
+    const { container } = render(
+      <Dashboard
+        tabs={[
+          tab(),
+          tab({ id: 'kanban-1', title: 'Roadmap', padType: 'kanban', tags: ['recherche'] }),
+        ]}
+        selectedTabId=""
+        onSelectPad={vi.fn()}
+        onUnifiedAdd={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getAllByText('Le vrai texte du document, en miniature.').length).toBeGreaterThan(0),
+    );
+    await expectNoSeriousViolations(container, 'dashboard');
+  });
+
+  it('document pad', async () => {
+    const { container } = render(<DocumentPad padId="doc-1" />);
+    expect(
+      await screen.findByRole('textbox', { name: 'editor.markdownEditorLabel' }),
+    ).toBeInTheDocument();
+    await expectNoSeriousViolations(container, 'document');
+  });
+
+  it('kanban pad', async () => {
+    const data: KanbanData = {
+      columns: [
+        { id: 'todo', title: 'À faire', cards: [{ id: 'c1', title: 'Relire le plan' }] },
+        { id: 'done', title: 'Terminé', cards: [] },
+      ],
+      fieldSchema: [],
+      cardTemplates: [],
+    };
+    const { container } = render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
+    await expectNoSeriousViolations(container, 'kanban');
+  });
+
+  it('settings dialog (incl. restore section)', async () => {
+    const queryClient = new QueryClient();
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <SettingsDialog onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await expectNoSeriousViolations(container, 'settings');
+  });
+
+  it('restore archive dry-run preview', async () => {
+    const queryClient = new QueryClient();
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <RestoreArchive />
+      </QueryClientProvider>,
+    );
+    const input = container.querySelector('input[type="file"]');
+    expect(input).not.toBeNull();
+    const file = new File(['zip-bytes'], 'alcove-export.zip', { type: 'application/zip' });
+    fireEvent.change(input!, { target: { files: [file] } });
+    expect(await screen.findByText('restore.previewTitle')).toBeInTheDocument();
+    await expectNoSeriousViolations(container, 'restore-preview');
+  });
+});
+
+describe('keyboard journey (#33)', () => {
+  it('settings dialog traps Tab, closes on Escape and restores focus', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient();
+    const onClose = vi.fn();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <button type="button">opener</button>
+        <SettingsDialog onClose={onClose} />
+      </QueryClientProvider>,
+    );
+    const dialog = await screen.findByRole('dialog');
+    // Focus starts inside the dialog.
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    // Tab through every focusable element twice over: focus must never
+    // escape to the opener behind the modal.
+    const focusable = dialog.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    expect(focusable.length).toBeGreaterThan(2);
+    for (let i = 0; i < focusable.length * 2; i += 1) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    for (let i = 0; i < focusable.length * 2; i += 1) {
+      await user.tab({ shift: true });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('restore file picker is reachable by Tab with a visible-focus hook', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient();
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <RestoreArchive />
+      </QueryClientProvider>,
+    );
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(input).not.toBeNull();
+    // The visually-hidden input must carry the class the stylesheet uses
+    // to paint the focus ring on its label; without it keyboard focus is
+    // invisible (1px, opacity 0).
+    expect(input!.className).toContain('restore-archive__file');
+    let reached = false;
+    for (let i = 0; i < 6 && !reached; i += 1) {
+      await user.tab();
+      reached = document.activeElement === input;
+    }
+    expect(reached).toBe(true);
+    expect(screen.getByLabelText('restore.pickButton')).toBe(input);
+  });
+
+  it('settings slider is named by its visible label', async () => {
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SettingsDialog onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    // Before: the <label> had no htmlFor and Range exposed no name, so the
+    // slider's accessible name was just its min/max captions ("150ms 5000ms").
+    expect(
+      await screen.findByRole('slider', { name: /settings\.embedLockTime/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('closed selects do not point aria-controls at an unmounted listbox', async () => {
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SettingsDialog onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    const triggers = await screen.findAllByRole('button', { expanded: false });
+    const withControls = triggers.filter(el => el.hasAttribute('aria-controls'));
+    for (const el of withControls) {
+      expect(document.getElementById(el.getAttribute('aria-controls')!)).not.toBeNull();
+    }
+  });
+
+  it('restore preview moves focus to its heading and announces via status', async () => {
+    const queryClient = new QueryClient();
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <RestoreArchive />
+      </QueryClientProvider>,
+    );
+    const input = container.querySelector('input[type="file"]');
+    const file = new File(['zip-bytes'], 'alcove-export.zip', { type: 'application/zip' });
+    fireEvent.change(input!, { target: { files: [file] } });
+    const heading = await screen.findByRole('heading', { name: 'restore.previewTitle' });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+});

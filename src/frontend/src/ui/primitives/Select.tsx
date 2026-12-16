@@ -133,7 +133,7 @@ export function Select({
         aria-label={(ariaLabel ?? label) ? `${ariaLabel ?? label}: ${selected?.label ?? placeholder ?? ''}` : undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-controls={listboxId}
+        aria-controls={open ? listboxId : undefined}
         onClick={() => open ? setOpen(false) : openAt(selectedIndex)}
         onKeyDown={onTriggerKeyDown}
       >

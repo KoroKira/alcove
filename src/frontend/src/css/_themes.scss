@@ -195,7 +195,7 @@ html[data-dark="0"] {
       color: var(--ap-text2);
       &:hover, &.active { background: var(--ap-bg2); color: var(--ap-text0); }
     }
-    .document-pad__stats { color: var(--ap-bg4); }
+    .document-pad__stats { color: var(--ap-text2); }
     .document-pad__status { color: var(--ap-text2); }
     .document-pad__preview {
       background: var(--ap-bg0);
