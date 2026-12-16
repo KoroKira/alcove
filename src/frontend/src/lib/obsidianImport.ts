@@ -7,6 +7,8 @@ export interface ObsidianImportResult {
   kind?: 'document' | 'database';
   /** Row count for imported databases. */
   rows?: number;
+  /** Distinct referenced attachments embedded into this note. */
+  attachments?: number;
   /** True when the file was intentionally not imported (duplicate CSV view). */
   skipped?: boolean;
   tags?: string[];
@@ -82,7 +84,214 @@ export function parseMarkdownFrontmatter(content: string): ParsedFrontmatter {
   return result;
 }
 
-const ATTACHMENT_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif|mp3|wav|ogg|mp4|webm|pdf)$/i;
+const ATTACHMENT_EXT = /\.(png|jpe?g|gif|webp|bmp|avif|mp3|wav|ogg|mp4|webm|pdf)$/i;
+
+
+/* ---------------------------------------------------------- attachments */
+
+/**
+ * Alcove has no file-storage upload endpoint: document images live inline
+ * as `data:` URIs in the Markdown content (the paste-image path in
+ * DocumentPad), and pad content is capped server-side at 2,000,000 chars
+ * (MAX_DATA_BYTES). Imported attachments therefore embed the same way,
+ * bounded so a note can never exceed that cap: per-file and whole-note
+ * limits below, anything past them is reported in the result warning and
+ * its original link is kept, never silently dropped or truncated.
+ * The 25 MiB ingest upload cap (#109) is looser than the pad cap, so the
+ * pad cap is the binding one here.
+ */
+export const MAX_ATTACHMENT_BYTES = 1_400_000;
+export const MAX_IMPORTED_CONTENT_CHARS = 1_900_000;
+
+const ATTACHMENT_MIME: Record<string, string> = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+  webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp',
+  pdf: 'application/pdf', mp3: 'audio/mpeg', wav: 'audio/wav',
+  ogg: 'audio/ogg', mp4: 'video/mp4', webm: 'video/webm',
+};
+const IMAGE_MIME = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp']);
+
+export function attachmentMime(name: string): string | undefined {
+  const ext = name.split('.').pop()?.toLowerCase() ?? '';
+  return ATTACHMENT_MIME[ext];
+}
+
+function isAttachmentFile(file: File): boolean {
+  if (!attachmentMime(file.name)) return false;
+  const path = ((file as RelativeFile).webkitRelativePath || '').replace(/\\/g, '/');
+  return !path.split('/').some(part => part === '.obsidian' || part === '.trash' || part === '__MACOSX');
+}
+
+export interface AttachmentIndex {
+  byPath: Map<string, File>;
+  byBasename: Map<string, File[]>;
+  files: File[];
+}
+
+export function buildAttachmentIndex(files: File[]): AttachmentIndex {
+  const byPath = new Map<string, File>();
+  const byBasename = new Map<string, File[]>();
+  const kept: File[] = [];
+  for (const file of files) {
+    if (!isAttachmentFile(file)) continue;
+    kept.push(file);
+    byPath.set(sourceKey(file as RelativeFile).toLowerCase(), file);
+    const base = file.name.toLowerCase();
+    byBasename.set(base, [...(byBasename.get(base) ?? []), file]);
+  }
+  return { byPath, byBasename, files: kept };
+}
+
+function normalizeJoined(dir: string, href: string): string {
+  const parts = href.startsWith('/') ? [] : dir.split('/').filter(Boolean);
+  for (const part of href.split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') parts.pop();
+    else parts.push(part);
+  }
+  return parts.join('/');
+}
+
+type Resolution = { file: File } | { error: 'missing' | 'ambiguous' };
+
+function resolveAttachment(note: RelativeFile, href: string, index: AttachmentIndex): Resolution {
+  const notePath = sourceKey(note);
+  const dir = notePath.includes('/') ? notePath.slice(0, notePath.lastIndexOf('/')) : '';
+  const root = notePath.split('/')[0] ?? '';
+  const candidates = [
+    normalizeJoined(dir, href),
+    normalizeJoined('', href),
+    root ? normalizeJoined(root, href.replace(/^\//, '')) : '',
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    const hit = index.byPath.get(candidate.toLowerCase());
+    if (hit) return { file: hit };
+  }
+  // Obsidian resolves bare filenames vault-wide; only trust a unique match,
+  // an ambiguous basename is reported instead of guessed.
+  const base = (href.split('/').pop() ?? '').toLowerCase();
+  const matches = index.byBasename.get(base) ?? [];
+  if (matches.length === 1 && matches[0]) return { file: matches[0] };
+  return { error: matches.length > 1 ? 'ambiguous' : 'missing' };
+}
+
+export interface EncodedAttachment { dataUri: string; hash: string }
+export type AttachmentCache = Map<File, Promise<EncodedAttachment>>;
+
+async function encodeAttachment(file: File, cache: AttachmentCache): Promise<EncodedAttachment> {
+  const cached = cache.get(file);
+  if (cached) return cached;
+  const pending = (async () => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    let hash: string;
+    try {
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      hash = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+    } catch {
+      hash = `unhashed-${bytes.length}`;
+    }
+    return { dataUri: `data:${attachmentMime(file.name)};base64,${btoa(binary)}`, hash };
+  })();
+  cache.set(file, pending);
+  return pending;
+}
+
+export interface EmbeddedAttachments {
+  content: string;
+  /** Distinct embedded files, for the idempotency key and the report. */
+  embedded: { path: string; hash: string }[];
+  warnings: string[];
+}
+
+/**
+ * Rewrite relative attachment references (Markdown image/link and Obsidian
+ * `[[file.pdf]]` wikilinks; `![[img.png]]` embeds arrive here already
+ * normalized to Markdown images) to inline `data:` URIs. External URLs,
+ * anchors and note links are untouched. Broken, ambiguous, unsupported or
+ * oversized references keep their original link and produce a warning.
+ */
+export async function embedReferencedAttachments(
+  content: string,
+  note: File,
+  index: AttachmentIndex,
+  cache: AttachmentCache = new Map(),
+): Promise<EmbeddedAttachments> {
+  const warnings = new Set<string>();
+  const embedded = new Map<string, { path: string; hash: string }>();
+  let projectedLength = content.length;
+
+  const replacement = async (
+    whole: string, rawHref: string, label: string, asImage: boolean,
+  ): Promise<string> => {
+    let href = rawHref;
+    try { href = decodeURIComponent(rawHref); } catch { /* keep raw href */ }
+    if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#') || href.startsWith('//')) return whole;
+    const [path, ...fragmentParts] = href.split('#');
+    const fragment = fragmentParts.length ? `#${fragmentParts.join('#')}` : '';
+    const ext = (path ?? '').split('.').pop()?.toLowerCase() ?? '';
+    if (!path || !(path.split('/').pop() ?? '').includes('.') || ext === 'md' || ext === 'csv') return whole;
+    const mime = ATTACHMENT_MIME[ext];
+    const filename = path.split('/').pop() || path;
+    if (!mime) {
+      warnings.add(`Pièce jointe non prise en charge : ${filename} (lien conservé)`);
+      return whole;
+    }
+    const resolved = resolveAttachment(note as RelativeFile, path, index);
+    if ('error' in resolved) {
+      warnings.add(resolved.error === 'ambiguous'
+        ? `Pièce jointe ambiguë (plusieurs fichiers du même nom) : ${filename} (lien conservé)`
+        : `Pièce jointe introuvable : ${filename} (lien conservé)`);
+      return whole;
+    }
+    const file = resolved.file;
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      warnings.add(`Pièce jointe trop volumineuse : ${file.name} (${(file.size / 1_000_000).toFixed(1)} Mo, maximum ${(MAX_ATTACHMENT_BYTES / 1_000_000).toFixed(1)} Mo, lien conservé)`);
+      return whole;
+    }
+    const encoded = await encodeAttachment(file, cache);
+    const safeLabel = (label.trim() || file.name).replace(/[\[\]]/g, '');
+    const text = `${asImage && IMAGE_MIME.has(mime) ? '!' : ''}[${safeLabel}](${encoded.dataUri}${fragment})`;
+    if (projectedLength + (text.length - whole.length) > MAX_IMPORTED_CONTENT_CHARS) {
+      warnings.add(`Pièce jointe non intégrée (note pleine) : ${file.name} (lien conservé)`);
+      return whole;
+    }
+    projectedLength += text.length - whole.length;
+    const key = sourceKey(file as RelativeFile);
+    embedded.set(key, { path: key, hash: encoded.hash });
+    return text;
+  };
+
+  const rewrite = async (
+    input: string,
+    pattern: RegExp,
+    map: (match: RegExpMatchArray) => Promise<string>,
+  ): Promise<string> => {
+    let out = '';
+    let last = 0;
+    for (const match of input.matchAll(pattern)) {
+      out += input.slice(last, match.index) + await map(match);
+      last = (match.index ?? 0) + match[0].length;
+    }
+    return out + input.slice(last);
+  };
+
+  // Obsidian wikilink to a file: [[doc.pdf]] / [[doc.pdf|label]]
+  // (![[img.png]] was already normalized to a Markdown image upstream).
+  let result = await rewrite(content, /(!?)\[\[([^\]]+)\]\]/g, async match => {
+    const [rawTarget, ...labelParts] = (match[2] ?? '').split('|');
+    const target = (rawTarget ?? '').trim();
+    if (!/\.[a-z0-9]{2,5}$/i.test(target) || /\.md$/i.test(target)) return match[0];
+    return replacement(match[0], target, labelParts.join('|').trim(), match[1] === '!');
+  });
+  result = await rewrite(result, /(!?)\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, async match =>
+    replacement(match[0], match[3] ?? '', match[2] ?? '', match[1] === '!'));
+
+  return { content: result, embedded: [...embedded.values()], warnings: [...warnings] };
+}
 
 /**
  * Notion exports suffix every page/database name (files and folders) with
@@ -252,7 +461,7 @@ const MAX_NOTE_BYTES = 5 * 1024 * 1024;
 
 function isImportablePath(path: string): boolean {
   const parts = path.split('/');
-  return /\.(md|csv)$/i.test(path)
+  return (/\.(md|csv)$/i.test(path) || Boolean(attachmentMime(path)))
     && !parts.some(part => part === '.obsidian' || part === '.trash' || part === '__MACOSX')
     && !parts.some(part => part === '..');
 }
@@ -261,7 +470,8 @@ function isImportablePath(path: string): boolean {
  * Expand an Obsidian/Notion vault `.zip` into note/database Files carrying
  * a webkitRelativePath, so the folder-preserving import below applies
  * as-is. Guards: entry count, total/per-note size, path traversal,
- * .obsidian/.trash. Attachments are not expanded yet (reported in the UI).
+ * .obsidian/.trash. Referenced attachments (images, PDF, audio, video)
+ * are expanded as binary Files so the importer can embed them.
  */
 export async function expandVaultZip(file: File): Promise<File[]> {
   const { default: JSZip } = await import('jszip');
@@ -277,17 +487,26 @@ export async function expandVaultZip(file: File): Promise<File[]> {
   const files: File[] = [];
   let total = 0;
   for (const [index, entry] of entries.entries()) {
-    const text = await entry.async('string');
-    const bytes = new TextEncoder().encode(text).length;
-    if (bytes > MAX_NOTE_BYTES) throw new Error(`Fichier trop grand dans l'archive : ${paths[index]}`);
-    total += bytes;
-    if (total > MAX_ZIP_TOTAL_BYTES) throw new Error('Archive trop grande (100 Mo de notes maximum)');
     const entryPath = paths[index] ?? entry.name;
     const relative = stripRoot ? entryPath.split('/').slice(1).join('/') : entryPath;
     const name = relative.split('/').pop() || 'note.md';
-    const note = new File([text], name, { type: /\.csv$/i.test(name) ? 'text/csv' : 'text/markdown' }) as RelativeFile;
-    Object.defineProperty(note, 'webkitRelativePath', { value: `vault/${relative}` });
-    files.push(note);
+    const mime = attachmentMime(name);
+    let file: RelativeFile;
+    if (mime) {
+      const buffer = await entry.async('arraybuffer');
+      total += buffer.byteLength;
+      if (total > MAX_ZIP_TOTAL_BYTES) throw new Error('Archive trop grande (100 Mo maximum)');
+      file = new File([buffer], name, { type: mime }) as RelativeFile;
+    } else {
+      const text = await entry.async('string');
+      const bytes = new TextEncoder().encode(text).length;
+      if (bytes > MAX_NOTE_BYTES) throw new Error(`Fichier trop grand dans l'archive : ${paths[index]}`);
+      total += bytes;
+      if (total > MAX_ZIP_TOTAL_BYTES) throw new Error('Archive trop grande (100 Mo maximum)');
+      file = new File([text], name, { type: /\.csv$/i.test(name) ? 'text/csv' : 'text/markdown' }) as RelativeFile;
+    }
+    Object.defineProperty(file, 'webkitRelativePath', { value: `vault/${relative}` });
+    files.push(file);
   }
   return files;
 }
@@ -353,6 +572,11 @@ export interface VaultImportPlan {
   folders: number;
   skippedDuplicates: number;
   notionIds: number;
+  /** Supported attachment files present in the selection. */
+  attachments: number;
+  attachmentBytes: number;
+  /** Attachments past the per-file embed cap (kept as links, reported). */
+  oversizedAttachments: number;
   total: number;
 }
 
@@ -369,12 +593,16 @@ export function planVaultImport(files: File[]): VaultImportPlan {
     if (location.folder) folders.add(location.folder);
     if (location.notionId) notionIds += 1;
   }
+  const attachments = buildAttachmentIndex(files).files;
   return {
     notes,
     databases,
     folders: folders.size,
     skippedDuplicates: skippedDuplicates.length,
     notionIds,
+    attachments: attachments.length,
+    attachmentBytes: attachments.reduce((sum, file) => sum + (file.size || 0), 0),
+    oversizedAttachments: attachments.filter(file => file.size > MAX_ATTACHMENT_BYTES).length,
     total: selected.length + skippedDuplicates.length,
   };
 }
@@ -420,6 +648,8 @@ export async function importObsidianFiles(
   idempotencyKeys: WeakMap<File, string> = new WeakMap(),
 ): Promise<ObsidianImportResult[]> {
   const { selected, skippedDuplicates } = selectImportFiles(files);
+  const attachmentIndex = buildAttachmentIndex(files);
+  const attachmentCache: AttachmentCache = new Map();
   const results: ObsidianImportResult[] = [];
 
   for (const file of skippedDuplicates) {
@@ -445,6 +675,8 @@ export async function importObsidianFiles(
       let tags: string[] = [];
       let rows: number | undefined;
       let warning: string | undefined;
+      let attachmentCount = 0;
+      let attachmentMaterial = '';
 
       if (isDatabase) {
         const data = csvToDatabaseData(raw);
@@ -456,19 +688,29 @@ export async function importObsidianFiles(
         const transformed = transformImportedMarkdown(raw, extra);
         if (transformed.title) displayName = stripNotionId(transformed.title).name;
         tags = transformed.tags;
-        payload = { content: transformed.content };
+        const embedded = await embedReferencedAttachments(
+          transformed.content, file, attachmentIndex, attachmentCache,
+        );
+        attachmentCount = embedded.embedded.length;
+        if (embedded.warnings.length) warning = embedded.warnings.join(' ; ');
+        // Attachment hashes join the idempotency material: a changed image
+        // must import as new content, never silently overwrite/replay.
+        attachmentMaterial = embedded.embedded
+          .map(item => `${item.path}:${item.hash}`).sort().join('\n');
+        payload = { content: embedded.content };
       }
 
       if (!displayName.trim()) throw new Error('Nom de note vide');
       if (displayName.length > 100) {
         // Never lose the full title: it stays readable in the pad name
         // prefix and the result warning reports the truncation.
-        warning = `Titre tronqué à 100 caractères : ${displayName}`;
+        warning = [warning, `Titre tronqué à 100 caractères : ${displayName}`].filter(Boolean).join(' ; ');
         displayName = displayName.slice(0, 100).trimEnd();
       }
       if (location.folder && location.folder.length > 80) throw new Error('Chemin de dossier trop long (80 caractères maximum)');
 
-      idempotencyKey = idempotencyKeys.get(file) || await deterministicKey(key, raw);
+      idempotencyKey = idempotencyKeys.get(file)
+        || await deterministicKey(key, attachmentMaterial ? `${raw}\0${attachmentMaterial}` : raw);
       idempotencyKeys.set(file, idempotencyKey);
 
       const response = await request('/api/pad/new', {
@@ -493,6 +735,7 @@ export async function importObsidianFiles(
         id: pad.id,
         kind: isDatabase ? 'database' : 'document',
         ...(rows !== undefined ? { rows } : {}),
+        ...(attachmentCount ? { attachments: attachmentCount } : {}),
         ...(tags.length ? { tags } : {}),
         ...(warning ? { warning } : {}),
       });

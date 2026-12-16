@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { marked } from 'marked';
-import DOMPurify from 'dompurify';
+import { sanitizeMarkdownHtml } from '../lib/markdownSanitize';
 import { ChevronLeft, ChevronRight, NotebookText, X } from 'lucide-react';
 import type { KanbanColumn, KanbanData } from '../pad/KanbanPad';
 import { usePresentationFullscreen } from '../hooks/usePresentationFullscreen';
@@ -201,7 +201,7 @@ export default function PadPresentation({ title, slides, onClose }: Props) {
   const slide = slides[current];
   const html = useMemo(
     () => (slide?.markdown
-      ? DOMPurify.sanitize(marked.parse(slide.markdown, { async: false }) as string)
+      ? sanitizeMarkdownHtml(marked.parse(slide.markdown, { async: false }) as string)
       : ''),
     [slide],
   );

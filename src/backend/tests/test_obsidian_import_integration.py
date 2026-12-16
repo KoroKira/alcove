@@ -149,3 +149,49 @@ async def test_notion_csv_database_import_creates_filled_database_atomically(
             "vault-import-notion-doc-fixture",
         )
     assert error.value.status_code == 422
+
+
+@pytest.mark.integration
+async def test_imported_note_with_embedded_attachment_persists_and_replays(
+    integration_session, monkeypatch
+):
+    """Attachment import embeds data: URIs in the note content (the existing
+    paste-image mechanism); the create path must persist them verbatim and
+    replay idempotently, while changed attachment bytes under the same key
+    conflict instead of silently overwriting."""
+    owner_id = uuid4()
+    integration_session.add(UserStore(
+        id=owner_id,
+        username=f"obsidian-att-owner-{owner_id}",
+        email=f"{owner_id}@example.test",
+    ))
+    await integration_session.commit()
+
+    monkeypatch.setattr(RedisClient, "get_instance", AsyncMock(return_value=None))
+    monkeypatch.setattr(Pad, "cache", AsyncMock())
+    owner = SimpleNamespace(id=owner_id)
+    content = (
+        "# Page\n\n![img](data:image/png;base64,iVBORw0KGgo=)\n\n"
+        "[rapport](data:application/pdf;base64,JVBERi0xLjQ=)"
+    )
+    request = NewPadRequest(
+        pad_type="document", display_name="Page", content=content, folder="Projet"
+    )
+    key = "vault-import-attachments-fixture"
+
+    created = await create_new_pad(request, owner, integration_session, key)
+    replay = await create_new_pad(request, owner, integration_session, key)
+    assert created["id"] == replay["id"]
+
+    stored = await PadStore.get_by_id(integration_session, UUID(created["id"]))
+    assert stored is not None
+    assert stored.data["content"] == content
+
+    with pytest.raises(HTTPException) as error:
+        await create_new_pad(
+            request.model_copy(update={"content": content.replace("iVBORw0KGgo=", "AAAA")}),
+            owner,
+            integration_session,
+            key,
+        )
+    assert error.value.status_code == 409

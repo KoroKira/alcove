@@ -15,7 +15,7 @@ import { initVimMode } from 'monaco-vim';
 };
 loader.config({ monaco });
 import { marked } from 'marked';
-import DOMPurify from 'dompurify';
+import { sanitizeMarkdownHtml } from '../lib/markdownSanitize';
 import katex from 'katex';
 import mermaid from 'mermaid';
 import { Link, History, Bookmark, Download, FileText, List, Maximize2, Minimize2, BookOpen, Save, Play, Globe, Terminal, ExternalLink, MessageSquare } from 'lucide-react';
@@ -138,7 +138,7 @@ function extractCallouts(text: string, store: string[], labels: CalloutLabels = 
     const body = bodyLines.join('\n').trim();
     const label = labels[type] ?? CALLOUT_LABELS_FR[type];
     if (!label) return block;
-    const bodyHtml = DOMPurify.sanitize(marked.parse(body, { async: false }) as string);
+    const bodyHtml = sanitizeMarkdownHtml(marked.parse(body, { async: false }) as string);
     store.push(
       `<div class="callout callout--${type.toLowerCase()}">`
       + `<div class="callout__title">${label}</div>`
@@ -201,7 +201,7 @@ const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLa
       ? `<a class="wikilink wikilink--found" data-pad-id="${target.id}">${label}</a>`
       : `<span class="wikilink wikilink--missing">${label}</span>`;
   });
-  let html = DOMPurify.sanitize(marked.parse(p, { async: false }) as string, { ADD_ATTR: ['data-pad-id', 'class', 'id'] });
+  let html = sanitizeMarkdownHtml(marked.parse(p, { async: false }) as string, { ADD_ATTR: ['data-pad-id', 'class', 'id'] });
   mathBlocks.forEach((mh, id) => { html = html.replace(`MB_${id}_`, mh).replace(`MI_${id}_`, mh); });
   html = restoreCallouts(html, callouts);
   return html;
@@ -296,7 +296,7 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
   html = addHeadingIds(html);
 
   // Sanitize
-  html = DOMPurify.sanitize(html, {
+  html = sanitizeMarkdownHtml(html, {
     ADD_ATTR: ['data-pad-id', 'class', 'id', 'data-diagram', 'data-habit', 'data-done', 'data-deck'],
     FORCE_BODY: false,
   });

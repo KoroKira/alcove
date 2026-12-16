@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { marked } from 'marked';
-import DOMPurify from 'dompurify';
+import { sanitizeMarkdownHtml } from '../lib/markdownSanitize';
 import type { NonDeleted, ExcalidrawEmbeddableElement } from '@atyrode/excalidraw/element/types';
 import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
 import { Pencil } from 'lucide-react';
@@ -47,7 +47,7 @@ export const MarkdownViewer: React.FC<MarkdownViewerProps> = ({ element, excalid
         content = await res.text();
       }
       const rawHtml = await marked.parse(content);
-      setHtml(DOMPurify.sanitize(rawHtml));
+      setHtml(sanitizeMarkdownHtml(rawHtml));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
