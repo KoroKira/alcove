@@ -100,23 +100,72 @@ documented here as a known cost, not changed in this lot.
 6. **No full-payload console logging.** `Portal` logged every outgoing
    scene payload object; it now logs type + element count.
 
+## Structural lot: worker-held state (issue #55, 2026-12-16)
+
+Broadcasts were already element diffs; the remaining O(pad) cost was
+the worker reloading the whole pad (DB row + Redis hash +
+`json.loads`) and rewriting the whole cache blob (`json.dumps`) per
+message — and since the schema hardening (#27) also walking the full
+scene through `enforce_pad_data` per message (measured in the prod
+image: **3.1 ms @1k, 17.0 ms @5k, 34.4 ms @10k** on top of the
+~20/42 ms above). The worker now holds the pad in memory while it
+processes its stream:
+
+- Per message: one `hmget` of two small cache fields
+  (`updated_at`, `canvas_rev`) as a freshness token, then the diff
+  applies in place through an `ElementIndex` (id→position map built
+  once) in O(diff). New elements / reorders fall back to the full
+  reconcile and rebuild the index. The full schema walk is skipped
+  only on this fast path, where it is provably redundant: the
+  candidate differs from the stored payload solely by JSON-decoded
+  element dicts, which cannot introduce a canvas envelope deviation
+  that was not already stored; files changes and malformed envelopes
+  keep the exact legacy `enforce_pad_data` path.
+- Cache writes are debounced (1 s) and conditional: a Lua script
+  writes only if `(updated_at, canvas_rev)` still match what the
+  state last saw, bumping `canvas_rev` atomically. Every non-worker
+  writer bumps `updated_at` and/or invalidates the cache, so a token
+  mismatch (external REST write, metadata change, peer process
+  flush) drops the in-memory state and reloads — the same outcome
+  the old per-message load observed. Flush also happens on periodic
+  DB save, disconnect save, graceful stop, and before `SCENE_INIT`
+  is built for a joining client, so joiners never get a scene older
+  than the debounce window. A plain REST read can be ≤1 s stale.
+- Data-loss delta: a process crash loses at most the 1 s debounce
+  window of diffs peers have not re-sent (previously diffs sat in
+  Redis between DB saves). DB cadence is unchanged (30 s /
+  disconnect / stop); non-graceful stop still persists nothing.
+
+Measured on node-01, same harness (`drag60` = 60 messages back to
+back; `drag60-deb` = 60 indexed applies + one flush dumps, excluding
+the small-field Redis round trips):
+
+| elements | recon-inc (old) | recon-idx (new) | drag60 (old) | drag60-deb (new) |
+|---------:|----------------:|----------------:|-------------:|-----------------:|
+| 1k       | 0.13 ms | 0.001 ms | 356 ms | 2 ms |
+| 5k       | 0.90 ms | 0.001 ms | 1 386 ms | 10 ms |
+| 10k      | 1.52 ms | 0.001 ms | 3 034 ms | 25 ms |
+
+At the throttled broadcast rates (20/10/5 msg/s) the worker CPU per
+drag second drops from ~200 ms @5k/~210 ms @10k (throttle only,
+before the #27 validation walk) to roughly one flush dumps per
+second: ~9 ms @5k, ~19 ms @10k. State is dropped after 10 min idle
+or on stop, bounding RAM to actively-collaborated pads.
+
 ## Limits and recommended pad size
 
-- **Per-message backend cost is still O(pad size)** (~20 ms @5k,
-  ~42 ms @10k) because the worker loads and rewrites the whole pad JSON
-  per message. The throttle makes the rate sustainable; it does not make
-  a single message cheap. The structural fix — worker-held in-memory pad
-  state with debounced cache writes, or a delta-shaped cache — touches
-  persistence/concurrency semantics (REST writes, multi-process worker
-  ownership) and deserves its own lot with its own data-loss analysis.
+- **Per-message backend cost is now O(diff)** for the common drag
+  case; the remaining O(pad) costs are initial load, the 1 s flush
+  dumps, the 30 s DB save, and full resyncs (new element / reorder /
+  reconnect `SCENE_INIT`).
 - **Load is O(pad size) twice** (REST content + `SCENE_INIT`, ~4.6 MB
   each @10k) plus fork-side restore/render, which we cannot patch
   in-repo (issue #28).
 - **Recommended comfortable size: up to ~5k elements** for realtime
-  collaboration; 10k remains usable (5 peer updates/s during drags,
-  ~0.2 s worker CPU per drag second) but load and save pauses grow
-  linearly. Beyond ~10k, expect multi-second initial loads on slow
-  links and treat the pad as archive-grade: split it.
+  collaboration; 10k remains usable (5 peer updates/s during drags)
+  but load and save pauses grow linearly. Beyond ~10k, expect
+  multi-second initial loads on slow links and treat the pad as
+  archive-grade: split it.
 - Deleted elements are never garbage-collected from the scene, so a pad
   that once held 10k elements keeps paying for them. A tombstone GC is
   future work and must be coordinated across peers before it is safe.

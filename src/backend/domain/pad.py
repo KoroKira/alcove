@@ -363,12 +363,15 @@ class Pad:
         print(f"Moved pad {self.id} to trash and evicted its cache")
         return success
 
-    async def cache(self) -> None:
-        """Cache the pad data in Redis using hash structure"""
-            
-        cache_key = f"pad:{self.id}"
-        
-        cache_data = {
+    def cache_mapping(self) -> Dict[str, str]:
+        """The Redis hash fields cache() writes for this pad.
+
+        Split out so the canvas worker can write the exact same mapping
+        through its conditional (Lua) flush without duplicating the
+        field list (issue #55). Extra hash fields written by others
+        (e.g. the worker's canvas_rev) are preserved by hset.
+        """
+        return {
             'id': str(self.id),
             'owner_id': str(self.owner_id),
             'display_name': self.display_name,
@@ -386,6 +389,11 @@ class Pad:
             'tags': json.dumps(self.tags or []),
             'folder': self.folder or '',  # Redis hash can't store None
         }
+
+    async def cache(self) -> None:
+        """Cache the pad data in Redis using hash structure"""
+        cache_key = f"pad:{self.id}"
+        cache_data = self.cache_mapping()
         try:
             async with self._redis.pipeline() as pipe:
                 await pipe.hset(cache_key, mapping=cache_data)

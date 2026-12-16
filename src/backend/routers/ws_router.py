@@ -420,6 +420,17 @@ async def websocket_endpoint(
     auth_session = None  # dedicated session of the periodic access check
 
     try:
+        # The canvas worker debounces cache writes (issue #55): flush
+        # first so the pad loaded below — and the SCENE_INIT built
+        # from it — includes diffs from the last debounce window. A
+        # joining client must never receive a scene older than what
+        # connected peers already applied. No-op without worker state.
+        try:
+            worker = await CanvasWorker.get_instance()
+            await worker.flush_pad(pad_id)
+        except Exception:
+            logger.warning("Canvas flush before join failed for pad %s", pad_id, exc_info=True)
+
         # Create a database session for the WebSocket connection
         async with async_session() as session:
             # Check initial pad access

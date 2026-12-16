@@ -120,3 +120,80 @@ def test_input_list_is_not_mutated():
 def test_should_discard_without_server_copy():
     assert should_discard_client_element(None, el("a")) is False
     assert should_discard_client_element({}, el("a")) is False
+
+
+# ── ElementIndex fast path (issue #55 structural lot) ────────────────
+# The index must be a pure optimisation: for every diff it accepts, the
+# result equals reconcile_elements; for every diff it refuses (None),
+# the stored list is untouched so the caller can run the full merge.
+
+from workers.canvas_reconcile import ElementIndex
+
+
+def _scene(n=50):
+    return [el(f"{i:03d}", version=3, nonce=100 + i, index=f"a{i:04d}", x=float(i))
+            for i in range(n)]
+
+
+def test_index_apply_matches_reconcile_for_existing_element():
+    server = _scene()
+    diff = [el("025", version=4, nonce=7, index="a0025", x=99.0)]
+    expected, expected_changed = reconcile_elements([dict(e) for e in server], diff)
+    index = ElementIndex.build(server)
+    assert index is not None
+    assert index.apply(diff) is expected_changed is True
+    assert server == expected
+
+
+def test_index_apply_discarded_and_identical_report_no_change():
+    server = _scene()
+    index = ElementIndex.build(server)
+    assert index.apply([el("010", version=2, nonce=1, index="a0010", x=5.0)]) is False
+    assert index.apply([dict(server[10])]) is False
+    assert server == _scene()
+
+
+def test_index_apply_equal_version_nonce_content_change():
+    server = _scene()
+    index = ElementIndex.build(server)
+    changed = dict(server[3], x=123.0)
+    assert index.apply([changed]) is True
+    assert server[3]["x"] == 123.0
+
+
+def test_index_apply_new_element_falls_back_without_mutating():
+    server = _scene()
+    snapshot = [dict(e) for e in server]
+    index = ElementIndex.build(server)
+    assert index.apply([
+        el("001", version=9, index="a0001", x=1.0),
+        el("new", version=1, index="a9999"),
+    ]) is None
+    assert server == snapshot
+
+
+def test_index_apply_index_change_falls_back_without_mutating():
+    server = _scene()
+    snapshot = [dict(e) for e in server]
+    index = ElementIndex.build(server)
+    assert index.apply([el("001", version=9, index="a9999")]) is None
+    assert server == snapshot
+
+
+def test_index_apply_duplicate_client_ids_first_wins():
+    server = _scene()
+    index = ElementIndex.build(server)
+    assert index.apply([
+        el("002", version=4, index="a0002", x=1.0),
+        el("002", version=5, index="a0002", x=2.0),
+    ]) is True
+    assert server[2]["x"] == 1.0
+
+
+def test_index_build_rejects_unindexable_lists():
+    assert ElementIndex.build("nope") is None
+    assert ElementIndex.build([{"version": 1}]) is None  # missing id
+    assert ElementIndex.build([el("a"), el("a")]) is None  # duplicate id
+    assert ElementIndex.build([el("b", index="a2"), el("a", index="a1")]) is None
+    assert ElementIndex.build([el("a"), "junk"]) is None
+    assert ElementIndex.build([]) is not None
