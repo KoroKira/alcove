@@ -279,10 +279,10 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 38px;
+  min-height: 44px;
   padding: 8px 13px;
   border: 1px solid var(--ap-bg3);
-  border-radius: 999px;
+  border-radius: var(--ap-radius-md, 10px);
   background: var(--ap-bg1);
   color: var(--ap-text0);
   font-size: 13px;

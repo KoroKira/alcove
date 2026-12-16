@@ -89,6 +89,18 @@
     max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    /* Scroll affordance (lot 15): 3 of 6 columns visible at 390px
+       with no hint the rest existed. Edge shadows appear only on
+       the side that still hides columns; functional gradients,
+       allowlisted in scripts/check-mobile-guardrail.mjs. */
+    background:
+      linear-gradient(to right, var(--ap-bg1, var(--ap-bg0)) 30%, transparent),
+      linear-gradient(to left, var(--ap-bg1, var(--ap-bg0)) 30%, transparent) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.35), transparent),
+      radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.35), transparent) 100% 0;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+    background-attachment: local, local, scroll, scroll;
   }
   th, td {
     border: 1px solid var(--ap-bg2);
@@ -237,7 +249,19 @@
   font-size: 12px;
 }
 
-.guest-page__table-wrap { overflow-x: auto; }
+.guest-page__table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  /* Same scroll-shadow affordance as markdown tables above. */
+  background:
+    linear-gradient(to right, var(--ap-bg1, var(--ap-bg0)) 30%, transparent),
+    linear-gradient(to left, var(--ap-bg1, var(--ap-bg0)) 30%, transparent) 100% 0,
+    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.35), transparent),
+    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.35), transparent) 100% 0;
+  background-repeat: no-repeat;
+  background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+  background-attachment: local, local, scroll, scroll;
+}
 
 .guest-page__table {
   border-collapse: collapse;

@@ -157,10 +157,12 @@
    Exceptions documentées :
    - toolbar Excalidraw (UI tierce, son propre layout mobile) ;
    - .ai-msg__cite, marqueur de citation inline dans le texte IA, où 44px
-     détruirait la hauteur de ligne (la source reste accessible en dessous).
+     détruirait la hauteur de ligne (la source reste accessible en dessous) ;
+   - .video-timestamp, bouton inline dans la prose markdown, même raison
+     (mesuré lot 15 : chip ovale de 44px dans le texte à 390px).
    Desktop inchangé : tout est sous max-width 768px. */
 @media (max-width: 768px) {
-  body button[class]:not(.excalidraw *):not(.ai-msg__cite),
+  body button[class]:not(.excalidraw *):not(.ai-msg__cite):not(.video-timestamp),
   body [role="button"][class]:not(.excalidraw *),
   body select,
   body textarea,
@@ -237,7 +239,7 @@
       20-32px de large (fermer flashcards/review/chat, pomodoro, graphe).
       Largeur tactile 44px aussi, mêmes exceptions documentées qu'au #24. */
 @media (max-width: 768px) {
-  body button:not(.excalidraw *):not(.ai-msg__cite),
+  body button:not(.excalidraw *):not(.ai-msg__cite):not(.video-timestamp),
   body [role="button"][class]:not(.excalidraw *) {
     min-width: 44px;
   }

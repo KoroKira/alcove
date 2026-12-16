@@ -3,12 +3,17 @@
   right: 0;
   top: 0;
   bottom: 0;
+  /* Inline width is 400px by default: cap it so phones never clip
+     the header off the left edge (lot 15: left=-11px at 390px,
+     -41px at 360px, tab button untappable). */
+  max-width: 100vw;
+  box-sizing: border-box;
   z-index: 50;
   display: flex;
   flex-direction: column;
   background: var(--ap-bg0);
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: -8px 0 32px rgba(0, 0, 0, 0.4);
+  border-left: 1px solid var(--ap-bg2);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.28);
   animation: split-panel-in 0.18s ease;
 
   @keyframes split-panel-in {
@@ -35,7 +40,7 @@
     align-items: center;
     padding: 0 8px 0 12px;
     height: 38px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid var(--ap-bg2);
     background: var(--ap-bg1);
     flex-shrink: 0;
     position: relative;
@@ -57,7 +62,7 @@
     text-align: left;
     min-width: 0;
 
-    &:hover { background: rgba(255, 255, 255, 0.05); }
+    &:hover { background: var(--ap-bg2); }
   }
 
   &__tab-title {
@@ -78,7 +83,7 @@
     align-items: center;
     flex-shrink: 0;
 
-    &:hover { color: var(--ap-text0); background: rgba(255, 255, 255, 0.06); }
+    &:hover { color: var(--ap-text0); background: var(--ap-bg2); }
   }
 
   &__picker {
@@ -88,10 +93,10 @@
     right: 40px;
     z-index: var(--ap-z-sticky);
     background: var(--ap-bg0);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--ap-bg3);
     border-radius: var(--ap-radius-md);
     padding: 4px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
     max-height: 280px;
     overflow-y: auto;
   }
@@ -111,7 +116,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
 
-    &:hover { background: rgba(255, 255, 255, 0.06); }
+    &:hover { background: var(--ap-bg2); }
     &--active { color: var(--ap-accent); background: rgba(var(--ap-accent-rgb), 0.08); }
   }
 
@@ -131,5 +136,23 @@
     .document-pad {
       height: 100%;
     }
+  }
+}
+
+/* Mobile: full-width sheet above the bottom nav, 44px header targets,
+   mouse-only resize handle hidden (it sat off-screen at 360px). */
+@media (max-width: 768px) {
+  .split-panel {
+    bottom: var(--ap-bottom-nav-h, 0px);
+
+    &__resize { display: none; }
+    &__header { height: auto; min-height: 52px; }
+    &__tab-btn { min-height: 44px; }
+    &__close {
+      width: 44px;
+      height: 44px;
+      justify-content: center;
+    }
+    &__picker { right: 12px; }
   }
 }
