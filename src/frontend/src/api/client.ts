@@ -415,13 +415,21 @@ const v1 = '/api/v1';
 
 export const apiV1 = {
   getMe: (options?: ApiRequestOptions) => api.get<ApiMe>(`${v1}/me`, options),
-  listPads: (options?: ApiRequestOptions) => api.get<ApiPadSummary[]>(`${v1}/pads`, options),
+  // #62: optional workspace scope; null/absent = legacy unscoped read.
+  listPads: (workspaceId?: string | null, options?: ApiRequestOptions) =>
+    api.get<ApiPadSummary[]>(
+      `${v1}/pads${workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : ''}`,
+      options,
+    ),
   getPad: (padId: string, options?: ApiRequestOptions) =>
     api.get<ApiPadRead>(`${v1}/pads/${encodeURIComponent(padId)}`, options),
   getPadContent: (padId: string, options?: ApiRequestOptions) =>
     api.get<ApiPadContent>(`${v1}/pads/${encodeURIComponent(padId)}/content`, options),
-  search: (query: string, limit = 50, options?: ApiRequestOptions) =>
-    api.get<ApiSearchResult[]>(`${v1}/search?q=${encodeURIComponent(query)}&limit=${limit}`, options),
+  search: (query: string, limit = 50, workspaceId?: string | null, options?: ApiRequestOptions) =>
+    api.get<ApiSearchResult[]>(
+      `${v1}/search?q=${encodeURIComponent(query)}&limit=${limit}${workspaceId ? `&workspace_id=${encodeURIComponent(workspaceId)}` : ''}`,
+      options,
+    ),
   // Zero-friction capture (bookmarklet page, share target). Session or a
   // capture:write token; pass an Idempotency-Key header to dedupe retries.
   capture: (body: ApiCaptureRequest, options?: ApiRequestOptions) =>

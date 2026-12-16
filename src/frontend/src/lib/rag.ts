@@ -197,12 +197,19 @@ export interface RagMatch {
 
 /** Semantic search: embed the query, KNN-rank on server, return matches. */
 export async function searchRag(
-  query: string, topK = 5, model = EMBED_MODEL_DEFAULT,
+  query: string,
+  topK = 5,
+  opts: { model?: string; workspaceId?: string | null } = {},
 ): Promise<RagMatch[]> {
-  const q = await embedText(query, model);
+  const q = await embedText(query, opts.model ?? EMBED_MODEL_DEFAULT);
   const r = await apiFetch('/api/ai/rag/knn', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-    body: JSON.stringify({ query_embedding: q, top_k: topK }),
+    // #62: workspace_id only when scoped; absent = legacy unscoped KNN.
+    body: JSON.stringify({
+      query_embedding: q,
+      top_k: topK,
+      ...(opts.workspaceId ? { workspace_id: opts.workspaceId } : {}),
+    }),
   });
   if (!r.ok) throw new Error(`rag/knn ${r.status}`);
   const j = await r.json();
