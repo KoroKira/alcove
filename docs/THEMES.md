@@ -103,6 +103,13 @@ outside the colour tokens above.
   current theme is left untouched.
 - Import always shows a miniature preview first; nothing is applied or
   stored until you confirm.
+- Contrast minimums are enforced, not just advised: every text token
+  (`--ap-text0/1/2`) must reach WCAG AA 4.5:1 on `--ap-bg0` and
+  `--ap-bg1`, `--ap-on-accent` 4.5:1 on `--ap-accent`, and `--ap-accent`
+  itself 3:1 on `--ap-bg0`. Tokens omitted from the file are checked
+  after inheriting the brand base, so an inherited text colour on a
+  custom surface cannot slip through either. A failing file is rejected
+  with the offending pairs and their ratios.
 - Stored themes are re-validated on every load. A tampered or obsolete
   entry is dropped and the app falls back to the brand theme instead of
   applying a broken palette.
@@ -117,5 +124,26 @@ outside the colour tokens above.
 
 Design guidance, if you want your theme to feel at home in Alcove: matte
 neutral surfaces, one restrained accent, no neon, no pastel gradients, no
-glassmorphism. Keep text tokens at WCAG AA contrast (4.5:1) on `--ap-bg0`
-and `--ap-bg1`, and `--ap-on-accent` at 4.5:1 on `--ap-accent`.
+glassmorphism. The Alcove violet (`#534AB7` / `#AFA9EC`) stays reserved
+for the brand themes.
+
+## Gallery
+
+The theme picker ships a small community gallery: example themes in this
+exact format, previewed as a miniature of the real interface. Applying
+one stores it locally like an imported file (re-exportable, deletable);
+the download icon on its card saves the `.alcove-theme.json` file to
+share. Current examples, defined in
+`src/frontend/src/themes/gallery.ts` and validated by the same code path
+as an imported file:
+
+| Theme | Mode | Palette |
+| --- | --- | --- |
+| Forêt Calme | dark | Matte greens, discreet green accent |
+| Papier Sépia | light | Warm paper, sepia ink, clay accent |
+| Ardoise | dark | Slate grey, steel-blue accent |
+
+To contribute a gallery theme, add one entry to that file in a pull
+request: it must pass schema validation and the contrast minimums
+above (the test suite checks every shipped entry), and follow the
+design guidance. Sharing a file directly needs no PR at all.

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ALLOWED_THEME_TOKENS, MAX_CUSTOM_THEMES, MAX_THEME_FILE_BYTES,
-  loadCustomThemes, materializeCommunityTheme, parseCommunityThemeFile,
+  checkThemeContrast, contrastRatio, loadCustomThemes,
+  materializeCommunityTheme, parseCommunityThemeFile,
   sanitizeStoredTheme, saveCustomThemes, serializeTheme,
-  validateCommunityTheme,
+  validateCommunityTheme, type ThemeToken,
 } from './community';
 import { THEMES, applyTheme, getTheme, loadSavedTheme, resolveTheme } from './index';
 
@@ -41,7 +42,7 @@ describe('community theme format v1', () => {
   it('expands short hex and fills missing tokens from the brand base', () => {
     const r = validateCommunityTheme({
       ...validFile,
-      tokens: { '--ap-bg0': '#123', '--ap-text0': '#eee', '--ap-accent': '#534ab7' },
+      tokens: { '--ap-bg0': '#123', '--ap-text0': '#eee', '--ap-accent': '#afa9ec' },
     });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -205,5 +206,54 @@ describe('saved theme resolution falls back to the brand theme', () => {
     expect(root.style.getPropertyValue('--ap-z-modal')).toBe('');
     expect(root.style.getPropertyValue('--ap-accent')).toBe('#534ab7');
     expect(root.style.getPropertyValue('--ap-accent-rgb')).toBe('83,74,183');
+  });
+});
+
+describe('contrast minimums (issue #36)', () => {
+  it('computes WCAG ratios', () => {
+    expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 5);
+    expect(contrastRatio('#534ab7', '#534ab7')).toBeCloseTo(1, 5);
+    expect(contrastRatio('#ffffff', '#534ab7'))
+      .toBeCloseTo(contrastRatio('#534ab7', '#ffffff'), 10);
+  });
+
+  it('rejects a theme whose text is unreadable on its surface', () => {
+    expect(codes({
+      ...validFile,
+      tokens: { '--ap-bg0': '#888888', '--ap-text0': '#777777', '--ap-accent': '#111111' },
+    })).toContain('low-contrast');
+  });
+
+  it('rejects an accent that disappears into the background', () => {
+    // Brand violet on a dark blue-grey surface is only 2.33:1 (< 3:1).
+    expect(codes({
+      ...validFile,
+      tokens: { '--ap-bg0': '#112233', '--ap-text0': '#eeeeee', '--ap-accent': '#534ab7' },
+    })).toContain('low-contrast');
+  });
+
+  it('rejects unreadable text on the accent', () => {
+    expect(codes({
+      ...validFile,
+      tokens: {
+        ...validFile.tokens,
+        '--ap-accent': '#7fb069', '--ap-on-accent': '#8fbf7a',
+      },
+    })).toContain('low-contrast');
+  });
+
+  it('checks inherited tokens on the materialized palette', () => {
+    // File itself is fine, but omitted text tokens inherit the dark
+    // brand base and would be unreadable on this light custom surface.
+    const result = validateCommunityTheme({
+      ...validFile,
+      tokens: { '--ap-bg0': '#f5f5f5', '--ap-text0': '#222222', '--ap-accent': '#534ab7' },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const theme = materializeCommunityTheme(result.theme, getTheme('pad-dark'));
+    const errors = checkThemeContrast(theme.vars as Partial<Record<ThemeToken, string>>);
+    expect(errors.map(e => e.code)).toContain('low-contrast');
+    expect(errors.some(e => e.detail?.startsWith('--ap-text1'))).toBe(true);
   });
 });

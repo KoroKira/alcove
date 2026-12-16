@@ -78,7 +78,8 @@ describe('theme gallery (issue #36)', () => {
     const onSelect = setup();
     await importFile(validThemeFile);
     expect(await screen.findByText('themePicker.importPreview')).toBeInTheDocument();
-    expect(screen.getByText(/Forêt Calme/)).toBeInTheDocument();
+    // Gallery card + import preview both name the theme.
+    expect(screen.getAllByText(/Forêt Calme/).length).toBeGreaterThanOrEqual(2);
     // Not applied, not stored yet.
     expect(onSelect).not.toHaveBeenCalled();
     expect(loadCustomThemes()).toHaveLength(0);
@@ -105,6 +106,22 @@ describe('theme gallery (issue #36)', () => {
     expect(document.documentElement.style.getPropertyValue('--ap-bg0')).toBe('#fafafa');
   });
 
+  it('shows the community gallery and applies a gallery theme locally', () => {
+    const onSelect = setup();
+    expect(screen.getByText('themePicker.gallery')).toBeInTheDocument();
+    expect(screen.getByText('Papier Sépia')).toBeInTheDocument();
+    expect(screen.getByText('Ardoise')).toBeInTheDocument();
+    expect(screen.getByText(/Warm paper, sepia ink/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Papier Sépia/ }));
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'custom-gallery-papier-sepia', source: 'imported' }),
+    );
+    expect(loadCustomThemes().map(t => t.id)).toContain('custom-gallery-papier-sepia');
+    expect(localStorage.getItem('alcove-theme')).toBe('custom-gallery-papier-sepia');
+    expect(document.documentElement.style.getPropertyValue('--ap-bg0')).toBe('#f7f2e9');
+  });
+
   it('exports a stored custom theme as a downloadable file', async () => {
     localStorage.setItem('alcove-custom-themes', JSON.stringify([{
       id: 'custom-sepia', name: 'Atelier Sépia', dark: false, source: 'builder',
@@ -117,7 +134,10 @@ describe('theme gallery (issue #36)', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     setup();
     expect(screen.getByText('Atelier Sépia')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'themePicker.export' }));
+    // 3 gallery cards + the stored custom theme all offer export.
+    const exportButtons = screen.getAllByRole('button', { name: 'themePicker.export' });
+    expect(exportButtons).toHaveLength(4);
+    fireEvent.click(exportButtons[exportButtons.length - 1]!);
     expect(createObjectURL).toHaveBeenCalled();
     expect(click).toHaveBeenCalled();
   });

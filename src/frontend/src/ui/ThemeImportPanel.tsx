@@ -3,9 +3,9 @@ import { Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { applyTheme, getTheme, type Theme } from '../themes';
 import {
-  MAX_THEME_FILE_BYTES, loadCustomThemes, materializeCommunityTheme,
-  parseCommunityThemeFile, saveCustomThemes,
-  type ThemeValidationError,
+  MAX_THEME_FILE_BYTES, checkThemeContrast, loadCustomThemes,
+  materializeCommunityTheme, parseCommunityThemeFile, saveCustomThemes,
+  type ThemeToken, type ThemeValidationError,
 } from '../themes/community';
 import { Button } from './primitives';
 import ThemeMiniPreview from './ThemeMiniPreview';
@@ -27,6 +27,7 @@ const ERROR_KEYS: Record<ThemeValidationError['code'], string> = {
   'unknown-token': 'themePicker.errors.unknownToken',
   'bad-token-value': 'themePicker.errors.badTokenValue',
   'missing-token': 'themePicker.errors.missingToken',
+  'low-contrast': 'themePicker.errors.lowContrast',
 };
 
 /**
@@ -53,11 +54,22 @@ export default function ThemeImportPanel({ onImported }: { onImported: (theme: T
       setErrors(result.errors);
       return;
     }
-    setErrors([]);
-    setPending(materializeCommunityTheme(
+    const materialized = materializeCommunityTheme(
       result.theme,
       getTheme(result.theme.dark ? 'pad-dark' : 'pad-light'),
-    ));
+    );
+    // Tokens the file omits inherit the brand base: re-check contrast on
+    // the full palette so an inherited text colour on a custom surface
+    // cannot slip below the minimums either.
+    const contrastErrors = checkThemeContrast(
+      materialized.vars as Partial<Record<ThemeToken, string>>,
+    );
+    if (contrastErrors.length > 0) {
+      setErrors(contrastErrors);
+      return;
+    }
+    setErrors([]);
+    setPending(materialized);
   };
 
   const applyPending = () => {

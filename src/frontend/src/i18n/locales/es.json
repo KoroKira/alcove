@@ -1269,6 +1269,8 @@
     "create": "Crear",
     "close": "Cerrar",
     "communityPresets": "Presets de la comunidad",
+    "gallery": "Galería de la comunidad",
+    "galleryHint": "Temas de ejemplo en formato alcove-theme v1: aplícalos o descarga el archivo para compartirlo.",
     "myThemes": "Mis temas",
     "hint": "Guardado localmente · aplicado de inmediato en toda la interfaz",
     "deletePreset": "Eliminar este preset",
@@ -1297,7 +1299,8 @@
       "badTokens": "El campo \"tokens\" debe ser un objeto de colores.",
       "unknownToken": "Token no permitido: {{detail}}",
       "badTokenValue": "Valor no permitido para {{detail}} (solo hexadecimal, p. ej. #534ab7).",
-      "missingToken": "Falta un token obligatorio: {{detail}}"
+      "missingToken": "Falta un token obligatorio: {{detail}}",
+      "lowContrast": "Contraste insuficiente: {{detail}}"
     }
   },
   "common": {
