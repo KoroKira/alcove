@@ -100,15 +100,24 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    /* The right group alone is ~800px of controls (stats, listen,
+       flashcards, exports, status...). In a split panel (or on a phone)
+       it used to overflow the pad and clip the last actions; wrapping
+       keeps every action reachable. min-height preserves the previous
+       single-row height (40px content + padding + border) on desktop. */
+    flex-wrap: wrap;
+    row-gap: var(--ap-space-1);
     padding: 6px var(--ap-space-3);
     background: var(--ap-bg1);
     border-bottom: 1px solid var(--ap-bg2);
     flex-shrink: 0;
-    height: 40px;
+    box-sizing: border-box;
+    min-height: 53px;
   }
 
   &__view-btns {
     display: flex;
+    flex-wrap: wrap;
     gap: 2px;
   }
 
@@ -130,6 +139,9 @@
   &__toolbar-right {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
     gap: var(--ap-space-1);
   }
 
@@ -144,7 +156,8 @@
     cursor: pointer;
     font-size: var(--ap-text-xs);
     padding: 3px 7px;
-    transition: all var(--ap-motion-fast);
+    white-space: nowrap;
+    transition: background-color var(--ap-motion-fast), color var(--ap-motion-fast), border-color var(--ap-motion-fast), opacity var(--ap-motion-fast);
 
     &:hover, &.active {
       background: var(--ap-bg2);
@@ -837,7 +850,7 @@
   font-size: var(--ap-text-xs);
   padding: 7px var(--ap-space-4);
   font-family: inherit;
-  transition: all var(--ap-motion-fast);
+  transition: background-color var(--ap-motion-fast), color var(--ap-motion-fast);
 
   &:hover {
     background: var(--ap-bg3);

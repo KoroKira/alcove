@@ -104,7 +104,7 @@
   align-items: center;
   justify-content: center;
   padding: 5px;
-  transition: all var(--ap-motion-fast);
+  transition: background-color var(--ap-motion-fast), border-color var(--ap-motion-fast), color var(--ap-motion-fast), opacity var(--ap-motion-fast);
 
   &:hover:not(:disabled) {
     background: rgba(var(--ap-red-rgb), 0.12);
@@ -140,7 +140,7 @@
   font-family: inherit;
   font-size: 11px;
   padding: 3px 10px;
-  transition: all var(--ap-motion-fast);
+  transition: background-color var(--ap-motion-fast), border-color var(--ap-motion-fast), color var(--ap-motion-fast);
 
   &:hover { border-color: var(--ap-accent); color: var(--ap-accent); }
 
@@ -267,7 +267,7 @@
   font-size: 11px;
   font-weight: 600;
   padding: 4px 10px;
-  transition: all var(--ap-motion-fast);
+  transition: background-color var(--ap-motion-fast), border-color var(--ap-motion-fast), opacity var(--ap-motion-fast);
 
   &:hover:not(:disabled) {
     background: rgba(var(--ap-accent-rgb), 0.2);

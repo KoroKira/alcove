@@ -56,7 +56,7 @@
   padding: 10px 12px;
   text-align: left;
   cursor: pointer;
-  transition: all var(--ap-motion-fast);
+  transition: background-color var(--ap-motion-fast), border-color var(--ap-motion-fast), box-shadow var(--ap-motion-fast), opacity var(--ap-motion-fast);
   font-family: inherit;
   width: 100%;
 

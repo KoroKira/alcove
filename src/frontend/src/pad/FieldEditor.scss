@@ -110,7 +110,7 @@
   font-family: inherit;
   font-size: 11px;
   padding: 4px 10px;
-  transition: all var(--ap-motion-fast);
+  transition: background-color var(--ap-motion-fast), border-color var(--ap-motion-fast), color var(--ap-motion-fast);
 
   &:hover { color: var(--ap-text0); }
 
@@ -135,7 +135,7 @@
   font-size: 11px;
   gap: 5px;
   padding: 6px 10px;
-  transition: all var(--ap-motion-fast);
+  transition: border-color var(--ap-motion-fast), color var(--ap-motion-fast);
 
   &:hover { border-color: rgba(var(--ap-accent-rgb), 0.3); color: var(--ap-accent); }
 }
@@ -276,7 +276,7 @@
   font-size: 11px;
   gap: 5px;
   padding: 5px 8px;
-  transition: all var(--ap-motion-fast);
+  transition: border-color var(--ap-motion-fast), color var(--ap-motion-fast);
 
   &:hover { border-color: rgba(var(--ap-accent2-rgb), 0.3); color: var(--ap-accent2); }
 }

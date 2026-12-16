@@ -387,7 +387,7 @@
   font-size: var(--ap-text-xs);
   gap: 5px;
   padding: 3px 6px;
-  transition: all var(--ap-motion-fast);
+  transition: background-color var(--ap-motion-fast), color var(--ap-motion-fast);
 
   input { display: none; }
   svg { transition: color var(--ap-motion-fast); }
