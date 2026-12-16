@@ -15,7 +15,16 @@ def _age(path: Path, days: int):
 
 
 def _run(script, root, *args, env_extra=None):
-    env = {**os.environ, "BACKUP_DIR": str(root), **(env_extra or {})}
+    # Fixture dumps are not real pg dumps: stub the verified-newest gate
+    # verifier (the gate itself, incl. a failing verifier, is covered by
+    # scripts/test-prune-backups.sh). Non-empty dumps are still enforced
+    # by the script before the verifier runs.
+    env = {
+        **os.environ,
+        "BACKUP_DIR": str(root),
+        "BACKUP_VERIFY_CMD": "true",
+        **(env_extra or {}),
+    }
     return subprocess.run(
         ["sh", str(SCRIPTS / script), *args],
         capture_output=True,
@@ -31,10 +40,14 @@ def _fixture(tmp_path):
     _age(old_dir, 40)
     new_dir = tmp_path / "2026-12-15T021800Z"
     new_dir.mkdir()
+    # Verified-newest gate (#110): the newest backup must carry both dumps.
     (new_dir / "alcove.dump").write_bytes(b"x")
+    (new_dir / "keycloak.dump").write_bytes(b"x")
     flat_old = tmp_path / "pad-20261101T040000Z.dump"
     flat_old.write_bytes(b"x")
     _age(flat_old, 40)
+    # Newest flat dump of each prefix is always protected (#110).
+    (tmp_path / "pad-20261215T040000Z.dump").write_bytes(b"x")
     predeploy = tmp_path / "predeploy-abc-2026-11-01T000000Z"
     predeploy.mkdir()
     _age(predeploy, 40)
@@ -61,7 +74,8 @@ def test_prune_apply_removes_only_recognised_old_items(tmp_path):
     assert not old_dir.exists()
     assert not flat_old.exists()
     assert new_dir.exists()
-    assert predeploy.exists(), "predeploy dirs are operator-managed, never pruned"
+    assert (tmp_path / "pad-20261215T040000Z.dump").exists(), "newest flat kept"
+    assert predeploy.exists(), "predeploy without alcove.dump is never pruned"
     assert env_file.exists(), "env snapshots are never pruned"
 
 
@@ -72,6 +86,8 @@ def test_prune_protects_newest_even_when_all_old(tmp_path):
     for day in ("01", "02", "03"):
         d = tmp_path / f"2026-11-{day}T021800Z"
         d.mkdir()
+        (d / "alcove.dump").write_bytes(b"x")
+        (d / "keycloak.dump").write_bytes(b"x")
         _age(d, 40)
         dirs.append(d)
     result = _run(
@@ -91,3 +107,16 @@ def test_restore_drill_picks_newest_and_fails_loudly_without_backup(tmp_path):
     result = _run("restore-drill.sh", tmp_path)
     assert result.returncode == 1
     assert "no timestamped backup" in result.stderr
+
+
+def test_prune_refuses_when_newest_backup_incomplete(tmp_path):
+    # Verified-newest gate (#110): an incomplete newest backup means the
+    # backup chain is broken; prune nothing and fail loudly.
+    old_dir, new_dir, flat_old, predeploy, env_file = _fixture(tmp_path)
+    (new_dir / "keycloak.dump").unlink()
+    result = _run(
+        "prune-backups.sh", tmp_path, "--apply", env_extra={"BACKUP_KEEP_MIN": "1"}
+    )
+    assert result.returncode == 1
+    assert "missing/empty keycloak.dump" in result.stdout
+    assert old_dir.exists() and flat_old.exists()

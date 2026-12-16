@@ -1,0 +1,14 @@
+[Unit]
+Description=Monthly Alcove restore drill (issue #110)
+# Wire OnFailure to the alert channel once it exists, e.g.:
+# OnFailure=alcove-alert@%n.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+Nice=10
+Environment=BACKUP_DIR=/srv/backups/alcove
+Environment=RESTORE_DRILL_LOG=/var/log/alcove-restore-drill.log
+ExecStart=/srv/alcove/current/scripts/restore-drill.sh
