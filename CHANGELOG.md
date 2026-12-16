@@ -33,6 +33,19 @@ internationalisation and agent tooling, merged PR by PR with green CI.
 
 ### Added
 
+- **Multi-workspace scoped reads** (#62 lot 2): pad list, search, RAG
+  (KNN, related pads, indexable list), graph/previews/activity/trash/
+  duplicates/cluster suggestions and the ZIP export accept an optional
+  `workspace_id` (`?workspace_id=` query parameter, or a `workspace_id`
+  field on the RAG POST bodies); MCP read tools (`search_pads`,
+  `list_pads`, `list_recent`, `workspace_overview`, `similar_pads`)
+  accept the same optional argument, with a new read-only
+  `list_workspaces` tool to discover the ids. Membership is checked
+  first (non-member = 404 / indistinguishable MCP error), scoping only
+  narrows the existing readable set, and omitting the parameter keeps
+  the previous unscoped behaviour bit for bit. The web UI does not pass
+  a workspace yet.
+
 - **Ingest suggestions (lot B)**: the AddFromLink preview (and the capture
   page, on demand after the zero-friction save) now proposes suggested
   questions with per-card keep/discard into the FSRS queue, auto-tags as

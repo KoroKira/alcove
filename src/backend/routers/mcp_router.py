@@ -138,6 +138,7 @@ class SearchPadsArgs(TypedDict, total=False):
     tag: str
     exclude_folders: List[str]
     exclude_tags: List[str]
+    workspace_id: str
 
 
 class SearchResultItem(TypedDict, total=False):
@@ -190,6 +191,7 @@ class ReadPadResult(TypedDict):
 
 class ListRecentArgs(TypedDict, total=False):
     limit: int
+    workspace_id: str
 
 
 class McpPadSummary(TypedDict):
@@ -213,6 +215,7 @@ class ListPadsArgs(TypedDict, total=False):
     pad_type: str
     limit: int
     offset: int
+    workspace_id: str
 
 
 class ListPadsResult(TypedDict):
@@ -223,7 +226,25 @@ class ListPadsResult(TypedDict):
 
 
 class WorkspaceOverviewArgs(TypedDict, total=False):
+    workspace_id: str
+
+
+class ListWorkspacesArgs(TypedDict, total=False):
     pass
+
+
+class McpWorkspaceSummary(TypedDict):
+    workspace_id: str
+    name: str
+    role: str
+    is_default: bool
+    member_count: int
+    active: bool
+
+
+class ListWorkspacesResult(TypedDict):
+    workspaces: List[McpWorkspaceSummary]
+    active_workspace_id: Optional[str]
 
 
 class NameCount(TypedDict):
@@ -252,6 +273,7 @@ class ReviewCardSummary(TypedDict):
 class SimilarPadsArgs(TypedDict):
     pad_id: str
     limit: NotRequired[int]
+    workspace_id: NotRequired[str]
 
 
 class SimilarPadSummary(TypedDict):
@@ -449,6 +471,7 @@ _TOOLS: List[McpTool] = [
                                     "description": "Leave out pads in these folders (\"Tests & Diagnostics\" is always left out unless targeted with folder)."},
                 "exclude_tags": {"type": "array", "items": {"type": "string"}, "maxItems": 20,
                                  "description": "Leave out pads carrying any of these tags."},
+                "workspace_id": {"type": "string", "description": "Only pads assigned to this workspace (see list_workspaces). Omit for all readable pads."},
             },
             "required": ["query"],
         },
@@ -478,6 +501,7 @@ _TOOLS: List[McpTool] = [
             "type": "object",
             "properties": {
                 "limit": {"type": "integer", "default": 20, "minimum": 1, "maximum": 100},
+                "workspace_id": {"type": "string", "description": "Only pads assigned to this workspace (see list_workspaces). Omit for all readable pads."},
             },
         },
     },
@@ -518,6 +542,7 @@ _TOOLS.extend([
                 "pad_type": {"type": "string", "enum": sorted(_PAD_TYPES)},
                 "limit": {"type": "integer", "default": 50, "minimum": 1, "maximum": 100},
                 "offset": {"type": "integer", "default": 0, "minimum": 0, "maximum": 100000},
+                "workspace_id": {"type": "string", "description": "Only pads assigned to this workspace (see list_workspaces). Omit for all readable pads."},
             },
         },
     },
@@ -526,9 +551,15 @@ _TOOLS.extend([
         "description": (
             "Summarize the workspace: number of pads per type, folders and "
             "tags with their counts. Call this first to learn how the user "
-            "organizes their knowledge."
+            "organizes their knowledge. Pass workspace_id (see "
+            "list_workspaces) to scope the counts to one workspace."
         ),
-        "inputSchema": {"type": "object", "properties": {}},
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "workspace_id": {"type": "string", "description": "Only pads assigned to this workspace (see list_workspaces). Omit for all readable pads."},
+            },
+        },
     },
     {
         "name": "review_queue",
@@ -578,6 +609,7 @@ _TOOLS.extend([
             "properties": {
                 "pad_id": {"type": "string"},
                 "limit": {"type": "integer", "default": 5, "minimum": 1, "maximum": 20},
+                "workspace_id": {"type": "string", "description": "Only pads assigned to this workspace (see list_workspaces). Omit for all readable pads."},
             },
             "required": ["pad_id"],
         },
@@ -686,7 +718,19 @@ _TOOLS.append({
     },
 })
 
-_READ_TOOLS = frozenset({"search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue", "similar_pads", "daily_digest", "read_pad_comments"})
+_TOOLS.append({
+    "name": "list_workspaces",
+    "description": (
+        "List the workspaces the user belongs to (id, name, role, "
+        "default/active flags). Pass a workspace_id to search_pads, "
+        "list_pads, list_recent, workspace_overview or similar_pads to "
+        "scope those reads to one workspace; omit it to read across "
+        "every readable pad as before."
+    ),
+    "inputSchema": {"type": "object", "properties": {}},
+})
+
+_READ_TOOLS = frozenset({"search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue", "similar_pads", "daily_digest", "read_pad_comments", "list_workspaces"})
 # Tools that change existing text. Each one must be versioned and confirmed (see
 # test_no_tool_can_delete_and_only_edit_pad_changes_existing_text).
 _VERSIONED_EDIT_TOOLS = frozenset({"edit_pad"})
@@ -698,6 +742,12 @@ for _tool in _TOOLS:
         "idempotentHint": _tool["name"] in _READ_TOOLS,
         "openWorldHint": False,
     }
+
+
+def _valid_workspace_arg(args: dict) -> bool:
+    return "workspace_id" not in args or (
+        isinstance(args["workspace_id"], str) and 1 <= len(args["workspace_id"]) <= 64
+    )
 
 
 def _valid_tool_arguments(name: str, args: Any) -> bool:
@@ -721,19 +771,26 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
                 and all(isinstance(v, str) and 1 <= len(v) <= 80 for v in args[k])
                 for k in ("exclude_folders", "exclude_tags") if k in args
             )
+            and _valid_workspace_arg(args)
         )
     if name == "read_pad":
         return isinstance(args.get("pad_id"), str) and len(args["pad_id"]) <= 64
     if name == "list_recent":
-        return "limit" not in args or (type(args["limit"]) is int and 1 <= args["limit"] <= 100)
+        return (
+            ("limit" not in args or (type(args["limit"]) is int and 1 <= args["limit"] <= 100))
+            and _valid_workspace_arg(args)
+        )
     if name == "list_pads":
         return (
             all(isinstance(args.get(k), str) and 1 <= len(args[k]) <= 80 for k in ("folder", "tag") if k in args)
             and ("pad_type" not in args or args["pad_type"] in _PAD_TYPES)
             and ("limit" not in args or (type(args["limit"]) is int and 1 <= args["limit"] <= 100))
             and ("offset" not in args or (type(args["offset"]) is int and 0 <= args["offset"] <= 100000))
+            and _valid_workspace_arg(args)
         )
     if name == "workspace_overview":
+        return _valid_workspace_arg(args)
+    if name == "list_workspaces":
         return True
     if name == "review_queue":
         return "limit" not in args or (type(args["limit"]) is int and 1 <= args["limit"] <= 50)
@@ -746,6 +803,7 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
         return (
             isinstance(args.get("pad_id"), str) and len(args["pad_id"]) <= 64
             and ("limit" not in args or (type(args["limit"]) is int and 1 <= args["limit"] <= 20))
+            and _valid_workspace_arg(args)
         )
     if name == "append_to_pad":
         return (
@@ -880,6 +938,30 @@ async def _embed_query(text: str, model: str = _EMBED_MODEL_DEFAULT) -> Optional
 
 
 # ── Tool implementations ───────────────────────────────────────────────────
+async def _workspace_scope(
+    args: dict, user_id: UUID, session: AsyncSession
+) -> Optional[UUID]:
+    """#62 lot 2: optional ``workspace_id`` tool argument.
+
+    Absent = legacy unscoped behaviour. Present but invalid or not a
+    workspace the caller belongs to = the same indistinguishable error
+    as an unreadable pad, so existence is never leaked.
+    """
+    raw = args.get("workspace_id")
+    if raw is None:
+        return None
+    from application.errors import ResourceNotFoundError
+    from application.workspaces import resolve_workspace_scope
+
+    try:
+        workspace_id = UUID(raw)
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("workspace not found or access denied") from None
+    try:
+        return await resolve_workspace_scope(session, user_id, workspace_id)
+    except ResourceNotFoundError:
+        raise ValueError("workspace not found or access denied") from None
+
 def _pad_url(pad_id: Any) -> str:
     """Link an agent can cite; absolute when FRONTEND_URL is configured."""
     base = (FRONTEND_URL or "").rstrip("/")
@@ -972,7 +1054,10 @@ async def _tool_search_pads(
     # folders and indexed content. Any reason the semantic half cannot answer
     # is reported to the caller instead of being swallowed.
     from fastapi.concurrency import run_in_threadpool
+    scope = await _workspace_scope(args, user_id, session)
     filters = _search_filters(args)
+    if scope is not None:
+        filters.append(PadStore.workspace_id == scope)
     emb = await _embed_query(query)
     from config import RAG_PGVECTOR
     from database.models.embedding_model import valid_vector
@@ -985,7 +1070,7 @@ async def _tool_search_pads(
         # below are unchanged, chunk_texts already loaded without vectors.
         by_id = {c.pad_id: c for c in candidates}
         for row in await PadEmbedding.semantic_top_chunks(
-            session, user_id, emb, filters, limit=200
+            session, user_id, emb, filters, limit=200, workspace_id=scope
         ):
             cand = by_id.get(row.pad_id)
             if cand is not None and float(row.score) > cand.semantic:
@@ -1029,7 +1114,9 @@ async def _tool_search_pads(
     from application.pads import PadQueryService
     allowed = {str(c.pad_id) for c in candidates}
     found = [
-        item for item in await PadQueryService(session).search(user_id, query, limit=200)
+        item for item in await PadQueryService(session).search(
+            user_id, query, limit=200, workspace_id=scope
+        )
         if item["pad_id"] in allowed
     ][:top_k]
     return {
@@ -1130,12 +1217,13 @@ async def _tool_list_recent(
     limit = int(args.get("limit") or 20)
     limit = max(1, min(100, limit))
     from application.pads import PadQueryService
+    scope = await _workspace_scope(args, user_id, session)
     stmt = (
         sa_select(
             PadStore.id, PadStore.display_name, PadStore.pad_type,
             PadStore.tags, PadStore.updated_at, PadStore.source_url, PadStore.folder,
         )
-        .where(PadQueryService.readable_filter(user_id))
+        .where(PadQueryService.readable_filter(user_id, scope))
         .order_by(PadStore.updated_at.desc())
         .limit(limit)
     )
@@ -1161,7 +1249,8 @@ async def _tool_list_pads(
 ) -> ListPadsResult:
     from sqlalchemy import func
     from application.pads import PadQueryService
-    conditions = [PadQueryService.readable_filter(user_id)]
+    scope = await _workspace_scope(args, user_id, session)
+    conditions = [PadQueryService.readable_filter(user_id, scope)]
     if "folder" in args:
         conditions.append(PadStore.folder == args["folder"])
     if "tag" in args:
@@ -1193,9 +1282,10 @@ async def _tool_workspace_overview(
 ) -> WorkspaceOverviewResult:
     from collections import Counter
     from application.pads import PadQueryService
+    scope = await _workspace_scope(args, user_id, session)
     rows = (await session.execute(
         sa_select(PadStore.pad_type, PadStore.folder, PadStore.tags)
-        .where(PadQueryService.readable_filter(user_id))
+        .where(PadQueryService.readable_filter(user_id, scope))
         .limit(20000)
     )).all()
     types: Counter = Counter()
@@ -1272,10 +1362,15 @@ async def _tool_similar_pads(
         target_id = UUID(args["pad_id"])
     except (ValueError, TypeError):
         raise ValueError("invalid pad_id")
+    scope = await _workspace_scope(args, user_id, session)
+    conditions = [PadStore.owner_id == user_id, PadStore.deleted_at.is_(None)]
+    if scope is not None:
+        # Scoped: target and candidates all live in the workspace.
+        conditions.append(PadStore.workspace_id == scope)
     rows = (await session.execute(
         sa_select(PadEmbedding.pad_id, PadEmbedding.embedding, PadStore.display_name)
         .join(PadStore, PadStore.id == PadEmbedding.pad_id)
-        .where(PadStore.owner_id == user_id, PadStore.deleted_at.is_(None))
+        .where(*conditions)
     )).all()
     vectors: dict[UUID, list] = defaultdict(list)
     titles: dict[UUID, str] = {}
@@ -1582,6 +1677,31 @@ async def _tool_read_pad_comments(
     }
 
 
+async def _tool_list_workspaces(
+    args: ListWorkspacesArgs, user_id: UUID, session: AsyncSession,
+) -> ListWorkspacesResult:
+    from application.workspaces import list_memberships
+    from database.models.user_model import UserStore
+
+    me = await UserStore.get_by_id(session, user_id)
+    active_id = me.active_workspace_id if me else None
+    rows = await list_memberships(session, user_id)
+    return {
+        "workspaces": [
+            {
+                "workspace_id": str(ws.id),
+                "name": ws.name,
+                "role": member.role,
+                "is_default": bool(ws.is_default),
+                "member_count": count,
+                "active": active_id is not None and ws.id == active_id,
+            }
+            for ws, member, count in rows
+        ],
+        "active_workspace_id": str(active_id) if active_id else None,
+    }
+
+
 _TOOL_HANDLERS = {
     "search_pads": _tool_search_pads,
     "read_pad": _tool_read_pad,
@@ -1596,6 +1716,7 @@ _TOOL_HANDLERS = {
     "append_to_pad": _tool_append_to_pad,
     "edit_pad": _tool_edit_pad,
     "read_pad_comments": _tool_read_pad_comments,
+    "list_workspaces": _tool_list_workspaces,
 }
 
 

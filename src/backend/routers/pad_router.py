@@ -33,7 +33,9 @@ from domain.json_types import JsonValue
 from domain.pad import Pad, PadDict, PadSummaryDict
 from domain.pad_schema import PadContent
 from domain.user import User
+from application.errors import ResourceNotFoundError
 from application.pads import pad_content
+from application.workspaces import resolve_workspace_scope
 from application.pads import pad_summary
 from services.webhooks import schedule_pad_event
 # schedule_reindex was removed in Phase 3C — the browser drives reindexing
@@ -41,6 +43,18 @@ from services.webhooks import schedule_pad_event
 # Ollama to call for embeddings.
 
 pad_router = APIRouter()
+
+
+async def _workspace_scope(session, user_id, workspace_id):
+    """#62 lot 2: optional ``?workspace_id=`` scope for read endpoints.
+
+    Absent = legacy unscoped behaviour. Present but not a workspace the
+    caller belongs to = 404 (existence is never leaked to non-members).
+    """
+    try:
+        return await resolve_workspace_scope(session, user_id, workspace_id)
+    except ResourceNotFoundError:
+        raise HTTPException(404, "Workspace not found") from None
 
 # ── Response wire shapes ───────────────────────────────────────────────────
 # Exact shapes these endpoints return (FastAPI uses the return annotation
@@ -559,6 +573,7 @@ async def get_or_create_daily_pad(
 async def get_activity(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
 ) -> ActivityResponse:
     """Daily edit counts for the activity heatmap (last ~6 months).
 
@@ -569,9 +584,12 @@ async def get_activity(
 
     since = date.today() - timedelta(days=182)
 
+    scope = await _workspace_scope(session, user.id, workspace_id)
     pad_ids_stmt = _sel(PadStore.id).where(
         PadStore.owner_id == user.id, PadStore.deleted_at.is_(None)
     )
+    if scope is not None:
+        pad_ids_stmt = pad_ids_stmt.where(PadStore.workspace_id == scope)
     pad_ids = (await session.execute(pad_ids_stmt)).scalars().all()
     counts: Dict[str, int] = {}
 
@@ -588,7 +606,10 @@ async def get_activity(
             PadStore.owner_id == user.id,
             PadStore.deleted_at.is_(None),
             cast(PadStore.updated_at, Date) >= since
-        ).group_by("day")
+        )
+        if scope is not None:
+            upd_stmt = upd_stmt.where(PadStore.workspace_id == scope)
+        upd_stmt = upd_stmt.group_by("day")
         for day, n in (await session.execute(upd_stmt)).all():
             key = day.isoformat()
             counts[key] = counts.get(key, 0) + n
@@ -599,7 +620,8 @@ async def get_activity(
 @pad_router.get("/graph")
 async def get_knowledge_graph(
     user: UserSession = Depends(require_auth),
-    session: AsyncSession = Depends(get_session)
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
 ) -> GraphResponse:
     """Return graph nodes (pads) and edges (wikilinks) for the knowledge graph."""
     import re as _re
@@ -611,7 +633,10 @@ async def get_knowledge_graph(
     # canvas scene, which we don't need to draw a node. created_at feeds the
     # graph's timeline scrubber (chantier #21) — cheap to include, no extra
     # query needed.
-    accessible_stores = await PadQueryService(session).list_accessible_stores(user.id)
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    accessible_stores = await PadQueryService(session).list_accessible_stores(
+        user.id, workspace_id=scope
+    )
     node_rows = accessible_stores
 
     nodes: List[GraphNode] = [{
@@ -678,6 +703,7 @@ async def get_knowledge_graph(
 async def get_document_previews(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
 ) -> PreviewsResponse:
     """Return every pad preview in one query.
 
@@ -696,7 +722,10 @@ async def get_document_previews(
     from application.pads import PadQueryService
     from services.pad_preview import build_pad_summary
 
-    stores = await PadQueryService(session).list_accessible_stores(user.id)
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    stores = await PadQueryService(session).list_accessible_stores(
+        user.id, workspace_id=scope
+    )
     previews: Dict[str, str] = {}
     images: Dict[str, str] = {}
     empty: list[str] = []
@@ -735,7 +764,8 @@ async def get_document_previews(
 async def search_pads(
     q: str,
     user: UserSession = Depends(require_auth),
-    session: AsyncSession = Depends(get_session)
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
 ):
     """Full-text search across all pad types and their user-authored text.
 
@@ -743,20 +773,25 @@ async def search_pads(
     currently-open tabs), using the same text extraction rules as RAG.
     """
     from application.pads import PadQueryService
-    return await PadQueryService(session).search(user.id, q)
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    return await PadQueryService(session).search(user.id, q, workspace_id=scope)
 
 
 @pad_router.get("/trash")
 async def list_trashed_pads(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
 ) -> TrashResponse:
     """List only the authenticated owner's trashed pads, without their contents."""
+    scope = await _workspace_scope(session, user.id, workspace_id)
     stmt = (
         sa_select(PadStore)
         .where(PadStore.owner_id == user.id, PadStore.deleted_at.is_not(None))
-        .order_by(PadStore.deleted_at.desc())
     )
+    if scope is not None:
+        stmt = stmt.where(PadStore.workspace_id == scope)
+    stmt = stmt.order_by(PadStore.deleted_at.desc())
     stores = (await session.execute(stmt)).scalars().all()
     return {
         "pads": [
@@ -775,7 +810,8 @@ async def list_trashed_pads(
 async def export_all_zip(
     include_trash: bool = True,
     user: UserSession = Depends(require_auth),
-    session: AsyncSession = Depends(get_session)
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
 ):
     """Export everything the authenticated owner owns as one ZIP archive.
 
@@ -783,7 +819,10 @@ async def export_all_zip(
     as Markdown/LaTeX/Excalidraw/JSON plus a lossless JSON envelope each,
     embedded attachments extracted to files, a versioned manifest and the
     owner's profile/settings. No tokens, keys or other secrets are included.
-    Format documented in docs/EXPORT.md.
+    Format documented in docs/EXPORT.md. With ``?workspace_id=`` (#62
+    lot 2, membership checked, non-member 404) only the owner's pads
+    assigned to that workspace are exported, and only flashcards whose
+    source pad is in the export.
     """
     from fastapi.responses import Response
     from database.models.user_model import UserStore
@@ -795,7 +834,10 @@ async def export_all_zip(
     if not real_user:
         raise HTTPException(status_code=401)
 
+    scope = await _workspace_scope(session, user.id, workspace_id)
     stmt = _sel(PadStore).where(PadStore.owner_id == real_user.id)
+    if scope is not None:
+        stmt = stmt.where(PadStore.workspace_id == scope)
     if not include_trash:
         stmt = stmt.where(PadStore.deleted_at.is_(None))
     stmt = stmt.order_by(PadStore.created_at, PadStore.id)
@@ -807,7 +849,14 @@ async def export_all_zip(
     card_stmt = (
         _sel(FlashcardStore)
         .where(FlashcardStore.owner_id == real_user.id)
-        .order_by(FlashcardStore.due_day, FlashcardStore.created_at)
+    )
+    if scope is not None:
+        # Scoped export: only cards sourced from an exported pad.
+        card_stmt = card_stmt.where(
+            FlashcardStore.pad_id.in_([pad.id for pad in pads])
+        )
+    card_stmt = card_stmt.order_by(
+        FlashcardStore.due_day, FlashcardStore.created_at
     )
     flashcards = (await session.execute(card_stmt)).scalars().all()
 
@@ -857,7 +906,9 @@ async def pad_by_source(
     return {"exists": False}
 
 
-async def _owner_pads_and_centroids(session: AsyncSession, owner_id: UUID):
+async def _owner_pads_and_centroids(
+    session: AsyncSession, owner_id: UUID, workspace_id: Optional[UUID] = None
+):
     """Owner pads + centroid embedding per pad (#122), capped scan."""
     from collections import defaultdict
 
@@ -867,9 +918,10 @@ async def _owner_pads_and_centroids(session: AsyncSession, owner_id: UUID):
     stmt = (
         sa_select(PadStore)
         .where(PadStore.owner_id == owner_id, PadStore.deleted_at.is_(None))
-        .order_by(PadStore.updated_at.desc())
-        .limit(MAX_PADS_SCANNED)
     )
+    if workspace_id is not None:
+        stmt = stmt.where(PadStore.workspace_id == workspace_id)
+    stmt = stmt.order_by(PadStore.updated_at.desc()).limit(MAX_PADS_SCANNED)
     stores = (await session.execute(stmt)).scalars().all()
     pads = [
         PadInfo(s.id, s.display_name, s.folder, s.tags, s.source_url)
@@ -895,12 +947,14 @@ async def _owner_pads_and_centroids(session: AsyncSession, owner_id: UUID):
 async def pad_duplicates(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
 ):
     """Probable duplicates (#122): same source, same title, or centroid
     cosine above a conservative threshold. Suggestions only."""
     from services.similarity import find_duplicates
 
-    pads, centroids = await _owner_pads_and_centroids(session, user.id)
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    pads, centroids = await _owner_pads_and_centroids(session, user.id, scope)
     duplicates = await run_in_threadpool(find_duplicates, pads, centroids)
     return {"duplicates": duplicates, "scanned": len(pads)}
 
@@ -909,12 +963,14 @@ async def pad_duplicates(
 async def pad_cluster_suggestions(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
 ):
     """Ungrouped mutually-similar pads grouped into folder suggestions
     (#122). Nothing moves without explicit user confirmation."""
     from services.similarity import suggest_clusters
 
-    pads, centroids = await _owner_pads_and_centroids(session, user.id)
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    pads, centroids = await _owner_pads_and_centroids(session, user.id, scope)
     clusters = await run_in_threadpool(suggest_clusters, pads, centroids)
     return {"clusters": clusters, "scanned": len(pads)}
 

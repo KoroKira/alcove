@@ -79,9 +79,9 @@ class PadStore(Base, BaseModel):
     ingested_at = Column(DateTime(timezone=True), nullable=True, default=None)
     # Soft deletion preserves pad contents and history until the owner restores it.
     deleted_at = Column(DateTime(timezone=True), nullable=True, default=None)
-    # Multi-workspace (#62 lot 1): NULL = legacy/unassigned, treated as
-    # the owner's default workspace. Existing pad reads are not scoped
-    # by this column yet (lot 2); assignment is recorded, never lossy.
+    # Multi-workspace (#62): NULL = legacy/unassigned, treated as the
+    # owner's default workspace. Lot 2 scopes reads by this column when
+    # the caller supplies a workspace_id; assignment is never lossy.
     workspace_id = Column(
         SQLUUID(as_uuid=True),
         ForeignKey(f"{SCHEMA_NAME}.workspaces.id", ondelete="SET NULL"),

@@ -11,8 +11,9 @@ import "./WorkspaceSwitcher.scss";
  * to switch or create one. Cmd/Ctrl+Shift+W (registry handler in App)
  * toggles the menu through a window event so the sidebar owns no
  * extra state. Switching persists server-side (active_workspace_id)
- * and broadcasts `alcove:workspace-changed`; scoping pad/search/RAG
- * reads by workspace is lot 2, so nothing else re-renders yet.
+ * and broadcasts `alcove:workspace-changed`. The backend scopes
+ * pad/search/RAG/export/MCP reads when given a workspace_id (#62
+ * lot 2); the web UI does not pass one yet, so nothing re-renders.
  *
  * The menu is portalled to <body> and fixed-positioned from the button
  * rect: the sidebar is `overflow: hidden` (58px rail when collapsed),

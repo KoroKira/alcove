@@ -32,7 +32,9 @@ from dependencies import UserSession, require_auth
 from database.database import get_session
 from database.models.pad_model import PadStore
 from database.models.embedding_model import PadEmbedding
+from application.errors import ResourceNotFoundError
 from application.pads import PadQueryService
+from application.workspaces import resolve_workspace_scope
 
 from config import RAG_PGVECTOR
 from database.models.embedding_model import valid_vector
@@ -40,6 +42,14 @@ from services.rag_indexer import extract_text_from_pad, rank_rows
 
 
 router = APIRouter()
+
+
+async def _workspace_scope(session, user_id, workspace_id):
+    """#62 lot 2: optional workspace scope; non-member = 404."""
+    try:
+        return await resolve_workspace_scope(session, user_id, workspace_id)
+    except ResourceNotFoundError:
+        raise HTTPException(404, "Workspace not found") from None
 
 
 # ── Text extract (server → client, so the client can chunk+embed) ──────────
@@ -71,11 +81,15 @@ async def indexable_text(
 async def indexable_list(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
 ):
     """List the caller's pads with their indexable text. Used by the
     "Réindexer tout" button so the client can loop through everything without
     N+1 round-trips against /rag/indexable-text/{id}."""
-    pads = await PadQueryService(session).list_accessible_stores(user.id)
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    pads = await PadQueryService(session).list_accessible_stores(
+        user.id, workspace_id=scope
+    )
     return {
         "pads": [
             {
@@ -134,6 +148,8 @@ class KnnRequest(BaseModel):
     query_embedding: List[float] = Field(..., min_length=1)
     top_k: int = 5
     min_score: float = 0.3
+    # #62 lot 2: restrict chunks to pads of this workspace (member only).
+    workspace_id: Optional[UUID] = None
 
 
 @router.post("/rag/knn")
@@ -143,9 +159,11 @@ async def knn(
     session: AsyncSession = Depends(get_session),
 ):
     """Return top-k owner-scoped chunks matching the caller's query embedding."""
+    scope = await _workspace_scope(session, user.id, body.workspace_id)
     if RAG_PGVECTOR and valid_vector(body.query_embedding):
         rows = await PadEmbedding.knn(
-            session, user.id, body.query_embedding, max(body.top_k * 4, body.top_k)
+            session, user.id, body.query_embedding,
+            max(body.top_k * 4, body.top_k), workspace_id=scope,
         )
         top = [r for r in rows if r.score > body.min_score][:body.top_k]
         return {
@@ -159,7 +177,7 @@ async def knn(
                 for r in top
             ]
         }
-    rows = await PadEmbedding.get_all_for_owner(session, user.id)
+    rows = await PadEmbedding.get_all_for_owner(session, user.id, scope)
     if not rows:
         return {"results": []}
     scored = await run_in_threadpool(rank_rows, body.query_embedding, rows)
@@ -187,6 +205,9 @@ class RelatedPadsRequest(BaseModel):
     pad_id: str
     top_k: int = 5
     min_score: float = 0.35
+    # #62 lot 2: candidates restricted to this workspace (member only);
+    # the target pad itself only needs to be readable.
+    workspace_id: Optional[UUID] = None
 
 
 def _rank_related(
@@ -231,6 +252,9 @@ async def related_pads(
         pad_uuid = UUID(body.pad_id)
     except Exception:
         raise HTTPException(400, "invalid pad_id")
+    # Scope gate first: a non-member workspace is a 404 whatever the
+    # target pad's indexing state is.
+    scope = await _workspace_scope(session, user.id, body.workspace_id)
 
     target_rows = list((await session.execute(
         sa_select(PadEmbedding.embedding)
@@ -244,7 +268,7 @@ async def related_pads(
         return {"related": [], "reason": "not-indexed"}
 
     target_vectors = [r[0] for r in target_rows]
-    all_rows = await PadEmbedding.get_all_for_owner(session, user.id)
+    all_rows = await PadEmbedding.get_all_for_owner(session, user.id, scope)
     if not all_rows:
         return {"related": []}
     scored = await run_in_threadpool(_rank_related, target_vectors, all_rows, pad_uuid)
@@ -257,7 +281,7 @@ async def related_pads(
         rows = (await session.execute(
             sa_select(PadStore.id, PadStore.source_type, PadStore.source_author)
             .where(PadStore.id.in_([pid for _, pid, _ in top]),
-                   PadQueryService.readable_filter(user.id))
+                   PadQueryService.readable_filter(user.id, scope))
         )).all()
         provenance = {r[0]: (r[1], r[2]) for r in rows}
     return {

@@ -1,9 +1,17 @@
-"""Workspace membership rules (issue #62, lot 1).
+"""Workspace membership rules (issue #62, lots 1-2).
 
 Isolation contract: a non-member must not learn that a workspace
 exists, so every lookup here returns ``None`` for non-members and the
 router answers 404. A member with an insufficient role gets 403.
 Role hierarchy: owner > admin > editor > viewer.
+
+Lot 2 adds ``resolve_workspace_scope``: the single gate every scoped
+read (pad list, search, RAG, export, MCP) goes through when the caller
+supplies a ``workspace_id``. Scoping only ever *narrows* the caller's
+existing readable set to pads assigned to that workspace; workspace
+membership alone does not grant reading another member's pad (the pad
+sharing rules of #63 still decide that). Without a workspace id the
+pre-#62 behaviour is unchanged.
 """
 
 from __future__ import annotations
@@ -14,6 +22,7 @@ from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from application.errors import ResourceNotFoundError
 from database.models.pad_model import PadStore
 from database.models.user_model import UserStore
 from database.models.workspace_model import WorkspaceMemberStore, WorkspaceStore
@@ -58,6 +67,24 @@ async def get_membership(
         )
     )).first()
     return (row[0], row[1]) if row else None
+
+
+async def resolve_workspace_scope(
+    session: AsyncSession, user_id: UUID, workspace_id: Optional[UUID]
+) -> Optional[UUID]:
+    """Validate an optional workspace scope for a read (#62 lot 2).
+
+    ``None`` means "no scoping" and is returned as-is (legacy
+    behaviour). A supplied id must be a workspace the caller belongs
+    to; anything else raises ``ResourceNotFoundError`` so non-members
+    cannot distinguish "exists but not yours" from "does not exist",
+    exactly like the lot 1 workspace API.
+    """
+    if workspace_id is None:
+        return None
+    if await get_membership(session, workspace_id, user_id) is None:
+        raise ResourceNotFoundError("Workspace not found")
+    return workspace_id
 
 
 async def list_memberships(

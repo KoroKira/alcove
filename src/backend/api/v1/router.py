@@ -23,6 +23,7 @@ from application.membership import MembershipService
 from application.obsidian_sync import ObsidianSyncService
 from application.pad_writes import PadWriteService
 from application.pads import PadQueryService, pad_content, pad_summary
+from application.workspaces import resolve_workspace_scope
 from application.principal import Principal, principal_from_session
 from database.database import get_session
 from dependencies import require_auth
@@ -220,13 +221,31 @@ def _token_response(token: Any) -> dict[str, Any]:
     }
 
 
+async def _workspace_scope(
+    service: PadQueryService, user_id: UUID, workspace_id: UUID | None
+) -> UUID | None:
+    """#62 lot 2: optional ``?workspace_id=`` scope for read endpoints.
+
+    Absent = legacy unscoped behaviour. Present but not a workspace the
+    caller belongs to = 404, so existence is never leaked.
+    """
+    if workspace_id is None:
+        return None
+    try:
+        return await resolve_workspace_scope(service.session, user_id, workspace_id)
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
 @v1_router.get("/me", response_model=UserMeResponse)
 async def get_me(
     user: Principal = Depends(require_v1_scope("me:read")),
     service: PadQueryService = Depends(get_pad_query_service),
+    workspace_id: UUID | None = Query(default=None),
 ):
+    scope = await _workspace_scope(service, user.id, workspace_id)
     try:
-        return await service.get_me(user.id, user)
+        return await service.get_me(user.id, user, scope)
     except ApplicationError as error:
         raise _http_error(error) from error
 
@@ -235,8 +254,10 @@ async def get_me(
 async def list_pads(
     user: Principal = Depends(require_v1_scope("pads:read")),
     service: PadQueryService = Depends(get_pad_query_service),
+    workspace_id: UUID | None = Query(default=None),
 ):
-    return await service.list_pads(user.id)
+    scope = await _workspace_scope(service, user.id, workspace_id)
+    return await service.list_pads(user.id, scope)
 
 
 @v1_router.post("/pads", response_model=PadSummary, status_code=status.HTTP_201_CREATED)
@@ -700,8 +721,10 @@ async def search_pads(
     limit: int = Query(default=50, ge=1, le=100),
     user: Principal = Depends(require_v1_scope("search:read")),
     service: PadQueryService = Depends(get_pad_query_service),
+    workspace_id: UUID | None = Query(default=None),
 ):
-    return await service.search(user.id, q, limit=limit)
+    scope = await _workspace_scope(service, user.id, workspace_id)
+    return await service.search(user.id, q, limit=limit, workspace_id=scope)
 
 
 @v1_router.post("/tokens", response_model=ApiTokenCreatedResponse, status_code=status.HTTP_201_CREATED)
