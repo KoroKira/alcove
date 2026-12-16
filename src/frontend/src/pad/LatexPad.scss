@@ -182,3 +182,20 @@
     padding: var(--ap-space-5);
   }
 }
+
+/* Phone (#117): stack editor over preview instead of two ~195px
+   columns; each pane keeps half the height and full width. */
+@media (max-width: 768px) {
+  .latex-pad__toolbar { flex-wrap: wrap; padding: var(--ap-space-2) var(--ap-space-3); }
+  .latex-pad__body { flex-direction: column; }
+  .latex-pad__editor {
+    border-bottom: 1px solid var(--ap-bg3);
+    border-right: none;
+    flex: 1 1 55%;
+    min-height: 0;
+  }
+  .latex-pad__preview { flex: 1 1 45%; min-height: 0; }
+  .latex-pad__placeholder { padding: var(--ap-space-3); }
+  .latex-pad__auto-label { min-height: 44px; }
+  .latex-pad__auto-input { height: 18px; width: 18px; }
+}

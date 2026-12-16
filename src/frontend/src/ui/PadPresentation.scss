@@ -95,7 +95,7 @@
 
 .pad-pres__card-label {
   border: 1px solid var(--ap-bg3);
-  border-radius: 999px;
+  border-radius: 6px;
   color: var(--ap-text2);
   font-size: 13px;
   padding: 1px 10px;
@@ -197,4 +197,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pad-pres__progress-fill { transition: none; }
+}
+
+/* Phone (#117): tighter stage, bar clear of the home indicator. */
+@media (max-width: 768px) {
+  .pad-pres__stage { padding: 20px 16px; }
+  .pad-pres__card { padding: 12px 14px; }
+  .pad-pres__bar { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
 }

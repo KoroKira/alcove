@@ -9,11 +9,12 @@
 }
 
 .quiz-modal {
-  width: min(440px, 92vw);
+  width: min(482px, 92vw);
+  box-sizing: border-box;
   background: var(--ap-bg0);
   border: 1px solid var(--ap-bg2);
   border-radius: var(--ap-radius-lg, 14px);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -181,8 +182,8 @@
     border-color: rgba(var(--ap-accent-rgb, 203,166,247), 0.45);
     background: rgba(var(--ap-accent-rgb, 203,166,247), 0.07);
   }
-  label { align-items: flex-start; cursor: pointer; display: flex; gap: 8px; }
-  input { accent-color: var(--ap-accent); flex-shrink: 0; margin-top: 2px; }
+  label { align-items: center; cursor: pointer; display: flex; gap: 8px; min-height: 44px; }
+  input { accent-color: var(--ap-accent); flex-shrink: 0; height: 18px; width: 18px; }
   span { color: var(--ap-text1); font-size: 12px; }
 }
 .quiz-modal__add-queue {
@@ -203,3 +204,18 @@
 }
 .quiz-modal__saved { color: var(--ap-accent); font-size: 13px; margin: 0; }
 .quiz-modal__save-error { color: var(--ap-red); font-size: 12px; margin: 0; }
+
+/* Phone (#117): a centered card, not the _responsive full-bleed sheet
+   whose 100vh + padding overflowed the viewport. */
+@media (max-width: 768px) {
+  .quiz-modal {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    height: auto;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    border-radius: var(--ap-radius-lg, 14px);
+    padding: 16px;
+  }
+  .quiz-modal__add-queue, .quiz-modal__restart { justify-content: center; width: 100%; }
+}
