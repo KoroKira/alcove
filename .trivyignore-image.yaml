@@ -1,6 +1,8 @@
 # Expiring ignores for the CI image scan (job image-scan in
 # .github/workflows/ci.yml, issue #112). Loaded ONLY by that job via
-# --ignorefile; the trivy fs job does not read this file.
+# --ignorefile; the trivy fs job does not read this file. The LaTeX
+# sidecar has its own file (.trivyignore-latex-image.yaml) so an
+# entry here can never silence a finding in the other image.
 #
 # Currently EMPTY, and it should stay that way: the 5 HIGH CVEs that
 # lived here until 2026-12-16 (CVE-2026-136270 glibc, CVE-2026-107494

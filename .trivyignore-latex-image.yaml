@@ -1,0 +1,23 @@
+# Expiring ignores for the LaTeX sidecar CI image scan (job
+# image-scan in .github/workflows/ci.yml, issue #112). Loaded ONLY by
+# that job's LaTeX blocking step via --ignorefile; the pad image has
+# its own file (.trivyignore-image.yaml) so an entry here can never
+# silence a pad finding, and vice versa. The trivy fs job reads
+# neither file.
+#
+# Currently EMPTY, and it should stay that way: measured 2026-12-16
+# on a cold (--no-cache) build of deploy/latex/Dockerfile with trivy
+# 0.77.0, the image (1.04 GB, 167 Debian packages) carries 0
+# CRITICAL, 84 HIGH (every one without a Debian fix yet, 0 fixable
+# at any severity), 172 MEDIUM, 568 LOW, 39 UNKNOWN, 0 secrets and
+# 0 Python-package vulns. The apt-get upgrade layer pulls the
+# trixie-security builds at image build time, same as the pad.
+#
+# If a future fixable finding genuinely cannot be fixed yet, add an
+# entry here WITH an expiry and a statement, and delete it in the
+# same PR that fixes it. expired_at is a forcing function: past that
+# date trivy stops applying the entry and image-scan goes red until
+# the CVE is fixed or the expiry is consciously renewed with a fresh
+# justification. Never add entries for CRITICAL or secret findings
+# (those steps run with --ignorefile "" and cannot be ignored here).
+vulnerabilities: []

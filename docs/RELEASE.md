@@ -18,9 +18,10 @@ backup, and a ready rollback — and zero data loss.**
 ## Before cutting
 
 - [ ] CI green on `main`: backend tests, database integration, frontend,
-      dependency audit, trivy fs scan, image scan (built image: any
-      CRITICAL, any fixable HIGH/CRITICAL outside the expiring ignores in
-      `.trivyignore-image.yaml`, any baked-in secret), secret scan.
+      dependency audit, trivy fs scan, image scan (built pad and LaTeX
+      sidecar images: any CRITICAL, any fixable HIGH/CRITICAL outside
+      the expiring ignores in `.trivyignore-image.yaml` /
+      `.trivyignore-latex-image.yaml`, any baked-in secret), secret scan.
       (`rag-eval` and `benchmark-quick` are advisory and `build-and-push`
       GHCR is non-blocking; note their status, but they do not gate the
       release.)

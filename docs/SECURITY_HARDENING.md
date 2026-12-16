@@ -65,9 +65,13 @@ re-vérifié le même jour (run coordination 09h30) :
   scan de l'image rebuildée donne 0 HIGH/CRITICAL corrigeable sans
   aucun ignore (53 HIGH sans correctif restantes). Le sidecar LaTeX
   perd aussi pip/setuptools/wheel (2 HIGH corrigeables de plus).
-  Restes #112 : scanner l'image du sidecar LaTeX en CI (pas encore
-  buildée par un workflow) et les images tierces des composes
-  (épinglées digest, bumpées délibérément).
+  Sidecar LaTeX scanné en CI depuis le 2026-12-16 (même job
+  `image-scan`, mêmes seuils bloquants, ignores expirants dédiés
+  `.trivyignore-latex-image.yaml`, vide) : baseline mesurée sur build
+  froid, 0 CRITICAL, 84 HIGH toutes sans correctif Debian
+  (0 corrigeable, toutes sévérités), 172 MEDIUM, 568 LOW,
+  39 UNKNOWN, 0 secret. Reste #112 : les images tierces des composes
+  (épinglées digest, bumpées délibérément), hors scope sauf advisory.
 
 L'audit du 2026-12-15 plus bas est conservé comme historique ; en cas
 de contradiction, ce statut du 2026-12-16 fait foi.
