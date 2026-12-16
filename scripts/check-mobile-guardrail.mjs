@@ -16,8 +16,8 @@
  *  - gradients: only functional ones, allowlisted by file below
  *    (tab fade mask, slider fill, table scroll shadows). Decorative
  *    pastel/hero gradients stay out.
- *  - transition: all: ratchet budget. Lower the budget when a lot
- *    targets more of them; never raise it to make CI pass.
+ *  - transition: all: banned, budget 0 (paid down lot 16). Target
+ *    the properties that actually animate instead.
  *
  * Exit 1 with the offending lines when a rule is broken.
  * Run: node scripts/check-mobile-guardrail.mjs
@@ -34,7 +34,7 @@ const GRADIENT_ALLOWLIST = new Map([
   ['src/ui/Range.scss', 'slider fill up to the thumb'],
   ['src/ui/GuestPage.scss', 'wide-table scroll shadows'],
 ]);
-const TRANSITION_ALL_BUDGET = 21; // 2026-12-16, lot 15 (was 32)
+const TRANSITION_ALL_BUDGET = 0; // 2026-12-16, lot 16 (was 21 at lot 15)
 
 function styleFiles(dir) {
   const out = [];
