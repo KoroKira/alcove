@@ -19,11 +19,33 @@
 export const OFFLINE_USER_CACHE = 'api-user';
 export const OFFLINE_PAD_CACHE = 'api-pads';
 
+/**
+ * Public build assets (hashed /assets/* chunks, /fonts/* Excalidraw
+ * subsets) are NOT precached anymore: precaching every lazy chunk cost
+ * 16.3 MiB at install (docs/BENCHMARK.md, 2026-12-16) for editors most
+ * sessions never open. Only the app shell referenced by index.html is
+ * precached; lazy chunks and fonts enter these runtime caches
+ * (CacheFirst — hashed asset URLs are immutable) the first time they
+ * are actually loaded online, so a pad opened online still reopens
+ * offline, and one never opened does not pretend to. These caches hold
+ * public code/fonts only, never API data, so they are not purged on
+ * logout (privateApiCache); the bounds below keep old deploys' hashed
+ * chunks from accumulating forever.
+ */
+export const OFFLINE_ASSET_CACHE = 'static-assets';
+export const OFFLINE_FONT_CACHE = 'excalidraw-fonts';
+
 /** Bounded eviction: Workbox's expiration plugin drops the oldest entries
  * past these caps and anything older than the max age, whichever first. */
 export const OFFLINE_USER_CACHE_MAX_ENTRIES = 4;
 export const OFFLINE_PAD_CACHE_MAX_ENTRIES = 60;
 export const OFFLINE_CACHE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
+
+/** Runtime asset/font bounds: one full lazy set is ~450 chunks and
+ * 234 font subsets; the caps hold that plus one deploy of churn. */
+export const OFFLINE_ASSET_CACHE_MAX_ENTRIES = 600;
+export const OFFLINE_FONT_CACHE_MAX_ENTRIES = 300;
+export const OFFLINE_ASSET_CACHE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 
 /** /api/pad/<segment> routes that are not a pad id. */
 const RESERVED_PAD_SEGMENTS = new Set(['new', 'previews', 'daily']);

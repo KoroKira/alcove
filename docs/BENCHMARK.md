@@ -43,27 +43,35 @@ linearly, what is lazy, what is excluded) are the durable part.
 
 ## Page load: bundle sizes (no browser timing claimed)
 
-Sizes of a real `vite build`, raw and gzip level 6.
+Sizes of a real `vite build`, raw and gzip level 6. Bundle rows
+re-measured 2026-12-16 on `1f63be6` plus the shell-only precache
+trim below; other sections keep the committed run above.
 
 | | raw | gzip |
 |---|---:|---:|
-| Initial load (12 assets referenced by `index.html`) | 929 KiB | **288 KiB** |
-| All JS/CSS (449 files, incl. lazy chunks) | 15.9 MiB | 4.87 MiB |
-| PWA precache (481 entries) | **16.24 MiB** | n/a |
+| Initial load (14 assets referenced by `index.html`) | 965 KiB | **299 KiB** |
+| All JS/CSS (455 files, incl. lazy chunks) | 15.97 MiB | 4.89 MiB |
+| PWA precache (18 entries, shell only) | **0.95 MiB** | n/a |
 | Excalidraw fonts (excluded from precache) | 12.5 MiB | n/a |
-| Whole `dist/` | 30.5 MiB | n/a |
+| Whole `dist/` | 30.53 MiB | n/a |
 
 Largest chunks, all lazy: Monaco `editor.api` 2.63 MiB (689 KiB
 gzip), a shared chunk 1.74 MiB, Mermaid flowchart 1.37 MiB, another
 1.06 MiB chunk, `DocumentPad` 572 KiB, app `index` 521 KiB.
 
 Plainly: first paint is small because the heavy editors are lazy,
-but **installing the PWA precaches 16.24 MiB**, and opening a
-document or canvas pad pulls MiB-scale chunks on first use. That is
-the honest trade of bundling Monaco, Mermaid, KaTeX and an
-Excalidraw fork. No time-to-interactive is claimed: that needs a
-browser harness on defined hardware and network, which this repo
-does not have yet.
+and since 2026-12-16 installing the PWA precaches only the shell
+the table above references (18 entries, 977 KiB) instead of every
+lazy chunk (487 entries, 16 697 KiB measured the same day on
+`1f63be6` before the trim - a 17x cut). Lazy editor chunks and
+Excalidraw fonts now enter bounded CacheFirst runtime caches
+(600 assets / 300 fonts, 30 days) when first loaded online, so a
+pad type opened online still reopens offline; one never opened
+does not pretend to. Opening a document or canvas pad still pulls
+MiB-scale chunks on first use. That is the honest trade of bundling
+Monaco, Mermaid, KaTeX and an Excalidraw fork. No
+time-to-interactive is claimed: that needs a browser harness on
+defined hardware and network, which this repo does not have yet.
 
 ## Search / RAG latency and quality
 
@@ -170,18 +178,28 @@ fork is not measured headless.
 
 From the code (`src/frontend/src/lib/offlineCachePolicy.ts`, Workbox
 config in `vite.config.mts`), unit-tested, with a built `sw.js` and
-manifest verified present. A real offline browser reload is **not**
-measured.
+manifest verified present. A real offline browser reload was
+verified manually on 2026-12-16 (headless Chromium against a
+disposable dev-mode stack, dummy user): shell reloads offline, a
+previously opened document pad stays readable (editor chunks from
+the runtime asset cache, content from the pad cache), an offline
+edit shows Modified/Retry and does not reach the server until
+reconnect. That run is a one-off proof, not a harness in this repo.
 
-- Shell: precached, SPA routes fall back to it; `/api`, `/auth`,
-  `/ws` never do.
+- Shell: precached (18 entries, 977 KiB), SPA routes fall back to
+  it; `/api`, `/auth`, `/ws` never do.
+- Lazy chunks/fonts: not precached; bounded CacheFirst runtime
+  caches (600 hashed `/assets/*` entries, 300 `/fonts/*` subsets,
+  30 days) filled on first online use.
 - Reads: NetworkFirst, GET 200 only. At most **60 pad reads** and
   4 shell reads cached, **7 days** max age, purged on logout.
 - Writes: never cached and **blocked client-side while offline**.
   There is no offline edit queue; offline Alcove is read-only, and
-  only for pads already opened.
+  only for pads already opened. The editor keeps its local draft
+  and retries on reconnect.
 - Excalidraw fonts (12.5 MiB) are excluded from the precache and
-  load on demand, so a first offline canvas open may lack them.
+  runtime-cached on first canvas use, so a first offline canvas
+  open may still lack them.
 
 ## Not measured: Notion and Obsidian
 

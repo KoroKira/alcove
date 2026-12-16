@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   isOfflinePadRead,
   isOfflineUserRead,
+  OFFLINE_ASSET_CACHE_MAX_AGE_SECONDS,
+  OFFLINE_ASSET_CACHE_MAX_ENTRIES,
   OFFLINE_CACHE_MAX_AGE_SECONDS,
+  OFFLINE_FONT_CACHE_MAX_ENTRIES,
   OFFLINE_PAD_CACHE_MAX_ENTRIES,
   OFFLINE_USER_CACHE_MAX_ENTRIES,
 } from './offlineCachePolicy';
@@ -64,6 +67,16 @@ describe('eviction bounds', () => {
     expect(OFFLINE_PAD_CACHE_MAX_ENTRIES).toBeLessThanOrEqual(60);
     expect(OFFLINE_CACHE_MAX_AGE_SECONDS).toBeLessThanOrEqual(7 * 24 * 60 * 60);
   });
+
+  it('bounds the public runtime asset/font caches', () => {
+    // Lazy chunks/fonts are runtime-cached, not precached (16.3 MiB
+    // install precache trimmed to the shell, docs/BENCHMARK.md); the
+    // caps must stay finite so old deploys cannot accumulate forever.
+    expect(OFFLINE_ASSET_CACHE_MAX_ENTRIES).toBeLessThanOrEqual(600);
+    expect(OFFLINE_FONT_CACHE_MAX_ENTRIES).toBeLessThanOrEqual(300);
+    expect(OFFLINE_ASSET_CACHE_MAX_AGE_SECONDS)
+      .toBeLessThanOrEqual(30 * 24 * 60 * 60);
+  });
 });
 
 describe('vite.config service worker literals', () => {
@@ -86,5 +99,9 @@ describe('vite.config service worker literals', () => {
     expect(config).toContain(`['new', 'previews', 'daily']`);
     expect(config).toContain(`['/api/users/me', '/api/auth/status', '/api/app/config']`);
     expect(config).toContain('navigateFallbackDenylist');
+    // Lazy assets/fonts: CacheFirst runtime routes, shell-only precache.
+    expect(config).toContain("url.pathname.startsWith('/assets/')");
+    expect(config).toContain("url.pathname.startsWith('/fonts/')");
+    expect(config).toContain('manifestTransforms');
   });
 });

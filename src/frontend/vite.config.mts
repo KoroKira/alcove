@@ -4,7 +4,12 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  OFFLINE_ASSET_CACHE,
+  OFFLINE_ASSET_CACHE_MAX_AGE_SECONDS,
+  OFFLINE_ASSET_CACHE_MAX_ENTRIES,
   OFFLINE_CACHE_MAX_AGE_SECONDS,
+  OFFLINE_FONT_CACHE,
+  OFFLINE_FONT_CACHE_MAX_ENTRIES,
   OFFLINE_PAD_CACHE,
   OFFLINE_PAD_CACHE_MAX_ENTRIES,
   OFFLINE_USER_CACHE,
@@ -162,20 +167,73 @@ export default defineConfig(({ mode }) => {
         // Keep the registration URL stable: an old worker may serve an old
         // index.html, which cannot discover a differently named new worker.
         filename: 'sw.js',
+        // Icons are already in the shell keep-set below; without this
+        // the plugin appends them a second time after the transform.
+        includeManifestIcons: false,
         injectRegister: 'inline',
         registerType: 'autoUpdate',
         devOptions: { enabled: false },
         workbox: {
           skipWaiting: true,
           clientsClaim: true,
-          // Precache the JS chunks as well as the app shell: index.html
-          // module-preloads the vendor chunks on the first visit, so omitting
-          // them makes a PWA reload fail when the network is unavailable.
+          // Precache ONLY the app shell: the assets index.html itself
+          // references (entry + modulepreload vendor chunks + shell CSS),
+          // plus the manifest/icons. Globbing every chunk precached all
+          // lazy editors (Monaco, Mermaid, Excalidraw, KaTeX) too:
+          // 487 entries / 16.3 MiB at install for code most sessions
+          // never open (docs/BENCHMARK.md, 2026-12-16). Lazy chunks now
+          // enter the bounded CacheFirst runtime cache below when first
+          // loaded online, so a pad opened online still reopens
+          // offline. The keep-set is derived from the built index.html
+          // so chunk renames cannot silently drop a shell file; a
+          // missing/empty shell fails the build instead.
           globPatterns: ['**/*.{css,html,ico,js,png,svg,woff2}'],
-          // Excalidraw subset fonts: 234 files, ~14 MB — precaching them
-          // would bloat every install; they load on demand instead.
+          // Excalidraw subset fonts: 234 files, ~14 MB — never precached;
+          // runtime-cached on first canvas use (route below).
           globIgnores: ['fonts/**'],
-          // Mermaid is currently the largest vendor chunk (about 5.5 MiB).
+          manifestTransforms: [
+            (entries) => {
+              const html = fs.readFileSync(
+                path.resolve(HERE, 'dist/index.html'), 'utf8');
+              const shell = new Set<string>([
+                'index.html',
+                'manifest.webmanifest',
+                'favicon.svg',
+                'icon-192.png',
+                'icon-512.png',
+                'auth/popup-close.html',
+              ]);
+              for (const match of html.matchAll(
+                  /(?:src|href)="\/?([^"#?]+)"/g)) {
+                shell.add(match[1]);
+              }
+              const kept = entries.filter((entry) => shell.has(entry.url));
+              const keptUrls = new Set(kept.map((entry) => entry.url));
+              const missing = [...shell].filter(
+                (url) => !keptUrls.has(url)
+                  && !url.endsWith('.webmanifest'));
+              if (kept.length < 5 || missing.length > 0) {
+                throw new Error(
+                  'PWA shell precache incomplete: kept ' + kept.length
+                  + ', missing ' + (missing.join(' ') || 'none')
+                  + ' - refusing to ship a service worker whose '
+                  + 'offline shell is broken.');
+              }
+              // Dedupe (manifest icons arrive twice: glob + manifest).
+              const seen = new Set<string>();
+              return {
+                manifest: kept.filter((entry) => {
+                  if (seen.has(entry.url)) return false;
+                  seen.add(entry.url);
+                  return true;
+                }),
+                warnings: [],
+              };
+            },
+          ],
+          // Guard only: the largest shell chunk is ~0.6 MiB; the limit
+          // stays generous so a growing shell is never silently dropped
+          // from the precache (the transform above would throw anyway).
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           // Offline reload of any SPA route (/, /capture, deep links)
           // serves the precached shell; API/auth/ws navigations never do.
@@ -222,6 +280,43 @@ export default defineConfig(({ mode }) => {
                 expiration: {
                   maxEntries: OFFLINE_PAD_CACHE_MAX_ENTRIES,
                   maxAgeSeconds: OFFLINE_CACHE_MAX_AGE_SECONDS,
+                  purgeOnQuotaError: true,
+                },
+              },
+            },
+            // Lazy chunks (Monaco/Mermaid/Excalidraw/KaTeX editors) are
+            // no longer precached; CacheFirst on the hashed, immutable
+            // /assets/* URLs keeps whatever was actually loaded online
+            // available offline, bounded so old deploys do not pile up.
+            // Public code only - no API data ever matches this route.
+            {
+              urlPattern: ({ url }) => url.origin === self.location.origin
+                && url.pathname.startsWith('/assets/'),
+              handler: 'CacheFirst',
+              method: 'GET',
+              options: {
+                cacheName: OFFLINE_ASSET_CACHE,
+                cacheableResponse: { statuses: [200] },
+                expiration: {
+                  maxEntries: OFFLINE_ASSET_CACHE_MAX_ENTRIES,
+                  maxAgeSeconds: OFFLINE_ASSET_CACHE_MAX_AGE_SECONDS,
+                  purgeOnQuotaError: true,
+                },
+              },
+            },
+            // Excalidraw font subsets, same idea: cached on first canvas
+            // use instead of precaching ~14 MB at install.
+            {
+              urlPattern: ({ url }) => url.origin === self.location.origin
+                && url.pathname.startsWith('/fonts/'),
+              handler: 'CacheFirst',
+              method: 'GET',
+              options: {
+                cacheName: OFFLINE_FONT_CACHE,
+                cacheableResponse: { statuses: [200] },
+                expiration: {
+                  maxEntries: OFFLINE_FONT_CACHE_MAX_ENTRIES,
+                  maxAgeSeconds: OFFLINE_ASSET_CACHE_MAX_AGE_SECONDS,
                   purgeOnQuotaError: true,
                 },
               },
