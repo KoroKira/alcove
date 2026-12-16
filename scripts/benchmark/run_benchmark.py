@@ -306,13 +306,16 @@ def bench_offline(dist: Path) -> dict:
         "status": "partially_measured",
         "policy_constants": constants,
         "behaviour_from_code": {
-            "shell": "precached (Workbox generateSW, navigateFallback "
-                     "/index.html, /api /auth /ws excluded)",
+            "shell": "only the index.html shell is precached (Workbox "
+                     "generateSW, navigateFallback /index.html, "
+                     "/api /auth /ws excluded); lazy editor chunks are "
+                     "runtime-cached CacheFirst on first online use",
             "reads": "NetworkFirst, GET 200 only, pad content + 3 shell "
                      "reads, bounded entries/age above, purged on logout",
             "writes": "never cached; blocked client-side while offline "
                       "(no offline edit queue)",
-            "fonts": "Excalidraw fonts excluded from precache, load on demand",
+            "fonts": "Excalidraw fonts excluded from precache, "
+                     "runtime-cached on first canvas use",
         },
         "not_measured": "real offline reload / time-to-interactive in a "
                         "browser (needs a browser harness; the policy is "
