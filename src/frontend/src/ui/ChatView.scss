@@ -7,7 +7,8 @@
   animation: chatview-in 0.15s ease-out;
 }
 
-@media (max-width: 768px) { .chatview-overlay { left: 52px; } }
+/* Téléphone : --ap-nav-width vaut 0 (bottom-nav, #117) ; l'ancien
+   left:52px décalait tout l'écran de chat. */
 
 @keyframes chatview-in {
   from { opacity: 0; }
@@ -205,6 +206,9 @@
   max-width: 900px;
   margin: 0 auto;
   width: 100%;
+  /* Sans border-box, width:100% + padding clamp débordait du panneau
+     (mesuré : 400px dans 338px à 390px, 1125px dans 895px en desktop). */
+  box-sizing: border-box;
 }
 
 .chatview-main__input-area {
@@ -216,6 +220,7 @@
   margin: 0 auto;
   width: 100%;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .chatview-main__input {
@@ -254,5 +259,23 @@
 
 @media (max-width: 720px) {
   .chatview-overlay { flex-direction: column; }
-  .chatview-sidebar { width: 100%; max-height: 40vh; border-right: none; border-bottom: 1px solid var(--ap-bg2); }
+  /* Historique compact : 40vh (339px mesurés) écrasait la conversation ;
+     la liste scrolle dans 116px, le reste va aux messages et à la saisie. */
+  .chatview-sidebar { width: 100%; max-height: none; border-right: none; border-bottom: 1px solid var(--ap-bg2); flex-shrink: 0; }
+  .chatview-sidebar__top { padding: 8px 12px; }
+  .chatview-sidebar__search { margin: 0 12px 8px; padding: 0 8px; }
+  .chatview-sidebar__search input { flex: 1; min-width: 0; min-height: 44px; }
+  .chatview-sidebar__list { flex: none; max-height: 116px; padding-bottom: 8px; }
+  .chatview-sidebar__group { margin-bottom: 6px; }
+  .chatview-sidebar__item { padding: 4px 8px; }
+  .chatview-sidebar__item-title { min-width: 0; line-height: 44px; }
+  /* Renommer/supprimer n'existaient qu'au survol : inatteignables au tactile. */
+  .chatview-sidebar__item-action { display: flex; }
+  .chatview-main { flex: 1; min-height: 0; }
+  .chatview-main__header { padding: 8px 12px; gap: 8px; }
+  .chatview-main__title { flex: 1; min-width: 0; }
+  .chatview-main__model { max-width: 38vw; min-width: 0; }
+  .chatview-main__messages { padding: 14px 12px; }
+  .chatview-main__input-area { padding: 10px 12px; }
+  .chatview-main__input { min-width: 0; }
 }

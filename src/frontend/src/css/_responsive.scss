@@ -225,3 +225,33 @@
     min-height: 44px;
   }
 }
+
+/* ── Anti-slop 13 / #117 : trous de cascade mesurés à 390/360px ─────────
+   1. Les règles 44px/16px ci-dessus visaient button[class] / body select :
+      les boutons SANS classe (onglets Diff/Aperçu historique, 32px) et les
+      champs dont la classe composant fixe 11-12px (select modèle chat,
+      recherche graphe) passaient au travers, les styles composants étant
+      chargés après ce fichier. Les sélecteurs [class] / :not([class])
+      ci-dessous ont la spécificité qu'il faut pour gagner sans !important.
+   2. Seule la hauteur était garantie : les boutons icône restaient à
+      20-32px de large (fermer flashcards/review/chat, pomodoro, graphe).
+      Largeur tactile 44px aussi, mêmes exceptions documentées qu'au #24. */
+@media (max-width: 768px) {
+  body button:not(.excalidraw *):not(.ai-msg__cite),
+  body [role="button"][class]:not(.excalidraw *) {
+    min-width: 44px;
+  }
+
+  body button:not([class]):not(.excalidraw *) {
+    min-height: 44px;
+  }
+
+  body select[class],
+  body textarea[class]:not(.monaco-editor textarea),
+  body input[class]:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),
+  body select:not([class]),
+  body textarea:not([class]):not(.monaco-editor textarea),
+  body input:not([class]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]) {
+    font-size: 16px;
+  }
+}

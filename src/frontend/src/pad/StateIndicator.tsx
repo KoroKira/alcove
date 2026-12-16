@@ -7,14 +7,19 @@ export const StateIndicator: React.FC = () => {
   const { t } = useTranslation();
   const { workspaceState, isLoadingState, stateError } = useWorkspace();
 
+  // Coder is an optional integration: when it is not configured (503 +
+  // stable code workspace_integration_disabled, see useWorkspace) there is
+  // nothing to indicate. Render nothing instead of a permanent
+  // "workspace disabled" banner in every pad that embeds this widget.
+  if (stateError instanceof WorkspaceIntegrationDisabledError) {
+    return null;
+  }
+
   const getState = () => {
     if (isLoadingState) {
       return { modifier: 'starting', text: t('common.loading') }; // Orange
     }
     if (stateError) {
-      if (stateError instanceof WorkspaceIntegrationDisabledError) {
-        return { modifier: 'unknown', text: t('workspace.disabled') };
-      }
       return { modifier: 'error', text: t('workspace.loadError') }; // Light gray
     }
     if (!workspaceState) {

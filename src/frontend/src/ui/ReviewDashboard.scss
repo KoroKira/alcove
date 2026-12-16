@@ -9,7 +9,8 @@
   animation: review-dashboard-backdrop-in 0.14s ease-out;
 }
 
-@media (max-width: 768px) { .review-dashboard-overlay { left: 52px; } }
+/* Téléphone : le rail est remplacé par la bottom-nav (#117) et
+   --ap-nav-width vaut 0 ; l'ancien left:52px décalait tout l'écran. */
 
 .review-dashboard {
   width: min(640px, 92vw);
@@ -251,4 +252,29 @@
   font-size: 9px;
   color: var(--ap-text2);
   height: 12px;
+}
+
+@media (max-width: 768px) {
+  .review-dashboard {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - var(--ap-bottom-nav-h, 60px) - 24px);
+    padding: 14px 14px 18px;
+    gap: 14px;
+    box-sizing: border-box;
+  }
+  .review-dashboard__hero {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .review-dashboard__start { min-height: 44px; }
+  .review-dashboard__stats { gap: 8px; }
+  .review-dashboard__stat { padding: 10px; min-width: 0; }
+  .review-dashboard__stat-value { font-size: 20px; }
+  .review-dashboard__streak { padding: 12px; gap: 10px; }
+  .review-dashboard__streak-grid { gap: 6px; min-width: 0; }
+  .review-dashboard__streak-dot { width: 20px; height: 20px; }
+  .review-dashboard__streak-count { flex-shrink: 0; white-space: nowrap; }
+  .review-dashboard__chart { gap: 6px; padding: 10px; }
 }

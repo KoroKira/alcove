@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 
 const { startWorkspace, stopWorkspace, WorkspaceIntegrationDisabledError } = vi.hoisted(() => {
   class WorkspaceIntegrationDisabledError extends Error {
@@ -33,18 +33,18 @@ describe('workspace UI when the integration is disabled', () => {
     stopWorkspace.mockClear();
   });
 
-  it('explains that workspace status is unavailable by configuration', () => {
-    render(<StateIndicator />);
+  it('renders no status indicator when Coder is not configured', () => {
+    const { container } = render(<StateIndicator />);
 
-    expect(screen.getByText('workspace.disabled')).toBeTruthy();
+    expect(container.firstChild).toBeNull();
+    expect(screen.queryByText('workspace.disabled')).toBeNull();
   });
 
-  it('does not offer an actionable start/stop control', () => {
-    render(<ControlButton />);
-    const button = screen.getByRole('button', { name: 'workspace.notConfigured' });
+  it('renders no start/stop control when Coder is not configured', () => {
+    const { container } = render(<ControlButton />);
 
-    expect(button).toBeDisabled();
-    fireEvent.click(button);
+    expect(container.firstChild).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
     expect(startWorkspace).not.toHaveBeenCalled();
     expect(stopWorkspace).not.toHaveBeenCalled();
   });

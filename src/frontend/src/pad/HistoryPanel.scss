@@ -376,3 +376,25 @@
     }
   }
 }
+
+/* Téléphone (#117, anti-slop 13) : les onglets Diff/Aperçu (32px, boutons
+   sans classe) passent à 44px via _responsive ; ici le panneau reste
+   au-dessus de la bottom-nav et la toolbar wrap au lieu d'écraser. */
+@media (max-width: 768px) {
+  .history-panel {
+    width: min(360px, 100vw);
+    max-height: calc(100dvh - var(--ap-bottom-nav-h, 60px) - 52px);
+    border-radius: 0;
+  }
+  .history-panel__preview-toolbar { flex-wrap: wrap; }
+  .history-panel__diff-body { max-height: 32dvh; }
+  .history-panel__preview-content { max-height: 32dvh; }
+  .history-panel__item-main { min-width: 0; }
+  .history-panel__item-date {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .history-panel__confirmation-actions button { flex: 1; }
+}

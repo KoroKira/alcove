@@ -185,3 +185,15 @@
     transform: rotate(360deg);
   }
 }
+
+/* Téléphone (#117, anti-slop 13) : écran déjà propre à 390/360px ; on
+   borne juste le champ URL (flex sans min-width:0) et la safe-area basse
+   pour les share targets PWA plein écran. */
+@media (max-width: 768px) {
+  .capture-page { padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); }
+  .capture-page__card { padding: 18px 16px; }
+  .capture-page__url input { min-width: 0; }
+  .capture-page__header > div { min-width: 0; }
+  .capture-page__actions .capture-page__primary,
+  .capture-page__actions .capture-page__ghost { flex: 1; justify-content: center; }
+}

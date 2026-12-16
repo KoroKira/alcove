@@ -185,9 +185,9 @@
 
 @media (max-width: 520px) {
   .trash-dialog {
-    max-height: calc(100dvh - 24px);
+    max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
 
-    &__backdrop { padding: 12px; }
+    &__backdrop { padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
     &__header, &__footer { padding-inline: 14px; }
     &__body { padding-inline: 14px; }
     &__restore span { display: none; }

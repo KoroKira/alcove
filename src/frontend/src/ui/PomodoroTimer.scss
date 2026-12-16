@@ -8,7 +8,7 @@
   border-radius: var(--ap-radius-lg);
   padding: 10px 12px;
   min-width: 140px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   user-select: none;
 
   &--break {
@@ -152,14 +152,13 @@
     transition: background 0.1s, transform 0.1s;
 
     &:hover {
-      background: #d5bfff;
-      transform: scale(1.05);
+      background: var(--ap-accent2, #afa9ec);
     }
 
     .pomodoro--break & {
       background: var(--ap-green);
 
-      &:hover { background: #b8f0b2; }
+      &:hover { filter: brightness(1.1); }
     }
   }
 
@@ -170,4 +169,17 @@
     color: var(--ap-text0);
     letter-spacing: -0.3px;
   }
+}
+
+/* Téléphone (#117, anti-slop 13) : bottom:20px passait sous la bottom-nav
+   (mesuré : bas à 824px, nav dès 784px, contrôles masqués). Au-dessus de
+   la nav, safe-area incluse ; les cibles 20/32px passent à 44px via
+   _responsive (largeur tactile). */
+@media (max-width: 768px) {
+  .pomodoro {
+    right: 12px;
+    bottom: calc(12px + var(--ap-bottom-nav-h, 60px));
+  }
+  .pomodoro__header-btns { gap: 4px; }
+  .pomodoro__controls { gap: 12px; }
 }
