@@ -267,7 +267,10 @@ jobs:
         run: corepack enable
       - name: Frontend production dependencies
         working-directory: src/frontend
-        run: yarn audit --groups dependencies --level high
+        # No --groups filter: the critical Vite advisory (GHSA-p4f5-76q4-ffq7)
+        # arrived via vitest (devDependency) and slipped past a
+        # dependencies-only audit while Dependabot flagged it.
+        run: yarn audit --level high
 
   trivy-scan:
     runs-on: ubuntu-latest

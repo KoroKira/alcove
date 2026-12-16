@@ -58,7 +58,9 @@
     "**/cross-spawn": "^7.1.2",
     "**/serialize-javascript": "^7.1.5",
     "**/terser": "^5.51.4",
-    "**/glob": "^14.0.6"
+    "**/glob": "^14.0.6",
+    "**/vite": "^8.4.2",
+    "**/semver": "^6.3.2"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.1",
