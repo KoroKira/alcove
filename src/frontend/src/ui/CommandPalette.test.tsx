@@ -155,7 +155,8 @@ describe('CommandPalette unified ⌘K full-text search', () => {
     fireEvent.change(input, { target: { value: 'marmotte' } });
     const option = await screen.findByRole('option', { name: /Journal secret/ });
     expect(option.textContent).toContain('marmotte');
-    await waitFor(() => expect(apiV1.search).toHaveBeenCalledWith('marmotte'));
+    // Tous by default: scope null = legacy unscoped search.
+    await waitFor(() => expect(apiV1.search).toHaveBeenCalledWith('marmotte', 50, null));
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onSelectPad).toHaveBeenCalledWith('p-hidden');
     expect(onClose).toHaveBeenCalled();

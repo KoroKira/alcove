@@ -75,6 +75,9 @@ export interface SidebarNav {
 interface PadSidebarProps {
   nav?: SidebarNav | undefined;
   tabs: Tab[];
+  /** #62: tabs narrowed to a workspace; empty list gets a guided state. */
+  workspaceFiltered?: boolean | undefined;
+  onShowAllWorkspaces?: (() => void) | undefined;
   folders?: string[] | undefined;
   selectedTabId: string;
   isAuthenticated: boolean;
@@ -135,6 +138,8 @@ const PadIcon: React.FC<{ tab: Tab }> = ({ tab }) => {
 const PadSidebar: React.FC<PadSidebarProps> = ({
   nav,
   tabs,
+  workspaceFiltered = false,
+  onShowAllWorkspaces,
   folders = [],
   selectedTabId,
   isAuthenticated,
@@ -638,11 +643,20 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
 
         <div className="pad-sidebar__list">
           {sortedFiltered.length === 0 && (
-            <EmptyState
-              icon={<FileText size={20} />}
-              title={t('sidebar.noFiles')}
-              action={query ? <Button variant="ghost" size="sm" onClick={() => setQuery('')}>{t('sidebar.clearFilter')}</Button> : undefined}
-            />
+            workspaceFiltered && !query && tabs.length === 0 ? (
+              <EmptyState
+                icon={<FileText size={20} />}
+                title={t('workspaces.emptyTitle')}
+                description={t('workspaces.emptyDescription')}
+                action={onShowAllWorkspaces ? <Button variant="ghost" size="sm" onClick={onShowAllWorkspaces}>{t('workspaces.showAll')}</Button> : undefined}
+              />
+            ) : (
+              <EmptyState
+                icon={<FileText size={20} />}
+                title={t('sidebar.noFiles')}
+                action={query ? <Button variant="ghost" size="sm" onClick={() => setQuery('')}>{t('sidebar.clearFilter')}</Button> : undefined}
+              />
+            )
           )}
           {rows.map(row => {
             if (row.kind === 'header') {

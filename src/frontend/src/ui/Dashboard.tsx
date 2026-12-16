@@ -13,6 +13,8 @@ import './Dashboard.scss';
 import { pressable } from '../lib/a11y';
 import { Badge, Button, IconButton, Input, EmptyState, Skeleton, Select, useToast } from './primitives';
 import { apiFetch } from '../api/client';
+import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
+import { withWorkspaceScope } from '../lib/workspaceScope';
 import MorningDigest from './MorningDigest';
 import ProvenanceLine, { hasProvenance } from './ProvenanceLine';
 
@@ -20,6 +22,9 @@ interface Props {
   initialView?: 'pads' | 'templates' | 'favorites';
   leftOffset?: number;
   tabs: Tab[];
+  /** #62: tabs already narrowed to a workspace; empty = guided state. */
+  workspaceFiltered?: boolean;
+  onShowAllWorkspaces?: () => void;
   folders?: string[];
   selectedTabId: string;
   onSelectPad: (padId: string) => void;
@@ -57,14 +62,15 @@ const allTags = (tabs: Tab[]): string[] =>
 /** GitHub-style activity heatmap: one cell per day, last 26 weeks. */
 const ActivityHeatmap: React.FC = () => {
   const { t } = useTranslation();
+  const workspaceScope = useWorkspaceScope();
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
 
   useEffect(() => {
-    apiFetch('/api/pad/activity')
+    apiFetch(withWorkspaceScope('/api/pad/activity', workspaceScope))
       .then(r => r.json())
       .then(d => setCounts(d.counts || {}))
       .catch(() => setCounts({}));
-  }, []);
+  }, [workspaceScope]);
 
   if (!counts) return <Skeleton width={26 * 13} height={7 * 13} />;
 
@@ -107,6 +113,8 @@ const ActivityHeatmap: React.FC = () => {
 const Dashboard: React.FC<Props> = ({
   initialView = 'pads',
   tabs,
+  workspaceFiltered = false,
+  onShowAllWorkspaces,
   folders = [],
   selectedTabId,
   onSelectPad,
@@ -121,6 +129,7 @@ const Dashboard: React.FC<Props> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
+  const workspaceScope = useWorkspaceScope();
   const typeLabels: Record<string, string> = {
     canvas: t('dashboard.typeCanvas'),
     document: t('dashboard.typeDocument'),
@@ -175,7 +184,7 @@ const Dashboard: React.FC<Props> = ({
     const handle = setTimeout(async () => {
       try {
         const { searchRag } = await import('../lib/rag');
-        const results = await searchRag(q, 30);
+        const results = await searchRag(q, 30, { workspaceId: workspaceScope });
         setAiHits(new Set(results.map(r => r.pad_id)));
       } catch {
         setAiHits(new Set());
@@ -185,7 +194,7 @@ const Dashboard: React.FC<Props> = ({
       }
     }, 350);
     return () => clearTimeout(handle);
-  }, [query, searchMode]);
+  }, [query, searchMode, workspaceScope]);
 
   useEffect(() => {
     // No autofocus on phones: it pops the virtual keyboard over the
@@ -211,7 +220,7 @@ const Dashboard: React.FC<Props> = ({
   // One batched request instead of one DB-backed fetch per document. The old
   // fan-out was enough to exhaust PostgreSQL on a real Recall-sized library.
   useEffect(() => {
-    apiFetch('/api/pad/previews', { credentials: 'include' })
+    apiFetch(withWorkspaceScope('/api/pad/previews', workspaceScope), { credentials: 'include' })
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(data => {
         const next: Record<string, string> = {};
@@ -248,7 +257,7 @@ const Dashboard: React.FC<Props> = ({
         if (navigator.onLine) toast({ message: t('dashboard.previewsError'), tone: 'error' });
       })
       .finally(() => setPreviewsLoading(false));
-  }, [tabs.length]);
+  }, [tabs.length, workspaceScope]);
 
   const sorted = [...tabs].sort((a, b) => {
     if (sortKey === 'name') return a.title.localeCompare(b.title);
@@ -699,12 +708,28 @@ const Dashboard: React.FC<Props> = ({
                 </div>
               )}
               {filtered.length === 0 && (
-                <EmptyState
-                  icon={<Search size={20} />}
-                  title={t('search.noResults')}
-                  description={query ? t('dashboard.quotedQuery', { query }) : undefined}
-                  action={query ? <Button variant="ghost" size="sm" onClick={() => setQuery('')}>{t('dashboard.clearSearch')}</Button> : undefined}
-                />
+                workspaceFiltered && !query && tabs.length === 0 ? (
+                  <EmptyState
+                    icon={<Layers size={20} />}
+                    title={t('workspaces.emptyTitle')}
+                    description={t('workspaces.emptyDescription')}
+                    action={(
+                      <>
+                        <Button variant="ghost" size="sm" onClick={onUnifiedAdd}>{t('dashboard.addSource')}</Button>
+                        {onShowAllWorkspaces && (
+                          <Button variant="ghost" size="sm" onClick={onShowAllWorkspaces}>{t('workspaces.showAll')}</Button>
+                        )}
+                      </>
+                    )}
+                  />
+                ) : (
+                  <EmptyState
+                    icon={<Search size={20} />}
+                    title={t('search.noResults')}
+                    description={query ? t('dashboard.quotedQuery', { query }) : undefined}
+                    action={query ? <Button variant="ghost" size="sm" onClick={() => setQuery('')}>{t('dashboard.clearSearch')}</Button> : undefined}
+                  />
+                )
               )}
               {filtered.length > 0 && useDateGrouping && groupedByDate().map(([iso, group]) => (
                 <section key={iso} className="dashboard__section">
