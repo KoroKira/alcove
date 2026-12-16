@@ -114,7 +114,7 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
         ? [fileByIdempotencyKey.get(result.idempotencyKey)!]
         : []);
       setFailedFiles(failedNotes.length
-        ? [...failedNotes, ...files.filter(file => !/\.(md|csv)$/i.test(file.name))]
+        ? [...failedNotes, ...files.filter(file => !/\.(md|csv|html?)$/i.test(file.name))]
         : []);
       setResults(current => {
         if (!retry) return imported;
@@ -168,6 +168,9 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
             <div className="obs-import__plan-line">
               {t('obsidian.planSummary', { notes: pending.plan.notes, databases: pending.plan.databases, folders: pending.plan.folders })}
             </div>
+            {pending.plan.htmlPages > 0 && (
+              <div className="obs-import__plan-line">{t('obsidian.planHtml', { count: pending.plan.htmlPages })}</div>
+            )}
             {pending.plan.skippedDuplicates > 0 && (
               <div className="obs-import__plan-line">{t('obsidian.planDuplicates', { count: pending.plan.skippedDuplicates })}</div>
             )}
@@ -212,7 +215,7 @@ export default function ObsidianImport({ onClose, onImported }: Props) {
             </div>
 
             {/* Hidden inputs */}
-            <input ref={fileRef} type="file" accept=".md,.csv,.zip,.png,.jpg,.jpeg,.gif,.webp,.avif,.bmp,.pdf,.mp3,.wav,.ogg,.mp4,.webm" multiple style={{ display: 'none' }} onChange={handleFiles} />
+            <input ref={fileRef} type="file" accept=".md,.csv,.html,.htm,.zip,.png,.jpg,.jpeg,.gif,.webp,.avif,.bmp,.pdf,.mp3,.wav,.ogg,.mp4,.webm" multiple style={{ display: 'none' }} onChange={handleFiles} />
             <input
               ref={folderRef}
               type="file"

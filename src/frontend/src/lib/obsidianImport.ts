@@ -233,7 +233,7 @@ export async function embedReferencedAttachments(
     const [path, ...fragmentParts] = href.split('#');
     const fragment = fragmentParts.length ? `#${fragmentParts.join('#')}` : '';
     const ext = (path ?? '').split('.').pop()?.toLowerCase() ?? '';
-    if (!path || !(path.split('/').pop() ?? '').includes('.') || ext === 'md' || ext === 'csv') return whole;
+    if (!path || !(path.split('/').pop() ?? '').includes('.') || ext === 'md' || ext === 'csv' || ext === 'html' || ext === 'htm') return whole;
     const mime = ATTACHMENT_MIME[ext];
     const filename = path.split('/').pop() || path;
     if (!mime) {
@@ -336,8 +336,8 @@ export function normalizeNotionLinks(content: string): string {
     try { href = decodeURIComponent(rawHref); } catch { /* keep raw href */ }
     if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#') || href.startsWith('//')) return whole;
     const path = href.split('#')[0] ?? '';
-    if (!/\.(md|csv)$/i.test(path)) return whole;
-    const base = (path.split('/').pop() ?? '').replace(/\.(md|csv)$/i, '').replace(/_all$/i, '');
+    if (!/\.(md|csv|html?)$/i.test(path)) return whole;
+    const base = (path.split('/').pop() ?? '').replace(/\.(md|csv|html?)$/i, '').replace(/_all$/i, '');
     const target = stripNotionId(base).name;
     if (!target) return whole;
     const label = stripNotionId(rawLabel.trim()).name;
@@ -355,14 +355,436 @@ export function transformImportedMarkdown(
   let body = normalizeNotionLinks(normalizeWikilinks(parsed.body)).trim();
   const preserved: string[] = [];
   if (parsed.aliases.length) preserved.push(`- **Aliases** : ${parsed.aliases.join(', ')}`);
-  for (const [key, value] of Object.entries({ ...parsed.properties, ...extraProperties })) {
-    preserved.push(`- **${key}** : ${value}`);
-  }
-  if (preserved.length) {
-    body = `${body}\n\n<details>\n<summary>Propriétés importées</summary>\n\n${preserved.join('\n')}\n\n</details>`;
-  }
+  body = appendPreservedProperties(body, { ...parsed.properties, ...extraProperties }, preserved);
   return { ...parsed, content: body };
 }
+
+function appendPreservedProperties(
+  body: string,
+  properties: Record<string, string>,
+  extraLines: string[] = [],
+): string {
+  const preserved = [...extraLines];
+  for (const [key, value] of Object.entries(properties)) {
+    preserved.push(`- **${key}** : ${value}`);
+  }
+  if (!preserved.length) return body;
+  return `${body}\n\n<details>\n<summary>Propriétés importées</summary>\n\n${preserved.join('\n')}\n\n</details>`;
+}
+
+/* ------------------------------------------------------- Notion HTML */
+
+/**
+ * Notion "Export as HTML" produces one `.html` file per page (plus a
+ * folder per page holding its sub-pages and attachments). Conversion to
+ * Markdown is done by construction: the DOM is walked and only Markdown
+ * is emitted, raw HTML is never copied through. That is the XSS story —
+ * `<script>`, event handlers, `style`, `javascript:`/`vbscript:`/
+ * `data:text/html` URLs and friends cannot survive because there is no
+ * code path that writes them out; anything active or unsupported is
+ * dropped with an explicit warning, never silently. Relative `.html`
+ * links become Alcove wikilinks (resolved by cleaned title, like the
+ * Markdown export), relative attachment references become Markdown
+ * image/links so the existing bounded data-URI embedding (#185) and its
+ * warnings apply unchanged.
+ */
+export const MAX_HTML_BYTES = 5 * 1024 * 1024;
+const MAX_HTML_ELEMENTS = 100_000;
+
+export interface ConvertedNotionHtml {
+  title?: string;
+  content: string;
+  properties: Record<string, string>;
+  warnings: string[];
+}
+
+interface HtmlCtx { warnings: Set<string> }
+
+function escapeMarkdownText(text: string): string {
+  return text.replace(/([\\`*_[\]<>~])/g, '\\$1');
+}
+
+function encodeMarkdownUrl(url: string): string {
+  return encodeURI(url.trim())
+    .replace(/\(/g, '%28').replace(/\)/g, '%29')
+    .replace(/</g, '%3C').replace(/>/g, '%3E').replace(/"/g, '%22');
+}
+
+type UrlKind =
+  | { kind: 'external'; url: string }
+  | { kind: 'page'; target: string }
+  | { kind: 'relative'; url: string }
+  | { kind: 'anchor'; url: string }
+  | { kind: 'data-image'; url: string }
+  | { kind: 'unsafe'; scheme: string };
+
+function classifyUrl(rawHref: string): UrlKind {
+  const href = rawHref.trim();
+  // Browsers ignore ASCII whitespace/control inside the scheme
+  // ("java\tscript:"); classify on the same normalized form.
+  const compact = href.replace(/[\u0000-\u0020\u007f]/g, '');
+  const scheme = compact.match(/^([a-z][a-z0-9+.-]*):/i)?.[1]?.toLowerCase();
+  if (scheme) {
+    if (['http', 'https', 'mailto', 'tel'].includes(scheme)) {
+      return { kind: 'external', url: encodeMarkdownUrl(href) };
+    }
+    if (scheme === 'data'
+      && /^data:image\/(?:png|jpeg|gif|webp|avif|bmp);base64,[a-z0-9+/=]+$/i.test(compact)) {
+      return { kind: 'data-image', url: compact };
+    }
+    return { kind: 'unsafe', scheme };
+  }
+  if (href.startsWith('//')) return { kind: 'external', url: encodeMarkdownUrl(`https:${href}`) };
+  if (href.startsWith('#')) return { kind: 'anchor', url: encodeMarkdownUrl(href) };
+  let decoded = href;
+  try { decoded = decodeURIComponent(href); } catch { /* keep raw href */ }
+  const path = decoded.split('#')[0] ?? '';
+  if (/\.html?$/i.test(path)) {
+    const base = (path.split('/').pop() ?? '').replace(/\.html?$/i, '');
+    const target = stripNotionId(base).name;
+    if (target) return { kind: 'page', target };
+  }
+  return { kind: 'relative', url: encodeMarkdownUrl(href) };
+}
+
+const ACTIVE_TAGS = new Set([
+  'script', 'style', 'iframe', 'object', 'embed', 'form', 'button',
+  'select', 'textarea', 'svg', 'math', 'canvas', 'link', 'meta', 'base',
+  'title', 'noscript', 'template', 'frame', 'frameset', 'applet',
+]);
+
+function inlineChildren(el: Element, ctx: HtmlCtx): string {
+  return [...el.childNodes].map(node => inlineNode(node, ctx)).join('');
+}
+
+function imageMarkdown(img: Element, ctx: HtmlCtx): string {
+  const alt = escapeMarkdownText((img.getAttribute('alt') ?? '').trim());
+  const src = img.getAttribute('src') ?? '';
+  if (!src.trim()) {
+    ctx.warnings.add(`Image sans source ignorée${alt ? ` : ${alt}` : ''}`);
+    return alt;
+  }
+  const classified = classifyUrl(src);
+  if (classified.kind === 'unsafe') {
+    ctx.warnings.add(`Image au schéma d'URL refusé (${classified.scheme}:) ignorée${alt ? ` : ${alt}` : ''}`);
+    return alt;
+  }
+  if (classified.kind === 'data-image' && classified.url.length > MAX_IMPORTED_CONTENT_CHARS) {
+    ctx.warnings.add('Image intégrée en data URI trop volumineuse ignorée (texte alternatif conservé)');
+    return alt;
+  }
+  if (classified.kind === 'page' || classified.kind === 'anchor') {
+    ctx.warnings.add(`Image pointant vers une page ignorée : ${src}`);
+    return alt;
+  }
+  return `![${alt}](${classified.url})`;
+}
+
+function linkMarkdown(a: Element, ctx: HtmlCtx): string {
+  const href = a.getAttribute('href') ?? '';
+  // Notion wraps full-size images in a link to the attachment file.
+  const onlyImg = a.children.length === 1 && a.firstElementChild?.tagName === 'IMG'
+    ? a.firstElementChild : null;
+  if (onlyImg && href) {
+    const target = classifyUrl(href);
+    if (target.kind === 'relative' || target.kind === 'external' || target.kind === 'data-image') {
+      const alt = escapeMarkdownText((onlyImg.getAttribute('alt') ?? '').trim());
+      return `![${alt}](${target.url})`;
+    }
+  }
+  const label = inlineChildren(a, ctx).replace(/\s*\n\s*/g, ' ').trim();
+  if (!href.trim()) return label;
+  const classified = classifyUrl(href);
+  switch (classified.kind) {
+    case 'unsafe':
+      ctx.warnings.add(`Lien au schéma d'URL refusé (${classified.scheme}:) retiré, texte conservé${label ? ` : ${label}` : ''}`);
+      return label;
+    case 'page': {
+      const cleanLabel = stripNotionId(label.replace(/\\([[\]])/g, '$1')).name;
+      return cleanLabel && cleanLabel !== classified.target
+        ? `[[${classified.target}|${cleanLabel.replace(/\|/g, '/')}]]`
+        : `[[${classified.target}]]`;
+    }
+    case 'data-image':
+      ctx.warnings.add('Lien data URI non pris en charge retiré, texte conservé');
+      return label;
+    default:
+      return `[${label || classified.url}](${classified.url})`;
+  }
+}
+
+function inlineNode(node: Node, ctx: HtmlCtx): string {
+  if (node.nodeType === 3) return escapeMarkdownText(node.textContent ?? '');
+  if (node.nodeType !== 1) return '';
+  const el = node as Element;
+  const tag = el.tagName.toLowerCase();
+  if (ACTIVE_TAGS.has(tag)) {
+    const src = el.getAttribute('src') ?? el.getAttribute('data') ?? '';
+    const classified = src ? classifyUrl(src) : null;
+    ctx.warnings.add(`Contenu actif ou non pris en charge ignoré : <${tag}>`);
+    if (classified && classified.kind === 'external') {
+      return `[Contenu intégré (${tag})](${classified.url})`;
+    }
+    return '';
+  }
+  switch (tag) {
+    case 'br': return '  \n';
+    case 'img': return imageMarkdown(el, ctx);
+    case 'a': return linkMarkdown(el, ctx);
+    case 'input': return ''; // to-do checkbox state is read by the list walker
+    case 'strong': case 'b': {
+      const inner = inlineChildren(el, ctx).trim();
+      return inner ? `**${inner}**` : '';
+    }
+    case 'em': case 'i': {
+      const inner = inlineChildren(el, ctx).trim();
+      return inner ? `*${inner}*` : '';
+    }
+    case 's': case 'del': case 'strike': {
+      const inner = inlineChildren(el, ctx).trim();
+      return inner ? `~~${inner}~~` : '';
+    }
+    case 'code': {
+      const raw = (el.textContent ?? '').replace(/\s*\n\s*/g, ' ');
+      if (!raw.trim()) return '';
+      const fence = raw.includes('`') ? '``' : '`';
+      return `${fence}${raw}${fence}`;
+    }
+    case 'audio': case 'video': {
+      const src = el.getAttribute('src')
+        ?? el.querySelector('source')?.getAttribute('src') ?? '';
+      ctx.warnings.add(`Média <${tag}> converti en lien`);
+      if (!src) return '';
+      const classified = classifyUrl(src);
+      if (classified.kind === 'relative' || classified.kind === 'external') {
+        const name = escapeMarkdownText(src.split('/').pop() || tag);
+        return `[${name}](${classified.url})`;
+      }
+      return '';
+    }
+    default:
+      // span, u, mark, sub, sup, small, time, font, unknown inline tags:
+      // transparent, attributes (handlers, style) are never emitted.
+      return inlineChildren(el, ctx);
+  }
+}
+
+function inlineText(el: Element, ctx: HtmlCtx): string {
+  return inlineChildren(el, ctx).replace(/[ \t]+/g, ' ').trim();
+}
+
+function listMarkdown(list: Element, ctx: HtmlCtx, depth: number): string {
+  const ordered = list.tagName.toLowerCase() === 'ol';
+  const start = Number.parseInt(list.getAttribute('start') ?? '1', 10) || 1;
+  const lines: string[] = [];
+  let index = 0;
+  for (const item of [...list.children].filter(child => child.tagName === 'LI')) {
+    const checkbox = item.querySelector(':scope > input[type="checkbox"], :scope > label > input[type="checkbox"]');
+    const nested = [...item.children].filter(child => ['UL', 'OL'].includes(child.tagName));
+    const own = [...item.childNodes]
+      .filter(node => !(node.nodeType === 1 && ['UL', 'OL'].includes((node as Element).tagName)))
+      .map(node => inlineNode(node, ctx)).join('')
+      .replace(/[ \t]+/g, ' ').trim();
+    const marker = checkbox
+      ? `- [${(checkbox as HTMLInputElement).checked || checkbox.hasAttribute('checked') ? 'x' : ' '}]`
+      : ordered ? `${start + index}.` : '-';
+    lines.push(`${'  '.repeat(depth)}${marker} ${own}`.trimEnd());
+    for (const sub of nested) lines.push(listMarkdown(sub, ctx, depth + 1));
+    index += 1;
+  }
+  return lines.join('\n');
+}
+
+function tableMarkdown(table: Element, ctx: HtmlCtx): string {
+  const rows = [...table.querySelectorAll(':scope > thead > tr, :scope > tbody > tr, :scope > tr')];
+  if (!rows.length) return '';
+  const cells = rows.map(row => [...row.children]
+    .filter(cell => ['TH', 'TD'].includes(cell.tagName))
+    .map(cell => inlineText(cell, ctx).replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')));
+  const width = Math.max(...cells.map(row => row.length), 0);
+  if (!width) return '';
+  const render = (row: string[]) =>
+    `| ${Array.from({ length: width }, (_, i) => row[i] ?? '').join(' | ')} |`;
+  const [head, ...body] = cells;
+  return [render(head ?? []), `| ${Array.from({ length: width }, () => '---').join(' | ')} |`,
+    ...body.map(render)].join('\n');
+}
+
+const BLOCK_TAGS = new Set([
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'ul', 'ol', 'blockquote',
+  'pre', 'hr', 'table', 'figure', 'details', 'div', 'article', 'section',
+  'main', 'aside', 'header', 'footer', 'nav', 'li', 'figcaption',
+]);
+
+function blockChildren(el: Element, ctx: HtmlCtx): string[] {
+  const blocks: string[] = [];
+  let inlineRun: Node[] = [];
+  const flush = () => {
+    if (!inlineRun.length) return;
+    const text = inlineRun.map(node => inlineNode(node, ctx)).join('')
+      .replace(/[ \t]+/g, ' ').trim();
+    inlineRun = [];
+    if (text) blocks.push(text);
+  };
+  for (const node of [...el.childNodes]) {
+    const tag = node.nodeType === 1 ? (node as Element).tagName.toLowerCase() : '';
+    if (tag && BLOCK_TAGS.has(tag)) {
+      flush();
+      blocks.push(...blockElement(node as Element, ctx));
+    } else if (tag && ACTIVE_TAGS.has(tag)) {
+      flush();
+      const rendered = inlineNode(node, ctx).trim();
+      if (rendered) blocks.push(rendered);
+    } else {
+      inlineRun.push(node);
+    }
+  }
+  flush();
+  return blocks;
+}
+
+function blockElement(el: Element, ctx: HtmlCtx): string[] {
+  const tag = el.tagName.toLowerCase();
+  const cls = el.getAttribute('class') ?? '';
+  if (ACTIVE_TAGS.has(tag)) {
+    const rendered = inlineNode(el, ctx).trim();
+    return rendered ? [rendered] : [];
+  }
+  if (/^h[1-6]$/.test(tag)) {
+    const text = inlineText(el, ctx);
+    return text ? [`${'#'.repeat(Number(tag[1]))} ${text}`] : [];
+  }
+  switch (tag) {
+    case 'p': {
+      const text = inlineChildren(el, ctx).replace(/[ \t]+/g, ' ').trim();
+      return text ? [text] : [];
+    }
+    case 'hr': return ['---'];
+    case 'ul': case 'ol': {
+      const text = listMarkdown(el, ctx, 0);
+      return text ? [text] : [];
+    }
+    case 'pre': {
+      const code = el.querySelector('code');
+      const lang = (code?.getAttribute('class') ?? cls)
+        .match(/language-([a-z0-9+#-]+)/i)?.[1] ?? '';
+      const raw = (code?.textContent ?? el.textContent ?? '').replace(/\n$/, '');
+      const fence = raw.includes('```') ? '````' : '```';
+      return [`${fence}${lang}\n${raw}\n${fence}`];
+    }
+    case 'blockquote': {
+      const inner = blockChildren(el, ctx);
+      const text = (inner.length ? inner : [inlineText(el, ctx)]).join('\n\n');
+      return text.trim() ? [text.split('\n').map(line => line ? `> ${line}` : '>').join('\n')] : [];
+    }
+    case 'table': {
+      const text = tableMarkdown(el, ctx);
+      return text ? [text] : [];
+    }
+    case 'details': {
+      const summary = el.querySelector(':scope > summary');
+      const rest = [...el.childNodes].filter(node => node !== summary);
+      const holder = el.ownerDocument.createElement('div');
+      rest.forEach(node => holder.appendChild(node.cloneNode(true)));
+      const blocks = blockChildren(holder, ctx);
+      const head = summary ? `**${inlineText(summary, ctx)}**` : '';
+      return [head, ...blocks].filter(Boolean);
+    }
+    case 'figure': {
+      if (/\bequation\b/.test(cls)) {
+        ctx.warnings.add('Équation convertie en texte brut, à vérifier');
+        const raw = (el.textContent ?? '').trim();
+        return raw ? [`$$\n${raw}\n$$`] : [];
+      }
+      const blocks = blockChildren(el, ctx);
+      return blocks;
+    }
+    case 'figcaption': {
+      const text = inlineText(el, ctx);
+      return text ? [`*${text}*`] : [];
+    }
+    case 'li': {
+      const text = inlineText(el, ctx);
+      return text ? [`- ${text}`] : [];
+    }
+    default: {
+      // div/article/section/aside/... containers (Notion column lists,
+      // callouts, toggles, bookmarks): recurse; callouts quote their body.
+      if (/\bcallout\b/.test(cls)) {
+        const inner = blockChildren(el, ctx).join('\n\n');
+        return inner.trim()
+          ? [inner.split('\n').map(line => line ? `> ${line}` : '>').join('\n')] : [];
+      }
+      return blockChildren(el, ctx);
+    }
+  }
+}
+
+/**
+ * Convert one Notion HTML-export page to Markdown. Throws (never
+ * truncates) past the size/element bounds, mirroring the CSV limits.
+ */
+export function convertNotionHtml(html: string): ConvertedNotionHtml {
+  if (html.length > MAX_HTML_BYTES) {
+    throw new Error(`Page HTML trop volumineuse (${(html.length / 1_000_000).toFixed(1)} Mo, maximum ${(MAX_HTML_BYTES / 1_000_000).toFixed(0)} Mo), rien n'a été tronqué`);
+  }
+  const ctx: HtmlCtx = { warnings: new Set() };
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  if (doc.getElementsByTagName('*').length > MAX_HTML_ELEMENTS) {
+    throw new Error(`Page HTML trop complexe (plus de ${MAX_HTML_ELEMENTS} éléments), rien n'a été tronqué`);
+  }
+  // Active content anywhere (head included) is reported once per tag.
+  for (const tag of ['script', 'style', 'iframe', 'object', 'embed', 'form']) {
+    if (doc.getElementsByTagName(tag).length) {
+      ctx.warnings.add(`Contenu actif ou non pris en charge ignoré : <${tag}>`);
+    }
+  }
+
+  const properties: Record<string, string> = {};
+  const propsTable = doc.querySelector('table.properties, .properties table');
+  if (propsTable) {
+    for (const row of [...propsTable.querySelectorAll('tr')]) {
+      const key = row.querySelector('th')?.textContent?.trim();
+      const valueCell = row.querySelector('td');
+      if (key && valueCell) properties[key] = inlineText(valueCell, ctx);
+    }
+    propsTable.remove();
+  }
+
+  const titleEl = doc.querySelector('h1.page-title, .page-title');
+  const title = (titleEl?.textContent ?? doc.title ?? '').trim() || undefined;
+  titleEl?.remove();
+
+  const blocks: string[] = [];
+  const cover = doc.querySelector('header img.page-cover, img.page-cover');
+  if (cover) {
+    const rendered = imageMarkdown(cover, ctx);
+    if (rendered) blocks.push(rendered);
+    cover.remove();
+  }
+  const description = doc.querySelector('p.page-description, .page-description');
+  if (description) {
+    const text = inlineText(description, ctx);
+    if (text) blocks.push(`*${text}*`);
+    description.remove();
+  }
+
+  const body = doc.querySelector('.page-body') ?? doc.querySelector('article') ?? doc.body;
+  if (body) blocks.push(...blockChildren(body, ctx));
+
+  const content = blocks.filter(block => block.trim()).join('\n\n').trim();
+  if (!content) ctx.warnings.add('Page HTML sans contenu convertible (pad créé vide)');
+  if (content.length > MAX_IMPORTED_CONTENT_CHARS) {
+    throw new Error('Page HTML convertie trop volumineuse pour un pad (1,9 M caractères maximum), rien n\'a été tronqué');
+  }
+  return {
+    ...(title ? { title } : {}),
+    content,
+    properties,
+    warnings: [...ctx.warnings],
+  };
+}
+
 
 /* ------------------------------------------------------------------ CSV */
 
@@ -461,7 +883,7 @@ const MAX_NOTE_BYTES = 5 * 1024 * 1024;
 
 function isImportablePath(path: string): boolean {
   const parts = path.split('/');
-  return (/\.(md|csv)$/i.test(path) || Boolean(attachmentMime(path)))
+  return (/\.(md|csv|html?)$/i.test(path) || Boolean(attachmentMime(path)))
     && !parts.some(part => part === '.obsidian' || part === '.trash' || part === '__MACOSX')
     && !parts.some(part => part === '..');
 }
@@ -503,7 +925,7 @@ export async function expandVaultZip(file: File): Promise<File[]> {
       if (bytes > MAX_NOTE_BYTES) throw new Error(`Fichier trop grand dans l'archive : ${paths[index]}`);
       total += bytes;
       if (total > MAX_ZIP_TOTAL_BYTES) throw new Error('Archive trop grande (100 Mo maximum)');
-      file = new File([text], name, { type: /\.csv$/i.test(name) ? 'text/csv' : 'text/markdown' }) as RelativeFile;
+      file = new File([text], name, { type: /\.csv$/i.test(name) ? 'text/csv' : /\.html?$/i.test(name) ? 'text/html' : 'text/markdown' }) as RelativeFile;
     }
     Object.defineProperty(file, 'webkitRelativePath', { value: `vault/${relative}` });
     files.push(file);
@@ -518,7 +940,7 @@ function noteLocation(file: RelativeFile): { name: string; folder: string | null
   // container and preserve only the note's path inside the vault.
   const relative = file.webkitRelativePath ? segments.slice(1) : segments;
   const filename = relative.pop() || file.name;
-  const rawName = filename.replace(/\.(md|csv)$/i, '').replace(/_all$/i, '');
+  const rawName = filename.replace(/\.(md|csv|html?)$/i, '').replace(/_all$/i, '');
   const { name, notionId } = stripNotionId(rawName);
   const folderParts = relative.map(part => stripNotionId(part).name).filter(Boolean);
   return {
@@ -534,7 +956,7 @@ function sourceKey(file: RelativeFile): string {
 
 function importableFiles(files: File[]): File[] {
   return files
-    .filter(file => /\.(md|csv)$/i.test(file.name))
+    .filter(file => /\.(md|csv|html?)$/i.test(file.name))
     .filter(file => !((file as RelativeFile).webkitRelativePath || '').split(/[\\/]/).some(part => part === '.obsidian' || part === '.trash'));
 }
 
@@ -568,6 +990,8 @@ export function selectImportFiles(files: File[]): { selected: File[]; skippedDup
 
 export interface VaultImportPlan {
   notes: number;
+  /** Subset of notes coming from a Notion HTML export. */
+  htmlPages: number;
   databases: number;
   folders: number;
   skippedDuplicates: number;
@@ -585,10 +1009,11 @@ export function planVaultImport(files: File[]): VaultImportPlan {
   const { selected, skippedDuplicates } = selectImportFiles(files);
   const folders = new Set<string>();
   let notes = 0;
+  let htmlPages = 0;
   let databases = 0;
   let notionIds = 0;
   for (const file of selected) {
-    if (/\.csv$/i.test(file.name)) databases += 1; else notes += 1;
+    if (/\.csv$/i.test(file.name)) databases += 1; else { notes += 1; if (/\.html?$/i.test(file.name)) htmlPages += 1; }
     const location = noteLocation(file as RelativeFile);
     if (location.folder) folders.add(location.folder);
     if (location.notionId) notionIds += 1;
@@ -596,6 +1021,7 @@ export function planVaultImport(files: File[]): VaultImportPlan {
   const attachments = buildAttachmentIndex(files).files;
   return {
     notes,
+    htmlPages,
     databases,
     folders: folders.size,
     skippedDuplicates: skippedDuplicates.length,
@@ -682,6 +1108,24 @@ export async function importObsidianFiles(
         const data = csvToDatabaseData(raw);
         rows = data.rows.length;
         payload = { data };
+      } else if (/\.html?$/i.test(file.name)) {
+        if (file.size && file.size > MAX_HTML_BYTES) {
+          throw new Error(`Page HTML trop volumineuse (${(file.size / 1_000_000).toFixed(1)} Mo, maximum ${(MAX_HTML_BYTES / 1_000_000).toFixed(0)} Mo), rien n'a été tronqué`);
+        }
+        const converted = convertNotionHtml(raw);
+        if (converted.title) displayName = stripNotionId(converted.title).name;
+        const extra: Record<string, string> = { ...converted.properties };
+        if (location.notionId) extra['notion-id'] = location.notionId;
+        const withProperties = appendPreservedProperties(converted.content, extra);
+        const embedded = await embedReferencedAttachments(
+          withProperties, file, attachmentIndex, attachmentCache,
+        );
+        attachmentCount = embedded.embedded.length;
+        const allWarnings = [...converted.warnings, ...embedded.warnings];
+        if (allWarnings.length) warning = allWarnings.join(' ; ');
+        attachmentMaterial = embedded.embedded
+          .map(item => `${item.path}:${item.hash}`).sort().join('\n');
+        payload = { content: embedded.content };
       } else {
         const extra: Record<string, string> = {};
         if (location.notionId) extra['notion-id'] = location.notionId;
