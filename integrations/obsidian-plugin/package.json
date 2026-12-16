@@ -1,0 +1,19 @@
+{
+  "name": "alcove-obsidian-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Obsidian plugin syncing Alcove Markdown document pads (issue #64).",
+  "main": "main.js",
+  "scripts": {
+    "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "dev": "node esbuild.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "esbuild src/sync-core.ts --format=esm --outfile=.test-build/sync-core.mjs && node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "obsidian": "1.16.0",
+    "typescript": "5.9.3"
+  }
+}

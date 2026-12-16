@@ -1,0 +1,12 @@
+/* Alcove Sync: matte surfaces, violet accent kept rare (Alcove DA). */
+.alcove-sync-settings-title {
+  border-bottom: 2px solid #534ab7;
+  padding-bottom: 0.35em;
+}
+
+.alcove-sync-modal-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5em;
+  margin-top: 1em;
+}

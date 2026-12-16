@@ -1,0 +1,9 @@
+{
+  "id": "alcove-sync",
+  "name": "Alcove Sync",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Synchronise les pads document Markdown d'Alcove avec ce vault, sans jamais écraser un conflit.",
+  "author": "Guilhem Desarcy-Lemiere",
+  "isDesktopOnly": false
+}
