@@ -1667,9 +1667,9 @@
     "desktopShort": "(desktop)"
   },
   "tabs": {
-    "creatingPad": "Creating new pad...",
+    "creatingPad": "Creating new pad…",
     "newPad": "New pad",
-    "loadingPads": "Loading pads...",
+    "loadingPads": "Loading pads…",
     "currentPad": "Current pad",
     "currentPadNamed": "{{title}} (current pad)",
     "scrollLeft": "Scroll to the left",
