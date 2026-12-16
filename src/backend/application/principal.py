@@ -11,10 +11,12 @@ ALL_EXTERNAL_SCOPES: FrozenSet[str] = frozenset({
     "pads:write",
     "pads:share",
     "search:read",
-    # Narrow write-only scope for zero-friction capture clients (browser
-    # extension, bookmarklet helpers, share targets): create a captured
-    # pad, nothing else. Deliberately separate from pads:write so a leaked
-    # capture token cannot read, edit or share existing pads.
+    # Narrow scope for zero-friction capture clients (browser extension,
+    # bookmarklet helpers, share targets): create a captured pad, list
+    # destination titles, append a clip section to a chosen document pad
+    # (#66). Deliberately separate from pads:read/pads:write so a leaked
+    # capture token cannot read pad content, replace/edit/delete or
+    # share existing pads.
     "capture:write",
 })
 

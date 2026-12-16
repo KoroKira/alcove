@@ -31,6 +31,7 @@ from .schemas import (
     ApiTokenCreateRequest,
     ApiTokenCreatedResponse,
     ApiTokenResponse,
+    CaptureDestination,
     CaptureRequest,
     CaptureResponse,
     CreatePadRequest,
@@ -751,8 +752,10 @@ async def capture(
     service: CaptureService = Depends(get_capture_service),
 ):
     """Zero-friction capture for the extension, bookmarklet page and PWA
-    share target. A ``capture:write`` token can create captured pads and
-    nothing else; a browser session works too (the /capture page)."""
+    share target. A ``capture:write`` token can create captured pads,
+    list destination titles and append clips to a chosen document pad —
+    nothing else (no content read, edit, share or delete); a browser
+    session works too (the /capture page)."""
     try:
         pad, replayed, fetched = await service.capture(
             user,
@@ -761,12 +764,31 @@ async def capture(
             title=body.title,
             tags=body.tags,
             idempotency_key=idempotency_key,
+            destination_pad_id=body.destination_pad_id,
+            screenshot=body.screenshot,
+            kind=body.kind,
         )
+    except PermissionDeniedError as error:
+        # A destination the caller cannot write must look like a pad that
+        # does not exist (same rule as the versioned read surface).
+        raise _http_error(ResourceNotFoundError("Pad not found")) from error
     except ApplicationError as error:
         raise _http_error(error) from error
     if replayed:
         response.status_code = status.HTTP_200_OK
     return {"pad": pad, "fetched": fetched}
+
+
+@v1_router.get(
+    "/capture/destinations", response_model=list[CaptureDestination]
+)
+async def list_capture_destinations(
+    user: Principal = Depends(require_v1_scope("capture:write")),
+    service: PadQueryService = Depends(get_pad_query_service),
+):
+    """Destination picker for the web clipper (#66): document pads the
+    caller may append a capture to, titles only, most recent first."""
+    return await service.list_capture_destinations(user)
 
 
 @v1_router.get("/sync/obsidian/manifest", response_model=ObsidianSyncManifest)

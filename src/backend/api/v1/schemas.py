@@ -203,11 +203,15 @@ class ApiTokenCreatedResponse(ApiTokenResponse):
 
 
 class CaptureRequest(StrictModel):
-    """Zero-friction capture payload: send a url, a text, or both.
+    """Zero-friction capture payload: send a url, a text, a screenshot,
+    or a combination.
 
     With only ``url`` the server fetches and extracts the page (same
-    pipeline as /api/ingest/web). With ``text`` (a selection, a shared
-    snippet) nothing is fetched and the text is kept verbatim.
+    pipeline as /api/ingest/web). With ``text`` (a selection, cleaned
+    page text, a shared snippet) or ``screenshot`` nothing is fetched
+    and the content is kept as sent. ``destination_pad_id`` appends the
+    clip as a new section of that document pad instead of creating a
+    new pad (web clipper destination picker, #66).
     """
 
     url: Optional[StrictStr] = Field(default=None, max_length=2048)
@@ -216,12 +220,26 @@ class CaptureRequest(StrictModel):
     tags: Optional[List[Annotated[StrictStr, Field(max_length=50)]]] = Field(
         default=None, max_length=20
     )
+    kind: Optional[Literal["selection", "page", "screenshot", "note"]] = None
+    destination_pad_id: Optional[UUID] = None
+    # Visible-tab screenshot as a png/jpeg/webp base64 data URL; the
+    # service validates magic bytes and the decoded size cap.
+    screenshot: Optional[StrictStr] = Field(default=None, max_length=1_500_000)
 
 
 class CaptureResponse(StrictModel):
     pad: PadSummary
     # True when the server fetched/extracted the URL (vs. text kept verbatim).
     fetched: bool
+
+
+class CaptureDestination(StrictModel):
+    """One destination-picker entry: title only, never pad content."""
+
+    id: str
+    display_name: str
+    folder: Optional[str] = None
+    updated_at: Optional[str] = None
 
 
 class ObsidianSyncEntry(StrictModel):

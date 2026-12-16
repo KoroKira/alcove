@@ -1,14 +1,20 @@
 """Zero-friction capture: POST /api/v1/capture + CaptureService."""
 
 import asyncio
+import base64
 from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from api.v1.router import get_capture_service, require_v1_auth, v1_router
-from application.capture import CaptureService, extract_url
+from api.v1.router import (
+    get_capture_service,
+    get_pad_query_service,
+    require_v1_auth,
+    v1_router,
+)
+from application.capture import CaptureService, extract_url, validate_screenshot
 from application.errors import ValidationError
 from application.principal import ALL_EXTERNAL_SCOPES, Principal
 
@@ -42,6 +48,11 @@ def pad_summary(**overrides):
 class FakePadWrites:
     def __init__(self):
         self.calls = []
+        self.append_calls = []
+
+    async def append_capture(self, principal, pad_id, **kwargs):
+        self.append_calls.append((principal, pad_id, kwargs))
+        return pad_summary(id=str(pad_id), display_name="Destination"), False
 
     async def create_pad(self, principal, **kwargs):
         self.calls.append((principal, kwargs))
@@ -172,3 +183,126 @@ def test_capture_endpoint_validation_error_shape():
     response = client.post("/api/v1/capture", json={})
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "validation_error"
+
+
+# --- Web clipper #66: screenshot, destination picker, append ---
+
+PNG_1PX = base64.b64encode(
+    base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII="
+    )
+).decode()
+SCREENSHOT = f"data:image/png;base64,{PNG_1PX}"
+
+
+def test_screenshot_capture_embeds_image_and_never_fetches():
+    async def fetcher(url):  # pragma: no cover - must not run
+        raise AssertionError("screenshot capture must not fetch")
+
+    service, writes = make_service(fetcher)
+    pad, _, fetched = asyncio.run(
+        service.capture(
+            principal(),
+            url="https://example.com/page",
+            title="Page",
+            screenshot=SCREENSHOT,
+            kind="screenshot",
+        )
+    )
+    assert not fetched
+    _, kwargs = writes.calls[0]
+    assert f"![Page]({SCREENSHOT})" in kwargs["content"]
+    assert "Source : https://example.com/page" in kwargs["content"]
+    assert kwargs["tags"] == ["capture", "clip-screenshot"]
+    assert pad["display_name"] == "Page"
+
+
+def test_screenshot_validation_rejects_svg_and_mismatched_magic():
+    svg = "data:image/svg+xml;base64," + base64.b64encode(b"<svg/>").decode()
+    with pytest.raises(ValidationError):
+        validate_screenshot(svg)
+    fake_png = "data:image/png;base64," + base64.b64encode(b"<html>nope</html>").decode()
+    with pytest.raises(ValidationError):
+        validate_screenshot(fake_png)
+    with pytest.raises(ValidationError):
+        validate_screenshot("data:image/png;base64,!!!not-base64!!!")
+    assert validate_screenshot(SCREENSHOT) == SCREENSHOT
+
+
+def test_capture_to_destination_appends_section_instead_of_creating():
+    service, writes = make_service()
+    destination = uuid4()
+    pad, _, fetched = asyncio.run(
+        service.capture(
+            principal(),
+            url="https://example.com/a",
+            text="Cleaned page text.",
+            title="Article",
+            kind="page",
+            destination_pad_id=destination,
+            idempotency_key="clip-1",
+        )
+    )
+    assert not fetched
+    assert writes.calls == []  # no new pad
+    _, pad_id, kwargs = writes.append_calls[0]
+    assert pad_id == destination
+    assert kwargs["markdown"].startswith("## Article")
+    assert "Cleaned page text." in kwargs["markdown"]
+    assert "Source : https://example.com/a" in kwargs["markdown"]
+    assert kwargs["idempotency_key"] == "clip-1"
+    assert pad["id"] == str(destination)
+
+
+def test_capture_rejects_unknown_kind():
+    service, _ = make_service()
+    with pytest.raises(ValidationError):
+        asyncio.run(service.capture(principal(), text="x", kind="video"))
+
+
+class FakePadQuery:
+    async def list_capture_destinations(self, user, limit=100):
+        return [
+            {
+                "id": str(uuid4()),
+                "display_name": "Veille",
+                "folder": None,
+                "updated_at": None,
+            }
+        ]
+
+
+def test_destinations_endpoint_titles_only_for_capture_token():
+    client, _ = make_client(("capture:write",))
+    client.app.dependency_overrides[get_pad_query_service] = lambda: FakePadQuery()
+    response = client.get("/api/v1/capture/destinations")
+    assert response.status_code == 200
+    (entry,) = response.json()
+    assert set(entry) == {"id", "display_name", "folder", "updated_at"}
+    assert entry["display_name"] == "Veille"
+
+
+def test_destinations_endpoint_rejects_pads_read_token():
+    client, _ = make_client(("pads:read",))
+    client.app.dependency_overrides[get_pad_query_service] = lambda: FakePadQuery()
+    response = client.get("/api/v1/capture/destinations")
+    assert response.status_code == 403
+    assert response.json()["detail"]["required_scope"] == "capture:write"
+
+
+def test_capture_endpoint_accepts_destination_and_screenshot():
+    client, writes = make_client(("capture:write",))
+    destination = str(uuid4())
+    response = client.post(
+        "/api/v1/capture",
+        json={
+            "url": "https://example.com/p",
+            "title": "P",
+            "kind": "screenshot",
+            "screenshot": SCREENSHOT,
+            "destination_pad_id": destination,
+        },
+    )
+    assert response.status_code == 201
+    assert response.json()["pad"]["id"] == destination
+    assert len(writes.append_calls) == 1

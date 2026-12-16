@@ -245,6 +245,98 @@ class PadWriteService:
         schedule_pad_event(pad.owner_id, "pad.created", pad)
         return response, False
 
+    async def append_capture(
+        self,
+        principal: Principal,
+        pad_id: UUID,
+        *,
+        markdown: str,
+        idempotency_key: Optional[str] = None,
+    ) -> tuple[dict[str, Any], bool]:
+        """Append a captured clip as a new section of a document pad.
+
+        This is the only write a ``capture:write`` token can perform on an
+        existing pad (web clipper destination picker, #66): append-only,
+        document pads only, write authorization required, optimistic
+        concurrency on ``updated_at`` so a concurrent edit is a conflict,
+        never a silent overwrite. Existing content is never replaced.
+        """
+        section = (markdown or "").strip()
+        if not section:
+            raise ValidationError("capture section must not be empty")
+        pad = await self._get_pad(pad_id)
+        await self._require_write(principal, pad)
+        if pad.pad_type != "document":
+            raise ValidationError("capture destination must be a document pad")
+        payload = {
+            "pad_id": str(pad_id),
+            "markdown_sha256": hashlib.sha256(section.encode("utf-8")).hexdigest(),
+        }
+        record, replay = await self._idempotency(
+            principal, "capture.append", idempotency_key, payload
+        )
+        if replay is not None:
+            return replay, True
+
+        data = dict(pad.data) if isinstance(pad.data, dict) else {}
+        existing = data.get("content") or ""
+        if not isinstance(existing, str):
+            raise ValidationError("capture destination content is not text")
+        data["content"] = (
+            f"{existing.rstrip()}\n\n---\n\n{section}\n" if existing.strip() else f"{section}\n"
+        )
+        data.setdefault("format", "markdown")
+        validate_pad_data(pad.pad_type, data, pad_id=pad.id)
+        data = stamp_schema_version(data)
+        _check_size(data)
+
+        expected_updated_at = pad.updated_at
+        updated_at = datetime.now(timezone.utc)
+        result = await self.session.execute(
+            update(PadStore)
+            .where(PadStore.id == pad.id, PadStore.updated_at == expected_updated_at)
+            .values(data=data, updated_at=updated_at)
+        )
+        if result.rowcount == 0:
+            current = (await self.session.execute(
+                select(PadStore.updated_at).where(PadStore.id == pad.id)
+            )).scalar_one_or_none()
+            raise ConflictError(
+                "The pad was modified by another client",
+                details={"server_updated_at": current.isoformat() if current else None},
+            )
+        pad.data = data
+        pad.updated_at = updated_at
+        response = serialize_pad(pad, include_data=False)
+        if record:
+            record.response = response
+            record.resource_id = pad.id
+        await record_audit(
+            self.session,
+            principal,
+            action="pad.capture.appended",
+            resource_type="pad",
+            resource_id=pad.id,
+            metadata={"idempotent": idempotency_key is not None},
+        )
+        notification = None
+        if principal.is_api_token:
+            notification = await notify(
+                self.session,
+                user_id=pad.owner_id,
+                type_="agent_write",
+                actor_user_id=principal.id,
+                actor_type="agent",
+                pad_id=pad.id,
+                payload={"pad_name": pad.display_name, "action": "updated"},
+            )
+        await self.session.commit()
+        await publish(notification)
+        await self._invalidate_cache(pad.id)
+        self._reindex(pad.id)
+        schedule_pad_event(pad.owner_id, "pad.updated", pad_snapshot(pad))
+        return response, False
+
     async def update_data(
         self,
         principal: Principal,

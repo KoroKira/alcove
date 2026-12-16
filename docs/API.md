@@ -60,7 +60,7 @@ Grant the minimum a tool needs:
 | `pads:write`  | Create pads, replace pad content, edit pad metadata           |
 | `pads:share`  | List/add/remove pad members, change the sharing policy        |
 | `search:read` | Search pad names and content                                  |
-| `capture:write` | Create captured pads only (`POST /api/v1/capture`)          |
+| `capture:write` | Create captured pads, list destination titles, append clips (`/api/v1/capture*`) |
 
 A token only ever acts as its owner, and only on pads that owner can
 already access — scopes narrow permissions, they never widen them.
@@ -188,6 +188,7 @@ document fails CI. `session` means interactive browser session only
 | DELETE | `/api/v1/share-links/{link_id}` | `pads:share` |
 | GET | `/api/v1/search` | `search:read` |
 | POST | `/api/v1/capture` | `capture:write` |
+| GET | `/api/v1/capture/destinations` | `capture:write` |
 | POST | `/api/v1/tokens` | `session` |
 | GET | `/api/v1/tokens` | `session` |
 | DELETE | `/api/v1/tokens/{token_id}` | `session` |
@@ -571,23 +572,37 @@ Scope: `capture:write` (a browser session works too — that is how the
 `/capture` page calls it). Zero-friction capture for the browser
 extension, the bookmarklet page, the PWA share target and scripts; see
 [CAPTURE.md](CAPTURE.md) for installation. A `capture:write` token can
-create captured pads and nothing else — it cannot read, edit or share
-existing pads, which is the point of the narrow scope.
+create captured pads, list destination titles and append a clip section
+to a chosen document pad — it cannot read pad content, replace, delete
+or share existing pads, which is the point of the narrow scope.
 
-Body: send a `url`, a `text`, or both (at least one is required):
+Body: send a `url`, a `text`, a `screenshot`, or a combination (at
+least one is required):
 
-| Field   | Notes                                                              |
-| ------- | ------------------------------------------------------------------ |
-| `url`   | Optional http(s) URL, max 2048 chars. Stored as `source_url`.      |
-| `text`  | Optional, max 200 000 chars. Kept verbatim; nothing is fetched.    |
-| `title` | Optional, max 300 chars (pad name is truncated to 100).            |
-| `tags`  | Optional, max 20. `capture` is always added.                       |
+| Field                | Notes                                                         |
+| -------------------- | ------------------------------------------------------------- |
+| `url`                | Optional http(s) URL, max 2048 chars. Stored as `source_url`. |
+| `text`               | Optional, max 200 000 chars. Kept verbatim; nothing is fetched. |
+| `title`              | Optional, max 300 chars (pad name is truncated to 100).       |
+| `tags`               | Optional, max 20. `capture` is always added.                  |
+| `kind`               | Optional: `selection`, `page`, `screenshot` or `note` (adds a `clip-<kind>` tag on new pads). |
+| `screenshot`         | Optional visible-tab screenshot as a `data:image/png|jpeg|webp;base64,…` URL, max 1 500 000 chars (decoded ≤ 1.1 MB, magic bytes checked). Embedded as a Markdown image; nothing is fetched. |
+| `destination_pad_id` | Optional. Append the clip as a new `##` section at the end of this document pad instead of creating a pad. Write access required; a pad you cannot write (or a non-document pad) answers `404`/`422` and nothing is written. Existing content is never replaced. |
 
 With only a `url`, the server fetches and extracts the page (same
 SSRF-guarded pipeline as `POST /api/ingest/web`) and `fetched` is `true`.
-With `text`, the text is the content and `fetched` is `false`; a link
-embedded in shared text is promoted to `source_url`. Supports
-`Idempotency-Key` like pad creation (replay → `200`, same pad).
+With `text` or `screenshot`, that content is kept as sent and `fetched`
+is `false`; a link embedded in shared text is promoted to `source_url`.
+Supports `Idempotency-Key` like pad creation (replay → `200`, same pad;
+the destination is part of the idempotency payload for appends).
+
+### GET /api/v1/capture/destinations
+
+Scope: `capture:write`. Destination picker for the web clipper (#66):
+the `document` pads the caller may append a capture to (owner or
+editor+ grant; viewer/commenter and public read-only pads excluded),
+most recently updated first, max 100. Titles only — each entry is
+`{id, display_name, folder, updated_at}`, never content.
 
 ```bash
 curl -s -X POST "$ALCOVE_BASE_URL/api/v1/capture" \
@@ -596,9 +611,10 @@ curl -s -X POST "$ALCOVE_BASE_URL/api/v1/capture" \
   -d '{"url": "https://example.com/article"}'
 ```
 
-Response `201`: `{ "pad": <PadSummary>, "fetched": true }`. The pad is a
-private `document` pad tagged `capture`, with `source_type` /
-`ingested_at` provenance set.
+Response `201`: `{ "pad": <PadSummary>, "fetched": true }`. A new pad is
+a private `document` pad tagged `capture`, with `source_type` /
+`ingested_at` provenance set; with `destination_pad_id` the summary is
+the destination pad after the append.
 
 ### POST /api/v1/tokens
 
