@@ -69,7 +69,7 @@ services:
       - pad-network
 
   coder:
-    image: ghcr.io/coder/coder:v2.40.1@sha256:6b9775ff95e561d6ed4777fc14be397682d0c5e91673e40e3e7c84eb31f06cf5
+    image: ghcr.io/coder/coder:v2.40.2@sha256:16a783a01a206a836e1fce306786b49f54c75b772aeb0fe98cc95853d033fdb5
     container_name: coder
     environment:
       CODER_ACCESS_URL: http://localhost:${CODER_PORT}
