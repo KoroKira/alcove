@@ -25,7 +25,11 @@ from application.notifications import notify, publish
 from application.principal import Principal
 from database.models import IdempotencyRecordStore, PadStore
 from database.pad_serialization import serialize_pad
-from domain.pad_schema import stamp_schema_version, validate_pad_data
+from domain.pad_schema import (
+    PadDataValidationError,
+    enforce_pad_data,
+    stamp_schema_version,
+)
 from services.webhooks import pad_snapshot, schedule_pad_event
 
 logger = logging.getLogger(__name__)
@@ -42,6 +46,31 @@ def _request_hash(payload: Any) -> str:
 def _check_size(data: Any) -> None:
     if len(json.dumps(data, ensure_ascii=False).encode("utf-8")) > MAX_DATA_BYTES:
         raise ValidationError("Pad data exceeds the 2 MB API limit")
+
+
+def _enforce_schema(
+    pad_type: Optional[str],
+    data: Any,
+    *,
+    pad_id: Any = None,
+    existing: Any = None,
+    source: str = "write",
+) -> None:
+    """Strict pad-content validation (#27) as a 422 ValidationError.
+
+    New shape deviations reject; deviations already present in the
+    stored payload (``existing``) are tolerated and logged, so legacy
+    pads stay editable. Unknown keys always pass through untouched.
+    """
+    try:
+        enforce_pad_data(
+            pad_type, data, pad_id=pad_id, existing=existing, source=source
+        )
+    except PadDataValidationError as error:
+        raise ValidationError(
+            str(error),
+            details={"issues": [i.as_dict() for i in error.issues]},
+        ) from error
 
 
 def _initial_data(owner_id: UUID, pad_type: str, content: Optional[str]) -> dict:
@@ -191,14 +220,15 @@ class PadWriteService:
         source_type = (source_type or "").strip()[:30] or None
         if source_type:
             payload["source_type"] = source_type
+        initial = data if data is not None else _initial_data(principal.id, pad_type, content)
+        _enforce_schema(pad_type, initial, source="create")
+        data = stamp_schema_version(initial)
+        _check_size(data)
+
         record, replay = await self._idempotency(principal, "pad.create", idempotency_key, payload)
         if replay is not None:
             return replay, True
 
-        initial = data if data is not None else _initial_data(principal.id, pad_type, content)
-        data = stamp_schema_version(initial)
-        validate_pad_data(pad_type, data)
-        _check_size(data)
         pad = PadStore(
             id=uuid4(),
             owner_id=principal.id,
@@ -286,7 +316,10 @@ class PadWriteService:
             f"{existing.rstrip()}\n\n---\n\n{section}\n" if existing.strip() else f"{section}\n"
         )
         data.setdefault("format", "markdown")
-        validate_pad_data(pad.pad_type, data, pad_id=pad.id)
+        _enforce_schema(
+            pad.pad_type, data, pad_id=pad.id,
+            existing=pad.data, source="capture_append",
+        )
         data = stamp_schema_version(data)
         _check_size(data)
 
@@ -351,11 +384,15 @@ class PadWriteService:
             raise ValidationError("data must be an object")
         _check_size(data)
         pad = await self._get_pad(pad_id)
-        # Tolerant schema check (phase D): log shape mismatches, accept
-        # unknown keys, stamp the content version. Never rejects.
-        validate_pad_data(pad.pad_type, data, pad_id=pad.id)
-        data = stamp_schema_version(data)
         await self._require_write(principal, pad)
+        # Strict schema check (#27): new shape deviations reject with
+        # 422, deviations already in the stored payload are tolerated
+        # (legacy pads stay editable), unknown keys pass through.
+        _enforce_schema(
+            pad.pad_type, data, pad_id=pad.id,
+            existing=pad.data, source="update_data",
+        )
+        data = stamp_schema_version(data)
         payload = {"pad_id": str(pad_id), "data": data, "expected_updated_at": expected_updated_at.isoformat()}
         record, replay = await self._idempotency(principal, "pad.update_data", idempotency_key, payload)
         if replay is not None:

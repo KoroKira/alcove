@@ -16,7 +16,7 @@ from application.principal import Principal
 from database.models import FolderMemberStore, PadMemberStore, PadStore
 from database.pad_serialization import serialize_pad
 from domain.pad import Pad, PadSummaryDict
-from domain.pad_schema import PadContent
+from domain.pad_schema import PadContent, note_legacy_deviation
 from domain.user import User
 from services.pad_search import match_pad
 
@@ -75,7 +75,13 @@ def pad_summary(pad: Union[Pad, PadStore]) -> PadSummaryDict:
 
 
 def pad_content(pad: Pad, user_id: UUID) -> PadContent:
-    """Build a read payload without mutating the cached domain object."""
+    """Build a read payload without mutating the cached domain object.
+
+    Reads never reject (#27): stored content is returned as-is whatever
+    its shape; legacy deviations are only logged (once per pad and
+    signature) as structured, countable warnings.
+    """
+    note_legacy_deviation(pad.pad_type, pad.data, pad_id=getattr(pad, "id", None))
     updated_at = pad.updated_at.isoformat() if pad.updated_at else None
     raw = deepcopy(pad.data if isinstance(pad.data, dict) else {})
 

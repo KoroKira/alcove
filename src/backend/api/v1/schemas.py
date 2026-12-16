@@ -85,8 +85,9 @@ class CreatePadRequest(StrictModel):
 
 
 class PadDataUpdateRequest(StrictModel):
-    # Free-form pad content (JSON object); per-type shape is checked
-    # tolerantly by domain.pad_schema.validate_pad_data, not here.
+    # Free-form pad content (JSON object); per-type shape is enforced
+    # by domain.pad_schema.enforce_pad_data in PadWriteService (422 on
+    # new deviations, legacy deviations tolerated), not here.
     data: PadContent
 
 

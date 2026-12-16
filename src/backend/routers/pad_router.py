@@ -303,10 +303,22 @@ async def _cas_save_pad_data(
     """
     from database.models import PadStore  # local import; module-level is already imported below
 
-    # Tolerant schema check (phase D): warn on shape mismatch, accept
-    # unknown keys, stamp content version. Never rejects the write.
-    from domain.pad_schema import stamp_schema_version, validate_pad_data
-    validate_pad_data(getattr(pad, "pad_type", None), new_data, pad_id=pad.id)
+    # Strict schema check (#27): new shape deviations reject with 422,
+    # deviations already in the stored payload are tolerated (legacy
+    # pads stay editable), unknown keys pass through untouched.
+    from domain.pad_schema import (
+        PadDataValidationError,
+        enforce_pad_data,
+        stamp_schema_version,
+    )
+    try:
+        enforce_pad_data(
+            getattr(pad, "pad_type", None), new_data,
+            pad_id=pad.id, existing=getattr(pad, "data", None),
+            source="legacy_save",
+        )
+    except PadDataValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     new_data = stamp_schema_version(new_data)
 
     if expected_updated_at is None:
@@ -445,6 +457,13 @@ async def create_new_pad(
                 raise HTTPException(status_code=409, detail="The pad created by this request is no longer available")
             return pad.to_dict()
 
+        if req.data is not None and pad_type in ("database", "kanban", "gantt"):
+            from domain.pad_schema import PadDataValidationError, enforce_pad_data
+            try:
+                enforce_pad_data(pad_type, req.data, source="legacy_create")
+            except PadDataValidationError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+
         pad = await Pad.create(
             session=session,
             owner_id=user.id,
@@ -486,6 +505,9 @@ async def create_new_pad(
                 ],
                 "groupBy": "c-status",
             }
+        if isinstance(pad.data, dict):
+            from domain.pad_schema import stamp_schema_version
+            pad.data = stamp_schema_version(pad.data)
         await pad.save(session)
         schedule_pad_event(pad.owner_id, "pad.created", pad)
         return pad.to_dict()
