@@ -9,6 +9,8 @@ sépare ce qui est corrigé dans le repo de ce qui exige une action
 opérateur explicite (Cloudflare, tunnel, autres stacks) : rien de la
 partie opérateur n'est appliqué automatiquement.
 
+Modèle de menace et mapping OWASP ASVS : [THREAT_MODEL.md](THREAT_MODEL.md) (#69).
+
 ## Statut au 2026-12-16 (prod d865f1a, probes lecture seule)
 
 Opérateur appliqué le 2026-12-16 au matin sur autorisation de Guilhem,

@@ -590,6 +590,25 @@ def _caption_fmt_url(fmts: list) -> tuple[Optional[str], Optional[str]]:
     return None, None
 
 
+# Exact hosts yt-dlp may fetch for the YouTube endpoints. This must stay a
+# host allowlist, never a substring check: "youtube.com" in url also matches
+# http://keycloak:8080/youtube.com or a metadata-IP URL, and yt-dlp's generic
+# extractor would happily fetch internal services (SSRF, issue #69 review).
+_YOUTUBE_HOSTS = frozenset({
+    "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
+    "youtube-nocookie.com", "www.youtube-nocookie.com",
+    "youtu.be", "www.youtu.be",
+})
+
+
+def _is_youtube_url(url: str) -> bool:
+    parts = urlsplit((url or "").strip())
+    return (
+        parts.scheme in ("http", "https")
+        and (parts.hostname or "").lower() in _YOUTUBE_HOSTS
+    )
+
+
 def _extract_youtube_info(url: str) -> dict:
     """Blocking yt-dlp metadata extraction (run me in a threadpool)."""
     import yt_dlp
@@ -635,7 +654,7 @@ def _pick_thumbnail(info: dict, video_id: Optional[str]) -> Optional[str]:
 @ingest_router.post("/youtube")
 async def ingest_youtube(body: IngestUrlRequest, _: UserSession = Depends(require_auth)):
     url = body.url.strip()
-    if "youtube.com" not in url and "youtu.be" not in url:
+    if not _is_youtube_url(url):
         raise HTTPException(400, "URL YouTube attendue")
     try:
         info = await run_in_threadpool(_extract_youtube_info, url)
@@ -855,7 +874,7 @@ async def youtube_transcribe(body: TranscribeRequest, user: UserSession = Depend
             501, "faster-whisper n'est pas installé (pip install faster-whisper).",
         )
     url = body.url.strip()
-    if "youtube.com" not in url and "youtu.be" not in url:
+    if not _is_youtube_url(url):
         raise HTTPException(400, "URL YouTube attendue")
     try:
         await charge_user(user.id)
