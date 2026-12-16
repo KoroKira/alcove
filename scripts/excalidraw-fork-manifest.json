@@ -1,7 +1,8 @@
 {
-  "_comment": "Recorded dependency surface of the @atyrode/excalidraw fork (issue #28). scripts/check-excalidraw-fork.mjs fails on any drift from this file. Changing anything here requires updating docs/EXCALIDRAW_FORK_AUDIT.md in the same PR, with the reason. Classifications are honest labels, not verified upstream facts: 'assumed-upstream' = public Excalidraw API by name/shape, not checked against a current upstream release from this repo; 'fork-internal-suspected' = reads as fork-exposed chrome internals; 'unknown' = subpath/shape whose upstream equivalent is unverified.",
+  "_comment": "Recorded dependency surface of the @atyrode/excalidraw fork (issue #28). scripts/check-excalidraw-fork.mjs fails on any drift from this file. Changing anything here requires updating docs/EXCALIDRAW_FORK_AUDIT.md in the same PR, with the reason. Classifications verified 2026-12-16 against upstream @excalidraw/excalidraw@0.18.1 declarations (docs/EXCALIDRAW_FORK_AUDIT.md §8, scripts/excalidraw-fork-inventory.mjs): 'verified-upstream' = exported/declared by upstream 0.18.1; 'fork-only' = added by the @atyrode patch set, absent upstream.",
   "recordedAt": "2026-12-16",
   "recordedAgainstMain": "41b1472",
+  "forkSource": "https://github.com/atyrode/excalidraw branch pad.ws tip 7001c92e1b0b0b22d4da462934b2366842b5f74a (= npm gitHead of 0.18.0-15), upstream base 0a534f1bc688ad6c71954fef51a69407613efdbc, patch set 11 code files +153/-40 (audit §8)",
   "declaredRange": "^0.18.0-15",
   "lockVersion": "0.18.0-15",
   "lockResolved": "https://registry.yarnpkg.com/@atyrode/excalidraw/-/excalidraw-0.18.0-15.tgz#c330633ff8b60473aa30668b4b0c3196f6ad90f3",
@@ -65,14 +66,14 @@
       ],
       "type": ["MainMenu"],
       "classification": {
-        "assumed-upstream": ["Excalidraw", "MainMenu", "exportToBlob", "getSceneVersion", "reconcileElements", "restoreElements", "viewportCoordsToSceneCoords"],
-        "fork-internal-suspected": ["Button", "Dialog", "Section", "Stack", "Tooltip", "getTooltipDiv", "updateTooltipPosition"]
+        "verified-upstream": ["Button", "Excalidraw", "MainMenu", "exportToBlob", "getSceneVersion", "reconcileElements", "restoreElements", "viewportCoordsToSceneCoords"],
+        "fork-only": ["Dialog", "Section", "Stack", "Tooltip", "getTooltipDiv", "updateTooltipPosition"]
       }
     },
     "@atyrode/excalidraw/types": {
       "runtime": [],
       "type": ["AppState", "BinaryFiles", "Collaborator", "ExcalidrawImperativeAPI", "SocketId"],
-      "classification": { "unknown": ["AppState", "BinaryFiles", "Collaborator", "ExcalidrawImperativeAPI", "SocketId"] }
+      "classification": { "verified-upstream": ["AppState", "BinaryFiles", "Collaborator", "ExcalidrawImperativeAPI", "SocketId"], "_note": "AppState.pad itself is fork-only (audit §8 group 2)" }
     },
     "@atyrode/excalidraw/element/types": {
       "runtime": [],
@@ -87,7 +88,7 @@
         "StrokeStyle"
       ],
       "classification": {
-        "unknown": [
+        "verified-upstream": [
           "ExcalidrawElement",
           "ExcalidrawEmbeddableElement",
           "ExcalidrawIframeElement",
@@ -102,7 +103,7 @@
     "@atyrode/excalidraw/index.css": {
       "runtime": ["(side-effect)"],
       "type": [],
-      "classification": { "unknown": ["(side-effect)"] }
+      "classification": { "verified-upstream": ["(side-effect)"] }
     }
   },
   "allowedExcalidrawProps": [
