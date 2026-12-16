@@ -64,6 +64,22 @@
       border: 2px solid var(--ap-bg0);
     }
 
+    /* Touch: range inputs are exempt from the global 44px rule, so
+       the 28px hit area survived on phones (lot 15 / #117). */
+    @media (max-width: 768px) {
+      height: 44px;
+
+      &::-webkit-slider-thumb {
+        width: 24px;
+        height: 24px;
+        margin-top: -10px;
+      }
+      &::-moz-range-thumb {
+        width: 20px;
+        height: 20px;
+      }
+    }
+
     &:focus-visible {
       outline: 2px solid var(--ap-accent, #534ab7);
       outline-offset: 2px;

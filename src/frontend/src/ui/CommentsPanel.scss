@@ -140,7 +140,7 @@
     gap: 3px;
     padding: 1px 6px;
     border: 1px solid #534ab7;
-    border-radius: 999px;
+    border-radius: var(--ap-radius-xs, 4px);
     color: var(--ap-accent, #534ab7);
     font-size: 10px;
     font-weight: 650;
@@ -275,7 +275,25 @@
     color: var(--ap-text2);
     cursor: pointer;
 
-    input { accent-color: #534ab7; }
+    input {
+      accent-color: #534ab7;
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+  }
+}
+
+/* Mobile (lot 15, measured 390/360px): min(380px, 100vw) + border in
+   content-box rendered 381px, leaving a 9px sliver of pad showing;
+   the show-resolved label was under 44px around a 13px checkbox. */
+@media (max-width: 768px) {
+  .comments-panel {
+    width: 100vw;
+    box-sizing: border-box;
+    border-left: 0;
+
+    &__show-resolved { min-height: 44px; }
   }
 }
 
@@ -349,6 +367,6 @@
   font-weight: 600;
   color: #534ab7;
   border: 1px solid #afa9ec;
-  border-radius: 999px;
-  padding: 0 7px;
+  border-radius: var(--ap-radius-xs, 4px);
+  padding: 1px 7px;
 }

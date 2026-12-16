@@ -212,6 +212,12 @@ jobs:
         run: yarn typecheck
       - name: Unit tests
         run: yarn test
+      # Issue #117 anti-slop/mobile ratchet (docs/MOBILE_GUARDRAIL.md):
+      # advisory until the transition:all budget reaches 0.
+      - name: Mobile guardrail (advisory)
+        continue-on-error: true
+        working-directory: .
+        run: node scripts/check-mobile-guardrail.mjs
       # Issue #55 budget guard: Alcove-side canvas scans/serialization on
       # synthetic 1k/5k/10k-element pads (docs/CANVAS_PERFORMANCE.md).
       - name: Canvas performance budgets (frontend, #55)

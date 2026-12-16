@@ -59,7 +59,7 @@
   align-items: center;
   gap: 5px;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: var(--ap-radius-sm, 8px);
   border: 1px solid rgba(var(--ap-accent-rgb), 0.35);
   background: rgba(var(--ap-accent-rgb), 0.1);
   color: var(--ap-accent);
@@ -195,16 +195,19 @@
 
 .video-embed__chapter-title { flex: 1; }
 
-/* Timestamps rendered inside the markdown preview → styled as pill-buttons
-   that jump the embed. Attribute injected by DocumentPad's post-render pass. */
+/* Timestamps rendered inside the markdown preview: inline mono buttons
+   that jump the embed. Attribute injected by DocumentPad's post-render
+   pass. Inline in prose, so exempt from the 44px mobile rule (see
+   _responsive): at 44px the chip ballooned into an oval and broke the
+   line height (lot 15, measured 390px). Padding still gives ~28px. */
 button.video-timestamp {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   font-family: var(--ap-font-mono);
   font-size: 0.85em;
-  padding: 1px 6px;
-  border-radius: 999px;
+  padding: 4px 8px;
+  border-radius: 6px;
   border: 1px solid rgba(var(--ap-accent-rgb), 0.35);
   background: rgba(var(--ap-accent-rgb), 0.1);
   color: var(--ap-accent);

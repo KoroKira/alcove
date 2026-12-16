@@ -23,8 +23,8 @@
   }
 
   &__count {
-    padding: 0 6px;
-    border-radius: 999px;
+    padding: 1px 6px;
+    border-radius: var(--ap-radius-xs, 4px);
     background: rgba(var(--ap-accent-rgb), 0.16);
   }
 
@@ -68,7 +68,7 @@
   &__bar {
     width: 56px;
     height: 4px;
-    border-radius: 999px;
+    border-radius: 2px;
     background: rgba(var(--ap-accent-rgb), 0.18);
     overflow: hidden;
     flex-shrink: 0;
@@ -92,5 +92,18 @@
     padding: 0 12px 10px;
     font-size: var(--ap-text-xs);
     color: var(--ap-text2);
+  }
+}
+
+/* Mobile (lot 15, measured 390px): the 36px desktop gutter left the
+   panel 318px wide and names truncated to ~12 chars once source +
+   56px score bar + score took their share. Tighter gutter, source
+   label dropped (score stays), shorter bar. */
+@media (max-width: 768px) {
+  .related-panel {
+    margin: 12px 12px 0;
+
+    &__source { display: none; }
+    &__bar { width: 36px; }
   }
 }

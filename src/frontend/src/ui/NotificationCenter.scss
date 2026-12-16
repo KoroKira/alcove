@@ -125,6 +125,7 @@
     padding: 6px;
     list-style: none;
     overflow-y: auto;
+    min-height: 0;
   }
 
   &__item {
@@ -237,7 +238,11 @@
     &__panel {
       left: 8px;
       width: calc(100vw - 16px);
-      max-height: calc(100dvh - 64px);
+      box-sizing: border-box;
+      /* End above the bottom nav: 100dvh-64 let the panel run
+         30px under it at 390x844, cutting the footer action
+         (lot 15, measured). 52px header + nav + 12px gutter. */
+      max-height: calc(100dvh - 52px - var(--ap-bottom-nav-h, 60px) - 12px);
     }
   }
 }
