@@ -272,3 +272,25 @@ jobs:
       - name: RAG ranking eval (lexical / semantic / hybrid)
         working-directory: src/backend
         run: python -m rag_eval --check-baseline
+
+  benchmark-quick:
+    runs-on: ubuntu-latest
+    # Advisory (#70): honest-benchmark harness smoke run (small sizes,
+    # no build output in CI so the bundle section reports not_measured).
+    # Reported on every PR, never blocking a merge; measured numbers
+    # live in docs/BENCHMARK.md.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # bench_import.mjs imports the production .ts transform;
+          # Node 24 strips types by default.
+          node-version: "24"
+      - name: Install numpy (only dependency of the benchmark harness)
+        run: pip install numpy==2.4.6
+      - name: Honest benchmark (quick, advisory)
+        run: python scripts/benchmark/run_benchmark.py --quick --json /tmp/benchmark-quick.json

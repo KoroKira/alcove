@@ -1,0 +1,353 @@
+{
+  "benchmark": "alcove-honest-benchmark",
+  "issue": 70,
+  "environment": {
+    "date_utc": "2026-12-16T00:36:29Z",
+    "git_sha": "df506e6",
+    "platform": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+    "cpu": "12th Gen Intel(R) Core(TM) i9-12900HK",
+    "cpu_count": 20,
+    "ram_gib": 31.1,
+    "python": "3.12.3",
+    "node": "v24.22.1"
+  },
+  "bundle": {
+    "status": "measured",
+    "dist": "src/frontend/dist",
+    "initial_load": {
+      "files": {
+        "assets/check-Dlcy8_OD.js": {
+          "bytes": 124,
+          "gzip_bytes": 140
+        },
+        "assets/chevron-down-BwmVP_iS.js": {
+          "bytes": 128,
+          "gzip_bytes": 140
+        },
+        "assets/client-gYEQQGC8.js": {
+          "bytes": 5676,
+          "gzip_bytes": 2060
+        },
+        "assets/createLucideIcon-BbIqyhIH.js": {
+          "bytes": 1112,
+          "gzip_bytes": 642
+        },
+        "assets/i18n-vendor-CE2lyBBS.js": {
+          "bytes": 69060,
+          "gzip_bytes": 23015
+        },
+        "assets/images/favicon.png": {
+          "bytes": 2032,
+          "gzip_bytes": 1976
+        },
+        "assets/index-5PRIoStf.js": {
+          "bytes": 533530,
+          "gzip_bytes": 174859
+        },
+        "assets/index-BMOicG2z.css": {
+          "bytes": 92837,
+          "gzip_bytes": 15637
+        },
+        "assets/query-vendor-CdsJb1oU.js": {
+          "bytes": 35672,
+          "gzip_bytes": 10463
+        },
+        "assets/react-vendor-BYgbz70_.js": {
+          "bytes": 210010,
+          "gzip_bytes": 64884
+        },
+        "assets/rolldown-runtime-DJdMvP4l.js": {
+          "bytes": 1450,
+          "gzip_bytes": 785
+        },
+        "assets/x-T7bxbPkC.js": {
+          "bytes": 154,
+          "gzip_bytes": 148
+        }
+      },
+      "bytes": 951785,
+      "gzip_bytes": 294749,
+      "note": "assets referenced by index.html (script + modulepreload + stylesheet); excludes API calls, auth redirect and lazy chunks. No browser timing is claimed."
+    },
+    "all_js_css": {
+      "files": 449,
+      "bytes": 16667611,
+      "gzip_bytes": 5107711
+    },
+    "largest_chunks": [
+      {
+        "file": "editor.api-BWMw79OV.js",
+        "bytes": 2760719,
+        "gzip_bytes": 705383
+      },
+      {
+        "file": "chunk-LS7FJGPW-BFfRD6Uj.js",
+        "bytes": 1820974,
+        "gzip_bytes": 741385
+      },
+      {
+        "file": "flowchart-elk-definition-6df44142-9HAv0e2D.js",
+        "bytes": 1439130,
+        "gzip_bytes": 440388
+      },
+      {
+        "file": "prod-Bp30-Qte.js",
+        "bytes": 1113490,
+        "gzip_bytes": 348337
+      },
+      {
+        "file": "chunk-FOHPRMQF-YQ1xcZ8L.js",
+        "bytes": 661798,
+        "gzip_bytes": 141627
+      },
+      {
+        "file": "DocumentPad-CdpFUcm7.js",
+        "bytes": 585853,
+        "gzip_bytes": 177928
+      },
+      {
+        "file": "index-5PRIoStf.js",
+        "bytes": 533530,
+        "gzip_bytes": 174859
+      },
+      {
+        "file": "cytoscape.esm-C9u2Xuz_.js",
+        "bytes": 416180,
+        "gzip_bytes": 130185
+      },
+      {
+        "file": "module-BsnWXB1p.js",
+        "bytes": 346479,
+        "gzip_bytes": 115806
+      },
+      {
+        "file": "katex-DL6sCcZV.js",
+        "bytes": 258835,
+        "gzip_bytes": 76565
+      }
+    ],
+    "precache_entries": 481,
+    "precache_bytes": 17031422,
+    "fonts_bytes_excluded_from_precache": 13107068,
+    "dist_total_bytes": 31960882
+  },
+  "search": {
+    "status": "measured",
+    "quality": {
+      "fixture_pads": 47,
+      "fixture_queries": 50,
+      "embedder": "hashing",
+      "modes": {
+        "lexical": {
+          "recall_at_5": 0.92,
+          "mrr": 0.91
+        },
+        "semantic": {
+          "recall_at_5": 0.717,
+          "mrr": 0.651
+        },
+        "hybrid": {
+          "recall_at_5": 0.92,
+          "mrr": 0.91
+        }
+      }
+    },
+    "latency": [
+      {
+        "pads": 47,
+        "mode": "lexical",
+        "queries": 50,
+        "median_ms": 0.31539599876850843,
+        "p95_ms": 0.43408700730651617
+      },
+      {
+        "pads": 47,
+        "mode": "hybrid",
+        "queries": 50,
+        "median_ms": 0.7699530106037855,
+        "p95_ms": 0.9399520349688828
+      },
+      {
+        "pads": 470,
+        "mode": "lexical",
+        "queries": 50,
+        "median_ms": 2.519699017284438,
+        "p95_ms": 3.687156015075743
+      },
+      {
+        "pads": 470,
+        "mode": "hybrid",
+        "queries": 50,
+        "median_ms": 6.06584848719649,
+        "p95_ms": 7.666196033824235
+      },
+      {
+        "pads": 4700,
+        "mode": "lexical",
+        "queries": 50,
+        "median_ms": 25.48102498985827,
+        "p95_ms": 38.43181999400258
+      },
+      {
+        "pads": 4700,
+        "mode": "hybrid",
+        "queries": 50,
+        "median_ms": 115.83383299876004,
+        "p95_ms": 128.41637601377442
+      }
+    ],
+    "excludes": "candidate loading from PostgreSQL/pgvector, network, and (hashing embedder) real embedding inference; scaled corpora replicate the 47 fixture pads, so they measure ranking cost, not relevance at scale"
+  },
+  "offline_pwa": {
+    "status": "partially_measured",
+    "policy_constants": {
+      "OFFLINE_USER_CACHE_MAX_ENTRIES": 4,
+      "OFFLINE_PAD_CACHE_MAX_ENTRIES": 60,
+      "OFFLINE_CACHE_MAX_AGE_SECONDS": 604800
+    },
+    "behaviour_from_code": {
+      "shell": "precached (Workbox generateSW, navigateFallback /index.html, /api /auth /ws excluded)",
+      "reads": "NetworkFirst, GET 200 only, pad content + 3 shell reads, bounded entries/age above, purged on logout",
+      "writes": "never cached; blocked client-side while offline (no offline edit queue)",
+      "fonts": "Excalidraw fonts excluded from precache, load on demand"
+    },
+    "not_measured": "real offline reload / time-to-interactive in a browser (needs a browser harness; the policy is unit-tested in offlineCachePolicy.test.ts)",
+    "manifest_present": true,
+    "service_worker_present": true
+  },
+  "competitors": {
+    "notion": {
+      "status": "not_measured",
+      "reason": "closed SaaS; no account/workspace available to this repo's CI, and load/search numbers would depend on their cloud, region and plan. Any figure here would be invented."
+    },
+    "obsidian": {
+      "status": "not_measured",
+      "reason": "closed-source desktop app; not installed on the benchmark machine and its local-file model is not the same workload as a self-hosted web app. Any figure here would be invented."
+    }
+  },
+  "vault_import_transform": {
+    "status": "measured",
+    "markdown_vault": [
+      {
+        "notes": 100,
+        "input_bytes": 207250,
+        "median_ms": 1.6163799999999924,
+        "notes_per_second": 61866.64027023378,
+        "mib_per_second": 122.27879711156798
+      },
+      {
+        "notes": 1000,
+        "input_bytes": 2086264,
+        "median_ms": 13.352621,
+        "notes_per_second": 74891.6635917398,
+        "mib_per_second": 149.0056816592764
+      },
+      {
+        "notes": 5000,
+        "input_bytes": 10442606,
+        "median_ms": 62.56789200000003,
+        "notes_per_second": 79913.19253651693,
+        "mib_per_second": 159.16862179965725
+      }
+    ],
+    "notion_csv": [
+      {
+        "rows": 1000,
+        "input_bytes": 111885,
+        "median_ms": 1.8398799999999937,
+        "rows_per_second": 543513.7074157029
+      },
+      {
+        "rows": 10000,
+        "input_bytes": 1127714,
+        "median_ms": 22.879354000000035,
+        "rows_per_second": 437075.27756246895
+      }
+    ],
+    "plan": {
+      "files": 2000,
+      "median_ms": 1.5116999999999052
+    },
+    "excludes": "file reading, HTTP upload, pad creation in PostgreSQL, RAG indexing"
+  },
+  "canvas": {
+    "status": "measured",
+    "source": "scripts/loadtest/bench_canvas_worker.py + bench_canvas.mjs (#55)",
+    "backend_worker": [
+      {
+        "elements": 1000,
+        "payload_bytes": 521971,
+        "diff_payload_bytes": 533,
+        "reconcile_incremental_ms": 0.1260399876628071,
+        "reconcile_full_identical_ms": 0.5536325043067336,
+        "reconcile_full_one_change_ms": 0.5448055162560195,
+        "cache_dumps_ms": 1.8952785176225007,
+        "cache_loads_ms": 2.226793469162658,
+        "drag_second_ms": 249.39693449414335
+      },
+      {
+        "elements": 5000,
+        "payload_bytes": 2614491,
+        "diff_payload_bytes": 534,
+        "reconcile_incremental_ms": 0.7906359969638288,
+        "reconcile_full_identical_ms": 3.0806660070084035,
+        "reconcile_full_one_change_ms": 2.9874229803681374,
+        "cache_dumps_ms": 8.778352988883853,
+        "cache_loads_ms": 10.62469300813973,
+        "drag_second_ms": 1299.9306285346393
+      },
+      {
+        "elements": 10000,
+        "payload_bytes": 5230391,
+        "diff_payload_bytes": 534,
+        "reconcile_incremental_ms": 1.527873973827809,
+        "reconcile_full_identical_ms": 6.1681880033575,
+        "reconcile_full_one_change_ms": 6.1977540026418865,
+        "cache_dumps_ms": 17.880486964713782,
+        "cache_loads_ms": 23.680268961470574,
+        "drag_second_ms": 2780.024879000848
+      }
+    ],
+    "frontend_scans": [
+      {
+        "elements": 1000,
+        "fullPayloadBytes": 458957,
+        "diffPayloadBytes": 533,
+        "sceneVersionScanMs": 0.004160000000002384,
+        "diffFilterScanMs": 0.017500999999999323,
+        "stringifyDiffMs": 0.0010529999999988604,
+        "stringifyFullMs": 0.8307649999999995,
+        "parseFullMs": 0.9192100000000067,
+        "restoreMapMs": 0.08631400000000156,
+        "rulerSelectionScanMs": 0.015869000000009237,
+        "emptyCheckScanMs": 9.1999999995096e-05
+      },
+      {
+        "elements": 5000,
+        "fullPayloadBytes": 2299477,
+        "diffPayloadBytes": 534,
+        "sceneVersionScanMs": 0.020524999999992133,
+        "diffFilterScanMs": 0.08123400000000913,
+        "stringifyDiffMs": 0.0009009999999989304,
+        "stringifyFullMs": 4.739410000000021,
+        "parseFullMs": 5.269379000000015,
+        "restoreMapMs": 0.5283459999999991,
+        "rulerSelectionScanMs": 0.08185900000000856,
+        "emptyCheckScanMs": 9.099999999762076e-05
+      },
+      {
+        "elements": 10000,
+        "fullPayloadBytes": 4600377,
+        "diffPayloadBytes": 534,
+        "sceneVersionScanMs": 0.05138899999997193,
+        "diffFilterScanMs": 0.20524699999998575,
+        "stringifyDiffMs": 0.0010420000000408436,
+        "stringifyFullMs": 7.065199000000007,
+        "parseFullMs": 9.181756000000064,
+        "restoreMapMs": 1.1033860000000004,
+        "rulerSelectionScanMs": 0.16655199999991055,
+        "emptyCheckScanMs": 8.900000000267028e-05
+      }
+    ]
+  }
+}
