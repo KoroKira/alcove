@@ -1,8 +1,9 @@
 /**
- * Shared types + the [[N]] citation renderer for agentic RAG chat messages.
+ * Shared types + the assistant-message renderer for agentic RAG chat:
+ * markdown prose and tables (marked + DOMPurify) with [[N]] citation chips.
  * Used by both AIPanel's RAG tab and the full-page ChatView (chantier #16) —
  * extracted here so the two surfaces render identically without copy-pasting
- * the same ~150 lines of JSX in two places.
+ * the same JSX in two places.
  */
 import React from 'react';
 import { marked } from 'marked';
@@ -134,17 +135,17 @@ function splitTableRow(line: string): string[] | null {
 }
 
 /**
- * A GFM table starts at `lines[i]` when the header row and the delimiter
- * row below it agree on the column count and at least one body row
- * follows. Anything else (delimiter mismatch, header-only while streaming,
- * indented code) stays plain text, exactly as it rendered before tables
- * were supported. Returns the exclusive end line index, or null.
+ * A top-level GFM table starts at `lines[i]` when the header row and the
+ * delimiter row below it agree on the column count and at least one body
+ * row follows. Returns the exclusive end line index, or null. Indented
+ * tables (nested in a list or blockquote) are not segmented: the prose
+ * markdown renderer nests them correctly and wraps them for scrolling.
  */
 function tableBlockEnd(lines: string[], i: number): number | null {
   const header = lines[i];
   const delimiter = lines[i + 1];
   if (!header || !delimiter) return null;
-  if (/^( {4}|\t)/.test(header) || /^( {4}|\t)/.test(delimiter)) return null;
+  if (/^\s/.test(header) || /^\s/.test(delimiter)) return null;
   const headerCells = splitTableRow(header);
   const delimiterCells = splitTableRow(delimiter);
   if (!headerCells || !delimiterCells) return null;
@@ -155,58 +156,164 @@ function tableBlockEnd(lines: string[], i: number): number | null {
   return end > i + 2 ? end : null;
 }
 
-function escapeAttr(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+/**
+ * A header + delimiter pair with no body row yet (streaming, or followed by
+ * prose without a pipe). marked would render an empty table, or swallow the
+ * following prose line as a body row; lot 19 kept this literal, so these two
+ * lines are segmented out and shown as plain text until a body row arrives.
+ */
+function isPendingTableHeader(lines: string[], i: number): boolean {
+  const header = lines[i];
+  const delimiter = lines[i + 1];
+  if (!header || !delimiter) return false;
+  if (/^\s/.test(header) || /^\s/.test(delimiter)) return false;
+  const headerCells = splitTableRow(header);
+  const delimiterCells = splitTableRow(delimiter);
+  if (!headerCells || !delimiterCells) return false;
+  if (headerCells.length !== delimiterCells.length) return false;
+  if (!delimiterCells.every(c => /^:?-+:?$/.test(c.trim()))) return false;
+  const next = lines[i + 2];
+  return next === undefined || next.trim() === '' || !next.includes('|');
 }
 
-/**
- * Rewrite [[N]] markers inside a table block so they survive the markdown
- * pipeline as the same chips the prose renderer emits: valid references
- * become in-page links the wrapper's click handler intercepts, invented
- * ones become the inert "?" mark. Markers inside `code spans` are left
- * literal, matching how the model quoted them.
- */
-function citationsToTableMarkdown(md: string, knownSources?: ReadonlySet<number>): string {
-  return md.split(/(`+[^`]*?`+)/g).map((part, idx) => {
-    if (idx % 2 === 1) return part; // code span, verbatim
-    return part.replace(CITATION_RE, (_m, digits: string) => {
-      const n = parseInt(digits, 10);
-      if (knownSources && !knownSources.has(n)) {
-        const label = escapeAttr(i18n.t('ai.citationNoSourceLabel', { number: n }));
-        const title = escapeAttr(i18n.t('ai.citationNoSourceTitle', { number: n }));
-        return `<span class="ai-msg__cite ai-msg__cite--invalid" role="img" aria-label="${label}" title="${title}">?</span>`;
-      }
-      return `[${n}](#rag-cite-${n})`;
-    });
-  }).join('');
-}
+const EXTERNAL_HREF_RE = /^(?:https?:)?\/\//i;
 
 /**
- * Render one markdown table block through the repo's existing pipeline
- * (marked + DOMPurify via sanitizeMarkdownHtml, same as DocumentPad and
- * GuestPage) inside its own horizontal scroll box, so a wide table never
- * drags the chat sideways on a phone. The only post-sanitize edit adds
- * the citation chip class/label to the anchors generated above; the
- * number is digits-only and the label is attribute-escaped.
+ * Post-sanitize decoration of rendered chat markdown, on the parsed DOM so
+ * nothing here can reintroduce markup the sanitizer removed:
+ * - [[N]] markers in text nodes become the same citation chips as before
+ *   (valid: clickable, invented: inert "?"), everywhere except inside code
+ *   spans / code blocks, where the model quoted them literally. Inside a
+ *   link the chip is a span (no nested anchors) the click handler intercepts.
+ * - External links open in a new tab with rel="noopener noreferrer"
+ *   (DOMPurify strips target/rel from the source, so this is set here).
+ * - Tables rendered by the prose pipeline (nested in a list/blockquote)
+ *   get the same bounded horizontal scroll box as segmented tables.
+ * - Code blocks become keyboard-focusable scroll regions; images lazy-load.
  */
-function renderTableBlock(md: string, key: string, cite?: ChatCiteHandlers): React.ReactNode {
-  const source = cite ? citationsToTableMarkdown(md, cite.knownSources) : md;
-  let html = sanitizeMarkdownHtml(marked.parse(source, { async: false }) as string);
+function decorateChatHtml(html: string, cite: ChatCiteHandlers | undefined, wrapTables: boolean): string {
+  if (typeof DOMParser === 'undefined') return html;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
   if (cite) {
-    html = html.replace(/<a href="#rag-cite-(\d{1,3})">/g, (_m, digits: string) => {
-      const n = parseInt(digits, 10);
-      const label = escapeAttr(i18n.t('ai.sourceNumber', { number: n }));
-      return `<a class="ai-msg__cite" href="#rag-cite-${n}" title="${label}" aria-label="${label}">`;
-    });
-  }
-  const onClick = cite
-    ? (e: React.MouseEvent<HTMLDivElement>) => {
-        const anchor = (e.target as HTMLElement).closest?.('a[href^="#rag-cite-"]');
-        if (!anchor) return;
-        e.preventDefault();
-        cite.onCite(parseInt(anchor.getAttribute('href')?.slice('#rag-cite-'.length) ?? '', 10));
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    const textNodes: Text[] = [];
+    let node: Node | null;
+    while ((node = walker.nextNode()) !== null) {
+      const text = node as Text;
+      if (!text.data.includes('[[')) continue;
+      if (text.parentElement?.closest('code, pre, script, style, textarea')) continue;
+      textNodes.push(text);
+    }
+    for (const text of textNodes) {
+      const inLink = text.parentElement?.closest('a') !== null;
+      const frag = doc.createDocumentFragment();
+      const re = new RegExp(CITATION_RE.source, 'g');
+      let last = 0;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(text.data)) !== null) {
+        if (m.index > last) frag.appendChild(doc.createTextNode(text.data.slice(last, m.index)));
+        const n = parseInt(m[1] ?? '', 10);
+        if (cite.knownSources && !cite.knownSources.has(n)) {
+          const mark = doc.createElement('span');
+          mark.className = 'ai-msg__cite ai-msg__cite--invalid';
+          mark.setAttribute('role', 'img');
+          mark.setAttribute('aria-label', i18n.t('ai.citationNoSourceLabel', { number: n }));
+          mark.title = i18n.t('ai.citationNoSourceTitle', { number: n });
+          mark.textContent = '?';
+          frag.appendChild(mark);
+        } else if (inLink) {
+          const chip = doc.createElement('span');
+          chip.className = 'ai-msg__cite';
+          chip.setAttribute('data-rag-cite', String(n));
+          chip.title = i18n.t('ai.sourceNumber', { number: n });
+          chip.textContent = String(n);
+          frag.appendChild(chip);
+        } else {
+          const chip = doc.createElement('a');
+          chip.className = 'ai-msg__cite';
+          chip.setAttribute('href', `#rag-cite-${n}`);
+          chip.title = i18n.t('ai.sourceNumber', { number: n });
+          chip.setAttribute('aria-label', i18n.t('ai.sourceNumber', { number: n }));
+          chip.textContent = String(n);
+          frag.appendChild(chip);
+        }
+        last = m.index + m[0].length;
       }
-    : undefined;
+      if (last < text.data.length) frag.appendChild(doc.createTextNode(text.data.slice(last)));
+      text.replaceWith(frag);
+    }
+  }
+  for (const anchor of doc.querySelectorAll('a[href]')) {
+    const href = anchor.getAttribute('href') ?? '';
+    const citeMatch = href.match(/^#rag-cite-(\d{1,3})$/);
+    if (cite && citeMatch) {
+      // A chip the model wrote as a markdown link gets the chip treatment too.
+      const n = parseInt(citeMatch[1] ?? '', 10);
+      anchor.classList.add('ai-msg__cite');
+      anchor.setAttribute('title', i18n.t('ai.sourceNumber', { number: n }));
+      anchor.setAttribute('aria-label', i18n.t('ai.sourceNumber', { number: n }));
+    } else if (EXTERNAL_HREF_RE.test(href)) {
+      anchor.setAttribute('target', '_blank');
+      anchor.setAttribute('rel', 'noopener noreferrer');
+    }
+  }
+  if (wrapTables) {
+    for (const table of doc.querySelectorAll('table')) {
+      const wrap = doc.createElement('div');
+      wrap.className = 'ai-msg__table-wrap';
+      wrap.setAttribute('role', 'region');
+      wrap.setAttribute('aria-label', i18n.t('ai.tableRegionLabel'));
+      wrap.tabIndex = 0;
+      table.replaceWith(wrap);
+      wrap.appendChild(table);
+    }
+  }
+  // A forbidden <form> keeps its children: drop any interactive control the
+  // model emitted, except the disabled task-list checkboxes marked creates.
+  for (const el of doc.querySelectorAll('input:not([type="checkbox"]), button, select, textarea')) el.remove();
+  for (const pre of doc.querySelectorAll('pre')) pre.tabIndex = 0;
+  for (const img of doc.querySelectorAll('img')) {
+    img.setAttribute('loading', 'lazy');
+    img.setAttribute('decoding', 'async');
+  }
+  return doc.body.innerHTML;
+}
+
+/**
+ * Render one markdown chunk through the repo's existing pipeline (marked +
+ * DOMPurify via sanitizeMarkdownHtml, same as DocumentPad and GuestPage).
+ * `breaks` keeps single newlines as line breaks, as chat prose rendered
+ * before markdown support. The sanitizer additionally forbids `style`/`id`
+ * (a model answer must not overlay the app or spoof source anchors) and
+ * `form` (no credential-shaped UI inside a bubble); script/event-handler/
+ * javascript: payloads are stripped by DOMPurify as everywhere else.
+ */
+function markdownToChatHtml(md: string, cite: ChatCiteHandlers | undefined, wrapTables: boolean): string {
+  const raw = marked.parse(md, { async: false, breaks: true, gfm: true }) as string;
+  const clean = sanitizeMarkdownHtml(raw, {
+    FORBID_ATTR: ['style', 'id'],
+    FORBID_TAGS: ['form'],
+  });
+  return decorateChatHtml(clean, cite, wrapTables);
+}
+
+function citeClickHandler(cite: ChatCiteHandlers | undefined) {
+  if (!cite) return undefined;
+  return (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    const chip = target.closest?.('a[href^="#rag-cite-"], [data-rag-cite]');
+    if (!chip) return;
+    e.preventDefault();
+    const n = chip.getAttribute('data-rag-cite')
+      ?? chip.getAttribute('href')?.slice('#rag-cite-'.length)
+      ?? '';
+    cite.onCite(parseInt(n, 10));
+  };
+}
+
+/** One top-level table block in its own bounded horizontal scroll box, so a
+ * wide table never drags the chat sideways on a phone. */
+function renderTableBlock(md: string, key: string, cite?: ChatCiteHandlers): React.ReactNode {
   return (
     <div
       key={key}
@@ -214,28 +321,44 @@ function renderTableBlock(md: string, key: string, cite?: ChatCiteHandlers): Rea
       role="region"
       aria-label={i18n.t('ai.tableRegionLabel')}
       tabIndex={0}
-      onClick={onClick}
+      onClick={citeClickHandler(cite)}
       // Sanitized above with DOMPurify, same pipeline as DocumentPad.
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={{ __html: markdownToChatHtml(md, cite, false) }}
+    />
+  );
+}
+
+/** Assistant prose as real markdown: headings, lists, emphasis, code,
+ * blockquotes, links — matte tool density, styled by .ai-msg__md. */
+function renderProseBlock(md: string, key: string, cite?: ChatCiteHandlers): React.ReactNode {
+  return (
+    <div
+      key={key}
+      className="ai-msg__md"
+      onClick={citeClickHandler(cite)}
+      // Sanitized above with DOMPurify, same pipeline as DocumentPad.
+      dangerouslySetInnerHTML={{ __html: markdownToChatHtml(md, cite, true) }}
     />
   );
 }
 
 /**
- * Render an assistant chat message: prose stays plain text with [[N]]
- * citation chips (unchanged), but GFM markdown tables become real tables
- * instead of raw pipes. Tables inside fenced code blocks stay literal.
- * Without `cite` handlers (AIPanel's classic chat, no sources), markers
- * stay literal text as before.
+ * Render an assistant chat message as markdown. Top-level GFM tables are
+ * segmented into their scroll box (lot 19, unchanged behaviour including the
+ * header-only streaming fallback); everything else — headings, lists, bold,
+ * code blocks, links — renders as markdown instead of raw source. Tables
+ * inside fenced code blocks stay literal. Without `cite` handlers (AIPanel's
+ * classic chat, no sources), [[N]] markers stay literal text as before.
  */
 export function renderChatContent(text: string, cite?: ChatCiteHandlers): React.ReactNode {
+  if (text.trim() === '') return text;
   const lines = text.split('\n');
-  type Segment = { kind: 'text' | 'table'; body: string };
+  type Segment = { kind: 'prose' | 'table' | 'pending'; body: string };
   const segments: Segment[] = [];
   let buf: string[] = [];
   let fence: string | null = null;
   const flush = () => {
-    if (buf.length > 0) segments.push({ kind: 'text', body: buf.join('\n') });
+    if (buf.length > 0) segments.push({ kind: 'prose', body: buf.join('\n') });
     buf = [];
   };
   for (let i = 0; i < lines.length; i++) {
@@ -256,25 +379,31 @@ export function renderChatContent(text: string, cite?: ChatCiteHandlers): React.
         i = end - 1;
         continue;
       }
+      if (isPendingTableHeader(lines, i)) {
+        flush();
+        segments.push({ kind: 'pending', body: lines.slice(i, i + 2).join('\n') });
+        i += 1;
+        continue;
+      }
     }
     buf.push(line);
   }
   flush();
-  if (!segments.some(s => s.kind === 'table')) {
-    return cite ? renderWithCitations(text, cite.onCite, cite.knownSources) : text;
-  }
   return segments.map((seg, idx) => {
     if (seg.kind === 'table') return renderTableBlock(seg.body, `t${idx}`, cite);
-    // The blank lines that separated prose from the table are layout the
-    // table box now owns (its margins); keep the rest of the prose exact.
+    // The blank lines that separated prose from a table are layout the
+    // neighbouring block now owns (its margins); keep the rest exact.
     let body = seg.body;
     if (idx > 0) body = body.replace(/^\n+/, '');
     if (idx < segments.length - 1) body = body.replace(/\n+$/, '');
-    if (body === '') return null;
-    return (
-      <React.Fragment key={`p${idx}`}>
-        {cite ? renderWithCitations(body, cite.onCite, cite.knownSources) : body}
-      </React.Fragment>
-    );
+    if (body.trim() === '') return null;
+    if (seg.kind === 'pending') {
+      return (
+        <div key={`w${idx}`} className="ai-msg__md ai-msg__md--plain">
+          {cite ? renderWithCitations(body, cite.onCite, cite.knownSources) : body}
+        </div>
+      );
+    }
+    return renderProseBlock(body, `p${idx}`, cite);
   });
 }
