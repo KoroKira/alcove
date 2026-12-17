@@ -26,6 +26,15 @@ class FolderCreate(BaseModel):
     name: str
 
 
+class FolderRename(BaseModel):
+    folder: str
+    name: str
+
+
+class FolderDelete(BaseModel):
+    folder: str
+
+
 @users_router.get("/me")
 async def get_user_info(
     request: Request,
@@ -122,6 +131,54 @@ async def create_folder(
     await session.execute(sa_update(UserStore).where(UserStore.id == user.id).values(folders=folders))
     await session.commit()
     return {"folders": folders, "folder": name, "created": True}
+
+
+@users_router.put("/folders")
+async def rename_folder_endpoint(
+    body: FolderRename,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Rename one of the caller's folders everywhere it is referenced.
+
+    Pads (trashed included), the persisted folder list, folder members
+    and folder share links move together, so inherited access follows
+    the new name. Renaming onto an existing folder is a 409, never a
+    silent merge. The folder name travels in the body, not the path, so
+    names containing "/" rename like any other.
+    """
+    from application.errors import ApplicationError
+    from application.principal import principal_from_session
+    from application.trash_folders import rename_folder
+
+    try:
+        return await rename_folder(
+            session, principal_from_session(user), body.folder, body.name
+        )
+    except ApplicationError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)
+
+
+@users_router.delete("/folders")
+async def delete_folder_endpoint(
+    body: FolderDelete,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Delete one of the caller's folders; its pads move to the root.
+
+    Pads are never deleted here. Folder members and folder share links
+    are revoked because they targeted this folder; direct per-pad
+    grants are untouched.
+    """
+    from application.errors import ApplicationError
+    from application.principal import principal_from_session
+    from application.trash_folders import delete_folder
+
+    try:
+        return await delete_folder(session, principal_from_session(user), body.folder)
+    except ApplicationError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)
 
 
 @users_router.get("/online")

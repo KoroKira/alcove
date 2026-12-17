@@ -3,6 +3,7 @@ import { RotateCcw, Trash2, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
+import { useConfirm } from './primitives';
 import './TrashDialog.scss';
 
 type TrashedPad = {
@@ -19,10 +20,12 @@ interface Props {
 const TrashDialog: React.FC<Props> = ({ onClose }) => {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
   const [pads, setPads] = useState<TrashedPad[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [purgingId, setPurgingId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const dialogRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -91,6 +94,33 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
     }
   };
 
+  // Permanent deletion is owner-only server-side and only from the
+  // trash; the confirmation names the pad so a misclick on the wrong
+  // row is visible before anything irreversible happens.
+  const purge = async (pad: TrashedPad) => {
+    const confirmed = await confirm({
+      title: t('sidebar.trashPurgeConfirmTitle', { name: pad.display_name }),
+      message: t('sidebar.trashPurgeConfirmMessage'),
+      confirmLabel: t('sidebar.trashPurge'),
+      danger: true,
+    });
+    if (!confirmed) return;
+    setPurgingId(pad.id);
+    setError('');
+    setAnnouncement('');
+    try {
+      await api.delete(`/api/pad/${pad.id}/permanent`);
+      closeRef.current?.focus();
+      setPads(current => current.filter(item => item.id !== pad.id));
+      setAnnouncement(t('sidebar.trashPurged', { name: pad.display_name }));
+      await queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+    } catch {
+      setError(t('sidebar.trashPurgeError'));
+    } finally {
+      setPurgingId(null);
+    }
+  };
+
   const date = (value: string | null) => {
     if (!value) return '';
     const parsed = new Date(value);
@@ -102,7 +132,7 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
     <div className="trash-dialog__backdrop" onMouseDown={event => {
       if (event.target === event.currentTarget) onClose();
     }}>
-      <section ref={dialogRef} onKeyDown={handleDialogKeyDown} className="trash-dialog" role="dialog" aria-modal="true" aria-labelledby="trash-dialog-title" aria-busy={loading || restoringId !== null}>
+      <section ref={dialogRef} onKeyDown={handleDialogKeyDown} className="trash-dialog" role="dialog" aria-modal="true" aria-labelledby="trash-dialog-title" aria-busy={loading || restoringId !== null || purgingId !== null}>
         <header className="trash-dialog__header">
           <div className="trash-dialog__heading">
             <Trash2 size={18} aria-hidden="true" />
@@ -133,17 +163,30 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
                     <strong>{pad.display_name}</strong>
                     <span>{date(pad.deleted_at) ? t('sidebar.trashDeletedAt', { date: date(pad.deleted_at) }) : t('sidebar.trashOnlyRestore')}</span>
                   </div>
-                  <button
-                    className="trash-dialog__restore"
-                    type="button"
-                    onClick={() => void restore(pad)}
-                    disabled={restoringId !== null}
-                    aria-label={`${t('sidebar.trashRestore')} ${pad.display_name}`}
-                    title={t('sidebar.trashRestore')}
-                  >
-                    <RotateCcw size={14} />
-                    <span>{t('sidebar.trashRestore')}</span>
-                  </button>
+                  <div className="trash-dialog__item-actions">
+                    <button
+                      className="trash-dialog__restore"
+                      type="button"
+                      onClick={() => void restore(pad)}
+                      disabled={restoringId !== null || purgingId !== null}
+                      aria-label={`${t('sidebar.trashRestore')} ${pad.display_name}`}
+                      title={t('sidebar.trashRestore')}
+                    >
+                      <RotateCcw size={14} />
+                      <span>{t('sidebar.trashRestore')}</span>
+                    </button>
+                    <button
+                      className="trash-dialog__purge"
+                      type="button"
+                      onClick={() => void purge(pad)}
+                      disabled={restoringId !== null || purgingId !== null}
+                      aria-label={`${t('sidebar.trashPurge')} ${pad.display_name}`}
+                      title={t('sidebar.trashPurge')}
+                    >
+                      <Trash2 size={14} />
+                      <span>{t('sidebar.trashPurge')}</span>
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>

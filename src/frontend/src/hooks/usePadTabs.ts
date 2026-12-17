@@ -665,6 +665,42 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         },
     });
 
+    // Folder rename/delete: the server moves pads (trashed included),
+    // folder grants and share links together; deleting a folder moves
+    // its pads to the root, it never deletes them. Server detail (e.g.
+    // the 409 on a name collision) is surfaced, not swallowed.
+    const folderRequest = async (
+        method: 'PUT' | 'DELETE', body: { folder: string; name?: string },
+    ): Promise<{ folders: string[]; pads_moved_to_root?: number }> => {
+        const res = await apiFetch('/api/users/folders', {
+            method, headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+        if (!res.ok) {
+            const detail = await res.json().catch(() => null);
+            throw new Error(
+                typeof detail?.detail === 'string'
+                    ? detail.detail
+                    : 'Folder update failed',
+            );
+        }
+        return res.json();
+    };
+    const onFolderSuccess = ({ folders }: { folders: string[] }) => {
+        queryClient.setQueryData<PadResponse>(['padTabs'],
+            old => old ? { ...old, folders } : old);
+        queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+    };
+    const renameFolderMutation = useMutation({
+        mutationFn: (body: { folder: string; name: string }) =>
+            folderRequest('PUT', body),
+        onSuccess: onFolderSuccess,
+    });
+    const deleteFolderMutation = useMutation({
+        mutationFn: (body: { folder: string }) => folderRequest('DELETE', body),
+        onSuccess: onFolderSuccess,
+    });
+
     const createDailyNote = async () => {
         let res: Response;
         try {
@@ -738,6 +774,10 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         updateTags: updateTagsMutation.mutate,
         updateFolder: updateFolderMutation.mutate,
         createFolder: createFolderMutation.mutateAsync,
+        renameFolder: (folder: string, name: string) =>
+            renameFolderMutation.mutateAsync({ folder, name }),
+        deleteFolder: (folder: string) =>
+            deleteFolderMutation.mutateAsync({ folder }),
         selectTab,
         refetchTabs: () => queryClient.invalidateQueries({ queryKey: ['padTabs'] }),
     };

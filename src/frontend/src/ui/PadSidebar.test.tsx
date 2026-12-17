@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PadSidebar from './PadSidebar';
-import { ToastProvider } from './primitives';
+import { ConfirmProvider, ToastProvider } from './primitives';
 import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
 import { fetchStats } from '../lib/reviewApi';
 
@@ -463,5 +463,62 @@ describe('PadSidebar honest bulk delete', () => {
     await waitFor(() => expect(screen.getByText(/sidebar\.bulkDeleteFailed/)).toBeInTheDocument());
     expect(screen.queryByText(/sidebar\.bulkDeleted/)).not.toBeInTheDocument();
     await waitFor(() => expect(document.querySelectorAll('.pad-sidebar__item--multiselected')).toHaveLength(2));
+  });
+});
+
+describe('PadSidebar folder rename/delete', () => {
+  function renderSidebar(overrides: Partial<React.ComponentProps<typeof PadSidebar>> = {}) {
+    return render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <PadSidebar {...baseProps(overrides)} />
+        </ConfirmProvider>
+      </ToastProvider>,
+    );
+  }
+
+  it('renames an own folder inline', async () => {
+    const onRenameFolder = vi.fn(async () => ({}));
+    renderSidebar({
+      tabs: [tab({ folder: 'Maker' })],
+      folders: ['Maker'],
+      onRenameFolder,
+      onDeleteFolder: vi.fn(async () => ({ pads_moved_to_root: 1 })),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'sidebar.renameFolder' }));
+    const input = screen.getByLabelText('sidebar.folderName');
+    fireEvent.change(input, { target: { value: 'Atelier' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onRenameFolder).toHaveBeenCalledWith('Maker', 'Atelier'));
+  });
+
+  it('deletes an own folder only after confirmation', async () => {
+    const onDeleteFolder = vi.fn(async () => ({ pads_moved_to_root: 1 }));
+    renderSidebar({
+      tabs: [tab({ folder: 'Maker' })],
+      folders: ['Maker'],
+      onRenameFolder: vi.fn(async () => ({})),
+      onDeleteFolder,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'sidebar.deleteFolderNamed' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'common.cancel' }));
+    expect(onDeleteFolder).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'sidebar.deleteFolderNamed' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'sidebar.deleteFolder' }));
+    await waitFor(() => expect(onDeleteFolder).toHaveBeenCalledWith('Maker'));
+  });
+
+  it('offers no rename/delete for a folder that only holds shared pads', () => {
+    renderSidebar({
+      tabs: [tab({ folder: 'Partagé', ownerId: 'user-2' })],
+      folders: [],
+      onRenameFolder: vi.fn(async () => ({})),
+      onDeleteFolder: vi.fn(async () => ({ pads_moved_to_root: 0 })),
+    });
+    expect(screen.queryByRole('button', { name: 'sidebar.renameFolder' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'sidebar.deleteFolderNamed' })).toBeNull();
+    // Sharing management stays available for that folder.
+    expect(screen.getByRole('button', { name: 'sidebar.shareFolder' })).toBeInTheDocument();
   });
 });
