@@ -15,7 +15,10 @@
 # the environment, and never deletes anything it did not create itself.
 #
 # Scratch server (choose one)
-#   default  : a disposable pinned `postgres:16.16-bookworm` container, no published port, no volume.
+#   default  : a disposable pinned `pgvector/pgvector:0.8.7-pg16` container
+#     (same digest as production, VERIFY_PG_IMAGE overrides), no published
+#     port, no volume. A plain postgres image cannot restore a production
+#     dump: it lacks the `vector` extension (proven 2026-12-17, issue #110).
 #   VERIFY_PG_HOST (+ VERIFY_PG_PORT, VERIFY_PG_USER, VERIFY_PG_PASSWORD): an
 #     existing scratch PostgreSQL you do not care about (CI, laptop). A fresh
 #     database named restore_verify_* is created and dropped there.
@@ -58,6 +61,7 @@ else
   MODE=docker
   command -v docker >/dev/null 2>&1 || fail "Docker is required (or set VERIFY_PG_HOST for a scratch server)"
   CONTAINER="alcove-restore-verify-$$"
+  SCRATCH_IMAGE=${VERIFY_PG_IMAGE:-pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f}
   # Throwaway credentials for a container that is never reachable from outside.
   SCRATCH_PW=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
   pg() { docker exec -i -e PGPASSWORD="$SCRATCH_PW" "$CONTAINER" psql -X -q -v ON_ERROR_STOP=1 -U postgres "$@"; }
@@ -66,7 +70,7 @@ else
   # Install cleanup before creating anything, and give the scratch DB no
   # network access. Restore and checks use only its local Unix socket.
   trap cleanup EXIT INT TERM
-  docker run -d --rm --network none --name "$CONTAINER" -e POSTGRES_PASSWORD="$SCRATCH_PW" postgres:16.16-bookworm@sha256:8689d381567b857f523c0ec651a5b9143b352dc8b6c96c6823c566ba54a7458a >/dev/null
+  docker run -d --rm --network none --name "$CONTAINER" -e POSTGRES_PASSWORD="$SCRATCH_PW" "$SCRATCH_IMAGE" >/dev/null
   i=0
   # The official image briefly starts a temporary server to initialize the
   # data directory, then shuts it down and launches the real server. `pg_isready`

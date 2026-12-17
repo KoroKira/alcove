@@ -50,6 +50,11 @@ jobs:
       - name: Retention tooling tests
         run: python scripts/test-retention-disk.py
 
+      # Issue #110: restore-drill scratch image must stay the production
+      # pgvector pin (a plain postgres image cannot restore prod dumps).
+      - name: Restore drill image guard
+        run: sh scripts/test-verify-restore-image.sh
+
       # Issue #55 budget guard: backend canvas hot paths on synthetic
       # 1k/5k/10k-element pads. Budgets are loose (see the script); this
       # catches order-of-magnitude regressions, not hardware noise.
