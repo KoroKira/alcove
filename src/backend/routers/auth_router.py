@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 from config import (FRONTEND_URL, STATIC_DIR, PAD_DEV_MODE, ALCOVE_DEMO_MODE)
 from dependencies import get_session_domain
 from dependencies import optional_auth, require_admin, UserSession
-from domain.session import Session
+from domain.session import Session, code_challenge_s256, generate_code_verifier
 from database.database import async_session
 from domain.user import User
 
@@ -82,14 +82,24 @@ async def login(
 
     session_id = secrets.token_urlsafe(32)
     state_nonce = secrets.token_urlsafe(32)
+    # PKCE S256 + OIDC nonce (issue #257): verifier and nonce stay in the
+    # one-time server-side state record; only the challenge and the nonce
+    # travel in the authorization URL.
+    code_verifier = generate_code_verifier()
+    oidc_nonce = secrets.token_urlsafe(32)
     return_mode = "popup" if popup == "1" else "default"
-    if not await session_domain.set_oauth_state(state_nonce, session_id, return_mode):
+    if not await session_domain.set_oauth_state(
+        state_nonce, session_id, return_mode, code_verifier, oidc_nonce
+    ):
         raise HTTPException(status_code=500, detail="Could not start authentication")
 
-    auth_url = session_domain.get_auth_url(state_nonce)
+    auth_url = session_domain.get_auth_url(
+        state_nonce, code_challenge_s256(code_verifier), oidc_nonce
+    )
 
     if kc_idp_hint:
-        auth_url = f"{auth_url}&kc_idp_hint={kc_idp_hint}"
+        from urllib.parse import quote
+        auth_url = f"{auth_url}&kc_idp_hint={quote(kc_idp_hint, safe='')}"
 
     response = RedirectResponse(auth_url)
     response.set_cookie('session_id', session_id, httponly=True, samesite='lax',
@@ -105,7 +115,12 @@ async def callback(
     session_domain: Session = Depends(get_session_domain)
 ):
     pending = await session_domain.consume_oauth_state(state)
-    if not pending or not pending.get("session_id"):
+    if (
+        not pending
+        or not pending.get("session_id")
+        or not pending.get("code_verifier")
+        or not pending.get("nonce")
+    ):
         # A browser callback is a navigation, so returning FastAPI's raw JSON
         # error leaves users with no way to recover. Send them back to the app
         # with a non-sensitive, actionable message; a new login will issue a
@@ -123,14 +138,24 @@ async def callback(
                 'client_id': session_domain.oidc_config['client_id'],
                 'client_secret': session_domain.oidc_config['client_secret'],
                 'code': code,
-                'redirect_uri': session_domain.oidc_config['redirect_uri']
+                'redirect_uri': session_domain.oidc_config['redirect_uri'],
+                # PKCE: proves this callback is the attempt that minted
+                # the challenge sent to Keycloak (issue #257).
+                'code_verifier': pending["code_verifier"],
             }
         )
-        
+
         if token_response.status_code != 200:
             raise HTTPException(status_code=400, detail="Auth failed")
-        
+
         token_data = token_response.json()
+
+        # OIDC nonce: the ID token must answer this exact login attempt.
+        if not session_domain.verify_id_token_nonce(
+            token_data.get('id_token', ''), pending["nonce"]
+        ):
+            logger.warning("OIDC callback rejected: ID token nonce check failed")
+            return RedirectResponse("/?auth_error=state", status_code=303)
         expiry = token_data['refresh_expires_in']
         
         # Store the token data in Redis

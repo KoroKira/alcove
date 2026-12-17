@@ -38,14 +38,25 @@ class SessionData(TypedDict, total=False):
     events: List[SessionEvent]
 
 
-class OAuthStateRecord(TypedDict):
-    """Short-lived OIDC flow record written by ``set_oauth_state``."""
+class OAuthStateRecord(TypedDict, total=False):
+    """Short-lived OIDC flow record written by ``set_oauth_state``.
+
+    ``code_verifier`` (PKCE, RFC 7636) and ``nonce`` (OIDC Core §3.1.2.1)
+    are minted per login attempt, kept only in this one-time Redis record
+    (600 s TTL, hashed key, consumed with GETDEL) and never sent to the
+    browser: the browser only sees the S256 ``code_challenge`` and the
+    ``nonce`` in the authorization URL.
+    """
 
     session_id: str
     return_mode: str
+    code_verifier: str
+    nonce: str
 
+import base64
 import json
 import logging
+import secrets
 import time
 import hashlib
 import jwt
@@ -54,6 +65,23 @@ import httpx
 from redis.asyncio import Redis as AsyncRedis
 
 logger = logging.getLogger(__name__)
+
+
+def generate_code_verifier() -> str:
+    """Mint a PKCE code verifier (RFC 7636 §4.1).
+
+    64 random bytes base64url-encoded without padding give an 86-character
+    verifier drawn only from the unreserved set ``[A-Z a-z 0-9 - . _ ~]``
+    (``token_urlsafe`` never emits ``.``/``~``, which is fine), inside the
+    required 43-128 character window.
+    """
+    return secrets.token_urlsafe(64)
+
+
+def code_challenge_s256(code_verifier: str) -> str:
+    """S256 code challenge: base64url(SHA-256(verifier)) without padding."""
+    digest = hashlib.sha256(code_verifier.encode("ascii")).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
 class Session:
@@ -137,18 +165,33 @@ class Session:
         digest = hashlib.sha256(state.encode("utf-8")).hexdigest()
         return f"oauth_state:{digest}"
 
-    async def set_oauth_state(self, state: str, session_id: str, return_mode: str) -> bool:
+    async def set_oauth_state(
+        self,
+        state: str,
+        session_id: str,
+        return_mode: str,
+        code_verifier: str,
+        nonce: str,
+    ) -> bool:
         """Store one short-lived OIDC flow, independent of the browser session cookie.
 
         Browsers share cookies across tabs. A second login attempt can therefore
         replace session_id while the first tab is at the identity provider. The
         callback must resolve the session from its own one-time state instead.
+        The PKCE verifier and the OIDC nonce ride in the same one-time
+        record so a callback can only redeem the code minted for this exact
+        attempt (issue #257).
         """
         try:
             await self.redis_client.setex(
                 self._oauth_state_key(state),
                 600,
-                json.dumps({"session_id": session_id, "return_mode": return_mode}),
+                json.dumps({
+                    "session_id": session_id,
+                    "return_mode": return_mode,
+                    "code_verifier": code_verifier,
+                    "nonce": nonce,
+                }),
             )
             return True
         except Exception:
@@ -166,12 +209,15 @@ class Session:
             logger.exception("Error consuming OIDC state")
         return None
 
-    def get_auth_url(self, state: str) -> str:
+    def get_auth_url(self, state: str, code_challenge: str, nonce: str) -> str:
         """
         Generate the authentication URL for OIDC login.
-        
-        Returns:
-            The authentication URL
+
+        Always carries PKCE S256 (``code_challenge`` +
+        ``code_challenge_method=S256``) and an OIDC ``nonce`` (issue #257):
+        the matching verifier/nonce stay server-side in the one-time state
+        record, so an intercepted authorization code cannot be redeemed
+        without them, even though this is a confidential client.
         """
         auth_url = f"{self.oidc_config['server_url']}/realms/{self.oidc_config['realm']}/protocol/openid-connect/auth"
         from urllib.parse import urlencode
@@ -181,8 +227,39 @@ class Session:
             'redirect_uri': self.oidc_config['redirect_uri'],
             'scope': 'openid profile email',
             'state': state,
+            'nonce': nonce,
+            'code_challenge': code_challenge,
+            'code_challenge_method': 'S256',
         }
         return f"{auth_url}?{urlencode(params)}"
+
+    def verify_id_token_nonce(self, id_token: str, expected_nonce: str) -> bool:
+        """Verify the ID token signature/issuer/audience and its nonce.
+
+        Returns False (never raises) on any mismatch so the callback can
+        fail the login closed without leaking which check tripped.
+        """
+        if not id_token or not expected_nonce:
+            return False
+        try:
+            jwks_client = self._get_jwks_client()
+            signing_key = jwks_client.get_signing_key_from_jwt(id_token)
+            claims = jwt.decode(
+                id_token,
+                signing_key.key,
+                algorithms=["RS256"],
+                audience=self.oidc_config['client_id'],
+                issuer=f"{self.oidc_config['server_url']}/realms/{self.oidc_config['realm']}",
+            )
+        except Exception:
+            # Never log token material or claim values.
+            logger.warning("ID token verification failed")
+            return False
+        azp = claims.get("azp")
+        if azp is not None and azp != self.oidc_config['client_id']:
+            return False
+        actual = claims.get("nonce")
+        return isinstance(actual, str) and secrets.compare_digest(actual, expected_nonce)
 
     def get_token_url(self) -> str:
         """

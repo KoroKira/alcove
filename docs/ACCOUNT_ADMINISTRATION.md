@@ -87,3 +87,15 @@ request; otherwise requests are visible in Settings and logged server-side.
 Rollback: remove those env vars (acceptance returns 503, existing accounts
 unaffected), revert the merge, and drop the two invitation tables via the
 migration downgrade if desired.
+
+## MFA (TOTP) et perte de facteur
+
+Guide complet : [MFA_PKCE.md](MFA_PKCE.md). En résumé : chaque utilisateur
+peut activer un TOTP et des codes de récupération depuis la console de
+compte Keycloak ; l'opérateur impose l'enrôlement aux comptes `admin` via
+`scripts/configure-keycloak-mfa.sh --apply --enforce-admins` (dry-run par
+défaut, décision explicite, jamais automatique). La réinitialisation d'un
+facteur perdu exige une vérification d'identité hors canal, la suppression
+des credentials `otp` **et** `recovery-authn-codes`, puis la réimposition
+immédiate de l'enrôlement : elle ne doit jamais rouvrir un accès par mot
+de passe seul pour un admin.

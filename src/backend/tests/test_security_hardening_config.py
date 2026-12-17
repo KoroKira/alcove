@@ -133,3 +133,38 @@ def test_landing_csp_connect_src_allows_self_and_app():
                 r"\.(?:self|none|unsafe-inline|unsafe-eval)\.",
                 path.read_text(errors="ignore"),
             ), path
+
+
+def test_otp_policy_is_versioned_in_both_realms():
+    # Issue #257: TOTP must be activable on a fresh install without console
+    # archaeology; the policy scalars ride in the versioned realm files.
+    for name in REALM_FILES:
+        realm = load_realm(name)
+        assert realm["otpPolicyType"] == "totp", name
+        assert realm["otpPolicyAlgorithm"] == "HmacSHA1", name
+        assert realm["otpPolicyDigits"] == 6, name
+        assert realm["otpPolicyPeriod"] == 30, name
+        # A code must not be replayable inside its validity window.
+        assert realm["otpPolicyCodeReusable"] is False, name
+
+
+def test_setup_sh_creates_client_with_pkce_s256_enforced():
+    setup = (REPO_ROOT / "scripts" / "setup.sh").read_text()
+    assert '"pkce.code.challenge.method":"S256"' in setup
+
+
+def test_mfa_script_is_dry_run_by_default_and_never_prints_password():
+    script_path = REPO_ROOT / "scripts" / "configure-keycloak-mfa.sh"
+    assert script_path.is_file()
+    script = script_path.read_text()
+    assert "--apply" in script
+    assert "dry run" in script.lower()
+    # Enforcing enrolment on admins is a separate, explicit step: applying
+    # the configuration must never lock an operator out by itself.
+    assert "--enforce-admins requires --apply" in script
+    for line in script.splitlines():
+        if "KEYCLOAK_ADMIN_PASSWORD" in line:
+            assert "printf" not in line and "echo" not in line, line
+    # The script must never delete a credential: factor reset is a manual,
+    # identity-checked operator procedure (docs/MFA_PKCE.md).
+    assert "-X DELETE" not in script and "api DELETE" not in script
