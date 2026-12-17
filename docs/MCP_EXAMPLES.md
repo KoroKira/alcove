@@ -2,7 +2,10 @@
 
 Alcove exposes a Streamable HTTP MCP server at `https://YOUR-ALCOVE/mcp`.
 These examples use a personal scoped key. Replace `YOUR-ALCOVE` with your own
-host; on the Codicam instance the endpoint is `https://alcove.codicam.fr/mcp`.
+host; on the Codicam instance the endpoint is `https://app-alcove.codicam.fr/mcp`.
+(`alcove.codicam.fr` is the landing page and only 301-redirects `/mcp`;
+not every MCP client follows a 301 on POST, so configure `app-alcove`
+directly.)
 
 ![An agent writing a note in Alcove through MCP](assets/mcp-agent.gif)
 
