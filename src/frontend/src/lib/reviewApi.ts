@@ -8,6 +8,15 @@
 import { api } from '../api/client';
 import { FSRSCard, Rating, today } from './fsrs';
 
+/** Fired after a successful queue mutation (cards saved/graded) so
+ *  passive counters — the sidebar flashcards badge — can refresh from
+ *  the server instead of trusting a local snapshot. */
+export const REVIEW_QUEUE_CHANGED_EVENT = 'alcove:review-queue-changed';
+
+function notifyQueueChanged(): void {
+  try { window.dispatchEvent(new Event(REVIEW_QUEUE_CHANGED_EVENT)); } catch { /* non-browser */ }
+}
+
 export interface ReviewCard {
   id: string;
   pad_id: string | null;
@@ -62,13 +71,16 @@ export async function fetchQueue(
 }
 
 export async function saveCards(cards: CardToSave[]): Promise<{ cards: ReviewCard[]; created: number; existing: number }> {
-  return api.post('/api/review/cards', { body: { cards, today: today() } });
+  const data = await api.post<{ cards: ReviewCard[]; created: number; existing: number }>('/api/review/cards', { body: { cards, today: today() } });
+  notifyQueueChanged();
+  return data;
 }
 
 export async function gradeCard(id: string, rating: Rating): Promise<ReviewCard> {
   const data = await api.post<{ card: ReviewCard }>(`/api/review/cards/${id}/grade`, {
     body: { rating, today: today() },
   });
+  notifyQueueChanged();
   return data.card;
 }
 
@@ -115,9 +127,11 @@ export async function saveQuizResults(
   padId?: string | null,
   padTitle?: string | null,
 ): Promise<{ created: number; existing: number; graded: number }> {
-  return api.post('/api/review/quiz-results', {
+  const data = await api.post<{ created: number; existing: number; graded: number }>('/api/review/quiz-results', {
     body: { results, pad_id: padId ?? null, pad_title: padTitle ?? null, today: today() },
   });
+  notifyQueueChanged();
+  return data;
 }
 
 /**

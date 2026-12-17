@@ -45,7 +45,7 @@ import {
   Archive,
 } from 'lucide-react';
 import { LANGUAGES, setLanguage, type LangCode } from '../i18n';
-import { getDueCounts } from '../lib/reviewActivity';
+import { useDueFlashcards } from '../hooks/useDueFlashcards';
 import type { BulkDeleteResult, Tab } from '../hooks/usePadTabs';
 import TabContextMenu from './TabContextMenu';
 import ShareDialog from './ShareDialog';
@@ -197,21 +197,11 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   const [tagsExpanded, setTagsExpanded] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
 
-  // Flashcards due today (FSRS-5 state lives in localStorage — see
-  // FlashcardStudio / lib/reviewActivity.ts). Was reading the legacy SM-2 key
-  // (`alcove-quiz-sm2`) here, which the FSRS migration stopped writing to —
-  // the badge silently went stale for any card created after that switch.
-  const [dueFlashcards, setDueFlashcards] = useState(0);
-  useEffect(() => {
-    const count = () => {
-      try { setDueFlashcards(getDueCounts().today); }
-      catch { setDueFlashcards(0); }
-    };
-    count();
-    const id = setInterval(count, 60_000);
-    window.addEventListener('storage', count);
-    return () => { clearInterval(id); window.removeEventListener('storage', count); };
-  }, []);
+  // Flashcards due today: server count (fetchStats, the same source as
+  // ReviewDashboard) via useDueFlashcards. Was counting the legacy
+  // localStorage FSRS map, which the server-side queue no longer writes
+  // to — the badge silently disagreed with the review dashboard.
+  const dueFlashcards = useDueFlashcards(isAuthenticated);
   const [shareFolder, setShareFolder] = useState<string | null>(null);
   // A folder whose pads all belong to one other user is that user's
   // folder: a folder admin manages it by naming the owner (#63).

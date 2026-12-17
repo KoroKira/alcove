@@ -4,6 +4,17 @@ import userEvent from '@testing-library/user-event';
 import PadSidebar from './PadSidebar';
 import { ToastProvider } from './primitives';
 import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
+import { fetchStats } from '../lib/reviewApi';
+
+// The flashcards badge reads the server queue stats (fetchStats); keep it
+// deterministic and offline in tests.
+vi.mock('../lib/reviewApi', () => ({
+  fetchStats: vi.fn(async () => ({
+    total: 0, due: { today: 0, this_week: 0, next_week: 0 },
+    answered: 0, correct: 0, streak: 0, activity: [],
+  })),
+  REVIEW_QUEUE_CHANGED_EVENT: 'alcove:review-queue-changed',
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'fr' } }),
@@ -60,6 +71,27 @@ describe('PadSidebar', () => {
     // Sidebar chrome present — the "new note" button always exists.
     // No specific tab entries rendered.
     expect(document.querySelector('.pad-sidebar')).toBeInTheDocument();
+  });
+
+  it('shows the server due count as the review badge, not a localStorage count', async () => {
+    localStorage.setItem('alcove-quiz-fsrs', JSON.stringify({
+      stale: { due: 0, stability: 1, difficulty: 5, reps: 1, lapses: 0, state: 'review', lastReview: 0 },
+    }));
+    vi.mocked(fetchStats).mockResolvedValueOnce({
+      total: 4, due: { today: 4, this_week: 1, next_week: 0 },
+      answered: 0, correct: 0, streak: 0, activity: [],
+    });
+    render(<PadSidebar {...baseProps({
+      nav: {
+        active: null,
+        onHome: vi.fn(), onSearch: vi.fn(), onChat: vi.fn(), onGraph: vi.fn(),
+        onReview: vi.fn(), onFavorites: vi.fn(), onAdd: vi.fn(), onTheme: vi.fn(),
+      },
+    })} />);
+    // Server says 4 due; the stale local map would have said 1.
+    expect(await screen.findByText('4')).toBeInTheDocument();
+    expect(screen.queryByText('1')).not.toBeInTheDocument();
+    localStorage.removeItem('alcove-quiz-fsrs');
   });
 
   it('renders each tab and calls onSelectPad on click', async () => {
