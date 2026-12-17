@@ -37,6 +37,7 @@ import { apiFetch, apiV1 } from './api/client';
 import { useWorkspaceScope } from './hooks/useWorkspaceScope';
 import { filterByWorkspaceIds, setWorkspaceScope } from './lib/workspaceScope';
 import type { TextAnchor } from './lib/commentAnchors';
+import { isCommentsToggleVisible } from './lib/commentsToggleVisibility';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import OfflineBanner from './ui/OfflineBanner';
@@ -981,8 +982,32 @@ export default function App() {
         /></Suspense>
       )}
 
-      {/* ── Pad comments (#73): floating toggle + thread panel ── */}
-      {isAuthenticated && selectedTabId && !dashboardOpen && !commentsOpen && (
+      {/* ── Pad comments (#73): floating toggle + thread panel ──
+          The toggle is fixed bottom-right, so it must only show while
+          the pad itself is the visible surface. Over the Assistant it
+          completely covered the "Envoyer" button; the same applied to
+          the graph, review, AI panel, presentation and modal dialogs. */}
+      {isAuthenticated && selectedTabId && !commentsOpen && isCommentsToggleVisible({
+        dashboardOpen,
+        graphOpen,
+        chatViewOpen,
+        reviewDashboardOpen,
+        flashcardStudioOpen,
+        aiOpen,
+        presentationMode,
+        padPresentation,
+        onboardingOpen,
+        trashOpen,
+        accountOpen,
+        settingsOpen,
+        commandPaletteOpen,
+        quickCaptureOpen,
+        unifiedAddOpen,
+        themePickerOpen,
+        shortcutOpen,
+        libraryHealthOpen,
+        docTemplateOpen,
+      }) && (
         <button
           type="button"
           className="comments-toggle"
