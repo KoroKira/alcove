@@ -1060,6 +1060,43 @@ def _rank_candidates(query: str, emb: Optional[List[float]], candidates, top_k: 
     return fuse(candidates, top_k)
 
 
+async def _augment_live_text(session: AsyncSession, candidates, query: str) -> None:
+    """Give exact-word search the pads' live text, not only indexed chunks.
+
+    A note saved seconds ago (embedding still debounced/running, or Ollama
+    down) has no chunk — or a stale one — so chunk-only lexical search
+    missed it while an unrelated indexed pad filled the results (launch
+    audit 2026-12-17). Prefilter in SQL on the raw data, verify on the
+    extracted text, newest pads first, bounded.
+    """
+    from sqlalchemy import String, cast, or_
+    from types import SimpleNamespace
+    from services.hybrid_search import accent_regex, excerpt_around, matched_terms, query_terms
+
+    terms = query_terms(query)
+    if not terms or not candidates:
+        return
+    patterns = [accent_regex(t) for t in terms]
+    data_text = cast(PadStore.data, String)
+    rows = (await session.execute(
+        sa_select(PadStore.id, PadStore.pad_type, PadStore.data)
+        .where(
+            PadStore.id.in_([c.pad_id for c in candidates]),
+            or_(*[data_text.op("~*")(p) for p in patterns]),
+        )
+        .order_by(PadStore.updated_at.desc())
+        .limit(50)
+    )).all()
+    by_id = {c.pad_id: c for c in candidates}
+    for row in rows:
+        cand = by_id.get(row.id)
+        if cand is None:
+            continue
+        text = extract_text_from_pad(SimpleNamespace(pad_type=row.pad_type, data=row.data))
+        if text and matched_terms(text, terms):
+            cand.exact_text = excerpt_around(text, terms, width=4000)
+
+
 async def _tool_search_pads(
     args: SearchPadsArgs, user_id: UUID, session: AsyncSession,
     bound_workspace_id: Optional[UUID] = None,
@@ -1097,11 +1134,15 @@ async def _tool_search_pads(
                 cand.semantic = float(row.score)
                 cand.best_chunk = row.chunk_text
     has_index = any(c.chunks for c in candidates)
+    # Exact words must also reach fresh/stale pads whose chunks do not
+    # reflect the live text yet; this runs before ranking so a weak
+    # semantic hit can no longer crowd out an exact fresh match.
+    await _augment_live_text(session, candidates, query)
     notice = None
     if not emb:
         notice = "Semantic search is unavailable (embedding service unreachable); showing keyword matches."
     elif not has_index:
-        notice = "The workspace has no semantic index yet (open pads in Alcove to index them); showing keyword matches."
+        notice = "No semantic index yet (indexing runs automatically on save); showing keyword matches."
     top = await run_in_threadpool(
         _rank_candidates, query, emb if has_index else None, candidates, top_k,
         use_pgvector,

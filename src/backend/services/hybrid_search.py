@@ -25,7 +25,15 @@ from typing import Iterable, Optional, Sequence
 
 LEXICAL_WEIGHT = 0.6      # nomic-style cosines are compressed (0.45-0.75): words decide ties
 SEMANTIC_WEIGHT = 0.4
-SEMANTIC_FLOOR = 0.3      # same relevance threshold the semantic-only search used
+SEMANTIC_FLOOR = 0.3      # normalisation anchor for the fused semantic component
+# A pad with no exact word in common needs a genuinely close cosine to be
+# returned at all. Measured with nomic-embed-text (2026-12-17): unrelated
+# French text scores 0.46-0.55 against a question (kanban boilerplate 0.51,
+# a recipe 0.55), a paraphrase of the answer 0.70, the exact note 0.88.
+# The old 0.3 floor sat below that noise band, so search/chat returned an
+# unrelated pad instead of admitting there was no source. Exact-word
+# matches are exempt: lexical > 0 always keeps the candidate.
+SEMANTIC_ONLY_FLOOR = 0.6
 TITLE_WEIGHT = 3.0
 TAG_WEIGHT = 2.0          # tags and folder name
 CONTENT_WEIGHT = 1.0
@@ -77,6 +85,53 @@ def _contains(haystack: str, term: str) -> bool:
         start = idx + 1
 
 
+# Accent classes for building a regex from a folded term, so a SQL
+# prefilter (PostgreSQL ~*) and the Python excerpt finder match "zèbre"
+# when the query typed "zebre" and vice versa.
+_ACCENT_CLASSES = {
+    "a": "[aàâäáãå]", "c": "[cç]", "e": "[eéèêë]", "i": "[iíìîï]",
+    "n": "[nñ]", "o": "[oóòôöõ]", "u": "[uúùûü]", "y": "[yýÿ]",
+    "ae": "(?:ae|æ)", "oe": "(?:oe|œ)",
+}
+
+
+def accent_regex(term: str) -> str:
+    """Case/accent-insensitive regex source for one folded query term."""
+    out, i = [], 0
+    while i < len(term):
+        pair = term[i:i + 2]
+        if pair in _ACCENT_CLASSES:
+            out.append(_ACCENT_CLASSES[pair])
+            i += 2
+        else:
+            out.append(_ACCENT_CLASSES.get(term[i], re.escape(term[i])))
+            i += 1
+    return "".join(out)
+
+
+def matched_terms(text: str, terms: dict[str, tuple[str, ...]]) -> list[str]:
+    """Query terms present as whole words in text (accent-insensitive).
+
+    Unlike score_lexical's content pass this folds the text, so it is meant
+    for the small prefiltered set of fresh/unindexed pads, not every chunk.
+    """
+    folded = fold(text)
+    return [t for t in terms if _contains(folded, t)]
+
+
+def excerpt_around(text: str, terms: dict[str, tuple[str, ...]], width: int = 1200) -> str:
+    """Window of text around the first exact term hit (head if none)."""
+    text = text or ""
+    if len(text) <= width:
+        return text
+    pattern = "|".join(accent_regex(t) for t in terms) if terms else ""
+    match = re.search(pattern, text, re.IGNORECASE) if pattern else None
+    if match is None:
+        return text[:width]
+    start = max(0, match.start() - width // 3)
+    return text[start:start + width]
+
+
 @dataclass
 class PadCandidate:
     """Everything the ranking knows about one readable pad."""
@@ -85,6 +140,7 @@ class PadCandidate:
     folder: Optional[str] = None
     tags: Sequence[str] = ()
     chunks: list = field(default_factory=list)       # [(chunk_text, embedding)]
+    exact_text: Optional[str] = None                 # live-text excerpt (fresh/stale pad)
     semantic: float = 0.0
     best_chunk: Optional[str] = None
     lexical: float = 0.0
@@ -140,6 +196,13 @@ def score_lexical(terms: dict[str, tuple[str, ...]], candidates: Iterable[PadCan
             content_terms.update(found)
             if len(found) > best_chunk_hits:
                 best_chunk, best_chunk_hits = text, len(found)
+        if cand.exact_text:
+            # Live text of a fresh/stale pad: fold it (bounded, prefiltered
+            # set) so an accentless query still matches accented content.
+            found = matched_terms(cand.exact_text, terms)
+            content_terms.update(found)
+            if len(found) >= best_chunk_hits and found:
+                best_chunk, best_chunk_hits = cand.exact_text, len(found)
         for term in terms:
             weight = 0.0
             if _contains(title, term):
@@ -151,7 +214,7 @@ def score_lexical(terms: dict[str, tuple[str, ...]], candidates: Iterable[PadCan
             if weight:
                 hits[term] = weight
                 df[term] += 1
-        if best_chunk is not None and cand.best_chunk is None:
+        if best_chunk is not None and (cand.best_chunk is None or best_chunk is cand.exact_text):
             cand.best_chunk = best_chunk
         per_pad.append(hits)
     n = len(cands)
@@ -166,7 +229,7 @@ def score_lexical(terms: dict[str, tuple[str, ...]], candidates: Iterable[PadCan
 
 def fuse(candidates: Iterable[PadCandidate], top_k: int) -> list[PadCandidate]:
     """Weighted fusion of normalised semantic and lexical scores, best first."""
-    cands = [c for c in candidates if c.semantic > SEMANTIC_FLOOR or c.lexical > 0]
+    cands = [c for c in candidates if c.semantic > SEMANTIC_ONLY_FLOOR or c.lexical > 0]
     if not cands:
         return []
     max_sem = max(c.semantic for c in cands)

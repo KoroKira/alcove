@@ -155,4 +155,33 @@ describe('RAG answer evidence prompt', () => {
     expect(chunks).toEqual(['The exact marker string is “ALCOVE_SMOKE_20261024: autosave and retrieval verification.” [[1]].']);
     expect(streamLocalOllamaChat).not.toHaveBeenCalled();
   });
+
+  it('sends the exact question for lexical retrieval and admits when no source is found', async () => {
+    vi.mocked(oneShotLocalOllama).mockResolvedValueOnce('{"queries":[]}');
+    const knnBodies: unknown[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url === '/api/ai/ollama/api/embed') {
+        return new Response(JSON.stringify({ embeddings: [[0.1, 0.2]] }), { status: 200 });
+      }
+      if (url === '/api/ai/rag/knn') {
+        knnBodies.push(JSON.parse(String(init?.body || '{}')));
+        return new Response(JSON.stringify({ results: [] }), { status: 200 });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    const chunks: string[] = [];
+    const sources: unknown[] = [];
+
+    await agenticRagChat('llama3.2:latest', 'Quel est le mot de passe du zèbre audit ?', {
+      onChunk: chunk => chunks.push(chunk),
+      onSources: items => sources.push(items),
+    }, { lang: 'fr' });
+
+    // Original question rides along so the server can exact-match fresh,
+    // not-yet-embedded notes; generated sub-queries stay semantic-only.
+    expect(knnBodies[0]).toMatchObject({ query: 'Quel est le mot de passe du zèbre audit ?' });
+    expect(sources).toEqual([[]]);
+    expect(chunks[0]).toContain('aucune source dans tes notes');
+  });
 });

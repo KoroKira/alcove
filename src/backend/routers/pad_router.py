@@ -38,11 +38,22 @@ from application.pads import pad_content
 from application.workspaces import resolve_workspace_scope
 from application.pads import pad_summary
 from services.webhooks import schedule_pad_event
-# schedule_reindex was removed in Phase 3C — the browser drives reindexing
-# now (manual "Réindexer tout" button) since the server no longer has an
-# Ollama to call for embeddings.
 
 pad_router = APIRouter()
+
+
+def _schedule_indexing(pad_id) -> None:
+    """Reindex after a content save (debounced, fail-safe, never blocks).
+
+    Browser indexing is manual only, so without this a note typed in the UI
+    stayed invisible to chat/MCP semantic search until someone pressed
+    "Réindexer tout" — the 2026-12-17 launch audit's fresh-note failure.
+    """
+    try:
+        from services.pad_indexing import schedule_pad_indexing
+        schedule_pad_indexing(pad_id)
+    except Exception:
+        logger.warning("Could not schedule indexing for pad %s", pad_id, exc_info=True)
 
 
 async def _workspace_scope(session, user_id, workspace_id):
@@ -344,6 +355,7 @@ async def _cas_save_pad_data(
         pad.data = new_data
         pad.updated_at = new_updated_at
         await pad.invalidate_cache()
+        _schedule_indexing(pad.id)
         return pad.updated_at
 
     # Always aware-UTC so the value we echo back matches what GET returns
@@ -382,6 +394,7 @@ async def _cas_save_pad_data(
     pad.data = new_data
     pad.updated_at = new_updated_at
     await pad.cache()
+    _schedule_indexing(pad.id)
     return new_updated_at
 
 @pad_router.post("/scratch")
@@ -545,6 +558,7 @@ async def create_new_pad(
             from domain.pad_schema import stamp_schema_version
             pad.data = stamp_schema_version(pad.data)
         await pad.save(session)
+        _schedule_indexing(pad.id)
         schedule_pad_event(pad.owner_id, "pad.created", pad)
         return pad.to_dict()
     except HTTPException:
@@ -1273,6 +1287,7 @@ async def restore_version(
     pad.data = version.data
     await pad.cache()
     await pad.save(session)
+    _schedule_indexing(pad.id)
     return {"ok": True}
 
 

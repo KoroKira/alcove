@@ -208,6 +208,8 @@ export async function searchRag(
     body: JSON.stringify({
       query_embedding: q,
       top_k: topK,
+      // Exact-word half: finds fresh notes whose embedding has not landed.
+      query,
       ...(opts.workspaceId ? { workspace_id: opts.workspaceId } : {}),
     }),
   });
@@ -236,7 +238,7 @@ export async function ragChat(
   const q = await embedText(question, embedModel);
   const knn = await apiFetch('/api/ai/rag/knn', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-    body: JSON.stringify({ query_embedding: q, top_k: topK }),
+    body: JSON.stringify({ query_embedding: q, top_k: topK, query: question }),
     ...(signal ? { signal } : {}),
   });
   if (!knn.ok) throw new Error(`rag/knn ${knn.status}`);
@@ -480,12 +482,18 @@ export async function agenticRagChat(
   // Chunk index isn't exposed by /rag/knn today so we key on the text — for a
   // single owner that's unique in practice (same text under two different
   // indexes is a duplicate we'd want to drop anyway).
-  const perQuery = await Promise.all(queries.map(async (q) => {
+  const perQuery = await Promise.all(queries.map(async (q, i) => {
     try {
       const vec = await embedText(q, embedModel);
       const r = await apiFetch('/api/ai/rag/knn', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-        body: JSON.stringify({ query_embedding: vec, top_k: topKPerSubquery }),
+        // Exact-word retrieval only for the original question (queries[0]):
+        // it reaches fresh notes not embedded yet, without paying a lexical
+        // scan per generated sub-query.
+        body: JSON.stringify({
+          query_embedding: vec, top_k: topKPerSubquery,
+          ...(i === 0 ? { query: question } : {}),
+        }),
         ...(signal ? { signal } : {}),
       });
       if (!r.ok) return [] as RagMatch[];
@@ -563,6 +571,13 @@ export async function agenticRagChat(
   }
 
   // 5. Stream the answer, accumulating for the follow-up call below.
+  // No source retrieved: say so deterministically instead of relying on
+  // the model to admit it (it may still answer from general knowledge).
+  if (!sources.length) {
+    callbacks.onChunk(lang === 'fr'
+      ? 'Je n’ai trouvé aucune source dans tes notes pour cette question.\n\n'
+      : 'I found no source in your notes for this question.\n\n');
+  }
   const answerParts: string[] = [];
   await streamLocalOllamaChat(
     chatModel,
