@@ -1,15 +1,22 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiFetch } from '../api/client';
+import { useAppConfig } from './useAppConfig';
 
 // Same-origin Ollama proxy; an operator can opt into a device-local URL by setting
 // `localStorage.setItem('alcove_ollama_url', 'http://...')`.
 // Explicit 127.0.0.1 (not "localhost") to avoid IPv6-first resolution stalls
 // on macOS where Ollama binds v4-only.
-export function getOllamaUrl(): string {
+function getOllamaOverride(): string | null {
   try {
     const override = localStorage.getItem('alcove_ollama_url');
     if (override && override.trim()) return override.trim().replace(/\/$/, '');
   } catch { /* SSR / privacy mode — fall through */ }
+  return null;
+}
+
+export function getOllamaUrl(): string {
+  const override = getOllamaOverride();
+  if (override) return override;
   // Same-origin proxy: works from every device, avoids mixed-content/PNA and
   // lets the homelab operator choose the inference machine server-side.
   return '/api/ai/ollama';
@@ -64,12 +71,28 @@ export function useOllamaModels(enabled = true): OllamaStatus {
   });
   const defaultRef = useRef<string | null>(null);
 
+  // The public demo runs no Ollama by design (see ollamaEnabled in
+  // /api/app/config): polling the same-origin proxy there only produces a
+  // 503 every 30 s per visitor, which trips the 5xx monitoring. Wait for
+  // the config before the first poll so a demo session never fires one;
+  // a failed config fetch falls back to probing, as before, and an
+  // explicit device-local override always polls the visitor's own Ollama.
+  // Older backends without ollamaEnabled fall back to demoMode.
+  const { config, isConfigError } = useAppConfig(enabled);
+  const hasOverride = getOllamaOverride() !== null;
+  const serverOllamaEnabled = config
+    ? (config.ollamaEnabled ?? !config.demoMode)
+    : undefined;
+  const pollingEnabled = enabled
+    && (hasOverride || isConfigError || serverOllamaEnabled === true);
+  const serverDisabled = enabled && !hasOverride && serverOllamaEnabled === false;
+
   const refresh = useCallback(async () => {
     // Both endpoints sit behind auth (the same-origin Ollama proxy included),
     // so polling before sign-in only produces 401 console errors — e.g. the
     // first-launch onboarding mounts behind the auth modal. Callers that know
     // the session state pass enabled=false until authenticated.
-    if (!enabled) return;
+    if (!pollingEnabled) return;
     // Fetch server-side default model once — cheap, and it lets admins pick
     // the preferred model from an env var without touching client code.
     if (defaultRef.current === null) {
@@ -115,18 +138,20 @@ export function useOllamaModels(enabled = true): OllamaStatus {
         defaultModel: defaultRef.current || 'llama3.2',
       }));
     }
-  }, [enabled]);
+  }, [pollingEnabled]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!pollingEnabled) return;
     refresh();
     // Re-check every 30s so the UI unlocks automatically when the user starts
     // Ollama on their machine after the app was already loaded.
     const id = setInterval(refresh, 30000);
     return () => clearInterval(id);
-  }, [enabled, refresh]);
+  }, [pollingEnabled, refresh]);
 
-  return { ...status, refresh };
+  // Server-disabled (demo) is a known offline state, not "still checking":
+  // AI surfaces render their offline state immediately, with zero requests.
+  return { ...status, available: serverDisabled ? false : status.available, refresh };
 }
 
 /**
