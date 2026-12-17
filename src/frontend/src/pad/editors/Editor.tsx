@@ -8,6 +8,7 @@ import { Tooltip, updateTooltipPosition, getTooltipDiv } from '@atyrode/excalidr
 import SearchableLanguageSelector from './SearchableLanguageSelector';
 import { useHtmlEditor, HtmlEditorControls, defaultHtml, HtmlEditorSplitView } from './HtmlEditor';
 import './Editor.scss';
+import { editorFontSize } from '../../lib/visualViewport';
 
 // Custom tooltip wrapper that positions the tooltip at the top
 const TopTooltip: React.FC<{label: string, children: React.ReactNode}> = ({ label, children }) => {
@@ -59,7 +60,7 @@ const Editor: React.FC<EditorProps> = ({
   options = {
     minimap: { enabled: false },
     scrollBeyondLastLine: false,
-    fontSize: 12,
+    fontSize: editorFontSize(12, typeof window === 'undefined' ? 1024 : window.innerWidth), // >=16px on phones (#117)
     automaticLayout: true
   },
   onChange,

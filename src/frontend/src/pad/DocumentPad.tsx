@@ -16,6 +16,7 @@ import { initVimMode } from 'monaco-vim';
 loader.config({ monaco });
 import { marked } from 'marked';
 import { sanitizeMarkdownHtml } from '../lib/markdownSanitize';
+import { editorFontSize } from '../lib/visualViewport';
 import katex from 'katex';
 import mermaid from 'mermaid';
 import { Link, History, Bookmark, Download, FileText, List, Maximize2, Minimize2, BookOpen, Save, Play, Globe, Terminal, ExternalLink, MessageSquare, MoreHorizontal } from 'lucide-react';
@@ -1853,8 +1854,11 @@ ${renderedHtml}
                 readOnly: versionRestoring,
                 wordWrap: 'on',
                 minimap: { enabled: false },
-                fontSize: 14,
-                lineHeight: 22,
+                // 16px on phones: Monaco's textarea is excluded from the
+                // global anti-iOS-zoom rule, so the editor itself must
+                // not run under 16px there (issue #117).
+                fontSize: editorFontSize(14, window.innerWidth),
+                lineHeight: editorFontSize(14, window.innerWidth) >= 16 ? 24 : 22,
                 padding: { top: 20, bottom: 20 },
                 scrollBeyondLastLine: false,
                 renderLineHighlight: 'none',
