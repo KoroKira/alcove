@@ -111,6 +111,33 @@
 
   &__item-meta { flex: none; font-size: 11px; color: var(--ap-text2, var(--ap-text1)); }
 
+  /* One row per workspace: the switch target plus its settings gear
+     (rename/members dialog). The gear stays visible, not hover-only,
+     so touch and keyboard users reach it the same way. */
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+
+    .ws-switcher__item { flex: 1; min-width: 0; width: auto; }
+  }
+
+  &__gear {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ap-text2, var(--ap-text1));
+    cursor: pointer;
+
+    &:hover { background: var(--ap-bg2); color: var(--ap-text0); }
+    &:focus-visible { outline: 2px solid #534ab7; outline-offset: -2px; }
+  }
+
   &__create {
     display: flex;
     gap: 6px;

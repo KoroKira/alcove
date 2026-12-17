@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronDown, Layers, Plus } from "lucide-react";
+import { Check, ChevronDown, Layers, Plus, Settings } from "lucide-react";
+import WorkspaceSettingsDialog from "./WorkspaceSettingsDialog";
 import { apiRequest } from "../api/client";
 import {
   WORKSPACE_CHANGED_EVENT,
@@ -58,6 +59,7 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
   const [open, setOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [settingsFor, setSettingsFor] = useState<WorkspaceSummary | null>(null);
   const [error, setError] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -240,28 +242,38 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
             {scopeId === null && <Check size={14} aria-hidden="true" />}
           </button>
           {items.map((ws) => (
-            <button
-              key={ws.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={ws.id === scopeId}
-              className="ws-switcher__item"
-              onClick={() => void activate(ws)}
-            >
-              <span className="ws-switcher__mark ws-switcher__mark--sm" aria-hidden="true">
-                {ws.name.trim().charAt(0).toUpperCase() || "A"}
-              </span>
-              <span className="ws-switcher__item-name">{ws.name}</span>
-              <span
-                className="ws-switcher__item-meta"
-                title={t("workspaces.members", { count: ws.member_count })}
+            <div key={ws.id} className="ws-switcher__row">
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={ws.id === scopeId}
+                className="ws-switcher__item"
+                onClick={() => void activate(ws)}
               >
-                {t(`workspaces.role.${ws.role}`)}
-                {" · "}
-                {ws.member_count}
-              </span>
-              {ws.id === scopeId && <Check size={14} aria-hidden="true" />}
-            </button>
+                <span className="ws-switcher__mark ws-switcher__mark--sm" aria-hidden="true">
+                  {ws.name.trim().charAt(0).toUpperCase() || "A"}
+                </span>
+                <span className="ws-switcher__item-name">{ws.name}</span>
+                <span
+                  className="ws-switcher__item-meta"
+                  title={t("workspaces.members", { count: ws.member_count })}
+                >
+                  {t(`workspaces.role.${ws.role}`)}
+                  {" · "}
+                  {ws.member_count}
+                </span>
+                {ws.id === scopeId && <Check size={14} aria-hidden="true" />}
+              </button>
+              <button
+                type="button"
+                className="ws-switcher__gear"
+                aria-label={t("workspaces.settings.manageLabel", { name: ws.name })}
+                title={t("workspaces.settings.manageLabel", { name: ws.name })}
+                onClick={() => { setOpen(false); setSettingsFor(ws); }}
+              >
+                <Settings size={14} aria-hidden="true" />
+              </button>
+            </div>
           ))}
           <div className="ws-switcher__create">
             <input
@@ -284,6 +296,23 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
           </div>
         </div>,
         document.body,
+      )}
+      {settingsFor && (
+        <WorkspaceSettingsDialog
+          workspace={settingsFor}
+          onClose={() => setSettingsFor(null)}
+          onChanged={(updated) => {
+            setItems((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
+            setSettingsFor((prev) => (prev && prev.id === updated.id ? updated : prev));
+          }}
+          onLeft={(workspaceId) => {
+            setItems((prev) => prev.filter((w) => w.id !== workspaceId));
+            if (scopeId === workspaceId) {
+              setScopeId(null);
+              setWorkspaceScope(null);
+            }
+          }}
+        />
       )}
     </div>
   );

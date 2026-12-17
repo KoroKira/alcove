@@ -25,6 +25,16 @@ function mockFetch() {
       const body = JSON.parse(String(init?.body ?? "{}")) as { name: string };
       return { ok: true, status: 201, json: async () => ({ ...team, id: "ws-3", name: body.name, role: "owner", member_count: 1 }) };
     }
+    if (url === "/api/workspaces/ws-1/members" && method === "GET") {
+      return { ok: true, status: 200, json: async () => ({
+        current_user_id: "u1",
+        members: [{ user_id: "u1", username: "alice", email: "alice@example.test", name: "Alice", role: "owner" }],
+      }) };
+    }
+    if (url === "/api/workspaces/ws-1" && method === "PATCH") {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { name: string; description: string | null };
+      return { ok: true, status: 200, json: async () => ({ ...personal, name: body.name, description: body.description }) };
+    }
     return { ok: false, status: 404, json: async () => ({ detail: "not found" }) };
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -119,6 +129,26 @@ describe("WorkspaceSwitcher (#62 lot 1)", () => {
     expect(screen.getByRole("menu")).toBe(menu);
     fireEvent.mouseDown(document.body);
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  });
+
+  it("gear opens workspace settings and a rename reflects in the menu", async () => {
+    mockFetch();
+    render(<WorkspaceSwitcher />);
+    const button = await screen.findByRole("button", { name: /workspaces\.switcherLabel/ });
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole("button", { name: /settings\.manageLabel:Personnel/ }));
+    // Dialog (not the menu) with the member list.
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByText("Alice")).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).toBeNull();
+    fireEvent.change(screen.getByLabelText("workspaces.settings.nameLabel"), {
+      target: { value: "Perso" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "common.save" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "common.close" }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(button);
+    expect(await screen.findByRole("menuitemradio", { name: /Perso/ })).toBeInTheDocument();
   });
 
   it("stays invisible when the API is unavailable", async () => {
