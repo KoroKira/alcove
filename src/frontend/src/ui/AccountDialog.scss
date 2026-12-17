@@ -1,34 +1,7 @@
 .account-dialog {
-  
-  &__wrapper {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: var(--ap-z-overlay);
-  }
-
-  &__title-container {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  &__title {
-    margin: 0;
-    font-size: 1.2rem;
-    font-weight: 600;
-  }
-
   &__content {
-    padding: 1rem;
-    min-height: 200px;
     display: flex;
     flex-direction: column;
-    max-height: 70vh;
-    max-height: 70dvh;
-    overflow-y: auto;
   }
 
   &__loading, &__error {
@@ -37,7 +10,7 @@
     justify-content: center;
     min-height: 200px;
     font-size: 1rem;
-    color: var(--text-primary-color);
+    color: var(--ap-text0);
   }
 
   &__error {
@@ -49,7 +22,7 @@
     align-items: flex-start;
     padding: 1.25rem;
     border-radius: var(--ap-radius-md);
-    background-color: var(--dialog-bg-color);
+    background-color: var(--ap-bg1);
     flex-wrap: wrap;
     gap: 0.75rem;
   }
@@ -63,7 +36,7 @@
     height: 90px;
     border-radius: 50%;
     object-fit: cover;
-    border: 2px solid var(--text-primary-color);
+    border: 2px solid var(--ap-accent);
   }
 
   &__user-info {
@@ -84,7 +57,7 @@
     margin: 0 0 0 0;
     font-size: 1.3rem;
     font-weight: 600;
-    color: var(--text-primary-color);
+    color: var(--ap-text0);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -94,14 +67,14 @@
   &__username {
     margin: 0 0 1.5rem 0;
     font-size: 0.95rem;
-    color: var(--text-secondary-color);
+    color: var(--ap-text2);
   }
   
   &__user-id {
     margin: 0;
     font-size: 0.75rem;
     font-family: var(--ap-font-mono);
-    color: var(--text-secondary-color);
+    color: var(--ap-text2);
     opacity: 0.7;
     overflow-wrap: anywhere;
   }

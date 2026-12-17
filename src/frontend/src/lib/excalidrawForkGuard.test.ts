@@ -53,10 +53,12 @@ describe('excalidraw fork guard (#28)', () => {
 
   it('records the full API surface Alcove uses', () => {
     expect(inventory.filesReferencing).toHaveLength(26);
-    expect(inventory.importStatements).toBe(52);
+    expect(inventory.importStatements).toBe(51); // AccountDialog left the fork Dialog for primitives
     expect(inventory.imports['@atyrode/excalidraw']!.runtime).toContain('Excalidraw');
     // Fork-internal chrome primitives: the suspected upstream blockers.
-    for (const s of ['Dialog', 'Stack', 'Button', 'Section', 'Tooltip', 'getTooltipDiv']) {
+    // (Dialog left this list when AccountDialog moved to the primitives
+    // Dialog so it can open outside the canvas.)
+    for (const s of ['Stack', 'Button', 'Section', 'Tooltip', 'getTooltipDiv']) {
       expect(inventory.imports['@atyrode/excalidraw']!.runtime).toContain(s);
     }
     const props = new Set(Object.values(inventory.excalidrawProps).flat());

@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Dialog } from "@atyrode/excalidraw";
+import { Dialog } from "./primitives";
 import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
 import { useGravatarUrl } from "../lib/gravatar";
 import "./AccountDialog.scss";
@@ -78,25 +78,13 @@ const AccountDialog: React.FC<AccountDialogProps> = ({
     </div>
   );
 
+  // Primitives Dialog (violet tokens, focus trap) instead of the Excalidraw
+  // one: the account overlay now opens from the sidebar/⌘K on any view,
+  // including where no canvas (and no Excalidraw context) is mounted.
   return (
-    <>
-      {modalIsShown && (
-        <div className="account-dialog__wrapper">
-          <Dialog
-            className="account-dialog"
-            size="small"
-            onCloseRequest={handleClose}
-            title={
-              <div className="account-dialog__title-container">
-                <h2 className="account-dialog__title">{t('account.title')}</h2>
-              </div>
-            }
-            closeOnClickOutside={true}
-            children={dialogContent}
-          />
-        </div>
-      )}
-    </>
+    <Dialog open={modalIsShown} onClose={handleClose} title={t('account.title')}>
+      {dialogContent}
+    </Dialog>
   );
 };
 

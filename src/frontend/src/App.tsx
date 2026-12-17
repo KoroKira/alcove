@@ -43,6 +43,12 @@ import OfflineBanner from './ui/OfflineBanner';
 const PresentationMode = lazy(() => import('./ui/PresentationMode'));
 const PadPresentation = lazy(() => import('./ui/PadPresentation'));
 const CommandPalette = lazy(() => import('./ui/CommandPalette'));
+// Account (MCP/webhooks) and Settings (tokens/invitations/restore) used to
+// live only in the Excalidraw hamburger menu, so they were unreachable from
+// the dashboard, documents and every structured pad. They are global
+// overlays now, opened from the sidebar and ⌘K (discoverability fix).
+const AccountDialog = lazy(() => import('./ui/AccountDialog'));
+const SettingsDialog = lazy(() => import('./ui/SettingsDialog'));
 const GraphView = lazy(() => import('./ui/GraphView'));
 import PadSidebar from './ui/PadSidebar';
 import { ConfirmProvider, ToastProvider } from './ui/primitives';
@@ -184,6 +190,8 @@ export default function App() {
   );
   const [dashboardInitialView, setDashboardInitialView] = useState<'pads' | 'templates' | 'favorites'>('pads');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [graphOpen, setGraphOpen] = useState(false);
   const [chatViewOpen, setChatViewOpen] = useState(false);
   // Defaults collapsed on phone-width screens — the sidebar is `position:
@@ -650,6 +658,29 @@ export default function App() {
     setTrashOpen(false);
   };
 
+  // Opening a pad from a global surface (⌘K, Flashcard Studio, library
+  // health) must reveal the pad: selecting it behind the still-open
+  // dashboard looked like the click did nothing.
+  const selectPadAndCloseGlobalViews = (id: string) => {
+    selectTab(id);
+    closeGlobalViews();
+  };
+
+  // Account/settings/export are personal-data surfaces: never offered in
+  // the public read-only demo (config must be known, so they cannot flash
+  // in before demoMode resolves) nor signed out.
+  const canManageAccount = !!isAuthenticated && !!config && !config.demoMode;
+  const openAccount = () => { setAccountOpen(true); closeDrawerOnMobile(); };
+  const openSettings = () => { setSettingsOpen(true); closeDrawerOnMobile(); };
+  // Same full-archive download as the Excalidraw menu item.
+  const exportAllZip = () => {
+    const a = document.createElement('a');
+    a.href = '/api/pad/export/zip';
+    a.download = 'alcove-export.zip';
+    a.click();
+    closeDrawerOnMobile();
+  };
+
   return (
     <ToastProvider>
       <ConfirmProvider>
@@ -681,6 +712,7 @@ export default function App() {
           onReview: () => { closeGlobalViews(); setReviewDashboardOpen(true); closeDrawerOnMobile(); },
           onFavorites: () => { closeGlobalViews(); setDashboardInitialView('favorites'); setDashboardOpen(true); closeDrawerOnMobile(); },
           ...(isAuthenticated ? { onTrash: () => { closeGlobalViews(); setTrashOpen(true); closeDrawerOnMobile(); } } : {}),
+          ...(canManageAccount ? { onAccount: openAccount, onSettings: openSettings, onExportZip: exportAllZip } : {}),
           onAdd: () => { setUnifiedAddOpen(true); closeDrawerOnMobile(); },
           onTheme: () => { setThemePickerOpen(true); closeDrawerOnMobile(); },
         }}
@@ -1006,6 +1038,20 @@ export default function App() {
         <Suspense fallback={null}><TrashDialog onClose={() => setTrashOpen(false)} /></Suspense>
       )}
 
+      {accountOpen && canManageAccount && (
+        <Suspense fallback={null}><AccountDialog
+          excalidrawAPI={excalidrawAPI ?? undefined}
+          onClose={() => setAccountOpen(false)}
+        /></Suspense>
+      )}
+
+      {settingsOpen && canManageAccount && (
+        <Suspense fallback={null}><SettingsDialog
+          excalidrawAPI={excalidrawAPI}
+          onClose={() => setSettingsOpen(false)}
+        /></Suspense>
+      )}
+
       {dashboardOpen && isAuthenticated && (
         <Dashboard
           initialView={dashboardInitialView}
@@ -1048,16 +1094,21 @@ export default function App() {
       {commandPaletteOpen && isAuthenticated && (
         <Suspense fallback={null}><CommandPalette
           tabs={visibleTabs}
-          onSelectPad={selectTab}
+          onSelectPad={selectPadAndCloseGlobalViews}
           onClose={() => setCommandPaletteOpen(false)}
-          onNewCanvas={() => createNewPadAsync()}
-          onNewDocument={() => createNewDocumentAsync()}
-          onNewKanban={() => createNewKanban()}
-          onNewGantt={() => createNewGantt()}
-          onNewDatabase={() => createNewDatabase()}
-          onDailyNote={() => createDailyNote()}
-          onGraph={() => setGraphOpen(true)}
-          onDashboard={() => setDashboardOpen(true)}
+          onNewCanvas={() => { closeGlobalViews(); createNewPadAsync(); }}
+          onNewDocument={() => { closeGlobalViews(); createNewDocumentAsync(); }}
+          onNewKanban={() => { closeGlobalViews(); createNewKanban(); }}
+          onNewGantt={() => { closeGlobalViews(); createNewGantt(); }}
+          onNewDatabase={() => { closeGlobalViews(); createNewDatabase(); }}
+          onDailyNote={() => { closeGlobalViews(); createDailyNote(); }}
+          onGraph={() => { closeGlobalViews(); setGraphOpen(true); }}
+          onDashboard={() => { closeGlobalViews(); setDashboardOpen(true); }}
+          {...(canManageAccount ? {
+            onAccount: () => setAccountOpen(true),
+            onSettings: () => setSettingsOpen(true),
+            onExportZip: exportAllZip,
+          } : {})}
           onToggleGrid={handleToggleGrid}
           onQuickCapture={() => { setCommandPaletteOpen(false); setQuickCaptureOpen(true); }}
           onImportObsidian={() => { setCommandPaletteOpen(false); setObsidianImportOpen(true); }}
@@ -1114,7 +1165,7 @@ export default function App() {
         <Suspense fallback={null}><FlashcardStudio
           tabs={tabs}
           onClose={() => setFlashcardStudioOpen(false)}
-          onSelectPad={selectTab}
+          onSelectPad={selectPadAndCloseGlobalViews}
         /></Suspense>
       )}
 
@@ -1130,7 +1181,7 @@ export default function App() {
       {libraryHealthOpen && (
         <Suspense fallback={null}><LibraryHealth
           onClose={() => setLibraryHealthOpen(false)}
-          onSelectPad={selectTab}
+          onSelectPad={selectPadAndCloseGlobalViews}
         /></Suspense>
       )}
 

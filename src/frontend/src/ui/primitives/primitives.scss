@@ -152,7 +152,10 @@
 .ap-dialog-overlay {
   position: fixed;
   inset: 0;
-  z-index: var(--ap-z-overlay);
+  /* Modal layer, not overlay: the phone dashboard and the drawer scrim
+     sit at/above --ap-z-overlay, and a dialog opened from them (account,
+     settings, bulk delete) must paint above both. Toasts stay on top. */
+  z-index: var(--ap-z-modal);
   background: rgba(var(--ap-overlay0-rgb), 0.45);
   display: grid;
   place-items: center;

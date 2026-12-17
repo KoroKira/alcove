@@ -180,6 +180,9 @@
     "flashcardStudio": "复习工作室（闪卡）",
     "openGuide": "打开 Alcove 指南",
     "openShortcuts": "键盘快捷键参考",
+    "account": "账户与 MCP",
+    "settings": "设置与恢复",
+    "exportAll": "导出全部 (ZIP)",
     "searchUnavailable": "搜索暂时不可用，请重试。",
     "scratch": "草稿"
   },

@@ -224,6 +224,9 @@
     "flashcardStudio": "Estudio de repaso (tarjetas)",
     "openGuide": "Abrir la guía de Alcove",
     "openShortcuts": "Referencia de atajos de teclado",
+    "account": "Cuenta y MCP",
+    "settings": "Ajustes y restauración",
+    "exportAll": "Exportar todo (ZIP)",
     "searchUnavailable": "La búsqueda no está disponible ahora. Inténtalo de nuevo.",
     "scratch": "Borrador"
   },

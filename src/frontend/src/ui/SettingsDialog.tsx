@@ -82,6 +82,11 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
   // Dialog content
   const dialogContent = (
     <div className="settings-dialog__content">
+      {/* The embed lock lives in canvas app state; opened from the
+          dashboard before any canvas mounted, the slider would be a dead
+          control, so the section only shows with a canvas. Theme, API
+          tokens, invitations and archive restore work everywhere. */}
+      {excalidrawAPI && (
       <div className="settings-dialog__section">
         <h3 className="settings-dialog__section-title">{t('settings.embed')}</h3>
         <div className="settings-dialog__setting">
@@ -107,6 +112,7 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
           </div>
         </div>
       </div>
+      )}
       <div className="settings-dialog__section">
         <h3 className="settings-dialog__section-title">{t('settings.theme')}</h3>
         <p className="settings-dialog__hint">{t('settings.themeHint')}</p>

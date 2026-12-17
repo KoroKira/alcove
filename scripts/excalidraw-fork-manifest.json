@@ -50,7 +50,6 @@
     "@atyrode/excalidraw": {
       "runtime": [
         "Button",
-        "Dialog",
         "Excalidraw",
         "MainMenu",
         "Section",
@@ -67,7 +66,7 @@
       "type": ["MainMenu"],
       "classification": {
         "verified-upstream": ["Button", "Excalidraw", "MainMenu", "exportToBlob", "getSceneVersion", "reconcileElements", "restoreElements", "viewportCoordsToSceneCoords"],
-        "fork-only": ["Dialog", "Section", "Stack", "Tooltip", "getTooltipDiv", "updateTooltipPosition"]
+        "fork-only": ["Section", "Stack", "Tooltip", "getTooltipDiv", "updateTooltipPosition"]
       }
     },
     "@atyrode/excalidraw/types": {

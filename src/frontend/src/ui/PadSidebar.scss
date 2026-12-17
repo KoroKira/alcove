@@ -53,6 +53,9 @@
   }
   &__nav-item-icon { display: flex; flex-shrink: 0; }
   &__nav-item-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Labelled Compte / Réglages row at the foot of the expanded column. */
+  &__account-row { display: flex; gap: 2px; padding: 2px var(--ap-space-2) 6px; flex-shrink: 0; }
+  &__account-row &__nav-item { flex: 1; min-width: 0; }
   &__nav-icons { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
   &__nav-icon {
     width: 42px; height: 42px; flex: 0 0 42px; border-radius: 12px; position: relative;
@@ -757,6 +760,7 @@ h2.pad-sidebar__section-label { margin: 0; }
       padding-bottom: 6px;
     }
     .pad-sidebar__nav-item { min-height: 44px; min-width: 0; }
+    .pad-sidebar__account-row .pad-sidebar__nav-item { min-height: 44px; }
     .pad-sidebar__section-header { padding-top: 8px; }
     .pad-sidebar__tags {
       flex-wrap: nowrap;
