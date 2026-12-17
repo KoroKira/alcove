@@ -32,6 +32,21 @@ export const AuthDialog = ({
   onRetryVerification,
 }: AuthDialogProps) => {
   const { t } = useTranslation();
+
+  // Desktop shell (Tauri, issue #65): sign-in must navigate the main
+  // window through Keycloak and back, not open a popup. A popup in the
+  // system browser would authenticate the browser instead of the app,
+  // and a popup window depends on per-OS webview behaviour; the
+  // full-window redirect (same flow as logout) guarantees the session
+  // cookie lands in the app cookie jar. The web flow is unchanged:
+  // popup + storage event, so the pad behind the gate is not reloaded.
+  const startSignIn = () => {
+    if ("__TAURI_INTERNALS__" in window) {
+      window.location.assign("/api/auth/login");
+    } else {
+      window.open("/api/auth/login?popup=1", "authPopup", "width=520,height=720");
+    }
+  };
   const { config } = useAppConfig();
   const [authError, setAuthError] = useState(false);
   const descriptionNode = description ?? (
@@ -74,7 +89,7 @@ export const AuthDialog = ({
           <button
             type="button"
             className="auth-modal__sign-in"
-            onClick={() => window.open("/api/auth/login?popup=1", "authPopup", "width=520,height=720")}
+            onClick={startSignIn}
           >
             <span>{t('auth.signIn')}</span>
           </button>

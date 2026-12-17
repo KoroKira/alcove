@@ -9,6 +9,8 @@ vi.mock('../lib/posthog', () => ({ capture: vi.fn() }));
 afterEach(() => {
   window.history.replaceState({}, '', '/');
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
 });
 
 describe('AuthDialog', () => {
@@ -47,5 +49,37 @@ describe('AuthDialog', () => {
 
     screen.getByRole('button', { name: 'auth.retry' }).click();
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('opens the login popup on the web (unchanged flow)', () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const assign = vi.fn();
+    vi.stubGlobal('location', { href: 'http://localhost/', assign });
+
+    render(<AuthDialog />);
+    screen.getByRole('button', { name: 'auth.signIn' }).click();
+
+    expect(open).toHaveBeenCalledWith(
+      '/api/auth/login?popup=1',
+      'authPopup',
+      'width=520,height=720',
+    );
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('redirects the main window to login inside the Tauri shell (#65)', () => {
+    // The shell injects __TAURI_INTERNALS__ into every webview; a popup
+    // there would authenticate the wrong cookie jar, so sign-in is a
+    // full-window redirect through Keycloak and back to /.
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const assign = vi.fn();
+    vi.stubGlobal('location', { href: 'https://app-alcove.codicam.fr/', assign });
+
+    render(<AuthDialog />);
+    screen.getByRole('button', { name: 'auth.signIn' }).click();
+
+    expect(assign).toHaveBeenCalledWith('/api/auth/login');
+    expect(open).not.toHaveBeenCalled();
   });
 });
