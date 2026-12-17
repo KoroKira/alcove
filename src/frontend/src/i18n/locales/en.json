@@ -737,6 +737,7 @@
     "openOriginalSource": "Open the original source",
     "source": "Source",
     "saveAsTemplate": "Save as template",
+    "moreActions": "More actions",
     "pdfPreview": "PDF preview",
     "latexPlaceholderPrefix": "Click",
     "latexPlaceholderSuffix": "to generate the PDF",

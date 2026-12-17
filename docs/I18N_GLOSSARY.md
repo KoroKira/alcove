@@ -1,6 +1,6 @@
 # i18n glossary and quality gate
 
-Alcove ships five locales (`fr`, `en`, `de`, `es`, `zh-CN`), 1896 keys each
+Alcove ships five locales (`fr`, `en`, `de`, `es`, `zh-CN`), 1897 keys each
 in `src/frontend/src/i18n/locales/`. Spanish (#29) and Simplified Chinese
 (#30) are complete by key count but have **not had a native-speaker review**.
 Nothing in this document or in the automated gate replaces that review.
