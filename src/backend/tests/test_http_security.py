@@ -103,9 +103,11 @@ def test_csp_posthog_origin_only_when_configured():
 def test_landing_nginx_sets_headers_including_asset_locations():
     conf = (REPO / "deploy/landing/default.conf").read_text()
     # server block + /assets/ + /brand/ (add_header is not inherited by
-    # locations that define their own).
+    # locations that define their own). The security.txt location repeats
+    # HSTS (but intentionally no CSP for a plain-text disclosure file).
     assert conf.count("Content-Security-Policy") == 3
-    assert conf.count("Strict-Transport-Security") == 3
+    assert conf.count("Strict-Transport-Security") == 4
+    assert "location = /.well-known/security.txt" in conf
     assert "frame-ancestors 'self'" in conf
 
 
