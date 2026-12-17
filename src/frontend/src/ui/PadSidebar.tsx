@@ -46,7 +46,7 @@ import {
 } from 'lucide-react';
 import { LANGUAGES, setLanguage, type LangCode } from '../i18n';
 import { getDueCounts } from '../lib/reviewActivity';
-import type { Tab } from '../hooks/usePadTabs';
+import type { BulkDeleteResult, Tab } from '../hooks/usePadTabs';
 import TabContextMenu from './TabContextMenu';
 import ShareDialog from './ShareDialog';
 import AlcoveArch from './AlcoveArch';
@@ -99,6 +99,9 @@ interface PadSidebarProps {
   onDailyNote: () => void;
   onRename: (args: { padId: string; newName: string }) => void;
   onDelete: (padId: string) => void;
+  /** Awaited bulk delete returning the real outcome; without it the
+   * sidebar must not claim success it cannot verify. */
+  onDeleteBulk?: ((padIds: string[]) => Promise<BulkDeleteResult>) | undefined;
   onLeaveSharedPad: (padId: string) => void;
   onUpdateSharingPolicy: (args: { padId: string; policy: string }) => void;
   onUpdateTheme: (args: { padId: string; theme: 'light' | 'dark' | null }) => void;
@@ -157,6 +160,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   onNewCanvas,
   onRename,
   onDelete,
+  onDeleteBulk,
   onLeaveSharedPad,
   onUpdateSharingPolicy,
   onUpdateTheme,
@@ -183,6 +187,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [creatingFolder, setCreatingFolder] = useState(false);
@@ -422,12 +427,37 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   };
 
   const bulkDelete = () => setBulkDeleteOpen(true);
-  const confirmBulkDelete = () => {
-    const count = selectedIds.size;
-    selectedIds.forEach(id => onDelete(id));
-    clearSelection();
+  // Honest bulk delete: wait for every deletion, then announce what
+  // actually happened. Pads that failed stay visible and selected so
+  // the user can retry; nothing claims success before the server does.
+  const confirmBulkDelete = async () => {
+    if (bulkDeleting) return;
+    const ids = [...selectedIds];
     setBulkDeleteOpen(false);
-    toast({ message: t('sidebar.bulkDeleted', { count }), tone: 'success' });
+    if (!onDeleteBulk) {
+      ids.forEach(id => onDelete(id));
+      clearSelection();
+      return;
+    }
+    setBulkDeleting(true);
+    try {
+      const { deletedIds, failures } = await onDeleteBulk(ids);
+      if (failures.length === 0) {
+        clearSelection();
+        toast({ message: t('sidebar.bulkDeleted', { count: deletedIds.length }), tone: 'success' });
+      } else {
+        setSelectedIds(new Set(failures.map(f => f.padId)));
+        const reason = failures[0]?.reason ?? '';
+        toast({
+          message: deletedIds.length > 0
+            ? t('sidebar.bulkDeletePartial', { deleted: deletedIds.length, failed: failures.length, reason })
+            : t('sidebar.bulkDeleteFailed', { count: failures.length, reason }),
+          tone: 'error',
+        });
+      }
+    } finally {
+      setBulkDeleting(false);
+    }
   };
 
   const openContextMenu = (e: React.MouseEvent, tab: Tab) => {
@@ -623,7 +653,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                 <Hash size={13} />
               </IconButton>
             )}
-            <IconButton size="sm" label={t('sidebar.bulkDelete')} className="pad-sidebar__bulk-btn--danger" onClick={bulkDelete}>
+            <IconButton size="sm" label={t('sidebar.bulkDelete')} className="pad-sidebar__bulk-btn--danger" onClick={bulkDelete} disabled={bulkDeleting} aria-busy={bulkDeleting}>
               <Trash2 size={13} />
             </IconButton>
             <IconButton size="sm" label={t('sidebar.bulkClear')} onClick={clearSelection}>

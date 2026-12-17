@@ -111,7 +111,21 @@ function PadLoadError({ message, onRetry }: { message: string; onRetry: () => vo
   );
 }
 
+// Providers wrap AppInner so hooks called at its top level (usePadTabs
+// error toasts included) are BELOW Toast/Confirm context. When App itself
+// rendered the providers, useToast() in those hooks silently no-oped:
+// failed pad actions rolled back with no visible feedback in prod.
 export default function App() {
+  return (
+    <ToastProvider>
+      <ConfirmProvider>
+        <AppInner />
+      </ConfirmProvider>
+    </ToastProvider>
+  );
+}
+
+function AppInner() {
   const { t, i18n } = useTranslation();
   const excalidrawLang = i18n.language.startsWith('fr') ? 'fr-FR' : 'en-EN';
   const { config, configError } = useAppConfig();
@@ -137,6 +151,7 @@ export default function App() {
     isCreating: isCreatingPad,
     renamePad,
     deletePad,
+    deletePadsBulk,
     selectTab,
     updateSharingPolicy,
     updateTheme,
@@ -731,8 +746,7 @@ export default function App() {
   };
 
   return (
-    <ToastProvider>
-      <ConfirmProvider>
+    <>
       {/* Skip link: first tab stop, jumps past the sidebar (dozens of
           stops) straight to the pad content. Visible only on focus. */}
       <a className="skip-link" href="#main-content">{t('nav.skipToContent')}</a>
@@ -782,6 +796,7 @@ export default function App() {
         onDailyNote={createDailyNote}
         onRename={renamePad}
         onDelete={deletePad}
+        onDeleteBulk={deletePadsBulk}
         onLeaveSharedPad={leaveSharedPad}
         onUpdateSharingPolicy={updateSharingPolicy}
         onUpdateTheme={updateTheme}
@@ -1340,8 +1355,7 @@ export default function App() {
       )}
 
       {isOffline && <OfflineBanner raised={!!config?.demoMode} />}
-      </ConfirmProvider>
-    </ToastProvider>
+    </>
   );
 }
 

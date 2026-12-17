@@ -178,3 +178,125 @@ describe('usePadTabs pad creation', () => {
     queryClient.clear();
   });
 });
+
+describe('usePadTabs honest failure feedback', () => {
+  // Every optimistic mutation that rolls back must announce it: a silent
+  // rollback reads as "the app ignored me", a fake success is worse.
+  async function setup(fail: (url: string, init?: RequestInit) => Response | Promise<Response> | null) {
+    const { ToastProvider } = await import('../ui/primitives');
+    const serverPads = [{ ...existingPad }];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/users/me') {
+        return response({ pads: serverPads, folders: [], last_selected_pad: 'pad-existing' });
+      }
+      const forced = fail(url, init);
+      if (forced) return forced;
+      if (init?.method === 'DELETE') {
+        const id = url.split('/').pop();
+        const idx = serverPads.findIndex(p => p.id === id);
+        if (idx >= 0) serverPads.splice(idx, 1);
+      }
+      return response({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity, refetchOnWindowFocus: false } },
+    });
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}><ToastProvider>{children}</ToastProvider></QueryClientProvider>
+    );
+    const rendered = renderHook(() => usePadTabs(true), { wrapper });
+    await waitFor(() => expect(rendered.result.current.tabs.map(t => t.id)).toContain('pad-existing'));
+    return { ...rendered, queryClient, serverPads };
+  }
+
+  const toastText = () => document.querySelector('.ap-toast__message')?.textContent ?? '';
+
+  it('announces a failed rename with the server reason and rolls the title back', async () => {
+    const { result, unmount, queryClient } = await setup(url =>
+      url.endsWith('/rename') ? response({ detail: 'Nom déjà pris' }, 409) : null);
+    act(() => result.current.renamePad({ padId: 'pad-existing', newName: 'Nouveau' }));
+    await waitFor(() => expect(toastText()).toContain('sidebar.padRenameFailed'));
+    expect(toastText()).toContain('Nom déjà pris');
+    await waitFor(() => expect(result.current.tabs[0]?.title).toBe('Note existante'));
+    unmount(); queryClient.clear();
+  });
+
+  it.each([
+    ['delete', 'sidebar.padDeleteFailed', (r: ReturnType<typeof usePadTabs>) => r.deletePad('pad-existing')],
+    ['tags', 'sidebar.padTagsFailed', (r: ReturnType<typeof usePadTabs>) => r.updateTags({ padId: 'pad-existing', tags: ['x'] })],
+    ['folder', 'sidebar.padFolderFailed', (r: ReturnType<typeof usePadTabs>) => r.updateFolder({ padId: 'pad-existing', folder: 'Projets' })],
+    ['sharing', 'sidebar.padSharingFailed', (r: ReturnType<typeof usePadTabs>) => r.updateSharingPolicy({ padId: 'pad-existing', policy: 'public' })],
+    ['theme', 'sidebar.padThemeFailed', (r: ReturnType<typeof usePadTabs>) => r.updateTheme({ padId: 'pad-existing', theme: 'dark' })],
+  ])('announces a failed %s instead of rolling back silently', async (_name, key, run) => {
+    const { result, unmount, queryClient } = await setup(url =>
+      url === '/api/users/me' ? null : response({}, 500));
+    act(() => run(result.current));
+    await waitFor(() => expect(toastText()).toContain(key));
+    expect(toastText()).toContain('HTTP 500');
+    await waitFor(() => expect(result.current.tabs.map(t => t.id)).toContain('pad-existing'));
+    unmount(); queryClient.clear();
+  });
+
+  it('announces a failed creation', async () => {
+    const { result, unmount, queryClient } = await setup(url =>
+      url === '/api/pad/new' ? response({ detail: 'Quota atteint' }, 403) : null);
+    act(() => result.current.createNewDocument());
+    await waitFor(() => expect(toastText()).toContain('sidebar.padCreateFailed'));
+    expect(toastText()).toContain('Quota atteint');
+    unmount(); queryClient.clear();
+  });
+
+  it('announces a failed daily note (HTTP and network) and keeps the selection', async () => {
+    const http = await setup(url => url === '/api/pad/daily' ? response({}, 500) : null);
+    await act(async () => { await http.result.current.createDailyNote(); });
+    await waitFor(() => expect(toastText()).toContain('sidebar.dailyNoteFailed'));
+    expect(http.result.current.selectedTabId).toBe('pad-existing');
+    http.unmount(); http.queryClient.clear();
+    document.body.innerHTML = '';
+
+    const net = await setup(url => {
+      if (url === '/api/pad/daily') throw new Error('Failed to fetch');
+      return null;
+    });
+    await act(async () => { await net.result.current.createDailyNote(); });
+    await waitFor(() => expect(toastText()).toContain('sidebar.dailyNoteFailed'));
+    expect(toastText()).toContain('Failed to fetch');
+    net.unmount(); net.queryClient.clear();
+  });
+
+  it('bulk delete awaits every deletion, reports failures, and never toasts per pad', async () => {
+    const { result, unmount, queryClient, serverPads } = await setup(url =>
+      url === '/api/pad/pad-b' ? response({ detail: 'Pad verrouillé' }, 409) : null);
+    serverPads.push(
+      { ...existingPad, id: 'pad-a', display_name: 'A' },
+      { ...existingPad, id: 'pad-b', display_name: 'B' },
+      { ...existingPad, id: 'pad-c', display_name: 'C' },
+    );
+    act(() => { void result.current.refetchTabs(); });
+    await waitFor(() => expect(result.current.tabs).toHaveLength(4));
+
+    let outcome: Awaited<ReturnType<typeof result.current.deletePadsBulk>> | undefined;
+    await act(async () => { outcome = await result.current.deletePadsBulk(['pad-a', 'pad-b', 'pad-c']); });
+
+    expect(outcome?.deletedIds).toEqual(['pad-a', 'pad-c']);
+    expect(outcome?.failures).toEqual([{ padId: 'pad-b', reason: 'Pad verrouillé' }]);
+    // No per-pad error toast: the caller announces the summary once.
+    expect(document.querySelector('.ap-toast')).toBeNull();
+    await waitFor(() => expect(result.current.tabs.map(t => t.id).sort()).toEqual(['pad-b', 'pad-existing']));
+    unmount(); queryClient.clear();
+  });
+
+  it('announces identical burst failures once (bulk tags)', async () => {
+    const { result, unmount, queryClient } = await setup(url =>
+      url.endsWith('/tags') ? response({}, 500) : null);
+    act(() => {
+      result.current.updateTags({ padId: 'pad-existing', tags: ['x'] });
+      result.current.updateTags({ padId: 'pad-existing', tags: ['y'] });
+    });
+    await waitFor(() => expect(toastText()).toContain('sidebar.padTagsFailed'));
+    expect(document.querySelectorAll('.ap-toast')).toHaveLength(1);
+    unmount(); queryClient.clear();
+  });
+});
