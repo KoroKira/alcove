@@ -158,6 +158,8 @@
     "groupCommands": "命令",
     "groupPads": "Pads",
     "groupResults": "结果",
+    "groupCreate": "新建",
+    "createPadNamed": "新建 pad “{{title}}”",
     "newCanvas": "新建画布",
     "newNote": "新建笔记",
     "placeholder": "搜索或运行命令…",

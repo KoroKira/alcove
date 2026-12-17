@@ -138,6 +138,12 @@
     font-size: 14px;
   }
 }
+/* Create-from-search action: a real 44px target, matte violet icon
+   only (accent2 = #AFA9EC family), no glow/gradient. */
+.command-palette__item--create {
+  min-height: 44px;
+  .command-palette__item-icon { color: var(--ap-accent2); }
+}
 .command-palette__item-excerpt{display:block;font-size:var(--ap-text-xs,12px);color:var(--ap-text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(420px,100%);margin-top:2px;}
 
 /* Phone (issue #117): anchor to the top so the input and first results

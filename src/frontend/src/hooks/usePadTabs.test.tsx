@@ -177,6 +177,30 @@ describe('usePadTabs pad creation', () => {
     unmount();
     queryClient.clear();
   });
+
+  it('creates a document titled upfront in the selected workspace (Cmd+K create-from-search)', async () => {
+    localStorage.setItem('alcove-workspace-scope', 'ws-42');
+    const titledPad = { ...createdPad, display_name: 'Idée marmotte' };
+    const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/users/me') {
+        return Promise.resolve(response({ pads: [existingPad], folders: [], last_selected_pad: 'pad-existing' }));
+      }
+      if (url === '/api/pad/new') return Promise.resolve(response(titledPad));
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { queryClient, wrapper } = makeWrapper();
+    const { result, unmount } = renderHook(() => usePadTabs(true), { wrapper });
+    await waitFor(() => expect(result.current.tabs.map(tab => tab.id)).toEqual(['pad-existing']));
+    await act(async () => { await result.current.createDocumentWithTitleAsync('Idée marmotte'); });
+    const body = JSON.parse(String(fetchMock.mock.calls.find(([url]) => String(url) === '/api/pad/new')?.[1]?.body));
+    expect(body).toEqual({ pad_type: 'document', display_name: 'Idée marmotte', workspace_id: 'ws-42' });
+    expect(result.current.selectedTabId).toBe('pad-created');
+    expect(result.current.tabs.find(tab => tab.id === 'pad-created')?.title).toBe('Idée marmotte');
+    unmount();
+    queryClient.clear();
+  });
 });
 
 describe('usePadTabs honest failure feedback', () => {

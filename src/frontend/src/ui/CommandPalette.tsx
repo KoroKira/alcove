@@ -29,6 +29,10 @@ interface Props {
   onClose: () => void;
   onNewCanvas: () => void;
   onNewDocument: () => void;
+  /** Create a document pad titled after the current query and open it.
+      Offered whenever a search has no exact-title pad, so a fruitless
+      search is never a dead end. Absent in read-only contexts. */
+  onCreatePadWithTitle?: (title: string) => void;
   onNewKanban?: () => void;
   onNewGantt?: () => void;
   onNewDatabase?: () => void;
@@ -50,7 +54,7 @@ interface Props {
 
 const CommandPalette: React.FC<Props> = ({
   tabs, onSelectPad, onClose,
-  onNewCanvas, onNewDocument, onNewKanban, onNewGantt, onNewDatabase, onDailyNote, onGraph,
+  onNewCanvas, onNewDocument, onCreatePadWithTitle, onNewKanban, onNewGantt, onNewDatabase, onDailyNote, onGraph,
   onDashboard, onToggleGrid, onQuickCapture, onImportObsidian, onFlashcardStudio,
   onOpenGuide, onAddFromLink, onSmartResearch, onShortcuts,
   onAccount, onSettings, onExportZip,
@@ -154,7 +158,8 @@ const CommandPalette: React.FC<Props> = ({
   type Item =
     | { kind: 'cmd'; cmd: Command }
     | { kind: 'pad'; tab: Tab }
-    | { kind: 'result'; result: ApiSearchResult };
+    | { kind: 'result'; result: ApiSearchResult }
+    | { kind: 'create' };
   const cmdItems: Item[] = matchedCommands.map(c => ({ kind: 'cmd' as const, cmd: c }));
   const padItems: Item[] = matchedPads.map(t => ({ kind: 'pad' as const, tab: t }));
   // Full-text hits, minus pads already shown by title match.
@@ -163,7 +168,18 @@ const CommandPalette: React.FC<Props> = ({
     .filter(r => !shownPadIds.has(r.pad_id))
     .slice(0, 12)
     .map(r => ({ kind: 'result' as const, result: r }));
-  const items: Item[] = q ? [...padItems, ...resultItems, ...cmdItems] : [...cmdItems, ...padItems];
+  // "Create the pad I just searched for": always last while searching
+  // (secondary when there are hits, the only way out when there are
+  // none), unless a pad already carries exactly that title. The title
+  // is capped at the API's 100-char display-name limit.
+  const createTitle = q.slice(0, 100).trimEnd();
+  const hasExactTitle = tabs.some(tab => tab.title.trim().toLowerCase() === q.toLowerCase());
+  const createItems: Item[] = onCreatePadWithTitle && createTitle && !hasExactTitle
+    ? [{ kind: 'create' }]
+    : [];
+  const items: Item[] = q
+    ? [...padItems, ...resultItems, ...cmdItems, ...createItems]
+    : [...cmdItems, ...padItems];
 
   useEffect(() => { setActiveIndex(0); }, [query]);
 
@@ -210,6 +226,7 @@ const CommandPalette: React.FC<Props> = ({
       const item = items[activeIndex];
       if (!item) return;
       if (item.kind === 'cmd') item.cmd.action();
+      else if (item.kind === 'create') { onCreatePadWithTitle?.(createTitle); onClose(); }
       else if (item.kind === 'pad') { onSelectPad(item.tab.id); onClose(); }
       else { onSelectPad(item.result.pad_id); onClose(); }
     }
@@ -290,7 +307,10 @@ const CommandPalette: React.FC<Props> = ({
             return (
               <div key={group.kind} role="group" aria-labelledby={labelId}>
                 <div id={labelId} className="command-palette__group-label">
-                  {group.kind === 'cmd' ? t('command.groupCommands') : group.kind === 'result' ? t('command.groupResults') : t('command.groupPads')}
+                  {group.kind === 'cmd' ? t('command.groupCommands')
+                    : group.kind === 'result' ? t('command.groupResults')
+                    : group.kind === 'create' ? t('command.groupCreate')
+                    : t('command.groupPads')}
                 </div>
                 {group.entries.map(({ item, idx }) => {
                   const isActive = activeIndex === idx;
@@ -302,6 +322,26 @@ const CommandPalette: React.FC<Props> = ({
                     className: `command-palette__item ${isActive ? 'command-palette__item--active' : ''}`,
                     onMouseEnter: () => setActiveIndex(idx),
                   };
+                  if (item.kind === 'create') {
+                    return (
+                      <button
+                        key="create-pad"
+                        {...common}
+                        className={`${common.className} command-palette__item--create`}
+                        onClick={() => { onCreatePadWithTitle?.(createTitle); onClose(); }}
+                      >
+                        <span className="command-palette__item-icon"><Plus size={15} /></span>
+                        <span className="command-palette__item-label">
+                          {t('command.createPadNamed', { title: createTitle })}
+                        </span>
+                        <span className="command-palette__item-meta">
+                          <span className="command-palette__item-badge command-palette__item-badge--document">
+                            {t('command.typeDocument')}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  }
                   if (item.kind === 'cmd') {
                     const cmd = item.cmd;
                     return (

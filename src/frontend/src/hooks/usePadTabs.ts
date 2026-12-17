@@ -170,7 +170,12 @@ const PAD_DEFAULT_NAMES: Record<PadType, string> = {
     canvas: 'New pad', document: 'New document', kanban: 'New kanban', gantt: 'New gantt', latex: 'New LaTeX', database: 'New database',
 };
 
-const createNewPad = async (padType: PadType = 'canvas'): Promise<Tab> => {
+type CreatePadVars = PadType | { padType: PadType; displayName?: string };
+
+const normalizeCreateVars = (vars: CreatePadVars | void): { padType: PadType; displayName?: string } =>
+    typeof vars === 'object' && vars !== null ? vars : { padType: vars || 'canvas' };
+
+const createNewPad = async (padType: PadType = 'canvas', displayName?: string): Promise<Tab> => {
     // #62 strict: a pad has exactly one home. When a workspace is
     // selected in the switcher, the new pad is created there;
     // "Tous" sends nothing and the backend uses the active/default
@@ -181,7 +186,7 @@ const createNewPad = async (padType: PadType = 'canvas'): Promise<Tab> => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             pad_type: padType,
-            display_name: PAD_DEFAULT_NAMES[padType],
+            display_name: displayName?.trim() || PAD_DEFAULT_NAMES[padType],
             ...(workspaceId ? { workspace_id: workspaceId } : {}),
         }),
     });
@@ -251,9 +256,13 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         }
     }, [data, isLoading]);
 
-    const createPadMutation = useMutation<Tab, Error, PadType | void, { previousTabsResponse?: PadResponse, tempTabId?: string, previousSelectedTabId: string }>({
-        mutationFn: (padType) => createNewPad((padType as PadType) || 'canvas'),
-        onMutate: async (padType) => {
+    const createPadMutation = useMutation<Tab, Error, CreatePadVars | void, { previousTabsResponse?: PadResponse, tempTabId?: string, previousSelectedTabId: string }>({
+        mutationFn: (vars) => {
+            const { padType, displayName } = normalizeCreateVars(vars);
+            return createNewPad(padType, displayName);
+        },
+        onMutate: async (vars) => {
+            const { padType, displayName } = normalizeCreateVars(vars);
             await queryClient.cancelQueries({ queryKey: ['padTabs'] });
             const previousTabsResponse = queryClient.getQueryData<PadResponse>(['padTabs']);
             const previousSelectedTabId = selectedTabIdRef.current;
@@ -261,12 +270,12 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             const tempTabId = `temp-${Date.now()}`;
             const tempTab: Tab = {
                 id: tempTabId,
-                title: PAD_DEFAULT_NAMES[(padType as PadType) || 'canvas'],
+                title: displayName?.trim() || PAD_DEFAULT_NAMES[padType],
                 ownerId: '',
                 sharingPolicy: SharingPolicy.PRIVATE,
                 createdAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString(),
-                padType: (padType as 'canvas' | 'document' | 'kanban' | 'gantt' | 'latex' | 'database') || 'canvas',
+                padType,
             };
 
             queryClient.setQueryData<PadResponse>(['padTabs'], (old) => {
@@ -705,6 +714,11 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         createNewPadAsync: () => createPadMutation.mutateAsync('canvas'),
         createNewDocument: () => createPadMutation.mutate('document'),
         createNewDocumentAsync: () => createPadMutation.mutateAsync('document'),
+        // Cmd+K create-from-search: same creation flow (current
+        // workspace scope, optimistic tab, selection), titled upfront
+        // so no rename round-trip can clobber it.
+        createDocumentWithTitleAsync: (title: string) =>
+            createPadMutation.mutateAsync({ padType: 'document', displayName: title }),
         createNewKanban: () => createPadMutation.mutateAsync('kanban'),
         createNewDatabase: () => createPadMutation.mutateAsync('database'),
         createNewGantt: () => createPadMutation.mutateAsync('gantt'),
