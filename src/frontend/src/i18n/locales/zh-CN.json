@@ -737,6 +737,7 @@
     "openOriginalSource": "打开原始来源",
     "source": "来源",
     "saveAsTemplate": "保存为模板",
+    "moreActions": "更多操作",
     "pdfPreview": "PDF 预览",
     "latexPlaceholderPrefix": "点击",
     "latexPlaceholderSuffix": "生成 PDF",
