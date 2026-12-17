@@ -43,6 +43,11 @@ an audit trail, and deliberately **no delete tool**.
 - **Local AI.** Chat, summaries, flashcards, quizzes and hybrid RAG search run
   through [Ollama](https://ollama.com) on your own machine. Your notes and
   your prompts stay on your server.
+- **Capture and review.** A web clipper and browser extension (not in the
+  stores yet) file pages with their provenance, duplicates are detected at
+  ingest, suggested tags wait for your validation, and a morning digest
+  resurfaces due FSRS cards and dormant folders. See
+  [docs/CAPTURE.md](docs/CAPTURE.md).
 - **Self-hosted, MIT.** One Docker command to try it locally with no account;
   Keycloak OIDC, HTTPS and private accounts for a real server. Backups,
   restore checks and rollback are documented, not an afterthought.
@@ -63,7 +68,9 @@ design system and production hardening are Alcove's own.
 > read-only workspace (server-side write rejection, fictional data, periodic
 > reset), no account needed. The project site is
 > [alcove.codicam.fr](https://alcove.codicam.fr) and the production app runs
-> at [app-alcove.codicam.fr](https://app-alcove.codicam.fr).
+> at [app-alcove.codicam.fr](https://app-alcove.codicam.fr). The hosted app
+> is invite-only: registration is closed and you can request an invitation
+> on the project site. The demo and self-hosting need no invitation.
 > [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md) documents how the demo is
 > operated and how to run the same stack yourself.
 
@@ -121,7 +128,8 @@ Nine tools, least-privilege by design:
 | `organize_pad` | File a pad: folder and/or added tags, metadata only, never removes | Write, opt-in |
 
 There is **no delete or rewrite tool**, on purpose. A key only ever sees its
-owner's pads (plus shared ones, at the owner's rights); trash is invisible.
+owner's pads (plus shared ones, at the owner's rights), can be scoped to a
+single workspace, and trash is invisible.
 Notes written by agents are indexed server-side for semantic search. Full
 guide: [docs/MCP.md](docs/MCP.md); copy-paste examples for Claude Code, Codex and Hermes: [docs/MCP_EXAMPLES.md](docs/MCP_EXAMPLES.md).
 
@@ -145,20 +153,20 @@ Measured Alcove numbers, weaknesses included, are in [docs/BENCHMARK.md](docs/BE
 |---|---|---|---|---|---|
 | Self-hosted / your data | ✅ MIT, Docker | ❌ SaaS | ⚠️ local files, sync is paid | ❌ SaaS | ✅ |
 | Native MCP for agents | ✅ write, scoped, audited, no delete | ⚠️ hosted integrations | ⚠️ community plugins | ⚠️ read-only, 8 tools (`kb:read`) | ❌ |
-| AI capture & summaries | ⚠️ summaries via local Ollama, capture is manual / via MCP | ✅ cloud AI | ⚠️ plugins | ✅ polished extension / mobile / podcast capture | ❌ |
-| Automatic tags & graph | ⚠️ suggested tags/links, graph view | ⚠️ | ⚠️ graph built in, tags manual / plugins | ✅ automatic tags + graph | ❌ |
+| AI capture & summaries | ⚠️ web clipper and extension (not in stores yet), provenance, duplicate detection, morning digest; summaries via local Ollama | ✅ cloud AI | ⚠️ plugins | ✅ polished extension / mobile / podcast capture | ❌ |
+| Automatic tags & graph | ⚠️ suggested tags you validate, never applied silently; graph view | ⚠️ | ⚠️ graph built in, tags manual / plugins | ✅ automatic tags + graph | ❌ |
 | Visual canvas | ✅ Excalidraw | ⚠️ whiteboard add-ons | ⚠️ plugin | ❌ | ✅ |
 | Kanban / Gantt / database | ✅ typed pads | ✅ | ⚠️ plugins | ❌ | ⚠️ partial |
 | LaTeX + FSRS flashcards | ✅ built in | ❌ | ⚠️ plugins | ⚠️ review loop, no LaTeX | ❌ |
 | Local AI (Ollama) + RAG | ✅ | ❌ cloud AI | ⚠️ plugins | ❌ frontier cloud models | ❌ |
 | Plugin ecosystem | ❌ young | ✅ | ✅ huge | ⚠️ integrations, no plugins | ❌ |
-| Real-time collaboration | ⚠️ Yjs, younger | ✅ mature | ⚠️ limited | ❌ personal workspace | ⚠️ |
+| Real-time collaboration | ⚠️ canvas reconciliation, comments and fine-grained permissions, younger | ✅ mature | ⚠️ limited | ❌ personal workspace | ⚠️ |
 | Price | ✅ free, MIT (your server) | ⚠️ free tier, paid plans | ⚠️ free, sync is paid | Plus $10/mo, Max $38/mo (annual billing) | — |
 
 [Recall](https://recall.it) deserves a specific credit: its
 capture → summary → connection → review loop is part of what inspired
-Alcove's AI side, and it is still ahead on polished capture (browser
-extension, mobile, podcasts), Listen Mode, Augmented Browsing, and frontier
+Alcove's AI side, and it is still ahead on polished capture (extension in
+the stores, mobile, podcasts), Augmented Browsing, and frontier
 models with zero server to run. Alcove makes the opposite trade:
 self-hosted, local AI through Ollama, typed pads (canvas, kanban, Gantt,
 LaTeX), a lossless export of everything, and an MCP server agents can
@@ -174,28 +182,38 @@ checked 2026-12-15 on [recall.it/pricing](https://recall.it/pricing).
 |---|---|
 | Pads | Excalidraw canvas, Markdown + preview, kanban, Gantt, database, LaTeX, dashboard |
 | Organization | Folders, tags, favorites, tabs, daily note, trash, revision history |
-| Knowledge | `[[wikilinks]]`, `![[transclusion]]`, graph view, hybrid search, Obsidian import |
-| Writing | Callouts, KaTeX, images, table of contents, templates |
-| AI | Contextual chat with citations, summaries, suggested tags/links, flashcards, quizzes, RAG |
-| Interface | Command palette, [keyboard shortcuts](docs/SHORTCUTS.md) (`Cmd/Ctrl+/` in the app), 14 themes (Alcove Clair/Sombre first), installable PWA, mobile layouts |
+| Knowledge | `[[wikilinks]]`, `![[transclusion]]`, graph view, hybrid search (lexical + pgvector) |
+| Writing | Callouts, KaTeX, images, table of contents, templates, sandboxed LaTeX compilation |
+| Capture & review | Web clipper, browser extension, audio capture, provenance, duplicate detection and clusters, ingest suggestions, morning digest, server-persisted FSRS queue |
+| Workspaces & sharing | Strict one-pad-one-workspace model, members and roles, fine-grained pad/folder permissions, guest links, anchored comments, notifications, webhooks |
+| Integrations | Obsidian import and two-way [sync plugin](integrations/obsidian-plugin), Notion import with attachments, Recall Markdown import, [CLI](cli), versioned [API](docs/API.md), full export with one-click restore |
+| AI | Contextual chat with citations and rendered Markdown, summaries, suggested tags/links, flashcards, quizzes, RAG |
+| Interface | Command palette, [keyboard shortcuts](docs/SHORTCUTS.md) (`Cmd/Ctrl+/` in the app), 14 themes (Alcove Clair/Sombre first) plus a community gallery, installable PWA with offline reading, touch kanban controls, Tauri desktop shell (first builds, not yet released) |
 
 ## Architecture
 
 React 19 + TypeScript (strict) frontend with an in-house design system;
-FastAPI + SQLAlchemy async backend; PostgreSQL 16 (pgvector support behind a
-feature flag), Redis, Keycloak OIDC for hosted installs. CI runs backend
-tests, database integration with backup-restore verification, frontend
-typecheck/tests/build, dependency audit and secret scanning on every change.
-The canvas engine is a fork of Excalidraw; its audit and upstream path are in [docs/EXCALIDRAW_FORK_AUDIT.md](docs/EXCALIDRAW_FORK_AUDIT.md).
+FastAPI + SQLAlchemy async backend; PostgreSQL 16 with pgvector-backed RAG
+(running in production), Redis, Keycloak OIDC for hosted installs. CI runs
+backend tests, database integration with backup-restore verification,
+frontend typecheck/tests/build, dependency, image and secret scanning, and
+benchmark guardrails on every change.
+The canvas engine is a fork of Excalidraw: the exact fork tarball is mirrored
+in-repo under `vendor/excalidraw` with a pinned checksum and its MIT notice,
+and the audit plus the upstream rebase path are in [docs/EXCALIDRAW_FORK_AUDIT.md](docs/EXCALIDRAW_FORK_AUDIT.md).
 Alcove is maintained in production by its author — a personal workspace and
 a small team of agents run on it daily.
 
 ## Roadmap
 
-- pgvector RAG enabled by default after production soak
-- Select/Menu design-system primitives, remaining secondary screens
-- Rail/sidebar navigation unification
-- More MCP clients tested and documented
+- Capture extension published in the browser stores, native mobile capture
+- Excalidraw fork rebased onto upstream
+- Desktop app release (the Tauri shell builds and its login flow is being
+  validated on real operating systems)
+- pgvector JSONB column removed after the production soak, RAG on by
+  default for new installs
+- More MCP clients tested and documented, MCP registry listings
+- Native-speaker review of the es, de and zh-CN locales
 
 ## Contributing & security
 
@@ -204,7 +222,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [SETUP.md](SETUP.md),
 the [CHANGELOG](CHANGELOG.md) and the
 [release checklist](docs/RELEASE.md). Never commit passwords, `.env` files or MCP keys.
 Alcove is a single-maintainer project: issues and honest feedback are very
-welcome, response times are human.
+welcome, response times are human. Security reports go through GitHub
+private vulnerability reporting, with an acknowledgement target of 3
+business days, triage within 7 days, and best-effort remediation with no
+promised fix date (see [SECURITY.md](SECURITY.md)).
 
 ## Credits
 
