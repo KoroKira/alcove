@@ -83,6 +83,7 @@
     "citationNoSourceLabel": "引用 {{number}} 没有对应的来源",
     "citationNoSourceTitle": "引用 {{number}}：没有对应的来源",
     "sourceNumber": "来源 {{number}}",
+    "tableRegionLabel": "表格（横向滚动查看更多列）",
     "generateQuiz": "测验",
     "extractEntities": "实体",
     "entitiesTitle": "检测到的实体",
