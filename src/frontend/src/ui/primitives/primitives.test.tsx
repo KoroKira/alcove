@@ -73,6 +73,46 @@ describe('Dialog', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('focuses the dialog itself first, then Tab reaches its controls', () => {
+    render(
+      <Dialog open onClose={vi.fn()} title="Réglages">
+        <button type="button">Action</button>
+      </Dialog>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Réglages' });
+    expect(document.activeElement).toBe(dialog);
+    // Shift+Tab from the container wraps to the last control inside.
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(dialog);
+  });
+
+  it('pulls escaped focus back inside on Tab and stops Escape', () => {
+    const onClose = vi.fn();
+    const behind = vi.fn();
+    document.addEventListener('keydown', behind);
+    try {
+      render(
+        <>
+          <button type="button">Dehors</button>
+          <Dialog open onClose={onClose} title="Titre">
+            <button type="button">Action</button>
+          </Dialog>
+        </>,
+      );
+      screen.getByRole('button', { name: 'Dehors' }).focus();
+      fireEvent.keyDown(document, { key: 'Tab' });
+      const dialog = screen.getByRole('dialog', { name: 'Titre' });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      behind.mockClear(); // the Tab above legitimately bubbled
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(behind).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', behind);
+    }
+  });
+
   it('keeps focus when re-rendered with a new inline onClose', () => {
     const firstClose = vi.fn();
     const secondClose = vi.fn();

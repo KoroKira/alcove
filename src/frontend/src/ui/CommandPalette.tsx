@@ -173,7 +173,14 @@ const CommandPalette: React.FC<Props> = ({
   }, [activeIndex]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') { onClose(); return; }
+    if (e.key === 'Escape') {
+      // Topmost surface wins: without stopPropagation the dashboard's
+      // own Escape handler also fired and closed both layers.
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+      return;
+    }
     if (e.key === 'Tab') {
       const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
         'input:not([disabled]), button:not([disabled]):not([tabindex="-1"]), a[href], [tabindex]:not([tabindex="-1"])',
