@@ -1,8 +1,12 @@
 # Connecter Alcove à un assistant
 
 Alcove expose le protocole MCP sur **`https://VOTRE-ALCOVE/mcp`**
-(Streamable HTTP). Sur l'installation Codicam : **`https://alcove.codicam.fr/mcp`**.
+(Streamable HTTP). Sur l'installation Codicam : **`https://app-alcove.codicam.fr/mcp`**.
 La connexion donne accès aux pads du compte authentifié, jamais à ceux d'un autre compte.
+
+> `alcove.codicam.fr` est la landing : elle redirige `/mcp` en 301 vers
+> `app-alcove.codicam.fr`, mais tous les clients MCP ne suivent pas un 301
+> sur un POST. Configurer toujours directement l'hôte `app-alcove`.
 
 | Outil | Utilisation | Permission |
 |---|---|---|
@@ -148,7 +152,7 @@ données privées. Une clé Bearer collée dans la conversation ne configure pas
 dialogue. Le serveur doit avoir été préparé par son administrateur ci-dessous.
 
 1. Dans les plugins de ChatGPT, choisir **Ajouter un serveur MCP personnalisé**.
-2. Nom : **Alcove**. URL : `https://alcove.codicam.fr/mcp` pour Codicam.
+2. Nom : **Alcove**. URL : `https://app-alcove.codicam.fr/mcp` pour Codicam.
 3. Authentification : **OAuth**. Utiliser le client préenregistré
    `alcove-chatgpt` et son secret fournis de façon privée par l'administrateur.
 4. Copier l'URL de retour affichée par ChatGPT et la transmettre à
@@ -172,7 +176,7 @@ Avec un client Codex préenregistré, compléter la configuration locale :
 
 ```toml
 [mcp_servers.alcove]
-url = "https://alcove.codicam.fr/mcp"
+url = "https://app-alcove.codicam.fr/mcp"
 scopes = ["alcove:read"]
 enabled_tools = ["workspace_overview", "search_pads", "read_pad", "list_pads", "list_recent"]
 
@@ -218,7 +222,7 @@ Ajouter à `~/.hermes/config.yaml` :
 ```yaml
 mcp_servers:
   alcove:
-    url: "https://alcove.codicam.fr/mcp"
+    url: "https://app-alcove.codicam.fr/mcp"
     headers:
       Authorization: "Bearer ${ALCOVE_MCP_TOKEN}"
     tools:
@@ -241,7 +245,7 @@ décrit le transport et le rechargement.
 Codex accepte une variable d'environnement :
 
 ```sh
-codex mcp add alcove --url https://alcove.codicam.fr/mcp --bearer-token-env-var ALCOVE_MCP_TOKEN
+codex mcp add alcove --url https://app-alcove.codicam.fr/mcp --bearer-token-env-var ALCOVE_MCP_TOKEN
 ```
 
 Fournir `ALCOVE_MCP_TOKEN` à l'environnement **du processus Codex**, via le
