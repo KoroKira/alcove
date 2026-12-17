@@ -107,7 +107,10 @@ def serialize_pad(obj: Any, *, include_data: bool = False,
         out["data"] = getattr(obj, "data", None)
     if include_whitelist:
         out["whitelist"] = [str(uid) for uid in (getattr(obj, "whitelist", None) or [])]
-    if worker_id is not None or hasattr(obj, "worker_id"):
+    # Full PadDict shape (data + whitelist) requires worker_id even when
+    # it is None: omitting it makes FastAPI response validation fail with
+    # a 500 (POST /api/pad/scratch, whose row has no worker_id attribute).
+    if worker_id is not None or hasattr(obj, "worker_id") or (include_data and include_whitelist):
         wid = worker_id if worker_id is not None else getattr(obj, "worker_id", None)
         out["worker_id"] = wid if wid else None
     return out

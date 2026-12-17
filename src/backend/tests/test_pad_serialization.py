@@ -78,3 +78,13 @@ def test_worker_id_empty_becomes_none():
     row.worker_id = ""
     out = serialize_pad(row)
     assert out["worker_id"] is None
+
+
+def test_full_shape_always_includes_worker_id():
+    # Regression: POST /api/pad/scratch serializes a PadStore row (no
+    # worker_id attribute) with data+whitelist; PadDict requires the key,
+    # so omitting it turned the endpoint into a 500.
+    row = make_pad_row(data={"content": "", "format": "markdown"}, whitelist=[])
+    assert not hasattr(row, "worker_id")
+    full = serialize_pad(row, include_data=True, include_whitelist=True, worker_id=None)
+    assert full["worker_id"] is None
