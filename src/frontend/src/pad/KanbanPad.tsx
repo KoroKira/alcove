@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Plus, X, GripVertical, Trash2, Bookmark, ChevronDown,
+  Plus, X, GripVertical, Trash2, Bookmark, ChevronDown, ChevronUp,
   Paperclip, Calendar, ArrowLeftRight,
 } from 'lucide-react';
 import { FieldValueRow, AttachmentList } from './FieldEditor';
@@ -409,14 +409,17 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
 /* ─── Card component (compact view) ─── */
 
 function Card({
-  card, colId, columns, onEdit, onDelete, onMoveToColumn, onDragStart, onDragEnd, schema,
+  card, colId, columns, index, count, onEdit, onDelete, onMoveToColumn, onReorder, onDragStart, onDragEnd, schema,
 }: {
   card: KanbanCard;
   colId: string;
   columns: { id: string; title: string }[];
+  index: number;
+  count: number;
   onEdit: () => void;
   onDelete: () => void;
   onMoveToColumn: (card: KanbanCard, toColId: string) => void;
+  onReorder: (card: KanbanCard, direction: -1 | 1) => void;
   onDragStart: (cardId: string, fromColId: string) => void;
   onDragEnd: () => void;
   schema: FieldDef[];
@@ -430,6 +433,18 @@ function Card({
   const [moveOpen, setMoveOpen] = useState(false);
   const moveButtonRef = useRef<HTMLButtonElement>(null);
   const moveTargets = columns.filter(c => c.id !== colId);
+  // Reorder within the column (issue #117): the menu stays open so
+  // repeated taps walk the card up/down; the card keeps its React key,
+  // so focus stays on the tapped button — except at the bounds, where
+  // the button becomes disabled and focus would drop to <body>: hand
+  // it back to the "move" button then.
+  const chooseReorder = (direction: -1 | 1) => {
+    onReorder(card, direction);
+    requestAnimationFrame(() => {
+      const active = document.activeElement as HTMLButtonElement | null;
+      if (!active || active === document.body || active.disabled) moveButtonRef.current?.focus();
+    });
+  };
   const chooseMoveTarget = (toColId: string) => {
     setMoveOpen(false);
     onMoveToColumn(card, toColId);
@@ -505,7 +520,7 @@ function Card({
         );
       })}
 
-      {moveTargets.length > 0 && (
+      {(moveTargets.length > 0 || count > 1) && (
         <div className="kanban__card-move">
           <button
             type="button"
@@ -527,6 +542,26 @@ function Card({
                 if (e.key === 'Escape') { e.stopPropagation(); setMoveOpen(false); moveButtonRef.current?.focus(); }
               }}
             >
+              {count > 1 && (
+                <>
+                  <button
+                    type="button"
+                    className="kanban__card-move-item kanban__card-move-item--reorder"
+                    disabled={index === 0}
+                    onClick={e => { e.stopPropagation(); chooseReorder(-1); }}
+                  >
+                    <ChevronUp size={14} aria-hidden /> {t('kanban.moveUp')}
+                  </button>
+                  <button
+                    type="button"
+                    className="kanban__card-move-item kanban__card-move-item--reorder"
+                    disabled={index === count - 1}
+                    onClick={e => { e.stopPropagation(); chooseReorder(1); }}
+                  >
+                    <ChevronDown size={14} aria-hidden /> {t('kanban.moveDown')}
+                  </button>
+                </>
+              )}
               {moveTargets.map(target => (
                 <button
                   key={target.id}
@@ -550,7 +585,7 @@ function Card({
 
 function Column({
   col, columns, schema, templates, onUpdate, onDelete, onAddCard, onAddFromTemplate,
-  onUpdateCard, onDeleteCard, onMoveCard,
+  onUpdateCard, onDeleteCard, onMoveCard, onReorderCard,
   onDragStart, onDragEnd, onDrop,
   dragOver, onDragOver, onDragLeave,
   onOpenCard,
@@ -566,6 +601,7 @@ function Column({
   onUpdateCard: (card: KanbanCard) => void;
   onDeleteCard: (cardId: string) => void;
   onMoveCard: (card: KanbanCard, toColId: string) => void;
+  onReorderCard: (card: KanbanCard, direction: -1 | 1) => void;
   onDragStart: (cardId: string, fromColId: string) => void;
   onDragEnd: () => void;
   onDrop: (toColId: string) => void;
@@ -632,16 +668,19 @@ function Column({
             )}
           />
         )}
-        {col.cards.map(card => (
+        {col.cards.map((card, index) => (
           <Card
             key={card.id}
             card={card}
             colId={col.id}
+            index={index}
+            count={col.cards.length}
             schema={schema}
             columns={columns}
             onEdit={() => onOpenCard(card)}
             onDelete={() => onDeleteCard(card.id)}
             onMoveToColumn={onMoveCard}
+            onReorder={onReorderCard}
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
           />
@@ -864,6 +903,26 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
     setOpenCardColId(null);
   };
 
+  // Reorder within a column: card order IS the cards array order, the
+  // same state the drag-and-drop move persists through update()/save().
+  // Swapping neighbours leaves every other card's position untouched.
+  const reorderCard = (colId: string, card: KanbanCard, direction: -1 | 1) => {
+    const col = columns.find(c => c.id === colId);
+    if (!col) return;
+    const index = col.cards.findIndex(k => k.id === card.id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= col.cards.length) return;
+    const cards = [...col.cards];
+    [cards[index], cards[target]] = [cards[target]!, cards[index]!];
+    update(columns.map(c => c.id === colId ? { ...c, cards } : c));
+    setMoveAnnouncement(t('kanban.cardReordered', {
+      title: card.title || t('kanban.untitled'),
+      position: target + 1,
+      total: col.cards.length,
+      column: col.title,
+    }));
+  };
+
   const deleteCard = (colId: string, cardId: string) => {
     update(columns.map(c => c.id === colId ? { ...c, cards: c.cards.filter(k => k.id !== cardId) } : c));
   };
@@ -922,6 +981,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
               onUpdateCard={card => updateCard(col.id, card)}
               onDeleteCard={cardId => deleteCard(col.id, cardId)}
               onMoveCard={(card, toColId) => moveCardToColumn(col.id, card, toColId)}
+              onReorderCard={(card, direction) => reorderCard(col.id, card, direction)}
               onDragStart={(cardId, fromColId) => setDragCard({ cardId, fromColId })}
               onDragEnd={() => { setDragCard(null); setDragOverColId(null); }}
               onDrop={handleDrop}
