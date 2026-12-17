@@ -29,6 +29,7 @@ async def get_app_config():
     """
     Return runtime configuration for the frontend
     """
+    demo_mode = os.getenv("ALCOVE_DEMO_MODE", "false") == "true"
     return {
         "coderUrl": os.getenv("CODER_URL", ""),
         # Same condition as dependencies.get_optional_coder_api: the
@@ -42,6 +43,15 @@ async def get_app_config():
         "posthogKey": os.getenv("VITE_PUBLIC_POSTHOG_KEY", ""),
         "posthogHost": os.getenv("VITE_PUBLIC_POSTHOG_HOST", ""),
         "devMode": os.getenv("PAD_DEV_MODE", "false") == "true",
-        "demoMode": os.getenv("ALCOVE_DEMO_MODE", "false") == "true",
+        "demoMode": demo_mode,
+        # The public demo stack runs no Ollama on purpose (anonymous AI
+        # generation is a compute-abuse magnet and read-only mode blocks
+        # generation anyway; OLLAMA_URL points at the discard port). The
+        # frontend gates its /api/ai/ollama/api/tags polling on this flag
+        # so demo visitors never generate a stream of 503s against an
+        # upstream that is absent by design. Outside demo mode a 503 from
+        # the proxy is a real signal (operator Ollama down), so polling
+        # stays on.
+        "ollamaEnabled": not demo_mode,
         "registrationContactEmail": os.getenv("REGISTRATION_CONTACT_EMAIL", ""),
     }

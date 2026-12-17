@@ -1069,8 +1069,9 @@ export default function App() {
         /></Suspense>
       )}
 
-      {/* ── Onboarding (first launch) ── */}
-      {onboardingOpen && isAuthenticated && (
+      {/* ── Onboarding (first launch; never in the read-only public demo,
+          where creating pads and configuring local AI are both off) ── */}
+      {onboardingOpen && isAuthenticated && (configError || (config && !config.demoMode)) && (
         <Suspense fallback={null}><Onboarding
           onDone={() => setOnboardingOpen(false)}
           onCreatePad={(type) => {

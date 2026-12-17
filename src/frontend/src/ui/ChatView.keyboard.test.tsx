@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
+import { createElement, type ReactElement } from 'react';
 import ChatView from './ChatView';
+
+// ChatView's Ollama hook reads the app config (ollamaEnabled gate) through
+// TanStack Query, like AIPanel's memory hook.
+const render = (ui: ReactElement) => rtlRender(
+  createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }, ui),
+);
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
