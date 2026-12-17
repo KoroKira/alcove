@@ -935,7 +935,7 @@ export default function App() {
       )}
 
       {/* ── AI Panel ── */}
-      {aiOpen && (
+      {aiOpen && isAuthenticated && (
         <Suspense fallback={null}><AIPanel
           onClose={() => setAiOpen(false)}
           {...(selectedTabId ? { padId: selectedTabId } : {})}
@@ -1070,7 +1070,7 @@ export default function App() {
       )}
 
       {/* ── Onboarding (first launch) ── */}
-      {onboardingOpen && (
+      {onboardingOpen && isAuthenticated && (
         <Suspense fallback={null}><Onboarding
           onDone={() => setOnboardingOpen(false)}
           onCreatePad={(type) => {
