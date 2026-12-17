@@ -3,9 +3,10 @@
 Status of issue #33 after the contrast/keyboard pass (PR #43), the
 screen-reader pass (`fix/a11y-screenreader`), the automated axe +
 keyboard harness pass of 2026-12-16 (branch `feat/a11y-restore-ui-33`), the
-contrast follow-up lot of 2026-12-16 (branch `fix/a11y-contrast-33`) and a
+contrast follow-up lot of 2026-12-16 (branch `fix/a11y-contrast-33`), a
 real VoiceOver session on iPhone by Guilhem on 2026-12-16 (recorded
-below). This document records what is implemented, what automated tests
+below) and the automated full keyboard journey of 2026-12-17 (branch
+`fix/keyboard-journey-33`, `scripts/keyboard-journey.py`). This document records what is implemented, what automated tests
 prove, the keyboard-only journey screen by screen, and what a real
 screen-reader session did and did not cover.
 
@@ -34,6 +35,22 @@ screen-reader session did and did not cover.
   `aria-modal` + labelledby/describedby. Onboarding is a modal dialog.
 - **Focus visible**: global `:focus-visible` violet ring; reduced-motion
   respected globally.
+- **Focus lands in the pad on open**: opening a pad (⌘K, sidebar,
+  dashboard card) focuses the editor for documents and the main region
+  otherwise, instead of dropping focus on `<body>` ~80 Tab stops from
+  the editor (desktop only, so touch does not pop the virtual keyboard).
+- **⌘K works inside the editor**: the palette and shortcut-help keys are
+  bound in the capture phase; Monaco swallows Ctrl+K as its chord
+  prefix and toggles a comment on Ctrl+/, so both were broken from
+  inside a document. **Ctrl+M** (Ctrl+Shift+M on macOS) toggles
+  Monaco's "Tab moves focus" mode — its contribution module was not
+  bundled before, so the shortcut was dead and Tab indented forever.
+- **Escape closes only the topmost surface**: palette, shortcut help,
+  shared dialogs and the kanban card editor stop Escape from also
+  closing the dashboard behind them. The shortcut help (⌘/) is a real
+  modal now: Tab is trapped and focus returns to the opener. Shared
+  dialogs focus the dialog itself first (title announced) instead of
+  the header close button, and pull escaped focus back inside.
 
 ## Proven by automated tests
 
@@ -130,6 +147,32 @@ Keyboard defects found and fixed in the same pass:
 - Select primitive: `aria-controls` pointed at the listbox id even while
   closed and unmounted; it is now only set while open.
 
+### Automated keyboard journey (2026-12-17)
+
+`scripts/keyboard-journey.py` plays the whole acceptance journey with
+the keyboard alone (no mouse click after seeding) in real Chromium
+against an isolated dev instance (`PAD_DEV_MODE`, dummy pads): dashboard
+→ ⌘K → open document (focus in the editor, typed line autosaved,
+verified via API) → ⌘K from inside Monaco → Escape restores focus →
+Ctrl+M, Tab leaves the editor, Shift+Tab returns → ⌘K → open kanban
+(first card in 4 Tab stops, was 38) → Enter on the card → dialog trap
+→ column picker moves the card (announced, verified via API) → Escape
+returns focus to the card in its new column → ⌘K → Settings (trap,
+Escape restores) → ⌘K → Account → ⌘/ help (trap, Escape restores) →
+palette over the dashboard, Escape closes only the palette. Every
+focused element on the way is checked for a visible focus indicator.
+36/36 checks passed on 2026-12-17; the script exits non-zero on any
+regression and writes screenshots + a JSON report on request. It is
+not wired into CI (needs a seeded instance + Playwright browser);
+run it before releases that touch navigation, dialogs or the editor.
+
+Defects this pass found and fixed, all invisible to the jsdom suite:
+focus dropped on `<body>` when opening a pad; ⌘K dead inside Monaco;
+Ctrl+M dead (contribution not bundled); Escape closing the dashboard
+behind the palette/help/dialogs; shortcut help declaring `aria-modal`
+with no trap and no focus restore; shared dialogs focusing their
+close button first.
+
 ## Real screen-reader session (2026-12-16, VoiceOver on iPhone)
 
 Guilhem ran a guided session on the production app
@@ -149,19 +192,21 @@ Mac or Windows machine in about 5 minutes.
 ## Keyboard-only journey, screen by screen (verified in code, 2026-12-16)
 
 Acceptance journey from issue #33 — login, Cmd-K, open pad, edit, kanban
-move, settings — plus the screens around it. "Verified" means read in the
-code at `49c9f5c` and, where a test exists, covered by it; it is not a
-claim that a human ran the whole journey end to end.
+move, settings — plus the screens around it. Since 2026-12-17 the whole
+journey is also played end to end by `scripts/keyboard-journey.py` in a
+real browser (see above); the table records the intended path per
+screen. It is still not a claim that a human ran it with a screen
+reader on desktop.
 
 | Screen | Keyboard path | Evidence |
 |---|---|---|
 | Login gate | Sign-in is a real `<button>` in a labelled modal dialog; the credential form itself is Keycloak's hosted page (outside this repo). Retry and contact link are native button/link. | `src/ui/AuthDialog.tsx`, `AuthDialog.test.tsx`; axe login screen 0 violations |
-| Skip link / landmarks | First Tab stop is the skip link to `#main-content` (`tabIndex=-1`); nav, sidebar and main are labelled landmarks. | `src/App.tsx`, `PadSidebar.test.tsx` |
+| Skip link / landmarks | Skip link is the first tab stop in DOM order, to `#main-content` (`tabIndex=-1`); nav, sidebar and main are labelled landmarks. On the dashboard the search field is autofocused on desktop, so the skip link is reached by tabbing from the top of the page, not on load. | `src/App.tsx`, `PadSidebar.test.tsx`, keyboard journey |
 | Dashboard | Search is a labelled field; each card opens from a stretched named button (Enter/Space), tag filters are sibling toggle buttons, result count in `role="status"`. | `src/ui/Dashboard.test.tsx` |
-| Command palette | Cmd+K / Cmd+P opens (global shortcut registry), input autofocused as combobox, ArrowUp/Down move `aria-activedescendant`, Enter opens, Escape closes, result count announced. | `src/constants/shortcuts.ts`, `src/ui/CommandPalette.tsx`, `CommandPalette.test.tsx` |
-| Document pad (edit) | Monaco editor is Tab-reachable with `ariaLabel`; typing edits, autosave needs no shortcut. Known limit: inside Monaco, Tab indents instead of leaving the editor (Monaco's own behaviour; its screen-reader mode and Ctrl+M focus toggle were not exercised in a real session). Toolbar actions are labelled icon buttons. | `src/pad/DocumentPad.tsx` |
+| Command palette | Cmd+K / Cmd+P opens everywhere, editor included (capture-phase binding), input autofocused as combobox, ArrowUp/Down move `aria-activedescendant`, Enter opens the pad and lands focus in it, Escape closes only the palette and restores focus, result count announced. | `src/constants/shortcuts.ts`, `src/hooks/useKeyboardShortcuts.ts`, `src/ui/CommandPalette.tsx`, keyboard journey |
+| Document pad (edit) | Opening the pad focuses the Monaco editor (`ariaLabel`); typing edits, autosave needs no shortcut. Inside Monaco, Tab indents; Ctrl+M (Ctrl+Shift+M on macOS) toggles Tab-moves-focus to leave and return, and Cmd+K opens the palette without leaving the keyboard. Monaco's own screen-reader mode was not exercised in a real session. Toolbar actions are labelled icon buttons. | `src/pad/DocumentPad.tsx`, keyboard journey |
 | Kanban pad (move) | Card title is a real button (Enter opens the card dialog, title autofocused, focus trapped, Escape saves and closes); column move is a labelled native `<select>` in that dialog; the move is announced in a polite live region; focus returns to the card button on close (fixed 2026-12-16, was dropped to `<body>`). Column rename is a button, Enter commits, Escape cancels. Drag & drop remains mouse/touch only, with the dialog as the keyboard equivalent. | `src/pad/KanbanPad.tsx`, `KanbanPad.test.tsx` |
-| Settings | Shared `Dialog` primitive: focus trapped (Tab/Shift+Tab cycle inside), Escape closes, focus restored to the opener; sliders/selects carry visible labels. | `src/ui/primitives/Dialog.tsx`, `src/a11y/screens.axe.test.tsx` |
+| Settings | Shared `Dialog` primitive: dialog itself focused first (title announced), Tab/Shift+Tab trapped inside, Escape closes only the dialog, focus restored to the opener; sliders/selects carry visible labels. Same for Account. | `src/ui/primitives/Dialog.tsx`, `src/a11y/screens.axe.test.tsx`, keyboard journey |
 | Onboarding | Modal dialog; each step heading receives focus on step change. | `src/ui/Onboarding.test.tsx` |
 | Restore (settings) | File picker reachable by Tab with the focus ring painted on its visible label; preview/report headings take focus and are announced. | `src/ui/RestoreArchive.tsx`, axe harness |
 | Canvas pad | Chrome (toolbar, menus) is labelled and Tab-reachable; the drawing surface itself (Excalidraw) has no keyboard equivalent for scene content — accepted limit, see below. | `docs/ACCESSIBILITY.md` §Not proven |
@@ -169,8 +214,10 @@ claim that a human ran the whole journey end to end.
 Focus visibility: global `:focus-visible` violet ring on buttons, inputs,
 textareas, selects, links, `[role="button"]` and `[tabindex]`
 (`src/css/_themes.scss`); no `outline: none` without replacement was found
-in the journey screens. Focus traps exist only inside modal dialogs
-(shared `Dialog`, card modal, command palette combobox pattern).
+in the journey screens, and the automated journey checks the computed
+indicator on every element it focuses. Focus traps exist only inside
+modal dialogs (shared `Dialog`, card modal, command palette, shortcut
+help).
 
 ## Not proven without a real screen reader
 
@@ -187,11 +234,14 @@ in the journey screens. Focus traps exist only inside modal dialogs
 
 ## 5-minute smoke test (VoiceOver on Mac, NVDA on Windows)
 
-1. Open the app, press Tab once: the skip link appears; Enter lands in the
-   pad content, past the sidebar.
+1. Open a pad (not the dashboard, whose search autofocuses), press Tab
+   once: the skip link appears; Enter lands in the pad content, past the
+   sidebar.
 2. Landmark rotor (VO-U / NVDA-D): main, main navigation, files sidebar.
 3. Cmd+K, type a query: result count is announced; arrow keys read each
-   result; Enter opens the pad.
+   result; Enter opens the pad and focus lands in it (editor for a
+   document). From inside the editor, Cmd+K reopens the palette and
+   Ctrl+M (Ctrl+Shift+M on macOS) makes Tab leave the editor.
 4. Dashboard (Home): heading "Alcove", search field labelled, cards read as
    "Open <title>", tag filters are separate toggle buttons.
 5. Kanban pad: columns read as regions with counts; open a card, change its
@@ -199,19 +249,22 @@ in the journey screens. Focus traps exist only inside modal dialogs
 6. Trigger a toast (e.g. save a pad): announced once, without moving focus.
 7. First-run onboarding (clear `alcove_onboarded` in localStorage): each step
    heading is announced as you advance.
-8. Settings: the embed-lock slider reads its label and value; Tab cycles
-   inside the dialog and never reaches the page behind it; Escape closes
-   and focus returns to the opener.
+8. Settings (Cmd+K, "Réglages"): the dialog title is announced first;
+   the embed-lock slider reads its label and value; Tab cycles inside
+   the dialog and never reaches the page behind it; Escape closes only
+   the dialog and focus returns to the opener. Same check for Compte.
 9. Settings, Export and restore: Tab reaches "Choose an archive to
    restore" with a visible ring; after picking an export ZIP, the restore
    preview heading is announced, the counts and options are reachable in
    order, and confirming announces the completion heading.
 
 Record browser + screen-reader versions and any defect found on issue #33.
-State after 2026-12-16: contrast audit (14 themes, locked by tests),
-keyboard journey documented screen by screen above, and a real iOS
-VoiceOver session with a positive verdict are done. The desktop run of
-steps 1-9 (NVDA + Chrome/Edge on Windows and/or VoiceOver + Safari on
-macOS) has not been run yet; it is the only remaining item before #33 can
-be closed without asterisks, and it needs a human at a desktop machine —
-everything automatable is covered by the harness described above.
+State after 2026-12-17: contrast audit (14 themes, locked by tests), the
+full keyboard journey proven automatically in a real browser
+(`scripts/keyboard-journey.py`, 36/36), and a real iOS VoiceOver session
+with a positive verdict are done. What remains is only what automation
+cannot hear: the desktop run of steps 1-9 above (NVDA + Chrome/Edge on
+Windows and/or VoiceOver + Safari on macOS, ~5 minutes) to judge actual
+announcement wording and order. That is the only remaining item before
+#33 can be closed without asterisks, and it needs a human at a desktop
+machine.
