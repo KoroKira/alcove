@@ -171,4 +171,36 @@ describe('DocumentPad restored revision', () => {
     await waitFor(() => expect(editor).not.toHaveAttribute('readonly'));
   });
 
+  it('keeps secondary toolbar actions inline on a wide panel', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => response(url.endsWith('/backlinks') ? { backlinks: [] } : { content: 'Wide document', updated_at: 'version-1' })));
+    render(<DocumentPad padId="wide-document" onPresent={() => {}} />);
+    await screen.findByDisplayValue('Wide document');
+    expect(screen.queryByRole('button', { name: 'documentPad.moreActions' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'editor.history' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'editor.exportPdf' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'canvas.presentation' })).toBeInTheDocument();
+  });
+
+  it('moves secondary toolbar actions into the more menu on a narrow panel', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      { width: 500, height: 600, top: 0, left: 0, right: 500, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect,
+    );
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => response(url.endsWith('/backlinks') ? { backlinks: [] } : { content: 'Narrow document', updated_at: 'version-1' })));
+    const onPresent = vi.fn();
+    render(<DocumentPad padId="narrow-document" onPresent={onPresent} sourceUrl="https://example.com/source" />);
+    await screen.findByDisplayValue('Narrow document');
+    // Primary actions stay visible, secondary ones leave the row.
+    expect(screen.getByRole('button', { name: 'editor.focus' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'editor.history' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'editor.exportPdf' })).not.toBeInTheDocument();
+    const more = screen.getByRole('button', { name: 'documentPad.moreActions' });
+    fireEvent.click(more);
+    expect(screen.getByRole('menuitem', { name: 'editor.history' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'editor.exportMd' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'editor.exportPdf' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'documentPad.openOriginalSource' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'canvas.presentation' }));
+    expect(onPresent).toHaveBeenCalledTimes(1);
+  });
 });

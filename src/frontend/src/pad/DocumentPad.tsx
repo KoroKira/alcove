@@ -18,7 +18,7 @@ import { marked } from 'marked';
 import { sanitizeMarkdownHtml } from '../lib/markdownSanitize';
 import katex from 'katex';
 import mermaid from 'mermaid';
-import { Link, History, Bookmark, Download, FileText, List, Maximize2, Minimize2, BookOpen, Save, Play, Globe, Terminal, ExternalLink, MessageSquare } from 'lucide-react';
+import { Link, History, Bookmark, Download, FileText, List, Maximize2, Minimize2, BookOpen, Save, Play, Globe, Terminal, ExternalLink, MessageSquare, MoreHorizontal } from 'lucide-react';
 import { useRelatedPads } from '../hooks/useRelatedPads';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { findTransclusionTargets, parseWikiLink, resolveWikiLink } from '../lib/wikilinks';
@@ -32,7 +32,7 @@ import VideoEmbed, { VideoEmbedHandle } from '../ui/VideoEmbed';
 import ListenButton from '../ui/ListenButton';
 import RelatedPadsPanel from '../ui/RelatedPadsPanel';
 import ProvenanceLine from '../ui/ProvenanceLine';
-import { Button, Dialog, EmptyState, IconButton, Input, Skeleton } from '../ui/primitives';
+import { Button, Dialog, EmptyState, IconButton, Input, Menu, Skeleton, type MenuItem } from '../ui/primitives';
 import { apiFetch } from '../api/client';
 import {
   anchorFromPreviewSelection, buildAnchor, plainQuote, resolveAnchor,
@@ -429,6 +429,26 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const previewRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  // Toolbar overflow (anti-slop lot 17): below ~960px of panel width the
+  // full action row (~1007px worst case) used to wrap over 2-4 ragged
+  // lines. Secondary actions move into a "more" menu instead; primary
+  // actions (view switch, listen, flashcards, toc, save status, focus)
+  // stay visible. Measured on the pad container, so split panels count,
+  // not just the window.
+  const [compactToolbar, setCompactToolbar] = useState(false);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const update = () => {
+      const width = el.getBoundingClientRect().width;
+      setCompactToolbar(width > 0 && width < 960);
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [loading, loadError]);
   const monacoRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const vimStatusRef = useRef<HTMLDivElement>(null);
   const [vimMode, setVimMode] = useState(() => localStorage.getItem('alcove_vim_mode') === '1');
@@ -1477,6 +1497,27 @@ ${renderedHtml}
     : snapshotStatus === 'saved' ? t('editor.snapshotSaved')
     : snapshotStatus === 'error' ? t('editor.snapshotFailed')
     : null;
+  const secondaryMenuItems: MenuItem[] = [
+    { id: 'vim', label: vimMode ? t('documentPad.vimDisable') : t('documentPad.vimEnable'),
+      icon: <Terminal size={14} />, onSelect: toggleVim },
+    { id: 'history', label: t('editor.history'), icon: <History size={14} />,
+      onSelect: () => setHistoryOpen(v => !v) },
+    ...(sourceUrl ? [{ id: 'source', label: t('documentPad.openOriginalSource'),
+      icon: <ExternalLink size={14} />,
+      onSelect: () => window.open(sourceUrl, '_blank', 'noopener,noreferrer') }] : []),
+    { id: 'snapshot',
+      label: snapshotBlockedReason || (snapshotStatus === 'saving' ? t('editor.snapshotSaving') : t('editor.snapshot')),
+      icon: <Bookmark size={14} />, disabled: Boolean(snapshotBlockedReason) || snapshotStatus === 'saving',
+      onSelect: () => void manualSnapshot() },
+    { id: 'clip', label: t('editor.clipTitle'), icon: <Globe size={14} />, disabled: clipping,
+      onSelect: () => setClipOpen(true) },
+    { id: 'export-md', label: t('editor.exportMd'), icon: <Download size={14} />, onSelect: exportMarkdown },
+    { id: 'export-pdf', label: t('editor.exportPdf'), icon: <FileText size={14} />, onSelect: exportPdf },
+    { id: 'template', label: t('documentPad.saveAsTemplate'), icon: <Save size={14} />,
+      onSelect: () => setTemplateOpen(true) },
+    ...(onPresent ? [{ id: 'present', label: t('canvas.presentation'),
+      icon: <Play size={14} />, onSelect: onPresent }] : []),
+  ];
   const saveStatusControl = (
     <>
       <span className={`document-pad__status document-pad__status--${saveStatus}`}>{statusLabel}</span>
@@ -1607,6 +1648,16 @@ ${renderedHtml}
                   <List size={14} />
                 </IconButton>
               )}
+              {compactToolbar ? (
+                <Menu
+                  label={<MoreHorizontal size={16} />}
+                  ariaLabel={t('documentPad.moreActions')}
+                  items={secondaryMenuItems}
+                  align="end"
+                  size="sm"
+                  className="document-pad__overflow-menu"
+                />
+              ) : (<>
               <IconButton size="sm" label={vimMode ? t('documentPad.vimDisable') : t('documentPad.vimEnable')}
                 className={`document-pad__toolbar-btn${vimMode ? ' active' : ''}`}
                 onClick={toggleVim}
@@ -1635,15 +1686,6 @@ ${renderedHtml}
               >
                 <Bookmark size={14} />
               </IconButton>
-              {snapshotMessage && (
-                <span
-                  className="document-pad__status"
-                  role={snapshotStatus === 'error' ? 'alert' : 'status'}
-                  aria-live={snapshotStatus === 'error' ? 'assertive' : 'polite'}
-                >
-                  {snapshotMessage}
-                </span>
-              )}
               <IconButton size="sm" label={t('editor.clipTitle')} className="document-pad__toolbar-btn" onClick={() => setClipOpen(true)} disabled={clipping}>
                 <Globe size={14} />{clipping ? '…' : ''}
               </IconButton>
@@ -1659,8 +1701,18 @@ ${renderedHtml}
               >
                 <Save size={14} />
               </IconButton>
+              </>)}
+              {snapshotMessage && (
+                <span
+                  className="document-pad__status"
+                  role={snapshotStatus === 'error' ? 'alert' : 'status'}
+                  aria-live={snapshotStatus === 'error' ? 'assertive' : 'polite'}
+                >
+                  {snapshotMessage}
+                </span>
+              )}
               {saveStatusControl}
-              {onPresent && (
+              {onPresent && !compactToolbar && (
                 <IconButton size="sm" label={t('canvas.presentation')} className="document-pad__toolbar-btn" onClick={onPresent}>
                   <Play size={14} />
                 </IconButton>

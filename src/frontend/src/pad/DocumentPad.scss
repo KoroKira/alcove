@@ -181,6 +181,46 @@
     }
   }
 
+  /* Overflow menu (compact toolbar): same matte surface as the other
+     toolbar buttons, violet only as the focus/active accent. The Menu
+     primitive's chevron is dropped: the ellipsis already says "more". */
+  &__overflow-menu {
+    flex-shrink: 0;
+    .ap-menu__trigger {
+      width: auto;
+      min-height: 28px;
+      padding: 3px 7px;
+      background: none;
+      border-color: transparent;
+      color: var(--ap-text2);
+      &:hover, &[aria-expanded='true'] {
+        background: var(--ap-bg2);
+        border-color: var(--ap-bg3);
+        color: var(--ap-text0);
+      }
+      &:focus-visible {
+        outline: 2px solid var(--ap-accent);
+        outline-offset: 2px;
+        box-shadow: none;
+      }
+      > svg { display: none; }
+    }
+    .ap-menu__panel {
+      background: var(--ap-bg1);
+      border-color: var(--ap-bg3);
+      min-width: 240px;
+      max-height: min(70vh, 440px);
+    }
+    /* The primitive's first-span flex rule (meant for select options)
+       stretches the menu icon column; keep icon + label on one line. */
+    .ap-menu__item > .ap-menu__icon { flex: none; }
+    .ap-menu__label { white-space: nowrap; }
+    .ap-menu__item:hover, .ap-menu__item:focus-visible {
+      background: var(--ap-bg2);
+      color: var(--ap-text0);
+    }
+  }
+
   /* LaTeX PDF preview */
   &__latex-pdf {
     flex: 1;
@@ -969,6 +1009,22 @@
     &__toolbar-btn,
     &__view-btn,
     &__focus-exit {
+      min-width: 44px;
+      min-height: 44px;
+      justify-content: center;
+    }
+
+    /* Overflow menu + remaining small toolbar controls (lot 17): the
+       menu trigger/items, the retry-save button and the listen-mode
+       rate/stop chips were still ~28-36px on touch. */
+    &__overflow-menu .ap-menu__trigger {
+      min-width: 44px;
+      min-height: 44px;
+      justify-content: center;
+    }
+    &__overflow-menu .ap-menu__item { min-height: 44px; }
+    &__retry-save { min-height: 44px; }
+    .listen-mode__rate, .listen-mode__stop {
       min-width: 44px;
       min-height: 44px;
     }
