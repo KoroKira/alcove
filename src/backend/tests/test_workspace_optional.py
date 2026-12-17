@@ -87,3 +87,24 @@ def test_coder_workspace_missing_is_404_without_leaking_identity(caplog):
     assert "someone@example.test" not in response.text
     assert "{user.email}" not in caplog.text
     assert "user-123" in caplog.text
+
+
+def test_app_config_reports_coder_enabled_without_leaking_the_key(monkeypatch):
+    """The frontend gates /api/workspace/state on coderEnabled, so the flag
+    must mirror get_optional_coder_api exactly and never carry the key."""
+    import asyncio
+
+    from routers.app_router import get_app_config
+
+    monkeypatch.delenv("CODER_URL", raising=False)
+    monkeypatch.delenv("CODER_API_KEY", raising=False)
+    assert asyncio.run(get_app_config())["coderEnabled"] is False
+
+    # URL alone is not enough: the integration stays disabled server-side.
+    monkeypatch.setenv("CODER_URL", "https://coder.example.test")
+    assert asyncio.run(get_app_config())["coderEnabled"] is False
+
+    monkeypatch.setenv("CODER_API_KEY", "test-only-key-value")
+    config = asyncio.run(get_app_config())
+    assert config["coderEnabled"] is True
+    assert "test-only-key-value" not in str(config)

@@ -31,6 +31,11 @@ async def get_app_config():
     """
     return {
         "coderUrl": os.getenv("CODER_URL", ""),
+        # Same condition as dependencies.get_optional_coder_api: the
+        # frontend gates /api/workspace/state on this so instances without
+        # Coder never fire a request that can only answer 503. Boolean
+        # only; the key itself never leaves the server.
+        "coderEnabled": bool(os.getenv("CODER_URL") and os.getenv("CODER_API_KEY")),
         # A browser-side localhost URL targets each visitor's own machine. Do
         # not silently enable a local shell in the public deployment.
         "ttydUrl": os.getenv("TTYD_URL", ""),
