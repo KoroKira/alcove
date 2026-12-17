@@ -90,13 +90,13 @@ describe('chat markdown tables (anti-slop lot 19)', () => {
       'Fact [[1]].\n\n| Face | Source |\n|---|---|\n| Main | conforme [[1]] |\n| Side | inventé [[9]] |',
       { onCite, knownSources: new Set([1]) },
     ));
-    const chip = screen.getByRole('link', { name: 'Source 1' });
-    fireEvent.click(chip);
+    // Prose and cell citations render as the same clickable chip.
+    const chips = screen.getAllByRole('link', { name: 'Source 1' });
+    expect(chips).toHaveLength(2);
+    fireEvent.click(chips[1]!);
     expect(onCite).toHaveBeenCalledWith(1);
     expect(screen.queryByRole('link', { name: 'Source 9' })).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Citation 9 with no matching source/ })).toBeInTheDocument();
-    // Prose citation still renders as the original button chip.
-    expect(screen.getByRole('button', { name: 'Source 1' })).toBeInTheDocument();
     expect(container.textContent).not.toContain('[[1]]');
   });
 
