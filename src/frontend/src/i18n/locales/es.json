@@ -685,7 +685,10 @@
     "cardMoved": "Tarjeta {{title}} movida a {{column}}",
     "move": "Mover",
     "moveCard": "Mover la tarjeta {{title}}",
-    "moveToColumn": "Mover a {{column}}"
+    "moveToColumn": "Mover a {{column}}",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "cardReordered": "Tarjeta {{title}}: posición {{position}} de {{total}} en {{column}}"
   },
   "documentPad": {
     "calloutNote": "Nota",

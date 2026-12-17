@@ -685,7 +685,10 @@
     "cardMoved": "Karte {{title}} nach {{column}} verschoben",
     "move": "Verschieben",
     "moveCard": "Karte {{title}} verschieben",
-    "moveToColumn": "Nach {{column}} verschieben"
+    "moveToColumn": "Nach {{column}} verschieben",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "cardReordered": "Karte {{title}}: Position {{position}} von {{total}} in {{column}}"
   },
   "documentPad": {
     "calloutNote": "Hinweis",
