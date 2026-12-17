@@ -5,7 +5,18 @@ set -eu
 # For a cutover snapshot, stop pad first so DB and filesystem writes are quiescent.
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 PROJECT_DIR=${ALCOVE_PROJECT_DIR:-"$(dirname -- "$SCRIPT_DIR")"}
-ENV_FILE=${ALCOVE_ENV_FILE:-"$PROJECT_DIR/.env"}
+# Releases do not carry a .env symlink: without an explicit override, fall
+# back to the env file next to the release tree (/srv/alcove/.env when
+# PROJECT_DIR is /srv/alcove/current or /srv/alcove/releases/<release>).
+if [ -n "${ALCOVE_ENV_FILE:-}" ]; then
+  ENV_FILE=$ALCOVE_ENV_FILE
+elif [ -r "$PROJECT_DIR/.env" ]; then
+  ENV_FILE="$PROJECT_DIR/.env"
+elif [ -r "$(dirname -- "$PROJECT_DIR")/.env" ]; then
+  ENV_FILE="$(dirname -- "$PROJECT_DIR")/.env"
+else
+  ENV_FILE="$(dirname -- "$(dirname -- "$PROJECT_DIR")")/.env"
+fi
 COMPOSE_FILE=${ALCOVE_COMPOSE_FILE:-"$PROJECT_DIR/docker-compose.codicam.yml"}
 
 if [ ! -r "$ENV_FILE" ]; then
