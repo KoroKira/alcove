@@ -150,3 +150,27 @@ def test_failed_backup_never_publishes_an_incomplete_snapshot(deployment):
     assert result.returncode != 0
     backup_root = deployment[0] / "backups"
     assert list(backup_root.iterdir()) == []
+
+
+def test_backup_finds_env_next_to_release_tree_without_override(deployment):
+    """Releases carry no .env symlink (2026-12-17 backup failure): with no
+    ALCOVE_ENV_FILE override, the script must fall back to the env file at
+    the root of the release tree (grandparent of releases/<release>)."""
+    path, env_file, _, environment, _ = deployment
+    release = path / "releases" / "alcove-main-deadbeef"
+    release.mkdir(parents=True)
+    env = {k: v for k, v in environment.items() if k != "ALCOVE_ENV_FILE"}
+    env["ALCOVE_PROJECT_DIR"] = str(release)
+    result = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "backup-codicam.sh")],
+        env=env, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    completed = list((path / "backups").iterdir())
+    assert len(completed) == 1
+    assert (completed[0] / "environment.env").read_bytes() == env_file.read_bytes()
+
+
+def test_backup_systemd_template_points_at_production_env_file():
+    unit = (ROOT / "deploy" / "systemd" / "alcove-backup.service").read_text()
+    assert "Environment=ALCOVE_ENV_FILE=/srv/alcove/.env" in unit

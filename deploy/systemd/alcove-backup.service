@@ -8,4 +8,7 @@ Type=oneshot
 User=root
 UMask=0077
 Nice=10
+# Releases under /srv/alcove/releases/ do not carry a .env symlink;
+# the production env file lives at the fixed path below.
+Environment=ALCOVE_ENV_FILE=/srv/alcove/.env
 ExecStart=/srv/alcove/current/scripts/backup-codicam.sh
