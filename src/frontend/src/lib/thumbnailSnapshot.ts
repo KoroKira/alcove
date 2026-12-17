@@ -118,6 +118,51 @@ export async function snapshotCanvasPad(
   }
 }
 
+// html2canvas 1.4.1 only parses legacy rgb()/rgba()/hsl() colors. The pads
+// style accents with color-mix(), which Chrome serializes in computed style
+// as `color(srgb r g b / a)` — html2canvas then throws "Attempting to parse
+// an unsupported color function \"color\"" and the whole snapshot fails
+// (seen on mobile kanban saves). Rewrite those functions to rgba() in the
+// cloned document before html2canvas walks it; the live DOM is untouched.
+const COLOR_FN_RE = /color\((?:srgb|display-p3)\s+(-?[\d.]+%?)\s+(-?[\d.]+%?)\s+(-?[\d.]+%?)(?:\s*\/\s*(-?[\d.]+%?))?\)/g;
+
+function channelTo255(raw: string): number {
+  const value = raw.endsWith('%') ? parseFloat(raw) / 100 : parseFloat(raw);
+  return Math.round(Math.min(1, Math.max(0, value)) * 255);
+}
+
+/** Replace `color(srgb …)` / `color(display-p3 …)` with equivalent rgba().
+ * display-p3 channels are clamped into sRGB — close enough for a thumbnail. */
+export function replaceUnsupportedColorFunctions(value: string): string {
+  return value.replace(COLOR_FN_RE, (_match, r: string, g: string, b: string, a?: string) => {
+    const alpha = a === undefined ? 1 : a.endsWith('%') ? parseFloat(a) / 100 : parseFloat(a);
+    const clamped = Math.min(1, Math.max(0, alpha));
+    return `rgba(${channelTo255(r)}, ${channelTo255(g)}, ${channelTo255(b)}, ${clamped})`;
+  });
+}
+
+// Color-bearing properties html2canvas reads from computed style.
+const COLOR_PROPS = [
+  'color', 'background-color',
+  'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
+  'outline-color', 'text-decoration-color', 'box-shadow', 'fill', 'stroke',
+] as const;
+
+/** Inline rgba() equivalents over any color() computed values in the clone. */
+export function normalizeCloneColors(clonedDoc: Document): void {
+  const view = clonedDoc.defaultView;
+  if (!view) return;
+  clonedDoc.querySelectorAll<HTMLElement>('*').forEach(el => {
+    const computed = view.getComputedStyle(el);
+    for (const prop of COLOR_PROPS) {
+      const value = computed.getPropertyValue(prop);
+      if (value && value.includes('color(')) {
+        el.style.setProperty(prop, replaceUnsupportedColorFunctions(value), 'important');
+      }
+    }
+  });
+}
+
 /** Snapshot a plain-DOM pad (kanban/gantt/database/latex) by rendering its
  * root container element. Call this right after a successful save. */
 export async function snapshotDomPad(
@@ -135,6 +180,7 @@ export async function snapshotDomPad(
       // and a huge kanban board with many columns can otherwise take a
       // noticeable beat to rasterize on every save.
       windowWidth: Math.min(container.scrollWidth, 1600),
+      onclone: normalizeCloneColors,
     });
     const dataUri = canvasToThumbnailDataUri(canvas);
     markSnapshotted(padId);
