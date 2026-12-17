@@ -1464,7 +1464,15 @@ async def save_thumbnail(
     source_url in a single call."""
     pad, _ = pad_access
     url = (body.url or "").strip() or None
-    stmt = sa_update(PadStore).where(PadStore.id == pad.id).values(thumbnail_url=url)
+    # Presentation metadata must not advance updated_at: it is the
+    # optimistic-concurrency token for content writes, and the thumbnail
+    # snapshot fires right after a structured-pad save — bumping it here
+    # (BaseModel.updated_at has onupdate=now()) made the next save 409
+    # against the user's own session. Pinning updated_at to itself
+    # suppresses the onupdate.
+    stmt = sa_update(PadStore).where(PadStore.id == pad.id).values(
+        thumbnail_url=url, updated_at=PadStore.updated_at,
+    )
     await session.execute(stmt)
     await session.commit()
     pad.thumbnail_url = url
@@ -1511,7 +1519,12 @@ async def save_card_meta(
         values["ingested_at"] = datetime.now(timezone.utc)
     if not values:
         return {"ok": True, **_card_meta_response(pad, {})}
-    stmt = sa_update(PadStore).where(PadStore.id == pad.id).values(**values)
+    # Same updated_at pin as /thumbnail: card presentation/provenance
+    # metadata is not a content edit and must not invalidate the
+    # expected_updated_at a structured editor is holding.
+    stmt = sa_update(PadStore).where(PadStore.id == pad.id).values(
+        **values, updated_at=PadStore.updated_at,
+    )
     await session.execute(stmt)
     await session.commit()
     for field in ("thumbnail_url", "source_url", "source_type",

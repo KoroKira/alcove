@@ -208,7 +208,9 @@ describe.each([
     let writes = 0;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === '/api/pad/metadata-pad' && !init) {
-        return { ok: true, status: 200, json: async () => ({ updated_at: 'version-b', data: serverData }) } as Response;
+        // Real API shape: body at the top level + updated_at + the
+        // server-stamped schema_version (pad_content / stamp_schema_version).
+        return { ok: true, status: 200, json: async () => ({ ...serverData, schema_version: 1, updated_at: 'version-b' }) } as Response;
       }
       if (url === '/api/pad/metadata-pad/data' && init?.method === 'PUT') {
         writes += 1;

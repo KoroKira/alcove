@@ -193,3 +193,39 @@ describe('KanbanPad touch reorder', () => {
     expect(screen.getByRole('button', { name: 'kanban.moveToColumn:Terminé' })).toBeInTheDocument();
   });
 });
+
+// Card creation (launch audit 2026-12-17): "Ajouter une carte" opened the
+// editor prefilled with "Nouvelle carte" unselected, so typing prefixed
+// the title and Enter added a line instead of validating.
+describe('KanbanPad card creation', () => {
+  it('selects the prefilled title so typing replaces it, and Enter validates', async () => {
+    const user = userEvent.setup();
+    render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'kanban.addCard' }));
+    const title = screen.getByRole('textbox', { name: 'kanban.cardTitle' }) as HTMLTextAreaElement;
+    expect(title).toHaveFocus();
+    expect(title.value).toBe('kanban.newCard');
+    expect(title.selectionStart).toBe(0);
+    expect(title.selectionEnd).toBe(title.value.length);
+
+    await user.keyboard('Préparer la démo');
+    expect(title.value).toBe('Préparer la démo');
+    await user.keyboard('{Enter}');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'kanban.editCard:Préparer la démo' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /kanban\.newCard/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps Shift+Enter as a newline in the title', async () => {
+    const user = userEvent.setup();
+    render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'kanban.editCard:Relire le plan' }));
+    const title = screen.getByRole('textbox', { name: 'kanban.cardTitle' }) as HTMLTextAreaElement;
+    // Existing cards are not select-all on open: no accidental overwrite.
+    expect(title.selectionStart).toBe(title.selectionEnd);
+    await user.keyboard('{End}{Shift>}{Enter}{/Shift}suite');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(title.value).toBe('Relire le plan\nsuite');
+  });
+});
