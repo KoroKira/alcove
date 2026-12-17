@@ -661,9 +661,57 @@ export default function App() {
   // Opening a pad from a global surface (⌘K, Flashcard Studio, library
   // health) must reveal the pad: selecting it behind the still-open
   // dashboard looked like the click did nothing.
+  // Keyboard journey (issue #33): opening a pad used to drop focus on
+  // <body> — the editor sat ~80 Tab stops away and the first kanban
+  // card ~38. An explicit open now lands focus in the pad itself:
+  // the Monaco editor for documents (type immediately), the main
+  // region otherwise (Tab then walks the pad, not the sidebar).
+  // Desktop only: on touch, focusing the editor would pop the virtual
+  // keyboard over a pad the user only wanted to read.
+  const pendingPadFocusRef = useRef<string | null>(null);
+  const requestPadFocus = (id: string) => {
+    if (window.innerWidth < 768) return;
+    if (!window.matchMedia('(pointer: fine)').matches) return;
+    pendingPadFocusRef.current = id;
+  };
+  useEffect(() => {
+    if (!pendingPadFocusRef.current || pendingPadFocusRef.current !== selectedTabId) return;
+    const padType = tabs.find(t => t.id === selectedTabId)?.padType;
+    let cancelled = false;
+    const deadline = Date.now() + 3000;
+    const tryFocus = () => {
+      if (cancelled || pendingPadFocusRef.current !== selectedTabId) return;
+      // Never steal focus the user has already placed deliberately
+      // (sidebar filter, a dialog…): only rescue a dropped focus.
+      const active = document.activeElement;
+      const dropped = !active || active === document.body
+        || active.classList.contains('skip-link')
+        || !!active.closest('#main-content');
+      if (!dropped) { pendingPadFocusRef.current = null; return; }
+      const main = document.getElementById('main-content');
+      if (padType === 'document' || padType === 'latex') {
+        // Monaco mounts after the pad data loads; wait for it instead
+        // of parking focus on <main> and leaving the editor unfocused.
+        const editor = main?.querySelector<HTMLElement>(
+          '.monaco-editor .native-edit-context, .monaco-editor textarea');
+        if (editor) {
+          editor.focus();
+          pendingPadFocusRef.current = null;
+          return;
+        }
+        if (Date.now() < deadline) { window.setTimeout(tryFocus, 60); return; }
+      }
+      main?.focus();
+      pendingPadFocusRef.current = null;
+    };
+    const timer = window.setTimeout(tryFocus, 30);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [selectedTabId, tabs]);
+
   const selectPadAndCloseGlobalViews = (id: string) => {
     selectTab(id);
     closeGlobalViews();
+    requestPadFocus(id);
   };
 
   // Account/settings/export are personal-data surfaces: never offered in
@@ -724,7 +772,7 @@ export default function App() {
         isAuthenticated={isAuthenticated ?? false}
         isCreatingPad={isCreatingPad}
         {...(user?.id !== undefined ? { currentUserId: user.id } : {})}
-        onSelectPad={(id) => { selectTab(id); closeGlobalViews(); closeDrawerOnMobile(); }}
+        onSelectPad={(id) => { selectTab(id); closeGlobalViews(); closeDrawerOnMobile(); requestPadFocus(id); }}
         onNewNote={() => { setDocTemplateOpen(true); return Promise.resolve(null); }}
         onNewCanvas={createNewPadAsync}
         onNewKanban={() => createNewKanban()}
@@ -1061,7 +1109,7 @@ export default function App() {
           onShowAllWorkspaces={() => setWorkspaceScope(null)}
           folders={folders}
           selectedTabId={selectedTabId ?? ''}
-          onSelectPad={(padId) => { selectTab(padId); setDashboardOpen(false); }}
+          onSelectPad={(padId) => { selectTab(padId); setDashboardOpen(false); requestPadFocus(padId); }}
           onUnifiedAdd={() => setUnifiedAddOpen(true)}
           onCreateFromTemplate={handleCreateFromTemplate}
           onCreateDocumentTemplate={handleNewNoteFromTemplate}
