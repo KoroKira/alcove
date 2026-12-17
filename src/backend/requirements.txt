@@ -32,7 +32,7 @@ pypdfium2==5.15.2
 Pillow==13.0.0
 yt-dlp==2026.12.6
 faster-whisper==1.2.1
-numpy==2.4.6
+numpy==2.5.5
 # Unified document → Markdown conversion (docx, pptx, xlsx, epub, html, csv, json).
 markitdown[docx,xlsx,pptx]==0.1.7
 
