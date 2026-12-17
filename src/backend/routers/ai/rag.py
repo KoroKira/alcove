@@ -147,9 +147,74 @@ async def index_chunks(
 class KnnRequest(BaseModel):
     query_embedding: List[float] = Field(..., min_length=1)
     top_k: int = 5
-    min_score: float = 0.3
+    # nomic cosines for unrelated French text measure 0.46-0.55; the old
+    # 0.3 default fed the chat unrelated sources instead of no source.
+    min_score: float = 0.6
     # #62 lot 2: restrict chunks to pads of this workspace (member only).
     workspace_id: Optional[UUID] = None
+    # Raw question text: enables the exact-word half of retrieval, which
+    # reaches fresh notes whose embedding has not landed yet.
+    query: Optional[str] = Field(default=None, max_length=500)
+
+
+async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
+    """Exact-word matches over indexed chunks AND live pad text.
+
+    The live-text half is what finds a note saved seconds ago: its embedding
+    is debounced/running (or Ollama is down), so semantic KNN cannot see it
+    yet, but its words are already in the database. A pad must cover at
+    least half the query's content terms to count as an exact match.
+    """
+    from types import SimpleNamespace
+
+    from sqlalchemy import String, cast, or_
+
+    from services.hybrid_search import accent_regex, excerpt_around, matched_terms, query_terms
+
+    terms = query_terms(query or "")
+    if not terms:
+        return []
+    patterns = [accent_regex(t) for t in terms]
+    readable = PadQueryService.readable_filter(user_id, scope)
+    best: dict = {}
+
+    def consider(pad_id, pad_name, text, title=""):
+        hits = set(matched_terms(text, terms)) | set(matched_terms(title or "", terms))
+        coverage = len(hits) / len(terms)
+        if coverage < 0.5:
+            return
+        current = best.get(pad_id)
+        if current is None or coverage > current["score"]:
+            best[pad_id] = {
+                "score": round(coverage, 4),
+                "pad_id": str(pad_id),
+                "pad_name": pad_name,
+                "chunk_text": excerpt_around(text, terms) if text else (title or ""),
+                "match": "lexical",
+            }
+
+    chunk_rows = (await session.execute(
+        sa_select(PadEmbedding.pad_id, PadEmbedding.chunk_text, PadStore.display_name)
+        .join(PadStore, PadStore.id == PadEmbedding.pad_id)
+        .where(readable, or_(*[PadEmbedding.chunk_text.op("~*")(p) for p in patterns]))
+        .limit(500)
+    )).all()
+    for row in chunk_rows:
+        consider(row.pad_id, row.display_name, row.chunk_text, row.display_name)
+
+    data_text = cast(PadStore.data, String)
+    pad_rows = (await session.execute(
+        sa_select(PadStore.id, PadStore.display_name, PadStore.pad_type, PadStore.data)
+        .where(readable, or_(*[data_text.op("~*")(p) for p in patterns],
+                             *[PadStore.display_name.op("~*")(p) for p in patterns]))
+        .order_by(PadStore.updated_at.desc())
+        .limit(50)
+    )).all()
+    for row in pad_rows:
+        text = extract_text_from_pad(
+            SimpleNamespace(pad_type=row.pad_type, data=row.data))
+        consider(row.id, row.display_name, text, row.display_name)
+    return sorted(best.values(), key=lambda r: -r["score"])
 
 
 @router.post("/rag/knn")
@@ -158,41 +223,51 @@ async def knn(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
 ):
-    """Return top-k owner-scoped chunks matching the caller's query embedding."""
+    """Return top-k owner-scoped chunks matching the caller's query embedding.
+
+    When the raw question is supplied, exact-word matches (including fresh
+    notes not embedded yet) are merged in: a pad covering every query term
+    outranks a merely similar one, and no semantic hit below min_score is
+    returned to fill the list.
+    """
     scope = await _workspace_scope(session, user.id, body.workspace_id)
+    semantic: list[dict] = []
     if RAG_PGVECTOR and valid_vector(body.query_embedding):
         rows = await PadEmbedding.knn(
             session, user.id, body.query_embedding,
             max(body.top_k * 4, body.top_k), workspace_id=scope,
         )
-        top = [r for r in rows if r.score > body.min_score][:body.top_k]
-        return {
-            "results": [
-                {
-                    "score": round(float(r.score), 4),
-                    "pad_id": str(r.pad_id),
-                    "pad_name": r.display_name,
-                    "chunk_text": r.chunk_text,
-                }
-                for r in top
+        semantic = [
+            {"score": round(float(r.score), 4), "pad_id": str(r.pad_id),
+             "pad_name": r.display_name, "chunk_text": r.chunk_text,
+             "match": "semantic"}
+            for r in rows if r.score > body.min_score
+        ][:body.top_k]
+    else:
+        rows = await PadEmbedding.get_all_for_owner(session, user.id, scope)
+        if rows:
+            scored = await run_in_threadpool(rank_rows, body.query_embedding, rows)
+            semantic = [
+                {"score": round(s, 4), "pad_id": str(r.pad_id),
+                 "pad_name": r.display_name, "chunk_text": r.chunk_text,
+                 "match": "semantic"}
+                for s, r in scored[:body.top_k] if s > body.min_score
             ]
-        }
-    rows = await PadEmbedding.get_all_for_owner(session, user.id, scope)
-    if not rows:
-        return {"results": []}
-    scored = await run_in_threadpool(rank_rows, body.query_embedding, rows)
-    top = [(s, r) for s, r in scored[:body.top_k] if s > body.min_score]
-    return {
-        "results": [
-            {
-                "score": round(s, 4),
-                "pad_id": str(r.pad_id),
-                "pad_name": r.display_name,
-                "chunk_text": r.chunk_text,
-            }
-            for s, r in top
-        ]
-    }
+    if not body.query:
+        return {"results": semantic}
+    merged: dict = {}
+    for r in semantic:  # best chunk per pad; semantic is score-sorted
+        merged.setdefault(r["pad_id"], r)
+    for hit in await _lexical_matches(session, user.id, scope, body.query):
+        current = merged.get(hit["pad_id"])
+        if current is None:
+            merged[hit["pad_id"]] = hit
+        elif hit["score"] > current["score"]:
+            # Exact words beat similarity for the same pad; keep the
+            # excerpt that actually contains them for citation.
+            merged[hit["pad_id"]] = {**hit, "score": hit["score"]}
+    results = sorted(merged.values(), key=lambda r: -r["score"])[:body.top_k]
+    return {"results": results}
 
 
 # ── Related pads (unchanged — pure DB) ─────────────────────────────────────

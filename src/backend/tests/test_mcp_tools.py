@@ -177,7 +177,9 @@ async def test_search_reports_degraded_keyword_mode_and_never_leaks(integration_
     found = await mcp._tool_search_pads({"query": "postgresql 17"}, owner, integration_session)
     assert found["mode"] == "text" and found["degraded"] is True and "unavailable" in found["notice"]
     assert [r["pad_name"] for r in found["results"]] == ["Roadmap"]
-    assert "PostgreSQL 17" in found["results"][0]["excerpts"][0]
+    # Exact words now reach the unindexed kanban's live text directly,
+    # instead of only via the phrase fallback when nothing else matched.
+    assert "PostgreSQL 17" in found["results"][0]["chunk_text"]
 
 
 @pytest.mark.integration

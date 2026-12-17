@@ -1,9 +1,11 @@
-"""Server-side semantic indexing for writes that never pass through a browser.
+"""Server-side semantic indexing, scheduled on every content save.
 
-The Alcove UI indexes a pad in the browser while it is open. Notes written by
-an agent (MCP ``write_note`` / ``append_to_pad``) or an API client have no
-browser, so without this module they stayed invisible to semantic search until
-someone happened to open them.
+Browser indexing is manual only (the AI panel's reindex buttons), so a note
+typed in the UI and never manually reindexed stayed invisible to chat and
+MCP search. Every write path that persists pad content — UI document/data
+saves, pad creation with content, agent/API writes — schedules this indexer
+instead; exact-word search over the live text covers the seconds before the
+embedding lands (and any Ollama outage).
 
 Everything here is best effort and fail-safe:
   * Ollama unavailable -> nothing is written, existing chunks are kept, and
@@ -34,6 +36,12 @@ MAX_CHUNKS = 64        # bounded server work; override with RAG_SERVER_MAX_CHUNK
 ENABLED = os.getenv("RAG_SERVER_INDEXING", "true").strip().lower() != "false"
 MAX_CONCURRENT_INDEXES = 1  # Ollama shares CPU/RAM with the app and other local-model jobs
 _index_semaphore = asyncio.Semaphore(MAX_CONCURRENT_INDEXES)
+# UI autosave fires on every typing pause (~800 ms); wait for a quiet window
+# so one editing burst costs one embedding pass, not one per pause.
+try:
+    DEBOUNCE_SECONDS = max(0.0, float(os.getenv("RAG_INDEX_DEBOUNCE_SECONDS", "3")))
+except ValueError:
+    DEBOUNCE_SECONDS = 3.0
 
 _background: set[asyncio.Task] = set()
 _in_flight: dict[UUID, asyncio.Task] = {}
@@ -142,6 +150,14 @@ async def _safe_index_scheduled(pad_id: UUID) -> None:
     task = asyncio.current_task()
     try:
         while True:
+            # Debounce: a save landing during the quiet window (marked
+            # dirty by schedule_pad_indexing) restarts it, so the pass
+            # below reads the final text of the burst.
+            while DEBOUNCE_SECONDS > 0:
+                _dirty.discard(pad_id)
+                await asyncio.sleep(DEBOUNCE_SECONDS)
+                if pad_id not in _dirty:
+                    break
             _dirty.discard(pad_id)
             async with _index_semaphore:
                 await _safe_index(pad_id)
