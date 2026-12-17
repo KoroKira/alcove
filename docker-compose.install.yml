@@ -1,0 +1,47 @@
+# docker-compose.install.yml — overlay added by scripts/install.sh only.
+# The production compose (docker-compose.codicam.yml) is unchanged; this file
+# adds the bundled HTTPS reverse proxy (Caddy, automatic Let's Encrypt) and
+# the pad pull policy. With --tls external the installer does not load it.
+services:
+  caddy:
+    # Pinned by digest like every other third-party image in this repo.
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: "10001:10001"
+    environment:
+      FRONTEND_HOST: ${FRONTEND_HOST:?required}
+      AUTH_HOST: ${AUTH_HOST:?required}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ${CADDYFILE:-./deploy/caddy/Caddyfile}:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIR:-./data}/caddy/data:/data
+      - ${DATA_DIR:-./data}/caddy/config:/config
+    # Non-root binding of 80/443 inside the container network namespace.
+    sysctls:
+      - net.ipv4.ip_unprivileged_port_start=0
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 128
+    networks: [ingress]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      # Caddy admin API on loopback; the alpine image ships wget.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  pad:
+    # always (default): pull the pinned published image. never: use a local
+    # image (--build or an offline mirror) without touching the registry.
+    pull_policy: ${ALCOVE_PULL_POLICY:-always}

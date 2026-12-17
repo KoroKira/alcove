@@ -67,3 +67,9 @@ alcove.tar.gz
 
 # Local-only reference data (personal Recall export, not for commit — copyrighted PDFs/notes)
 docs/recall-export-*/
+
+# Installer runtime artefacts (scripts/install.sh): data, backups, one-time
+# admin credentials. Never commit.
+/data/
+/backups/
+initial-admin-credentials.txt

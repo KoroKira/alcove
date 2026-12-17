@@ -27,6 +27,14 @@ contiennent les bases et les modèles; `./pads` contient les fichiers de sync.
 
 ## Serveur HTTPS avec comptes
 
+**Installation neuve sur une VM vierge : utiliser l'installeur reproductible**
+`scripts/install.sh` (une commande, HTTPS automatique, compte admin,
+sauvegarde initiale vérifiée), décrit dans
+[docs/INSTALL_CLIENT.md](docs/INSTALL_CLIENT.md). Les étapes manuelles
+ci-dessous restent la référence pour comprendre, auditer ou reprendre une
+installation existante ; ne pas les appliquer par-dessus une instance en
+service sans sauvegarde.
+
 ### 1. Préparer l'hôte et les URL
 
 Prérequis : serveur Linux, Docker Engine + Compose v2, `curl`, `jq`, Git,
