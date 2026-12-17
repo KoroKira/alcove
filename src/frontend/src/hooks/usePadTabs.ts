@@ -4,11 +4,31 @@ import { capture } from "../lib/posthog";
 import { apiFetch } from '../api/client';
 import { getWorkspaceScope } from '../lib/workspaceScope';
 import { useToast } from '../ui/primitives';
+import { useTranslation } from 'react-i18next';
 
 export enum SharingPolicy {
     PRIVATE = 'private',
     WHITELIST = 'whitelist',
     PUBLIC = 'public',
+}
+
+export interface BulkDeleteFailure { padId: string; reason: string }
+export interface BulkDeleteResult { deletedIds: string[]; failures: BulkDeleteFailure[] }
+
+/** Short human reason for a failed pad action: the server's own
+ * detail/message when it sent one, else the HTTP status. Network
+ * rejections keep their Error message (e.g. "Failed to fetch"). */
+export async function padApiError(response: Response, fallback: string): Promise<Error> {
+    try {
+        const data = await response.json();
+        const detail = data?.detail ?? data?.message;
+        if (typeof detail === 'string' && detail.trim()) return new Error(detail);
+    } catch { /* non-JSON error body */ }
+    return new Error(`${fallback} (HTTP ${response.status})`);
+}
+
+export function errorReason(err: unknown): string {
+    return err instanceof Error && err.message ? err.message : String(err);
 }
 
 export interface Tab {
@@ -166,18 +186,7 @@ const createNewPad = async (padType: PadType = 'canvas'): Promise<Tab> => {
         }),
     });
     if (!response.ok) {
-        let errorMessage = 'Failed to create new pad';
-        try {
-            const errorData = await response.json();
-            if (errorData && errorData.detail) {
-                errorMessage = errorData.detail;
-            } else if (errorData && errorData.message) {
-                errorMessage = errorData.message;
-            }
-        } catch (e) {
-            // Ignore if error response is not JSON or empty
-        }
-        throw new Error(errorMessage);
+        throw await padApiError(response, 'Failed to create new pad');
     }
     const newPadResponse: NewPadApiResponse = await response.json();
     return {
@@ -194,6 +203,20 @@ const createNewPad = async (padType: PadType = 'canvas'): Promise<Tab> => {
 export const usePadTabs = (isAuthenticated?: boolean) => {
     const queryClient = useQueryClient();
     const { toast } = useToast();
+    const { t } = useTranslation();
+    // Honest feedback: every optimistic pad mutation that rolls back must
+    // say so. Identical failures fired in a burst (bulk folder/tags) are
+    // announced once, not once per pad.
+    const lastErrorToastRef = useRef<Map<string, number>>(new Map());
+    const toastPadError = (key: string, err: unknown) => {
+        const now = Date.now();
+        if (now - (lastErrorToastRef.current.get(key) ?? 0) < 2000) return;
+        lastErrorToastRef.current.set(key, now);
+        toast({ message: t(key, { reason: errorReason(err) }), tone: 'error' });
+    };
+    // Bulk delete reports one honest summary itself; per-pad toasts are
+    // suppressed while it runs so the user never sees both.
+    const suppressDeleteToastRef = useRef(0);
     const [selectedTabId, setSelectedTabId] = useState<string>('');
     const selectedTabIdRef = useRef(selectedTabId);
     selectedTabIdRef.current = selectedTabId;
@@ -259,6 +282,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             return { ...(previousTabsResponse ? { previousTabsResponse } : {}), tempTabId, previousSelectedTabId };
         },
         onError: (err, variables, context) => {
+            toastPadError('sidebar.padCreateFailed', err);
             if (context?.previousTabsResponse) {
                 queryClient.setQueryData<PadResponse>(['padTabs'], context.previousTabsResponse);
             }
@@ -304,7 +328,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             body: JSON.stringify({ display_name: newName }),
         });
         if (!response.ok) {
-            throw new Error('Failed to rename pad');
+            throw await padApiError(response, 'Failed to rename pad');
         }
     };
 
@@ -329,6 +353,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             return { ...(previousTabsResponse ? { previousTabsResponse } : {}), padId, ...(oldName !== undefined ? { oldName } : {}) };
         },
         onError: (err, variables, context) => {
+            toastPadError('sidebar.padRenameFailed', err);
             if (context?.previousTabsResponse) {
                 queryClient.setQueryData<PadResponse>(['padTabs'], context.previousTabsResponse);
             }
@@ -343,7 +368,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             method: 'DELETE',
         });
         if (!response.ok) {
-            throw new Error('Failed to delete pad');
+            throw await padApiError(response, 'Failed to delete pad');
         }
     };
 
@@ -379,6 +404,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             return { ...(previousTabsResponse ? { previousTabsResponse } : {}), previousSelectedTabId, ...(deletedTab ? { deletedTab } : {}) };
         },
         onError: (err, padId, context) => {
+            if (suppressDeleteToastRef.current === 0) toastPadError('sidebar.padDeleteFailed', err);
             if (context?.previousTabsResponse) {
                 queryClient.setQueryData<PadResponse>(['padTabs'], context.previousTabsResponse);
             }
@@ -391,6 +417,29 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         },
     });
 
+    // Bulk delete, honestly: deletions are awaited one by one (parallel
+    // optimistic snapshots would resurrect each other's pads on rollback),
+    // per-pad error toasts are suppressed, and the caller gets the real
+    // outcome to announce — never a success toast up front.
+    const deletePadsBulk = async (padIds: string[]): Promise<BulkDeleteResult> => {
+        const deletedIds: string[] = [];
+        const failures: BulkDeleteFailure[] = [];
+        suppressDeleteToastRef.current += 1;
+        try {
+            for (const padId of padIds) {
+                try {
+                    await deletePadMutation.mutateAsync(padId);
+                    deletedIds.push(padId);
+                } catch (err) {
+                    failures.push({ padId, reason: errorReason(err) });
+                }
+            }
+        } finally {
+            suppressDeleteToastRef.current -= 1;
+        }
+        return { deletedIds, failures };
+    };
+
     const updateSharingPolicyAPI = async ({ padId, policy }: { padId: string, policy: string }): Promise<void> => {
         const response = await apiFetch(`/api/pad/${padId}/sharing`, {
             method: 'PUT',
@@ -400,7 +449,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             body: JSON.stringify({ policy }),
         });
         if (!response.ok) {
-            throw new Error('Failed to update sharing policy');
+            throw await padApiError(response, 'Failed to update sharing policy');
         }
     };
 
@@ -423,6 +472,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             return { ...(previousTabsResponse ? { previousTabsResponse } : {}) };
         },
         onError: (err, variables, context) => {
+            toastPadError('sidebar.padSharingFailed', err);
             if (context?.previousTabsResponse) {
                 queryClient.setQueryData<PadResponse>(['padTabs'], context.previousTabsResponse);
             }
@@ -438,14 +488,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             // Add headers if necessary, e.g., Authorization
         });
         if (!response.ok) {
-            let errorMessage = 'Failed to leave shared pad.';
-            try {
-                const errorData = await response.json();
-                if (errorData && (errorData.detail || errorData.message)) {
-                    errorMessage = errorData.detail || errorData.message;
-                }
-            } catch (e) { /* Ignore if response is not JSON */ }
-            throw new Error(errorMessage);
+            throw await padApiError(response, 'Failed to leave shared pad');
         }
     };
 
@@ -491,7 +534,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             if (context?.previousSelectedTabId) {
                 updateSelectedTabId(context.previousSelectedTabId);
             }
-            toast({ message: `Error leaving pad: ${err.message}`, tone: 'error' });
+            toastPadError('sidebar.padLeaveFailed', err);
         },
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ['padTabs'] });
@@ -508,7 +551,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ theme }),
         });
-        if (!res.ok) throw new Error('Failed to update theme');
+        if (!res.ok) throw await padApiError(res, 'Failed to update theme');
     };
 
     const updateThemeMutation = useMutation<void, Error, { padId: string; theme: 'light' | 'dark' | null }, { previousTabsResponse?: PadResponse }>({
@@ -526,7 +569,8 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             });
             return { ...(previousTabsResponse ? { previousTabsResponse } : {}) };
         },
-        onError: (_err, _vars, context) => {
+        onError: (err, _vars, context) => {
+            toastPadError('sidebar.padThemeFailed', err);
             if (context?.previousTabsResponse) {
                 queryClient.setQueryData<PadResponse>(['padTabs'], context.previousTabsResponse);
             }
@@ -542,7 +586,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tags }),
         });
-        if (!res.ok) throw new Error('Failed to update tags');
+        if (!res.ok) throw await padApiError(res, 'Failed to update tags');
     };
 
     const updateTagsMutation = useMutation<void, Error, { padId: string; tags: string[] }, { previousTabsResponse?: PadResponse }>({
@@ -556,7 +600,8 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             });
             return { ...(previousTabsResponse ? { previousTabsResponse } : {}) };
         },
-        onError: (_err, _vars, context) => {
+        onError: (err, _vars, context) => {
+            toastPadError('sidebar.padTagsFailed', err);
             if (context?.previousTabsResponse) {
                 queryClient.setQueryData<PadResponse>(['padTabs'], context.previousTabsResponse);
             }
@@ -570,7 +615,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ folder }),
         });
-        if (!res.ok) throw new Error('Failed to update folder');
+        if (!res.ok) throw await padApiError(res, 'Failed to update folder');
     };
 
     const updateFolderMutation = useMutation<void, Error, { padId: string; folder: string | null }, { previousTabsResponse?: PadResponse }>({
@@ -588,7 +633,8 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             });
             return { ...(previousTabsResponse ? { previousTabsResponse } : {}) };
         },
-        onError: (_err, _vars, context) => {
+        onError: (err, _vars, context) => {
+            toastPadError('sidebar.padFolderFailed', err);
             if (context?.previousTabsResponse) {
                 queryClient.setQueryData<PadResponse>(['padTabs'], context.previousTabsResponse);
             }
@@ -611,8 +657,17 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
     });
 
     const createDailyNote = async () => {
-        const res = await apiFetch('/api/pad/daily');
-        if (!res.ok) return;
+        let res: Response;
+        try {
+            res = await apiFetch('/api/pad/daily');
+        } catch (err) {
+            toastPadError('sidebar.dailyNoteFailed', err);
+            return;
+        }
+        if (!res.ok) {
+            toastPadError('sidebar.dailyNoteFailed', await padApiError(res, 'Failed to open daily note'));
+            return;
+        }
         const data = await res.json();
         const dailyTab: Tab = {
             id: data.id,
@@ -659,6 +714,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         renamePad: renamePadMutation.mutate,
         isRenaming: renamePadMutation.isPending,
         deletePad: deletePadMutation.mutate,
+        deletePadsBulk,
         isDeleting: deletePadMutation.isPending,
         leaveSharedPad: leaveSharedPadMutation.mutate,
         isLeavingSharedPad: leaveSharedPadMutation.isPending,

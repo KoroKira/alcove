@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PadSidebar from './PadSidebar';
+import { ToastProvider } from './primitives';
 import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
 
 vi.mock('react-i18next', () => ({
@@ -378,5 +379,57 @@ describe('PadSidebar account / settings / export discoverability', () => {
     expect(screen.queryByRole('button', { name: 'mainMenu.settings' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'sidebar.tools' }));
     expect(screen.queryByRole('menuitem', { name: /mainMenu\.exportAllZip/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('PadSidebar honest bulk delete', () => {
+  async function selectTwoAndConfirm(onDeleteBulk: (ids: string[]) => Promise<{ deletedIds: string[]; failures: { padId: string; reason: string }[] }>) {
+    render(
+      <ToastProvider>
+        <PadSidebar {...baseProps({
+          tabs: [tab({ id: 'pad-1', title: 'Note A' }), tab({ id: 'pad-2', title: 'Note B' })],
+          onDeleteBulk,
+        })} />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByText('Note A'), { ctrlKey: true });
+    fireEvent.click(screen.getByText('Note B'), { ctrlKey: true });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'sidebar.bulkDelete' }));
+    const buttons = screen.getAllByRole('button', { name: 'sidebar.bulkDelete' });
+    await userEvent.setup().click(buttons[buttons.length - 1]!);
+  }
+
+  it('claims no success before the deletions resolve, then reports a partial failure and keeps the failed pad selected', async () => {
+    let resolveBulk!: (v: { deletedIds: string[]; failures: { padId: string; reason: string }[] }) => void;
+    const onDeleteBulk = vi.fn(() => new Promise<{ deletedIds: string[]; failures: { padId: string; reason: string }[] }>(res => { resolveBulk = res; }));
+    await selectTwoAndConfirm(onDeleteBulk);
+
+    expect(onDeleteBulk).toHaveBeenCalledWith(['pad-1', 'pad-2']);
+    // Nothing announced while the server has not answered yet.
+    expect(document.querySelector('.ap-toast')).toBeNull();
+
+    resolveBulk({ deletedIds: ['pad-1'], failures: [{ padId: 'pad-2', reason: 'Pad verrouillé' }] });
+    await waitFor(() => expect(screen.getByText(/sidebar\.bulkDeletePartial/)).toBeInTheDocument());
+    expect(screen.queryByText(/sidebar\.bulkDeleted/)).not.toBeInTheDocument();
+    // The failed pad stays multi-selected so it can be retried.
+    await waitFor(() => expect(document.querySelectorAll('.pad-sidebar__item--multiselected')).toHaveLength(1));
+  });
+
+  it('announces success only after every deletion succeeded', async () => {
+    const onDeleteBulk = vi.fn(async (ids: string[]) => ({ deletedIds: ids, failures: [] }));
+    await selectTwoAndConfirm(onDeleteBulk);
+    await waitFor(() => expect(screen.getByText(/sidebar\.bulkDeleted/)).toBeInTheDocument());
+    expect(document.querySelector('.pad-sidebar__item--multiselected')).not.toBeInTheDocument();
+  });
+
+  it('announces total failure as an error, never as success', async () => {
+    const onDeleteBulk = vi.fn(async (ids: string[]) => ({
+      deletedIds: [],
+      failures: ids.map(padId => ({ padId, reason: 'HTTP 500' })),
+    }));
+    await selectTwoAndConfirm(onDeleteBulk);
+    await waitFor(() => expect(screen.getByText(/sidebar\.bulkDeleteFailed/)).toBeInTheDocument());
+    expect(screen.queryByText(/sidebar\.bulkDeleted/)).not.toBeInTheDocument();
+    await waitFor(() => expect(document.querySelectorAll('.pad-sidebar__item--multiselected')).toHaveLength(2));
   });
 });
