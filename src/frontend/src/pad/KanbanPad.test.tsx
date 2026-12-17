@@ -111,3 +111,85 @@ describe('KanbanPad touch move menu', () => {
     expect(screen.getByRole('status')).toHaveTextContent('kanban.cardMoved:Relire le plan:Terminé');
   });
 });
+
+// Reorder within a column (issue #117, follow-up of the touch move
+// menu): up/down actions swap neighbours in the cards array, the same
+// order the drag-and-drop move persists.
+describe('KanbanPad touch reorder', () => {
+  const board: KanbanData = {
+    columns: [
+      {
+        id: 'todo', title: 'À faire',
+        cards: [
+          { id: 'c1', title: 'Première' },
+          { id: 'c2', title: 'Deuxième' },
+          { id: 'c3', title: 'Troisième' },
+        ],
+      },
+      { id: 'done', title: 'Terminé', cards: [] },
+    ],
+    fieldSchema: [],
+    cardTemplates: [],
+  };
+  const orderIn = (title: string, count: number) =>
+    within(screen.getByRole('region', { name: `kanban.columnLabel:${title}:${count}` }))
+      .getAllByRole('button', { name: /^kanban\.editCard:/ })
+      .map(b => b.getAttribute('aria-label'));
+
+  it('moves a card up within its column, announces its rank and persists the new order', async () => {
+    const user = userEvent.setup();
+    const onDataChange = vi.fn();
+    render(<KanbanPad padId="p1" data={board} onDataChange={onDataChange} />);
+    await user.click(screen.getByRole('button', { name: 'kanban.moveCard:Deuxième' }));
+    await user.click(screen.getByRole('button', { name: 'kanban.moveUp' }));
+    expect(orderIn('À faire', 3)).toEqual([
+      'kanban.editCard:Deuxième', 'kanban.editCard:Première', 'kanban.editCard:Troisième',
+    ]);
+    expect(screen.getByRole('status')).toHaveTextContent('kanban.cardReordered:Deuxième:1:3:À faire');
+    // Menu stays open for repeated taps; now at the top, "up" is disabled
+    // and focus falls back to the move button instead of <body>.
+    expect(screen.getByRole('button', { name: 'kanban.moveUp' })).toBeDisabled();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'kanban.moveCard:Deuxième' })).toHaveFocus());
+    // Persisted through the same save path as drag-and-drop.
+    await waitFor(() => expect(onDataChange).toHaveBeenCalled(), { timeout: 3000 });
+    const saved = onDataChange.mock.calls.at(-1)![0] as KanbanData;
+    expect(saved.columns[0]!.cards.map(c => c.id)).toEqual(['c2', 'c1', 'c3']);
+    expect(saved.columns[1]!.cards).toEqual([]);
+  });
+
+  it('moves a card down from the keyboard and disables down at the bottom', async () => {
+    const user = userEvent.setup();
+    render(<KanbanPad padId="p1" data={board} onDataChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'kanban.moveCard:Première' }));
+    expect(screen.getByRole('button', { name: 'kanban.moveUp' })).toBeDisabled();
+    screen.getByRole('button', { name: 'kanban.moveDown' }).focus();
+    await user.keyboard('{Enter}');
+    expect(orderIn('À faire', 3)).toEqual([
+      'kanban.editCard:Deuxième', 'kanban.editCard:Première', 'kanban.editCard:Troisième',
+    ]);
+    expect(screen.getByRole('status')).toHaveTextContent('kanban.cardReordered:Première:2:3:À faire');
+    expect(screen.getByRole('button', { name: 'kanban.moveDown' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'kanban.moveDown' }));
+    expect(orderIn('À faire', 3).at(-1)).toBe('kanban.editCard:Première');
+    expect(screen.getByRole('button', { name: 'kanban.moveDown' })).toBeDisabled();
+  });
+
+  it('offers reorder on a single-column board, but no menu for a lone card', async () => {
+    const user = userEvent.setup();
+    const single: KanbanData = {
+      columns: [{ id: 'only', title: 'Unique', cards: board.columns[0]!.cards }],
+      fieldSchema: [], cardTemplates: [],
+    };
+    const { unmount } = render(<KanbanPad padId="p1" data={single} onDataChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'kanban.moveCard:Troisième' }));
+    expect(screen.getByRole('button', { name: 'kanban.moveUp' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /^kanban\.moveToColumn:/ })).not.toBeInTheDocument();
+    unmount();
+    render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
+    // data: one card in "À faire" plus an empty column -> column move only.
+    await user.click(screen.getByRole('button', { name: 'kanban.moveCard:Relire le plan' }));
+    expect(screen.queryByRole('button', { name: 'kanban.moveUp' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'kanban.moveToColumn:Terminé' })).toBeInTheDocument();
+  });
+});
