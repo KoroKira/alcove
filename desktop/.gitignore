@@ -1,0 +1,3 @@
+# Build output (voir FEASIBILITY.md)
+src-tauri/target/
+src-tauri/gen/
