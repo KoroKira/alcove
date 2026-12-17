@@ -1,0 +1,6 @@
+Contact: https://github.com/KoroKira/alcove/security/advisories/new
+Expires: 2027-06-17T00:00:00.000Z
+Preferred-Languages: fr, en
+Canonical: https://alcove.codicam.fr/.well-known/security.txt
+Canonical: https://app-alcove.codicam.fr/.well-known/security.txt
+Policy: https://github.com/KoroKira/alcove/blob/main/SECURITY.md

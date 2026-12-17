@@ -4,9 +4,10 @@
 #
 # Layout mapping (the page references ../assets and ../brand, which
 # resolve to /assets and /brand when index.html sits at the site root):
-#   docs/landing/index.html -> <target>/index.html
-#   docs/assets/            -> <target>/assets/
-#   docs/brand/             -> <target>/brand/
+#   docs/landing/index.html          -> <target>/index.html
+#   docs/landing/.well-known/        -> <target>/.well-known/ (security.txt)
+#   docs/assets/                     -> <target>/assets/
+#   docs/brand/                      -> <target>/brand/
 #
 # Dry-run by default: prints what would change, writes nothing.
 # Pass --apply to copy. Nothing is ever deleted from the target
@@ -26,7 +27,7 @@ for arg in "$@"; do
   esac
 done
 
-for src in docs/landing/index.html docs/assets docs/brand; do
+for src in docs/landing/index.html docs/landing/.well-known/security.txt docs/assets docs/brand; do
   if [ ! -e "$repo_root/$src" ]; then
     echo "missing source: $repo_root/$src" >&2; exit 1
   fi
@@ -46,6 +47,8 @@ else
 fi
 
 rsync "${rsync_opts[@]}" "$repo_root/docs/landing/index.html" "$target/index.html"
+mkdir -p "$target/.well-known"
+rsync "${rsync_opts[@]}" "$repo_root/docs/landing/.well-known/security.txt" "$target/.well-known/security.txt"
 rsync "${rsync_opts[@]}" "$repo_root/docs/assets/" "$target/assets/"
 rsync "${rsync_opts[@]}" "$repo_root/docs/brand/" "$target/brand/"
 

@@ -50,6 +50,19 @@ jobs:
       - name: Retention tooling tests
         run: python scripts/test-retention-disk.py
 
+      # Roadmap P0 #5 (SBOM + sellable security): CycloneDX SBOMs are
+      # generated from the lockfiles by a stdlib-only script. Fixture
+      # tests, then generate twice and diff: byte-identical output is
+      # the reproducibility contract clients verify against a release
+      # (docs/SUPPLY_CHAIN.md).
+      - name: SBOM generator tests + reproducibility
+        run: |
+          python scripts/test-generate-sbom.py
+          python scripts/generate_sbom.py --output-dir "$RUNNER_TEMP/sbom-a" --commit "$GITHUB_SHA"
+          python scripts/generate_sbom.py --output-dir "$RUNNER_TEMP/sbom-b" --commit "$GITHUB_SHA" >/dev/null
+          diff -r "$RUNNER_TEMP/sbom-a" "$RUNNER_TEMP/sbom-b"
+          echo "SBOMs reproducible: backend/frontend/images byte-identical across runs"
+
       # Issue #110: restore-drill scratch image must stay the production
       # pgvector pin (a plain postgres image cannot restore prod dumps).
       - name: Restore drill image guard
@@ -437,6 +450,25 @@ jobs:
         run: |
           ./trivy image --scanners secret --ignorefile "" --exit-code 1 \
             --no-progress --list-all-pkgs=false "$LATEX_SCAN_IMAGE"
+
+      # Roadmap P0 #5: layer-level image SBOMs. The lockfile SBOMs
+      # (scripts/generate_sbom.py) inventory references, not OS packages
+      # inside the images; the pinned Trivy binary already in this job
+      # enumerates the layers of the two images we build. Counts and
+      # hashes are printed on every run (artifact upload is unreliable
+      # on the Gitea runner, same reason as gitleaks); the release
+      # procedure regenerates and attaches them from the tag
+      # (docs/SUPPLY_CHAIN.md, docs/RELEASE.md).
+      - name: "SBOM: CycloneDX inventory of the built pad + LaTeX images"
+        run: |
+          ./trivy image --format cyclonedx --scanners vuln --no-progress \
+            --output "$RUNNER_TEMP/alcove-pad-image.cdx.json" "$SCAN_IMAGE"
+          ./trivy image --format cyclonedx --scanners vuln --no-progress \
+            --output "$RUNNER_TEMP/alcove-latex-image.cdx.json" "$LATEX_SCAN_IMAGE"
+          for f in "$RUNNER_TEMP/alcove-pad-image.cdx.json" "$RUNNER_TEMP/alcove-latex-image.cdx.json"; do
+            python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['bomFormat']=='CycloneDX'; print(sys.argv[1], len(d.get('components',[])), 'components, CycloneDX', d.get('specVersion'))" "$f"
+            sha256sum "$f"
+          done
 
       # The tags are unique per run; layers stay in the host cache for
       # the next build. Never remove anything else from the shared daemon.
