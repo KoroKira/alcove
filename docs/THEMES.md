@@ -137,11 +137,19 @@ share. Current examples, defined in
 `src/frontend/src/themes/gallery.ts` and validated by the same code path
 as an imported file:
 
-| Theme | Mode | Palette |
-| --- | --- | --- |
-| Forêt Calme | dark | Matte greens, discreet green accent |
-| Papier Sépia | light | Warm paper, sepia ink, clay accent |
-| Ardoise | dark | Slate grey, steel-blue accent |
+| Theme | Mode | Palette | Preview |
+| --- | --- | --- | --- |
+| Alcove Clair (brand) | light | Neutral surfaces, violet `#534AB7` | ![Alcove Clair miniature](assets/theme-alcove-clair.svg) |
+| Alcove Sombre (brand) | dark | Neutral surfaces, violet `#AFA9EC` | ![Alcove Sombre miniature](assets/theme-alcove-sombre.svg) |
+| Forêt Calme | dark | Matte greens, discreet green accent | ![Forêt Calme miniature](assets/theme-foret-calme.svg) |
+| Papier Sépia | light | Warm paper, sepia ink, clay accent | ![Papier Sépia miniature](assets/theme-papier-sepia.svg) |
+| Ardoise | dark | Slate grey, steel-blue accent | ![Ardoise miniature](assets/theme-ardoise.svg) |
+
+Each preview is a miniature of the real interface (sidebar, pad,
+kanban card) painted with the theme's own tokens, generated from
+`gallery.ts` / the brand definitions by
+`scripts/generate-theme-previews.mjs`; the test suite fails if a
+preview no longer matches its palette.
 
 To contribute a gallery theme, add one entry to that file in a pull
 request: it must pass schema validation and the contrast minimums

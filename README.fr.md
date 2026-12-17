@@ -77,7 +77,7 @@ mais ne remplace pas une sauvegarde complète de l'installation. Ne pas utiliser
 | Espaces et partage | Un pad appartient à un seul espace de travail, membres et rôles, permissions fines par pad et dossier, liens invités, commentaires ancrés, notifications, webhooks |
 | Intégrations | Import et synchronisation Obsidian (plugin), import Notion avec pièces jointes, import Markdown Recall, CLI, API versionnée |
 | IA | Chat contextuel avec citations, résumé, tags et liens suggérés, flashcards, quiz, recherche RAG |
-| Navigation | Palette de commandes, raccourcis, thèmes clair/sombre et galerie communautaire, PWA installable avec lecture hors ligne, kanban tactile |
+| Navigation | Palette de commandes, raccourcis, thèmes clair/sombre et [galerie de thèmes communautaires](docs/THEMES.md#gallery), PWA installable avec lecture hors ligne, kanban tactile |
 
 Les sauvegardes doivent être vérifiées avant toute restauration. L'installation
 PWA n'est pas une sauvegarde et ne garantit pas que toutes les fonctions

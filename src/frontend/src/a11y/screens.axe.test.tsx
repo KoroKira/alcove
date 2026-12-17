@@ -63,6 +63,14 @@ vi.mock('../lib/posthog', () => ({ capture: vi.fn() }));
 const apiFetch = vi.fn();
 vi.mock('../api/client', () => ({
   apiFetch: (...args: unknown[]) => apiFetch(...args),
+  ApiError: class ApiError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.name = 'ApiError';
+      this.status = status;
+    }
+  },
   api: {
     // MorningDigest treats a failed digest fetch as "no digest" (offline /
     // demo), which is the seeded state we want on the dashboard.
@@ -79,6 +87,7 @@ vi.mock('../api/client', () => ({
       return {};
     }),
     post: vi.fn(async () => ({})),
+    put: vi.fn(async () => ({})),
   },
   apiV1: { listTokens: vi.fn(async () => []), search: vi.fn(async () => []) },
 }));

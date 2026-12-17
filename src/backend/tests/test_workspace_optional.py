@@ -108,3 +108,24 @@ def test_app_config_reports_coder_enabled_without_leaking_the_key(monkeypatch):
     config = asyncio.run(get_app_config())
     assert config["coderEnabled"] is True
     assert "test-only-key-value" not in str(config)
+
+
+def test_app_config_reports_ollama_disabled_in_demo_mode(monkeypatch):
+    """The public demo runs no Ollama by design, so the frontend gates its
+    /api/ai/ollama/api/tags polling on ollamaEnabled; without the gate every
+    demo visitor generated a 503 every 30 s (monitoring anomaly
+    2026-12-17). Outside demo mode polling stays on: a proxy 503 there is a
+    real signal that the operator Ollama is down."""
+    import asyncio
+
+    from routers.app_router import get_app_config
+
+    monkeypatch.delenv("ALCOVE_DEMO_MODE", raising=False)
+    config = asyncio.run(get_app_config())
+    assert config["demoMode"] is False
+    assert config["ollamaEnabled"] is True
+
+    monkeypatch.setenv("ALCOVE_DEMO_MODE", "true")
+    config = asyncio.run(get_app_config())
+    assert config["demoMode"] is True
+    assert config["ollamaEnabled"] is False

@@ -119,9 +119,12 @@ interface CardModalProps {
   onSaveAsTemplate: (name: string, card: KanbanCard) => void;
   onSchemaChange: (schema: FieldDef[]) => void;
   onClose: () => void;
+  // Just-created card: the prefilled "Nouvelle carte" title is selected so
+  // typing replaces it instead of prefixing it (launch audit 2026-12-17).
+  selectTitleOnOpen?: boolean;
 }
 
-function CardModal({ card, columns, currentColumnId, schema, templates, onSave, onMoveColumn, onDelete, onSaveAsTemplate, onSchemaChange, onClose }: CardModalProps) {
+function CardModal({ card, columns, currentColumnId, schema, templates, onSave, onMoveColumn, onDelete, onSaveAsTemplate, onSchemaChange, onClose, selectTitleOnOpen = false }: CardModalProps) {
   const { t } = useTranslation();
   // Local mapping of the shared labels from fieldTypes.ts (not modified here).
   const priorityLabels: Record<Priority, string> = {
@@ -141,8 +144,8 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
   // keyboard journey): without this, closing dropped focus to <body> and
   // the next Tab restarted from the top of the page. If the card was
   // deleted or moved out of the DOM, the element is gone and we skip.
-  // Captured during the first render, before the title textarea's
-  // autoFocus steals focus; an effect would already see the textarea.
+  // Captured during the first render, before the title-focus effect
+  // steals focus; an effect would already see the textarea.
   const [opener] = useState(() => document.activeElement);
   useEffect(() => () => {
     // A column move re-creates the card button in the new column, so the
@@ -154,6 +157,13 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
     target?.focus();
   }, [opener, card.id]);
   const [draft, setDraft] = useState<KanbanCard>({ ...card });
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const title = titleRef.current;
+    if (!title) return;
+    title.focus();
+    if (selectTitleOnOpen) title.select();
+  }, [selectTitleOnOpen]);
   const [saveTplName, setSaveTplName] = useState('');
   const [showSaveTpl, setShowSaveTpl] = useState(false);
   // Inline add-field form
@@ -248,13 +258,23 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
 
         {/* Title */}
         <textarea
+          ref={titleRef}
           className="card-modal__title"
           aria-label={t('kanban.cardTitle')}
           value={draft.title}
           onChange={e => upd({ title: e.target.value })}
+          onKeyDown={e => {
+            // Enter validates and closes (Shift+Enter keeps the newline
+            // for multi-line titles). Without this, Enter after typing a
+            // new card's title just added a line and the save/conflict
+            // flow surprised the user on close.
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              handleSave();
+            }
+          }}
           placeholder={t('kanban.cardTitle')}
           rows={2}
-          autoFocus
         />
 
         <div className="card-modal__prop-row">
@@ -741,6 +761,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
   const [schema, setSchema] = useState<FieldDef[]>(initialData.fieldSchema ?? []);
   const [templates, setTemplates] = useState<KanbanCardTemplate[]>(initialData.cardTemplates ?? []);
   const [openCard, setOpenCard] = useState<KanbanCard | null>(null);
+  const [openCardIsNew, setOpenCardIsNew] = useState(false);
   const [openCardColId, setOpenCardColId] = useState<string | null>(null);
   const [dragCard, setDragCard] = useState<{ cardId: string; fromColId: string } | null>(null);
   // Screen-reader announcement for card moves (drag & drop and the modal's
@@ -873,6 +894,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
     const card: KanbanCard = { id: uid(), title: t('kanban.newCard'), priority: 'none', fields: [], attachments: [] };
     update(columns.map(c => c.id === colId ? { ...c, cards: [...c.cards, card] } : c));
     setOpenCard(card);
+    setOpenCardIsNew(true);
     setOpenCardColId(colId);
   };
 
@@ -900,6 +922,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
     const target = columns.find(col => col.id === toColId);
     setMoveAnnouncement(t('kanban.cardMoved', { title: card.title || t('kanban.untitled'), column: target?.title ?? '' }));
     setOpenCard(null);
+    setOpenCardIsNew(false);
     setOpenCardColId(null);
   };
 
@@ -988,7 +1011,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
               dragOver={dragOverColId === col.id}
               onDragOver={setDragOverColId}
               onDragLeave={() => setDragOverColId(null)}
-              onOpenCard={card => { setOpenCard(card); setOpenCardColId(col.id); }}
+              onOpenCard={card => { setOpenCard(card); setOpenCardIsNew(false); setOpenCardColId(col.id); }}
             />
           ))}
 
@@ -1022,10 +1045,11 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
           templates={templates}
           onSave={updated => updateCard(openCardColId, updated)}
           onMoveColumn={(updated, toColId) => moveCardToColumn(openCardColId, updated, toColId)}
-          onDelete={() => { deleteCard(openCardColId, openCard.id); setOpenCard(null); setOpenCardColId(null); }}
+          onDelete={() => { deleteCard(openCardColId, openCard.id); setOpenCard(null); setOpenCardIsNew(false); setOpenCardColId(null); }}
           onSaveAsTemplate={saveAsTemplate}
           onSchemaChange={updateSchema}
-          onClose={() => { setOpenCard(null); setOpenCardColId(null); }}
+          onClose={() => { setOpenCard(null); setOpenCardIsNew(false); setOpenCardColId(null); }}
+          selectTitleOnOpen={openCardIsNew}
         />
       )}
     </div>

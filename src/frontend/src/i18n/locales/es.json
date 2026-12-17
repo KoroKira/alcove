@@ -1459,7 +1459,8 @@
     "title": "Captura rápida",
     "placeholder": "Escribe tu nota… (Cmd+Intro para guardar)",
     "addedToScratch": "Añadido al pad Scratch",
-    "noScratch": "No se encontró ningún pad Scratch"
+    "willCreateScratch": "Se creará un pad Scratch para esta nota",
+    "saveFailed": "No se pudo guardar. Tu nota sigue aquí, inténtalo de nuevo."
   },
   "capture": {
     "title": "Capturar en Alcove",

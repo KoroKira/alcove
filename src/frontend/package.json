@@ -88,6 +88,7 @@
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "docs:shortcuts": "node ../../scripts/generate-shortcuts-doc.mjs",
+    "docs:themes": "node ../../scripts/generate-theme-previews.mjs",
     "i18n:check": "node ../../scripts/check-i18n-quality.mjs"
   }
 }

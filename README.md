@@ -21,7 +21,8 @@ an audit trail, and deliberately **no delete tool**.
 [Quick start](#quick-start) ·
 [Agents & MCP](#agents-first-native-mcp) · [Comparison](#how-it-compares) ·
 [Keyboard shortcuts](docs/SHORTCUTS.md) ·
-[Setup guide](SETUP.md) · [API](docs/API.md) · [Benchmark](docs/BENCHMARK.md) · [Français](README.fr.md)
+[Setup guide](SETUP.md) · [API](docs/API.md) · [Benchmark](docs/BENCHMARK.md) ·
+[Community themes](docs/THEMES.md) · [Français](README.fr.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png">
@@ -188,7 +189,7 @@ checked 2026-12-15 on [recall.it/pricing](https://recall.it/pricing).
 | Workspaces & sharing | Strict one-pad-one-workspace model, members and roles, fine-grained pad/folder permissions, guest links, anchored comments, notifications, webhooks |
 | Integrations | Obsidian import and two-way [sync plugin](integrations/obsidian-plugin), Notion import with attachments, Recall Markdown import, [CLI](cli), versioned [API](docs/API.md), full export with one-click restore |
 | AI | Contextual chat with citations and rendered Markdown, summaries, suggested tags/links, flashcards, quizzes, RAG |
-| Interface | Command palette, [keyboard shortcuts](docs/SHORTCUTS.md) (`Cmd/Ctrl+/` in the app), 14 themes (Alcove Clair/Sombre first) plus a community gallery, installable PWA with offline reading, touch kanban controls, Tauri desktop shell (first builds, not yet released) |
+| Interface | Command palette, [keyboard shortcuts](docs/SHORTCUTS.md) (`Cmd/Ctrl+/` in the app), 14 themes (Alcove Clair/Sombre first) plus a [community theme gallery](docs/THEMES.md#gallery) with import/export, installable PWA with offline reading, touch kanban controls, Tauri desktop shell (first builds, not yet released) |
 
 ## Architecture
 
