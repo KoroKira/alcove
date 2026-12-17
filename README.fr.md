@@ -72,9 +72,12 @@ mais ne remplace pas une sauvegarde complète de l'installation. Ne pas utiliser
 | Organisation | Dossiers, tags, favoris, onglets, note du jour, dashboard |
 | Connaissances | `[[wikilinks]]`, `![[transclusion]]`, graphe, recherche titres/contenu |
 | Écriture | Callouts, formules KaTeX, images, table des matières |
-| Données | Autosauvegarde, historique de révisions, corbeille, export, import Obsidian |
-| IA | Chat contextuel, résumé, tags, liens suggérés, flashcards, quiz, recherche RAG |
-| Navigation | Palette de commandes, raccourcis, thèmes clair/sombre, interface installable PWA |
+| Données | Autosauvegarde, historique de révisions, corbeille, export et restauration en un clic |
+| Capture et révision | Web clipper, extension navigateur (pas encore sur les stores), capture audio, provenance des sources, détection de doublons, suggestions à valider, digest matinal, file FSRS |
+| Espaces et partage | Un pad appartient à un seul espace de travail, membres et rôles, permissions fines par pad et dossier, liens invités, commentaires ancrés, notifications, webhooks |
+| Intégrations | Import et synchronisation Obsidian (plugin), import Notion avec pièces jointes, import Markdown Recall, CLI, API versionnée |
+| IA | Chat contextuel avec citations, résumé, tags et liens suggérés, flashcards, quiz, recherche RAG |
+| Navigation | Palette de commandes, raccourcis, thèmes clair/sombre et galerie communautaire, PWA installable avec lecture hors ligne, kanban tactile |
 
 Les sauvegardes doivent être vérifiées avant toute restauration. L'installation
 PWA n'est pas une sauvegarde et ne garantit pas que toutes les fonctions
@@ -110,10 +113,13 @@ La référence complète et à jour est [docs/SHORTCUTS.md](docs/SHORTCUTS.md)
 ou depuis la palette de commandes) ; le tableau ci-dessous n'en est qu'un
 aperçu.
 
-> **Démo :** la stack de démo lecture seule seedée est prête, mais la démo
-> publique hébergée n'est **pas encore en ligne** (hôte public/DNS en
-> attente) : voir [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md) pour l'état et
-> pour l'héberger soi-même.
+> **Démo :** la démo publique lecture seule est en ligne sur
+> [demo-alcove.codicam.fr](https://demo-alcove.codicam.fr), sans compte.
+> L'application hébergée sur
+> [app-alcove.codicam.fr](https://app-alcove.codicam.fr) est sur invitation
+> uniquement : l'inscription libre est fermée et la demande d'invitation se
+> fait sur [alcove.codicam.fr](https://alcove.codicam.fr). Voir
+> [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md) pour héberger la même démo.
 
 | Raccourci | Action |
 |---|---|
