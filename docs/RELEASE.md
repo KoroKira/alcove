@@ -30,6 +30,19 @@ backup, and a ready rollback — and zero data loss.**
 - [ ] Version bumped where it belongs (app / CLI / MCP server independently).
 - [ ] Known limitations still accurate (e.g. Excalidraw fork #28, JSONB
       removal #26).
+- [ ] SBOMs generated from the release commit and attached to the
+      release: `python3 scripts/generate_sbom.py --commit <sha>` plus
+      the Trivy image SBOMs of the built pad/LaTeX images
+      ([SUPPLY_CHAIN.md](SUPPLY_CHAIN.md)). List their SHA-256 in the
+      release notes; regenerating from the tag must reproduce them.
+- [ ] Signature status stated honestly in the release notes: releases
+      and images are **not signed yet** (no signing key; see
+      SUPPLY_CHAIN.md). Never imply signed artefacts before the signing
+      decision is taken and proven on a real release.
+- [ ] `security.txt` not expired (both copies:
+      `src/frontend/public/.well-known/security.txt` and
+      `docs/landing/.well-known/security.txt`); renew the `Expires:`
+      date if the release crosses it.
 
 ## Backup gate (mandatory before any production deploy)
 

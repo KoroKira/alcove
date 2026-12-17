@@ -21,6 +21,21 @@ internationalisation and agent tooling, merged PR by PR with green CI.
 
 ### Security
 
+- **SBOM, security.txt and sellable security policy** (roadmap P0 #5):
+  `scripts/generate_sbom.py` (stdlib only) generates deterministic
+  CycloneDX 1.5 SBOMs from the lockfiles — backend (81 components),
+  frontend (858) and pinned image references (13) — with fixture tests
+  and a CI reproducibility diff; the CI image-scan job also emits Trivy
+  CycloneDX inventories of the built pad/LaTeX image layers.
+  `/.well-known/security.txt` (RFC 9116, expires 2027-06-17) is served
+  by the app and the landing site. SECURITY.md now states the supported
+  versions (latest release + `main`, no backports) and the deployment
+  model (self-managed, installation/infogérance on client
+  infrastructure, never a public SaaS); new docs/SUPPLY_CHAIN.md and
+  docs/INCIDENT_RESPONSE.md record the vulnerability/incident procedure
+  (acknowledgement 3 business days, triage 7 days, best-effort fix, no
+  promised date) and state honestly that releases/images are **not
+  signed yet** — no signing key exists today.
 - **SSRF ingest hardening** (#109): user-supplied URLs are resolved once,
   every DNS answer must be globally routable, and the connection is pinned
   to a validated IP (TLS SNI/Host keep the original hostname) — no DNS

@@ -220,6 +220,9 @@ a small team of agents run on it daily.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SETUP.md](SETUP.md),
 [SECURITY.md](SECURITY.md), the [threat model](docs/THREAT_MODEL.md),
+the [supply-chain state](docs/SUPPLY_CHAIN.md) (CycloneDX SBOMs from the
+lockfiles, image inventory, unsigned-artefact status), the
+[vulnerability and incident procedure](docs/INCIDENT_RESPONSE.md),
 the [CHANGELOG](CHANGELOG.md) and the
 [release checklist](docs/RELEASE.md). Never commit passwords, `.env` files or MCP keys.
 For organizations evaluating Alcove, the dated
