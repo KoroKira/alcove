@@ -942,6 +942,7 @@
     "kanbanSaveClose": "保存并关闭卡片",
     "kanbanNextField": "卡片中的下一个字段",
     "kanbanPrevField": "卡片中的上一个字段",
+    "editorTabFocus": "编辑器：Tab 移动焦点而非缩进（切换）",
     "navigation": "导航",
     "create": "创建",
     "documentEditor": "文档编辑器",

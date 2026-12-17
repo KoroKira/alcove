@@ -34,12 +34,17 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
     if (!open) return;
     previouslyFocused.current = document.activeElement;
     const node = dialogRef.current;
-    const first = node?.querySelector<HTMLElement>(FOCUSABLE);
-    (first ?? node)?.focus();
+    // Focus the dialog itself (labelledby its title), not its first
+    // control: that used to be the header close button, so a screen
+    // reader announced "Fermer" with no idea which dialog had opened.
+    node?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        // Topmost surface wins: don't let a view behind the dialog
+        // (dashboard, pad) also react to the same Escape.
         event.preventDefault();
+        event.stopPropagation();
         onCloseRef.current();
         return;
       }
@@ -51,10 +56,11 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
       }
       const firstEl = focusable[0];
       const lastEl = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === firstEl) {
+      const active = document.activeElement;
+      if (event.shiftKey && (active === firstEl || active === node || !node.contains(active))) {
         event.preventDefault();
         lastEl?.focus();
-      } else if (!event.shiftKey && document.activeElement === lastEl) {
+      } else if (!event.shiftKey && (active === lastEl || !node.contains(active))) {
         event.preventDefault();
         firstEl?.focus();
       }

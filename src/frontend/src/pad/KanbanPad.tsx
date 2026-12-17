@@ -191,6 +191,10 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // Topmost surface wins (see Dialog): a bubble-phase listener
+        // ran after the dashboard's Escape handler, closing both.
+        e.preventDefault();
+        e.stopPropagation();
         handleSave();
         return;
       }
@@ -214,8 +218,8 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
         first?.focus();
       }
     };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
+    window.addEventListener('keydown', h, true);
+    return () => window.removeEventListener('keydown', h, true);
   }, [draft]);
 
   const commitNewField = () => {

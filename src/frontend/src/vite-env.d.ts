@@ -9,6 +9,7 @@ declare module 'monaco-editor/esm/vs/editor/editor.api' {
 }
 
 declare module 'monaco-editor/esm/vs/basic-languages/monaco.contribution';
+declare module 'monaco-editor/esm/vs/editor/contrib/toggleTabFocusMode/browser/toggleTabFocusMode';
 
 // `monaco-vim` ships no types — the initVimMode function is enough.
 declare module 'monaco-vim' {

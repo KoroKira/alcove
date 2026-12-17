@@ -38,6 +38,7 @@
 | ⌘ + ⇧ + F | Focus mode |
 | ⌘ + G | Canvas grid |
 | Esc | Close / exit focus |
+| Ctrl + M | Editor: Tab moves focus instead of indenting (toggle) |
 
 ## Presentation (canvas)
 

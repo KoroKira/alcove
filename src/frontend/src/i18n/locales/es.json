@@ -942,6 +942,7 @@
     "kanbanSaveClose": "Guardar y cerrar la tarjeta",
     "kanbanNextField": "Campo siguiente en la tarjeta",
     "kanbanPrevField": "Campo anterior en la tarjeta",
+    "editorTabFocus": "Editor: Tab mueve el foco en lugar de sangrar (alternar)",
     "navigation": "Navegación",
     "create": "Crear",
     "documentEditor": "Editor de documentos",
