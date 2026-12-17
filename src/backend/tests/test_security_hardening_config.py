@@ -105,3 +105,31 @@ def test_admin_private_override_is_opt_in():
     # The production compose must not silently enable it.
     prod = (REPO_ROOT / "docker-compose.codicam.yml").read_text()
     assert "KC_HOSTNAME_ADMIN" not in prod
+
+
+def test_landing_csp_connect_src_allows_self_and_app():
+    # Regression guard: PR #222 shipped `connect-src .self. ...` (dots
+    # instead of quotes), which silently drops same-origin fetch on the
+    # landing. Every CSP header in the landing nginx config must allow
+    # 'self' plus the app origin the invitation form posts to.
+    conf = REPO_ROOT / "deploy" / "landing" / "default.conf"
+    text = conf.read_text()
+    assert ".self." not in text
+    policies = re.findall(r'Content-Security-Policy "([^"]+)"', text)
+    assert policies, "landing config carries no CSP header"
+    for policy in policies:
+        directives = {
+            part.strip().split()[0]: part.strip().split()[1:]
+            for part in policy.split(";")
+            if part.strip()
+        }
+        connect_src = directives.get("connect-src", [])
+        assert "'self'" in connect_src, policy
+        assert "https://app-alcove.codicam.fr" in connect_src, policy
+    # Same typo class (dot-quoted CSP keywords) anywhere in deploy configs.
+    for path in (REPO_ROOT / "deploy").rglob("*"):
+        if path.is_file() and path.suffix in {".conf", ".template"}:
+            assert not re.search(
+                r"\.(?:self|none|unsafe-inline|unsafe-eval)\.",
+                path.read_text(errors="ignore"),
+            ), path
