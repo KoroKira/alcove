@@ -373,7 +373,8 @@
   font-size: 12px;
   color: var(--ap-text0);
   z-index: 260;
-  white-space: nowrap;
+  max-width: min(240px, calc(100vw - 24px));
+  overflow-wrap: anywhere;
   box-shadow: 0 4px 16px rgba(0,0,0,0.5);
 }
 

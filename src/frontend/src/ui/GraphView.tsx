@@ -582,10 +582,13 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     if (hoveredIdRef.current !== prev) draw();
 
     if (hov) {
-      const canvasRect = canvas.getBoundingClientRect();
+      // Keep the tooltip inside the viewport: near the right edge a long
+      // pad title used to run off-screen (measured right=528px at 390px).
+      // CSS caps the width at 240px, so clamp against that bound.
+      const tipW = Math.min(240, window.innerWidth - 24);
       setTooltip({
-        x: e.clientX + 12,
-        y: e.clientY - 8,
+        x: Math.max(12, Math.min(e.clientX + 12, window.innerWidth - tipW - 12)),
+        y: Math.max(12, Math.min(e.clientY - 8, window.innerHeight - 64)),
         label: hov.label,
       });
       (canvas as HTMLElement).style.cursor = 'pointer';

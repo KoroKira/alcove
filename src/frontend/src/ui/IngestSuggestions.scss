@@ -181,3 +181,14 @@
 @keyframes ingest-suggest-spin {
   to { transform: rotate(360deg); }
 }
+
+/* Téléphone : le bouton « Accepter le dossier » (flex-shrink: 0) écrasait
+   le texte du dossier suggéré à ~110px (nom sur 3 lignes, voisins
+   tronqués à « Fabri… »). Empiler, bouton pleine largeur au pouce. */
+@media (max-width: 520px) {
+  .ingest-suggest__folder {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .ingest-suggest__accept { width: 100%; }
+}

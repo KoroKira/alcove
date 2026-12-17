@@ -27,7 +27,8 @@
      keep their last row clear of the bottom bar. */
   body .chatview-overlay,
   body .graph-overlay,
-  body .review-dashboard-overlay {
+  body .review-dashboard-overlay,
+  body .fc-studio {
     bottom: var(--ap-bottom-nav-h);
   }
 

@@ -190,11 +190,13 @@ describe('DocumentPad restored revision', () => {
     const onPresent = vi.fn();
     render(<DocumentPad padId="narrow-document" onPresent={onPresent} sourceUrl="https://example.com/source" />);
     await screen.findByDisplayValue('Narrow document');
+    // Compact mode is set from an effect after load; wait for the more
+    // button instead of asserting synchronously (flaky under CI load).
+    const more = await screen.findByRole('button', { name: 'documentPad.moreActions' });
     // Primary actions stay visible, secondary ones leave the row.
     expect(screen.getByRole('button', { name: 'editor.focus' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'editor.history' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'editor.exportPdf' })).not.toBeInTheDocument();
-    const more = screen.getByRole('button', { name: 'documentPad.moreActions' });
     fireEvent.click(more);
     expect(screen.getByRole('menuitem', { name: 'editor.history' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'editor.exportMd' })).toBeInTheDocument();
