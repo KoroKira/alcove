@@ -190,6 +190,7 @@
     "resumeSubtitle": "Tu lectura pendiente y tus espacios activos más recientes",
     "quotedQuery": "«{{query}}»",
     "clearSearch": "Borrar la búsqueda",
+    "contentMatch": "Encontrado en el contenido",
     "openPad": "Abrir {{title}}",
     "resultsCount": "{{count}} pad(s)"
   },
@@ -201,7 +202,7 @@
     "matches_plural": "{{count}} resultados",
     "aiPlaceholder": "Búsqueda semántica (entiende el significado)…",
     "mode": "Modo de búsqueda",
-    "textTooltip": "Búsqueda de texto en títulos.",
+    "textTooltip": "Búsqueda de texto en títulos y contenido de las notas.",
     "aiTooltip": "Búsqueda semántica: entiende el significado, no solo las palabras clave. Ideal para consultas difusas o multilingües.",
     "text": "Texto",
     "ai": "IA"

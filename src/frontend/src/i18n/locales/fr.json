@@ -190,6 +190,7 @@
     "resumeSubtitle": "Ta lecture en attente et tes derniers espaces actifs",
     "quotedQuery": "« {{query}} »",
     "clearSearch": "Effacer la recherche",
+    "contentMatch": "Trouvé dans le contenu",
     "openPad": "Ouvrir {{title}}",
     "resultsCount": "{{count}} pad(s)"
   },
@@ -201,7 +202,7 @@
     "matches": "{{count}} résultat",
     "matches_plural": "{{count}} résultats",
     "mode": "Mode de recherche",
-    "textTooltip": "Recherche textuelle sur les titres.",
+    "textTooltip": "Recherche textuelle dans les titres et le contenu des notes.",
     "aiTooltip": "Recherche sémantique — comprend le sens, pas juste les mots-clés. Pratique pour les requêtes floues ou multilingues.",
     "text": "Texte",
     "ai": "IA"

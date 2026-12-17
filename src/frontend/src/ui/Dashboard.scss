@@ -473,6 +473,40 @@
     overflow: hidden;
   }
 
+  // Extrait plein texte (recherche dashboard) : le passage trouvé dans
+  // le corps de la note, surface mate, violet rare en filet + surlignage.
+  &__card-excerpt {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-left: 2px solid color-mix(in srgb, var(--ap-accent) 45%, transparent);
+    padding-left: 8px;
+    min-width: 0;
+  }
+  &__card-excerpt-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--ap-accent);
+  }
+  &__card-excerpt-text {
+    font-size: var(--ap-text-xs);
+    line-height: 1.45;
+    color: var(--ap-text1);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  &__mark {
+    background: color-mix(in srgb, var(--ap-accent) 24%, transparent);
+    color: inherit;
+    border-radius: 3px;
+    padding: 0 1px;
+  }
+
   &__card-scratch {
     // Épinglé en overlay coin — Badge accent (violet DA), fond opaque
     // dérivé des tokens pour rester lisible sur n'importe quel thumb.

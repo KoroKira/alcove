@@ -14,8 +14,10 @@ vi.mock('react-i18next', () => ({
 }));
 
 const apiFetch = vi.fn();
+const apiSearch = vi.fn();
 vi.mock('../api/client', () => ({
   apiFetch: (...args: unknown[]) => apiFetch(...args),
+  apiV1: { search: (...args: unknown[]) => apiSearch(...args) },
 }));
 
 vi.mock('./primitives', async importOriginal => {
@@ -182,5 +184,75 @@ describe('Dashboard workspace empty state (#62)', () => {
     renderDashboard([]);
     expect(await screen.findByText('search.noResults')).toBeInTheDocument();
     expect(screen.queryByText('workspaces.emptyTitle')).toBeNull();
+  });
+});
+
+// Full-text dashboard search (friction audit 2026-12-17): a word that
+// only lives in a note body must surface the note, with its excerpt.
+describe('Dashboard full-text search', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    apiFetch.mockReset();
+    apiFetch.mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true,
+        json: async () => (url.includes('/previews') ? previewsPayload : { counts: {} }),
+      }),
+    );
+    apiSearch.mockReset();
+  });
+
+  it('finds a note by a body-only word and shows the excerpt', async () => {
+    apiSearch.mockResolvedValue([{
+      pad_id: 'doc-1',
+      pad_name: 'Courses',
+      name_match: false,
+      matches: [{ element_id: 'e1', text: 'x', excerpt: 'acheter du zanzibar frais' }],
+    }]);
+    renderDashboard([tab({ id: 'doc-1', title: 'Courses', padType: 'document' })]);
+    fireEvent.change(screen.getByRole('textbox', { name: 'search.placeholder' }), {
+      target: { value: 'zanzibar' },
+    });
+    expect(await screen.findByText('dashboard.contentMatch')).toBeInTheDocument();
+    expect(screen.getByText('zanzibar')).toBeInTheDocument(); // <mark>ed excerpt word
+    expect(apiSearch).toHaveBeenCalledWith(
+      'zanzibar', 100, null, expect.objectContaining({ retries: 0 }),
+    );
+  });
+
+  it('keeps title matches first and passes the workspace scope through', async () => {
+    localStorage.setItem('alcove-workspace-scope', 'ws-42');
+    apiSearch.mockResolvedValue([{
+      pad_id: 'doc-2',
+      pad_name: 'Autre note',
+      name_match: false,
+      matches: [{ element_id: 'e1', text: 'x', excerpt: 'le voyage commence' }],
+    }]);
+    renderDashboard([
+      tab({ id: 'doc-2', title: 'Autre note', padType: 'document', updatedAt: '2026-12-16T00:00:00Z' }),
+      tab({ id: 'doc-1', title: 'Voyage au Japon', padType: 'document', updatedAt: '2026-12-01T00:00:00Z' }),
+    ]);
+    fireEvent.change(screen.getByRole('textbox', { name: 'search.placeholder' }), {
+      target: { value: 'voyage' },
+    });
+    await screen.findByText('dashboard.contentMatch');
+    expect(apiSearch).toHaveBeenCalledWith(
+      'voyage', 100, 'ws-42', expect.objectContaining({ retries: 0 }),
+    );
+    const titles = Array.from(document.querySelectorAll('.dashboard__card-title'))
+      .map(el => el.textContent);
+    expect(titles[0]).toContain('Voyage au Japon');
+    expect(titles[1]).toContain('Autre note');
+  });
+
+  it('shows an honest empty state when nothing matches anywhere', async () => {
+    apiSearch.mockResolvedValue([]);
+    renderDashboard([tab({ id: 'doc-1', title: 'Courses', padType: 'document' })]);
+    fireEvent.change(screen.getByRole('textbox', { name: 'search.placeholder' }), {
+      target: { value: 'introuvable' },
+    });
+    expect(await screen.findByText('search.noResults')).toBeInTheDocument();
+    await waitFor(() => expect(apiSearch).toHaveBeenCalled());
+    expect(screen.queryByText('Courses')).toBeNull();
   });
 });

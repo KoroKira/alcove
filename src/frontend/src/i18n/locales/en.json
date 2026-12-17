@@ -190,6 +190,7 @@
     "resumeSubtitle": "Your pending reading and your most recent active spaces",
     "quotedQuery": "“{{query}}”",
     "clearSearch": "Clear search",
+    "contentMatch": "Found in the content",
     "openPad": "Open {{title}}",
     "resultsCount": "{{count}} pad(s)"
   },
@@ -201,7 +202,7 @@
     "matches": "{{count}} result",
     "matches_plural": "{{count}} results",
     "mode": "Search mode",
-    "textTooltip": "Full-text search on titles.",
+    "textTooltip": "Text search across note titles and content.",
     "aiTooltip": "Semantic search — understands meaning, not just keywords. Best for fuzzy or multilingual queries.",
     "text": "Text",
     "ai": "AI"

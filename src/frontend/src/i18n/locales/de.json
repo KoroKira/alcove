@@ -190,6 +190,7 @@
     "resumeSubtitle": "Deine ausstehende Lektüre und deine zuletzt aktiven Bereiche",
     "quotedQuery": "„{{query}}“",
     "clearSearch": "Suche löschen",
+    "contentMatch": "Im Inhalt gefunden",
     "openPad": "{{title}} öffnen",
     "resultsCount": "{{count}} Pad(s)"
   },
@@ -201,7 +202,7 @@
     "matches_plural": "{{count}} Treffer",
     "aiPlaceholder": "Semantische Suche (versteht die Bedeutung)…",
     "mode": "Suchmodus",
-    "textTooltip": "Textsuche in Titeln.",
+    "textTooltip": "Textsuche in Titeln und Inhalten der Notizen.",
     "aiTooltip": "Semantische Suche: versteht die Bedeutung, nicht nur die Stichwörter. Ideal für unscharfe oder mehrsprachige Anfragen.",
     "text": "Text",
     "ai": "KI"
