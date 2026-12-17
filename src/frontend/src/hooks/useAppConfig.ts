@@ -3,6 +3,8 @@ import { api } from '../api/client';
 
 export interface AppConfig {
   coderUrl: string;
+  /** True only when the optional Coder workspace integration is fully configured server-side. */
+  coderEnabled?: boolean;
   ttydUrl: string;
   posthogKey: string;
   posthogHost: string;

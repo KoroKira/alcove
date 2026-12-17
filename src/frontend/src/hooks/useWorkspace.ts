@@ -1,5 +1,7 @@
+import { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../api/client';
+import { useAppConfig } from './useAppConfig';
 
 // Matches the Pydantic model in workspace_router.py
 export interface WorkspaceState {
@@ -111,16 +113,33 @@ const callStopWorkspace = (): Promise<unknown> =>
 
 export const useWorkspace = () => {
   const queryClient = useQueryClient();
+  const { config, isLoadingConfig, isConfigError } = useAppConfig();
+
+  // The app config (already fetched for every session) says whether the
+  // optional Coder integration exists on this instance. When it does not,
+  // /api/workspace/state can only answer 503 workspace_integration_disabled,
+  // so do not fire it at all: synthesize the same disabled error locally and
+  // the UI renders exactly as before, minus a broken-looking request (and
+  // its console error) on every canvas/dashboard pad. Older backends without
+  // coderEnabled fall back to coderUrl; a failed config fetch falls back to
+  // probing the endpoint, as before.
+  const integrationDisabled =
+    !!config && !(config.coderEnabled ?? Boolean(config.coderUrl));
+  const disabledError = useMemo(
+    () => (integrationDisabled ? new WorkspaceIntegrationDisabledError() : null),
+    [integrationDisabled],
+  );
 
   const {
     data: workspaceState,
-    isLoading: isLoadingState,
-    error: stateError,
-    isError: isStateError,
+    isLoading: isQueryLoading,
+    error: queryError,
+    isError: isQueryError,
     refetch: refetchWorkspaceState,
   } = useQuery<WorkspaceState, Error>({
     queryKey: WORKSPACE_QUERY_KEY,
     queryFn: fetchWorkspaceState,
+    enabled: !integrationDisabled && (!!config || isConfigError),
     // A missing optional integration is a permanent configuration state for
     // this deployment. Retrying its 503 only delays the disabled UI and adds
     // three avoidable requests on every page load.
@@ -132,8 +151,13 @@ export const useWorkspace = () => {
       isWorkspaceIntegrationDisabled(query.state.error) ? false : 5000,
   });
 
+  const guardDisabled = async (action: () => Promise<unknown>): Promise<unknown> => {
+    if (integrationDisabled) throw new WorkspaceIntegrationDisabledError();
+    return action();
+  };
+
   const startMutation = useMutation<unknown, Error, void>({
-    mutationFn: callStartWorkspace,
+    mutationFn: () => guardDisabled(callStartWorkspace),
     onSuccess: () => {
       // Invalidate and refetch workspace state after starting
       queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY });
@@ -141,7 +165,7 @@ export const useWorkspace = () => {
   });
 
   const stopMutation = useMutation<unknown, Error, void>({
-    mutationFn: callStopWorkspace,
+    mutationFn: () => guardDisabled(callStopWorkspace),
     onSuccess: () => {
       // Invalidate and refetch workspace state after stopping
       queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY });
@@ -150,9 +174,12 @@ export const useWorkspace = () => {
 
   return {
     workspaceState,
-    isLoadingState,
-    stateError,
-    isStateError,
+    // While the config is still loading the query is parked; report loading
+    // so widgets do not flash an "unknown/error" state before we know
+    // whether the integration exists.
+    isLoadingState: isLoadingConfig || isQueryLoading,
+    stateError: disabledError ?? queryError,
+    isStateError: !!disabledError || isQueryError,
     refetchWorkspaceState,
 
     startWorkspace: startMutation.mutate,
