@@ -685,7 +685,10 @@
     "cardMoved": "卡片 {{title}} 已移动到 {{column}}",
     "move": "移动",
     "moveCard": "移动卡片 {{title}}",
-    "moveToColumn": "移动到 {{column}}"
+    "moveToColumn": "移动到 {{column}}",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "cardReordered": "卡片 {{title}}：在 {{column}} 中排第 {{position}} 位，共 {{total}} 张"
   },
   "documentPad": {
     "calloutNote": "备注",

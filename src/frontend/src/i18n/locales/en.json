@@ -685,7 +685,10 @@
     "cardMoved": "Card {{title}} moved to {{column}}",
     "move": "Move",
     "moveCard": "Move card {{title}}",
-    "moveToColumn": "Move to {{column}}"
+    "moveToColumn": "Move to {{column}}",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "cardReordered": "Card {{title}}: position {{position}} of {{total}} in {{column}}"
   },
   "documentPad": {
     "calloutNote": "Note",
