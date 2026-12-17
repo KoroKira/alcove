@@ -26,9 +26,11 @@
   pas de risque immédiat, mais aucune borne tant que la rétention
   n'est pas installée. (`/srv/alcove/releases` : 28 releases, 296 Mio,
   hors périmètre #110.)
-- **Aucune preuve de restore isolé** du dump Alcove de production :
-  `scripts/verify-restore.sh` existe et la CI prouve le mécanisme sur
-  un dump de test, mais le drill sur un vrai backup n'a jamais tourné.
+- **Preuve de restore isolé obtenue le 2026-12-17** (voir ci-dessous) :
+  le premier drill sur un vrai backup a d'abord échoué parce que
+  l'image jetable de `verify-restore.sh` était un `postgres` nu, sans
+  l'extension `vector` ; corrigé vers l'image pgvector épinglée de la
+  prod, avec garde CI `scripts/test-verify-restore-image.sh`.
 - **Borg exclut toujours `/srv/backups/**`** (vérifié dans
   `/usr/local/sbin/backup-node01-to-node03` ; timer 04:30, archive du
   2026-12-16 04:38 SUCCESS, `borg prune` 7j/4sem/6mois) : les backups
@@ -129,7 +131,29 @@ préférable, et les deux ne doivent pas tourner ensemble.
 - [ ] Cron cassé supprimé, timers prune (quotidien) et restore-drill
       (mensuel) installés et actifs (`systemctl list-timers`).
 - [ ] Échec de prune/drill visible (OnFailure ou check monitoring).
-- [ ] Premier restore drill sur un vrai backup consigné (date, backup,
-      comptages), puis cadence mensuelle.
+- [x] Premier restore drill sur un vrai backup consigné (2026-12-17,
+      voir ci-dessous), cadence mensuelle restant à installer (timer).
 - [ ] Borg inclut `/srv/backups/alcove` après prune, présence vérifiée
       dans une archive, extraction d'un dump prouvée.
+
+## Preuve restore du 2026-12-17 (audit lancement, issue #110)
+
+Drill isolé sur le backup quotidien `2026-12-17T023353Z` (03:35 CET,
+665 Mio), conteneur jetable `--network none`, aucun contact avec la
+prod, nettoyé après coup, durée 72 s :
+
+- premier essai avec l'ancien script : échec `extension "vector" is
+  not available` (image scratch `postgres:16.16-bookworm` sans
+  pgvector) — le backup n'était pas en cause, la procédure l'était ;
+- après correction de l'image scratch vers le pin pgvector de prod :
+  checksums OK, restore complet OK, `users` 2, `pads` 5 324,
+  `pad_members` 5 324, `pad_versions` 187, `pad_embeddings` 33 958,
+  révision Alembic `d62c0ffee003`, 0 orphelin, `keycloak.dump`
+  `pg_restore --list` OK.
+
+Reste pour fermer #110 : premier prune `--apply` validé, cron cassé
+supprimé, timers prune/drill installés avec échec visible, et Borg
+incluant `/srv/backups/alcove` après prune (au 2026-12-17 l'archive
+Borg du jour contient 0 entrée `srv/backups` : aucun dump Alcove
+n'existe hors node-01, seul le répertoire de données Postgres vivant
+est archivé, copie crash-consistent non prouvée restaurable).
