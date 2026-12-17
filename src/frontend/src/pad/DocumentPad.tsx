@@ -6,6 +6,10 @@ import Editor, { loader } from '@monaco-editor/react';
 // with monaco-vim and works offline (PWA), and stays in the lazy DocumentPad chunk.
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import 'monaco-editor/esm/vs/basic-languages/monaco.contribution'; // syntax highlighting (incl. markdown)
+// Ctrl+M (Ctrl+Shift+M on macOS) toggles "Tab moves focus" — the
+// keyboard exit from the editor (issue #33). editor.api alone does
+// not register this action, so the shortcut was dead.
+import 'monaco-editor/esm/vs/editor/contrib/toggleTabFocusMode/browser/toggleTabFocusMode';
 import { initVimMode } from 'monaco-vim';
 
 // Markdown/LaTeX need no language worker; stub it to silence the worker error.

@@ -942,6 +942,7 @@
     "kanbanSaveClose": "Karte speichern und schließen",
     "kanbanNextField": "Nächstes Feld in der Karte",
     "kanbanPrevField": "Vorheriges Feld in der Karte",
+    "editorTabFocus": "Editor: Tab bewegt den Fokus statt einzurücken (Umschalter)",
     "navigation": "Navigation",
     "create": "Erstellen",
     "documentEditor": "Dokumenteditor",

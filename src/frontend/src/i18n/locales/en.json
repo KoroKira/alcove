@@ -942,6 +942,7 @@
     "kanbanSaveClose": "Save and close the card editor",
     "kanbanNextField": "Next field in the card editor",
     "kanbanPrevField": "Previous field in the card editor",
+    "editorTabFocus": "Editor: Tab moves focus instead of indenting (toggle)",
     "navigation": "Navigation",
     "create": "Create",
     "documentEditor": "Document editor",

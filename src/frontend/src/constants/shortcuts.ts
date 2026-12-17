@@ -61,6 +61,8 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'focus-mode', group: 'interface', keys: ['⌘', '⇧', 'F'], descKey: 'shortcuts.focusMode', handler: 'onFocusMode', key: 'F', shift: true },
   { id: 'grid', group: 'interface', keys: ['⌘', 'G'], descKey: 'shortcuts.grid', handler: 'onToggleGrid', key: 'g' },
   { id: 'escape', group: 'interface', keys: ['Esc'], descKey: 'shortcuts.escape' },
+  // Contextual (Monaco): Ctrl+M, Ctrl+Shift+M on macOS.
+  { id: 'editor-tab-focus', group: 'interface', keys: ['Ctrl', 'M'], descKey: 'shortcuts.editorTabFocus' },
   // Presentation (canvas frames, document slides, kanban columns)
   { id: 'presentation-next', group: 'presentation', keys: ['Space', '→', '↓'], descKey: 'shortcuts.presentationNext' },
   { id: 'presentation-prev', group: 'presentation', keys: ['←', '↑'], descKey: 'shortcuts.presentationPrev' },
