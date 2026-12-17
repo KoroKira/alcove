@@ -51,8 +51,18 @@ mkdir -p "$BACKUP_ROOT" "$WORK_DIR"
 cleanup() { rm -rf -- "$WORK_DIR"; }
 trap cleanup EXIT INT TERM
 
+# ALCOVE_COMPOSE_FILE may name several files separated by ":" (base compose
+# plus the install overlay); a single file keeps the historical behaviour.
 compose() {
-  docker compose --env-file "$ENV_FILE" -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" "$@"
+  _compose_args=""
+  _old_ifs=$IFS; IFS=:
+  for _compose_file in $COMPOSE_FILE; do
+    _compose_args="$_compose_args -f $_compose_file"
+  done
+  IFS=$_old_ifs
+  # Paths are operator-controlled and space-free by construction here.
+  # shellcheck disable=SC2086
+  docker compose --env-file "$ENV_FILE" -p "$COMPOSE_PROJECT" $_compose_args "$@"
 }
 
 compose exec -T postgres pg_dump \
@@ -81,7 +91,8 @@ printf '%s\n' "$COMPOSE_PROJECT" > "$WORK_DIR/compose-project.txt"
 cp "$ENV_FILE" "$WORK_DIR/environment.env"
 chmod 600 "$WORK_DIR/environment.env"
 sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' "$ENV_FILE" | sort > "$WORK_DIR/environment-keys.txt"
-cp "$COMPOSE_FILE" "$WORK_DIR/docker-compose.codicam.yml"
+# With an overlay list, archive the base compose (first entry).
+cp "${COMPOSE_FILE%%:*}" "$WORK_DIR/docker-compose.codicam.yml"
 (cd "$WORK_DIR" && sha256sum alcove.dump keycloak.dump pads.tgz docker-compose.codicam.yml environment.env runtime-image.txt runtime-image-id.txt compose-project.txt environment-keys.txt > SHA256SUMS)
 
 mv "$WORK_DIR" "$FINAL_DIR"

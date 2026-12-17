@@ -1,0 +1,6 @@
+# docker-compose.install-build.yml — only loaded by scripts/install.sh --build.
+# Builds the pad image from this source tree instead of pulling a published
+# one. Slower (frontend + backend build); prefer a pinned published image.
+services:
+  pad:
+    build: .

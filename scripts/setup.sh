@@ -20,7 +20,12 @@ set -a
 source "$ENV_FILE"
 set +a
 COMPOSE_PROJECT="${ALCOVE_COMPOSE_PROJECT:-${COMPOSE_PROJECT_NAME:-alcove}}"
-compose() { docker compose --env-file "$ENV_FILE" -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" "$@"; }
+# ALCOVE_COMPOSE_FILE may name several files separated by ":" (base compose
+# plus the install overlay); a single file keeps the historical behaviour.
+COMPOSE_ARGS=()
+IFS=":" read -ra COMPOSE_FILES <<< "$COMPOSE_FILE"
+for compose_file in "${COMPOSE_FILES[@]}"; do COMPOSE_ARGS+=(-f "$compose_file"); done
+compose() { docker compose --env-file "$ENV_FILE" -p "$COMPOSE_PROJECT" "${COMPOSE_ARGS[@]}" "$@"; }
 
 for key in POSTGRES_PASSWORD REDIS_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD; do
   value="${!key:-}"

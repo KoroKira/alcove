@@ -1,0 +1,18 @@
+# Alcove bundled HTTPS proxy, internal CA (scripts/install.sh, --tls internal).
+# For LAN/test installs without public DNS: browsers will warn until the
+# Caddy local CA is trusted on each client. Never present this as public TLS.
+# Keep the site blocks in sync with Caddyfile.
+{
+	local_certs
+	skip_install_trust
+}
+
+{$FRONTEND_HOST} {
+	reverse_proxy alcove-pad:8000
+	header -Server
+}
+
+{$AUTH_HOST} {
+	reverse_proxy alcove-keycloak:8080
+	header -Server
+}

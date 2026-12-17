@@ -581,3 +581,29 @@ jobs:
         run: pip install numpy==2.4.6
       - name: Honest benchmark (quick, advisory)
         run: python scripts/benchmark/run_benchmark.py --quick --json /tmp/benchmark-quick.json
+
+  install-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # shellcheck is absent from the Gitea act runner image but present
+      # on GitHub-hosted runners; install only when missing, with sudo
+      # when not root (same portable pattern as the psql step above).
+      - name: Install shellcheck if missing (act image lacks it, GitHub has it)
+        run: |
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            if [ "$(id -u)" -eq 0 ]; then SUDO=""; else SUDO="sudo"; fi
+            $SUDO apt-get update -qq && $SUDO apt-get install -y -qq shellcheck
+          fi
+          shellcheck --version
+      - name: Shellcheck installer scripts
+        run: shellcheck scripts/install.sh scripts/test-install.sh scripts/setup.sh scripts/backup-codicam.sh
+      - name: Installer dry-run tests (no Docker daemon)
+        run: bash scripts/test-install.sh
+      - name: Compose overlay renders
+        run: |
+          cp .env.codicam.example .env
+          sed -i 's|ALCOVE_IMAGE=.*|ALCOVE_IMAGE=ghcr.io/korokira/alcove:main|' .env
+          printf 'FRONTEND_HOST=alcove.example.org\nAUTH_HOST=auth.example.org\nACME_EMAIL=admin@example.org\n' >> .env
+          docker compose --env-file .env -p alcove-ci \
+            -f docker-compose.codicam.yml -f docker-compose.install.yml config --quiet

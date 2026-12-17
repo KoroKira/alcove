@@ -1,0 +1,17 @@
+# Alcove bundled HTTPS proxy (scripts/install.sh, --tls caddy).
+# Automatic Let's Encrypt certificates for both hostnames. DNS for both
+# names must point at this VM and ports 80/443 must be reachable.
+# Keep the site blocks in sync with Caddyfile.internal.
+{
+	email {$ACME_EMAIL}
+}
+
+{$FRONTEND_HOST} {
+	reverse_proxy alcove-pad:8000
+	header -Server
+}
+
+{$AUTH_HOST} {
+	reverse_proxy alcove-keycloak:8080
+	header -Server
+}
