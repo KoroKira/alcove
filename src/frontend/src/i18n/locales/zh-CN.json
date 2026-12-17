@@ -289,6 +289,7 @@
     "resumeSubtitle": "你待读的内容和最近活跃的空间",
     "quotedQuery": "“{{query}}”",
     "clearSearch": "清除搜索",
+    "contentMatch": "在内容中找到",
     "openPad": "打开 {{title}}",
     "resultsCount": "{{count}} 个 pad"
   },
@@ -404,7 +405,7 @@
     "noResults": "无结果",
     "placeholder": "在 pad 中搜索…",
     "text": "文本",
-    "textTooltip": "按标题进行全文搜索。"
+    "textTooltip": "在笔记标题和内容中进行文本搜索。"
   },
   "sidebar": {
     "addFromLink": "从链接添加",

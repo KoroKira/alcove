@@ -12,7 +12,14 @@ import TemplateGallery, { type StarterTemplate } from './TemplateGallery';
 import './Dashboard.scss';
 import { pressable } from '../lib/a11y';
 import { Badge, Button, IconButton, Input, EmptyState, Skeleton, Select, useToast } from './primitives';
-import { apiFetch } from '../api/client';
+import { apiFetch, apiV1 } from '../api/client';
+import {
+  contentHitsByPad,
+  highlightParts,
+  matchesTextQuery,
+  titleMatchesQuery,
+  type ContentHit,
+} from '../lib/dashboardSearch';
 import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
 import { withWorkspaceScope } from '../lib/workspaceScope';
 import MorningDigest from './MorningDigest';
@@ -159,7 +166,7 @@ const Dashboard: React.FC<Props> = ({
   const [previewsLoading, setPreviewsLoading] = useState(true);
   const searchRef = useRef<HTMLInputElement>(null);
   // Toggle Text ⇄ AI dans la barre de recherche — le geste Recall qui
-  // bascule la même input entre plein-texte (matching titre) et sémantique
+  // bascule la même input entre plein-texte (titres + contenu) et sémantique
   // (embedding + KNN sur le RAG). Persisté en localStorage pour rester
   // sur le mode que l'utilisateur préfère d'une session à l'autre.
   const [searchMode, setSearchMode] = useState<'text' | 'ai'>(
@@ -194,6 +201,63 @@ const Dashboard: React.FC<Props> = ({
       }
     }, 350);
     return () => clearTimeout(handle);
+  }, [query, searchMode, workspaceScope]);
+
+  // Text mode = titles (instant, local) + full text (debounced, the same
+  // workspace-scoped /api/v1/search endpoint Cmd+K uses, so no new
+  // unscoped path and no cross-workspace/user leak). Before this the
+  // dashboard filtered titles only: a word living in a note's body gave
+  // a false "no results" (friction audit 2026-12-17). Stale answers are
+  // dropped twice over: AbortController cancels the request, and the
+  // request id ignores anything that still resolves late. Limit 100 is
+  // the endpoint cap; title matches stay uncapped and instant, so a
+  // huge vault never waits on this to show its title hits.
+  // Hits are tagged with the query they answer: a previous query's
+  // hits must never widen the current query's results.
+  const [contentAnswer, setContentAnswer] = useState<
+    { q: string; hits: Map<string, ContentHit> } | null
+  >(null);
+  const contentHits = contentAnswer && contentAnswer.q === query.trim()
+    ? contentAnswer.hits
+    : null;
+  const [contentSearching, setContentSearching] = useState(false);
+  const [contentError, setContentError] = useState(false);
+  const contentRequestRef = useRef(0);
+  useEffect(() => {
+    const q = query.trim();
+    const requestId = ++contentRequestRef.current;
+    if (searchMode !== 'text' || q.length < 2) {
+      setContentAnswer(null);
+      setContentSearching(false);
+      setContentError(false);
+      return;
+    }
+    setContentSearching(true);
+    setContentError(false);
+    const controller = new AbortController();
+    const handle = setTimeout(() => {
+      apiV1.search(q, 100, workspaceScope, { signal: controller.signal, retries: 0 })
+        .then(results => {
+          if (requestId === contentRequestRef.current) {
+            setContentAnswer({ q, hits: contentHitsByPad(results) });
+          }
+        })
+        .catch(error => {
+          if (requestId !== contentRequestRef.current) return;
+          if ((error as { name?: string })?.name === 'AbortError') return;
+          // Title results stay visible; the empty state says the
+          // content search is unavailable instead of lying "no results".
+          setContentAnswer({ q, hits: new Map() });
+          setContentError(true);
+        })
+        .finally(() => {
+          if (requestId === contentRequestRef.current) setContentSearching(false);
+        });
+    }, 250);
+    return () => {
+      clearTimeout(handle);
+      controller.abort();
+    };
   }, [query, searchMode, workspaceScope]);
 
   useEffect(() => {
@@ -275,7 +339,7 @@ const Dashboard: React.FC<Props> = ({
       ? true
       : searchMode === 'ai' && aiHits
         ? aiHits.has(t.id)
-        : t.title.toLowerCase().includes(query.toLowerCase());
+        : matchesTextQuery(t, query, contentHits);
     const matchesTag = !activeTag || (t.tags || []).includes(activeTag);
     const matchesType = typeFilter === 'all' || (t.padType || 'canvas') === typeFilter;
     const matchesFolder = folderFilter === 'all' || (folderFilter === '__none' ? !t.folder : t.folder === folderFilter);
@@ -285,6 +349,15 @@ const Dashboard: React.FC<Props> = ({
       || (statusFilter === 'saved' && (t.tags || []).includes('read-later'));
     return matchesQuery && matchesTag && matchesType && matchesFolder && matchesStatus;
   });
+
+  // While text-searching, title matches lead (they are the obvious
+  // hits); content-only hits follow in the chosen sort order.
+  const ranked = searchMode === 'text' && query.trim()
+    ? [
+        ...filtered.filter(tab => titleMatchesQuery(tab.title, query)),
+        ...filtered.filter(tab => !titleMatchesQuery(tab.title, query)),
+      ]
+    : filtered;
 
   const tagList = allTags(tabs);
   const folderList = Array.from(new Set([...folders, ...(tabs.map(t => t.folder).filter(Boolean) as string[])])).sort();
@@ -330,14 +403,15 @@ const Dashboard: React.FC<Props> = ({
   const groupedByDate = (): [string, Tab[]][] => {
     const dateField = (t: Tab) => (sortKey === 'created' ? t.createdAt : t.updatedAt);
     const map = new Map<string, Tab[]>();
-    for (const tab of filtered) {
+    for (const tab of ranked) {
       const iso = dateField(tab).slice(0, 10);
       if (!map.has(iso)) map.set(iso, []);
       map.get(iso)!.push(tab);
     }
     return Array.from(map.entries());
   };
-  const useDateGrouping = sortKey === 'updated' || sortKey === 'created';
+  // Date sections make no sense mid-search (title hits lead): flat grid.
+  const useDateGrouping = (sortKey === 'updated' || sortKey === 'created') && !query.trim();
 
   /** Icône dominante par type de pad — grosse silhouette au centre du
    *  thumb quand aucune image n'a été extraite. Chaque type garde une
@@ -520,7 +594,30 @@ const Dashboard: React.FC<Props> = ({
               )}
             </div>
           )}
-          <div className="dashboard__card-title">{tab.title}</div>
+          <div className="dashboard__card-title">
+            {searchMode === 'text' && query.trim()
+              ? highlightParts(tab.title, query).map((part, i) =>
+                  part.match
+                    ? <mark key={i} className="dashboard__mark">{part.text}</mark>
+                    : <span key={i}>{part.text}</span>)
+              : tab.title}
+          </div>
+          {searchMode === 'text' && query.trim() && contentHits?.get(tab.id)?.excerpt && (
+            <div className="dashboard__card-excerpt">
+              <span className="dashboard__card-excerpt-label">
+                {t('dashboard.contentMatch')}
+                {(contentHits.get(tab.id)?.matchCount ?? 0) > 1
+                  ? ` · ${t('search.matches', { count: contentHits.get(tab.id)!.matchCount })}`
+                  : ''}
+              </span>
+              <span className="dashboard__card-excerpt-text">
+                {highlightParts(contentHits.get(tab.id)!.excerpt, query).map((part, i) =>
+                  part.match
+                    ? <mark key={i} className="dashboard__mark">{part.text}</mark>
+                    : <span key={i}>{part.text}</span>)}
+              </span>
+            </div>
+          )}
           {(tab.tags || []).some(tag => tag !== 'read-later') && (
             <div className="dashboard__card-tags">
               {(tab.tags || []).filter(tag => tag !== 'read-later').slice(0, 4).map(tag => (
@@ -611,7 +708,7 @@ const Dashboard: React.FC<Props> = ({
                     role="tab"
                     aria-selected={searchMode === 'text'}
                     title={t('search.textTooltip')}
-                  >{t('search.text')}</Button>
+                  >{t('search.text')}{contentSearching ? '…' : ''}</Button>
                   <Button variant="ghost" size="sm"
                     className={`dashboard__search-mode-btn ${searchMode === 'ai' ? 'active' : ''}`}
                     onClick={() => setSearchMode('ai')}
@@ -725,8 +822,10 @@ const Dashboard: React.FC<Props> = ({
                 ) : (
                   <EmptyState
                     icon={<Search size={20} />}
-                    title={t('search.noResults')}
-                    description={query ? t('dashboard.quotedQuery', { query }) : undefined}
+                    title={contentSearching ? t('search.loading') : t('search.noResults')}
+                    description={contentError
+                      ? t('command.searchUnavailable')
+                      : query ? t('dashboard.quotedQuery', { query }) : undefined}
                     action={query ? <Button variant="ghost" size="sm" onClick={() => setQuery('')}>{t('dashboard.clearSearch')}</Button> : undefined}
                   />
                 )
@@ -742,9 +841,9 @@ const Dashboard: React.FC<Props> = ({
                   </div>
                 </section>
               ))}
-              {filtered.length > 0 && !useDateGrouping && (
+              {ranked.length > 0 && !useDateGrouping && (
                 <div className={`dashboard__grid dashboard__grid--flat${layoutMode === 'list' ? ' dashboard__grid--list' : ''}`}>
-                  {filtered.map(tab => renderCard(tab))}
+                  {ranked.map(tab => renderCard(tab))}
                 </div>
               )}
             </div>

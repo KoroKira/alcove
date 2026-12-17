@@ -88,3 +88,17 @@ def test_matches_are_capped_at_five():
     assert result is not None
     _, matches = result
     assert len(matches) == 5
+
+
+def test_excerpt_snaps_to_word_boundaries():
+    filler = " ".join(["remplissage"] * 12)
+    data = {"content": f"{filler} Passer chez le primeur, il reste du zanzibar frais pour dimanche soir."}
+    result = _match_pad("document", data, "Courses", "zanzibar")
+    assert result is not None
+    excerpt = result[1][0]["excerpt"]
+    assert excerpt.startswith("…")
+    # The first shown word is a whole word from the note, never a
+    # mid-word fragment left by the raw character window.
+    first_word = excerpt[1:].split(" ")[0].strip(",.")
+    assert first_word in data["content"].replace(",", " ").split()
+    assert "zanzibar" in excerpt

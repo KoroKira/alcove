@@ -31,8 +31,23 @@ def match_pad(pad_type: str, data, display_name: str, query: str):
         content = extract_text_from_pad(SimpleNamespace(pad_type=pad_type, data=data))
         idx = content.lower().find(query)
         if idx != -1:
+            # Snap the window to word boundaries: a raw idx-40 cut used
+            # to start excerpts mid-word ("s Passer chez le primeur…").
             start = max(0, idx - 40)
-            excerpt = content[start:idx + 80].replace("\n", " ").strip()
+            if start > 0 and not content[start - 1].isspace():
+                boundary = content.find(" ", start, idx)
+                if boundary != -1:
+                    start = boundary + 1
+            end = min(len(content), idx + 80)
+            if end < len(content) and not content[end].isspace():
+                boundary = content.rfind(" ", idx, end)
+                if boundary > idx:
+                    end = boundary
+            excerpt = content[start:end].replace("\n", " ").strip()
+            if start > 0:
+                excerpt = f"…{excerpt}"
+            if end < len(content):
+                excerpt = f"{excerpt}…"
             matches.append({
                 "element_id": "",
                 "text": content[idx:idx + 60],
