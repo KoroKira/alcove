@@ -1138,6 +1138,7 @@ export default function App() {
         <Suspense fallback={null}><QuickCapture
           scratchPadId={tabs.find(t => t.isScratch)?.id ?? null}
           onClose={() => setQuickCaptureOpen(false)}
+          onScratchEnsured={() => { void refetchTabs(); }}
         /></Suspense>
       )}
 

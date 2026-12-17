@@ -389,48 +389,36 @@ async def get_or_create_scratch_pad(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session)
 ) -> PadDict:
-    """Get or create the scratch pad for this user (always position 0)."""
-    from sqlalchemy import select as sa_select
-    from database.models.pad_model import PadStore
-    from uuid import UUID as _UUID
-    owner_id = _UUID(user.token_data.get('sub'))
-    stmt = sa_select(PadStore).where(
-        PadStore.owner_id == owner_id,
-        PadStore.is_scratch == True,
-        PadStore.deleted_at.is_(None),
-    )
-    result = await session.execute(stmt)
-    store = result.scalars().first()
-    if store:
-        if store.workspace_id is None:
-            # Strict repair: scratch lives in the default workspace.
-            from application.workspaces import ensure_default_workspace
-            from database.models.user_model import UserStore
+    """Get or create the caller's Scratch pad (idempotent).
 
-            owner = await UserStore.get_by_id(session, owner_id)
-            if owner is not None:
-                default = await ensure_default_workspace(session, owner)
-                store.workspace_id = default.id
-                await session.commit()
+    The frontend calls this when it knows no scratch tab (Keycloak
+    accounts never got one at login, or the scratch was trashed), so
+    quick capture can always append somewhere. Creation is
+    serialised per owner by ``application.scratch``: concurrent calls
+    return the same markdown document in the default workspace
+    instead of minting duplicates or a canvas.
+    """
+    from application.errors import ResourceNotFoundError
+    from application.scratch import ensure_scratch_pad
+    from database.pad_serialization import serialize_pad
+
+    try:
+        store, created = await ensure_scratch_pad(session, user.id)
+    except ResourceNotFoundError:
+        raise HTTPException(status_code=404, detail="User not found") from None
+    # The DB row is authoritative; drop any stale cache entry (legacy
+    # canvas shape, pre-repair workspace) so the next read rebuilds it.
+    try:
         from cache import RedisClient
         redis = await RedisClient.get_instance()
-        pad = Pad.from_store(store, redis)
-    else:
-        from application.workspaces import ensure_default_workspace
-        from database.models.user_model import UserStore
-
-        owner = await UserStore.get_by_id(session, owner_id)
-        default_id = None
-        if owner is not None:
-            default_id = (await ensure_default_workspace(session, owner)).id
-            await session.commit()
-        pad = await Pad.create(
-            session, owner_id=owner_id, display_name="Scratch",
-            workspace_id=default_id,
-        )
-        pad.is_scratch = True
-        await pad.save(session)
-    return pad.to_dict()
+        await redis.delete(f"pad:{store.id}")
+    except Exception:
+        log_best_effort_failure(logger, "scratch_cache_invalidate", pad_id=store.id)
+    if created:
+        schedule_pad_event(store.owner_id, "pad.created", store)
+    return serialize_pad(
+        store, include_data=True, include_whitelist=True, worker_id=None
+    )
 
 @pad_router.post("/new")
 async def create_new_pad(

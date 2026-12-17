@@ -1456,7 +1456,8 @@
     "title": "快速记录",
     "placeholder": "写下你的笔记…（Cmd+Enter 保存）",
     "addedToScratch": "已添加到 Scratch pad",
-    "noScratch": "未找到 Scratch pad"
+    "willCreateScratch": "将为这条笔记创建 Scratch pad",
+    "saveFailed": "保存失败。你的笔记还在这里，请重试。"
   },
   "capture": {
     "title": "捕获到 Alcove",

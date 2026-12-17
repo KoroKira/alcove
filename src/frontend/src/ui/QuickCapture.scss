@@ -81,6 +81,8 @@
 .qc__hint {
   color: var(--ap-text2);
   font-size: 10px;
+
+  &--error { color: var(--ap-red, #e5534b); }
 }
 
 .qc__save-btn {
