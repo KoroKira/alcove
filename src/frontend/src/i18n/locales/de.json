@@ -1072,7 +1072,18 @@
     "newRow": "Neue Zeile",
     "noValue": "Ohne Wert",
     "untitled": "Ohne Titel",
-    "moveCard": "Karte verschieben"
+    "moveCard": "Karte verschieben",
+    "deleteColumnTitle": "Spalte „{{name}}“ löschen?",
+    "deleteColumnMessage_one": "{{count}} nicht leerer Wert in dieser Spalte wird gelöscht. Du kannst das direkt danach rückgängig machen.",
+    "deleteColumnMessage_other": "{{count}} nicht leere Werte in dieser Spalte werden gelöscht. Du kannst das direkt danach rückgängig machen.",
+    "deleteColumnMessageEmpty": "Diese Spalte ist leer. Du kannst das direkt danach rückgängig machen.",
+    "deleteRowTitle": "Zeile „{{name}}“ löschen?",
+    "deleteRowMessage_one": "{{count}} ausgefüllte Zelle in dieser Zeile wird gelöscht. Du kannst das direkt danach rückgängig machen.",
+    "deleteRowMessage_other": "{{count}} ausgefüllte Zellen in dieser Zeile werden gelöscht. Du kannst das direkt danach rückgängig machen.",
+    "deleteRowMessageEmpty": "Diese Zeile ist leer. Du kannst das direkt danach rückgängig machen.",
+    "columnDeleted": "Spalte „{{name}}“ gelöscht.",
+    "rowDeleted": "Zeile „{{name}}“ gelöscht.",
+    "undoDelete": "Löschen rückgängig machen"
   },
   "graph": {
     "stats": "{{nodes}} Notizen · {{edges}} Links",

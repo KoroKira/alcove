@@ -1072,7 +1072,18 @@
     "newRow": "新建行",
     "noValue": "无值",
     "untitled": "无标题",
-    "moveCard": "移动卡片"
+    "moveCard": "移动卡片",
+    "deleteColumnTitle": "删除列“{{name}}”？",
+    "deleteColumnMessage_one": "此列中的 {{count}} 个非空值将被删除。你可以紧接着撤销。",
+    "deleteColumnMessage_other": "此列中的 {{count}} 个非空值将被删除。你可以紧接着撤销。",
+    "deleteColumnMessageEmpty": "此列为空。你可以紧接着撤销。",
+    "deleteRowTitle": "删除行“{{name}}”？",
+    "deleteRowMessage_one": "此行中的 {{count}} 个已填写单元格将被删除。你可以紧接着撤销。",
+    "deleteRowMessage_other": "此行中的 {{count}} 个已填写单元格将被删除。你可以紧接着撤销。",
+    "deleteRowMessageEmpty": "此行为空。你可以紧接着撤销。",
+    "columnDeleted": "列“{{name}}”已删除。",
+    "rowDeleted": "行“{{name}}”已删除。",
+    "undoDelete": "撤销删除"
   },
   "graph": {
     "stats": "{{nodes}} 篇笔记 · {{edges}} 条链接",

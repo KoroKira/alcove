@@ -1072,7 +1072,18 @@
     "newRow": "Nouvelle ligne",
     "noValue": "Sans valeur",
     "untitled": "Sans titre",
-    "moveCard": "Déplacer la carte"
+    "moveCard": "Déplacer la carte",
+    "deleteColumnTitle": "Supprimer la colonne « {{name}} » ?",
+    "deleteColumnMessage_one": "{{count}} valeur non vide de cette colonne sera supprimée. Tu pourras annuler juste après.",
+    "deleteColumnMessage_other": "{{count}} valeurs non vides de cette colonne seront supprimées. Tu pourras annuler juste après.",
+    "deleteColumnMessageEmpty": "Cette colonne est vide. Tu pourras annuler juste après.",
+    "deleteRowTitle": "Supprimer la ligne « {{name}} » ?",
+    "deleteRowMessage_one": "{{count}} cellule remplie de cette ligne sera supprimée. Tu pourras annuler juste après.",
+    "deleteRowMessage_other": "{{count}} cellules remplies de cette ligne seront supprimées. Tu pourras annuler juste après.",
+    "deleteRowMessageEmpty": "Cette ligne est vide. Tu pourras annuler juste après.",
+    "columnDeleted": "Colonne « {{name}} » supprimée.",
+    "rowDeleted": "Ligne « {{name}} » supprimée.",
+    "undoDelete": "Annuler la suppression"
   },
   "graph": {
     "stats": "{{nodes}} notes · {{edges}} liens",

@@ -1072,7 +1072,18 @@
     "newRow": "New row",
     "noValue": "No value",
     "untitled": "Untitled",
-    "moveCard": "Move card"
+    "moveCard": "Move card",
+    "deleteColumnTitle": "Delete column “{{name}}”?",
+    "deleteColumnMessage_one": "{{count}} non-empty value in this column will be deleted. You can undo right after.",
+    "deleteColumnMessage_other": "{{count}} non-empty values in this column will be deleted. You can undo right after.",
+    "deleteColumnMessageEmpty": "This column is empty. You can undo right after.",
+    "deleteRowTitle": "Delete row “{{name}}”?",
+    "deleteRowMessage_one": "{{count}} filled cell in this row will be deleted. You can undo right after.",
+    "deleteRowMessage_other": "{{count}} filled cells in this row will be deleted. You can undo right after.",
+    "deleteRowMessageEmpty": "This row is empty. You can undo right after.",
+    "columnDeleted": "Column “{{name}}” deleted.",
+    "rowDeleted": "Row “{{name}}” deleted.",
+    "undoDelete": "Undo deletion"
   },
   "graph": {
     "stats": "{{nodes}} notes · {{edges}} links",
