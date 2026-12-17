@@ -37,7 +37,7 @@ import VideoEmbed, { VideoEmbedHandle } from '../ui/VideoEmbed';
 import ListenButton from '../ui/ListenButton';
 import RelatedPadsPanel from '../ui/RelatedPadsPanel';
 import ProvenanceLine from '../ui/ProvenanceLine';
-import { Button, Dialog, EmptyState, IconButton, Input, Menu, Skeleton, type MenuItem } from '../ui/primitives';
+import { Button, Dialog, EmptyState, IconButton, Input, Menu, Skeleton, useConfirm, useToast, type MenuItem } from '../ui/primitives';
 import { apiFetch } from '../api/client';
 import {
   anchorFromPreviewSelection, buildAnchor, plainQuote, resolveAnchor,
@@ -60,7 +60,7 @@ interface StoredVideoBundle {
   language?: string | null;
   diarized?: boolean | null;
 }
-import { saveUserTemplate } from '../constants/userTemplates';
+import { findUserTemplate, saveUserTemplate } from '../constants/userTemplates';
 import { registerSlashCommands } from '../lib/slashCommands';
 import {
   advanceLocalDocumentDraftVersion,
@@ -856,6 +856,28 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const [clipValue, setClipValue] = useState('');
   const [templateOpen, setTemplateOpen] = useState(false);
   const [templateName, setTemplateName] = useState('');
+  const confirm = useConfirm();
+  const { toast } = useToast();
+  // Saving a personal template under an existing name replaces its
+  // content: never do that silently, ask first (cancel keeps both the
+  // old template and this dialog open so the name can be changed).
+  const saveTemplate = async () => {
+    const name = templateName.trim();
+    if (!name) return;
+    if (findUserTemplate(name)) {
+      const confirmed = await confirm({
+        title: t('documentPad.templateOverwriteTitle', { name }),
+        message: t('documentPad.templateOverwriteMessage'),
+        confirmLabel: t('documentPad.templateOverwrite'),
+        danger: true,
+      });
+      if (!confirmed) return;
+    }
+    saveUserTemplate({ icon: '', title: name, content });
+    setTemplateName('');
+    setTemplateOpen(false);
+    toast({ message: t('documentPad.templateSaved', { name }), tone: 'success' });
+  };
   const clipUrl = useCallback(async (url: string) => {
     if (!url?.trim()) return;
     setClipping(true);
@@ -1998,7 +2020,7 @@ ${renderedHtml}
         <Input label={t('documentPad.templateName')} value={templateName} onChange={e => setTemplateName(e.target.value)} autoFocus />
         <div className="document-pad__dialog-actions">
           <Button variant="ghost" onClick={() => setTemplateOpen(false)}>{t('documentPad.cancel')}</Button>
-          <Button disabled={!templateName.trim()} onClick={() => { saveUserTemplate({ icon: '', title: templateName.trim(), content }); setTemplateName(''); setTemplateOpen(false); }}>{t('documentPad.save')}</Button>
+          <Button disabled={!templateName.trim()} onClick={saveTemplate}>{t('documentPad.save')}</Button>
         </div>
       </Dialog>
     </div>

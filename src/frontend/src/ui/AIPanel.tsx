@@ -22,7 +22,7 @@ import OllamaSetup from './OllamaSetup';
 import ModelManager from './ModelManager';
 import './AIPanel.scss';
 import { pressable } from '../lib/a11y';
-import { Badge, Button, Dialog, EmptyState, IconButton, Input, Skeleton } from './primitives';
+import { Badge, Button, Dialog, EmptyState, IconButton, Input, Skeleton, useConfirm, useToast } from './primitives';
 import { apiFetch } from '../api/client';
 
 /* ─── Types ─── */
@@ -191,13 +191,27 @@ export default function AIPanel({
     } catch { /* ignore */ }
   }, []);
 
-  const deleteConversation = useCallback(async (id: string) => {
+  const confirm = useConfirm();
+  const { toast } = useToast();
+  const deleteConversation = useCallback(async (id: string, title: string) => {
+    const confirmed = await confirm({
+      title: t('ai.convDeleteTitle', { title }),
+      message: t('ai.convDeleteMessage'),
+      confirmLabel: t('ai.convDelete'),
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
-      await apiFetch(`/api/ai/conversations/${id}`, { method: 'DELETE' });
+      const r = await apiFetch(`/api/ai/conversations/${id}`, { method: 'DELETE' });
+      // apiFetch resolves on HTTP errors: only claim success on a real ok.
+      if (!r.ok) throw new Error(`delete failed (${r.status})`);
       if (id === activeConvId) { setMessages([]); setActiveConvId(null); }
       loadConversations();
-    } catch { /* ignore */ }
-  }, [activeConvId, loadConversations]);
+      toast({ message: t('ai.convDeleted'), tone: 'success' });
+    } catch {
+      toast({ message: t('ai.convDeleteFailed'), tone: 'error' });
+    }
+  }, [t, confirm, toast, activeConvId, loadConversations]);
 
   const [renameTarget, setRenameTarget] = useState<{ id: string; title: string } | null>(null);
   const renameConversation = useCallback(async (id: string, title: string) => {
@@ -742,7 +756,7 @@ export default function AIPanel({
                       </IconButton>
                       <IconButton size="sm" label={t('ai.convDelete')}
                         className="ai-panel__conv-item-action ai-panel__conv-item-action--danger"
-                        onClick={e => { e.stopPropagation(); deleteConversation(c.id); }}
+                        onClick={e => { e.stopPropagation(); deleteConversation(c.id, c.title); }}
                       >
                         <Trash2 size={11} />
                       </IconButton>

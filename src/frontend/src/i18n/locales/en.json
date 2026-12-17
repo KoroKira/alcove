@@ -533,7 +533,11 @@
     "exampleGeneral3": "Rewrite this text more simply, without losing the numbers: [paste your text]",
     "exampleRag1": "What have I noted about [topic]? Cite the source pads.",
     "exampleRag2": "Find my recent decisions about [topic] and say what is still open.",
-    "exampleRag3": "Compare what my notes say about [option A] and [option B]."
+    "exampleRag3": "Compare what my notes say about [option A] and [option B].",
+    "convDeleteTitle": "Delete \"{{title}}\"?",
+    "convDeleteMessage": "This AI conversation and all its messages will be permanently deleted.",
+    "convDeleted": "Conversation deleted.",
+    "convDeleteFailed": "The conversation could not be deleted, it is still there."
   },
   "offline": "Offline: previously opened pads stay readable, changes won't be saved until you're back online.",
   "gantt": {
@@ -776,7 +780,11 @@
     "save": "Save",
     "restoreLocalChanges": "Restore completed, but local changes arrived during the operation. They remain in the editor and the local draft. Export them before reloading.",
     "linkedContext": "Linked context",
-    "relatedNone": "No close pad yet (similarity below threshold)."
+    "relatedNone": "No close pad yet (similarity below threshold).",
+    "templateOverwriteTitle": "Overwrite \"{{name}}\"?",
+    "templateOverwriteMessage": "A personal template already has this name, its current content will be replaced by this document's content.",
+    "templateOverwrite": "Overwrite template",
+    "templateSaved": "Template \"{{name}}\" saved."
   },
   "addFromLink": {
     "errorStatus": "Error {{status}}",
@@ -917,7 +925,14 @@
     "discardAll": "Discard all",
     "saving": "Saving…",
     "saveFailedLocal": "Server queue unreachable: local-only session, nothing persisted.",
-    "gradeSaveFailed": "Grade was not saved server-side."
+    "gradeSaveFailed": "Grade was not saved server-side.",
+    "deleteCard": "Delete this card",
+    "deleteCardTitle": "Delete this flashcard?",
+    "deleteCardMessage": "\"{{question}}\" will leave your review queue, along with its FSRS history.",
+    "cardDeleted": "Flashcard deleted.",
+    "cardDeleteFailed": "The flashcard could not be deleted, it is still in your queue.",
+    "cardUndoFailed": "The flashcard could not be restored, please retry.",
+    "undoDelete": "Undo deletion"
   },
   "demo": {
     "banner": "Public demo — read-only · resets periodically"

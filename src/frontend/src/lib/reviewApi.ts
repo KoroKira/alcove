@@ -84,6 +84,11 @@ export async function gradeCard(id: string, rating: Rating): Promise<ReviewCard>
   return data.card;
 }
 
+export async function deleteCard(id: string): Promise<void> {
+  await api.delete(`/api/review/cards/${encodeURIComponent(id)}`);
+  notifyQueueChanged();
+}
+
 export async function fetchStats(): Promise<ReviewStats> {
   return api.get(`/api/review/stats?today=${today()}`);
 }

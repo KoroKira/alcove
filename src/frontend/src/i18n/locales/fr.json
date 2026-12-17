@@ -533,7 +533,11 @@
     "exampleGeneral3": "Reformule ce texte plus simplement, sans perdre les chiffres : [colle ton texte]",
     "exampleRag1": "Qu'est-ce que j'ai noté sur [sujet] ? Cite les pads sources.",
     "exampleRag2": "Retrouve mes décisions récentes sur [sujet] et dis ce qui reste ouvert.",
-    "exampleRag3": "Compare ce que disent mes notes sur [option A] et [option B]."
+    "exampleRag3": "Compare ce que disent mes notes sur [option A] et [option B].",
+    "convDeleteTitle": "Supprimer « {{title}} » ?",
+    "convDeleteMessage": "Cette conversation IA et tous ses messages seront supprimés définitivement.",
+    "convDeleted": "Conversation supprimée.",
+    "convDeleteFailed": "La conversation n'a pas pu être supprimée, elle est toujours là."
   },
   "offline": "Hors ligne : les pads déjà ouverts restent lisibles, les modifications ne seront pas enregistrées avant le retour du réseau.",
   "gantt": {
@@ -776,7 +780,11 @@
     "save": "Enregistrer",
     "restoreLocalChanges": "Restauration effectuée, mais des modifications locales sont arrivées pendant l’opération. Elles restent dans l’éditeur et le brouillon local. Exporte-les avant de recharger.",
     "linkedContext": "Contexte lié",
-    "relatedNone": "Aucun pad proche pour le moment (similarité sous le seuil)."
+    "relatedNone": "Aucun pad proche pour le moment (similarité sous le seuil).",
+    "templateOverwriteTitle": "Écraser « {{name}} » ?",
+    "templateOverwriteMessage": "Un template perso porte déjà ce nom, son contenu actuel sera remplacé par celui de ce document.",
+    "templateOverwrite": "Écraser le template",
+    "templateSaved": "Template « {{name}} » enregistré."
   },
   "addFromLink": {
     "errorStatus": "Erreur {{status}}",
@@ -917,7 +925,14 @@
     "discardAll": "Tout jeter",
     "saving": "Enregistrement…",
     "saveFailedLocal": "File serveur injoignable : session locale uniquement, rien n'est persisté.",
-    "gradeSaveFailed": "Note non enregistrée côté serveur."
+    "gradeSaveFailed": "Note non enregistrée côté serveur.",
+    "deleteCard": "Supprimer cette carte",
+    "deleteCardTitle": "Supprimer cette flashcard ?",
+    "deleteCardMessage": "« {{question}} » quittera ta file de révision, avec son historique FSRS.",
+    "cardDeleted": "Flashcard supprimée.",
+    "cardDeleteFailed": "La flashcard n'a pas pu être supprimée, elle est toujours dans ta file.",
+    "cardUndoFailed": "La flashcard n'a pas pu être restaurée, réessaie.",
+    "undoDelete": "Annuler la suppression"
   },
   "demo": {
     "banner": "Démo publique — lecture seule · réinitialisée périodiquement"

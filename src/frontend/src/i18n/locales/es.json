@@ -533,7 +533,11 @@
     "exampleGeneral3": "Reformula este texto de forma más simple, sin perder las cifras: [pega tu texto]",
     "exampleRag1": "¿Qué he anotado sobre [tema]? Cita los pads fuente.",
     "exampleRag2": "Encuentra mis decisiones recientes sobre [tema] y di qué sigue abierto.",
-    "exampleRag3": "Compara lo que dicen mis notas sobre [opción A] y [opción B]."
+    "exampleRag3": "Compara lo que dicen mis notas sobre [opción A] y [opción B].",
+    "convDeleteTitle": "¿Eliminar «{{title}}»?",
+    "convDeleteMessage": "Esta conversación de IA y todos sus mensajes se eliminarán definitivamente.",
+    "convDeleted": "Conversación eliminada.",
+    "convDeleteFailed": "La conversación no se pudo eliminar, sigue ahí."
   },
   "offline": "Sin conexión: los pads ya abiertos siguen legibles, los cambios no se guardarán hasta que vuelva la red.",
   "gantt": {
@@ -776,7 +780,11 @@
     "save": "Guardar",
     "restoreLocalChanges": "Restauración completada, pero llegaron cambios locales durante la operación. Permanecen en el editor y en el borrador local. Expórtalos antes de recargar.",
     "linkedContext": "Contexto vinculado",
-    "relatedNone": "Aún no hay un pad cercano (similitud bajo el umbral)."
+    "relatedNone": "Aún no hay un pad cercano (similitud bajo el umbral).",
+    "templateOverwriteTitle": "¿Sobrescribir «{{name}}»?",
+    "templateOverwriteMessage": "Una plantilla personal ya lleva este nombre, su contenido actual será sustituido por el contenido de este documento.",
+    "templateOverwrite": "Sobrescribir la plantilla",
+    "templateSaved": "Plantilla «{{name}}» guardada."
   },
   "addFromLink": {
     "errorStatus": "Error {{status}}",
@@ -917,7 +925,14 @@
     "discardAll": "Descartar todo",
     "saving": "Guardando…",
     "saveFailedLocal": "Cola del servidor inaccesible: sesión solo local, nada guardado.",
-    "gradeSaveFailed": "La nota no se guardó en el servidor."
+    "gradeSaveFailed": "La nota no se guardó en el servidor.",
+    "deleteCard": "Eliminar esta tarjeta",
+    "deleteCardTitle": "¿Eliminar esta flashcard?",
+    "deleteCardMessage": "«{{question}}» saldrá de tu cola de repaso, con su historial FSRS.",
+    "cardDeleted": "Flashcard eliminada.",
+    "cardDeleteFailed": "La flashcard no se pudo eliminar, sigue en tu cola.",
+    "cardUndoFailed": "La flashcard no se pudo restaurar, inténtalo de nuevo.",
+    "undoDelete": "Deshacer la eliminación"
   },
   "demo": {
     "banner": "Demo pública — solo lectura · se reinicia periódicamente"
