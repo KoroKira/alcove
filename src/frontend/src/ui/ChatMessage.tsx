@@ -7,7 +7,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Play, BookmarkPlus, ArrowDownToLine, Sigma, Check, Loader } from 'lucide-react';
-import { Message, analyzeCitations, renderWithCitations } from '../lib/chatTypes';
+import { Message, analyzeCitations, renderChatContent } from '../lib/chatTypes';
 
 interface Props {
   msg: Message;
@@ -92,7 +92,7 @@ export default function ChatMessage({
         <>
           <div className="ai-msg__content">
             {msg.role === 'assistant'
-              ? renderWithCitations(msg.content, scrollToSource, knownSources)
+              ? renderChatContent(msg.content, { onCite: scrollToSource, knownSources })
               : msg.content}
           </div>
           {citationWarning && <div className="ai-msg__citation-warning" role="note">{citationWarning}</div>}

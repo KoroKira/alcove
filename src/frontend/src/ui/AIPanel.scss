@@ -284,6 +284,57 @@
   }
 }
 
+/* Markdown tables in assistant answers (anti-slop lot 19): real table in
+   its own horizontal scroll box so wide tables never drag the chat
+   sideways on a phone. Matte neutral surfaces, violet only as a discreet
+   header tint/rule (#534AB7 via --ap-accent), no glow/gradient/glass. */
+.ai-msg__table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: var(--ap-space-2) 0;
+  border: 1px solid var(--ap-bg3);
+  border-radius: var(--ap-radius-sm);
+  background: var(--ap-bg1);
+  white-space: normal;
+  word-break: normal;
+
+  &:focus-visible {
+    outline: 2px solid var(--ap-accent);
+    outline-offset: 1px;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: var(--ap-text-sm);
+    line-height: 1.45;
+  }
+
+  th, td {
+    border-bottom: 1px solid var(--ap-bg3);
+    padding: 6px 7px;
+    min-width: 60px;
+    vertical-align: top;
+    overflow-wrap: normal;
+  }
+
+  th {
+    background: rgba(var(--ap-accent-rgb), 0.08);
+    border-bottom: 2px solid rgba(var(--ap-accent-rgb), 0.35);
+    font-weight: 600;
+    text-align: left;
+  }
+
+  tbody tr:nth-child(even) { background: rgba(128, 128, 128, 0.04); }
+  tbody tr:last-child td { border-bottom: none; }
+
+  code { padding: 0 3px; font-size: 0.92em; }
+  a { color: var(--ap-accent); }
+  a.ai-msg__cite { color: var(--ap-bg0); text-decoration: none; }
+  img { max-width: 100%; height: auto; }
+}
+
 .ai-msg__thinking {
   display: flex;
   gap: var(--ap-space-1);

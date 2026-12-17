@@ -12,7 +12,7 @@ import {
 } from '../lib/aiPrompts';
 import QuizModal from './QuizModal';
 import { indexAll, indexPad, agenticRagChat } from '../lib/rag';
-import { Message, filterThinkBlocks } from '../lib/chatTypes';
+import { Message, filterThinkBlocks, renderChatContent } from '../lib/chatTypes';
 import { getActivePersonaInstructions } from '../lib/personas';
 import ChatMessage from './ChatMessage';
 import PromptExamples from './PromptExamples';
@@ -929,7 +929,7 @@ export default function AIPanel({
                         <div className="ai-msg__thinking"><span /><span /><span /></div>
                       ) : (
                         <>
-                          <div className="ai-msg__content">{displayed}</div>
+                          <div className="ai-msg__content">{msg.role === 'assistant' ? renderChatContent(displayed) : displayed}</div>
                           {msg.role === 'assistant' && displayed && onInsertContent && (
                             <IconButton size="sm" label={t('ai.insertIntoPad')}
                               className="ai-msg__insert-btn"

@@ -469,6 +469,7 @@
     "citationNoSourceLabel": "Cita {{number}} sin fuente correspondiente",
     "citationNoSourceTitle": "Cita {{number}}: ninguna fuente correspondiente",
     "sourceNumber": "Fuente {{number}}",
+    "tableRegionLabel": "Tabla (desplázate horizontalmente para ver más columnas)",
     "generateQuiz": "Cuestionario",
     "extractEntities": "Entidades",
     "entitiesTitle": "Entidades detectadas",
