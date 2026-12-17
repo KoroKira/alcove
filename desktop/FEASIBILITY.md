@@ -13,18 +13,14 @@ toute dépense.
 publique ou un store.** Le build Linux est prouvé et l'artefact se lance,
 mais deux lacunes bloquent un usage réel par un ami non technique :
 
-1. **Le login passe par un popup `window.open`** (`AuthDialog.tsx` ouvre
-   `/api/auth/login?popup=1`). Tauri refuse les nouvelles fenêtres par
-   défaut (`onNewWindow: deny`) et le shell ne configure aucun handler :
-   le bouton « Se connecter » ne peut donc pas aboutir dans l'app telle
-   quelle. Non testé en GUI avec une vraie session Keycloak, mais le
-   mécanisme par défaut est documenté et aucun code ne le contourne.
-   Correctif à faire et à tester sur chaque OS : autoriser les popups
-   scopés aux origines Alcove/Auth (`onNewWindow` en config Tauri ≥ 2.13
-   ou handler Rust `on_new_window`), ou basculer le login en redirection
-   pleine fenêtre quand l'app tourne dans Tauri. Même cause : tous les
-   liens `target="_blank"` / `window.open` de l'app web sont morts dans
-   le shell actuel.
+1. ~~**Le login passe par un popup `window.open`**~~ **Corrigé le
+   2026-12-17** (voir « Correctif login » plus bas) : dans le shell,
+   `AuthDialog` bascule en redirection pleine fenêtre
+   (`/api/auth/login`, retour `/` après Keycloak, même flux que le
+   logout) et le shell configure un handler Rust `on_new_window` pour
+   tous les autres `window.open` / `target="_blank"`. Reste non prouvé :
+   un login complet avec de vrais identifiants dans l'app, la session
+   après redémarrage, et le comportement Windows/macOS.
 2. **Aucune signature** : SmartScreen (Windows) et Gatekeeper (macOS)
    avertiront ou bloqueront. Accepté entre amis, rédhibitoire en public
    (voir coûts plus bas).
@@ -40,8 +36,10 @@ bloqueurs pour un test entre amis.
 - **Le frontend Alcove n'est pas bundlé** : après le clic, tout vient du
   réseau (HTML/JS/CSS, API, WebSocket, Keycloak). Aucune donnée, aucun
   secret, aucune logique métier dans le binaire.
-- Rust minimal : `tauri` 2 + `serde`/`serde_json` (inutilisés par le code
-  actuel), `main.rs` de 6 lignes, **zéro plugin Tauri**.
+- Rust : `tauri` 2 + `serde`/`serde_json` (inutilisés) + le plugin
+  officiel `opener` (depuis le correctif login, piloté uniquement côté
+  Rust : aucune permission opener dans les capabilities, donc le JS
+  local ou distant ne peut pas l'invoquer).
 - Webview système, pas de Chromium embarqué : WebView2 (Windows),
   WKWebView (macOS), WebKitGTK 4.1 (Linux). Le rendu peut donc différer
   d'un OS à l'autre ; seul Linux a été exercé ici.
@@ -120,7 +118,7 @@ icône hicolor 512, `Alcove.desktop`, plugin GStreamer asset).
 
 ## Plugins Tauri : utilisés vs disponibles
 
-Utilisés : **aucun**. Disponibles (officiels, Tauri 2) et pertinents ici,
+Utilisés : **`opener`** (depuis le correctif login ci-dessous, côté Rust uniquement). Disponibles (officiels, Tauri 2) et pertinents ici,
 par ordre d'utilité probable :
 
 | Plugin | Apport pour Alcove | Coût / risque |
@@ -199,10 +197,10 @@ sortie de ce régime, pour décider en connaissance de cause :
 
 ## Recommandation et suite minimale
 
-1. **Corriger le popup de login** et le prouver en GUI sur au moins un OS
-   (login Keycloak complet dans l'app, session après redémarrage, liens
-   externes). Sans ça, l'artefact est un lanceur qui ne peut pas se
-   connecter.
+1. ~~**Corriger le popup de login**~~ Fait le 2026-12-17 sur Linux
+   (voir ci-dessous). Reste à prouver en GUI : login Keycloak complet
+   avec identifiants dans l'app, session après redémarrage, et le même
+   parcours sur Windows/macOS.
 2. **Retirer l'IPC distant** (`remote` dans les capabilities) et poser
    une CSP sur la page locale ; ajouter `single-instance` et
    `window-state` si on y touche.
@@ -217,3 +215,51 @@ sortie de ce régime, pour décider en connaissance de cause :
 5. Offline et push : ne rien promettre ; les traiter seulement si le
    desktop devient un canal d'usage quotidien, en commençant par tester
    le service worker PWA dans chaque webview.
+
+## Correctif login (2026-12-17, issue #65)
+
+Deux mécanismes complémentaires, parce qu'aucun des deux seul ne suffit :
+
+- **Login en redirection pleine fenêtre dans le shell.** `AuthDialog`
+  détecte Tauri (`__TAURI_INTERNALS__`, injecté dans toutes les webviews
+  y compris distantes, vérifié en GUI sur origine distante) et navigue la
+  fenêtre principale vers `/api/auth/login` sans `popup=1` : Keycloak,
+  puis callback `return_mode=default`, redirection `/`, session dans le
+  cookie jar de l'app. C'est le seul flux garanti sur les trois OS.
+  Ouvrir l'auth dans le navigateur système authentifierait le
+  navigateur, pas l'app (cookie jars séparés, pas d'événement
+  `storage` de retour). Le flux web est inchangé (popup + storage).
+- **Handler Rust `on_new_window`** sur la fenêtre principale (créée en
+  code depuis la config, `create: false`) et sur chaque fenêtre fille :
+  origines Alcove/Auth (`app-`/`demo-`/`auth-alcove.codicam.fr`) et
+  origine de l'instance en cours → fenêtre Tauri fille construite avec
+  les `NewWindowFeatures` (webview liée Linux, même environnement
+  Windows, même configuration macOS : cookies/localStorage partagés) ;
+  autres http(s) et `mailto:`/`tel:` → navigateur système via le plugin
+  `opener` ; `about:blank` → fenêtre fille (export PDF) ; tout le reste
+  (`javascript:`, `data:`, `file:`, `magnet:`…) → refusé. La config
+  `onNewWindow` de Tauri 2.13 a été écartée : elle ne sait pas router
+  l'externe vers le navigateur système, et `allowTauriWindow` restreint
+  la navigation de la fille à la liste d'URL, ce qui casserait une
+  redirection Keycloak vers un IdP externe. Les fenêtres filles
+  (`popup-*`) n'ont aucune capability IPC. Les décisions sont loguées
+  sur stderr sans query string (les nonces OIDC n'y fuient pas).
+  Détail mesuré : WebKitGTK ignore le `window.close()` de la page
+  popup-close pour une fenêtre créée par Tauri ; le shell ferme donc la
+  fille lui-même quand elle charge `/api/auth/callback`.
+
+Preuves (conteneur Debian 12, Xvfb + openbox, build release
+`.deb` 4,78 Mio / AppImage 95,9 Mio) : 9 tests unitaires Rust de
+classification (dont hôtes sosies `…codicam.fr.evil…` et userinfo),
+6 tests frontend AuthDialog (popup web inchangée, redirection Tauri),
+harness GUI local mimant le vrai flux (login → 302 → callback
+popup-close + cookie) : popup fille créée, événement `storage`
+`auth_completed` reçu par la principale, cookie posé dans la fille
+visible depuis la principale, fille refermée automatiquement ; lien
+externe ouvert via le handler système enregistré ; `magnet:` refusé
+sans fenêtre ; `about:blank` ouvert et refermé proprement sous WM ;
+popup vers la vraie prod (`app-alcove.codicam.fr/api/auth/login?popup=1`)
+ouverte en 520×720 sur l'écran Keycloak « Sign in to alcove ».
+**Non prouvé** : saisie d'identifiants et session complète dans l'app,
+persistance après redémarrage, Windows/macOS (builds non exécutés),
+vrai bureau Linux (Wayland, HiDPI).

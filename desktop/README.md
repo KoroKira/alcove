@@ -14,9 +14,11 @@ l'étape zéro : app-alcove.codicam.fr → « Installer l'application ».
 
 ## Faisabilité (issue #65)
 Rapport mesuré le 2026-12-17 : [FEASIBILITY.md](FEASIBILITY.md) — build
-Linux prouvé (.deb 3,56 Mio, AppImage 94,8 Mio), bloqueur login par popup,
-lacunes offline/push, coûts de signature par canal. À lire avant de
-distribuer un artefact.
+Linux prouvé (.deb 4,78 Mio, AppImage 95,9 Mio), login débloqué le
+2026-12-17 (redirection pleine fenêtre dans le shell + handler
+`on_new_window` : interne en fenêtre fille, externe au navigateur
+système), lacunes offline/push, coûts de signature par canal. À lire
+avant de distribuer un artefact.
 
 ## Build de test (non signé)
 GitHub → Actions → « Desktop (unsigned test builds) » → Run workflow.
