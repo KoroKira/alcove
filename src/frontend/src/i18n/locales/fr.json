@@ -682,7 +682,10 @@
     "emptyBoardDescription": "Crée une première colonne pour organiser tes cartes — par exemple À faire, En cours, Terminé.",
     "columnLabel": "Colonne {{title}}, {{count}} carte(s)",
     "renameColumn": "Renommer la colonne {{title}}",
-    "cardMoved": "Carte {{title}} déplacée dans {{column}}"
+    "cardMoved": "Carte {{title}} déplacée dans {{column}}",
+    "move": "Déplacer",
+    "moveCard": "Déplacer la carte {{title}}",
+    "moveToColumn": "Déplacer vers {{column}}"
   },
   "documentPad": {
     "calloutNote": "Note",

@@ -682,7 +682,10 @@
     "emptyBoardDescription": "Crea una primera columna para organizar tus tarjetas, por ejemplo Por hacer, En curso y Hecho.",
     "columnLabel": "Columna {{title}}, {{count}} tarjeta(s)",
     "renameColumn": "Renombrar la columna {{title}}",
-    "cardMoved": "Tarjeta {{title}} movida a {{column}}"
+    "cardMoved": "Tarjeta {{title}} movida a {{column}}",
+    "move": "Mover",
+    "moveCard": "Mover la tarjeta {{title}}",
+    "moveToColumn": "Mover a {{column}}"
   },
   "documentPad": {
     "calloutNote": "Nota",

@@ -682,7 +682,10 @@
     "emptyBoardDescription": "Erstelle eine erste Spalte, um deine Karten zu organisieren — zum Beispiel Zu erledigen, In Arbeit, Fertig.",
     "columnLabel": "Spalte {{title}}, {{count}} Karte(n)",
     "renameColumn": "Spalte {{title}} umbenennen",
-    "cardMoved": "Karte {{title}} nach {{column}} verschoben"
+    "cardMoved": "Karte {{title}} nach {{column}} verschoben",
+    "move": "Verschieben",
+    "moveCard": "Karte {{title}} verschieben",
+    "moveToColumn": "Nach {{column}} verschieben"
   },
   "documentPad": {
     "calloutNote": "Hinweis",
