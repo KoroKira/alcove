@@ -53,7 +53,7 @@ export function pickChatModel(modelNames: string[], preferred = 'llama3.2'): str
  * `defaultModel` is fetched once from the server's preamble endpoint so admin
  * config (OLLAMA_DEFAULT_MODEL) still drives the initial pick.
  */
-export function useOllamaModels(): OllamaStatus {
+export function useOllamaModels(enabled = true): OllamaStatus {
   const [status, setStatus] = useState<Omit<OllamaStatus, 'refresh'>>({
     models: [],
     modelNames: [],
@@ -65,6 +65,11 @@ export function useOllamaModels(): OllamaStatus {
   const defaultRef = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
+    // Both endpoints sit behind auth (the same-origin Ollama proxy included),
+    // so polling before sign-in only produces 401 console errors — e.g. the
+    // first-launch onboarding mounts behind the auth modal. Callers that know
+    // the session state pass enabled=false until authenticated.
+    if (!enabled) return;
     // Fetch server-side default model once — cheap, and it lets admins pick
     // the preferred model from an env var without touching client code.
     if (defaultRef.current === null) {
@@ -110,15 +115,16 @@ export function useOllamaModels(): OllamaStatus {
         defaultModel: defaultRef.current || 'llama3.2',
       }));
     }
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     refresh();
     // Re-check every 30s so the UI unlocks automatically when the user starts
     // Ollama on their machine after the app was already loaded.
     const id = setInterval(refresh, 30000);
     return () => clearInterval(id);
-  }, [refresh]);
+  }, [enabled, refresh]);
 
   return { ...status, refresh };
 }
