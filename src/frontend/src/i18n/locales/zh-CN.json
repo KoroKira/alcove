@@ -682,7 +682,10 @@
     "emptyBoardDescription": "创建第一列来整理卡片，例如待办、进行中和已完成。",
     "columnLabel": "列 {{title}}，{{count}} 张卡片",
     "renameColumn": "重命名列 {{title}}",
-    "cardMoved": "卡片 {{title}} 已移动到 {{column}}"
+    "cardMoved": "卡片 {{title}} 已移动到 {{column}}",
+    "move": "移动",
+    "moveCard": "移动卡片 {{title}}",
+    "moveToColumn": "移动到 {{column}}"
   },
   "documentPad": {
     "calloutNote": "备注",

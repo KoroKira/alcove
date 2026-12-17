@@ -2,7 +2,7 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Plus, X, GripVertical, Trash2, Bookmark, ChevronDown,
-  Paperclip, Calendar,
+  Paperclip, Calendar, ArrowLeftRight,
 } from 'lucide-react';
 import { FieldValueRow, AttachmentList } from './FieldEditor';
 import type { FieldDef, FieldValue, FieldType, Attachment, Priority } from './fieldTypes';
@@ -409,17 +409,36 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
 /* ─── Card component (compact view) ─── */
 
 function Card({
-  card, colId, onEdit, onDelete, onDragStart, onDragEnd, schema,
+  card, colId, columns, onEdit, onDelete, onMoveToColumn, onDragStart, onDragEnd, schema,
 }: {
   card: KanbanCard;
   colId: string;
+  columns: { id: string; title: string }[];
   onEdit: () => void;
   onDelete: () => void;
+  onMoveToColumn: (card: KanbanCard, toColId: string) => void;
   onDragStart: (cardId: string, fromColId: string) => void;
   onDragEnd: () => void;
   schema: FieldDef[];
 }) {
   const { t, i18n } = useTranslation();
+  // Touch move (issue #117): HTML5 drag-and-drop never fires from a finger,
+  // so coarse pointers get an explicit "move to…" menu on the card itself
+  // (the card dialog's column picker stays the keyboard path). The panel
+  // expands inline instead of floating, so the column's scroll area can
+  // never clip it on a phone.
+  const [moveOpen, setMoveOpen] = useState(false);
+  const moveButtonRef = useRef<HTMLButtonElement>(null);
+  const moveTargets = columns.filter(c => c.id !== colId);
+  const chooseMoveTarget = (toColId: string) => {
+    setMoveOpen(false);
+    onMoveToColumn(card, toColId);
+    // The card is re-created in the target column; keep focus on it
+    // instead of dropping to <body> (same journey as the dialog move).
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(`[data-kanban-card-button="${CSS.escape(card.id)}"]`)?.focus();
+    });
+  };
   const priority = card.priority ?? 'none';
   const priorityColor = PRIORITY_COLORS[priority];
   const overdue = card.dueDate && isOverdue(card.dueDate);
@@ -485,6 +504,44 @@ function Card({
           </div>
         );
       })}
+
+      {moveTargets.length > 0 && (
+        <div className="kanban__card-move">
+          <button
+            type="button"
+            ref={moveButtonRef}
+            className="kanban__card-move-btn"
+            aria-label={t('kanban.moveCard', { title: card.title || t('kanban.untitled') })}
+            aria-expanded={moveOpen}
+            onClick={e => { e.stopPropagation(); setMoveOpen(v => !v); }}
+            onKeyDown={e => { if (e.key === 'Escape' && moveOpen) { e.stopPropagation(); setMoveOpen(false); } }}
+          >
+            <ArrowLeftRight size={14} aria-hidden /> {t('kanban.move')}
+          </button>
+          {moveOpen && (
+            <div
+              className="kanban__card-move-menu"
+              role="group"
+              aria-label={t('kanban.moveCard', { title: card.title || t('kanban.untitled') })}
+              onKeyDown={e => {
+                if (e.key === 'Escape') { e.stopPropagation(); setMoveOpen(false); moveButtonRef.current?.focus(); }
+              }}
+            >
+              {moveTargets.map(target => (
+                <button
+                  key={target.id}
+                  type="button"
+                  className="kanban__card-move-item"
+                  aria-label={t('kanban.moveToColumn', { column: target.title })}
+                  onClick={e => { e.stopPropagation(); chooseMoveTarget(target.id); }}
+                >
+                  {target.title}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -492,13 +549,14 @@ function Card({
 /* ─── Column component ─── */
 
 function Column({
-  col, schema, templates, onUpdate, onDelete, onAddCard, onAddFromTemplate,
-  onUpdateCard, onDeleteCard,
+  col, columns, schema, templates, onUpdate, onDelete, onAddCard, onAddFromTemplate,
+  onUpdateCard, onDeleteCard, onMoveCard,
   onDragStart, onDragEnd, onDrop,
   dragOver, onDragOver, onDragLeave,
   onOpenCard,
 }: {
   col: KanbanColumn;
+  columns: { id: string; title: string }[];
   schema: FieldDef[];
   templates: KanbanCardTemplate[];
   onUpdate: (c: KanbanColumn) => void;
@@ -507,6 +565,7 @@ function Column({
   onAddFromTemplate: (tpl: KanbanCardTemplate) => void;
   onUpdateCard: (card: KanbanCard) => void;
   onDeleteCard: (cardId: string) => void;
+  onMoveCard: (card: KanbanCard, toColId: string) => void;
   onDragStart: (cardId: string, fromColId: string) => void;
   onDragEnd: () => void;
   onDrop: (toColId: string) => void;
@@ -579,8 +638,10 @@ function Column({
             card={card}
             colId={col.id}
             schema={schema}
+            columns={columns}
             onEdit={() => onOpenCard(card)}
             onDelete={() => onDeleteCard(card.id)}
+            onMoveToColumn={onMoveCard}
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
           />
@@ -851,6 +912,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
             <Column
               key={col.id}
               col={col}
+              columns={columns}
               schema={schema}
               templates={templates}
               onUpdate={updateColumn}
@@ -859,6 +921,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
               onAddFromTemplate={tpl => addFromTemplate(col.id, tpl)}
               onUpdateCard={card => updateCard(col.id, card)}
               onDeleteCard={cardId => deleteCard(col.id, cardId)}
+              onMoveCard={(card, toColId) => moveCardToColumn(col.id, card, toColId)}
               onDragStart={(cardId, fromColId) => setDragCard({ cardId, fromColId })}
               onDragEnd={() => { setDragCard(null); setDragOverColId(null); }}
               onDrop={handleDrop}

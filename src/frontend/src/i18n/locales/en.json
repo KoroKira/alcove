@@ -682,7 +682,10 @@
     "emptyBoardDescription": "Create a first column to organize your cards — for example To do, In progress, Done.",
     "columnLabel": "Column {{title}}, {{count}} card(s)",
     "renameColumn": "Rename column {{title}}",
-    "cardMoved": "Card {{title}} moved to {{column}}"
+    "cardMoved": "Card {{title}} moved to {{column}}",
+    "move": "Move",
+    "moveCard": "Move card {{title}}",
+    "moveToColumn": "Move to {{column}}"
   },
   "documentPad": {
     "calloutNote": "Note",
