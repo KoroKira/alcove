@@ -15,7 +15,6 @@ from dependencies import optional_auth, require_admin, UserSession
 from domain.session import Session
 from database.database import async_session
 from domain.user import User
-from domain.pad import Pad
 
 DEV_USER_ID = "00000000-0000-0000-0000-000000000001"
 DEV_USER_INFO = {
@@ -29,23 +28,20 @@ DEV_USER_INFO = {
 auth_router = APIRouter()
 
 async def _ensure_scratch_pad(user_id_str: str) -> None:
-    """Create the scratch pad for this user if one doesn't already exist."""
+    """Create the Scratch pad for this user if one doesn't already exist.
+
+    Best-effort at login: a failure here must never block sign-in,
+    because quick capture re-ensures through POST /api/pad/scratch.
+    The shared service keeps login, callback and that endpoint in
+    agreement (one markdown document in the default workspace,
+    serialised per owner) instead of each path minting its own shape.
+    """
     from uuid import UUID
-    from sqlalchemy import select as sa_select
-    from database.models.pad_model import PadStore as _PadStore
+    from application.scratch import ensure_scratch_pad
     try:
         owner_id = UUID(user_id_str)
         async with async_session() as db_session:
-            stmt = sa_select(_PadStore).where(
-                _PadStore.owner_id == owner_id,
-                _PadStore.is_scratch == True,
-                _PadStore.deleted_at.is_(None),
-            )
-            result = await db_session.execute(stmt)
-            if result.scalars().first() is None:
-                pad = await Pad.create(db_session, owner_id=owner_id, display_name="Scratch")
-                pad.is_scratch = True
-                await pad.save(db_session)
+            await ensure_scratch_pad(db_session, owner_id)
     except Exception as e:
         logger.warning("Could not ensure scratch pad for %s: %s", user_id_str, e)
 
@@ -158,7 +154,10 @@ async def callback(
                     logger.debug("User %s already exists (race condition handled)", user_info.get('sub'))
                 else:
                     raise e
-        
+
+        if not ALCOVE_DEMO_MODE and user_info.get('sub'):
+            await _ensure_scratch_pad(user_info['sub'])
+
     if return_mode == "popup":
         response = FileResponse(os.path.join(STATIC_DIR, "auth/popup-close.html"))
     else:

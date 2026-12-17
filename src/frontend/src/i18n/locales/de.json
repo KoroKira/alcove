@@ -1456,7 +1456,8 @@
     "title": "Schnellnotiz",
     "placeholder": "Schreibe deine Notiz… (Cmd+Eingabe zum Speichern)",
     "addedToScratch": "Zum Scratch-Pad hinzugefügt",
-    "noScratch": "Kein Scratch-Pad gefunden"
+    "willCreateScratch": "Für diese Notiz wird ein Scratch-Pad erstellt",
+    "saveFailed": "Speichern fehlgeschlagen. Deine Notiz ist noch da, versuche es erneut."
   },
   "capture": {
     "title": "In Alcove erfassen",

@@ -1456,7 +1456,8 @@
     "title": "Quick capture",
     "placeholder": "Write your note… (Cmd+Enter to save)",
     "addedToScratch": "Added to the Scratch pad",
-    "noScratch": "No Scratch pad found"
+    "willCreateScratch": "A Scratch pad will be created for this note",
+    "saveFailed": "Could not save. Your note is still here, try again."
   },
   "capture": {
     "title": "Capture to Alcove",
