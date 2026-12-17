@@ -222,6 +222,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [SETUP.md](SETUP.md),
 [SECURITY.md](SECURITY.md), the [threat model](docs/THREAT_MODEL.md),
 the [CHANGELOG](CHANGELOG.md) and the
 [release checklist](docs/RELEASE.md). Never commit passwords, `.env` files or MCP keys.
+For organizations evaluating Alcove, the dated
+[trust pack](docs/trust/README.md) states what is aligned, what is ready to
+prove, and what is not claimed (no GDPR/AI Act/CRA compliance or
+SecNumCloud claim), with the export/exit matrix, sub-processor types, a
+draft article 28 DPA, a GDPR client kit and AI Act article 50 transparency
+notes, all drafts pending legal/DPO review.
 Alcove is a single-maintainer project: issues and honest feedback are very
 welcome, response times are human. Security reports go through GitHub
 private vulnerability reporting, with an acknowledgement target of 3

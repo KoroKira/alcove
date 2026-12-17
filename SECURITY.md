@@ -14,7 +14,10 @@ credit reporters who want it.
 
 The threat model, trust boundaries and OWASP ASVS mapping are in
 [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md); operator hardening state is in
-[docs/SECURITY_HARDENING.md](docs/SECURITY_HARDENING.md).
+[docs/SECURITY_HARDENING.md](docs/SECURITY_HARDENING.md). The incident
+procedure (security incident, data breach, AI incident) and the dated
+compliance state are in the [trust pack](docs/trust/README.md), as drafts
+pending legal/DPO review.
 
 ## Scope & deployment model
 
