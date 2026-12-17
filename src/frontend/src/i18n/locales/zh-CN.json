@@ -130,7 +130,11 @@
     "exampleGeneral3": "把这段文字改得更简单，不要丢失数字：[粘贴你的文字]",
     "exampleRag1": "我关于 [主题] 记了什么？请引用来源 pad。",
     "exampleRag2": "找出我最近关于 [主题] 的决定，并说明还有什么未解决。",
-    "exampleRag3": "比较我的笔记对 [选项 A] 和 [选项 B] 的说法。"
+    "exampleRag3": "比较我的笔记对 [选项 A] 和 [选项 B] 的说法。",
+    "convDeleteTitle": "删除“{{title}}”？",
+    "convDeleteMessage": "此 AI 对话及其全部消息将被永久删除。",
+    "convDeleted": "对话已删除。",
+    "convDeleteFailed": "对话未能删除，它仍然存在。"
   },
   "auth": {
     "signIn": "登录",
@@ -776,7 +780,11 @@
     "save": "保存",
     "restoreLocalChanges": "恢复已完成，但操作期间出现了本地更改。它们仍保留在编辑器和本地草稿中。重新加载前请先导出。",
     "linkedContext": "关联上下文",
-    "relatedNone": "暂无相近的 pad（相似度低于阈值）。"
+    "relatedNone": "暂无相近的 pad（相似度低于阈值）。",
+    "templateOverwriteTitle": "覆盖“{{name}}”？",
+    "templateOverwriteMessage": "已有一个个人模板使用此名称，其当前内容将被本文档的内容替换。",
+    "templateOverwrite": "覆盖模板",
+    "templateSaved": "模板“{{name}}”已保存。"
   },
   "addFromLink": {
     "errorStatus": "错误 {{status}}",
@@ -917,7 +925,14 @@
     "discardAll": "全部丢弃",
     "saving": "保存中…",
     "saveFailedLocal": "无法连接服务器队列：仅本地会话，未保存任何内容。",
-    "gradeSaveFailed": "评分未能保存到服务器。"
+    "gradeSaveFailed": "评分未能保存到服务器。",
+    "deleteCard": "删除这张卡片",
+    "deleteCardTitle": "删除这张闪卡？",
+    "deleteCardMessage": "“{{question}}”将离开你的复习队列，其 FSRS 历史也会一并删除。",
+    "cardDeleted": "闪卡已删除。",
+    "cardDeleteFailed": "闪卡未能删除，它仍在你的队列中。",
+    "cardUndoFailed": "闪卡未能恢复，请重试。",
+    "undoDelete": "撤销删除"
   },
   "demo": {
     "banner": "公开演示 — 只读 · 定期重置"

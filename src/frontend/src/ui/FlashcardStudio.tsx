@@ -1,12 +1,13 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { X, BookOpen, Layers, RotateCcw, ChevronRight, Check, Zap, AlertCircle, Meh } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { X, BookOpen, Layers, RotateCcw, ChevronRight, Check, Zap, AlertCircle, Meh, Trash2 } from 'lucide-react';
 import type { Tab } from '../hooks/usePadTabs';
 import { FSRSCard, Rating, review, today, newCard, migrateFromSM2 } from '../lib/fsrs';
 import { logReview } from '../lib/reviewActivity';
 import {
-  fetchQueue, saveCards, gradeCard, legacyFsrsState,
+  fetchQueue, saveCards, gradeCard, deleteCard as deleteReviewCard, legacyFsrsState,
   type ReviewCard, type CardToSave,
 } from '../lib/reviewApi';
+import { useConfirm, useToast } from './primitives';
 import './FlashcardStudio.scss';
 import { pressable } from '../lib/a11y';
 import { api } from '../api/client';
@@ -107,6 +108,8 @@ interface Props {
 
 export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
   const { t, i18n } = useTranslation();
+  const confirm = useConfirm();
+  const { toast } = useToast();
   const docTabs = tabs.filter(t => t.padType === 'document' && !t.isScratch);
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -128,6 +131,22 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
   const [kept, setKept] = useState<Set<number>>(new Set());
   const [queueInfo, setQueueInfo] = useState<{ total: number; due: number } | null>(null);
   const [saving, setSaving] = useState(false);
+  // One-step undo for card deletion (same pattern as DatabasePad): the
+  // snapshot lives 12 s, undo re-saves the card server-side with its
+  // FSRS state when it had one.
+  const [deletedCard, setDeletedCard] = useState<{
+    card: Card; fsrs: FSRSCard | undefined; cardIdx: number; queuePos: number;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearDeletedCard = useCallback(() => {
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = null;
+    setDeletedCard(null);
+  }, []);
+  useEffect(() => () => {
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+  }, []);
 
   const togglePad = (id: string) => setSelectedIds(prev => {
     const next = new Set(prev);
@@ -309,6 +328,113 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
     setFlipped(false);
   };
 
+  const deleteCurrentCard = async () => {
+    if (!currentCard || deleting) return;
+    const cardIdx = currentCardIdx;
+    const queuePos = queueIdx;
+    const card = currentCard;
+    const fsrs = srsState[cardIdx];
+    const confirmed = await confirm({
+      title: t('flashcardStudio.deleteCardTitle'),
+      message: t('flashcardStudio.deleteCardMessage', {
+        question: card.q.length > 90 ? `${card.q.slice(0, 90)}…` : card.q,
+      }),
+      confirmLabel: t('flashcardStudio.deleteCard'),
+      danger: true,
+    });
+    if (!confirmed) return;
+    setDeleting(true);
+    try {
+      // Server first: on failure the card stays put and no success is shown.
+      if (card.serverId) await deleteReviewCard(card.serverId);
+    } catch {
+      toast({ message: t('flashcardStudio.cardDeleteFailed'), tone: 'error' });
+      setDeleting(false);
+      return;
+    }
+    setCards(prev => prev.filter((_, i) => i !== cardIdx));
+    setSrsState(prev => prev.filter((_, i) => i !== cardIdx));
+    const nextQueue = queue.filter(i => i !== cardIdx).map(i => (i > cardIdx ? i - 1 : i));
+    setQueue(nextQueue);
+    setFlipped(false);
+    if (queuePos >= nextQueue.length) setDone(true);
+    else setQueueIdx(queuePos);
+    if (card.serverId) {
+      setQueueInfo(prev => prev
+        ? {
+            total: Math.max(0, prev.total - 1),
+            due: Math.max(0, prev.due - ((fsrs?.due ?? Infinity) <= today() ? 1 : 0)),
+          }
+        : prev);
+    }
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    setDeletedCard({ card, fsrs, cardIdx, queuePos });
+    undoTimer.current = setTimeout(() => setDeletedCard(null), 12000);
+    toast({ message: t('flashcardStudio.cardDeleted'), tone: 'success' });
+    setDeleting(false);
+  };
+
+  const undoDeleteCard = async () => {
+    if (!deletedCard || deleting) return;
+    const { card, fsrs, cardIdx, queuePos } = deletedCard;
+    let restored = card;
+    if (card.serverId) {
+      setDeleting(true);
+      try {
+        const data = await saveCards([{
+          question: card.q,
+          answer: card.a,
+          pad_id: card.padId && card.padId !== 'generated' ? card.padId : null,
+          pad_title: card.padName ?? null,
+          origin: 'manual',
+          ...(fsrs
+            ? {
+                fsrs: {
+                  due_day: fsrs.due, stability: fsrs.stability,
+                  difficulty: fsrs.difficulty, reps: fsrs.reps,
+                  lapses: fsrs.lapses, state: fsrs.state,
+                  last_review_day: fsrs.lastReview,
+                },
+              }
+            : {}),
+        }]);
+        const saved = data.cards[0];
+        if (saved) restored = { ...card, serverId: saved.id };
+        setQueueInfo(prev => prev
+          ? {
+              total: prev.total + data.created,
+              due: prev.due + ((fsrs?.due ?? Infinity) <= today() ? data.created : 0),
+            }
+          : prev);
+      } catch {
+        // Keep the undo banner so the user can retry.
+        toast({ message: t('flashcardStudio.cardUndoFailed'), tone: 'error' });
+        setDeleting(false);
+        return;
+      }
+      setDeleting(false);
+    }
+    setCards(prev => {
+      const next = [...prev];
+      next.splice(Math.min(cardIdx, next.length), 0, restored);
+      return next;
+    });
+    setSrsState(prev => {
+      const next = [...prev];
+      next.splice(Math.min(cardIdx, next.length), 0, fsrs ?? newCard());
+      return next;
+    });
+    setQueue(prev => {
+      const shifted = prev.map(i => (i >= cardIdx ? i + 1 : i));
+      shifted.splice(Math.min(queuePos, shifted.length), 0, cardIdx);
+      return shifted;
+    });
+    setQueueIdx(queuePos);
+    setDone(false);
+    setFlipped(false);
+    clearDeletedCard();
+  };
+
   const nowDay = today();
   const dueCount = srsState.filter(c => c.due <= nowDay).length;
   const progress = queue.length ? Math.round((queueIdx / queue.length) * 100) : 0;
@@ -395,6 +521,25 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
 
           {/* CENTER — card + controls */}
           <main className="fc-studio__main">
+            {deletedCard && (
+              <div role="status" className="fc-studio__undo-banner">
+                <span>{t('flashcardStudio.cardDeleted')}</span>
+                <button
+                  className="fc-studio__btn fc-studio__btn--ghost"
+                  onClick={undoDeleteCard}
+                  disabled={deleting}
+                >
+                  {t('flashcardStudio.undoDelete')}
+                </button>
+                <button
+                  className="fc-studio__close"
+                  onClick={clearDeletedCard}
+                  aria-label={t('common.close')}
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            )}
             {pending && (
               <div className="fc-studio__pending">
                 <div className="fc-studio__pending-head">
@@ -457,6 +602,15 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
                 </div>
                 <div className="fc-studio__progress-label">
                   {queueIdx + 1} / {queue.length} · ✓ {score.ok} · ✕ {score.ko}
+                </div>
+                <div className="fc-studio__session-actions">
+                  <button
+                    className="fc-studio__delete-btn"
+                    onClick={deleteCurrentCard}
+                    disabled={deleting}
+                  >
+                    <Trash2 size={12} aria-hidden="true" /> {t('flashcardStudio.deleteCard')}
+                  </button>
                 </div>
 
                 {/* Card */}

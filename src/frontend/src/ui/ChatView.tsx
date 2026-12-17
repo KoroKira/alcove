@@ -28,6 +28,7 @@ import './AIPanel.scss'; // ai-msg__* / ai-panel__empty rules — shared with Ch
 import './ChatView.scss';
 import { pressable } from '../lib/a11y';
 import { apiFetch } from '../api/client';
+import { useConfirm, useToast } from './primitives';
 
 interface ConvSummary {
   id: string;
@@ -151,13 +152,27 @@ export default function ChatView({ onClose }: Props) {
     } catch { /* ignore */ }
   }, [t]);
 
-  const deleteConversation = useCallback(async (id: string) => {
+  const confirm = useConfirm();
+  const { toast } = useToast();
+  const deleteConversation = useCallback(async (id: string, title: string) => {
+    const confirmed = await confirm({
+      title: t('ai.convDeleteTitle', { title }),
+      message: t('ai.convDeleteMessage'),
+      confirmLabel: t('ai.convDelete'),
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
-      await apiFetch(`/api/ai/conversations/${id}`, { method: 'DELETE' });
+      const r = await apiFetch(`/api/ai/conversations/${id}`, { method: 'DELETE' });
+      // apiFetch resolves on HTTP errors: only claim success on a real ok.
+      if (!r.ok) throw new Error(`delete failed (${r.status})`);
       if (id === activeConvId) newConversation();
       loadConversations();
-    } catch { /* ignore */ }
-  }, [activeConvId, newConversation, loadConversations]);
+      toast({ message: t('ai.convDeleted'), tone: 'success' });
+    } catch {
+      toast({ message: t('ai.convDeleteFailed'), tone: 'error' });
+    }
+  }, [t, confirm, toast, activeConvId, newConversation, loadConversations]);
 
   const renameConversation = useCallback(async (id: string, current: string) => {
     const title = window.prompt(t('ai.convRename'), current);
@@ -304,7 +319,7 @@ export default function ChatView({ onClose }: Props) {
                   </button>
                   <button
                     className="chatview-sidebar__item-action chatview-sidebar__item-action--danger"
-                    onClick={e => { e.stopPropagation(); deleteConversation(c.id); }}
+                    onClick={e => { e.stopPropagation(); deleteConversation(c.id, c.title); }}
                     title={t('ai.convDelete')}
                   >
                     <Trash2 size={11} />

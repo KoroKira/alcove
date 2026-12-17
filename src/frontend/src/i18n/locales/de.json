@@ -533,7 +533,11 @@
     "exampleGeneral3": "Formuliere diesen Text einfacher, ohne die Zahlen zu verlieren: [Text einfügen]",
     "exampleRag1": "Was habe ich zu [Thema] notiert? Nenne die Quell-Pads.",
     "exampleRag2": "Finde meine jüngsten Entscheidungen zu [Thema] und sage, was noch offen ist.",
-    "exampleRag3": "Vergleiche, was meine Notizen zu [Option A] und [Option B] sagen."
+    "exampleRag3": "Vergleiche, was meine Notizen zu [Option A] und [Option B] sagen.",
+    "convDeleteTitle": "„{{title}}“ löschen?",
+    "convDeleteMessage": "Diese KI-Konversation und alle ihre Nachrichten werden endgültig gelöscht.",
+    "convDeleted": "Konversation gelöscht.",
+    "convDeleteFailed": "Die Konversation konnte nicht gelöscht werden, sie ist noch da."
   },
   "offline": "Offline: Bereits geöffnete Pads bleiben lesbar, Änderungen werden erst nach der Wiederverbindung gespeichert.",
   "gantt": {
@@ -776,7 +780,11 @@
     "save": "Speichern",
     "restoreLocalChanges": "Wiederherstellung abgeschlossen, aber währenddessen sind lokale Änderungen eingetroffen. Sie bleiben im Editor und im lokalen Entwurf. Exportiere sie vor dem Neuladen.",
     "linkedContext": "Verknüpfter Kontext",
-    "relatedNone": "Noch kein ähnliches Pad (Ähnlichkeit unter der Schwelle)."
+    "relatedNone": "Noch kein ähnliches Pad (Ähnlichkeit unter der Schwelle).",
+    "templateOverwriteTitle": "„{{name}}“ überschreiben?",
+    "templateOverwriteMessage": "Eine persönliche Vorlage trägt bereits diesen Namen, ihr aktueller Inhalt wird durch den Inhalt dieses Dokuments ersetzt.",
+    "templateOverwrite": "Vorlage überschreiben",
+    "templateSaved": "Vorlage „{{name}}“ gespeichert."
   },
   "addFromLink": {
     "errorStatus": "Fehler {{status}}",
@@ -917,7 +925,14 @@
     "discardAll": "Alle verwerfen",
     "saving": "Speichern…",
     "saveFailedLocal": "Serverliste nicht erreichbar: nur lokale Sitzung, nichts gespeichert.",
-    "gradeSaveFailed": "Bewertung wurde serverseitig nicht gespeichert."
+    "gradeSaveFailed": "Bewertung wurde serverseitig nicht gespeichert.",
+    "deleteCard": "Diese Karte löschen",
+    "deleteCardTitle": "Diese Flashcard löschen?",
+    "deleteCardMessage": "„{{question}}“ verlässt deine Wiederholungswarteschlange, samt FSRS-Verlauf.",
+    "cardDeleted": "Flashcard gelöscht.",
+    "cardDeleteFailed": "Die Flashcard konnte nicht gelöscht werden, sie ist noch in deiner Warteschlange.",
+    "cardUndoFailed": "Die Flashcard konnte nicht wiederhergestellt werden, bitte erneut versuchen.",
+    "undoDelete": "Löschen rückgängig machen"
   },
   "demo": {
     "banner": "Öffentliche Demo — schreibgeschützt · wird regelmäßig zurückgesetzt"
