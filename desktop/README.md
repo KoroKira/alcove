@@ -12,6 +12,12 @@ installeur grand public. Le client léger fait quelques Mo et suffit pour des
 amis non techniques tant qu'une instance hébergée existe. La PWA reste
 l'étape zéro : app-alcove.codicam.fr → « Installer l'application ».
 
+## Faisabilité (issue #65)
+Rapport mesuré le 2026-12-17 : [FEASIBILITY.md](FEASIBILITY.md) — build
+Linux prouvé (.deb 3,56 Mio, AppImage 94,8 Mio), bloqueur login par popup,
+lacunes offline/push, coûts de signature par canal. À lire avant de
+distribuer un artefact.
+
 ## Build de test (non signé)
 GitHub → Actions → « Desktop (unsigned test builds) » → Run workflow.
 Artefacts : installeur Windows (.exe NSIS), macOS (.dmg), Linux (AppImage/.deb).
