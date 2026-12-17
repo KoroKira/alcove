@@ -141,10 +141,20 @@
 .command-palette__item-excerpt{display:block;font-size:var(--ap-text-xs,12px);color:var(--ap-text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(420px,100%);margin-top:2px;}
 
 /* Phone (issue #117): anchor to the top so the input and first results
-   stay visible above the virtual keyboard. */
+   stay visible above the virtual keyboard. The height budget is the
+   *visible* slice (--ap-vv-height, published by lib/visualViewport.ts):
+   100dvh does not shrink when the iOS keyboard opens, so a dvh-sized
+   palette ran 271px (390px wide) to 333px (360px) behind the keyboard
+   and its lower results were unreachable. Results keep their own
+   scroll (min-height: 0 lets the flex column actually shrink them). */
 @media (max-width: 768px) {
-  .command-palette-overlay { padding-top: calc(12px + env(safe-area-inset-top)); }
-  .command-palette { max-height: calc(100dvh - 24px - env(safe-area-inset-top)); }
+  .command-palette-overlay {
+    padding-top: calc(12px + env(safe-area-inset-top));
+    height: var(--ap-vv-height, 100dvh);
+    box-sizing: border-box;
+  }
+  .command-palette { max-height: calc(var(--ap-vv-height, 100dvh) - 24px - env(safe-area-inset-top)); }
+  .command-palette__results { min-height: 0; }
 }
 @media (max-width: 768px) {
   /* Keyboard hints are noise on a touch screen and overflowed the

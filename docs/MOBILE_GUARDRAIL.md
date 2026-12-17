@@ -24,6 +24,15 @@ audits kept re-fixing:
   same commit.
 - `transition: all` — banned, budget 0 since lot 16. Name the
   properties that actually animate (background-color, color, ...).
+- Phone text fields / virtual keyboard (#117 keyboard lot): the
+  global 16px anti-iOS-zoom rule must keep covering
+  input/textarea/select and contenteditable, fields keep their
+  keyboard `scroll-margin`, the command palette and dialogs stay
+  budgeted on the visible slice (`--ap-vv-height`, published by
+  `src/lib/visualViewport.ts` — `100dvh` does not shrink when the
+  iOS keyboard opens), Monaco hosts must not return to a bare
+  sub-16px `fontSize` (`editorFontSize()` raises it to 16px on
+  phones), and the viewport meta must never disable pinch zoom.
 
 The CI step is blocking since `transition: all` reached 0 (lot 16);
 it was advisory while the budget was being paid down.

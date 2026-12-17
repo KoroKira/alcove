@@ -10,6 +10,7 @@ import { enqueueSerializedSave } from '../lib/saveQueue';
 import { Badge, Button, EmptyState, IconButton, Input, Skeleton } from '../ui/primitives';
 import './LatexPad.scss';
 import { apiFetch } from '../api/client';
+import { editorFontSize } from '../lib/visualViewport';
 
 function buildDefaultSource(t: TFunction): string {
   return `\\documentclass[12pt,a4paper]{article}
@@ -353,7 +354,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
             options={{
               ariaLabel: t('latex.editorLabel'),
               readOnly: !loaded || conflict,
-              fontSize: 13,
+              fontSize: editorFontSize(13, window.innerWidth), // >=16px on phones, no iOS focus zoom (#117)
               minimap: { enabled: false },
               wordWrap: 'on',
               lineNumbers: 'on',

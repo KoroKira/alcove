@@ -11,8 +11,13 @@ import App from "./src/App";
 import AuthGate from "./src/AuthGate";
 import ErrorBoundary from './src/ui/ErrorBoundary';
 import i18n from './src/i18n';
+import { installVisualViewportVars } from './src/lib/visualViewport';
 
 const queryClient = new QueryClient();
+
+// Publish the visible-viewport slice for keyboard-aware mobile layouts
+// (--ap-vv-height / --ap-kb-inset, issue #117) before first render.
+installVisualViewportVars();
 
 // In dev, a service worker registered by a past *production* build persists on
 // this origin and will keep serving stale precached JS/CSS — which silently

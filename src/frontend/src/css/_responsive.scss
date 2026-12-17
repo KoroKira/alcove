@@ -258,3 +258,62 @@
     font-size: 16px;
   }
 }
+
+/* ── Issue #117 : clavier virtuel (visualViewport) ─────────────────────
+   iOS ne réduit pas le layout viewport quand le clavier s'ouvre :
+   100dvh couvre toujours tout l'écran et les compositeurs ancrés bas
+   + la palette Cmd+K passent derrière le clavier (mesuré 390x844,
+   clavier simulé 344px : compositeur chat 721-787px, palette 271px
+   sous le haut du clavier). src/lib/visualViewport.ts publie la
+   tranche visible (--ap-vv-height), la hauteur du clavier
+   (--ap-kb-inset) et .ap-keyboard-open sur <html> ; sans
+   visualViewport, les fallbacks 100dvh gardent l'ancien comportement.
+   - contenteditable rejoint la règle 16px anti-zoom (il n'était pas
+     couvert : mesuré 13px) ; Monaco reste l'exception documentée,
+     son fontSize passe à 16px en mobile côté JS (editorFontSize).
+   - scroll-margin : quand le navigateur fait défiler le champ
+     focalisé, il s'arrête au-dessus du clavier, pas dessous. */
+@media (max-width: 768px) {
+  body [contenteditable="true"],
+  body [contenteditable=""],
+  body [contenteditable="plaintext-only"] {
+    font-size: 16px;
+  }
+
+  body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),
+  body textarea:not(.monaco-editor textarea),
+  body select,
+  body [contenteditable="true"],
+  body [contenteditable=""],
+  body [contenteditable="plaintext-only"] {
+    scroll-margin-top: 16px;
+    scroll-margin-bottom: calc(var(--ap-kb-inset, 0px) + 24px);
+  }
+
+  /* Dialogues : jamais plus hauts que la tranche visible. */
+  body .ap-dialog {
+    max-height: calc(var(--ap-vv-height, 100dvh) - 24px);
+  }
+
+  /* Compositeurs ancrés bas : relevés de la hauteur du clavier.
+     Sélecteurs body + classe : les styles composants chargent après
+     ce fichier et gagnaient la cascade à spécificité égale. */
+  body .chatview-main__input-area,
+  body .ai-panel__input-area,
+  body .comments-panel__footer {
+    padding-bottom: calc(16px + var(--ap-kb-inset, 0px) + env(safe-area-inset-bottom));
+  }
+}
+
+/* Clavier ouvert : la barre du bas est sous le clavier de toute façon,
+   on la masque et on rend sa hauteur au contenu (les vues ancrées bas
+   réservent --ap-bottom-nav-h) pour que le compositeur relevé par
+   --ap-kb-inset se pose juste sur le clavier, sans double réserve. */
+@media (max-width: 768px) {
+  html.ap-keyboard-open {
+    --ap-bottom-nav-h: 0px;
+  }
+  html.ap-keyboard-open .mobile-bottom-nav {
+    display: none;
+  }
+}

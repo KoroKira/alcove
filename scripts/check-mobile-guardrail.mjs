@@ -18,6 +18,13 @@
  *    pastel/hero gradients stay out.
  *  - transition: all: banned, budget 0 (paid down lot 16). Target
  *    the properties that actually animate instead.
+ *  - phone text fields (#117 keyboard lot): the global 16px
+ *    anti-iOS-zoom rule must keep covering input/textarea/select AND
+ *    contenteditable, fields must keep their keyboard scroll-margin,
+ *    the command palette height must stay budgeted on the visible
+ *    slice (--ap-vv-height), Monaco must not go back to a bare
+ *    sub-16px fontSize, and the viewport meta must never disable
+ *    pinch zoom (maximum-scale / user-scalable=no).
  *
  * Exit 1 with the offending lines when a rule is broken.
  * Run: node scripts/check-mobile-guardrail.mjs
@@ -80,6 +87,41 @@ if (transitionAll > TRANSITION_ALL_BUDGET) {
     `transition: all x${transitionAll} exceeds the ratchet budget ${TRANSITION_ALL_BUDGET} ` +
     '(target the animated properties instead)',
   );
+}
+
+// ── Phone text fields / virtual keyboard (#117) ──────────────────────
+const responsive = readFileSync(join(frontend, 'src/css/_responsive.scss'), 'utf8');
+for (const [needle, why] of [
+  ['body input[class]', 'global 16px anti-iOS-zoom rule for inputs'],
+  ['body textarea[class]:not(.monaco-editor textarea)', 'global 16px rule for textareas'],
+  ['body select[class]', 'global 16px rule for selects'],
+  ['[contenteditable="true"]', '16px rule must cover contenteditable'],
+  ['scroll-margin-bottom: calc(var(--ap-kb-inset', 'focused fields must clear the keyboard'],
+  ['html.ap-keyboard-open', 'keyboard-open layout (bottom nav / reserves)'],
+  ['var(--ap-vv-height, 100dvh)', 'dialogs budgeted on the visible slice'],
+]) {
+  if (!responsive.includes(needle)) {
+    violations.push(`src/css/_responsive.scss: missing ${why} (${needle})`);
+  }
+}
+const palette = readFileSync(join(frontend, 'src/ui/CommandPalette.scss'), 'utf8');
+if (!palette.includes('var(--ap-vv-height, 100dvh)')) {
+  violations.push('src/ui/CommandPalette.scss: palette height must use --ap-vv-height (visible slice), not bare 100dvh');
+}
+// Monaco's textarea is excluded from the CSS 16px rule, so its JS
+// fontSize is the only anti-zoom guard: no bare sub-16px literal in
+// the editor hosts (editorFontSize() raises it to 16px on phones).
+for (const host of ['src/pad/DocumentPad.tsx', 'src/pad/LatexPad.tsx', 'src/pad/editors/Editor.tsx']) {
+  const src = readFileSync(join(frontend, host), 'utf8');
+  for (const m of src.matchAll(/fontSize:\s*(\d+(?:\.\d+)?)\s*[,}]/g)) {
+    if (parseFloat(m[1]) < 16) {
+      violations.push(`${host}: bare Monaco fontSize ${m[1]} (<16px zooms iOS on phones; use editorFontSize())`);
+    }
+  }
+}
+const indexHtml = readFileSync(join(frontend, 'index.html'), 'utf8');
+if (/maximum-scale|user-scalable\s*=\s*no/.test(indexHtml)) {
+  violations.push('index.html: viewport must not disable pinch zoom (maximum-scale / user-scalable=no)');
 }
 
 console.log(
