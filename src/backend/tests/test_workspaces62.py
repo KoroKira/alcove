@@ -207,3 +207,23 @@ def test_cross_workspace_pad_isolation_and_delete(env):
 
     from uuid import UUID
     assert UUID(asyncio.run(pad_workspace())) == UUID(default['id'])
+
+
+def test_members_payload_flags_caller_and_description_clears(env):
+    """Members UI lot: the list names the caller (leave vs remove,
+    "(you)") and an explicit null description clears it while an
+    absent field keeps it."""
+    client, _factory, state = env
+    ws = _create(client)
+    wid = ws["id"]
+    body = client.get(f"/api/workspaces/{wid}/members").json()
+    assert body["current_user_id"] == str(ALICE)
+    assert [m["user_id"] for m in body["members"]] == [str(ALICE)]
+
+    r = client.patch(f"/api/workspaces/{wid}", json={"description": "Capteurs"})
+    assert r.json()["description"] == "Capteurs"
+    # Absent description: kept. Explicit null: cleared.
+    r = client.patch(f"/api/workspaces/{wid}", json={"name": "Thermo"})
+    assert r.json()["description"] == "Capteurs"
+    r = client.patch(f"/api/workspaces/{wid}", json={"name": "Thermo", "description": None})
+    assert r.json()["description"] is None

@@ -165,7 +165,8 @@ async def update_workspace(
         if not name:
             raise HTTPException(422, "Workspace name must not be blank")
         ws.name = name
-    if payload.description is not None:
+    if "description" in payload.model_fields_set:
+        # Explicit null clears the description; an absent field keeps it.
         ws.description = payload.description
     await session.commit()
     await session.refresh(ws)
@@ -254,6 +255,9 @@ async def list_members(
         .order_by(WorkspaceMemberStore.created_at)
     )).all()
     return {
+        # Lets the members UI flag the caller's own row (leave vs
+        # remove, "(you)") without a second heavy /users/me call.
+        "current_user_id": str(user.id),
         "members": [
             {
                 "user_id": str(m.user_id),

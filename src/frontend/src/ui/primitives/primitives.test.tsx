@@ -137,6 +137,30 @@ describe('Dialog', () => {
     expect(secondClose).toHaveBeenCalledOnce();
   });
 
+  it('lets Escape close an open Select listbox before the dialog', () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog open onClose={onClose} title="Titre">
+        <Select
+          aria-label="Rôle"
+          value="viewer"
+          onChange={vi.fn()}
+          options={[
+            { value: 'viewer', label: 'Lecteur' },
+            { value: 'editor', label: 'Éditeur' },
+          ]}
+        />
+      </Dialog>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Rôle/ }));
+    const option = screen.getByRole('option', { name: 'Éditeur' });
+    fireEvent.keyDown(option, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('renders nothing when closed', () => {
     render(
       <Dialog open={false} onClose={() => {}} title="Titre" />,

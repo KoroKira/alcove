@@ -1,0 +1,186 @@
+/* Workspace settings dialog (#62 members UI): matte surfaces, violet
+   #534AB7 kept to the avatar mark + focus, #AFA9EC as its text.
+   No neon, glass, gradient or glow; tool density like the switcher. */
+.ws-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-height: min(70dvh, 640px);
+  overflow-y: auto;
+  padding-right: 2px;
+
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    & + & {
+      padding-top: 16px;
+      border-top: 1px solid var(--ap-bg3);
+    }
+  }
+
+  &__heading {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ap-text0);
+  }
+
+  &__count {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--ap-text2, var(--ap-text1));
+  }
+
+  &__hint {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ap-text2, var(--ap-text1));
+  }
+
+  &__save-row {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  &__error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--ap-bg3);
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--ap-text0);
+  }
+
+  &__members {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__member {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 42px;
+    padding: 5px 6px;
+    border-radius: 6px;
+
+    &:hover { background: var(--ap-bg2); }
+  }
+
+  &__avatar {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: #534ab7;
+    color: #afa9ec;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  &__identity {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__member-name {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ap-text0);
+  }
+
+  &__you {
+    flex: none;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--ap-text2, var(--ap-text1));
+  }
+
+  &__member-email {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--ap-text2, var(--ap-text1));
+  }
+
+  &__role-select {
+    flex: none;
+    width: 128px;
+  }
+
+  &__role-badge {
+    flex: none;
+    padding: 2px 8px;
+    border: 1px solid var(--ap-bg3);
+    border-radius: var(--ap-radius-xl);
+    font-size: 11px;
+    color: var(--ap-text2, var(--ap-text1));
+    text-transform: lowercase;
+  }
+
+  &__add {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ap-bg3);
+  }
+
+  &__add-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+
+    .ap-field:first-child {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  &__add-btn {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 1px;
+  }
+
+  &__leave {
+    margin-right: auto;
+  }
+
+  @media (max-width: 560px) {
+    &__add-row {
+      flex-wrap: wrap;
+
+      .ap-field:first-child { flex-basis: 100%; }
+    }
+
+    &__role-select { width: 112px; }
+    &__member-email { display: none; }
+  }
+}
