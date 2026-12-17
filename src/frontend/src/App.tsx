@@ -144,6 +144,7 @@ function AppInner() {
     isLoading: isLoadingTabs,
     createNewPadAsync,
     createNewDocumentAsync,
+    createDocumentWithTitleAsync,
     createNewKanban,
     createNewDatabase,
     createNewGantt,
@@ -1186,6 +1187,7 @@ function AppInner() {
           onClose={() => setCommandPaletteOpen(false)}
           onNewCanvas={() => { closeGlobalViews(); createNewPadAsync(); }}
           onNewDocument={() => { closeGlobalViews(); createNewDocumentAsync(); }}
+          onCreatePadWithTitle={(title) => { closeGlobalViews(); createDocumentWithTitleAsync(title); }}
           onNewKanban={() => { closeGlobalViews(); createNewKanban(); }}
           onNewGantt={() => { closeGlobalViews(); createNewGantt(); }}
           onNewDatabase={() => { closeGlobalViews(); createNewDatabase(); }}

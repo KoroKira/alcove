@@ -231,3 +231,68 @@ describe('CommandPalette account / settings / export discoverability', () => {
     expect(screen.queryByRole('option', { name: /command\.exportAll/ })).not.toBeInTheDocument();
   });
 });
+
+describe('CommandPalette create-from-search', () => {
+  it('offers to create the searched pad when nothing matches, and Enter creates it', async () => {
+    vi.mocked(apiV1.search).mockResolvedValue([]);
+    const onCreatePadWithTitle = vi.fn();
+    const onClose = vi.fn();
+    render(<CommandPalette tabs={[]} {...callbacks} onClose={onClose}
+      onCreatePadWithTitle={onCreatePadWithTitle} />);
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: '  Idée marmotte  ' } });
+    const option = screen.getByRole('option', { name: /command\.createPadNamed:Idée marmotte/ });
+    expect(option).toHaveAttribute('aria-selected', 'true');
+    expect(input).toHaveAttribute('aria-activedescendant', option.id);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onCreatePadWithTitle).toHaveBeenCalledWith('Idée marmotte');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps create as the last, arrow-reachable action when there are results', () => {
+    vi.mocked(apiV1.search).mockResolvedValue([]);
+    const onCreatePadWithTitle = vi.fn();
+    const tabs = [tab('p-doc', 'Notes de projet', 'document', '2026-01-04')];
+    render(<CommandPalette tabs={tabs} {...callbacks} onCreatePadWithTitle={onCreatePadWithTitle} />);
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'Notes' } });
+    const options = screen.getAllByRole('option');
+    const create = screen.getByRole('option', { name: /command\.createPadNamed:Notes/ });
+    expect(options[options.length - 1]).toBe(create);
+    for (let i = 0; i < options.length - 1; i++) {
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+    }
+    expect(create).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onCreatePadWithTitle).toHaveBeenCalledWith('Notes');
+  });
+
+  it('hides create when a pad already has exactly that title', () => {
+    vi.mocked(apiV1.search).mockResolvedValue([]);
+    const tabs = [tab('p-road', 'Roadmap', 'document', '2026-01-04')];
+    render(<CommandPalette tabs={tabs} {...callbacks} onCreatePadWithTitle={vi.fn()} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'roadmap' } });
+    expect(screen.queryByRole('option', { name: /command\.createPadNamed/ })).not.toBeInTheDocument();
+  });
+
+  it('shows no create action on an empty query or without a handler', async () => {
+    vi.mocked(apiV1.search).mockResolvedValue([]);
+    const { rerender } = render(
+      <CommandPalette tabs={[]} {...callbacks} onCreatePadWithTitle={vi.fn()} />,
+    );
+    expect(screen.queryByRole('option', { name: /command\.createPadNamed/ })).not.toBeInTheDocument();
+    rerender(<CommandPalette tabs={[]} {...callbacks} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'zzzqqq' } });
+    expect(screen.queryByRole('option', { name: /command\.createPadNamed/ })).not.toBeInTheDocument();
+    expect(await screen.findByText('search.noResults')).toBeInTheDocument();
+  });
+
+  it('caps the created title at 100 characters', () => {
+    vi.mocked(apiV1.search).mockResolvedValue([]);
+    const onCreatePadWithTitle = vi.fn();
+    render(<CommandPalette tabs={[]} {...callbacks} onCreatePadWithTitle={onCreatePadWithTitle} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'x'.repeat(140) } });
+    fireEvent.click(screen.getByRole('option', { name: /command\.createPadNamed/ }));
+    expect(onCreatePadWithTitle).toHaveBeenCalledWith('x'.repeat(100));
+  });
+});

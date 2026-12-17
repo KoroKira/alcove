@@ -219,6 +219,8 @@
     "groupCommands": "Commands",
     "groupPads": "Pads",
     "groupResults": "Results",
+    "groupCreate": "Create",
+    "createPadNamed": "Create pad “{{title}}”",
     "newNote": "New note",
     "newCanvas": "New canvas",
     "dailyNote": "Daily note",
