@@ -27,6 +27,10 @@
       background: rgba(var(--ap-red-rgb), 0.14);
       border-bottom: 1px solid rgba(var(--ap-red-rgb), 0.4);
     }
+    &--undo {
+      background: rgba(var(--ap-accent-rgb, 83,74,183), 0.10);
+      border-bottom: 1px solid rgba(var(--ap-accent-rgb, 83,74,183), 0.35);
+    }
   }
 
   &__toolbar {

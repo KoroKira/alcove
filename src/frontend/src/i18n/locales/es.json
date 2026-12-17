@@ -1072,7 +1072,18 @@
     "newRow": "Nueva fila",
     "noValue": "Sin valor",
     "untitled": "Sin título",
-    "moveCard": "Mover la tarjeta"
+    "moveCard": "Mover la tarjeta",
+    "deleteColumnTitle": "¿Eliminar la columna «{{name}}»?",
+    "deleteColumnMessage_one": "Se eliminará {{count}} valor no vacío de esta columna. Podrás deshacerlo justo después.",
+    "deleteColumnMessage_other": "Se eliminarán {{count}} valores no vacíos de esta columna. Podrás deshacerlo justo después.",
+    "deleteColumnMessageEmpty": "Esta columna está vacía. Podrás deshacerlo justo después.",
+    "deleteRowTitle": "¿Eliminar la fila «{{name}}»?",
+    "deleteRowMessage_one": "Se eliminará {{count}} celda rellena de esta fila. Podrás deshacerlo justo después.",
+    "deleteRowMessage_other": "Se eliminarán {{count}} celdas rellenas de esta fila. Podrás deshacerlo justo después.",
+    "deleteRowMessageEmpty": "Esta fila está vacía. Podrás deshacerlo justo después.",
+    "columnDeleted": "Columna «{{name}}» eliminada.",
+    "rowDeleted": "Fila «{{name}}» eliminada.",
+    "undoDelete": "Deshacer la eliminación"
   },
   "graph": {
     "stats": "{{nodes}} notas · {{edges}} enlaces",

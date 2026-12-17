@@ -6,7 +6,7 @@ import { enqueueSerializedSave } from '../lib/saveQueue';
 import { retryStructuredSaveAfterMetadataChange } from '../lib/metadataConflict';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { advanceStructuredPadDraftVersion, clearStructuredPadDraft, fetchAndSnapshotStructuredPadVersion, hasStructuredPadDraft, isStructuredPadDraftStale, readStructuredPadDraftRecord, removeStructuredPadDraft, UNKNOWN_STRUCTURED_DRAFT_BASELINE, writeStructuredPadDraft } from '../lib/structuredPadDraft';
-import { Badge, Button, EmptyState, IconButton, Input } from '../ui/primitives';
+import { Badge, Button, EmptyState, IconButton, Input, useConfirm } from '../ui/primitives';
 import './DatabasePad.scss';
 import { apiFetch } from '../api/client';
 
@@ -24,6 +24,7 @@ const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 8)}`;
 
 export default function DatabasePad({ padId, data, onDataChange }: Props) {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const padIdRef = useRef(padId);
   padIdRef.current = padId;
   const [view, setView] = useState<'table' | 'board'>('table');
@@ -43,6 +44,25 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
   const [draftBaselineUnknown, setDraftBaselineUnknown] = useState(baselineUnknown);
   const [draftAvailable, setDraftAvailable] = useState(true);
   const boardRef = useRef<HTMLDivElement | null>(null);
+  // Fresh-state access for async delete handlers: after the confirm dialog
+  // resolves, `local` from the click-time closure may be stale.
+  const localRef = useRef(local);
+  localRef.current = local;
+  // One-step undo for column/row deletion: snapshot taken just before the
+  // delete commit. Any other mutation clears it (the snapshot would no
+  // longer describe the state the user is looking at), as does a timeout.
+  const [undoDelete, setUndoDelete] = useState<{ snapshot: DatabaseData; label: string } | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearUndoDelete = useCallback(() => {
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = null;
+    setUndoDelete(null);
+  }, []);
+  const offerUndoDelete = useCallback((snapshot: DatabaseData, label: string) => {
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    setUndoDelete({ snapshot, label });
+    undoTimer.current = setTimeout(() => setUndoDelete(null), 12000);
+  }, []);
 
   // Reset local state when switching to a different database pad.
   useEffect(() => {
@@ -58,11 +78,13 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
     setSaveError(null);
     setDraftRestored(hasStructuredPadDraft(padId));
     setDraftBaselineUnknown(isBaselineUnknown);
+    clearUndoDelete();
     if (saveTimer.current) clearTimeout(saveTimer.current);
     /* eslint-disable-next-line */
   }, [padId]);
 
-  const commit = useCallback((next: DatabaseData) => {
+  const commit = useCallback((next: DatabaseData, options?: { keepUndo?: boolean }) => {
+    if (!options?.keepUndo) clearUndoDelete();
     const savePadId = padId;
     setLocal(next);
     onDataChange(next);
@@ -111,7 +133,7 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
       }
       });
     }, 400);
-  }, [padId, onDataChange]);
+  }, [padId, onDataChange, clearUndoDelete]);
 
   useRetryOnReconnect(Boolean(saveError) && !conflict, () => commit(local));
 
@@ -149,22 +171,65 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
       rows: local.rows.map(r => ({ ...r, cells: { ...r.cells, [id]: '' } })),
     });
   };
-  const deleteColumn = (colId: string) => {
-    if (local.columns.length <= 1) return;
-    const columns = local.columns.filter(c => c.id !== colId);
-    commit({
-      ...local,
-      columns,
-      groupBy: local.groupBy === colId ? columns[0]?.id : local.groupBy,
-      rows: local.rows.map(r => { const { [colId]: _drop, ...rest } = r.cells; return { ...r, cells: rest }; }),
+  const deleteColumn = async (colId: string) => {
+    const current = localRef.current;
+    const column = current.columns.find(c => c.id === colId);
+    if (!column || current.columns.length <= 1) return;
+    const name = column.name.trim() || t('database.defaultColumn');
+    const filled = current.rows.filter(r => (r.cells[colId] ?? '').trim() !== '').length;
+    const confirmed = await confirm({
+      title: t('database.deleteColumnTitle', { name }),
+      message: filled === 0
+        ? t('database.deleteColumnMessageEmpty')
+        : t('database.deleteColumnMessage', { count: filled }),
+      confirmLabel: t('database.deleteColumn'),
+      danger: true,
     });
+    if (!confirmed) return;
+    const fresh = localRef.current;
+    if (fresh.columns.length <= 1 || !fresh.columns.some(c => c.id === colId)) return;
+    const columns = fresh.columns.filter(c => c.id !== colId);
+    commit({
+      ...fresh,
+      columns,
+      groupBy: fresh.groupBy === colId ? columns[0]?.id : fresh.groupBy,
+      rows: fresh.rows.map(r => { const { [colId]: _drop, ...rest } = r.cells; return { ...r, cells: rest }; }),
+    }, { keepUndo: true });
+    offerUndoDelete(fresh, t('database.columnDeleted', { name }));
   };
   const addRow = () => {
     const cells: Record<string, string> = {};
     local.columns.forEach(c => { cells[c.id] = ''; });
     commit({ ...local, rows: [...local.rows, { id: uid('r'), cells }] });
   };
-  const deleteRow = (rowId: string) => commit({ ...local, rows: local.rows.filter(r => r.id !== rowId) });
+  const deleteRow = async (rowId: string) => {
+    const current = localRef.current;
+    const row = current.rows.find(r => r.id === rowId);
+    if (!row) return;
+    const titleColId = current.columns[0]?.id;
+    const name = (titleColId ? row.cells[titleColId] ?? '' : '').trim() || t('database.untitled');
+    const filled = current.columns.filter(c => (row.cells[c.id] ?? '').trim() !== '').length;
+    const confirmed = await confirm({
+      title: t('database.deleteRowTitle', { name }),
+      message: filled === 0
+        ? t('database.deleteRowMessageEmpty')
+        : t('database.deleteRowMessage', { count: filled }),
+      confirmLabel: t('database.deleteRow'),
+      danger: true,
+    });
+    if (!confirmed) return;
+    const fresh = localRef.current;
+    if (!fresh.rows.some(r => r.id === rowId)) return;
+    commit({ ...fresh, rows: fresh.rows.filter(r => r.id !== rowId) }, { keepUndo: true });
+    offerUndoDelete(fresh, t('database.rowDeleted', { name }));
+  };
+
+  const undoLastDelete = () => {
+    if (!undoDelete) return;
+    const { snapshot } = undoDelete;
+    clearUndoDelete();
+    commit(snapshot);
+  };
   const setGroupBy = (colId: string) => commit({ ...local, groupBy: colId });
 
   const groupCol = local.groupBy && local.columns.find(c => c.id === local.groupBy)
@@ -194,6 +259,13 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
       )}
       {draftRestored && !conflict && <div role="status" className="dbpad__banner">{t('database.draftRecovered')} <Button size="sm" onClick={() => commit(local)}>{t('database.saveNow')}</Button></div>}
       {saveError && <div role="alert" className="dbpad__banner dbpad__banner--error">{t('database.saveFailed', { error: saveError })} {draftAvailable ? t('database.draftKept') : t('database.draftCopyFailed')} <Button size="sm" onClick={() => commit(local)}>{t('database.retry')}</Button></div>}
+      {undoDelete && (
+        <div role="status" className="dbpad__banner dbpad__banner--undo">
+          <span>{undoDelete.label}</span>
+          <Button size="sm" onClick={undoLastDelete}>{t('database.undoDelete')}</Button>
+          <IconButton label={t('common.close')} size="sm" onClick={clearUndoDelete}><X size={12} /></IconButton>
+        </div>
+      )}
       <div className="dbpad__toolbar">
         <div className="dbpad__views">
           <Button variant={view === 'table' ? 'primary' : 'ghost'} size="sm" className={`dbpad__view-btn${view === 'table' ? ' active' : ''}`} aria-pressed={view === 'table'} onClick={() => setView('table')}>
@@ -231,7 +303,7 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
                         onChange={e => renameCol(col.id, e.target.value)}
                       />
                       {local.columns.length > 1 && (
-                        <IconButton label={t('database.deleteColumn')} size="sm" className="dbpad__col-del" onClick={() => deleteColumn(col.id)}>
+                        <IconButton label={t('database.deleteColumn')} size="sm" className="dbpad__col-del" onClick={() => void deleteColumn(col.id)}>
                           <X size={11} />
                         </IconButton>
                       )}
@@ -248,7 +320,7 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
                 <tr key={row.id}>
                   <td className="dbpad__td-num">
                     <span>{i + 1}</span>
-                    <IconButton label={t('database.deleteRow')} size="sm" className="dbpad__row-del" onClick={() => deleteRow(row.id)}>
+                    <IconButton label={t('database.deleteRow')} size="sm" className="dbpad__row-del" onClick={() => void deleteRow(row.id)}>
                       <Trash2 size={12} />
                     </IconButton>
                   </td>
