@@ -224,6 +224,9 @@
     "flashcardStudio": "Review studio (flashcards)",
     "openGuide": "Open the Alcove guide",
     "openShortcuts": "Keyboard shortcuts reference",
+    "account": "Account and MCP",
+    "settings": "Settings and restore",
+    "exportAll": "Export all (ZIP)",
     "searchUnavailable": "Search is unavailable right now. Try again.",
     "scratch": "Scratch"
   },

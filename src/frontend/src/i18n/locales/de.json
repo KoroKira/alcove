@@ -224,6 +224,9 @@
     "flashcardStudio": "Lernstudio (Karteikarten)",
     "openGuide": "Alcove-Anleitung öffnen",
     "openShortcuts": "Tastaturkürzel-Referenz",
+    "account": "Konto und MCP",
+    "settings": "Einstellungen und Wiederherstellung",
+    "exportAll": "Alles exportieren (ZIP)",
     "searchUnavailable": "Suche ist gerade nicht verfügbar. Versuche es erneut.",
     "scratch": "Scratch"
   },

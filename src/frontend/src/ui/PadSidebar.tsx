@@ -40,6 +40,9 @@ import {
   Palette,
   Share2,
   Timer,
+  User,
+  Settings,
+  Archive,
 } from 'lucide-react';
 import { LANGUAGES, setLanguage, type LangCode } from '../i18n';
 import { getDueCounts } from '../lib/reviewActivity';
@@ -68,6 +71,10 @@ export interface SidebarNav {
   onReview: () => void;
   onFavorites: () => void;
   onTrash?: (() => void) | undefined;
+  /** Personal-data surfaces; App omits them signed out and in the demo. */
+  onAccount?: (() => void) | undefined;
+  onSettings?: (() => void) | undefined;
+  onExportZip?: (() => void) | undefined;
   onAdd: () => void;
   onTheme: () => void;
 }
@@ -486,6 +493,16 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         </div>
         {isAuthenticated && <NotificationCenter variant="rail" onOpenPad={onSelectPad} />}
         <div className="pad-sidebar__spacer" />
+        {nav?.onAccount && (
+          <IconButton label={t('mainMenu.account')} className="pad-sidebar__nav-icon" onClick={nav.onAccount}>
+            <User size={19} /><span className="pad-sidebar__nav-tip">{t('mainMenu.account')}</span>
+          </IconButton>
+        )}
+        {nav?.onSettings && (
+          <IconButton label={t('mainMenu.settings')} className="pad-sidebar__nav-icon" onClick={nav.onSettings}>
+            <Settings size={19} /><span className="pad-sidebar__nav-tip">{t('mainMenu.settings')}</span>
+          </IconButton>
+        )}
         {nav && (
           <IconButton label={t('nav.appearance')} className="pad-sidebar__nav-icon" onClick={nav.onTheme}>
             <Palette size={19} /><span className="pad-sidebar__nav-tip">{t('nav.appearance')}</span>
@@ -792,6 +809,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       {toolsOpen && (
         <div className="pad-sidebar__tools" role="menu" aria-label={t('sidebar.tools')}>
           <div className="pad-sidebar__tools-title">{t('sidebar.tools')}</div>
+          {nav?.onExportZip && <button role="menuitem" onClick={() => { nav.onExportZip?.(); setToolsOpen(false); }}><Archive size={15} />{t('mainMenu.exportAllZip')}</button>}
           {onTogglePomodoro && <button role="menuitem" onClick={() => { onTogglePomodoro(); setToolsOpen(false); }}><Timer size={15} />{t('sidebar.pomodoro')}</button>}
           {onAddFromLink && <button role="menuitem" onClick={() => { onAddFromLink(); setToolsOpen(false); }}><Link2 size={15} />{t('sidebar.addFromLink')}</button>}
           {onSmartResearch && <button role="menuitem" onClick={() => { onSmartResearch(); setToolsOpen(false); }}><Telescope size={15} />{t('sidebar.smartResearch')}</button>}
@@ -799,6 +817,25 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           {onFlashcardStudio && <button role="menuitem" onClick={() => { onFlashcardStudio(); setToolsOpen(false); }}><BookOpen size={15} />{t('sidebar.flashcards')}{dueFlashcards > 0 && <Badge tone="accent">{dueFlashcards}</Badge>}</button>}
           {onReviewDashboard && <button role="menuitem" onClick={() => { onReviewDashboard(); setToolsOpen(false); }}><GraduationCap size={15} />{t('sidebar.review')}</button>}
           {onLibraryHealth && <button role="menuitem" onClick={() => { onLibraryHealth(); setToolsOpen(false); }}><Copy size={15} />{t('sidebar.libraryHealth')}</button>}
+        </div>
+      )}
+
+      {/* Compte / Réglages libellés en bas de colonne : ils ne vivaient que
+          dans le menu hamburger du canvas, invisibles partout ailleurs. */}
+      {(nav?.onAccount || nav?.onSettings) && (
+        <div className="pad-sidebar__account-row">
+          {nav.onAccount && (
+            <button className="pad-sidebar__nav-item" onClick={nav.onAccount} title={t('mainMenu.account')}>
+              <span className="pad-sidebar__nav-item-icon"><User size={17} /></span>
+              <span className="pad-sidebar__nav-item-label">{t('mainMenu.account')}</span>
+            </button>
+          )}
+          {nav.onSettings && (
+            <button className="pad-sidebar__nav-item" onClick={nav.onSettings} title={t('mainMenu.settings')}>
+              <span className="pad-sidebar__nav-item-icon"><Settings size={17} /></span>
+              <span className="pad-sidebar__nav-item-label">{t('mainMenu.settings')}</span>
+            </button>
+          )}
         </div>
       )}
 

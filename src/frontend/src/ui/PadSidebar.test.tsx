@@ -329,3 +329,54 @@ describe("PadSidebar accessibility", () => {
     expect(screen.getByRole("textbox", { name: "sidebar.filter" })).toBeInTheDocument();
   });
 });
+
+describe('PadSidebar account / settings / export discoverability', () => {
+  function navWithAccount() {
+    return {
+      active: null,
+      onHome: vi.fn(), onSearch: vi.fn(), onChat: vi.fn(), onGraph: vi.fn(),
+      onReview: vi.fn(), onFavorites: vi.fn(), onTrash: vi.fn(),
+      onAccount: vi.fn(), onSettings: vi.fn(), onExportZip: vi.fn(),
+      onAdd: vi.fn(), onTheme: vi.fn(),
+    };
+  }
+
+  it('shows labelled account/settings at the foot of the expanded column', async () => {
+    const nav = navWithAccount();
+    render(<PadSidebar {...baseProps({ nav })} />);
+    await userEvent.click(screen.getByRole('button', { name: 'mainMenu.account' }));
+    expect(nav.onAccount).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'mainMenu.settings' }));
+    expect(nav.onSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers the full ZIP export in the tools menu', async () => {
+    const nav = navWithAccount();
+    render(<PadSidebar {...baseProps({ nav })} />);
+    await userEvent.click(screen.getByRole('button', { name: 'sidebar.tools' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /mainMenu\.exportAllZip/ }));
+    expect(nav.onExportZip).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps account/settings in the collapsed icon rail', async () => {
+    const nav = navWithAccount();
+    render(<PadSidebar {...baseProps({ nav, collapsed: true })} />);
+    await userEvent.click(screen.getByRole('button', { name: 'mainMenu.account' }));
+    expect(nav.onAccount).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'mainMenu.settings' }));
+    expect(nav.onSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides them when App wires no handler (signed out / demo)', async () => {
+    const nav = {
+      active: null,
+      onHome: vi.fn(), onSearch: vi.fn(), onChat: vi.fn(), onGraph: vi.fn(),
+      onReview: vi.fn(), onFavorites: vi.fn(), onAdd: vi.fn(), onTheme: vi.fn(),
+    };
+    render(<PadSidebar {...baseProps({ nav })} />);
+    expect(screen.queryByRole('button', { name: 'mainMenu.account' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'mainMenu.settings' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'sidebar.tools' }));
+    expect(screen.queryByRole('menuitem', { name: /mainMenu\.exportAllZip/ })).not.toBeInTheDocument();
+  });
+});

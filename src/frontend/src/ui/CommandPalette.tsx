@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Search, FileText, CalendarDays, Network,
   Grid2X2, Grid3X3, Plus, Columns3, GanttChart, Zap, Upload, BookOpen, LifeBuoy, Link2, Telescope, Table2, Sigma, Pencil, Keyboard,
+  User, Settings, Archive,
 } from 'lucide-react';
 import { Tab } from '../hooks/usePadTabs';
 import { fuzzyFilter } from '../lib/fuzzy';
@@ -15,6 +16,8 @@ import './CommandPalette.scss';
 interface Command {
   id: string;
   label: string;
+  /** Extra search terms (synonyms / other locales), matched but not shown. */
+  keywords?: string;
   icon: React.ReactNode;
   kbd?: string;
   action: () => void;
@@ -40,6 +43,9 @@ interface Props {
   onShortcuts?: () => void;
   onAddFromLink?: () => void;
   onSmartResearch?: () => void;
+  onAccount?: () => void;
+  onSettings?: () => void;
+  onExportZip?: () => void;
 }
 
 const CommandPalette: React.FC<Props> = ({
@@ -47,6 +53,7 @@ const CommandPalette: React.FC<Props> = ({
   onNewCanvas, onNewDocument, onNewKanban, onNewGantt, onNewDatabase, onDailyNote, onGraph,
   onDashboard, onToggleGrid, onQuickCapture, onImportObsidian, onFlashcardStudio,
   onOpenGuide, onAddFromLink, onSmartResearch, onShortcuts,
+  onAccount, onSettings, onExportZip,
 }) => {
   const { t } = useTranslation();
   const workspaceScope = useWorkspaceScope();
@@ -111,6 +118,11 @@ const CommandPalette: React.FC<Props> = ({
     { id: 'graph',        label: t('command.graph'),        icon: <Network size={15} />,      kbd: '⌘⇧G', action: wrap(onGraph) },
     { id: 'dashboard',    label: t('command.dashboard'),    icon: <Grid2X2 size={15} />,      kbd: '⌘D',  action: wrap(onDashboard) },
     { id: 'grid',         label: t('command.toggleGrid'),   icon: <Grid3X3 size={15} />,      kbd: '⌘G',  action: wrap(onToggleGrid) },
+    // Account (MCP/webhooks), settings (tokens/restore) and the full ZIP
+    // export used to hide in the canvas hamburger menu only.
+    ...(onAccount   ? [{ id: 'account',    label: t('command.account'),   icon: <User size={15} />,     keywords: 'compte account konto cuenta profil profile mcp webhook webhooks', action: wrap(onAccount) }] : []),
+    ...(onSettings  ? [{ id: 'settings',   label: t('command.settings'),  icon: <Settings size={15} />, keywords: 'réglages reglages paramètres parametres settings einstellungen ajustes restauration restore wiederherstellung restauración api tokens invitations', action: wrap(onSettings) }] : []),
+    ...(onExportZip ? [{ id: 'export-zip', label: t('command.exportAll'), icon: <Archive size={15} />,  keywords: 'export exporter zip archive sauvegarde backup télécharger download', action: wrap(onExportZip) }] : []),
     ...(onQuickCapture    ? [{ id: 'quick-capture', label: t('command.quickCapture'), icon: <Zap size={15} />, kbd: '⌘⇧N', action: wrap(onQuickCapture) }] : []),
     ...(onAddFromLink     ? [{ id: 'add-from-link', label: t('command.addFromLink'), icon: <Link2 size={15} />, action: wrap(onAddFromLink) }] : []),
     ...(onSmartResearch   ? [{ id: 'smart-research', label: t('command.smartResearch'), icon: <Telescope size={15} />, action: wrap(onSmartResearch) }] : []),
@@ -123,7 +135,7 @@ const CommandPalette: React.FC<Props> = ({
   const q = query.trim();
 
   // Fuzzy-rank commands by label.
-  const matchedCommands = fuzzyFilter(commands, q, c => c.label).map(r => r.item);
+  const matchedCommands = fuzzyFilter(commands, q, c => c.keywords ? `${c.label} ${c.keywords}` : c.label).map(r => r.item);
 
   // Pads: fuzzy-rank by title when searching; otherwise show the most recently
   // updated first (a proper "jump to what I was working on" switcher). Scratch

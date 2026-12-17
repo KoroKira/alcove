@@ -186,3 +186,48 @@ describe('CommandPalette snippet cleanup (anti-slop)', () => {
     expect(option.textContent).not.toContain('[[');
   });
 });
+
+describe('CommandPalette account / settings / export discoverability', () => {
+  it('offers account (MCP), settings (restore) and full ZIP export, and runs them', () => {
+    const onAccount = vi.fn();
+    const onSettings = vi.fn();
+    const onExportZip = vi.fn();
+    const onClose = vi.fn();
+    render(<CommandPalette tabs={[]} {...callbacks} onClose={onClose}
+      onAccount={onAccount} onSettings={onSettings} onExportZip={onExportZip} />);
+    fireEvent.click(screen.getByRole('option', { name: /command\.account/ }));
+    expect(onAccount).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['MCP', /command\.account/],
+    ['compte', /command\.account/],
+    ['Réglages', /command\.settings/],
+    ['restauration', /command\.settings/],
+    ['Export', /command\.exportAll/],
+  ])('finds the command when searching %s', (query, name) => {
+    render(<CommandPalette tabs={[]} {...callbacks}
+      onAccount={vi.fn()} onSettings={vi.fn()} onExportZip={vi.fn()} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: query } });
+    expect(screen.getByRole('option', { name })).toBeInTheDocument();
+  });
+
+  it('runs settings and export from their options', () => {
+    const onSettings = vi.fn();
+    const onExportZip = vi.fn();
+    render(<CommandPalette tabs={[]} {...callbacks}
+      onAccount={vi.fn()} onSettings={onSettings} onExportZip={onExportZip} />);
+    fireEvent.click(screen.getByRole('option', { name: /command\.settings/ }));
+    expect(onSettings).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('option', { name: /command\.exportAll/ }));
+    expect(onExportZip).toHaveBeenCalledTimes(1);
+  });
+
+  it('omits them when no handler is wired (signed out / demo)', () => {
+    render(<CommandPalette tabs={[]} {...callbacks} />);
+    expect(screen.queryByRole('option', { name: /command\.account/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /command\.settings/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /command\.exportAll/ })).not.toBeInTheDocument();
+  });
+});

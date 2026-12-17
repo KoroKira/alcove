@@ -94,20 +94,19 @@ the same surface, each line is work.
 
 ### Runtime imports beyond the component itself
 
-Of the 52 import statements, the runtime surface is 14 symbols from the
+Of the 51 import statements, the runtime surface is 13 symbols from the
 package root plus the stylesheet; the rest is type-only:
 
 | Import | File | Note |
 | --- | --- | --- |
 | `Excalidraw`, `MainMenu` | `src/App.tsx` | core component |
-| `Dialog` | `src/ui/AccountDialog.tsx` | internal UI primitive |
 | `Stack`, `Button`, `Section`, `Tooltip` | `src/ui/Tabs.tsx` | internal UI primitives |
 | `Tooltip`, `updateTooltipPosition`, `getTooltipDiv` | `src/pad/editors/Editor.tsx` | internal tooltip helpers |
 | `viewportCoordsToSceneCoords`, `getSceneVersion`, `reconcileElements`, `restoreElements` | `src/lib/collab/Collab.tsx` | collab reconciliation |
 | `@atyrode/excalidraw/index.css` | `src/ui/CanvasView.tsx`, `src/ui/GuestCanvasView.tsx` | stylesheet entry point |
 | `exportToBlob` (dynamic) | `src/App.tsx`, `src/lib/thumbnailSnapshot.ts` | PNG export / thumbnails |
 
-Whether upstream exports `Dialog`/`Stack`/`Button`/`Section`/`Tooltip` and
+Whether upstream exports `Stack`/`Button`/`Section`/`Tooltip` and
 the tooltip helpers from its package root is **unknown** from this repo, but
 these read as fork-exposed internals rather than a public API: Alcove's own
 dialogs and tabs are built out of Excalidraw's chrome. This is the single
@@ -412,7 +411,7 @@ Grouped:
    `Island`, `Bounds`, `AbortError`, `t`, `withBatchedUpdates`,
    `trackEvent`, `compressData`, encryption helpers, `getDefaultAppState`,
    assorted `@excalidraw/common`/`element` utils and constants. Alcove uses
-   6 of these: `Dialog`, `Stack`, `Section`, `Tooltip`, `getTooltipDiv`,
+   5 of these: `Stack`, `Section`, `Tooltip`, `getTooltipDiv`,
    `updateTooltipPosition` — exactly the §3 "fork-internal-suspected" set
    minus `Button`, which upstream does export.
 2. **`appState.pad`** (`types.ts`, `appState.ts`, `StaticCanvas.tsx`):

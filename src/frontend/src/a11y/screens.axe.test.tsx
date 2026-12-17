@@ -352,9 +352,15 @@ describe('keyboard journey (#33)', () => {
 
   it('settings slider is named by its visible label', async () => {
     const queryClient = new QueryClient();
+    // The embed-lock slider only renders with a canvas (its value lives in
+    // canvas app state); opened from the dashboard it is hidden, not dead.
+    const excalidrawAPI = {
+      getAppState: () => ({ pad: { userSettings: {} } }),
+      updateScene: vi.fn(),
+    } as unknown as NonNullable<React.ComponentProps<typeof SettingsDialog>['excalidrawAPI']>;
     render(
       <QueryClientProvider client={queryClient}>
-        <SettingsDialog onClose={vi.fn()} />
+        <SettingsDialog excalidrawAPI={excalidrawAPI} onClose={vi.fn()} />
       </QueryClientProvider>,
     );
     // Before: the <label> had no htmlFor and Range exposed no name, so the
