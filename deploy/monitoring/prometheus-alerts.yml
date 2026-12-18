@@ -1,0 +1,64 @@
+# Alcove supervision alert rules (issue #270) — adapt to the client's
+# Prometheus/Alertmanager. Scrape job example (token from the client's
+# own .env, never committed):
+#
+#   - job_name: alcove
+#     metrics_path: /api/ops/metrics
+#     scheme: https
+#     authorization:
+#       credentials_file: /etc/prometheus/alcove-metrics-token
+#     static_configs:
+#       - targets: ["alcove.example.org"]
+#
+# Thresholds mirror docs/SUPERVISION.md and services/diagnostic.py.
+groups:
+  - name: alcove
+    rules:
+      - alert: AlcoveDown
+        expr: alcove_up == 0 or absent(alcove_up)
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Alcove does not answer /api/ops/metrics"
+      - alert: AlcoveServiceDown
+        expr: alcove_service_up == 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Alcove dependency {{ $labels.service }} is down"
+      - alert: AlcoveBackupStale
+        expr: alcove_backup_age_seconds > 26 * 3600
+        for: 30m
+        labels: {severity: warning}
+        annotations:
+          summary: "Latest Alcove backup is older than 26h"
+      - alert: AlcoveBackupMissing
+        expr: alcove_backup_present == 0 or alcove_backup_age_seconds > 50 * 3600
+        for: 30m
+        labels: {severity: critical}
+        annotations:
+          summary: "No recent Alcove backup (missing or older than 50h)"
+      - alert: AlcoveDiskFull
+        expr: alcove_disk_used_ratio >= 0.85
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Alcove data disk at {{ $value | humanizePercentage }}"
+      - alert: AlcoveDiskCritical
+        expr: alcove_disk_used_ratio >= 0.92
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Alcove data disk at {{ $value | humanizePercentage }}"
+      - alert: AlcoveCertificateExpiry
+        expr: alcove_certificate_expiry_days < 21
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "Alcove TLS certificate expires in {{ $value }} days"
+      - alert: AlcoveCertificateCritical
+        expr: alcove_certificate_expiry_days < 7
+        for: 1h
+        labels: {severity: critical}
+        annotations:
+          summary: "Alcove TLS certificate expires in {{ $value }} days"
