@@ -1516,7 +1516,19 @@
     "loading": "Chargement du compte…",
     "error": "Impossible de charger le compte. Réessayez dans quelques instants.",
     "manageProfile": "Gérer le profil et le mot de passe (nouvel onglet)",
-    "manageUsers": "Gérer les comptes utilisateurs (nouvel onglet)"
+    "manageUsers": "Gérer les comptes utilisateurs (nouvel onglet)",
+    "erasureTitle": "Supprimer mon compte et mes données",
+    "erasureIntro": "Suppression définitive et immédiate de votre compte, de vos pads personnels, versions, index de recherche, commentaires, tokens, clés MCP, notifications et conversations IA. Les pads et espaces partagés sont transférés au membre restant le plus habilité, jamais supprimés en silence.",
+    "erasurePreview": "Aperçu : {{padsDeleted}} pad(s) personnel(s) supprimé(s), {{padsTransferred}} pad(s) partagé(s) transféré(s), {{workspacesDeleted}} espace(s) supprimé(s), {{workspacesTransferred}} espace(s) transféré(s).",
+    "erasureBackups": "Les sauvegardes chiffrées de l’opérateur expirent selon la rétention documentée (quotidiennes : 14 jours maximum, predeploy : 7 jours) ; passé ce délai, plus aucune copie ne subsiste.",
+    "erasureExportFirst": "Exporter mes données d’abord (ZIP)",
+    "erasureConfirmLabel": "Pour confirmer, saisissez l’adresse du compte : {{email}}",
+    "erasureButton": "Supprimer définitivement mon compte",
+    "erasureBusy": "Suppression en cours…",
+    "erasureError": "La suppression a échoué, rien n’a été effacé. Réessayez.",
+    "erasureDone": "Compte et données supprimés. Vous êtes déconnecté.",
+    "erasureDoneIdentityPending": "Données supprimées. L’identité de connexion n’a pas pu être retirée automatiquement : l’opérateur de cette instance doit la supprimer (procédure documentée).",
+    "erasureBackHome": "Retour à l’accueil"
   },
   "quickCapture": {
     "title": "Capture rapide",
