@@ -22,6 +22,7 @@ from .notification_model import NotificationStore, NotificationPreferenceStore
 from .webhook_model import WebhookStore, WebhookDeliveryStore
 from .pad_comment_model import PadCommentStore
 from .workspace_model import WORKSPACE_ROLES, WorkspaceMemberStore, WorkspaceStore
+from .agent_proposal_model import AgentWriteProposalStore
 
 __all__ = [
     'Base',

@@ -405,7 +405,9 @@ app.include_router(workspaces_router, prefix="/api/workspaces")
 app.include_router(comments_router, prefix="/api/pad")
 from routers.mcp_router import mcp_router, mcp_metadata_router
 from routers.mcp_keys_router import mcp_keys_router
+from routers.agent_approvals_router import agent_approvals_router
 app.include_router(mcp_router)
+app.include_router(agent_approvals_router)
 app.include_router(mcp_metadata_router)
 app.include_router(mcp_keys_router)
 from routers.agent_journal_router import agent_journal_router

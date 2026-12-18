@@ -27,7 +27,7 @@ describe('MCP connections', () => {
     const secret = await screen.findByLabelText('mcpConnections.tokenLabel');
     expect(secret).toHaveAttribute('type', 'password');
     expect(fetchMock).toHaveBeenLastCalledWith('/api/mcp/keys', expect.objectContaining({
-      method: 'POST', body: JSON.stringify({ name: 'Codex personnel', allow_write: false, expires_days: 90 }),
+      method: 'POST', body: JSON.stringify({ name: 'Codex personnel', allow_write: false, expires_days: 90, require_approval: false }),
     }));
     expect(screen.getByRole('button', { name: 'mcpConnections.createKey' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'mcpConnections.savedKey' }));
@@ -89,7 +89,7 @@ describe('MCP connections', () => {
     await screen.findByLabelText('mcpConnections.tokenLabel');
     expect(fetchMock).toHaveBeenLastCalledWith('/api/mcp/keys', expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({ name: 'Agent équipe', allow_write: false, expires_days: 90, workspace_id: 'ws-2' }),
+      body: JSON.stringify({ name: 'Agent équipe', allow_write: false, expires_days: 90, require_approval: false, workspace_id: 'ws-2' }),
     }));
   });
 

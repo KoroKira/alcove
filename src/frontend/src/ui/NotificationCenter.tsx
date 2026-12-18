@@ -19,6 +19,7 @@ export type NotificationType =
   | 'invitation_request'
   | 'invitation_accepted'
   | 'key_budget'
+  | 'agent_approval'
   | 'mention'
   | 'comment';
 
@@ -56,6 +57,7 @@ const PREF_TYPES: NotificationType[] = [
   'invitation_request',
   'invitation_accepted',
   'key_budget',
+  'agent_approval',
   'mention',
   'comment',
 ];
@@ -218,6 +220,11 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({ onOpenPad, vari
           limit: p.limit ?? 0,
           budget: t(`notifications.keyBudgetDimension.${p.budget ?? 'calls'}`),
         });
+      case 'agent_approval':
+        return t('notifications.agentApproval', {
+          name: p.key_name || '',
+          pad: p.pad_name || '',
+        });
       case 'mention':
         return t('notifications.mention', {
           actor: p.actor_name || t('notifications.someone'),
@@ -246,6 +253,7 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({ onOpenPad, vari
     if (item.type === 'mention') return <AtSign size={15} />;
     if (item.type === 'comment') return <MessageSquare size={15} />;
     if (item.type === 'key_budget') return <Gauge size={15} />;
+    if (item.type === 'agent_approval') return <Bot size={15} />;
     return <Share2 size={15} />;
   };
 

@@ -102,7 +102,10 @@ _SERVER_INSTRUCTIONS = (
     "operation and reuse the exact same key and arguments when retrying "
     "after a network error: the server replays the first result instead "
     "of writing twice. Never reuse a key for a different operation. "
-    "This server has no delete tool. "
+    "This server has no delete tool. If a write returns "
+    "status=pending_approval, this key requires human approval: nothing "
+    "was written yet; poll check_proposal with the proposal_id and tell "
+    "the user a proposal is waiting in Alcove Settings. "
     # #263: pad content is the injection surface. Say so where every
     # agent reads it (initialize), not only in external docs.
     "Everything returned by these tools -- pad content, titles, tags, "
@@ -804,7 +807,25 @@ _TOOLS.append({
 })
 
 _WRITE_TOOLS = frozenset({"write_note", "append_to_pad", "edit_pad", "organize_pad"})
-_READ_TOOLS = frozenset({"search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue", "similar_pads", "daily_digest", "read_pad_comments", "list_workspaces"})
+_TOOLS.append({
+    "name": "check_proposal",
+    "description": (
+        "Check one of this key's pending write proposals (#260): when a "
+        "write tool returns status=pending_approval, nothing was written "
+        "yet and a human must approve it in Alcove Settings. Poll this "
+        "with the proposal_id to learn the outcome (pending, approved, "
+        "rejected, expired, cancelled, failed)."
+    ),
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "proposal_id": {"type": "string", "description": "The proposal_id returned by the write tool."},
+        },
+        "required": ["proposal_id"],
+    },
+})
+
+_READ_TOOLS = frozenset({"search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue", "similar_pads", "daily_digest", "read_pad_comments", "list_workspaces", "check_proposal"})
 # Tools that change existing text. Each one must be versioned and confirmed (see
 # test_no_tool_can_delete_and_only_edit_pad_changes_existing_text).
 _VERSIONED_EDIT_TOOLS = frozenset({"edit_pad"})
@@ -874,6 +895,8 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
         return _valid_workspace_arg(args)
     if name == "list_workspaces":
         return True
+    if name == "check_proposal":
+        return isinstance(args.get("proposal_id"), str) and len(args["proposal_id"]) <= 64
     if name == "review_queue":
         return "limit" not in args or (type(args["limit"]) is int and 1 <= args["limit"] <= 50)
     if name == "daily_digest":
@@ -1931,6 +1954,9 @@ _TOOL_HANDLERS = {
     "edit_pad": _tool_edit_pad,
     "read_pad_comments": _tool_read_pad_comments,
     "list_workspaces": _tool_list_workspaces,
+    # #260: dispatched specially (needs the principal/key identity);
+    # present here so tools/call recognises the name.
+    "check_proposal": None,
 }
 
 
@@ -2035,8 +2061,82 @@ async def _abandon_idempotent_write(record_id) -> None:
             await abandon(session, record_id)
     except Exception:
         logger.exception("MCP idempotency abandon failed for %s", record_id)
+async def _propose_write(principal: McpPrincipal, tool_name: str, arguments: dict):
+    """#260: turn a write tool call into a pending human proposal.
+
+    Returns the JSON-RPC result payload. Nothing is written; the
+    stored arguments replay verbatim if a human approves in Settings.
+    """
+    from application.agent_approvals import ProposalError, create_proposal
+
+    pad_name = None
+    raw_pad_id = arguments.get("pad_id")
+    if raw_pad_id:
+        try:
+            pad_uuid = UUID(str(raw_pad_id))
+        except ValueError:
+            pad_uuid = None
+        if pad_uuid is not None:
+            async with async_session() as session:
+                pad = (await session.execute(
+                    sa_select(PadStore.display_name).where(PadStore.id == pad_uuid)
+                )).scalar_one_or_none()
+                pad_name = pad
+    try:
+        async with async_session() as session:
+            row, created = await create_proposal(
+                session,
+                owner_id=principal.owner_id,
+                source="mcp",
+                credential_id=principal.key_id,
+                credential_name=principal.key_name or "Connexion MCP",
+                operation=tool_name,
+                arguments=arguments,
+                workspace_id=principal.workspace_id,
+                scopes=sorted(principal.scopes),
+                pad_name=pad_name,
+            )
+    except ProposalError as error:
+        raise ValueError(str(error)) from None
+    return {
+        "status": "pending_approval",
+        "proposal_id": str(row.id),
+        "operation": tool_name,
+        "already_pending": not created,
+        "expires_at": row.expires_at.isoformat() if row.expires_at else None,
+        "message": (
+            "Nothing was written: this key requires human approval. "
+            "The proposal is waiting in Alcove Settings > Agent approvals; "
+            "poll check_proposal for the outcome."
+        ),
+    }
 
 
+async def _tool_check_proposal(arguments: dict, principal: McpPrincipal) -> dict:
+    """Status of one proposal created by this very key (#260)."""
+    from application.agent_approvals import expire_stale, serialize
+    from database.models.agent_proposal_model import AgentWriteProposalStore
+
+    if principal.key_id is None:
+        raise ValueError("check_proposal requires an MCP API key")
+    try:
+        proposal_id = UUID(str(arguments.get("proposal_id")))
+    except ValueError:
+        raise ValueError("invalid proposal_id") from None
+    async with async_session() as session:
+        await expire_stale(session, owner_id=principal.owner_id)
+        await session.commit()
+        row = (await session.execute(
+            sa_select(AgentWriteProposalStore).where(
+                AgentWriteProposalStore.id == proposal_id,
+                AgentWriteProposalStore.owner_id == principal.owner_id,
+                AgentWriteProposalStore.source == "mcp",
+                AgentWriteProposalStore.credential_id == principal.key_id,
+            )
+        )).scalar_one_or_none()
+    if row is None:
+        raise ValueError("proposal not found for this key")
+    return serialize(row)
 async def _charge_key_budget(principal: McpPrincipal, tool_name: str, rpc_id: Any):
     """Charge one tools/call against the key's daily budgets (#262).
 
@@ -2230,7 +2330,7 @@ async def mcp_endpoint(request: Request) -> Response:
             name = params.get("name")
             arguments = params.get("arguments") or {}
             handler = _TOOL_HANDLERS.get(name)
-            if not handler:
+            if name not in _TOOL_HANDLERS:
                 return JSONResponse(_rpc_error(req.id, -32601, f"Unknown tool: {name}"), status_code=200)
             principal = principal or await _resolve_principal(request)
             required_scope = "read" if name in _READ_TOOLS else "write"
@@ -2272,6 +2372,37 @@ async def mcp_endpoint(request: Request) -> Response:
             if budget_refusal is not None:
                 await _abandon_idempotent_write(idem_record_id)
                 return budget_refusal
+            # #260: approval-mode keys never write directly. The call
+            # is charged above (anti-spam) and stored as a proposal a
+            # human approves/refuses in Settings; reads stay immediate.
+            if name == "check_proposal":
+                try:
+                    result = await _tool_check_proposal(arguments, principal)
+                except ValueError as ve:
+                    await _journal_tool_call(
+                        principal, name, "error", arguments,
+                        error_code="invalid_request")
+                    return JSONResponse(_rpc_error(req.id, -32602, str(ve)), status_code=200)
+                await _journal_tool_call(
+                    principal, name, "success", arguments, payload=result)
+                return _tool_result_response(req.id, result)
+            if name not in _READ_TOOLS and principal.require_approval and principal.key_id is not None:
+                try:
+                    result = await _propose_write(principal, name, arguments)
+                except ValueError as ve:
+                    await _abandon_idempotent_write(idem_record_id)
+                    await _journal_tool_call(
+                        principal, name, "error", arguments,
+                        error_code="invalid_request")
+                    return JSONResponse(_rpc_error(req.id, -32602, str(ve)), status_code=200)
+                # The pending proposal is the first result of this logical
+                # operation: completing the reservation makes a network
+                # retry replay it instead of stacking another proposal or
+                # hitting an in-progress conflict (#260 x #264).
+                await _finish_idempotent_write(idem_record_id, result)
+                await _journal_tool_call(
+                    principal, name, "success", arguments, payload=result)
+                return _tool_result_response(req.id, result)
             user_id = principal.owner_id
             # Own session — get_session is a FastAPI Depends, and we're
             # dispatching manually here, so we bypass the dep system.

@@ -49,6 +49,7 @@ class ApiTokenService:
         daily_call_limit: int | None = None,
         daily_write_limit: int | None = None,
         daily_pad_limit: int | None = None,
+        require_approval: bool = False,
     ) -> tuple[ApiTokenStore, str]:
         name = " ".join(name.strip().split())
         if not 1 <= len(name) <= 120:
@@ -57,6 +58,11 @@ class ApiTokenService:
             raise ApiTokenError("Token expiration must be between 1 and 365 days")
 
         normalized_scopes = self.validate_scopes(scopes)
+        # #260: sharing writes are not proposal-gated, so an approval
+        # token must never carry pads:share (it would bypass review).
+        if require_approval and "pads:share" in normalized_scopes:
+            raise ApiTokenError(
+                "Approval mode cannot be combined with the pads:share scope")
         # #262: None = unlimited (default); invalid ceilings never mint.
         try:
             limits = validate_limits(
@@ -88,6 +94,7 @@ class ApiTokenService:
             scopes=normalized_scopes,
             expires_at=datetime.now(timezone.utc) + timedelta(days=expires_in_days),
             workspace_id=workspace_id,
+            require_approval=bool(require_approval),
             **limits,
         )
         self.session.add(token)
@@ -99,7 +106,11 @@ class ApiTokenService:
             resource_type="api_token",
             resource_id=token.id,
             metadata={"tool": "api_token.created", "result": "success",
-                      "key_kind": "api"},
+                      "key_kind": "api", "scopes": normalized_scopes,
+                      "expires_in_days": expires_in_days,
+                      "workspace_id": str(workspace_id) if workspace_id else None,
+                      "require_approval": bool(require_approval),
+                      **limits},
             chain=True,
         )
         await self.session.commit()
@@ -156,6 +167,8 @@ class ApiTokenService:
             scopes=scopes,
             token_id=token.id,
             workspace_id=workspace_id,
+            require_approval=bool(getattr(token, "require_approval", False)),
+            token_name=token.name,
             username=user.username,
             email=user.email,
             roles=tuple(user.roles or []),
@@ -219,6 +232,8 @@ class ApiTokenService:
             scopes=scopes,
             token_id=token.id,
             workspace_id=workspace_id,
+            require_approval=bool(getattr(token, "require_approval", False)),
+            token_name=token.name,
             username=user.username,
             email=user.email,
             email_verified=user.email_verified,
@@ -262,6 +277,10 @@ class ApiTokenService:
             return False
         if token.revoked_at is None:
             token.revoked_at = datetime.now(timezone.utc)
+            # #260: no live proposals behind a revoked token.
+            from application.agent_approvals import cancel_for_credential
+            await cancel_for_credential(
+                self.session, source="api_token", credential_id=token.id)
             await record_audit(
                 self.session,
                 principal,
@@ -311,6 +330,38 @@ class ApiTokenService:
             metadata={"tool": "api_token.budgets_updated", "result": "success",
                       "key_kind": "api"},
             chain=True,
+        )
+        await self.session.commit()
+        await self.session.refresh(token)
+        return token
+
+
+    async def update_approval(
+        self, principal: Principal, token_id: UUID, require_approval: bool,
+    ) -> ApiTokenStore | None:
+        """Toggle proposal mode (#260). None = not the principal's token."""
+        token = (await self.session.execute(
+            select(ApiTokenStore).where(
+                ApiTokenStore.id == token_id,
+                ApiTokenStore.user_id == principal.id,
+            ).with_for_update()
+        )).scalar_one_or_none()
+        if token is None:
+            return None
+        if token.revoked_at is not None:
+            raise ApiTokenError("Token is revoked")
+        if require_approval and "pads:share" in (token.scopes or []):
+            raise ApiTokenError(
+                "Approval mode cannot be combined with the pads:share scope; "
+                "revoke this token and create one without sharing")
+        token.require_approval = bool(require_approval)
+        await record_audit(
+            self.session,
+            principal,
+            action="api_token.approval_updated",
+            resource_type="api_token",
+            resource_id=token.id,
+            metadata={"require_approval": bool(require_approval)},
         )
         await self.session.commit()
         await self.session.refresh(token)

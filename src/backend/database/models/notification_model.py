@@ -33,6 +33,8 @@ NOTIFICATION_TYPES = (
     "invitation_accepted",
     # #262: a key ceiling crossed 80 % / reached 100 % for the day.
     "key_budget",
+    # #260: an agent write is waiting for human approval.
+    "agent_approval",
     # Reserved for future emitters; preferences already cover them so the
     # settings UI does not change when comments/mentions land.
     "mention",

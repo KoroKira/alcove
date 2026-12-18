@@ -37,6 +37,8 @@ def _session_returning(row):
     session = _new_session()
     result = MagicMock()
     result.scalar_one_or_none.return_value = row
+    # #260: revoke/rotate also cancels pending proposals (none here).
+    result.scalars.return_value.all.return_value = []
     session.execute = AsyncMock(return_value=result)
     return session
 

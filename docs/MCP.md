@@ -21,6 +21,7 @@ La connexion donne accès aux pads du compte authentifié, jamais à ceux d'un a
 | `append_to_pad` | Ajouter du texte à la fin d'un document existant | Écriture, opt-in |
 | `edit_pad` | Remplacements exacts et uniques, `confirm: true`, version précédente conservée | Écriture, opt-in |
 | `organize_pad` | Classer un pad : dossier, ajout de tags et/ou déplacement vers un workspace (`workspace_id`) (métadonnées seulement : jamais le contenu, aucun tag retiré ; contrôle `expected_updated_at`) | Écriture, opt-in |
+| `check_proposal` | Suivre une écriture en attente d'approbation humaine (`proposal_id`) | Lecture |
 
 **Un pad = un workspace, strict** (décision du 2026-12-16, issue #62) :
 un pad n'est jamais partagé entre workspaces, il a un seul espace
@@ -278,6 +279,26 @@ nommant la clé) prend effet immédiatement : la vérification contrôle la
 révocation à chaque appel, la demande suivante de l'agent est refusée.
 Création, révocation et changements de budgets sont eux-mêmes
 journalisés.
+### Approbations humaines des écritures (mode proposition)
+
+Chaque clé MCP (et chaque token API) peut exiger une **approbation
+humaine avant chaque écriture** : case « Exiger une approbation
+humaine avant chaque écriture » à la création ou sous la connexion
+existante. Désactivé par défaut : les écritures restent immédiates,
+rien ne change pour les clés existantes. Activé, un outil d'écriture
+(`write_note`, `append_to_pad`, `edit_pad`, `organize_pad`) n'écrit
+rien : il crée une **proposition** (arguments exacts + aperçu
+avant/après) et répond `status: "pending_approval"` avec un
+`proposal_id`. L'humain approuve ou refuse dans **Réglages >
+Approbations d'agent** ; l'approbation rejoue l'appel une seule fois,
+le refus, l'expiration (7 jours) ou la révocation de la clé
+n'appliquent rien. L'agent suit le résultat avec `check_proposal`
+(`pending`, `approved`, `rejected`, `expired`, `cancelled`,
+`failed`). Chaque transition est journalisée dans l'audit et une
+notification prévient le propriétaire. Avec une `idempotency_key`, un retry réseau rejoue la même réponse `pending_approval` sans créer une seconde proposition ni recharger le budget. Les lectures restent
+immédiates, l'appel proposé compte dans les budgets quotidiens, et
+un token API en mode proposition ne peut pas porter le scope
+`pads:share` (les partages ne sont pas soumis à approbation).
 
 ### Configuration Hermes en lecture seule
 
