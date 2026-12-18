@@ -170,6 +170,46 @@ app = FastAPI(
 HAS_STATIC_BUILD = bool(STATIC_DIR) and os.path.isfile(os.path.join(STATIC_DIR, "index.html"))
 
 
+
+# --- Frontend cache policy (GraphView preload incident, 2026-12-18) ---
+# Hashed Vite assets are content-addressed: cache them forever.
+# The HTML shell, PWA manifest and service-worker scripts name the
+# current build, so they must revalidate on every load; a shell
+# cached by an edge/service worker points at chunks of a previous
+# build. Previously no Cache-Control was sent at all (etag only).
+_HASHED_ASSET_RE = re.compile(
+    r"-[A-Za-z0-9_-]{8,}\.(?:js|css|mjs|woff2?|png|jpe?g|svg|webp|avif|gif|ico)$"
+)
+IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
+SHELL_CACHE_CONTROL = "no-cache"
+NO_STORE_CACHE_CONTROL = "no-store"
+
+
+def frontend_cache_control(path: str) -> str:
+    """Cache-Control for a frontend static path (URL or file path)."""
+    name = os.path.basename(path.split("?")[0])
+    if name in {"sw.js", "registerSW.js"} or (
+        name.startswith("sw-") and name.endswith(".js")
+    ):
+        return NO_STORE_CACHE_CONTROL
+    if name in {"index.html", "manifest.webmanifest"}:
+        return SHELL_CACHE_CONTROL
+    if "/assets/" in path.replace(os.sep, "/") and _HASHED_ASSET_RE.search(name):
+        return IMMUTABLE_CACHE_CONTROL
+    return SHELL_CACHE_CONTROL
+
+
+class FrontendStaticFiles(StaticFiles):
+    """StaticFiles that stamps the frontend cache policy above."""
+
+    def file_response(self, full_path, stat_result, scope, status_code=200):
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        response.headers["Cache-Control"] = frontend_cache_control(
+            scope.get("path", str(full_path))
+        )
+        return response
+
+
 def mount_frontend_root_assets(app: FastAPI, static_dir: str) -> None:
     """Expose Vite's root-level public and PWA files at their referenced URLs."""
     def current_worker() -> Response:
@@ -194,7 +234,7 @@ def mount_frontend_root_assets(app: FastAPI, static_dir: str) -> None:
             return Response(status_code=404)
         return current_worker()
 
-    app.mount("/", StaticFiles(directory=static_dir), name="frontend-root")
+    app.mount("/", FrontendStaticFiles(directory=static_dir), name="frontend-root")
 
 # CORS: `allow_origins=["*"]` with `allow_credentials=True` is silently unsafe
 # — the browser strips the credentials on wildcarded responses, so it *seems*
@@ -286,8 +326,8 @@ app.add_middleware(
 )
 
 if not PAD_DEV_MODE or HAS_STATIC_BUILD:
-    app.mount("/assets", StaticFiles(directory=ASSETS_DIR), name="assets")
-    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    app.mount("/assets", FrontendStaticFiles(directory=ASSETS_DIR), name="assets")
+    app.mount("/static", FrontendStaticFiles(directory=STATIC_DIR), name="static")
 
 
 async def serve_index_html(
@@ -326,7 +366,10 @@ async def serve_index_html(
             logger.error("Vite proxy error for %s: %s", url, e)
             return Response(content=f"Dev server unreachable: {e}", status_code=502)
     else:
-        return _set_pending_pad(FileResponse(os.path.join(STATIC_DIR, "index.html")))
+        return _set_pending_pad(FileResponse(
+            os.path.join(STATIC_DIR, "index.html"),
+            headers={"Cache-Control": SHELL_CACHE_CONTROL},
+        ))
 
 
 @app.get("/pad/{pad_id}")

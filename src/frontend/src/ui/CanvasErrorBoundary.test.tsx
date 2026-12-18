@@ -52,3 +52,64 @@ describe('ErrorBoundary', () => {
     expect(screen.queryByRole('button', { name: 'Réessayer sans recharger' })).not.toBeInTheDocument();
   });
 });
+
+describe('chunk-load recovery in error boundaries (GraphView incident)', () => {
+  const chunkError = () =>
+    new Error('Unable to preload CSS for /assets/GraphView-CCYVqHob.css');
+
+  it('ErrorBoundary auto-recovers instead of the crash screen', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const recoverChunk = vi.fn(() => true);
+    function BrokenApp(): never { throw chunkError(); }
+    render(
+      <ErrorBoundary recoverChunk={recoverChunk}>
+        <BrokenApp />
+      </ErrorBoundary>,
+    );
+    expect(recoverChunk).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('ErrorBoundary shows the crash screen when the claim is refused', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const recoverChunk = vi.fn(() => false);
+    function BrokenApp(): never { throw chunkError(); }
+    render(
+      <ErrorBoundary recoverChunk={recoverChunk}>
+        <BrokenApp />
+      </ErrorBoundary>,
+    );
+    expect(recoverChunk).toHaveBeenCalledOnce();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+
+  it('ErrorBoundary does not recover non-chunk errors', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const recoverChunk = vi.fn(() => true);
+    function BrokenApp(): never { throw new Error('render bug'); }
+    render(
+      <ErrorBoundary recoverChunk={recoverChunk}>
+        <BrokenApp />
+      </ErrorBoundary>,
+    );
+    expect(recoverChunk).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+
+  it('CanvasErrorBoundary auto-recovers chunk errors', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const recoverChunk = vi.fn(() => true);
+    function BrokenCanvas(): never {
+      throw new Error('Failed to fetch dynamically imported module: CanvasView');
+    }
+    render(
+      <CanvasErrorBoundary onOpenLibrary={() => {}} recoverChunk={recoverChunk}>
+        <BrokenCanvas />
+      </CanvasErrorBoundary>,
+    );
+    expect(recoverChunk).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

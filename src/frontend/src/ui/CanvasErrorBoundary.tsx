@@ -1,21 +1,25 @@
 import React from 'react';
 import i18n from '../i18n';
 import AlcoveArch from './AlcoveArch';
+import { isChunkLoadError, recoverFromChunkError } from '../lib/staleBundleRecovery';
 
 interface Props {
   children: React.ReactNode;
   onOpenLibrary: () => void;
+  /** Injectable for tests; defaults to the guarded chunk recovery. */
+  recoverChunk?: (error: unknown) => boolean;
 }
 
 interface State {
   error: Error | null;
   componentStack: string | null;
   mountKey: number;
+  recovering: boolean;
 }
 
 /** Keep canvas render failures local so the app navigation remains available. */
 export default class CanvasErrorBoundary extends React.Component<Props, State> {
-  state: State = { error: null, componentStack: null, mountKey: 0 };
+  state: State = { error: null, componentStack: null, mountKey: 0, recovering: false };
 
   static getDerivedStateFromError(error: Error): Partial<State> {
     return { error };
@@ -23,7 +27,9 @@ export default class CanvasErrorBoundary extends React.Component<Props, State> {
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error('[alcove] Canvas render error:', error, info.componentStack);
-    this.setState({ componentStack: info.componentStack ?? null });
+    const recover = this.props.recoverChunk ?? recoverFromChunkError;
+    const recovering = isChunkLoadError(error) && recover(error);
+    this.setState({ componentStack: info.componentStack ?? null, recovering });
   }
 
   private retryCanvas = () => {
@@ -35,7 +41,16 @@ export default class CanvasErrorBoundary extends React.Component<Props, State> {
   };
 
   render() {
-    const { error, componentStack, mountKey } = this.state;
+    const { error, componentStack, mountKey, recovering } = this.state;
+    if (error && recovering) {
+      return (
+        <section className="canvas-error" role="status">
+          <div className="canvas-error__card">
+            <p>{i18n.t('errors.reloadPage')}…</p>
+          </div>
+        </section>
+      );
+    }
     if (error) {
       return (
         <section className="canvas-error" role="alert" aria-labelledby="canvas-error-title">
