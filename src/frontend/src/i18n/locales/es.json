@@ -130,6 +130,7 @@
   },
   "dashboard": {
     "title": "Espacio de trabajo",
+    "showMore": "Mostrar más ({{count}} restantes)",
     "recentPads": "Pads recientes",
     "templates": "Plantillas",
     "newCanvas": "Nuevo canvas",

@@ -784,7 +784,8 @@ async def get_document_previews(
     every open. A medium library could exhaust PostgreSQL before the graph or
     AI helpers got a connection. Keep the response intentionally small.
 
-    One ``list_accessible_stores`` call covers all pad types, so the
+    One ``list_accessible_preview_rows`` projection covers all pad
+    types, so the
     read boundary (owner / member / whitelist / public, see
     ``PadQueryService.readable_filter``) is exactly the one the pad
     list itself uses — a summary can never leak a pad the caller
@@ -796,38 +797,39 @@ async def get_document_previews(
     from services.pad_preview import build_pad_summary
 
     scope = await _workspace_scope(session, user.id, workspace_id)
-    stores = await PadQueryService(session).list_accessible_stores(
+    rows = await PadQueryService(session).list_accessible_preview_rows(
         user.id, workspace_id=scope
     )
     previews: Dict[str, str] = {}
     images: Dict[str, str] = {}
     empty: list[str] = []
     summaries: Dict[str, Dict[str, JsonValue]] = {}
-    for store in stores:
-        pad_id = str(store.id)
-        data = store.data if isinstance(store.data, dict) else {}
-        if (store.pad_type or "canvas") != "document":
-            summary = build_pad_summary(store.pad_type or "canvas", data)
+    for row in rows:
+        pad_id = str(row["id"])
+        pad_type = row["pad_type"] or "canvas"
+        if pad_type != "document":
+            data = row["structured_data"] if isinstance(row["structured_data"], dict) else {}
+            summary = build_pad_summary(pad_type, data)
             if summary is None:
                 empty.append(pad_id)
             else:
                 summaries[pad_id] = summary
             continue
-        raw = (data.get("content") or "").strip()
+        raw = (row["content_prefix"] or "").strip()
         if not raw:
             empty.append(pad_id)
         previews[pad_id] = raw[:1200]
         # Recall-style cover: the first real image embedded in a note becomes
         # its library artwork when no explicit ingestion thumbnail exists.
         # Keep data/blob URLs out of this batch response (size + lifetime).
-        candidates = []
-        md = re.search(r"!\[[^\]]*\]\(\s*<?([^)>\s]+)", raw)
-        html = re.search(r"<img\b[^>]*\bsrc=[\"']([^\"']+)", raw, re.IGNORECASE)
-        if md:
-            candidates.append(md.group(1))
-        if html:
-            candidates.append(html.group(1))
-        first = next((url for url in candidates if url.startswith(("https://", "http://", "/api/"))), None)
+        # Extraction happens in SQL over the full content (see
+        # list_accessible_preview_rows); candidate order is unchanged:
+        # markdown first, then HTML.
+        candidates = [row["markdown_image"], row["html_image"]]
+        first = next(
+            (url for url in candidates if url and url.startswith(("https://", "http://", "/api/"))),
+            None,
+        )
         if first:
             images[pad_id] = first
     return {"previews": previews, "images": images, "empty": empty, "summaries": summaries}

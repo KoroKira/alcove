@@ -978,3 +978,11 @@ h1.dashboard__title { margin: 0; }
     padding-left: 42px;
   }
 }
+
+/* Incremental card rendering (5,320-pad library): the "show more"
+   row under the grid, centered and quiet. */
+.dashboard .dashboard__show-more {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0 24px;
+}

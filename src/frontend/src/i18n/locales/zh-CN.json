@@ -257,6 +257,7 @@
     },
     "templates": "模板",
     "title": "工作区",
+    "showMore": "显示更多（还剩 {{count}}）",
     "today": "今天",
     "typeCanvas": "画布",
     "typeDocument": "文档",

@@ -256,3 +256,43 @@ describe('Dashboard full-text search', () => {
     expect(screen.queryByText('Courses')).toBeNull();
   });
 });
+
+describe('Dashboard first load (2026-12-18 reload regression)', () => {
+  beforeEach(() => {
+    apiFetch.mockReset();
+    apiFetch.mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true,
+        json: async () => (url.includes('/previews') ? previewsPayload : { counts: {} }),
+      }),
+    );
+  });
+
+  it('shows skeletons while pads load, never "no results"', () => {
+    const { container } = render(
+      <Dashboard
+        tabs={[]}
+        isLoadingTabs
+        selectedTabId=""
+        onSelectPad={vi.fn()}
+        onUnifiedAdd={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('search.noResults')).toBeNull();
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it('renders a first page of cards instead of the whole library', async () => {
+    const tabs = Array.from({ length: 200 }, (_, i) =>
+      tab({ id: `pad-${i}`, title: `Note ${i}` }),
+    );
+    const { container } = renderDashboard(tabs);
+    await waitFor(() =>
+      expect(container.querySelectorAll('.dashboard__card').length).toBeGreaterThan(0),
+    );
+    // 150 library cards + up to 3 resume cards, not 200+.
+    expect(container.querySelectorAll('.dashboard__card').length).toBeLessThanOrEqual(153);
+    expect(screen.getByText('dashboard.showMore:50')).toBeInTheDocument();
+  });
+});
