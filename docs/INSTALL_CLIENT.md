@@ -111,16 +111,32 @@ bash scripts/install.sh install --domain alcove.example.org --admin-email admin@
                                    # relance idempotente = réparation/convergence
 ```
 
-Mise à jour : épingler la nouvelle image dans `.env` (`ALCOVE_IMAGE`), puis
-relancer l'installation ; suivre la procédure complète de `SETUP.md`
-(sauvegarde avant, vérification après). Retour arrière applicatif :
+Version en cours : Réglages → À propos dans l'app (version + build), ou
+`bash scripts/install.sh status` (image épinglée + version rapportée par
+l'app). Canal stable, fenêtre de support datée par version et avis de
+sécurité : [`VERSIONS_SUPPORT.md`](VERSIONS_SUPPORT.md) et `support.json`
+à la racine du dépôt (correctifs annoncés dans le journal de sécurité du
+dépôt, pas d'astreinte 24/7).
+
+Mise à jour (procédure supportée, testée sur stack isolée) :
+
+```sh
+bash scripts/install.sh upgrade --image ghcr.io/korokira/alcove:sha-<nouveau>
+```
+
+`upgrade` prend d'abord une sauvegarde vérifiée (sauf `--skip-backup`
+explicite), note l'image précédente, redémarre uniquement le conteneur
+app, attend l'état sain et **revient automatiquement à l'image
+précédente** si la nouvelle ne devient pas saine. Retour arrière manuel :
 
 ```sh
 bash scripts/install.sh rollback --image ghcr.io/korokira/alcove:sha-<précédent>
 ```
 
-Le rollback ne touche ni aux bases ni aux données ; si la version récente a
-changé le schéma, vérifier la compatibilité avant (voir `SETUP.md`).
+Ni l'upgrade ni le rollback ne touchent aux bases ni aux données ; si la
+version récente a changé le schéma de façon incompatible, ses notes de
+version et son entrée au journal de sécurité le disent avant la mise à
+jour (voir aussi `SETUP.md`).
 
 ## Désinstallation et sortie
 
