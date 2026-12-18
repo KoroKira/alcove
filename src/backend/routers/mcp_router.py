@@ -825,6 +825,41 @@ _TOOLS.append({
     },
 })
 
+
+_TOOLS.append({
+    "name": "delegate_key",
+    "description": (
+        "Delegate to a sub-agent: mint a new MCP key inside this key's "
+        "mandate (#275). Only works when the owner enabled delegation "
+        "on this key. The delegate's scopes must be a subset of this "
+        "key's, its daily budgets and expiry never exceed this key's, "
+        "it inherits the workspace binding and approval mode, and "
+        "revoking this key revokes the delegate. Absent scopes/budgets "
+        "inherit this key's. The returned token is shown once: hand it "
+        "to the sub-agent, never write it into a pad. Escalation "
+        "attempts are refused and recorded in the owner's agent journal."
+    ),
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string", "description": "Delegate label (1-120 chars)."},
+            "scopes": {"type": "array", "items": {"type": "string", "enum": ["read", "write"]},
+                       "description": "Subset of this key's scopes. Omit to inherit."},
+            "expires_days": {"type": "integer", "minimum": 1, "maximum": 90,
+                             "description": "Mandate length in days (default 30, capped by this key's expiry)."},
+            "daily_call_limit": {"type": "integer", "minimum": 1,
+                                 "description": "Daily call ceiling, no higher than this key's. Omit to inherit."},
+            "daily_write_limit": {"type": "integer", "minimum": 1,
+                                  "description": "Daily write ceiling, no higher than this key's. Omit to inherit."},
+            "daily_pad_limit": {"type": "integer", "minimum": 1,
+                                "description": "Daily pad-creation ceiling, no higher than this key's. Omit to inherit."},
+            "allow_delegation": {"type": "boolean", "default": False,
+                                 "description": "Let the delegate delegate further (depth-capped)."},
+        },
+        "required": ["name"],
+    },
+})
+
 _READ_TOOLS = frozenset({"search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue", "similar_pads", "daily_digest", "read_pad_comments", "list_workspaces", "check_proposal"})
 # Tools that change existing text. Each one must be versioned and confirmed (see
 # test_no_tool_can_delete_and_only_edit_pad_changes_existing_text).
@@ -897,6 +932,25 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
         return True
     if name == "check_proposal":
         return isinstance(args.get("proposal_id"), str) and len(args["proposal_id"]) <= 64
+    if name == "delegate_key":
+        return (
+            isinstance(args.get("name"), str)
+            and 1 <= len(args["name"].strip()) <= 120
+            and ("scopes" not in args or (
+                isinstance(args["scopes"], list)
+                and 1 <= len(args["scopes"]) <= 2
+                and all(scope in ("read", "write") for scope in args["scopes"])))
+            and ("expires_days" not in args or (
+                type(args["expires_days"]) is int
+                and 1 <= args["expires_days"] <= 90))
+            and all(
+                field not in args or (
+                    type(args[field]) is int and 1 <= args[field] <= 1_000_000)
+                for field in ("daily_call_limit", "daily_write_limit",
+                              "daily_pad_limit"))
+            and ("allow_delegation" not in args
+                 or isinstance(args["allow_delegation"], bool))
+        )
     if name == "review_queue":
         return "limit" not in args or (type(args["limit"]) is int and 1 <= args["limit"] <= 50)
     if name == "daily_digest":
@@ -1957,6 +2011,8 @@ _TOOL_HANDLERS = {
     # #260: dispatched specially (needs the principal/key identity);
     # present here so tools/call recognises the name.
     "check_proposal": None,
+    # #275: dispatched specially (needs the principal/key identity).
+    "delegate_key": None,
 }
 
 
@@ -2137,6 +2193,61 @@ async def _tool_check_proposal(arguments: dict, principal: McpPrincipal) -> dict
     if row is None:
         raise ValueError("proposal not found for this key")
     return serialize(row)
+async def _tool_delegate_key(arguments: dict, principal: McpPrincipal) -> dict:
+    """Mint a delegate key inside this key's mandate (#275)."""
+    from datetime import datetime, timedelta, timezone
+
+    from application.agent_delegation import DelegationError
+    from database.models.mcp_api_key_model import McpApiKey
+    from services.mcp_api_key_service import delegate_api_key
+
+    if principal.key_id is None:
+        raise ValueError("delegate_key requires an MCP API key")
+    async with async_session() as session:
+        parent = (await session.execute(
+            sa_select(McpApiKey).where(McpApiKey.id == principal.key_id)
+        )).scalar_one_or_none()
+        if parent is None:
+            raise ValueError("delegate_key requires an MCP API key")
+        now = datetime.now(timezone.utc)
+        if "expires_days" in arguments:
+            expires_at = now + timedelta(days=arguments["expires_days"])
+        elif parent.expires_at is not None:
+            expires_at = min(now + timedelta(days=30), parent.expires_at)
+        else:
+            expires_at = now + timedelta(days=30)
+        limits = {
+            field: (arguments[field] if field in arguments
+                    else getattr(parent, field, None))
+            for field in ("daily_call_limit", "daily_write_limit",
+                          "daily_pad_limit")
+        }
+        try:
+            token, row = await delegate_api_key(
+                session, parent,
+                name=arguments["name"],
+                scopes=arguments.get("scopes") or list(parent.scopes or []),
+                expires_at=expires_at,
+                allow_delegation=bool(arguments.get("allow_delegation", False)),
+                **limits,
+            )
+        except DelegationError as error:
+            raise ValueError(f"delegation refused ({error.code}): {error}") from None
+    return {
+        "status": "delegated",
+        "token": token,
+        "public_id": row.public_id,
+        "name": row.name,
+        "scopes": list(row.scopes or []),
+        "expires_at": row.expires_at.isoformat() if row.expires_at else None,
+        "delegation_depth": int(row.delegation_depth or 0),
+        "message": (
+            "Delegate key minted inside your mandate; the token is "
+            "shown once. Revoking your key revokes this delegate."
+        ),
+    }
+
+
 async def _charge_key_budget(principal: McpPrincipal, tool_name: str, rpc_id: Any):
     """Charge one tools/call against the key's daily budgets (#262).
 
@@ -2314,12 +2425,20 @@ async def mcp_endpoint(request: Request) -> Response:
             return Response(status_code=202)
 
         if method == "tools/list":
-            tools = _TOOLS
+            # #275: delegate_key only exists for keys whose owner opted
+            # delegation in; every other catalog (anonymous, OAuth,
+            # non-opted key) never sees it.
+            tools = [tool for tool in _TOOLS if tool["name"] != "delegate_key"]
             if principal is not None or request.headers.get("authorization"):
                 principal = principal or await _resolve_principal(request)
                 tools = [
                     tool for tool in _TOOLS
-                    if ("read" if tool["name"] in _READ_TOOLS else "write") in principal.scopes
+                    if (tool["name"] == "delegate_key"
+                        and principal.key_id is not None
+                        and principal.allow_delegation)
+                    or (tool["name"] != "delegate_key"
+                        and ("read" if tool["name"] in _READ_TOOLS else "write")
+                        in principal.scopes)
                 ]
             if settings is not None:
                 tools = [{**tool, "securitySchemes": [{"type": "oauth2", "scopes": [
@@ -2334,6 +2453,8 @@ async def mcp_endpoint(request: Request) -> Response:
                 return JSONResponse(_rpc_error(req.id, -32601, f"Unknown tool: {name}"), status_code=200)
             principal = principal or await _resolve_principal(request)
             required_scope = "read" if name in _READ_TOOLS else "write"
+            if name == "delegate_key":
+                required_scope = "read" if "read" in principal.scopes else "write"
             if required_scope not in principal.scopes:
                 await _journal_tool_call(principal, name, "denied", arguments,
                                          error_code="scope_denied")
@@ -2382,6 +2503,17 @@ async def mcp_endpoint(request: Request) -> Response:
                     await _journal_tool_call(
                         principal, name, "error", arguments,
                         error_code="invalid_request")
+                    return JSONResponse(_rpc_error(req.id, -32602, str(ve)), status_code=200)
+                await _journal_tool_call(
+                    principal, name, "success", arguments, payload=result)
+                return _tool_result_response(req.id, result)
+            if name == "delegate_key":
+                try:
+                    result = await _tool_delegate_key(arguments, principal)
+                except ValueError as ve:
+                    await _journal_tool_call(
+                        principal, name, "denied", arguments,
+                        error_code="delegation_denied")
                     return JSONResponse(_rpc_error(req.id, -32602, str(ve)), status_code=200)
                 await _journal_tool_call(
                     principal, name, "success", arguments, payload=result)

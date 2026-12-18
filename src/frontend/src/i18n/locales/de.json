@@ -1743,6 +1743,27 @@
       "obsidian_push": "Obsidian-Push"
     }
   },
+  "agentDelegation": {
+    "allowDelegation": "Delegation an einen Sub-Agenten erlauben",
+    "allowDelegationHint": "Dieser Schlüssel kann Delegierte mit engerem Mandat erstellen: Berechtigungen innerhalb seiner eigenen, Budgets und Ablauf nie höher. Das Widerrufen dieses Schlüssels widerruft seine Delegierten.",
+    "delegate": "Delegierten erstellen",
+    "delegateName": "Name des Delegierten",
+    "delegateNamePlaceholder": "Z. B. Recherche-Sub-Agent",
+    "delegateExpiry": "Mandatsdauer",
+    "delegateHint": "Der Delegierte erbt Budgets, Workspace und Genehmigungsmodus dieses Schlüssels und kann sie nie überschreiten. Alles wird protokolliert.",
+    "delegateWrite": "Schreiben erlauben (im Mandat)",
+    "delegateScopes": "Berechtigungen des Delegierten (im Mandat)",
+    "createDelegate": "Delegierten erstellen",
+    "cancel": "Abbrechen",
+    "created": "Delegierter erstellt: Schlüssel jetzt kopieren, er wird nicht erneut angezeigt.",
+    "createFailed": "Delegierter konnte nicht erstellt werden.",
+    "enabledMessage": "Delegation für diesen Schlüssel erlaubt.",
+    "disabledMessage": "Delegation deaktiviert: keine neuen Delegierten.",
+    "toggleFailed": "Delegation konnte nicht geändert werden.",
+    "delegatedFrom": "Delegierter von „{{name}}“ · Ebene {{depth}}",
+    "delegatesCount": "{{count}} aktive(r) Delegierte(r): Widerruf dieses Schlüssels widerruft sie mit.",
+    "revokeCascadeWarning": "Seine Delegierten werden in Kaskade widerrufen."
+  },
   "keyBudgets": {
     "legend": "Tagesbudgets (optional)",
     "hint": "Obergrenze pro Tag (UTC). Leer = unbegrenzt. Über der Grenze wird der Schlüssel bis zum nächsten Tag abgelehnt.",

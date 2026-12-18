@@ -7,6 +7,7 @@ import {
   EMPTY_BUDGET_INPUTS, KeyBudgetEditor, KeyBudgetFields, KeyBudgetGauge,
   parseBudgetInputs, setBudgetValues, type KeyBudgetInputs, type KeyBudgetUsage, type KeyBudgetValues,
 } from './KeyBudgets';
+import { DelegateForm, DelegationChainLine } from './AgentDelegation';
 
 interface McpKey extends KeyBudgetUsage {
   public_id: string;
@@ -16,6 +17,10 @@ interface McpKey extends KeyBudgetUsage {
   revoked_at: string | null;
   workspace_id?: string | null;
   require_approval?: boolean;
+  // #275 delegation mandate link.
+  allow_delegation?: boolean;
+  delegation_depth?: number;
+  delegated_from_public_id?: string | null;
 }
 
 interface WorkspaceOption {
@@ -60,6 +65,8 @@ export default function McpConnections() {
   const [name, setName] = useState('');
   const [allowWrite, setAllowWrite] = useState(false);
   const [requireApproval, setRequireApproval] = useState(false);
+  const [allowDelegation, setAllowDelegation] = useState(false);
+  const [delegateFor, setDelegateFor] = useState<string | null>(null);
   const [expiresDays, setExpiresDays] = useState('90');
   const [workspaces, setWorkspaces] = useState<WorkspaceOption[]>([]);
   const [workspaceId, setWorkspaceId] = useState('');
@@ -140,6 +147,7 @@ export default function McpConnections() {
         body: {
           name: name.trim(), allow_write: allowWrite, expires_days: Number(expiresDays),
           require_approval: requireApproval,
+          allow_delegation: allowDelegation,
           // #62 strict: bind the key to one workspace when picked;
           // absent = unbound legacy behaviour.
           ...(workspaceId ? { workspace_id: workspaceId } : {}),
@@ -149,7 +157,7 @@ export default function McpConnections() {
       }), t('mcpConnections.createFailedRetry'));
       setToken(result.token); setVisible(false);
       setKeys(previous => [result.key, ...previous]);
-      setName(''); setAllowWrite(false); setRequireApproval(false); setBudgetInputs(EMPTY_BUDGET_INPUTS);
+      setName(''); setAllowWrite(false); setRequireApproval(false); setAllowDelegation(false); setBudgetInputs(EMPTY_BUDGET_INPUTS);
       setMessage(t('mcpConnections.created'));
       window.setTimeout(() => tokenRef.current?.focus(), 0);
     } catch (cause) { setError(cause instanceof Error ? cause.message : t('mcpConnections.createFailed')); }
@@ -159,10 +167,32 @@ export default function McpConnections() {
   const revoke = async (key: McpKey) => {
     setBusy(true); setError(''); setMessage('');
     try {
-      await withFallback(api.post(`/api/mcp/keys/${encodeURIComponent(key.public_id)}/revoke`), t('mcpConnections.revokeFailed'));
-      setKeys(previous => previous.map(row => row.public_id === key.public_id ? { ...row, revoked_at: new Date().toISOString() } : row));
+      const result = await withFallback(
+        api.post<{ cascade_count?: number }>(`/api/mcp/keys/${encodeURIComponent(key.public_id)}/revoke`),
+        t('mcpConnections.revokeFailed'));
+      const now = new Date().toISOString();
+      setKeys(previous => {
+        // #275: descendants of the revoked key die with it.
+        const dead = new Set([key.public_id]);
+        let grew = true;
+        while (grew) {
+          grew = false;
+          for (const row of previous) {
+            if (row.delegated_from_public_id && dead.has(row.delegated_from_public_id)
+                && !dead.has(row.public_id)) {
+              dead.add(row.public_id); grew = true;
+            }
+          }
+        }
+        return previous.map(row => dead.has(row.public_id) && !row.revoked_at
+          ? { ...row, revoked_at: now } : row);
+      });
+      const cascadeCount = result.cascade_count ?? 0;
       connectionsTitleRef.current?.focus();
-      setConfirmRevoke(null); setMessage(t('mcpConnections.revokedMessage', { name: key.name }));
+      setConfirmRevoke(null);
+      setMessage(cascadeCount
+        ? `${t('mcpConnections.revokedMessage', { name: key.name })} ${t('agentDelegation.delegatesCount', { count: cascadeCount })}`
+        : t('mcpConnections.revokedMessage', { name: key.name }));
     } catch (cause) { setError(cause instanceof Error ? cause.message : t('mcpConnections.revokeFailed')); }
     finally { setBusy(false); }
   };
@@ -177,6 +207,44 @@ export default function McpConnections() {
       setMessage(t(requireApproval ? 'agentApprovals.enabledMessage' : 'agentApprovals.disabledMessage'));
       setError('');
     } catch (cause) { setError(cause instanceof Error ? cause.message : t('agentApprovals.toggleFailed')); }
+  };
+
+  const toggleDelegation = async (key: McpKey, allow: boolean) => {
+    try {
+      const result = await withFallback(
+        api.patch<{ key: McpKey }>(`/api/mcp/keys/${encodeURIComponent(key.public_id)}/delegation`, { body: { allow_delegation: allow } }),
+        t('agentDelegation.toggleFailed'),
+      );
+      setKeys(previous => previous.map(row => row.public_id === key.public_id
+        ? { ...result.key, delegated_from_public_id: row.delegated_from_public_id ?? null } : row));
+      if (!allow) setDelegateFor(null);
+      setMessage(t(allow ? 'agentDelegation.enabledMessage' : 'agentDelegation.disabledMessage'));
+      setError('');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t('agentDelegation.toggleFailed')); }
+  };
+
+  const createDelegate = async (
+    key: McpKey,
+    request: { name: string; expiresDays: number; scopes: string[] },
+  ) => {
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const result = await withFallback(
+        api.post<McpCreateKeyResponse>(
+          `/api/mcp/keys/${encodeURIComponent(key.public_id)}/delegate`,
+          { body: {
+            name: request.name,
+            expires_days: request.expiresDays,
+            scopes: request.scopes.includes('write') ? ['read', 'write'] : ['read'],
+          } }),
+        t('agentDelegation.createFailed'),
+      );
+      setKeys(previous => [result.key, ...previous]);
+      setDelegateFor(null);
+      setToken(result.token); setVisible(false);
+      setMessage(t('agentDelegation.created'));
+      window.setTimeout(() => tokenRef.current?.focus(), 0);
+    } finally { setBusy(false); }
   };
 
   const saveBudgets = async (key: McpKey, values: KeyBudgetValues) => {
@@ -226,6 +294,8 @@ export default function McpConnections() {
           <label className="mcp-connections__checkbox"><input type="checkbox" checked={allowWrite} onChange={e => setAllowWrite(e.target.checked)} />{t('mcpConnections.allowWrite')}</label>
           <label className="mcp-connections__checkbox"><input type="checkbox" checked={requireApproval} onChange={e => setRequireApproval(e.target.checked)} />{t('agentApprovals.requireApproval')}</label>
           <p>{t('agentApprovals.requireApprovalHint')}</p>
+          <label className="mcp-connections__checkbox"><input type="checkbox" checked={allowDelegation} onChange={e => setAllowDelegation(e.target.checked)} />{t('agentDelegation.allowDelegation')}</label>
+          <p>{t('agentDelegation.allowDelegationHint')}</p>
           <button type="submit" disabled={!name.trim() || busy || Boolean(token)}>{busy ? t('mcpConnections.busy') : t('mcpConnections.createKey')}</button>
         </fieldset>
       </form>
@@ -241,8 +311,11 @@ export default function McpConnections() {
       </div>}
       <h4 ref={connectionsTitleRef} tabIndex={-1}>{t('mcpConnections.yourConnections')}</h4>
       {keys.length === 0 && <p>{t('mcpConnections.noKeys')}</p>}
-      <ul>{keys.map(key => <li key={key.public_id}>
-        <strong>{key.name}</strong> — {key.scopes.includes('write') ? t('mcpConnections.scopeWrite') : t('mcpConnections.scopeReadOnly')}
+      <ul>{keys.map(key => <li key={key.public_id} style={key.delegation_depth ? { marginLeft: `${Math.min(key.delegation_depth, 3) * 1.25}rem` } : undefined}>
+        <strong>{key.name}</strong>
+        {key.delegated_from_public_id && <DelegationChainLine
+          parentName={keys.find(row => row.public_id === key.delegated_from_public_id)?.name ?? key.delegated_from_public_id}
+          depth={key.delegation_depth ?? 1} />} — {key.scopes.includes('write') ? t('mcpConnections.scopeWrite') : t('mcpConnections.scopeReadOnly')}
         {key.workspace_id && <span> {t('mcpConnections.boundWorkspace', {
           name: workspaces.find(ws => ws.id === key.workspace_id)?.name ?? key.workspace_id,
         })}</span>}
@@ -253,6 +326,31 @@ export default function McpConnections() {
               onChange={e => void toggleApproval(key, e.target.checked)} />
             {t('agentApprovals.requireApproval')}
           </label>
+        )}
+        {!key.revoked_at && (
+          <label className="mcp-connections__checkbox">
+            <input type="checkbox" checked={Boolean(key.allow_delegation)} disabled={busy}
+              onChange={e => void toggleDelegation(key, e.target.checked)} />
+            {t('agentDelegation.allowDelegation')}
+          </label>
+        )}
+        {!key.revoked_at && key.allow_delegation && delegateFor !== key.public_id && (
+          <button type="button" disabled={busy || Boolean(token)}
+            onClick={() => setDelegateFor(key.public_id)}>
+            {t('agentDelegation.delegate')}
+          </button>
+        )}
+        {!key.revoked_at && delegateFor === key.public_id && (
+          <DelegateForm
+            scopeChoices={key.scopes.includes('write')
+              ? [{ value: 'write', label: t('agentDelegation.delegateWrite') }]
+              : []}
+            initialScopes={key.scopes.includes('write') ? ['write'] : []}
+            requireScope={false}
+            busy={busy}
+            onSubmit={request => createDelegate(key, request)}
+            onCancel={() => setDelegateFor(null)}
+          />
         )}
         {!key.revoked_at && <>
           <KeyBudgetGauge usage={key} />

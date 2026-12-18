@@ -1743,6 +1743,27 @@
       "obsidian_push": "Push Obsidian"
     }
   },
+  "agentDelegation": {
+    "allowDelegation": "Autoriser la délégation à un sous-agent",
+    "allowDelegationHint": "Cette clé pourra créer des délégués au mandat plus étroit : permissions incluses dans les siennes, budgets et expiration jamais supérieurs. Révoquer cette clé révoque ses délégués.",
+    "delegate": "Créer un délégué",
+    "delegateName": "Nom du délégué",
+    "delegateNamePlaceholder": "Ex. Sous-agent recherche",
+    "delegateExpiry": "Durée du mandat",
+    "delegateHint": "Le délégué hérite des budgets, de l'espace et du mode approbation de cette clé, sans jamais les dépasser. Tout est journalisé.",
+    "delegateWrite": "Autoriser l'écriture (dans le mandat)",
+    "delegateScopes": "Permissions du délégué (dans le mandat)",
+    "createDelegate": "Créer le délégué",
+    "cancel": "Annuler",
+    "created": "Délégué créé : copiez sa clé maintenant, elle ne sera plus affichée.",
+    "createFailed": "Création du délégué impossible.",
+    "enabledMessage": "Délégation autorisée pour cette clé.",
+    "disabledMessage": "Délégation désactivée : plus aucun nouveau délégué.",
+    "toggleFailed": "Changement de la délégation impossible.",
+    "delegatedFrom": "Délégué de « {{name}} » · niveau {{depth}}",
+    "delegatesCount": "{{count}} délégué(s) actif(s) : les révoquer suivra cette clé.",
+    "revokeCascadeWarning": "Ses délégués seront révoqués en cascade."
+  },
   "keyBudgets": {
     "legend": "Budgets quotidiens (optionnel)",
     "hint": "Plafond par jour (UTC). Vide = illimité. Au-delà du plafond, la clé est refusée jusqu'au lendemain.",

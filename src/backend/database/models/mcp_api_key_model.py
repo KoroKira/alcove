@@ -2,10 +2,11 @@ from sqlalchemy import ARRAY, Boolean, CheckConstraint, Column, String, DateTime
 from sqlalchemy import UUID as SQLUUID
 
 from .base_model import Base, BaseModel, SCHEMA_NAME
+from .delegation_columns import DelegationColumns
 from .key_budget_columns import KeyBudgetColumns
 
 
-class McpApiKey(Base, BaseModel, KeyBudgetColumns):
+class McpApiKey(Base, BaseModel, KeyBudgetColumns, DelegationColumns):
     """Machine-to-machine API key for the MCP endpoint.
 
     Separate from user web sessions (Keycloak/OIDC) — this is how non-browser
@@ -21,6 +22,10 @@ class McpApiKey(Base, BaseModel, KeyBudgetColumns):
     __table_args__ = (
         Index("ix_mcp_api_keys_owner_id", "owner_id"),
         Index("ix_mcp_api_keys_workspace_id", "workspace_id"),
+        Index("ix_mcp_api_keys_delegated_from_id", "delegated_from_id"),
+        # #275: mandate depth is bounded (see agent_delegation).
+        CheckConstraint("delegation_depth >= 0 AND delegation_depth <= 3",
+                        name="ck_mcp_api_keys_delegation_depth"),
         CheckConstraint("cardinality(scopes) > 0 AND scopes <@ ARRAY['read', 'write']::varchar[]",
                         name="ck_mcp_api_keys_scopes"),
         # #262: NULL ceiling = unlimited; a set ceiling is positive.

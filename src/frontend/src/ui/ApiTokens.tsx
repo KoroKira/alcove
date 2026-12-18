@@ -7,6 +7,7 @@ import {
   EMPTY_BUDGET_INPUTS, KeyBudgetEditor, KeyBudgetFields, KeyBudgetGauge,
   parseBudgetInputs, setBudgetValues, type KeyBudgetInputs, type KeyBudgetValues,
 } from './KeyBudgets';
+import { DelegateForm, DelegationChainLine } from './AgentDelegation';
 
 /** Scopes accepted by POST /api/v1/tokens (backend ALL_EXTERNAL_SCOPES). */
 const SCOPES: Array<{ value: ApiTokenScope; labelKey: string }> = [
@@ -35,6 +36,8 @@ export default function ApiTokens() {
   const [expiresDays, setExpiresDays] = useState('90');
   const [budgetInputs, setBudgetInputs] = useState<KeyBudgetInputs>(EMPTY_BUDGET_INPUTS);
   const [requireApproval, setRequireApproval] = useState(false);
+  const [allowDelegation, setAllowDelegation] = useState(false);
+  const [delegateFor, setDelegateFor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
   // The raw secret exists only here, between creation and dialog close.
@@ -89,12 +92,14 @@ export default function ApiTokens() {
         scopes: selectedScopes,
         expires_in_days: Number(expiresDays),
         require_approval: requireApproval,
+        allow_delegation: allowDelegation,
         ...setBudgetValues(budgets),
       });
       const { token: rawSecret, ...token } = created;
       setTokens(previous => [token, ...previous]);
       setName('');
       setRequireApproval(false);
+      setAllowDelegation(false);
       setBudgetInputs(EMPTY_BUDGET_INPUTS);
       setSecret(rawSecret);
       setSecretVisible(false);
@@ -131,9 +136,23 @@ export default function ApiTokens() {
     setBusy(true);
     try {
       await apiV1.revokeToken(token.id);
-      setTokens(previous => previous.map(row =>
-        row.id === token.id ? { ...row, revoked_at: new Date().toISOString() } : row,
-      ));
+      const now = new Date().toISOString();
+      setTokens(previous => {
+        // #275: delegates die with their mandant (cascade).
+        const dead = new Set([token.id]);
+        let grew = true;
+        while (grew) {
+          grew = false;
+          for (const row of previous) {
+            if (row.delegated_from_id && dead.has(row.delegated_from_id)
+                && !dead.has(row.id)) {
+              dead.add(row.id); grew = true;
+            }
+          }
+        }
+        return previous.map(row => dead.has(row.id) && !row.revoked_at
+          ? { ...row, revoked_at: now } : row);
+      });
       toast({ message: t('apiTokens.revokedMessage', { name: token.name }), tone: 'success' });
     } catch (cause) {
       toast({
@@ -158,6 +177,45 @@ export default function ApiTokens() {
         message: cause instanceof Error && cause.message ? cause.message : t('agentApprovals.toggleFailed'),
         tone: 'error',
       });
+    }
+  };
+
+  const toggleDelegation = async (token: ApiToken, allow: boolean) => {
+    try {
+      const updated = await apiV1.updateTokenDelegation(token.id, allow);
+      setTokens(previous => previous.map(row => row.id === token.id ? updated : row));
+      if (!allow) setDelegateFor(null);
+      toast({
+        message: t(allow ? 'agentDelegation.enabledMessage' : 'agentDelegation.disabledMessage'),
+        tone: 'success',
+      });
+    } catch (cause) {
+      toast({
+        message: cause instanceof Error && cause.message ? cause.message : t('agentDelegation.toggleFailed'),
+        tone: 'error',
+      });
+    }
+  };
+
+  const createDelegate = async (
+    token: ApiToken,
+    request: { name: string; expiresDays: number; scopes: string[] },
+  ) => {
+    setBusy(true);
+    try {
+      const created = await apiV1.delegateToken(token.id, {
+        name: request.name,
+        scopes: request.scopes,
+        expires_in_days: request.expiresDays,
+      });
+      const { token: rawSecret, ...delegate } = created;
+      setTokens(previous => [delegate, ...previous]);
+      setDelegateFor(null);
+      setSecret(rawSecret);
+      setSecretVisible(false);
+      toast({ message: t('agentDelegation.created'), tone: 'success' });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -241,6 +299,15 @@ export default function ApiTokens() {
               <span>{t('agentApprovals.requireApproval')}</span>
             </label>
             <p className="api-tokens__intro">{t('agentApprovals.requireApprovalHint')}</p>
+            <label className="api-tokens__scope">
+              <input
+                type="checkbox"
+                checked={allowDelegation}
+                onChange={event => setAllowDelegation(event.target.checked)}
+              />
+              <span>{t('agentDelegation.allowDelegation')}</span>
+            </label>
+            <p className="api-tokens__intro">{t('agentDelegation.allowDelegationHint')}</p>
             {formError && <p role="alert">{formError}</p>}
             <Button type="submit" loading={busy} disabled={!name.trim() || busy}>
               {busy ? t('apiTokens.creating') : t('apiTokens.create')}
@@ -255,9 +322,18 @@ export default function ApiTokens() {
               {tokens.map(token => {
                 const status = statusOf(token);
                 return (
-                  <li key={token.id} className="api-tokens__item">
+                  <li key={token.id} className="api-tokens__item"
+                    style={token.delegation_depth
+                      ? { marginLeft: `${Math.min(token.delegation_depth, 3) * 1.25}rem` }
+                      : undefined}>
                     <div className="api-tokens__item-head">
                       <strong>{token.name}</strong>
+                      {token.delegated_from_id && (
+                        <DelegationChainLine
+                          parentName={tokens.find(row => row.id === token.delegated_from_id)?.name ?? token.delegated_from_id}
+                          depth={token.delegation_depth ?? 1}
+                        />
+                      )}
                       <code>alcove_at_{token.token_prefix}_…</code>
                       <Badge tone={status.tone}>{status.label}</Badge>
                     </div>
@@ -294,6 +370,40 @@ export default function ApiTokens() {
                         />
                         <span>{t('agentApprovals.requireApproval')}</span>
                       </label>
+                    )}
+                    {!token.revoked_at && status.tone !== 'warning' && (
+                      <label className="api-tokens__scope">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(token.allow_delegation)}
+                          disabled={busy}
+                          onChange={event => void toggleDelegation(token, event.target.checked)}
+                        />
+                        <span>{t('agentDelegation.allowDelegation')}</span>
+                      </label>
+                    )}
+                    {!token.revoked_at && status.tone !== 'warning'
+                      && token.allow_delegation && delegateFor !== token.id && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => setDelegateFor(token.id)}
+                      >
+                        {t('agentDelegation.delegate')}
+                      </Button>
+                    )}
+                    {!token.revoked_at && delegateFor === token.id && (
+                      <DelegateForm
+                        scopeChoices={token.scopes.map(scope => ({
+                          value: scope,
+                          label: `${t(scopeLabelKey(scope))} (${scope})`,
+                        }))}
+                        initialScopes={[...token.scopes]}
+                        busy={busy}
+                        onSubmit={request => createDelegate(token, request)}
+                        onCancel={() => setDelegateFor(null)}
+                      />
                     )}
                     {!token.revoked_at && status.tone !== 'warning' && (
                       <Button

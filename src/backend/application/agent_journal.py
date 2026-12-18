@@ -39,6 +39,11 @@ from database.models.pad_model import PadStore
 SAFE_METADATA_KEYS = frozenset({
     "tool", "result", "pad_id", "version_id", "error_code",
     "key_kind", "budget", "used", "limit", "route",
+    # #275 delegation mandate link: ids, depth, scopes and expiry of
+    # the delegate, never secret material or arguments.
+    "parent_key_id", "delegate_key_id", "delegation_depth",
+    "delegate_scopes", "delegate_expires_at", "revoked_via",
+    "cascade_count",
 })
 
 RESULTS = frozenset({"success", "error", "denied"})
@@ -261,6 +266,13 @@ def serialize_event(
         "version_id": version_id,
         "diff_url": diff_url,
         "error_code": metadata.get("error_code"),
+        "parent_key_id": metadata.get("parent_key_id"),
+        "delegate_key_id": metadata.get("delegate_key_id"),
+        "delegation_depth": metadata.get("delegation_depth"),
+        "delegate_scopes": metadata.get("delegate_scopes"),
+        "delegate_expires_at": metadata.get("delegate_expires_at"),
+        "revoked_via": metadata.get("revoked_via"),
+        "cascade_count": metadata.get("cascade_count"),
         "prev_hash": event.prev_hash,
         "event_hash": event.event_hash,
     }
@@ -373,7 +385,9 @@ async def query_journal(
 CSV_FIELDS = (
     "at", "key_kind", "key_id", "key_name", "tool", "action", "result",
     "pad_id", "pad_title", "version_id", "diff_url", "error_code",
-    "prev_hash", "event_hash", "id",
+    "parent_key_id", "delegate_key_id", "delegation_depth",
+    "delegate_scopes", "delegate_expires_at", "revoked_via",
+    "cascade_count", "prev_hash", "event_hash", "id",
 )
 
 

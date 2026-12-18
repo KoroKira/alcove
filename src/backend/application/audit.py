@@ -18,6 +18,7 @@ async def record_audit(
     resource_id: Optional[UUID] = None,
     metadata: Optional[dict[str, Any]] = None,
     mcp_api_key_id: Optional[UUID] = None,
+    api_token_id: Optional[UUID] = None,
     chain: bool = False,
 ) -> AuditEventStore:
     """Append one audit event.
@@ -28,7 +29,11 @@ async def record_audit(
     """
     event = AuditEventStore(
         actor_user_id=principal.id if principal else None,
-        api_token_id=principal.token_id if principal and principal.is_api_token else None,
+        # #275: delegation events are attributed to the mandant token
+        # even when a browser session mints the delegate, so the
+        # journal filter by mandant shows the whole mandate chain.
+        api_token_id=api_token_id if api_token_id is not None else (
+            principal.token_id if principal and principal.is_api_token else None),
         mcp_api_key_id=mcp_api_key_id,
         action=action,
         resource_type=resource_type,

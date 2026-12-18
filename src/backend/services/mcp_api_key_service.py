@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from typing import Optional, Tuple
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models.mcp_api_key_model import McpApiKey
@@ -54,6 +54,11 @@ class McpPrincipal:
     key_name: str = ""
     # #260: True = write tools become human-approved proposals.
     require_approval: bool = False
+    # #275: delegation mandate of this key (depth 0 = owner-minted
+    # root). allow_delegation is the owner opt-in to mint delegates.
+    allow_delegation: bool = False
+    delegation_depth: int = 0
+    delegated_from_id: Optional[UUID] = None
 
 
 def normalize_scopes(scopes) -> list[str]:
@@ -99,6 +104,7 @@ async def create_api_key(
     daily_write_limit: Optional[int] = None,
     daily_pad_limit: Optional[int] = None,
     require_approval: bool = False,
+    allow_delegation: bool = False,
 ) -> Tuple[str, McpApiKey]:
     """Mint a new MCP API key bound to owner_id.
 
@@ -129,6 +135,7 @@ async def create_api_key(
         scopes=scopes,
         workspace_id=workspace_id,
         require_approval=bool(require_approval),
+        allow_delegation=bool(allow_delegation),
         **limits,
     )
     session.add(row)
@@ -191,11 +198,23 @@ async def verify_api_key_principal(session: AsyncSession, token: Optional[str]) 
             scopes = frozenset(s for s in scopes if s != "write")
             if not scopes:
                 return None
+    if getattr(row, "delegated_from_id", None) is not None:
+        # #275: a delegate lives only inside its mandant chain. A
+        # revoked/expired/narrowed ancestor kills it here even if the
+        # revocation cascade was somehow missed.
+        from application.agent_delegation import chain_is_active
+
+        if not await chain_is_active(session, McpApiKey, row):
+            return None
     row.last_used_at = datetime.now(timezone.utc)
     await session.commit()
-    return McpPrincipal(row.owner_id, scopes, workspace_id,
-                        key_id=row.id, key_name=row.name or "",
-                        require_approval=bool(getattr(row, "require_approval", False)))
+    return McpPrincipal(
+        row.owner_id, scopes, workspace_id,
+        key_id=row.id, key_name=row.name or "",
+        require_approval=bool(getattr(row, "require_approval", False)),
+        allow_delegation=bool(getattr(row, "allow_delegation", False)),
+        delegation_depth=int(getattr(row, "delegation_depth", 0) or 0),
+        delegated_from_id=getattr(row, "delegated_from_id", None))
 
 
 async def revoke_api_key(session: AsyncSession, public_id: str) -> bool:
@@ -208,6 +227,8 @@ async def revoke_api_key(session: AsyncSession, public_id: str) -> bool:
     # #260: a revoked key must not leave live proposals behind.
     from application.agent_approvals import cancel_for_credential
     await cancel_for_credential(session, source="mcp", credential_id=row.id)
+    # #275: revoking a mandant revokes its whole delegate subtree.
+    await _revoke_delegate_subtree(session, row, revoked_via="cascade")
     await session.commit()
     return True
 
@@ -230,6 +251,10 @@ async def rotate_api_key(
     row.revoked_at = datetime.now(timezone.utc)
     from application.agent_approvals import cancel_for_credential
     await cancel_for_credential(session, source="mcp", credential_id=row.id)
+    # #275: rotation is a revocation for delegates: the subtree is
+    # cascade-revoked rather than silently transferred to the new
+    # secret (rotation often means the old one leaked).
+    await _revoke_delegate_subtree(session, row, revoked_via="rotation")
 
     new_public_id, new_secret, new_secret_hash = _generate_key_material()
     new_row = McpApiKey(
@@ -244,9 +269,167 @@ async def rotate_api_key(
         daily_write_limit=getattr(row, "daily_write_limit", None),
         daily_pad_limit=getattr(row, "daily_pad_limit", None),
         require_approval=bool(getattr(row, "require_approval", False)),
+        # The replacement keeps the same mandate link and opt-in; it
+        # is a sibling of the revoked key, not a new root.
+        allow_delegation=bool(getattr(row, "allow_delegation", False)),
+        delegated_from_id=getattr(row, "delegated_from_id", None),
+        delegation_depth=int(getattr(row, "delegation_depth", 0) or 0),
     )
     session.add(new_row)
     await session.commit()
     await session.refresh(new_row)
     token = f"{_TOKEN_PREFIX}_{new_public_id}_{new_secret}"
     return token, new_row
+
+
+
+async def _revoke_delegate_subtree(
+    session: AsyncSession, row: McpApiKey, *, revoked_via: str,
+) -> list:
+    """Cascade-revoke every live delegate below ``row`` (#275).
+
+    Each cascade revocation cancels the delegate's pending proposals
+    and lands in the chained agent journal with its mandate link, so
+    the owner can reconstruct why a sub-key died. Caller commits.
+    """
+    from application.agent_approvals import cancel_for_credential
+    from application.agent_delegation import mandate_metadata, revoke_descendants
+    from application.audit import record_audit
+    from application.principal import Principal
+
+    revoked = await revoke_descendants(session, McpApiKey, row)
+    by_id = {row.id: row, **{child.id: child for child in revoked}}
+    for child in revoked:
+        await cancel_for_credential(session, source="mcp", credential_id=child.id)
+        parent = by_id.get(child.delegated_from_id)
+        await record_audit(
+            session, Principal(id=row.owner_id),
+            action="mcp_key.revoked", resource_type="mcp_api_key",
+            resource_id=child.id,
+            metadata={
+                "tool": "mcp_key.revoked", "result": "success",
+                "key_kind": "mcp", "revoked_via": revoked_via,
+                **mandate_metadata(
+                    parent_public_id=parent.public_id if parent else "",
+                    depth=int(child.delegation_depth or 0),
+                    scopes=child.scopes or [],
+                    expires_at=child.expires_at),
+            },
+            mcp_api_key_id=child.id, chain=True,
+        )
+    return revoked
+
+
+async def delegate_api_key(
+    session: AsyncSession,
+    parent: McpApiKey,
+    *,
+    name: str,
+    scopes,
+    expires_at: Optional[datetime],
+    daily_call_limit: Optional[int] = None,
+    daily_write_limit: Optional[int] = None,
+    daily_pad_limit: Optional[int] = None,
+    require_approval: Optional[bool] = None,
+    allow_delegation: bool = False,
+) -> Tuple[str, McpApiKey]:
+    """Mint a delegate key inside ``parent``'s mandate (#275).
+
+    The mandate rules live in application.agent_delegation; any
+    escalation (scope, budget, expiry, dropped approval, delegation
+    not opted in, depth/capacity) is journaled as a chained denial
+    and raised as DelegationError. The workspace binding is inherited
+    exactly. Returns (plaintext_token, row), shown once.
+    """
+    from application.agent_delegation import (
+        DelegationError, assert_ancestors_allow_delegation,
+        assert_delegate_capacity, mandate_metadata, validate_mandate,
+    )
+    from application.audit import record_audit
+    from application.principal import Principal
+
+    clean_name = " ".join(str(name or "").split())
+    requested = list(scopes) if isinstance(scopes, (list, tuple, set)) else []
+    try:
+        if not 1 <= len(clean_name) <= 120:
+            raise DelegationError(
+                "invalid_name",
+                "Delegate name must contain between 1 and 120 characters")
+        limits = validate_limits(
+            daily_call_limit, daily_write_limit, daily_pad_limit)
+        mandate = validate_mandate(
+            parent, scopes=requested, expires_at=expires_at,
+            limits=limits, require_approval=require_approval,
+            allow_delegation=allow_delegation)
+        await assert_ancestors_allow_delegation(session, McpApiKey, parent)
+        await assert_delegate_capacity(session, McpApiKey, parent.id)
+        now = datetime.now(timezone.utc)
+        active = (await session.execute(
+            select(func.count()).select_from(McpApiKey).where(
+                McpApiKey.owner_id == parent.owner_id,
+                McpApiKey.revoked_at.is_(None),
+                or_(McpApiKey.expires_at.is_(None),
+                    McpApiKey.expires_at > now),
+            ))).scalar_one()
+        if active >= 20:
+            raise DelegationError(
+                "key_limit",
+                "Revoke an unused connection before creating another "
+                "(limit: 20)")
+    except DelegationError as error:
+        await record_audit(
+            session, Principal(id=parent.owner_id),
+            action="mcp_key.delegation_denied",
+            resource_type="mcp_api_key", resource_id=parent.id,
+            metadata={
+                "tool": "mcp_key.delegation_denied", "result": "denied",
+                "key_kind": "mcp", "error_code": error.code,
+                **mandate_metadata(
+                    parent_public_id=parent.public_id,
+                    depth=int(getattr(parent, "delegation_depth", 0) or 0) + 1,
+                    scopes=requested, expires_at=expires_at),
+            },
+            mcp_api_key_id=parent.id, chain=True,
+        )
+        await session.commit()
+        raise
+    except ValueError as error:
+        raise DelegationError("invalid_mandate", str(error)) from error
+
+    public_id, secret, secret_hash = _generate_key_material()
+    row = McpApiKey(
+        owner_id=parent.owner_id,
+        public_id=public_id,
+        secret_hash=secret_hash,
+        name=clean_name,
+        expires_at=mandate["expires_at"],
+        scopes=mandate["scopes"],
+        workspace_id=mandate["workspace_id"],
+        require_approval=mandate["require_approval"],
+        allow_delegation=mandate["allow_delegation"],
+        delegated_from_id=parent.id,
+        delegation_depth=mandate["delegation_depth"],
+        daily_call_limit=mandate["daily_call_limit"],
+        daily_write_limit=mandate["daily_write_limit"],
+        daily_pad_limit=mandate["daily_pad_limit"],
+    )
+    session.add(row)
+    await session.flush()
+    await record_audit(
+        session, Principal(id=parent.owner_id),
+        action="mcp_key.delegated", resource_type="mcp_api_key",
+        resource_id=row.id,
+        metadata={
+            "tool": "mcp_key.delegated", "result": "success",
+            "key_kind": "mcp", "delegate_key_id": row.public_id,
+            **mandate_metadata(
+                parent_public_id=parent.public_id,
+                depth=mandate["delegation_depth"],
+                scopes=mandate["scopes"],
+                expires_at=mandate["expires_at"]),
+        },
+        mcp_api_key_id=parent.id, chain=True,
+    )
+    await session.commit()
+    await session.refresh(row)
+    return f"{_TOKEN_PREFIX}_{public_id}_{secret}", row

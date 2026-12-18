@@ -312,6 +312,10 @@ export interface ApiToken {
   daily_pad_limit?: number | null;
   /** #260: pad writes wait for human approval. */
   require_approval?: boolean;
+  /** #275: delegation mandate link (depth 0 / null parent = root). */
+  allow_delegation?: boolean;
+  delegation_depth?: number;
+  delegated_from_id?: string | null;
   calls_today?: number;
   writes_today?: number;
   pads_today?: number;
@@ -331,6 +335,14 @@ export interface ApiTokenCreateRequest {
   daily_write_limit?: number | null;
   daily_pad_limit?: number | null;
   require_approval?: boolean;
+  allow_delegation?: boolean;
+}
+
+export interface ApiTokenDelegateRequest {
+  name: string;
+  scopes?: string[];
+  expires_in_days?: number;
+  allow_delegation?: boolean;
 }
 
 export interface ApiTokenBudgetsRequest {
@@ -466,6 +478,11 @@ export const apiV1 = {
   // #260: toggle human-approval proposal mode.
   updateTokenApproval: (tokenId: string, requireApproval: boolean, options?: ApiRequestOptions) =>
     api.patch<ApiToken>(`${v1}/tokens/${encodeURIComponent(tokenId)}/approval`, { ...options, body: { require_approval: requireApproval } }),
+  // #275: delegation opt-in + bounded delegate minting.
+  updateTokenDelegation: (tokenId: string, allowDelegation: boolean, options?: ApiRequestOptions) =>
+    api.patch<ApiToken>(`${v1}/tokens/${encodeURIComponent(tokenId)}/delegation`, { ...options, body: { allow_delegation: allowDelegation } }),
+  delegateToken: (tokenId: string, body: ApiTokenDelegateRequest, options?: ApiRequestOptions) =>
+    api.post<ApiTokenCreated>(`${v1}/tokens/${encodeURIComponent(tokenId)}/delegate`, { ...options, body }),
   // Fine-grained sharing (#63): pad/folder grants, expiry, guest links.
   listPadMembers: (padId: string, options?: ApiRequestOptions) =>
     api.get<ApiPadMember[]>(`${v1}/pads/${encodeURIComponent(padId)}/members`, options),
