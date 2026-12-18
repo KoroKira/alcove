@@ -1635,6 +1635,8 @@
   },
   "settings": {
     "title": "Ajustes",
+    "language": "Idioma",
+    "languageHint": "Elige el idioma de la interfaz. La elección se guarda en este dispositivo.",
     "embed": "Ajustes de inserción",
     "embedLockTime": "Tiempo de bloqueo de inserciones: {{ms}} ms",
     "theme": "Tema",

@@ -44,8 +44,9 @@ import {
   User,
   Settings,
   Archive,
+  Globe,
 } from 'lucide-react';
-import { LANGUAGES, setLanguage, type LangCode } from '../i18n';
+import { LANGUAGES, normalizeLang, setLanguage, type LangCode } from '../i18n';
 import { useDueFlashcards } from '../hooks/useDueFlashcards';
 import type { BulkDeleteResult, Tab } from '../hooks/usePadTabs';
 import TabContextMenu from './TabContextMenu';
@@ -205,6 +206,8 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [tagsExpanded, setTagsExpanded] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const currentLanguage = normalizeLang(i18n.language) ?? 'fr';
 
   // Flashcards due today: server count (fetchStats, the same source as
   // ReviewDashboard) via useDueFlashcards. Was counting the legacy
@@ -928,6 +931,36 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           {onFlashcardStudio && <button role="menuitem" onClick={() => { onFlashcardStudio(); setToolsOpen(false); }}><BookOpen size={15} />{t('sidebar.flashcards')}{dueFlashcards > 0 && <Badge tone="accent">{dueFlashcards}</Badge>}</button>}
           {onReviewDashboard && <button role="menuitem" onClick={() => { onReviewDashboard(); setToolsOpen(false); }}><GraduationCap size={15} />{t('sidebar.review')}</button>}
           {onLibraryHealth && <button role="menuitem" onClick={() => { onLibraryHealth(); setToolsOpen(false); }}><Copy size={15} />{t('sidebar.libraryHealth')}</button>}
+          <button
+            role="menuitem"
+            aria-expanded={languageOpen}
+            aria-haspopup="true"
+            onClick={() => setLanguageOpen(v => !v)}
+          >
+            <Globe size={15} />
+            <span>{t('settings.language')}</span>
+            <span className="pad-sidebar__tools-lang-code">{LANGUAGES[currentLanguage].shortCode}</span>
+            <ChevronDown size={14} className={languageOpen ? 'pad-sidebar__tools-chevron--open' : undefined} />
+          </button>
+          {languageOpen && (
+            <div className="pad-sidebar__language-options" role="group" aria-label={t('settings.language')}>
+              {(Object.entries(LANGUAGES) as [LangCode, { label: string; shortCode: string }][]).map(([code, { label, shortCode }]) => (
+                <button
+                  key={code}
+                  role="menuitemradio"
+                  aria-checked={currentLanguage === code}
+                  lang={code}
+                  onClick={() => { setLanguage(code); setLanguageOpen(false); setToolsOpen(false); }}
+                >
+                  <span className="pad-sidebar__language-check" aria-hidden="true">
+                    {currentLanguage === code && <Check size={14} />}
+                  </span>
+                  <span>{label}</span>
+                  <span className="pad-sidebar__tools-lang-code">{shortCode}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -968,40 +1001,18 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
             <Zap size={15} />
           </IconButton>
         )}
-        <IconButton size="sm" label={t('sidebar.tools')} className={toolsOpen ? 'pad-sidebar__icon-btn--active' : undefined} onClick={() => setToolsOpen(v => !v)} aria-expanded={toolsOpen}>
+        <IconButton size="sm" label={t('sidebar.tools')} className={toolsOpen ? 'pad-sidebar__icon-btn--active' : undefined} onClick={() => { setToolsOpen(v => !v); setLanguageOpen(false); }} aria-expanded={toolsOpen}>
           <MoreHorizontal size={16} />
         </IconButton>
-      </div>
-
-      {/* Langue, apparence et raccourcis. */}
-      <div className="pad-sidebar__bottom-bar">
-        {/* Language picker (compact flags) */}
-        <div className="pad-sidebar__lang-compact">
-          {(Object.entries(LANGUAGES) as [LangCode, { label: string; flag: string }][]).map(([code, { flag, label }]) => (
-            <button
-              key={code}
-              className={`pad-sidebar__lang-flag${i18n.language.startsWith(code) ? ' pad-sidebar__lang-flag--active' : ''}`}
-              title={label}
-              aria-label={label}
-              aria-pressed={i18n.language.startsWith(code)}
-              onClick={() => setLanguage(code)}
-            >
-              <span aria-hidden="true">{flag}</span>
-              <span className="pad-sidebar__lang-code">{code === 'zh-CN' ? 'ZH' : code.toUpperCase()}</span>
-            </button>
-          ))}
-        </div>
-
+        <span className="pad-sidebar__bottom-spacer" />
         {nav && (
           <IconButton size="sm" label={t('nav.appearance')} onClick={nav.onTheme}>
-            <Palette size={14} />
+            <Palette size={15} />
           </IconButton>
         )}
-
-        {/* Shortcuts */}
         {onShortcuts && (
           <IconButton size="sm" label={t('sidebar.shortcuts')} onClick={onShortcuts}>
-            <Keyboard size={14} />
+            <Keyboard size={15} />
           </IconButton>
         )}
       </div>

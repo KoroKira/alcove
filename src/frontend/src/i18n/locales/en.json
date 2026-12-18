@@ -1635,6 +1635,8 @@
   },
   "settings": {
     "title": "Settings",
+    "language": "Language",
+    "languageHint": "Choose the interface language. Your choice is kept on this device.",
     "embed": "Embed settings",
     "embedLockTime": "Embed lock time: {{ms}} ms",
     "theme": "Theme",

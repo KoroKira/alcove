@@ -16,6 +16,7 @@ import { downloadTheme } from "../themes/community";
 import { UserSettings } from "./types";
 import { DEFAULT_SETTINGS } from "../constants";
 import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
+import { LANGUAGES, normalizeLang, setLanguage, type LangCode } from "../i18n";
 
 import "./SettingsDialog.scss";
 
@@ -28,8 +29,10 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
   excalidrawAPI,
   onClose,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const embedLockId = useId();
+  const languageId = useId();
+  const currentLanguage = normalizeLang(i18n.language) ?? "fr";
   const [modalIsShown, setModalIsShown] = useState(true);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [currentTheme, setCurrentTheme] = useState<Theme>(loadSavedTheme);
@@ -117,6 +120,25 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
         </div>
       </div>
       )}
+      <div className="settings-dialog__section">
+        <h3 className="settings-dialog__section-title">{t('settings.language')}</h3>
+        <p className="settings-dialog__hint">{t('settings.languageHint')}</p>
+        <label className="settings-dialog__label" htmlFor={languageId}>
+          {t('settings.language')}
+        </label>
+        <select
+          id={languageId}
+          className="settings-dialog__select"
+          value={currentLanguage}
+          onChange={(event) => setLanguage(event.target.value as LangCode)}
+        >
+          {(Object.entries(LANGUAGES) as [LangCode, { label: string; shortCode: string }][]).map(([code, { label, shortCode }]) => (
+            <option key={code} value={code} lang={code}>
+              {label} ({shortCode})
+            </option>
+          ))}
+        </select>
+      </div>
       <div className="settings-dialog__section">
         <h3 className="settings-dialog__section-title">{t('settings.theme')}</h3>
         <p className="settings-dialog__hint">{t('settings.themeHint')}</p>

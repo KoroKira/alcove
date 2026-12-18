@@ -1635,6 +1635,8 @@
   },
   "settings": {
     "title": "Einstellungen",
+    "language": "Sprache",
+    "languageHint": "Wählen Sie die Sprache der Oberfläche. Die Auswahl bleibt auf diesem Gerät gespeichert.",
     "embed": "Einbettungseinstellungen",
     "embedLockTime": "Sperrzeit für Einbettungen: {{ms}} ms",
     "theme": "Theme",

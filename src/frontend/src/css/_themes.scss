@@ -256,16 +256,12 @@ html[data-dark="0"] {
   .pad-sidebar__bottom {
     border-top-color: rgba(0, 0, 0, 0.08);
   }
-  .pad-sidebar__bottom-bar {
-    border-top-color: rgba(0, 0, 0, 0.08);
-  }
   .pad-sidebar__bar-btn {
     background: rgba(0, 0, 0, 0.05);
     border-color: rgba(0, 0, 0, 0.1);
     color: var(--ap-text2);
     &:hover { background: rgba(0, 0, 0, 0.1); color: var(--ap-text0); }
   }
-  .pad-sidebar__lang-flag { opacity: 0.5; &--active { opacity: 1; } }
 
   /* Kanban buttons */
   .kanban__col-add {
