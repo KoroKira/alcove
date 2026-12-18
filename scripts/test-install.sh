@@ -93,6 +93,12 @@ OUT="$(bash "$SCRIPT_DIR/install.sh" uninstall --dry-run --purge --confirm-purge
 check "purge dry-run mentions marker check" grep -q 'marker-checked' <<<"$OUT"
 check "purge dry-run kept data" test -e "$TMP/data/keep-me"
 check_not "rollback without image refused" bash "$SCRIPT_DIR/install.sh" rollback --dry-run
+check_not "upgrade without image refused" bash "$SCRIPT_DIR/install.sh" upgrade --dry-run
+OUT="$(bash "$SCRIPT_DIR/install.sh" upgrade --dry-run --image ghcr.io/korokira/alcove:sha-1111111111111111111111111111111111111111)"
+check "upgrade dry-run plans backup + health + auto-rollback" grep -q 'roll back automatically' <<<"$OUT"
+check "upgrade dry-run keeps data" grep -q 'Databases and data untouched' <<<"$OUT"
+CURRENT_IMAGE="$(sed -n 's/^ALCOVE_IMAGE=//p' "$ALCOVE_ENV_FILE" | tail -n 1)"
+check_not "upgrade to the running image refused" bash "$SCRIPT_DIR/install.sh" upgrade --dry-run --image "$CURRENT_IMAGE"
 OUT="$(bash "$SCRIPT_DIR/install.sh" rollback --dry-run --image ghcr.io/korokira/alcove:sha-0000000000000000000000000000000000000000)"
 check "rollback dry-run keeps data" grep -q 'Databases and data untouched' <<<"$OUT"
 

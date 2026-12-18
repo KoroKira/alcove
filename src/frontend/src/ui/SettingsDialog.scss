@@ -46,3 +46,16 @@
   gap: 8px;
   margin-top: 10px;
 }
+
+.settings-dialog__about-version {
+  color: var(--ap-text1);
+  font-size: var(--ap-text-base);
+  margin: 0 0 6px;
+}
+
+.settings-dialog__about-build {
+  color: var(--ap-text2);
+  font-family: var(--ap-font-mono, monospace);
+  font-size: var(--ap-text-xs);
+  margin-left: 8px;
+}

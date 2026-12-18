@@ -1638,7 +1638,11 @@
     "embed": "Ajustes de inserción",
     "embedLockTime": "Tiempo de bloqueo de inserciones: {{ms}} ms",
     "theme": "Tema",
-    "themeHint": "Importa un tema de la comunidad, exporta el tema actual o vuelve al tema Alcove."
+    "themeHint": "Importa un tema de la comunidad, exporta el tema actual o vuelve al tema Alcove.",
+    "about": "Acerca de Alcove",
+    "version": "Alcove, versión {{version}}",
+    "build": "compilación {{build}}",
+    "supportHint": "Canal estable: versiones etiquetadas. Ventana de soporte y avisos de seguridad: ver support.json y docs/VERSIONS_SUPPORT.md en el repositorio. Las correcciones de seguridad se anuncian en el diario de seguridad del repositorio; no hay guardia 24/7."
   },
   "apiTokens": {
     "title": "Tokens de API",

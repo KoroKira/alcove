@@ -23,13 +23,18 @@ release-signature state is in [docs/SUPPLY_CHAIN.md](docs/SUPPLY_CHAIN.md).
 
 ## Supported versions
 
-| Version | Supported |
-|---|---|
-| Latest release and `main` | Yes — security fixes land here |
-| Anything older | No — upgrade; there is no backport promise |
-
-Alcove is a single-maintainer project. Fixes are released as a new version;
-running an old version is running unsupported.
+Channels, dated support windows and security notifications are defined
+in [docs/VERSIONS_SUPPORT.md](docs/VERSIONS_SUPPORT.md), with the
+machine-readable per-version dates in [`support.json`](support.json).
+In short: the **stable channel** is tagged releases; each stable
+release is supported at least **12 months** from its release date and
+at least 90 days after its successor, with the guaranteed minimum end
+date published per version (`1.0.0`: until at least 2027-07-06).
+Security fixes ship as a new stable release and are announced in
+[docs/SECURITY_JOURNAL.md](docs/SECURITY_JOURNAL.md) and GitHub
+Security Advisories; there is no backport promise and no 24/7 on-call.
+Check your version in Settings → About. Running a version past its
+`support_until` date is running unsupported.
 
 ## Scope & deployment model
 

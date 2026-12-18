@@ -8,6 +8,7 @@ import AgentApprovals from "./AgentApprovals";
 import InvitationsAdmin from "./InvitationsAdmin";
 import RestoreArchive from "./RestoreArchive";
 import AccountErasure from "./AccountErasure";
+import AboutAlcove from "./AboutAlcove";
 import ThemeImportPanel from "./ThemeImportPanel";
 import { Button } from "./primitives";
 import { applyTheme, getTheme, loadSavedTheme, type Theme } from "../themes";
@@ -145,6 +146,7 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
         <RestoreArchive />
         <AccountErasure />
       </div>
+      <AboutAlcove />
     </div>
   );
 

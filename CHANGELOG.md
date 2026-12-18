@@ -48,6 +48,19 @@ internationalisation and agent tooling, merged PR by PR with green CI.
 
 ### Added
 
+- **Supported versions and security notifications** (#271): Settings →
+  About shows the running version and build id (baked from the package
+  SemVer and `ALCOVE_BUILD_ID`; `/api/ops/health` reports the same build
+  instead of `unknown`). Stable channel, dated support window (at
+  least 12 months per release, 90 days after the successor; `1.0.0`
+  until at least 2027-07-06) and notification channels are defined in
+  docs/VERSIONS_SUPPORT.md with machine-readable `support.json`
+  (validated in CI) and a dated docs/SECURITY_JOURNAL.md. No backport
+  promise, no 24/7 on-call, no in-app phone-home. `install.sh` gains a
+  tested `upgrade` command (verified backup first, health gate,
+  automatic rollback on failure) and `status` prints the pinned image
+  and running version.
+
 - **Per-key daily budgets** (#262): MCP keys and API tokens accept
   optional daily ceilings for calls, writes and pads created (UTC day,
   unset = unlimited, existing keys untouched), set at creation or

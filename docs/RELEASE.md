@@ -39,6 +39,13 @@ backup, and a ready rollback — and zero data loss.**
       and images are **not signed yet** (no signing key; see
       SUPPLY_CHAIN.md). Never imply signed artefacts before the signing
       decision is taken and proven on a real release.
+- [ ] `support.json` updated: new version row (release date,
+      `support_until` = release + 12 months minimum), previous rows
+      still honour the 90-days-after-successor rule;
+      `python3 scripts/check-support-policy.py` green. Security fixes
+      in this release get a dated [SECURITY_JOURNAL.md](SECURITY_JOURNAL.md)
+      entry and, once published, a GitHub Security Advisory
+      ([VERSIONS_SUPPORT.md](VERSIONS_SUPPORT.md)).
 - [ ] `security.txt` not expired (both copies:
       `src/frontend/public/.well-known/security.txt` and
       `docs/landing/.well-known/security.txt`); renew the `Expires:`

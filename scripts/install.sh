@@ -67,6 +67,7 @@ Usage:
   bash scripts/install.sh [install] --domain <host> --admin-email <email> [options]
   bash scripts/install.sh status
   bash scripts/install.sh backup
+  bash scripts/install.sh upgrade --image <new-image> [--skip-backup]
   bash scripts/install.sh rollback --image <previous-image>
   bash scripts/install.sh uninstall [--purge --confirm-purge] [--dry-run]
 
@@ -113,7 +114,7 @@ EOF
 # ---------------------------------------------------------------- arguments
 if [ $# -gt 0 ]; then
   case "$1" in
-    install|status|backup|rollback|uninstall) COMMAND="$1"; shift ;;
+    install|status|backup|upgrade|rollback|uninstall) COMMAND="$1"; shift ;;
     -h|--help|help) usage; exit 0 ;;
     -*) COMMAND="install" ;;
     *) die "Unknown command: $1 (try --help)" ;;
@@ -796,6 +797,13 @@ cmd_status() {
   DOMAIN="${EXISTING_FRONTEND_URL#https://}"
   AUTH_DOMAIN="${EXISTING_OIDC_URL#https://}"
   compose ps
+  log "Pinned image: $(env_get ALCOVE_IMAGE)"
+  local version
+  version="$(curl --fail --silent --max-time 10 \
+    "http://127.0.0.1:$APP_PORT/api/ops/health" 2>/dev/null \
+    | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+  log "Running version/build: ${version:-unknown (app not answering)}"
+  log "Support window for your version: support.json / docs/VERSIONS_SUPPORT.md"
   if curl --fail --silent --max-time 10 "http://127.0.0.1:$APP_PORT/api/app/config" >/dev/null; then
     log "App config: OK (http://127.0.0.1:$APP_PORT)"
   else
@@ -818,6 +826,59 @@ cmd_backup() {
   [ -r "$ENV_FILE" ] || die "No $ENV_FILE: Alcove is not installed here yet."
   SKIP_BACKUP=false
   run_initial_backup
+}
+
+cmd_upgrade() {
+  # Supported upgrade path (issue #271, docs/VERSIONS_SUPPORT.md):
+  # verified backup first, previous image recorded, app container only,
+  # health gate, automatic rollback to the previous image on failure.
+  # Databases and data are never touched.
+  load_existing_env
+  [ -r "$ENV_FILE" ] || die "No $ENV_FILE: Alcove is not installed here yet."
+  [ -n "$ROLLBACK_IMAGE" ] || die "upgrade needs --image <new-image> (pin a stable release: digest or sha-<commit> tag, see docs/VERSIONS_SUPPORT.md)."
+  local previous
+  previous="$(env_get ALCOVE_IMAGE)"
+  [ -n "$previous" ] || die "No ALCOVE_IMAGE in $ENV_FILE: cannot record the current image for rollback."
+  if [ "$ROLLBACK_IMAGE" = "$previous" ]; then
+    die "Already running $previous: nothing to upgrade. Pick the new stable image."
+  fi
+  case "$ROLLBACK_IMAGE" in
+    *:main|*:latest|*:main@*|*:latest@*)
+      warn "Floating tag $ROLLBACK_IMAGE: you will not know exactly which build you run. Pin a digest or sha-<commit> tag (docs/VERSIONS_SUPPORT.md)." ;;
+  esac
+  if [ "$DRY_RUN" = true ]; then
+    log "Dry run: would back up, then set ALCOVE_IMAGE from $previous to $ROLLBACK_IMAGE, restart pad only, wait for health, and roll back automatically to $previous if health fails. Databases and data untouched."
+    return 0
+  fi
+  if [ "$SKIP_BACKUP" = true ]; then
+    warn "Skipping the pre-upgrade backup (--skip-backup): rollback restores the image, not data written by the new version."
+  else
+    run_initial_backup
+  fi
+  cp "$ENV_FILE" "$ENV_FILE.pre-upgrade-$(date -u +%Y%m%dT%H%M%SZ)"
+  chmod 600 "$ENV_FILE".pre-upgrade-*
+  env_set ALCOVE_IMAGE "$ROLLBACK_IMAGE"
+  log "Upgrading Alcove image: $previous -> $ROLLBACK_IMAGE (data and databases untouched)."
+  if ! compose pull pad; then
+    env_set ALCOVE_IMAGE "$previous"
+    die "Pull of $ROLLBACK_IMAGE failed; ALCOVE_IMAGE restored to $previous, nothing was restarted."
+  fi
+  compose up -d --no-deps pad
+  DOMAIN="${EXISTING_FRONTEND_URL#https://}"
+  AUTH_DOMAIN="${EXISTING_OIDC_URL#https://}"
+  if ( wait_healthy ); then
+    log "Upgrade complete: now running $ROLLBACK_IMAGE."
+    log "Rollback if needed: bash scripts/install.sh rollback --image $previous"
+    log "Previous .env kept next to $ENV_FILE (contains secrets, delete when sure)."
+    return 0
+  fi
+  warn "New image did not become healthy: rolling back automatically to $previous."
+  env_set ALCOVE_IMAGE "$previous"
+  compose up -d --no-deps pad
+  if ( wait_healthy ); then
+    die "Upgrade to $ROLLBACK_IMAGE failed its health check and was rolled back to $previous (healthy again). Data untouched; pre-upgrade backup and .env copy kept."
+  fi
+  die "Upgrade to $ROLLBACK_IMAGE failed AND rollback to $previous did not become healthy. Data untouched; restore from the pre-upgrade backup (docs/BACKUPS.md) and check compose logs."
 }
 
 cmd_rollback() {
@@ -880,6 +941,7 @@ case "$COMMAND" in
   install) cmd_install ;;
   status) cmd_status ;;
   backup) cmd_backup ;;
+  upgrade) cmd_upgrade ;;
   rollback) cmd_rollback ;;
   uninstall) cmd_uninstall ;;
 esac

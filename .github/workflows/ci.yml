@@ -63,6 +63,13 @@ jobs:
           diff -r "$RUNNER_TEMP/sbom-a" "$RUNNER_TEMP/sbom-b"
           echo "SBOMs reproducible: backend/frontend/images byte-identical across runs"
 
+      # Issue #271: support.json must honour the published support
+      # window (>= 12 months per stable release, dated per version).
+      - name: Support policy check
+        run: |
+          python scripts/test-support-policy.py
+          python scripts/check-support-policy.py
+
       # Issue #110: restore-drill scratch image must stay the production
       # pgvector pin (a plain postgres image cannot restore prod dumps).
       - name: Restore drill image guard
