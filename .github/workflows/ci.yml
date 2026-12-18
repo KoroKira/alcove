@@ -70,6 +70,13 @@ jobs:
           python scripts/test-support-policy.py
           python scripts/check-support-policy.py
 
+      # Issue #253: trust-pack wording guard (no unproven compliance
+      # claim in the legal qualification dossier).
+      - name: Trust wording guard
+        run: |
+          python scripts/test-trust-wording.py
+          python scripts/check-trust-wording.py
+
       # Issue #110: restore-drill scratch image must stay the production
       # pgvector pin (a plain postgres image cannot restore prod dumps).
       - name: Restore drill image guard

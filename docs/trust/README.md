@@ -63,6 +63,7 @@ daté ».
 | [DPA-TYPE.md](DPA-TYPE.md) | Brouillon d'accord de sous-traitance type (RGPD art. 28) pour installation et infogérance. |
 | [RGPD-KIT.md](RGPD-KIT.md) | Kit client RGPD : registre modèle, aide AIPD, runbooks droits et violation. |
 | [AI-ACT-ART50.md](AI-ACT-ART50.md) | Transparence AI Act art. 50, provenance, fiche système, registre des modèles et connecteurs, usages interdits. |
+| [QUALIFICATION-JURIDIQUE.md](QUALIFICATION-JURIDIQUE.md) | Dossier prêt à remettre à un juriste/DPO : faits, rôles probables par offre (RGPD, AI Act, CRA, Data Act, NIS2), wording autorisé/interdit, questions numérotées, risques avant qualification. Brouillon, aucune conformité revendiquée. |
 
 Documents existants auxquels ce dossier renvoie sans les dupliquer :
 [export utilisateur](../EXPORT.md), [sauvegardes](../BACKUPS.md),
@@ -83,6 +84,6 @@ c'est [RETENTION-DONNEES.md](RETENTION-DONNEES.md) qui couvre ce sujet.
 3. La qualification juridique des trois offres (rôles RGPD, fournisseur ou
    déployeur AI Act, fabricant ou steward CRA, service de traitement de
    données Data Act) reste à valider par un juriste/DPO externe avant la
-   première vente. Ce dossier prépare cette relecture, il ne la remplace pas.
+   première vente. Ce dossier prépare cette relecture, il ne la remplace pas. Le dossier à remettre au juriste est [QUALIFICATION-JURIDIQUE.md](QUALIFICATION-JURIDIQUE.md).
 4. Révision du dossier : à chaque release qui change un fait cité, et au
    minimum à chaque revue trimestrielle pendant la phase pilotes.
