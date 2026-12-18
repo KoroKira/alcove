@@ -43,13 +43,12 @@ bloqueurs pour un test entre amis.
 - Webview système, pas de Chromium embarqué : WebView2 (Windows),
   WKWebView (macOS), WebKitGTK 4.1 (Linux). Le rendu peut donc différer
   d'un OS à l'autre ; seul Linux a été exercé ici.
-- Capabilities : `core:default` accordé à la fenêtre `main` **et aux
-  origines distantes** `app-alcove.codicam.fr` / `demo-alcove.codicam.fr`.
-  `core:default` couvre notamment menu, tray, window, event, image, path
-  (vérifié dans le manifeste ACL généré au build). Le lanceur n'utilise
-  aucun IPC : cette surface est inutile et devrait être retirée (au
-  minimum le bloc `remote`) avant toute distribution. `csp: null` aussi :
-  à resserrer pour la page locale.
+- Capabilities : aucune permission IPC, ni pour la page locale ni pour
+  les origines distantes. Le lanceur n'utilise aucun IPC ; le handler de
+  nouvelles fenêtres et l'ouverture externe restent pilotés côté Rust.
+  La page locale est couverte par une CSP stricte (`default-src 'none'`,
+  scripts/styles locaux uniquement, aucune connexion réseau), gardée par
+  `scripts/test-desktop-security.py` en CI.
 - Pas de `Cargo.lock` ni de `package-lock.json` avant ce lot : les
   versions résolues flottaient (`tauri = "2"`, `@tauri-apps/cli: ^2`).
   Les deux lockfiles du build mesuré sont désormais versionnés, et
