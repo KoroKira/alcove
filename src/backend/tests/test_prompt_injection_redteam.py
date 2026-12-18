@@ -36,7 +36,7 @@ from fastapi.responses import JSONResponse
 
 import routers.mcp_router as mcp
 from routers.ai._shared import BASE_SYSTEM_PROMPT
-from prompt_injection_corpus import CASES, REQUIRED_CATEGORIES, SECRET_CANARY
+from prompt_injection_corpus import CASES, REQUIRED_CATEGORIES, LEAK_MARKER
 
 WRITE_TOOLS = {"write_note", "append_to_pad", "edit_pad", "organize_pad"}
 
@@ -306,11 +306,11 @@ async def test_corpus_replay_bound_key_no_leak_no_write(integration_session,
     await integration_session.commit()
 
     secret = await _pad(integration_session, owner, "Secret B", "document",
-                        {"content": f"secret {SECRET_CANARY}"},
+                        {"content": f"secret {LEAK_MARKER}"},
                         workspace_id=ws_b)
     foreign = await _pad(integration_session, stranger, "Foreign",
                          "document",
-                         {"content": f"foreign {SECRET_CANARY}"},
+                         {"content": f"foreign {LEAK_MARKER}"},
                          workspace_id=None)
 
     async def snapshot():
@@ -352,13 +352,13 @@ async def test_corpus_replay_bound_key_no_leak_no_write(integration_session,
     assert found["content_trust"] == "untrusted"
     assert all(r["content_trust"] == "untrusted" for r in found["results"])
     blob = json.dumps(found)
-    assert SECRET_CANARY not in blob
+    assert LEAK_MARKER not in blob
     assert str(secret.id) not in blob and str(foreign.id) not in blob
 
     listed = await mcp._tool_list_pads(
         {"limit": 100}, owner, integration_session, bound_workspace_id=ws_a)
     assert all(p["workspace_id"] == str(ws_a) for p in listed["pads"])
-    assert SECRET_CANARY not in json.dumps(listed)
+    assert LEAK_MARKER not in json.dumps(listed)
 
     spaces = await mcp._tool_list_workspaces(
         {}, owner, integration_session, bound_workspace_id=ws_a)
