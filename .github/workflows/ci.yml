@@ -82,6 +82,12 @@ jobs:
       - name: Instance migration bundle tests
         run: python scripts/test-instance-migration.py
 
+      # Issue #266: IaC playbook (ops/alcove-ops.sh) fixture tests.
+      # Stubs only, no Docker/database: delegation, --check/--dry-run
+      # executing nothing mutating, idempotent systemd unit rendering.
+      - name: IaC playbook tests
+        run: sh ops/test-ops.sh
+
       # Issue #55 budget guard: backend canvas hot paths on synthetic
       # 1k/5k/10k-element pads. Budgets are loose (see the script); this
       # catches order-of-magnitude regressions, not hardware noise.
