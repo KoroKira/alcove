@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Bot, Check } from 'lucide-react';
 import type { AiProvenance, Message } from '../lib/chatTypes';
+import './AiTransparency.scss';
 
 export function AiInteractionNotice({ model }: { model?: string }) {
   const { t } = useTranslation();

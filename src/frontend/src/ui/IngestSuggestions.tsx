@@ -185,6 +185,14 @@ export default function IngestSuggestions({ title, markdown, lang, excludePadId,
       {tags.length > 0 && (
         <div className="ingest-suggest__tags">
           <span className="ingest-suggest__label"><Tag size={12} /> {t('addFromLink.suggestTags')}</span>
+          {/* #255: model-proposed tags carry the same discreet provenance
+              mark as generated cards (model/date/id when known), right
+              where the tags are shown — including when no card was
+              generated, where previously no mark appeared at all.
+              Backend vocabulary tags alone get no AI mark. */}
+          {tags.some((s) => s.reason === 'ai') && (
+            <AiOutputMark provenance={aiProvenance} />
+          )}
           <div className="ingest-suggest__chips">
             {tags.map((s) => (
               <button
