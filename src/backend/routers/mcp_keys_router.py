@@ -128,6 +128,15 @@ async def create_key(
         # Non-member workspace (or viewer asking for write): the same
         # indistinguishable 404 as a workspace that does not exist.
         raise HTTPException(status_code=404, detail="Espace introuvable.") from None
+    # #261: key lifecycle belongs in the agent journal (chained).
+    await record_audit(
+        session, Principal(id=UUID(str(user.id))),
+        action="mcp_key.created", resource_type="mcp_api_key",
+        resource_id=row.id,
+        metadata={"tool": "mcp_key.created", "result": "success", "key_kind": "mcp"},
+        mcp_api_key_id=row.id, chain=True,
+    )
+    await session.commit()
     return _private_json({"key": _safe_key(row), "token": token}, status_code=201)
 
 
@@ -144,6 +153,16 @@ async def revoke_key(
         raise HTTPException(status_code=404, detail="Connexion introuvable.")
     if row.revoked_at is None:
         await revoke_api_key(session, public_id)
+        # #261: revocation is effective immediately (verification checks
+        # revoked_at on every call) and journaled, chained.
+        await record_audit(
+            session, Principal(id=UUID(str(user.id))),
+            action="mcp_key.revoked", resource_type="mcp_api_key",
+            resource_id=row.id,
+            metadata={"tool": "mcp_key.revoked", "result": "success", "key_kind": "mcp"},
+            mcp_api_key_id=row.id, chain=True,
+        )
+        await session.commit()
     return _private_json({"revoked": True})
 
 
@@ -182,7 +201,10 @@ async def update_key_budgets(
         action="mcp_key.budgets_updated",
         resource_type="mcp_api_key",
         resource_id=row.id,
-        metadata=changes,
+        metadata={"tool": "mcp_key.budgets_updated", "result": "success",
+                  "key_kind": "mcp"},
+        mcp_api_key_id=row.id,
+        chain=True,
     )
     await session.commit()
     await session.refresh(row)

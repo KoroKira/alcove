@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Dialog } from "./primitives";
 import { Range } from "./Range";
 import ApiTokens from "./ApiTokens";
+import AgentJournal from "./AgentJournal";
 import InvitationsAdmin from "./InvitationsAdmin";
 import RestoreArchive from "./RestoreArchive";
 import AccountErasure from "./AccountErasure";
@@ -137,6 +138,7 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
       </div>
       <div className="settings-dialog__section">
         <ApiTokens />
+        <AgentJournal />
         <InvitationsAdmin />
         <RestoreArchive />
         <AccountErasure />

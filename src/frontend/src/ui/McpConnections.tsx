@@ -239,7 +239,7 @@ export default function McpConnections() {
             event.preventDefault(); event.stopPropagation(); cancelRevoke();
           }
         }}>
-          <span>{t('mcpConnections.revokeWarning')}</span>
+          <span>{t('mcpConnections.revokeWarning', { name: key.name })}</span>
           <button type="button" disabled={busy} onClick={() => void revoke(key)}>{t('mcpConnections.confirmRevoke', { name: key.name })}</button>
           <button ref={cancelRevokeRef} type="button" disabled={busy} onClick={cancelRevoke}>{t('sidebar.bulkCancel')}</button>
         </div> : <button ref={button => {

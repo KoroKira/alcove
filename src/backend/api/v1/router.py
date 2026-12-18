@@ -107,8 +107,12 @@ async def require_v1_auth(
         writes = 0 if request.method in ("GET", "HEAD", "OPTIONS") else 1
         pads = 1 if request.method == "POST" and request.url.path.rstrip("/") == "/api/v1/pads" else 0
         try:
+            # #261: journal the route template (never the raw path,
+            # which can embed ids) as the token action name.
+            route_obj = request.scope.get("route")
+            route_label = f"{request.method} {route_obj.path}" if route_obj is not None else request.method
             principal = await ApiTokenService(session).authenticate(
-                credentials.strip(), writes=writes, pads=pads)
+                credentials.strip(), writes=writes, pads=pads, route=route_label)
         except BudgetExceeded as exceeded:
             raise HTTPException(
                 status_code=429,

@@ -98,15 +98,15 @@ class ApiTokenService:
             action="api_token.created",
             resource_type="api_token",
             resource_id=token.id,
-            metadata={"scopes": normalized_scopes, "expires_in_days": expires_in_days,
-                      "workspace_id": str(workspace_id) if workspace_id else None,
-                      **limits},
+            metadata={"tool": "api_token.created", "result": "success",
+                      "key_kind": "api"},
+            chain=True,
         )
         await self.session.commit()
         await self.session.refresh(token)
         return token, raw_token
 
-    async def authenticate(self, raw_token: str, *, writes: int = 0, pads: int = 0) -> Principal | None:
+    async def authenticate(self, raw_token: str, *, writes: int = 0, pads: int = 0, route: str | None = None) -> Principal | None:
         # #262: every authenticated use charges 1 call (plus the
         # write/pad hints the HTTP boundary derived from the request)
         # against the token daily budgets. BudgetExceeded propagates
@@ -172,7 +172,9 @@ class ApiTokenService:
                 action="api_token.budget_exceeded",
                 resource_type="api_token",
                 resource_id=token.id,
-                metadata=exceeded.as_dict(),
+                metadata={"tool": route or "api_token.used", "result": "denied",
+                          "key_kind": "api", **exceeded.as_dict()},
+                chain=True,
             )
             await self.session.commit()
             raise
@@ -202,6 +204,9 @@ class ApiTokenService:
             action="api_token.used",
             resource_type="api_token",
             resource_id=token.id,
+            metadata={"tool": route or "api_token.used", "result": "success",
+                      "key_kind": "api"},
+            chain=True,
         )
         await self.session.commit()
         if alerts:
@@ -263,6 +268,9 @@ class ApiTokenService:
                 action="api_token.revoked",
                 resource_type="api_token",
                 resource_id=token.id,
+                metadata={"tool": "api_token.revoked", "result": "success",
+                          "key_kind": "api"},
+                chain=True,
             )
             await self.session.commit()
         return True
@@ -300,7 +308,9 @@ class ApiTokenService:
             action="api_token.budgets_updated",
             resource_type="api_token",
             resource_id=token.id,
-            metadata=validated,
+            metadata={"tool": "api_token.budgets_updated", "result": "success",
+                      "key_kind": "api"},
+            chain=True,
         )
         await self.session.commit()
         await self.session.refresh(token)
