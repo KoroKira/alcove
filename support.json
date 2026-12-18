@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "policy_doc": "docs/VERSIONS_SUPPORT.md",
+  "security_journal": "docs/SECURITY_JOURNAL.md",
+  "channels": {
+    "stable": "Tagged releases (vX.Y.Z). The channel clients run in production; pin the published image digest or sha-<commit> tag, never a floating tag.",
+    "development": "The main branch. Security fixes land here first and ship in the next stable release; running main in production is supported only as an upgrade path, not as a pinned deployment."
+  },
+  "policy": {
+    "min_support_months": 12,
+    "successor_grace_days": 90,
+    "end_of_support_notice_days": 90,
+    "backports": false,
+    "rule": "Each stable release is supported until the later of (release date + 12 months) and (successor stable release date + 90 days). The guaranteed minimum end date is published per version below as support_until; it can only move later, never earlier. Security fixes ship as a new stable release: there is no backport promise, the upgrade is the fix delivery."
+  },
+  "security_notifications": {
+    "journal": "docs/SECURITY_JOURNAL.md in this repository, one dated entry per security fix or end-of-support notice",
+    "advisories": "GitHub Security Advisories on the public repository, published by the maintainer after a fix is available",
+    "direct": "Installation/infogérance clients are notified directly at the contract contact when a fix concerns their deployment shape",
+    "self_managed": "Watch the repository releases/advisories or poll this file; Alcove itself never phones home, so there is no in-app push and no mailing list today",
+    "on_call": "None. Acknowledgement target 3 business days, triage 7 days, best effort, no promised fix date (SECURITY.md)"
+  },
+  "versions": [
+    {
+      "version": "1.0.0",
+      "channel": "stable",
+      "released": "2026-07-06",
+      "support_until": "2027-07-06",
+      "status": "supported"
+    }
+  ]
+}

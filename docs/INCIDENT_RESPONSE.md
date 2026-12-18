@@ -58,8 +58,11 @@ that client; it cannot loosen the disclosure ethics below.
    out first, immediately.
 6. **Notify** installation/infogérance clients directly when a fix
    concerns their deployment shape, with the upgrade or mitigation
-   steps for their instance. Self-managed users are reached through the
-   release notes and the repository.
+   steps for their instance. Self-managed users are reached through
+   the [security journal](SECURITY_JOURNAL.md), GitHub Security
+   Advisories and release notes (channels defined in
+   [VERSIONS_SUPPORT.md](VERSIONS_SUPPORT.md); no in-app push, no
+   mailing list today, no 24/7 on-call).
 
 Dependency vulnerabilities follow the same path, with the SBOMs as the
 inventory: a CVE is matched against the backend/frontend/image
@@ -104,9 +107,13 @@ client's under installation/infogérance).
 
 ## Support policy
 
-- **Supported**: the latest release and `main`. Security fixes are made
-  on `main` and released as a new version; there is no backport promise
-  to older versions. Running an old version is running unsupported.
+- **Supported**: stable-channel releases inside their dated window
+  (at least 12 months, at least 90 days after the successor;
+  per-version dates in [`support.json`](../support.json), rules in
+  [VERSIONS_SUPPORT.md](VERSIONS_SUPPORT.md)). Security fixes are made
+  on `main` and released as a new stable version; there is no backport
+  promise to older versions. Running a version past its
+  `support_until` is running unsupported.
 - **Self-managed**: community support, best effort, no SLA beyond the
   vulnerability targets above. The operator owns updates, backups and
   hardening ([SETUP.md](../SETUP.md),
@@ -119,7 +126,9 @@ client's under installation/infogérance).
   Europe/Paris, no night/weekend on-call. The client owns the
   infrastructure, accounts, backups and keys; Guilhem's access is
   revocable and is withdrawn at contract end.
-- **End of support** for a version is implicit when a newer release
-  exists; if Alcove itself were ever abandoned, the MIT code, the
+- **End of support** for a version is announced at least 90 days
+  ahead in [SECURITY_JOURNAL.md](SECURITY_JOURNAL.md) and release
+  notes — never implicit. If Alcove itself were ever abandoned, the
+  MIT code, the
   export formats and the client-side instance are the continuity plan,
   and that would be announced in the repository, not discovered.
