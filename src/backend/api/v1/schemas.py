@@ -201,6 +201,12 @@ class ApiTokenCreateRequest(StrictModel):
     daily_call_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
     daily_write_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
     daily_pad_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+    # #260: opt-in human approval for pad writes.
+    require_approval: bool = False
+
+
+class ApiTokenApprovalRequest(StrictModel):
+    require_approval: bool
 
 
 class ApiTokenResponse(StrictModel):
@@ -221,6 +227,7 @@ class ApiTokenResponse(StrictModel):
     writes_today: int = 0
     pads_today: int = 0
     budget_resets_at: Optional[datetime] = None
+    require_approval: bool = False
 
 
 class ApiTokenCreatedResponse(ApiTokenResponse):

@@ -181,7 +181,7 @@ def test_tools_list_works_without_auth_in_prod_mode(monkeypatch):
     assert names == {
         "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview",
         "review_queue", "similar_pads", "daily_digest", "read_pad_comments",
-        "list_workspaces",
+        "list_workspaces", "check_proposal",
         "write_note", "append_to_pad", "edit_pad", "organize_pad",
     }
 
@@ -193,7 +193,7 @@ def test_tools_list_unaffected_by_dev_mode_either(monkeypatch):
     response = _run(mcp_router.mcp_endpoint(request))
     body = json.loads(response.body)
 
-    assert len(body["result"]["tools"]) == 14  # + read_pad_comments (#73), review_queue (#119), similar_pads (#122), daily_digest (lot C), list_workspaces (#62 lot 2)
+    assert len(body["result"]["tools"]) == 15  # + read_pad_comments (#73), review_queue (#119), similar_pads (#122), daily_digest (lot C), list_workspaces (#62 lot 2), check_proposal (#260)
 
 
 # ── endpoint dispatch : tools/call requires and uses auth ───────────────────
@@ -279,7 +279,7 @@ def test_readonly_key_catalog_and_direct_write_are_both_fenced(monkeypatch):
     assert {tool["name"] for tool in tools} == {
         "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview",
         "review_queue", "similar_pads", "daily_digest", "read_pad_comments",
-        "list_workspaces",
+        "list_workspaces", "check_proposal",
     }
     assert all(tool["annotations"]["readOnlyHint"] for tool in tools)
     called = _run(mcp_router.mcp_endpoint(_FakeRequest({"jsonrpc": "2.0", "id": 2,

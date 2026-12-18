@@ -40,6 +40,10 @@ class Principal:
     # and write through this principal is confined to that single
     # workspace. None = unbound (browser session or legacy token).
     workspace_id: Optional[UUID] = None
+    # #260: API-token principals only; True = pad writes become
+    # human-approved proposals instead of executing immediately.
+    require_approval: bool = False
+    token_name: str = ""
 
     @property
     def is_api_token(self) -> bool:

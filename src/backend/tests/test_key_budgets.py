@@ -193,6 +193,8 @@ def test_rotate_preserves_ceilings():
         session, uuid4(), name="agent", daily_call_limit=50))
     result = MagicMock()
     result.scalar_one_or_none.return_value = row
+    # #260: rotation also cancels pending proposals (none here).
+    result.scalars.return_value.all.return_value = []
     session.execute = AsyncMock(return_value=result)
     _new_token, new_row = _run(rotate_api_key(session, row.public_id))
     assert new_row.daily_call_limit == 50

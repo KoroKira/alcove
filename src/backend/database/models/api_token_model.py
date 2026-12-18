@@ -1,6 +1,6 @@
 """Persistent API credentials; raw secrets are never stored."""
 
-from sqlalchemy import CheckConstraint, Column, ForeignKey, Index, String
+from sqlalchemy import Boolean, CheckConstraint, Column, ForeignKey, Index, String, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
 from sqlalchemy.types import DateTime
 
@@ -43,3 +43,7 @@ class ApiTokenStore(Base, BaseModel, KeyBudgetColumns):
         nullable=True,
         default=None,
     )
+    # #260: opt-in human approval for pad writes, same contract as
+    # McpApiKey.require_approval. False = immediate writes (default).
+    require_approval = Column(
+        Boolean, nullable=False, default=False, server_default=text("false"))

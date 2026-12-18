@@ -30,6 +30,7 @@ from database.database import get_session
 from dependencies import require_auth
 
 from .schemas import (
+    ApiTokenApprovalRequest,
     ApiTokenBudgetsRequest,
     ApiTokenCreateRequest,
     ApiTokenCreatedResponse,
@@ -245,11 +246,65 @@ def _token_response(token: Any) -> dict[str, Any]:
         "revoked_at": token.revoked_at,
         "last_used_at": token.last_used_at,
         "workspace_id": getattr(token, "workspace_id", None),
+        "require_approval": bool(getattr(token, "require_approval", False)),
         **{
             ("budget_resets_at" if key == "resets_at" else key): (datetime.fromisoformat(value) if key == "resets_at" else value)
             for key, value in usage_snapshot(token).items()
         },
     }
+
+
+
+async def _maybe_propose(user: Principal, session: AsyncSession,
+                         operation: str, arguments: dict,
+                         pad_id: UUID | None = None):
+    """#260: approval-mode API tokens propose instead of writing.
+
+    Returns a 202 JSONResponse when the write was queued for human
+    approval, None when it may execute immediately (browser session
+    or a token without proposal mode: the historical behaviour).
+    """
+    if not (getattr(user, "is_api_token", False)
+            and getattr(user, "require_approval", False)):
+        return None
+    from application.agent_approvals import ProposalError, create_proposal
+    from database.models import PadStore
+    from sqlalchemy import select as _select
+
+    pad_name = None
+    if pad_id is not None:
+        pad_name = (await session.execute(
+            _select(PadStore.display_name).where(PadStore.id == pad_id)
+        )).scalar_one_or_none()
+    try:
+        row, created = await create_proposal(
+            session,
+            owner_id=user.id,
+            source="api_token",
+            credential_id=user.token_id,
+            credential_name=getattr(user, "token_name", "") or "API token",
+            operation=operation,
+            arguments=arguments,
+            workspace_id=getattr(user, "workspace_id", None),
+            scopes=sorted(getattr(user, "scopes", []) or []),
+            pad_name=pad_name,
+        )
+    except ProposalError as error:
+        raise HTTPException(
+            status_code=429,
+            detail={"code": error.code, "message": str(error)}) from None
+    return JSONResponse(
+        status_code=status.HTTP_202_ACCEPTED,
+        content={
+            "status": "pending_approval",
+            "proposal_id": str(row.id),
+            "operation": operation,
+            "already_pending": not created,
+            "expires_at": row.expires_at.isoformat() if row.expires_at else None,
+            "message": ("Nothing was written: this token requires human "
+                        "approval in Alcove Settings > Agent approvals."),
+        },
+    )
 
 
 async def _workspace_scope(
@@ -304,6 +359,14 @@ async def create_pad(
     user: Principal = Depends(require_v1_scope("pads:write")),
     service: PadWriteService = Depends(get_pad_write_service),
 ):
+    proposal = await _maybe_propose(user, service.session, "create_pad", {
+        "display_name": body.display_name, "pad_type": body.pad_type,
+        "content": body.content, "data": body.data,
+        "workspace_id": str(body.workspace_id) if body.workspace_id else None,
+        "idempotency_key": idempotency_key,
+    })
+    if proposal is not None:
+        return proposal
     try:
         result, replayed = await service.create_pad(
             user,
@@ -379,9 +442,17 @@ async def update_pad_content(
     user: Principal = Depends(require_v1_scope("pads:write")),
     service: PadWriteService = Depends(get_pad_write_service),
 ):
+    expected = _if_match(if_match)
+    proposal = await _maybe_propose(user, service.session, "update_pad_content", {
+        "pad_id": str(pad_id), "data": body.data,
+        "expected_updated_at": expected.isoformat() if expected else None,
+        "idempotency_key": idempotency_key,
+    }, pad_id=pad_id)
+    if proposal is not None:
+        return proposal
     try:
         payload, _ = await service.update_data(
-            user, pad_id, body.data, _if_match(if_match), idempotency_key
+            user, pad_id, body.data, expected, idempotency_key
         )
         return JSONResponse(
             content=jsonable_encoder(payload),
@@ -400,9 +471,20 @@ async def update_pad_metadata(
     user: Principal = Depends(require_v1_scope("pads:write")),
     service: PadWriteService = Depends(get_pad_write_service),
 ):
+    expected = _if_match(if_match)
+    changes = body.model_dump(exclude_unset=True)
+    if changes.get("workspace_id") is not None:
+        changes["workspace_id"] = str(changes["workspace_id"])
+    proposal = await _maybe_propose(user, service.session, "update_pad_metadata", {
+        "pad_id": str(pad_id), "changes": changes,
+        "expected_updated_at": expected.isoformat() if expected else None,
+        "idempotency_key": idempotency_key,
+    }, pad_id=pad_id)
+    if proposal is not None:
+        return proposal
     try:
         payload, _ = await service.update_metadata(
-            user, pad_id, body.model_dump(exclude_unset=True), _if_match(if_match), idempotency_key
+            user, pad_id, body.model_dump(exclude_unset=True), expected, idempotency_key
         )
         return JSONResponse(
             content=jsonable_encoder(payload),
@@ -778,6 +860,7 @@ async def create_api_token(
             daily_call_limit=body.daily_call_limit,
             daily_write_limit=body.daily_write_limit,
             daily_pad_limit=body.daily_pad_limit,
+            require_approval=body.require_approval,
         )
         return {**_token_response(token), "token": raw}
     except ApiTokenError as error:
@@ -826,6 +909,27 @@ async def update_api_token_budgets(
     return _token_response(token)
 
 
+@v1_router.patch("/tokens/{token_id}/approval", response_model=ApiTokenResponse)
+async def update_api_token_approval(
+    token_id: UUID,
+    body: ApiTokenApprovalRequest,
+    user: Principal = Depends(require_v1_browser_session),
+    session: AsyncSession = Depends(get_session),
+):
+    """Toggle proposal mode (#260) on an existing API token."""
+    try:
+        token = await ApiTokenService(session).update_approval(
+            user, token_id, body.require_approval)
+    except ApiTokenError as error:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "conflict", "message": str(error)},
+        ) from error
+    if token is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Token not found"})
+    return _token_response(token)
+
+
 @v1_router.post(
     "/capture", response_model=CaptureResponse, status_code=status.HTTP_201_CREATED
 )
@@ -841,6 +945,15 @@ async def capture(
     list destination titles and append clips to a chosen document pad —
     nothing else (no content read, edit, share or delete); a browser
     session works too (the /capture page)."""
+    proposal = await _maybe_propose(user, service.pad_writes.session, "capture", {
+        "url": body.url, "text": body.text, "title": body.title,
+        "tags": body.tags, "kind": body.kind,
+        "destination_pad_id": str(body.destination_pad_id) if body.destination_pad_id else None,
+        "screenshot": body.screenshot,
+        "idempotency_key": idempotency_key,
+    }, pad_id=body.destination_pad_id)
+    if proposal is not None:
+        return proposal
     try:
         pad, replayed, fetched = await service.capture(
             user,
@@ -926,6 +1039,12 @@ async def obsidian_sync_push(
     attachments that are unsupported, malformed or oversized are
     ``422`` with ``detail.details.attachment_problems`` (lot 3).
     """
+    proposal = await _maybe_propose(user, service.session, "obsidian_push", {
+        "pad_id": str(pad_id), "content": body.content,
+        "base_hash": body.base_hash,
+    }, pad_id=pad_id)
+    if proposal is not None:
+        return proposal
     try:
         return await service.push(
             user, pad_id, content=body.content, base_hash=body.base_hash

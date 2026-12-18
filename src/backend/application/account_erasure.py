@@ -41,6 +41,7 @@ from uuid import UUID
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from database.models.agent_proposal_model import AgentWriteProposalStore
 from database.models.api_token_model import ApiTokenStore
 from database.models.audit_event_model import AuditEventStore
 from database.models.conversation_model import AIConversation
@@ -310,6 +311,8 @@ async def erase_account(session: AsyncSession, user_id: UUID) -> dict[str, Any]:
          WebhookStore.owner_id == user_id),
         ("api_tokens_deleted", ApiTokenStore,
          ApiTokenStore.user_id == user_id),
+        ("agent_proposals_deleted", AgentWriteProposalStore,
+         AgentWriteProposalStore.owner_id == user_id),
         ("mcp_keys_deleted", McpApiKey, McpApiKey.owner_id == user_id),
         ("notifications_deleted", NotificationStore,
          (NotificationStore.user_id == user_id)

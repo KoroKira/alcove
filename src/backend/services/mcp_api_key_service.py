@@ -52,6 +52,8 @@ class McpPrincipal:
     # to budget); key_name snapshots the label for budget alerts.
     key_id: Optional[UUID] = None
     key_name: str = ""
+    # #260: True = write tools become human-approved proposals.
+    require_approval: bool = False
 
 
 def normalize_scopes(scopes) -> list[str]:
@@ -96,6 +98,7 @@ async def create_api_key(
     daily_call_limit: Optional[int] = None,
     daily_write_limit: Optional[int] = None,
     daily_pad_limit: Optional[int] = None,
+    require_approval: bool = False,
 ) -> Tuple[str, McpApiKey]:
     """Mint a new MCP API key bound to owner_id.
 
@@ -125,6 +128,7 @@ async def create_api_key(
         expires_at=expires_at,
         scopes=scopes,
         workspace_id=workspace_id,
+        require_approval=bool(require_approval),
         **limits,
     )
     session.add(row)
@@ -190,7 +194,8 @@ async def verify_api_key_principal(session: AsyncSession, token: Optional[str]) 
     row.last_used_at = datetime.now(timezone.utc)
     await session.commit()
     return McpPrincipal(row.owner_id, scopes, workspace_id,
-                        key_id=row.id, key_name=row.name or "")
+                        key_id=row.id, key_name=row.name or "",
+                        require_approval=bool(getattr(row, "require_approval", False)))
 
 
 async def revoke_api_key(session: AsyncSession, public_id: str) -> bool:
@@ -200,6 +205,9 @@ async def revoke_api_key(session: AsyncSession, public_id: str) -> bool:
     if row is None or row.revoked_at is not None:
         return False
     row.revoked_at = datetime.now(timezone.utc)
+    # #260: a revoked key must not leave live proposals behind.
+    from application.agent_approvals import cancel_for_credential
+    await cancel_for_credential(session, source="mcp", credential_id=row.id)
     await session.commit()
     return True
 
@@ -220,6 +228,8 @@ async def rotate_api_key(
         return None
     scopes = normalize_scopes(row.scopes)
     row.revoked_at = datetime.now(timezone.utc)
+    from application.agent_approvals import cancel_for_credential
+    await cancel_for_credential(session, source="mcp", credential_id=row.id)
 
     new_public_id, new_secret, new_secret_hash = _generate_key_material()
     new_row = McpApiKey(
@@ -233,6 +243,7 @@ async def rotate_api_key(
         daily_call_limit=getattr(row, "daily_call_limit", None),
         daily_write_limit=getattr(row, "daily_write_limit", None),
         daily_pad_limit=getattr(row, "daily_pad_limit", None),
+        require_approval=bool(getattr(row, "require_approval", False)),
     )
     session.add(new_row)
     await session.commit()

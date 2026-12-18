@@ -1,4 +1,4 @@
-from sqlalchemy import ARRAY, CheckConstraint, Column, String, DateTime, ForeignKey, Index, text
+from sqlalchemy import ARRAY, Boolean, CheckConstraint, Column, String, DateTime, ForeignKey, Index, text
 from sqlalchemy import UUID as SQLUUID
 
 from .base_model import Base, BaseModel, SCHEMA_NAME
@@ -57,6 +57,11 @@ class McpApiKey(Base, BaseModel, KeyBudgetColumns):
         nullable=True,
         default=None,
     )
+    # #260: opt-in human approval. False (default) = write tools run
+    # immediately, the historical behaviour. True = every write tool
+    # call becomes a pending proposal a human approves in Settings.
+    require_approval = Column(
+        Boolean, nullable=False, default=False, server_default=text("false"))
 
     def __repr__(self) -> str:
         return f"<McpApiKey(id='{self.id}', owner_id='{self.owner_id}', public_id='{self.public_id}')>"
