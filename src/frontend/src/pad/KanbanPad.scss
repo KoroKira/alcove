@@ -309,6 +309,53 @@
   &--overdue { color: var(--ap-red, var(--ap-red)); }
 }
 
+.kanban__card-desc {
+  color: var(--ap-text2);
+  display: -webkit-box;
+  font-size: var(--ap-text-xs);
+  line-height: 1.45;
+  margin: 4px 0 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.kanban__card-priority {
+  align-items: center;
+  background: color-mix(in srgb, var(--kanban-priority-color) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--kanban-priority-color) 45%, transparent);
+  border-radius: var(--ap-radius-lg);
+  color: var(--ap-text0);
+  display: inline-flex;
+  font-size: var(--ap-text-xs);
+  font-weight: 500;
+  gap: 5px;
+  line-height: 1;
+  padding: 3px 8px 3px 6px;
+}
+
+.kanban__card-priority-dot {
+  background: var(--kanban-priority-color);
+  border-radius: 50%;
+  flex-shrink: 0;
+  height: 7px;
+  width: 7px;
+}
+
+.kanban__card-label {
+  border: 1px solid color-mix(in srgb, var(--ap-accent) 30%, transparent);
+  border-radius: var(--ap-radius-lg);
+  color: var(--ap-text2);
+  font-size: var(--ap-text-xs);
+  line-height: 1;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 3px 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .kanban__card-att {
   align-items: center;
   color: var(--ap-text2);
