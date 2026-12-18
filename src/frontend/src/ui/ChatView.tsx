@@ -18,6 +18,7 @@ import { X, Plus, MessageSquare, Trash2, Pencil, Search } from 'lucide-react';
 import { useOllamaModels, isEmbeddingModel, pickChatModel } from '../hooks/useOllama';
 import { agenticRagChat } from '../lib/rag';
 import { Message, newAiProvenance, serializeMessageForPersistence, aiProvenanceMarkdown } from '../lib/chatTypes';
+import { markMessageReviewed } from '../lib/aiReview';
 import { getActivePersonaInstructions } from '../lib/personas';
 import ChatMessage from './ChatMessage';
 import { AiInteractionNotice } from './AiTransparency';
@@ -186,6 +187,17 @@ export default function ChatView({ onClose }: Props) {
       loadConversations();
     } catch { /* ignore */ }
   }, [t, activeConvId, loadConversations]);
+
+  // Traceable human review (#255): server stamps who/when on the
+  // persisted message; local state mirrors the returned provenance.
+  const handleMarkReviewed = async (index: number, reviewed: boolean) => {
+    const msg = messages[index];
+    if (!activeConvId || !msg) return;
+    try {
+      const provenance = await markMessageReviewed(activeConvId, msg, index, reviewed);
+      setMessages(prev => prev.map((m, i) => (i === index ? { ...m, provenance } : m)));
+    } catch { /* keep the unmarked state rather than faking a trace */ }
+  };
 
   const patchLast = (patch: Partial<Message>) => {
     setMessages(prev => {
@@ -370,6 +382,9 @@ export default function ChatView({ onClose }: Props) {
               streaming={streaming}
               onFollowup={handleFollowup}
               onAddToNotebook={handleAddToNotebook}
+              {...(activeConvId
+                ? { onMarkReviewed: (reviewed: boolean) => handleMarkReviewed(i, reviewed) }
+                : {})}
             />
           ))}
           <div ref={bottomRef} />

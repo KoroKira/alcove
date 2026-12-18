@@ -257,6 +257,8 @@ class PadWriteService:
             source_url=source_url,
             source_type=source_type,
             ingested_at=datetime.now(timezone.utc) if (source_url or source_type) else None,
+            # #255: agent credential (MCP/API token) vs signed-in human.
+            created_via="agent" if principal.is_api_token else "session",
             workspace_id=home_workspace_id,
         )
         self.session.add(pad)

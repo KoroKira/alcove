@@ -12,6 +12,7 @@ import './AddFromLink.scss';
 import { apiFetch } from '../api/client';
 import { Select } from './primitives';
 import IngestSuggestions, { type IngestSelection } from './IngestSuggestions';
+import { aiOutputProvenanceMarkdown, newAiProvenance } from '../lib/chatTypes';
 
 interface Props {
   onClose: () => void;
@@ -443,6 +444,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
     let content = buildDigest(ing, body, sourceTitle);
 
 
+    const usedAi = Boolean(body) || actionsSel.links;
     if (actionsSel.links && tabs.length) {
       onStep(t('addFromLink.searchingLinks'));
       try {
@@ -453,6 +455,12 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       } catch { onStep(t('addFromLink.linksUnavailable')); }
     }
 
+    // #255: summary/extract/links are model output; the marking is
+    // written into the pad so it travels with the content.
+    if (usedAi) {
+      const model = localStorage.getItem('pad-ws-ai-model') || 'llama3.2';
+      content += aiOutputProvenanceMarkdown(newAiProvenance(model));
+    }
     return { content };
   };
 
@@ -472,6 +480,15 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
           cards: cards.map(c => ({
             question: c.question, answer: c.answer,
             pad_id: padId, pad_title: title.slice(0, 200), origin: 'generated',
+            ...(selection.aiProvenance
+              ? {
+                  ai_provenance: {
+                    ...(selection.aiProvenance.model ? { model: selection.aiProvenance.model } : {}),
+                    ...(selection.aiProvenance.generatedAt ? { generated_at: selection.aiProvenance.generatedAt } : {}),
+                    ...(selection.aiProvenance.generationId ? { generation_id: selection.aiProvenance.generationId } : {}),
+                  },
+                }
+              : {}),
           })),
           today: Math.floor(Date.now() / 86400000),
         }),
@@ -509,6 +526,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       const content = selection.cards.length
         ? `${built.content}\n\n---\n\n## ${t('addFromLink.flashcardsHeading')}\n\n`
           + selection.cards.map(c => `Q: ${c.question}\nA: ${c.answer}`).join('\n\n')
+          + aiOutputProvenanceMarkdown(selection.aiProvenance)
         : built.content;
 
       let padId: string;

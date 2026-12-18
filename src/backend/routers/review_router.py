@@ -21,6 +21,7 @@ Demo/read-only mode rejects every mutation at the middleware boundary
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 from typing import List, Optional
 from uuid import UUID
 
@@ -31,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.database import get_session
 from database.models.flashcard_model import (
+    AI_ORIGINS,
     ORIGINS,
     FlashcardStore,
     ReviewEventStore,
@@ -60,6 +62,15 @@ class FsrsStateIn(BaseModel):
     last_review_day: int = 0
 
 
+class AiProvenanceIn(BaseModel):
+    """Generation facts as known by the client that ran the model
+    (#255). All optional: absent means not recorded, never invented."""
+
+    model: Optional[str] = Field(default=None, max_length=200)
+    generated_at: Optional[datetime] = None
+    generation_id: Optional[str] = Field(default=None, max_length=100)
+
+
 class CardIn(BaseModel):
     question: str = Field(min_length=1, max_length=_MAX_TEXT)
     answer: str = Field(min_length=1, max_length=_MAX_TEXT)
@@ -68,6 +79,7 @@ class CardIn(BaseModel):
     source_excerpt: Optional[str] = Field(default=None, max_length=_MAX_TEXT)
     source_timestamp_seconds: Optional[float] = Field(default=None, ge=0)
     origin: str = "manual"
+    ai_provenance: Optional[AiProvenanceIn] = None
     fsrs: Optional[FsrsStateIn] = None
 
 
@@ -92,7 +104,12 @@ class QuizResultsIn(BaseModel):
     results: List[QuizResultIn] = Field(min_length=1, max_length=_MAX_BULK)
     pad_id: Optional[UUID] = None
     pad_title: Optional[str] = Field(default=None, max_length=200)
+    ai_provenance: Optional[AiProvenanceIn] = None
     today: Optional[int] = None
+
+
+class ReviewMarkIn(BaseModel):
+    reviewed: bool = True
 
 
 def _day(today: Optional[int]) -> int:
@@ -151,6 +168,18 @@ async def _upsert_cards(
     created = 0
     for item, pad, key in prepared:
         card = existing.get(key)
+        origin = item.origin if item.origin in ORIGINS else "manual"
+        prov = item.ai_provenance if origin in AI_ORIGINS else None
+        if card is not None and prov is not None:
+            # A regenerated card that already exists keeps its schedule
+            # and review mark; only fill provenance gaps, never overwrite
+            # facts recorded earlier.
+            if card.ai_model is None:
+                card.ai_model = prov.model
+            if card.ai_generated_at is None:
+                card.ai_generated_at = prov.generated_at
+            if card.ai_generation_id is None:
+                card.ai_generation_id = prov.generation_id
         if card is None:
             state = item.fsrs
             card = FlashcardStore(
@@ -161,7 +190,10 @@ async def _upsert_cards(
                 answer=item.answer.strip(),
                 source_excerpt=item.source_excerpt,
                 source_timestamp_seconds=item.source_timestamp_seconds,
-                origin=item.origin if item.origin in ORIGINS else "manual",
+                origin=origin,
+                ai_model=prov.model if prov else None,
+                ai_generated_at=prov.generated_at if prov else None,
+                ai_generation_id=prov.generation_id if prov else None,
                 dedupe_key=key,
                 due_day=state.due_day if state else today,
                 stability=state.stability if state else 0.0,
@@ -309,6 +341,38 @@ async def delete_card(
     return {"deleted": True}
 
 
+@review_router.post("/cards/{card_id}/review-mark")
+async def mark_card_reviewed(
+    card_id: UUID,
+    payload: ReviewMarkIn,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Traceable human review of an AI-generated card (#255).
+
+    Server-stamped who/when from the authenticated session — the client
+    only says reviewed or not. Unmarking clears the trace (the card is
+    back to "not reviewed", it does not keep a stale reviewer).
+    """
+    stmt = select(FlashcardStore).where(
+        FlashcardStore.id == card_id,
+        FlashcardStore.owner_id == user.id,
+    )
+    card = (await session.execute(stmt)).scalars().first()
+    if card is None:
+        raise HTTPException(status_code=404, detail="Card not found")
+    if payload.reviewed:
+        card.reviewed_by_id = user.id
+        card.reviewed_by_name = (getattr(user, "name", "") or getattr(user, "username", "") or getattr(user, "email", "") or "")[:200] or None
+        card.reviewed_at = datetime.now(timezone.utc)
+    else:
+        card.reviewed_by_id = None
+        card.reviewed_by_name = None
+        card.reviewed_at = None
+    await session.commit()
+    await session.refresh(card)
+    return {"card": card.to_dict()}
+
 @review_router.get("/stats")
 async def get_stats(
     today: Optional[int] = None,
@@ -407,6 +471,7 @@ async def save_quiz_results(
             pad_title=payload.pad_title,
             source_excerpt=result.source_excerpt,
             origin="quiz",
+            ai_provenance=payload.ai_provenance,
         )
         for result in payload.results
     ]

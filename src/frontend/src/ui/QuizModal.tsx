@@ -11,6 +11,8 @@ import { useTranslation } from 'react-i18next';
 import { X, Eye, Check, RotateCcw } from 'lucide-react';
 import type { QuizQuestion } from '../lib/aiPrompts';
 import { saveQuizResults } from '../lib/reviewApi';
+import type { AiProvenance } from '../lib/chatTypes';
+import { AiOutputMark } from './AiTransparency';
 import './QuizModal.scss';
 
 interface Props {
@@ -19,9 +21,12 @@ interface Props {
   /** Source pad provenance for cards sent to the review queue. */
   padId?: string | null;
   padTitle?: string | null;
+  /** Generation provenance (#255): marked in the modal and persisted
+   *  with the cards sent to the review queue. */
+  provenance?: AiProvenance | undefined;
 }
 
-export default function QuizModal({ questions, onClose, padId, padTitle }: Props) {
+export default function QuizModal({ questions, onClose, padId, padTitle, provenance }: Props) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
@@ -80,6 +85,11 @@ export default function QuizModal({ questions, onClose, padId, padTitle }: Props
         })),
         padId,
         padTitle,
+        provenance ? {
+          ...(provenance.model ? { model: provenance.model } : {}),
+          ...(provenance.generatedAt ? { generated_at: provenance.generatedAt } : {}),
+          ...(provenance.generationId ? { generation_id: provenance.generationId } : {}),
+        } : undefined,
       );
       setSaveState('saved');
     } catch {
@@ -96,6 +106,7 @@ export default function QuizModal({ questions, onClose, padId, padTitle }: Props
           </div>
           <button className="quiz-modal__close" onClick={onClose} aria-label={t('common.close')}><X size={16} /></button>
         </div>
+        <AiOutputMark provenance={provenance} />
 
         {total === 0 ? (
           <div className="quiz-modal__empty">

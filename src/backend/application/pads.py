@@ -71,6 +71,7 @@ def pad_summary(pad: Union[Pad, PadStore]) -> PadSummaryDict:
         "source_author": raw.get("source_author"),
         "source_transform": raw.get("source_transform"),
         "ingested_at": raw.get("ingested_at"),
+        "created_via": raw.get("created_via"),
         "workspace_id": raw.get("workspace_id"),
     }
 

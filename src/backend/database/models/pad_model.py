@@ -78,6 +78,10 @@ class PadStore(Base, BaseModel):
     source_author = Column(String(200), nullable=True, default=None)
     source_transform = Column(String(60), nullable=True, default=None)
     ingested_at = Column(DateTime(timezone=True), nullable=True, default=None)
+    # Creation channel (#255): "agent" when the pad was created through
+    # an MCP/API-token credential, "session" for a signed-in human.
+    # NULL = unknown (pads predating the marking), never assumed human.
+    created_via = Column(String(20), nullable=True, default=None)
     # Soft deletion preserves pad contents and history until the owner restores it.
     deleted_at = Column(DateTime(timezone=True), nullable=True, default=None)
     # Multi-workspace (#62 strict): the pad's single home, NOT NULL
@@ -108,7 +112,8 @@ class PadStore(Base, BaseModel):
         data: JsonObject,
         sharing_policy: str = "private",
         whitelist: List[UUID] = [],
-        workspace_id: Optional[UUID] = None
+        workspace_id: Optional[UUID] = None,
+        created_via: Optional[str] = None
     ) -> 'PadStore':
         """Create a new pad in exactly one workspace (#62 strict).
 
@@ -126,7 +131,8 @@ class PadStore(Base, BaseModel):
             data=data,
             sharing_policy=sharing_policy,
             whitelist=whitelist,
-            workspace_id=workspace_id
+            workspace_id=workspace_id,
+            created_via=created_via if created_via in ("agent", "session") else None
         )
         session.add(pad)
         await session.commit()

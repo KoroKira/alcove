@@ -142,7 +142,16 @@
     "convDeleteTitle": "删除“{{title}}”？",
     "convDeleteMessage": "此 AI 对话及其全部消息将被永久删除。",
     "convDeleted": "对话已删除。",
-    "convDeleteFailed": "对话未能删除，它仍然存在。"
+    "convDeleteFailed": "对话未能删除，它仍然存在。",
+    "generatedOutput": "AI 生成内容",
+    "markReviewed": "标记为已审阅",
+    "markUnreviewed": "取消审阅标记",
+    "reviewedBy": "由 {{name}} 于 {{date}} 审阅",
+    "reviewedUnknown": "人工",
+    "reviewMarkFailed": "无法保存审阅标记",
+    "agentCreatedPad": "由智能体创建",
+    "automaticSuggestion": "自动建议，非生成式 AI",
+    "suggestedByAi": "AI"
   },
   "auth": {
     "signIn": "登录",
@@ -1899,7 +1908,8 @@
     "dormantDays_other": "{{count}} 天未打开",
     "openFolder": "打开文件夹 {{folder}}",
     "moreDormant_one": "还有 {{count}} 个休眠文件夹",
-    "moreDormant_other": "还有 {{count}} 个休眠文件夹"
+    "moreDormant_other": "还有 {{count}} 个休眠文件夹",
+    "notAi": "自动计算，非生成式 AI"
   },
   "provenance": {
     "source": "来源：",

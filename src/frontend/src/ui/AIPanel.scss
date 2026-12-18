@@ -1425,3 +1425,26 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+
+/* #255 suite: generated-output mark + traceable human review.
+   Same matte language: neutral text, violet #534AB7 only on the
+   review action hover/focus, no glow/gradient/glass. */
+.ai-output-mark {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  svg { flex-shrink: 0; color: #534AB7; }
+}
+.ai-msg__reviewed { color: var(--ap-text1, inherit); }
+.ai-msg__review-btn {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--ap-border, rgba(128, 128, 128, 0.35));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ap-text2);
+  font-size: var(--ap-text-xs);
+  cursor: pointer;
+  &:hover, &:focus-visible { color: #534AB7; border-color: #534AB7; }
+}
+.quiz-modal .ai-output-mark { padding: 0 16px 8px; }

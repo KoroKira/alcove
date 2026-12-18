@@ -588,6 +588,7 @@ const Dashboard: React.FC<Props> = ({
                   sourceAuthor={tab.sourceAuthor}
                   sourceTransform={tab.sourceTransform}
                   ingestedAt={tab.ingestedAt}
+                  createdVia={tab.createdVia}
                 />
               ) : (
                 <span className="dashboard__card-source-host">{sourceHost}</span>

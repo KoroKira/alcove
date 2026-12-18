@@ -559,7 +559,16 @@
     "convDeleteTitle": "„{{title}}“ löschen?",
     "convDeleteMessage": "Diese KI-Konversation und alle ihre Nachrichten werden endgültig gelöscht.",
     "convDeleted": "Konversation gelöscht.",
-    "convDeleteFailed": "Die Konversation konnte nicht gelöscht werden, sie ist noch da."
+    "convDeleteFailed": "Die Konversation konnte nicht gelöscht werden, sie ist noch da.",
+    "generatedOutput": "KI-generierter Inhalt",
+    "markReviewed": "Als geprüft markieren",
+    "markUnreviewed": "Prüfvermerk entfernen",
+    "reviewedBy": "Geprüft von {{name}} am {{date}}",
+    "reviewedUnknown": "einem Menschen",
+    "reviewMarkFailed": "Prüfvermerk konnte nicht gespeichert werden",
+    "agentCreatedPad": "Von einem Agenten erstellt",
+    "automaticSuggestion": "Automatischer Vorschlag, keine generative KI",
+    "suggestedByAi": "KI"
   },
   "offline": "Offline: Bereits geöffnete Pads bleiben lesbar, Änderungen werden erst nach der Wiederverbindung gespeichert.",
   "gantt": {
@@ -1899,7 +1908,8 @@
     "dormantDays_other": "seit {{count}} Tagen unberührt",
     "openFolder": "Ordner {{folder}} öffnen",
     "moreDormant_one": "+{{count}} weiterer ruhender Ordner",
-    "moreDormant_other": "+{{count}} weitere ruhende Ordner"
+    "moreDormant_other": "+{{count}} weitere ruhende Ordner",
+    "notAi": "Automatisch berechnet, keine generative KI"
   },
   "provenance": {
     "source": "Quelle:",

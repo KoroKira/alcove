@@ -187,3 +187,64 @@ def test_delete_card(client):
     card_id = client.get("/api/review/queue").json()["cards"][0]["id"]
     assert client.delete(f"/api/review/cards/{card_id}").status_code == 200
     assert client.get("/api/review/queue").json()["total"] == 0
+
+
+def test_ai_card_provenance_and_human_review_trace(client):
+    resp = _save(client, [{
+        "question": "Q générée ?", "answer": "A", "origin": "generated",
+        "ai_provenance": {
+            "model": "llama3.2",
+            "generated_at": "2026-12-18T03:40:00+00:00",
+            "generation_id": "gen-255",
+        },
+    }, {
+        "question": "Q manuelle ?", "answer": "A", "origin": "manual",
+        # Provenance on a non-AI origin must never turn it into AI content.
+        "ai_provenance": {"model": "llama3.2", "generation_id": "gen-x"},
+    }])
+    assert resp.status_code == 200, resp.text
+    cards = {c["question"]: c for c in resp.json()["cards"]}
+    ai = cards["Q générée ?"]
+    assert ai["ai_model"] == "llama3.2"
+    assert ai["ai_generation_id"] == "gen-255"
+    assert ai["ai_generated_at"].startswith("2026-12-18")
+    assert ai["reviewed_at"] is None
+    manual = cards["Q manuelle ?"]
+    assert manual["ai_model"] is None and manual["ai_generation_id"] is None
+
+    # Re-saving with other provenance fills nothing over recorded facts.
+    resp = _save(client, [{
+        "question": "Q générée ?", "answer": "A", "origin": "generated",
+        "ai_provenance": {"model": "autre", "generation_id": "gen-2"},
+    }])
+    again = resp.json()["cards"][0]
+    assert again["ai_model"] == "llama3.2"
+    assert again["ai_generation_id"] == "gen-255"
+
+    # Human review is server-stamped (who/when), then clearable.
+    resp = client.post(
+        f"/api/review/cards/{ai['id']}/review-mark", json={"reviewed": True},
+    )
+    assert resp.status_code == 200, resp.text
+    marked = resp.json()["card"]
+    assert marked["reviewed_by_id"] == str(OWNER)
+    assert marked["reviewed_at"] is not None
+    resp = client.post(
+        f"/api/review/cards/{ai['id']}/review-mark", json={"reviewed": False},
+    )
+    cleared = resp.json()["card"]
+    assert cleared["reviewed_by_id"] is None
+    assert cleared["reviewed_at"] is None
+
+
+def test_quiz_results_carry_ai_provenance(client):
+    resp = client.post("/api/review/quiz-results", json={
+        "results": [{"question": "Q quiz ?", "answer": "A", "correct": False}],
+        "ai_provenance": {"model": "qwen3", "generation_id": "gen-quiz"},
+        "today": TODAY,
+    })
+    assert resp.status_code == 200, resp.text
+    card = resp.json()["cards"][0]
+    assert card["origin"] == "quiz"
+    assert card["ai_model"] == "qwen3"
+    assert card["ai_generation_id"] == "gen-quiz"

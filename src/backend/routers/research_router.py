@@ -18,6 +18,8 @@ from error_logging import log_best_effort_failure
 
 import asyncio
 import json
+from datetime import datetime, timezone
+from uuid import uuid4
 import os
 import re
 from typing import Optional
@@ -322,8 +324,17 @@ async def research(body: ResearchRequest, user: UserSession = Depends(require_au
                 srcs = [{"idx": s["idx"], "title": s["title"],
                          "url": next(u for u, v in sources.items() if v["idx"] == s["idx"])} for s in src_list]
                 sources_md = "\n".join(f"{s['idx']}. [{s['title']}]({s['url']})" for s in srcs)
+                # #255: the report is AI-generated; its provenance travels
+                # with the document event so the client can mark the note
+                # it creates (model, provider, time, generation id).
                 yield evt("document", content=report, intent=intent, sources=srcs,
-                          sources_md=sources_md, subquestions=list(collected.keys()))
+                          sources_md=sources_md, subquestions=list(collected.keys()),
+                          provenance={
+                              "model": model,
+                              "provider": "Ollama",
+                              "generatedAt": datetime.now(timezone.utc).isoformat(),
+                              "generationId": str(uuid4()),
+                          })
                 yield "data: [DONE]\n\n"
         except Exception as e:
             yield evt("error", error=str(e))

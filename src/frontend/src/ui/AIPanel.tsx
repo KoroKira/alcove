@@ -12,10 +12,11 @@ import {
 } from '../lib/aiPrompts';
 import QuizModal from './QuizModal';
 import { indexAll, indexPad, agenticRagChat } from '../lib/rag';
-import { Message, filterThinkBlocks, renderChatContent, newAiProvenance, serializeMessageForPersistence, aiProvenanceMarkdown } from '../lib/chatTypes';
+import { Message, filterThinkBlocks, renderChatContent, newAiProvenance, serializeMessageForPersistence, aiProvenanceMarkdown, aiOutputProvenanceMarkdown, type AiProvenance } from '../lib/chatTypes';
+import { markMessageReviewed } from '../lib/aiReview';
 import { getActivePersonaInstructions } from '../lib/personas';
 import ChatMessage from './ChatMessage';
-import { AiInteractionNotice, AiProvenanceLine } from './AiTransparency';
+import { AiInteractionNotice, AiOutputMark, AiProvenanceLine } from './AiTransparency';
 import PromptExamples from './PromptExamples';
 import PersonaPicker from './PersonaPicker';
 import { useAgentMemory, MemoryProposal } from '../hooks/useAgentMemory';
@@ -181,6 +182,17 @@ export default function AIPanel({
     setActiveConvId(null);
     setShowHistory(false);
   }, []);
+
+  // Traceable human review (#255): server stamps who/when on the
+  // persisted message; local state mirrors the returned provenance.
+  const handleMarkReviewed = async (index: number, reviewed: boolean) => {
+    const msg = messages[index];
+    if (!activeConvId || !msg) return;
+    try {
+      const provenance = await markMessageReviewed(activeConvId, msg, index, reviewed);
+      setMessages(prev => prev.map((m, i) => (i === index ? { ...m, provenance } : m)));
+    } catch { /* keep the unmarked state rather than faking a trace */ }
+  };
 
   const loadConversation = useCallback(async (id: string) => {
     try {
@@ -374,7 +386,7 @@ export default function AIPanel({
       setStreaming(true);
       const tags = await suggestTags(model, docContext, padTitle ?? '', lang);
       onSuggestTags(tags);
-      setMessages(prev => [...prev, { role: 'assistant', content: tags.length
+      setMessages(prev => [...prev, { role: 'assistant', provenance: newAiProvenance(model), content: tags.length
         ? `${t('ai.tagsApplied')} : ${tags.map(tg => `#${tg}`).join(', ')}`
         : t('ai.noTags') }]);
     } catch { setMessages(prev => [...prev, { role: 'assistant', content: t('ai.error') }]); }
@@ -390,12 +402,14 @@ export default function AIPanel({
   };
 
   /* ── Suggest links ── */
+  const [linkProvenance, setLinkProvenance] = useState<AiProvenance | undefined>(undefined);
   const handleSuggestLinks = async () => {
     if (!docContext || !padTitles.length) return;
     setSuggestingLinks(true);
     setLinkSuggestions(null);
     try {
       const suggs = await suggestLinks(model, docContext, padTitles, lang);
+      setLinkProvenance(newAiProvenance(model));
       setLinkSuggestions(suggs.map(name => ({ name, accepted: null })));
     } catch { setLinkSuggestions([]); }
     finally { setSuggestingLinks(false); }
@@ -422,6 +436,7 @@ export default function AIPanel({
     summary?: WikipediaSummary;
   }
   const [entityResults, setEntityResults] = useState<EntityResult[] | null>(null);
+  const [entityProvenance, setEntityProvenance] = useState<AiProvenance | undefined>(undefined);
   const [extractingEntities, setExtractingEntities] = useState(false);
 
   const handleExtractEntities = async () => {
@@ -430,6 +445,7 @@ export default function AIPanel({
     setEntityResults(null);
     try {
       const entities = await extractEntities(model, docContext, lang);
+      setEntityProvenance(newAiProvenance(model));
       if (!entities.length) { setEntityResults([]); return; }
       const existingLower = new Set(padTitles.map(t => t.toLowerCase()));
       const initial: EntityResult[] = entities.map(e => ({
@@ -487,7 +503,7 @@ export default function AIPanel({
     setGeneratingFlashcards(true);
     try {
       const cards = await generateFlashcards(model, docContext, lang);
-      if (cards) onInsertContent(cards);
+      if (cards) onInsertContent(cards + aiOutputProvenanceMarkdown(newAiProvenance(model)));
     } finally { setGeneratingFlashcards(false); }
   };
 
@@ -496,11 +512,13 @@ export default function AIPanel({
      into the pad. ── */
   const [generatingQuiz, setGeneratingQuiz] = useState(false);
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[] | null>(null);
+  const [quizProvenance, setQuizProvenance] = useState<AiProvenance | undefined>(undefined);
   const handleGenerateQuiz = async () => {
     if (!docContext) return;
     setGeneratingQuiz(true);
     try {
       const questions = await generateQuiz(model, docContext, lang);
+      setQuizProvenance(newAiProvenance(model));
       setQuizQuestions(questions);
     } finally { setGeneratingQuiz(false); }
   };
@@ -511,7 +529,7 @@ export default function AIPanel({
     setGeneratingDiagram(true);
     try {
       const diagram = await generateDiagram(model, docContext, undefined, lang);
-      if (diagram) onInsertContent(`\n\n${diagram}\n`);
+      if (diagram) onInsertContent(`\n\n${diagram}\n${aiOutputProvenanceMarkdown(newAiProvenance(model))}`);
       else setMessages(prev => [...prev, { role: 'assistant', content: t('ai.error') }]);
     } catch { setMessages(prev => [...prev, { role: 'assistant', content: t('ai.error') }]); }
     finally { setGeneratingDiagram(false); }
@@ -864,6 +882,7 @@ export default function AIPanel({
                 <div className="ai-panel__link-suggestions">
                   <div className="ai-panel__link-suggestions-title">
                     {t('ai.entitiesTitle')}
+                    <AiOutputMark provenance={entityProvenance} />
                     {entityResults.some(r => r.status === 'ready') && (
                       <Button variant="ghost" size="sm" className="ai-panel__entities-createall" onClick={createAllEntityPads}>
                         {t('ai.entitiesCreateAll')}
@@ -907,13 +926,13 @@ export default function AIPanel({
               )}
 
               {quizQuestions !== null && (
-                <QuizModal questions={quizQuestions} onClose={() => setQuizQuestions(null)} padId={padId ?? null} padTitle={padTitle ?? null} />
+                <QuizModal questions={quizQuestions} onClose={() => setQuizQuestions(null)} padId={padId ?? null} padTitle={padTitle ?? null} provenance={quizProvenance} />
               )}
 
               {/* Link suggestions */}
               {linkSuggestions !== null && linkSuggestions.length > 0 && (
                 <div className="ai-panel__link-suggestions">
-                  <div className="ai-panel__link-suggestions-title">{t('ai.suggestedLinks')}</div>
+                  <div className="ai-panel__link-suggestions-title">{t('ai.suggestedLinks')}<AiOutputMark provenance={linkProvenance} /></div>
                   {linkSuggestions.map(l => (
                     <div key={l.name} className={`ai-panel__link-row${l.accepted === true ? ' ai-panel__link-row--accepted' : l.accepted === false ? ' ai-panel__link-row--rejected' : ''}`}>
                       <span className="ai-panel__link-name">[[{l.name}]]</span>
@@ -962,11 +981,16 @@ export default function AIPanel({
                       ) : (
                         <>
                           <div className="ai-msg__content">{msg.role === 'assistant' ? renderChatContent(displayed) : displayed}</div>
-                          {msg.role === 'assistant' && <AiProvenanceLine msg={{ ...msg, content: displayed }} />}
+                          {msg.role === 'assistant' && (
+                            <AiProvenanceLine
+                              msg={{ ...msg, content: displayed }}
+                              {...(activeConvId ? { onMarkReviewed: (reviewed: boolean) => handleMarkReviewed(i, reviewed) } : {})}
+                            />
+                          )}
                           {msg.role === 'assistant' && displayed && onInsertContent && (
                             <IconButton size="sm" label={t('ai.insertIntoPad')}
                               className="ai-msg__insert-btn"
-                              onClick={() => onInsertContent(displayed)}
+                              onClick={() => onInsertContent(displayed + aiProvenanceMarkdown(msg))}
                             >
                               <ArrowDownToLine size={11} /> {t('ai.insertIntoPad')}
                             </IconButton>

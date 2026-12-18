@@ -110,7 +110,7 @@ class _FakePad:
         self.whitelist = []
 
     @classmethod
-    async def create(cls, session, owner_id, display_name):
+    async def create(cls, session, owner_id, display_name, created_via=None):
         cls.created = cls(owner_id, display_name)
         return cls.created
 
@@ -129,7 +129,7 @@ class _FakePad:
             "created_at": None, "updated_at": None, "theme": None,
             "is_scratch": False, "folder": None, "thumbnail_url": None,
             "source_url": None, "source_type": None, "source_author": None,
-            "source_transform": None, "ingested_at": None,
+            "source_transform": None, "ingested_at": None, "created_via": "session",
             "worker_id": None,
             "data": self.data,
         }

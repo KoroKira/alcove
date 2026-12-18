@@ -15,6 +15,8 @@ export interface ProvenanceFields {
   sourceAuthor?: string | undefined;
   sourceTransform?: string | undefined;
   ingestedAt?: string | undefined;
+  /** Creation channel (#255): "agent" pads are marked as agent-written. */
+  createdVia?: string | undefined;
 }
 
 interface Props extends ProvenanceFields {
@@ -35,16 +37,17 @@ export function sourceHost(sourceUrl?: string | undefined): string {
 export function hasProvenance(fields: ProvenanceFields): boolean {
   return Boolean(
     fields.sourceType || fields.sourceAuthor
-    || fields.sourceTransform || fields.ingestedAt,
+    || fields.sourceTransform || fields.ingestedAt
+    || fields.createdVia === 'agent',
   );
 }
 
 const ProvenanceLine: React.FC<Props> = ({
-  sourceUrl, sourceType, sourceAuthor, sourceTransform, ingestedAt,
+  sourceUrl, sourceType, sourceAuthor, sourceTransform, ingestedAt, createdVia,
   variant = 'compact', className = '',
 }) => {
   const { t, i18n } = useTranslation();
-  if (!hasProvenance({ sourceType, sourceAuthor, sourceTransform, ingestedAt })) {
+  if (!hasProvenance({ sourceType, sourceAuthor, sourceTransform, ingestedAt, createdVia })) {
     return null;
   }
   const host = sourceHost(sourceUrl);
@@ -78,13 +81,17 @@ const ProvenanceLine: React.FC<Props> = ({
         )}
         {sourceAuthor && <span>{t('provenance.author', { author: sourceAuthor })}</span>}
         {transformLabel && <span>{t('provenance.transform', { transform: transformLabel })}</span>}
+        {createdVia === 'agent' && <span>{t('ai.agentCreatedPad')}</span>}
         {dateLabel && <span>{t('provenance.addedOn', { date: dateLabel })}</span>}
       </div>
     );
   }
 
   const primary = sourceType && sourceType !== 'web' ? typeLabel : host || typeLabel;
-  const parts = [primary, sourceAuthor, transformLabel, dateLabel].filter(Boolean);
+  const parts = [
+    primary, sourceAuthor, transformLabel, dateLabel,
+    createdVia === 'agent' ? t('ai.agentCreatedPad') : '',
+  ].filter(Boolean);
   return (
     <div className={`provenance-line provenance-line--compact ${className}`} title={parts.join(' · ')}>
       {parts.join(' · ')}

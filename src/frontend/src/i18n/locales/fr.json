@@ -559,7 +559,16 @@
     "convDeleteTitle": "Supprimer « {{title}} » ?",
     "convDeleteMessage": "Cette conversation IA et tous ses messages seront supprimés définitivement.",
     "convDeleted": "Conversation supprimée.",
-    "convDeleteFailed": "La conversation n'a pas pu être supprimée, elle est toujours là."
+    "convDeleteFailed": "La conversation n'a pas pu être supprimée, elle est toujours là.",
+    "generatedOutput": "Contenu généré par IA",
+    "markReviewed": "Marquer comme relu",
+    "markUnreviewed": "Retirer la relecture",
+    "reviewedBy": "Relu par {{name}} le {{date}}",
+    "reviewedUnknown": "un humain",
+    "reviewMarkFailed": "Impossible d’enregistrer la relecture",
+    "agentCreatedPad": "Créé par un agent",
+    "automaticSuggestion": "Suggestion automatique, sans IA générative",
+    "suggestedByAi": "IA"
   },
   "offline": "Hors ligne : les pads déjà ouverts restent lisibles, les modifications ne seront pas enregistrées avant le retour du réseau.",
   "gantt": {
@@ -1899,7 +1908,8 @@
     "dormantDays_other": "sans y toucher depuis {{count}} jours",
     "openFolder": "Ouvrir le dossier {{folder}}",
     "moreDormant_one": "+{{count}} autre dossier dormant",
-    "moreDormant_other": "+{{count}} autres dossiers dormants"
+    "moreDormant_other": "+{{count}} autres dossiers dormants",
+    "notAi": "Calculé automatiquement, sans IA générative"
   },
   "provenance": {
     "source": "Source :",
