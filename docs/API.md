@@ -257,6 +257,7 @@ document fails CI. `session` means interactive browser session only
 | GET | `/api/v1/tokens` | `session` |
 | DELETE | `/api/v1/tokens/{token_id}` | `session` |
 | PATCH | `/api/v1/tokens/{token_id}/budgets` | `session` |
+| PATCH | `/api/v1/tokens/{token_id}/approval` | `session` |
 | GET | `/api/v1/sync/obsidian/manifest` | `pads:read` |
 | GET | `/api/v1/sync/obsidian/pads/{pad_id}` | `pads:read` |
 | PUT | `/api/v1/sync/obsidian/pads/{pad_id}` | `pads:write` |
@@ -700,6 +701,9 @@ Body: `{"name": "CLI portable", "scopes": ["pads:read"], "expires_in_days": 90}`
 `expires_in_days` 1–365 (default 90). Optional `daily_call_limit`,
 `daily_write_limit` and `daily_pad_limit` (integers ≥ 1, absent/`null`
 = unlimited) set the per-token daily budgets described above.
+Optional `require_approval` (boolean, default `false`) enables
+human-approval proposal mode for pad writes (see
+`PATCH /api/v1/tokens/{token_id}/approval` below).
 
 Response `201`: the token metadata plus the one-time secret:
 
@@ -725,6 +729,20 @@ field is unchanged, an explicit `null` restores unlimited, an integer
 not_found` if the token is not yours, `409 conflict` if it is revoked.
 The same edit exists for MCP keys at
 `PATCH /api/mcp/keys/{public_id}/budgets` (internal surface).
+
+### PATCH /api/v1/tokens/{token_id}/approval
+
+Session only. Toggle human-approval proposal mode (issue #260):
+body `{"require_approval": true|false}`. When on, this token's pad
+writes (`POST /api/v1/pads`, content/metadata updates, capture,
+Obsidian push) do not execute: they return `202` with
+`{"status": "pending_approval", "proposal_id": …}` and wait for the
+owner in **Settings → Agent approvals** (7-day expiry; approval
+replays the write once, rejection/expiry applies nothing). A token
+with the `pads:share` scope cannot enable approval mode (`409`),
+because sharing writes are not proposal-gated. The same toggle
+exists for MCP keys at `PATCH /api/mcp/keys/{public_id}/approval`
+(internal surface); see [MCP.md](MCP.md).
 
 ### DELETE /api/v1/tokens/{token_id}
 

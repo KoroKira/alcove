@@ -359,7 +359,7 @@ async def create_pad(
     user: Principal = Depends(require_v1_scope("pads:write")),
     service: PadWriteService = Depends(get_pad_write_service),
 ):
-    proposal = await _maybe_propose(user, service.session, "create_pad", {
+    proposal = await _maybe_propose(user, getattr(service, "session", None), "create_pad", {
         "display_name": body.display_name, "pad_type": body.pad_type,
         "content": body.content, "data": body.data,
         "workspace_id": str(body.workspace_id) if body.workspace_id else None,
@@ -443,7 +443,7 @@ async def update_pad_content(
     service: PadWriteService = Depends(get_pad_write_service),
 ):
     expected = _if_match(if_match)
-    proposal = await _maybe_propose(user, service.session, "update_pad_content", {
+    proposal = await _maybe_propose(user, getattr(service, "session", None), "update_pad_content", {
         "pad_id": str(pad_id), "data": body.data,
         "expected_updated_at": expected.isoformat() if expected else None,
         "idempotency_key": idempotency_key,
@@ -475,7 +475,7 @@ async def update_pad_metadata(
     changes = body.model_dump(exclude_unset=True)
     if changes.get("workspace_id") is not None:
         changes["workspace_id"] = str(changes["workspace_id"])
-    proposal = await _maybe_propose(user, service.session, "update_pad_metadata", {
+    proposal = await _maybe_propose(user, getattr(service, "session", None), "update_pad_metadata", {
         "pad_id": str(pad_id), "changes": changes,
         "expected_updated_at": expected.isoformat() if expected else None,
         "idempotency_key": idempotency_key,
@@ -945,7 +945,7 @@ async def capture(
     list destination titles and append clips to a chosen document pad —
     nothing else (no content read, edit, share or delete); a browser
     session works too (the /capture page)."""
-    proposal = await _maybe_propose(user, service.pad_writes.session, "capture", {
+    proposal = await _maybe_propose(user, getattr(service.pad_writes, "session", None), "capture", {
         "url": body.url, "text": body.text, "title": body.title,
         "tags": body.tags, "kind": body.kind,
         "destination_pad_id": str(body.destination_pad_id) if body.destination_pad_id else None,
@@ -1039,7 +1039,7 @@ async def obsidian_sync_push(
     attachments that are unsupported, malformed or oversized are
     ``422`` with ``detail.details.attachment_problems`` (lot 3).
     """
-    proposal = await _maybe_propose(user, service.session, "obsidian_push", {
+    proposal = await _maybe_propose(user, getattr(service, "session", None), "obsidian_push", {
         "pad_id": str(pad_id), "content": body.content,
         "base_hash": body.base_hash,
     }, pad_id=pad_id)

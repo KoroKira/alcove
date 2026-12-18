@@ -22,7 +22,8 @@ from sqlalchemy.pool import StaticPool
 
 from database.database import get_session
 from database.models import (
-    AIConversation, ApiTokenStore, AuditEventStore, FlashcardStore,
+    AgentWriteProposalStore, AIConversation, ApiTokenStore,
+    AuditEventStore, FlashcardStore,
     FolderMemberStore, IdempotencyRecordStore, InvitationRequestStore,
     InvitationStore, McpApiKey, NotificationPreferenceStore,
     NotificationStore, PadCommentStore, PadEmbedding, PadMemberStore,
@@ -59,6 +60,7 @@ LOOSE_MODELS = [
     NotificationStore, NotificationPreferenceStore, AIConversation,
     FlashcardStore, ReviewEventStore, IdempotencyRecordStore,
     InvitationStore, InvitationRequestStore, AuditEventStore,
+    AgentWriteProposalStore,
 ]
 
 
