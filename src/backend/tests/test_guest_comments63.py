@@ -89,6 +89,7 @@ def env(monkeypatch):
                 "CREATE TABLE pad_ws.audit_events (id CHAR(32) PRIMARY KEY,"
                 " created_at TIMESTAMP, updated_at TIMESTAMP,"
                 " actor_user_id CHAR(32), api_token_id CHAR(32),"
+                " mcp_api_key_id CHAR(32), prev_hash VARCHAR, event_hash VARCHAR,"
                 " action VARCHAR, resource_type VARCHAR,"
                 " resource_id CHAR(32), metadata JSON)"
             ))

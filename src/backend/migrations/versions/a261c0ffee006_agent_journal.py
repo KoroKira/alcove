@@ -24,7 +24,7 @@ from sqlalchemy.dialects import postgresql
 
 revision: str = "a261c0ffee006"
 down_revision: Union[str, Sequence[str], None] = (
-    "a4c6d8e0f2b4", "d4e6b19f2a71", "f255c0ffee005",
+    "a4c6d8e0f2b4", "d4e6b19f2a71", "a264c0ffee006",
 )
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
