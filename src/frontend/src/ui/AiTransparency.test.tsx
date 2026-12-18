@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { AiInteractionNotice, AiProvenanceLine } from './AiTransparency';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { AiInteractionNotice, AiOutputMark, AiProvenanceLine } from './AiTransparency';
 import {
-  aiProvenanceMarkdown, newAiProvenance, serializeMessageForPersistence,
+  aiOutputProvenanceMarkdown, aiProvenanceMarkdown, newAiProvenance, serializeMessageForPersistence,
   type Message,
 } from '../lib/chatTypes';
 
@@ -87,5 +87,58 @@ describe('provenance helpers (#255)', () => {
     });
     expect(md).toContain('m (Ollama)');
     expect(md).toContain('g1');
+  });
+});
+
+describe('AiOutputMark + human review (#255 suite)', () => {
+  it('marks a non-chat generated output with model and generation id', () => {
+    const { container } = render(
+      <AiOutputMark provenance={{ model: 'qwen3', provider: 'Ollama', generationId: 'abcdef12-3456' }} />,
+    );
+    const line = container.querySelector('.ai-output-mark')!;
+    expect(line).toHaveTextContent('ai.generatedOutput');
+    expect(line).toHaveTextContent('qwen3 (Ollama)');
+    expect(line).toHaveTextContent('abcdef12');
+  });
+
+  it('says details are not recorded when provenance is unknown', () => {
+    const { container } = render(<AiOutputMark />);
+    expect(container.querySelector('.ai-output-mark'))
+      .toHaveTextContent('ai.provenanceDetailsUnknown');
+  });
+
+  it('offers mark-as-reviewed and shows the trace once reviewed', () => {
+    const onMarkReviewed = vi.fn();
+    const msg: Message = {
+      role: 'assistant', content: 'Réponse.',
+      provenance: { model: 'm', generationId: 'g1' },
+    };
+    const { rerender } = render(
+      <AiProvenanceLine msg={msg} onMarkReviewed={onMarkReviewed} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'ai.markReviewed' }));
+    expect(onMarkReviewed).toHaveBeenCalledWith(true);
+
+    const reviewed: Message = {
+      ...msg,
+      provenance: {
+        ...msg.provenance, reviewedBy: 'Guilhem',
+        reviewedAt: '2026-12-18T04:00:00.000Z',
+      },
+    };
+    rerender(<AiProvenanceLine msg={reviewed} onMarkReviewed={onMarkReviewed} />);
+    expect(screen.getByText(/ai\.reviewedBy/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'ai.markUnreviewed' }));
+    expect(onMarkReviewed).toHaveBeenCalledWith(false);
+  });
+
+  it('output provenance markdown carries model, id and review trace', () => {
+    const md = aiOutputProvenanceMarkdown({
+      model: 'm', provider: 'Ollama', generationId: 'g9',
+      reviewedBy: 'Guilhem', reviewedAt: '2026-12-18T04:00:00.000Z',
+    });
+    expect(md).toContain('m (Ollama)');
+    expect(md).toContain('g9');
+    expect(md).toContain('Reviewed by Guilhem');
   });
 });

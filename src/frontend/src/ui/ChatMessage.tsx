@@ -7,7 +7,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Play, BookmarkPlus, ArrowDownToLine, Sigma, Check, Loader } from 'lucide-react';
-import { Message, analyzeCitations, renderChatContent } from '../lib/chatTypes';
+import { Message, analyzeCitations, renderChatContent, aiProvenanceMarkdown } from '../lib/chatTypes';
 import { AiProvenanceLine } from './AiTransparency';
 
 interface Props {
@@ -18,10 +18,13 @@ interface Props {
   onFollowup: (q: string) => void;
   onAddToNotebook: (msg: Message) => void;
   onInsertContent?: (content: string) => void;
+  /** Persist the human-review trace (#255); absent when the
+   *  conversation is not saved yet. */
+  onMarkReviewed?: (reviewed: boolean) => void;
 }
 
 export default function ChatMessage({
-  msg, index, isLast, streaming, onFollowup, onAddToNotebook, onInsertContent,
+  msg, index, isLast, streaming, onFollowup, onAddToNotebook, onInsertContent, onMarkReviewed,
 }: Props) {
   const { t } = useTranslation();
 
@@ -97,7 +100,7 @@ export default function ChatMessage({
               : msg.content}
           </div>
           {citationWarning && <div className="ai-msg__citation-warning" role="note">{citationWarning}</div>}
-          <AiProvenanceLine msg={msg} />
+          <AiProvenanceLine msg={msg} {...(onMarkReviewed ? { onMarkReviewed } : {})} />
           {msg.role === 'assistant' && msg.sources && msg.sources.length > 0 && (
             <div className="ai-msg__sources ai-msg__sources--numbered">
               <div className="ai-msg__sources-label">
@@ -186,7 +189,7 @@ export default function ChatMessage({
               {onInsertContent && (
                 <button
                   className="ai-msg__action-btn"
-                  onClick={() => onInsertContent(msg.content)}
+                  onClick={() => onInsertContent(msg.content + aiProvenanceMarkdown(msg))}
                   title={t('ai.insertIntoPad')}
                 >
                   <ArrowDownToLine size={11} /> {t('ai.insertIntoPad')}

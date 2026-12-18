@@ -72,12 +72,32 @@ au notebook emporte un bloc Provenance dans le pad créé. Les réponses
 antérieures à ce marquage affichent « détails de génération non
 enregistrés » plutôt que des métadonnées inventées.
 
-Reste à formaliser : les autres sorties générées (résumés, flashcards,
-quiz, tags/liens suggérés, digest, écritures d'agents MCP), le marquage
-lisible par machine, l'agent ou utilisateur demandeur, et la relecture
-humaine tracée (qui, quand, accepté ou corrigé). Tant que cette chaîne
-n'est pas complète dans le produit, l'état reste « aligné, partiel »
-dans [CONFORMITE.md](CONFORMITE.md).
+État produit au 2026-12-18 (#255, tranche autres sorties + relecture) :
+les sorties générées hors chat portent la même marque discrète et leur
+provenance quand elle est connue (modèle, fournisseur Ollama,
+horodatage, identifiant de génération) : flashcards et quiz générés
+(provenance persistée avec la carte), tags/liens/entités suggérés par
+le modèle, résumé de note quotidienne et digests d'ingest (bloc
+Provenance écrit dans le pad), rapport de recherche (provenance émise
+par le serveur, bloc dans la note créée), flashcards/diagramme insérés
+dans un pad. Les pads créés via une clé MCP/token API sont marqués
+« Créé par un agent » (canal de création persisté ; inconnu pour les
+pads antérieurs, jamais supposé humain). Le digest matinal et la
+suggestion de dossier à l'ingest sont algorithmiques, sans IA
+générative : l'interface le dit au lieu de les marquer comme générés.
+Relecture humaine traçable : une réponse d'assistant ou une carte
+générée peut être marquée « relue » ; qui et quand sont tamponnés par
+le serveur depuis la session et persistés avec l'objet, décochable.
+
+Reste à formaliser : le marquage lisible par machine au sens strict
+(métadonnées structurées exportables), l'identité de l'agent demandeur
+au-delà du canal de création (append/edit MCP restent couverts par
+l'audit et les notifications d'écriture agent, pas par une marque dans
+le contenu), la relecture « corrigée » distinguée de « relue », les
+sorties internes (extraction mémoire agent, titre suggéré confirmé par
+l'utilisateur) et le rétro-marquage des contenus antérieurs. Tant que
+cette chaîne n'est pas complète dans le produit, l'état reste
+« aligné, partiel » dans [CONFORMITE.md](CONFORMITE.md).
 
 ## Fiche système Alcove (modèle, par version)
 

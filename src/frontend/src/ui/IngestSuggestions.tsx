@@ -20,12 +20,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, FolderOpen, Inbox, Loader2, Tag, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
+import { newAiProvenance, type AiProvenance } from '../lib/chatTypes';
+import { AiOutputMark } from './AiTransparency';
 import './IngestSuggestions.scss';
 
 export interface IngestSelection {
   tags: string[];
   cards: { question: string; answer: string }[];
   folder: string | null;
+  /** Provenance of the model-generated cards/tags (#255), persisted
+   *  with the cards the user keeps. */
+  aiProvenance?: AiProvenance;
 }
 
 interface TagSuggestion { tag: string; reason: string }
@@ -56,6 +61,7 @@ export default function IngestSuggestions({ title, markdown, lang, excludePadId,
   const [keptCards, setKeptCards] = useState<Set<number>>(new Set());
   const [cardsState, setCardsState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [folderAccepted, setFolderAccepted] = useState(false);
+  const [aiProvenance, setAiProvenance] = useState<AiProvenance | undefined>(undefined);
   const startedFor = useRef<string>('');
 
   useEffect(() => {
@@ -99,6 +105,7 @@ export default function IngestSuggestions({ title, markdown, lang, excludePadId,
           generateFlashcards(model, markdown, lang).catch(() => ''),
         ]);
         if (cancelled) return;
+        setAiProvenance(newAiProvenance(model));
         const aiTags = modelTags.map((tag) => ({ tag, reason: 'ai' }));
         setTags((prev) => mergeTags(prev, aiTags));
         setAcceptedTags((prev) => new Set([...prev, ...aiTags.map((s) => s.tag)]));
@@ -119,8 +126,9 @@ export default function IngestSuggestions({ title, markdown, lang, excludePadId,
       tags: tags.filter((s) => acceptedTags.has(s.tag)).map((s) => s.tag),
       cards: cards.filter((_, i) => keptCards.has(i)),
       folder: folderAccepted && backend?.folder ? backend.folder.folder : null,
+      ...(aiProvenance ? { aiProvenance } : {}),
     });
-  }, [tags, acceptedTags, cards, keptCards, folderAccepted, backend, onChange]);
+  }, [tags, acceptedTags, cards, keptCards, folderAccepted, backend, aiProvenance, onChange]);
 
   const toggleTag = (tag: string) => setAcceptedTags((prev) => {
     const next = new Set(prev);
@@ -153,6 +161,7 @@ export default function IngestSuggestions({ title, markdown, lang, excludePadId,
             {t(folder.is_new ? 'addFromLink.suggestFolderNew' : 'addFromLink.suggestFolder', {
               folder: folder.folder,
             })}
+            <span className="ingest-suggest__neighbours">{t('ai.automaticSuggestion')}</span>
             {neighbours.length > 0 && (
               <span className="ingest-suggest__neighbours">
                 {t('addFromLink.suggestNeighbours', {
@@ -187,7 +196,7 @@ export default function IngestSuggestions({ title, markdown, lang, excludePadId,
                 onClick={() => toggleTag(s.tag)}
               >
                 {acceptedTags.has(s.tag) ? <Check size={12} /> : <X size={12} />}
-                {s.tag}
+                {s.tag}{s.reason === 'ai' ? ` · ${t('ai.suggestedByAi')}` : ''}
               </button>
             ))}
           </div>
@@ -198,6 +207,7 @@ export default function IngestSuggestions({ title, markdown, lang, excludePadId,
         <span className="ingest-suggest__label">
           {t('addFromLink.suggestCards', { kept: keptCards.size, total: cards.length })}
         </span>
+        {cards.length > 0 && <AiOutputMark provenance={aiProvenance} />}
         {cardsState === 'loading' && (
           <p className="ingest-suggest__state">
             <Loader2 size={13} className="ingest-suggest__spin" /> {t('addFromLink.suggestCardsLoading')}

@@ -51,6 +51,10 @@ const MorningDigest: React.FC<Props> = ({ onSelectPad, onOpenFolder, onStartRevi
           <Sunrise size={15} /> {t('digest.title')}
         </span>
         <small>{t('digest.subtitle')}</small>
+        {/* #255 honesty: the digest is deterministic (due cards +
+            dormant folders), no model writes it — say so instead of
+            marking it as AI-generated. */}
+        <small className="morning-digest__not-ai">{t('digest.notAi')}</small>
       </div>
       <div className="morning-digest__cols">
         {review.due_today > 0 && (

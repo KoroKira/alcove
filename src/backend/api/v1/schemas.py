@@ -29,6 +29,7 @@ class PadSummary(StrictModel):
     source_author: Optional[str] = None
     source_transform: Optional[str] = None
     ingested_at: Optional[str] = None
+    created_via: Optional[str] = None
     workspace_id: Optional[str] = None
 
 

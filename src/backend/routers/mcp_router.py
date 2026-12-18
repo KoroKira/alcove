@@ -1638,6 +1638,8 @@ async def _tool_write_note(
         owner_id=user_id,
         display_name=title[:100],
         workspace_id=home_workspace_id,
+        # #255: MCP writes are agent writes, marked as such on the pad.
+        created_via="agent",
     )
     # Set as document type + content + tags via direct SQL to bypass
     # pad.save() which we've been keeping thin around a few columns.

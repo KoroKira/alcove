@@ -83,6 +83,7 @@ async def clone_template(
         session=session,
         owner_id=user.id,
         display_name=meta["title"][:200] or template_id,
+        created_via="session",
     )
     pad.pad_type = tpl["pad_type"]
     pad.data = data

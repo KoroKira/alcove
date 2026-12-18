@@ -34,6 +34,7 @@ class PadSummaryDict(TypedDict):
     source_author: Optional[str]
     source_transform: Optional[str]
     ingested_at: Optional[str]
+    created_via: Optional[str]
     workspace_id: NotRequired[Optional[str]]
 
 
@@ -82,6 +83,7 @@ class Pad:
         source_author: Optional[str] = None,
         source_transform: Optional[str] = None,
         ingested_at: Optional[datetime] = None,
+        created_via: Optional[str] = None,
         workspace_id: Optional[UUID] = None,
     ):
         self.id = id
@@ -108,6 +110,8 @@ class Pad:
         self.source_author = source_author or None
         self.source_transform = source_transform or None
         self.ingested_at = ingested_at
+        # Creation channel (#255): "agent" | "session" | None unknown.
+        self.created_via = created_via or None
         # #62 strict: the pad's single home workspace.
         self.workspace_id = workspace_id
 
@@ -121,6 +125,7 @@ class Pad:
         sharing_policy: str = "private",
         whitelist: List[UUID] = None,
         workspace_id: Optional[UUID] = None,
+        created_via: Optional[str] = None,
     ) -> 'Pad':
         """Create a new pad with multi-user app state support.
 
@@ -144,7 +149,8 @@ class Pad:
             data=pad_data,
             sharing_policy=sharing_policy or "private",
             whitelist=whitelist or [],
-            workspace_id=workspace_id
+            workspace_id=workspace_id,
+            created_via=created_via
         )
         # Keep newly-created pads represented in the durable authorization
         # layer. Legacy fields remain populated for older clients.
@@ -219,6 +225,7 @@ class Pad:
                 pad_type=cached_data.get('pad_type', 'canvas') or 'canvas',
                 tags=json.loads(cached_data.get('tags', '[]')),
                 folder=cached_data.get('folder') or None,
+                created_via=cached_data.get('created_via') or None,
                 workspace_id=workspace_id,
             )
         except (json.JSONDecodeError, KeyError, ValueError, RedisError) as e:
@@ -283,6 +290,7 @@ class Pad:
             source_author=getattr(store, 'source_author', None) or None,
             source_transform=getattr(store, 'source_transform', None) or None,
             ingested_at=getattr(store, 'ingested_at', None),
+            created_via=getattr(store, 'created_via', None) or None,
             workspace_id=getattr(store, 'workspace_id', None),
         )
 
@@ -409,6 +417,7 @@ class Pad:
             'tags': json.dumps(self.tags or []),
             'folder': self.folder or '',  # Redis hash can't store None
             'workspace_id': str(self.workspace_id) if self.workspace_id else '',
+            'created_via': self.created_via or '',  # #255, empty = unknown
         }
 
     async def cache(self) -> None:

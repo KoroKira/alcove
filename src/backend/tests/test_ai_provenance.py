@@ -48,3 +48,25 @@ def test_provenance_fields_are_bounded():
                 {"pad_id": "p", "pad_name": "n", "score": 0.5}
             ] * 101,
         })
+
+
+def test_review_trace_round_trip_and_bounded():
+    msg = ConvMessage.model_validate({
+        "role": "assistant",
+        "content": "Réponse relue",
+        "provenance": {
+            "model": "llama3.2",
+            "generationId": "gen-1",
+            "reviewedBy": "Guilhem",
+            "reviewedById": "00000000-0000-0000-0000-000000000001",
+            "reviewedAt": "2026-12-18T04:00:00+00:00",
+        },
+    })
+    dumped = msg.model_dump(exclude_none=True)
+    assert dumped["provenance"]["reviewedBy"] == "Guilhem"
+    assert dumped["provenance"]["reviewedAt"].startswith("2026-12-18")
+    with pytest.raises(ValidationError):
+        ConvMessage.model_validate({
+            "role": "assistant", "content": "x",
+            "provenance": {"reviewedBy": "n" * 201},
+        })

@@ -643,8 +643,13 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         const { summarize } = await import('../lib/aiPrompts');
         await summarize(model, yContent, i18n.language.startsWith('fr') ? 'fr' : 'en', (chunk) => { summary += chunk; });
         summary = summary.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+        // #255: the daily-note summary is AI-generated; its marking is
+        // written into the note itself so it travels with the content.
+        const marked = summary
+          ? `${summary}\n\n> ${t('ai.generatedOutput')} · ${model} (Ollama) · ${new Date().toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })}`
+          : '';
         setContent(prev => {
-          const next = prev.replace(marker, summary || '');
+          const next = prev.replace(marker, marked);
           scheduleSave(next);
           return next;
         });
@@ -1761,6 +1766,7 @@ ${renderedHtml}
           sourceAuthor={currentTab.sourceAuthor}
           sourceTransform={currentTab.sourceTransform}
           ingestedAt={currentTab.ingestedAt}
+          createdVia={currentTab.createdVia}
         />
       )}
 

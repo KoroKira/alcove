@@ -23,6 +23,11 @@ export interface AiProvenance {
   provider?: string;
   generatedAt?: string;
   generationId?: string;
+  /** Traceable human review (#255), server-stamped: who marked this
+   *  output as reviewed, and when. Absent = not reviewed (yet). */
+  reviewedBy?: string;
+  reviewedById?: string;
+  reviewedAt?: string;
 }
 
 export interface Message {
@@ -105,8 +110,25 @@ export function aiProvenanceMarkdown(msg: Message): string {
     parts.push(i18n.t('ai.provenanceSources', { count: msg.sources.length }));
   }
   if (prov?.generationId) parts.push(i18n.t('ai.provenanceId', { id: prov.generationId }));
+  if (prov?.reviewedAt) {
+    const d = new Date(prov.reviewedAt);
+    parts.push(i18n.t('ai.reviewedBy', {
+      name: prov.reviewedBy || i18n.t('ai.reviewedUnknown'),
+      date: Number.isNaN(d.getTime()) ? prov.reviewedAt
+        : d.toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }),
+    }));
+  }
   if (!prov) parts.push(i18n.t('ai.provenanceDetailsUnknown'));
   return `\n\n---\n\n## ${i18n.t('ai.notebookProvenance')}\n\n${parts.join(' · ')}\n`;
+}
+
+/** Provenance block for a generated output saved into a pad (research
+ * note, digest, inserted flashcards/diagram, daily-note summary), so
+ * the marking travels with the content instead of staying in the UI. */
+export function aiOutputProvenanceMarkdown(prov?: AiProvenance): string {
+  return aiProvenanceMarkdown({
+    role: 'assistant', content: '', provenance: prov,
+  });
 }
 
 export function filterThinkBlocks(text: string): string {

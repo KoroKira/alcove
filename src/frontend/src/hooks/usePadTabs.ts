@@ -57,6 +57,7 @@ export interface Tab {
     sourceAuthor?: string;
     sourceTransform?: string;
     ingestedAt?: string;
+    createdVia?: string;
     // #62 strict: the pad's single home workspace.
     workspaceId?: string;
 }
@@ -95,6 +96,7 @@ interface UserResponse {
         source_author?: string;
         source_transform?: string;
         ingested_at?: string;
+        created_via?: string;
     }[];
 }
 
@@ -135,6 +137,7 @@ const fetchUserPads = async (): Promise<PadResponse> => {
         ...(pad.source_author ? { sourceAuthor: pad.source_author } : {}),
         ...(pad.source_transform ? { sourceTransform: pad.source_transform } : {}),
         ...(pad.ingested_at ? { ingestedAt: pad.ingested_at } : {}),
+        ...(pad.created_via ? { createdVia: pad.created_via } : {}),
     }));
     const scratchTabs = rawTabs.filter(t => t.isScratch);
     const otherTabs = rawTabs.filter(t => !t.isScratch);

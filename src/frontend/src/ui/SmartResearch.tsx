@@ -3,6 +3,7 @@ import { X, Telescope, Loader2, CheckCircle, Search, AlertCircle } from 'lucide-
 import { useTranslation } from 'react-i18next';
 import './AddFromLink.scss';
 import { apiFetch } from '../api/client';
+import { aiOutputProvenanceMarkdown, type AiProvenance } from '../lib/chatTypes';
 
 interface Props {
   onClose: () => void;
@@ -15,6 +16,7 @@ interface ResearchResult {
   sources: { idx: number; title: string; url: string }[];
   intent?: string;
   subquestions?: string[];
+  provenance?: AiProvenance;
 }
 
 // Consume the /api/research SSE stream: forward progress, return the result.
@@ -73,7 +75,8 @@ export default function SmartResearch({ onClose, onCreated }: Props) {
 
       const date = new Date().toLocaleDateString(i18n.language);
       const header = `${t('smartResearch.noteHeader', { date, count: res.sources.length })}${res.intent ? `\n> ${res.intent}` : ''}`;
-      const content = [`# ${t('smartResearch.noteTitle', { topic: topicText })}`, header, res.content, `${t('smartResearch.sourcesHeading')}\n\n${res.sources_md}`].join('\n\n');
+      const content = [`# ${t('smartResearch.noteTitle', { topic: topicText })}`, header, res.content, `${t('smartResearch.sourcesHeading')}\n\n${res.sources_md}`].join('\n\n')
+        + aiOutputProvenanceMarkdown(res.provenance);
 
       log(t('smartResearch.creatingNote'));
       const cr = await apiFetch('/api/pad/new', {

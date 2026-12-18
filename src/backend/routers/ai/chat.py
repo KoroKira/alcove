@@ -5,6 +5,7 @@ for the actual chat completion. This file no longer proxies /chat — it only
 persists conversation threads and exposes the merged system prompt (BASE +
 agent memory) that the client should prepend when calling Ollama directly."""
 import json
+from datetime import datetime, timezone
 from uuid import UUID
 from typing import List, Optional
 
@@ -37,6 +38,12 @@ class AiProvenance(BaseModel):
     provider: Optional[str] = Field(default=None, max_length=100)
     generatedAt: Optional[str] = Field(default=None, max_length=64)
     generationId: Optional[str] = Field(default=None, max_length=100)
+    # Traceable human review (#255), server-stamped by the review-mark
+    # endpoint; carried through persistence so a PUT round-trip of the
+    # conversation never strips the trace.
+    reviewedBy: Optional[str] = Field(default=None, max_length=200)
+    reviewedById: Optional[str] = Field(default=None, max_length=100)
+    reviewedAt: Optional[str] = Field(default=None, max_length=64)
 
 
 class ConvSourceRef(BaseModel):
@@ -145,6 +152,62 @@ async def update_conversation(
         raise HTTPException(status_code=404, detail="Conversation introuvable")
     return conv.to_dict()
 
+
+class ReviewMarkIn(BaseModel):
+    """Mark one assistant answer as human-reviewed (#255).
+
+    Identified by generation id when known, else by message index
+    (answers persisted before provenance existed have no id). The
+    server stamps who/when from the session; unmarking clears it.
+    """
+
+    generation_id: Optional[str] = Field(default=None, max_length=100)
+    message_index: Optional[int] = Field(default=None, ge=0)
+    reviewed: bool = True
+
+
+@router.post("/conversations/{conv_id}/messages/review-mark")
+async def mark_message_reviewed(
+    conv_id: str,
+    body: ReviewMarkIn,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    conv = await AIConversation.get_owned(session, UUID(conv_id), user.id)
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation introuvable")
+    messages = [dict(m) for m in (conv.messages or [])]
+    target = None
+    if body.generation_id:
+        for i, m in enumerate(messages):
+            prov = m.get("provenance") or {}
+            if m.get("role") == "assistant" and prov.get("generationId") == body.generation_id:
+                target = i
+                break
+    elif body.message_index is not None and body.message_index < len(messages):
+        if messages[body.message_index].get("role") == "assistant":
+            target = body.message_index
+    if target is None:
+        raise HTTPException(status_code=404, detail="Réponse introuvable")
+    msg = messages[target]
+    prov = dict(msg.get("provenance") or {})
+    if body.reviewed:
+        prov["reviewedBy"] = (getattr(user, "name", "") or getattr(user, "username", "") or getattr(user, "email", "") or "")[:200]
+        prov["reviewedById"] = str(user.id)
+        prov["reviewedAt"] = datetime.now(timezone.utc).isoformat()
+    else:
+        for key in ("reviewedBy", "reviewedById", "reviewedAt"):
+            prov.pop(key, None)
+    if prov:
+        msg["provenance"] = prov
+    else:
+        msg.pop("provenance", None)
+    messages[target] = msg
+    updated = await AIConversation.update_owned(
+        session, UUID(conv_id), user.id, messages=messages,
+    )
+    return {"message_index": target, "provenance": prov or None,
+            "conversation": updated.to_dict() if updated else None}
 
 @router.delete("/conversations/{conv_id}")
 async def delete_conversation(

@@ -517,6 +517,7 @@ async def create_new_pad(
             owner_id=user.id,
             display_name=display_name,
             workspace_id=home_workspace_id,
+            created_via="session",
         )
         pad.pad_type = pad_type
         pad.folder = (req.folder or "").strip() or None
@@ -632,7 +633,7 @@ async def get_or_create_daily_pad(
             f"## Notes\n\n\n## Liens\n"
         )
 
-        pad = await Pad.create(session=session, owner_id=user.id, display_name=title)
+        pad = await Pad.create(session=session, owner_id=user.id, display_name=title, created_via="session")
         pad.pad_type = "document"
         pad.data = {"content": template, "format": "markdown"}
         await pad.save(session)

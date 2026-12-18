@@ -155,3 +155,6 @@
 @media (max-width: 768px) {
   .morning-digest__cols > *, .morning-digest__cards, .morning-digest__folders { min-width: 0; }
 }
+
+/* #255: honest "computed, not AI-generated" note. */
+.morning-digest__not-ai { opacity: 0.75; }

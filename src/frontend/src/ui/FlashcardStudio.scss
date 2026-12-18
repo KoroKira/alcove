@@ -585,3 +585,25 @@
   .fc-studio__pending-actions .fc-studio__btn { flex: 1; }
   .fc-studio__pending-item label { min-height: 44px; align-items: center; }
 }
+
+/* #255: AI marking + human-review trace on generated/quiz cards. */
+.fc-studio__ai-mark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 6px 0;
+  font-size: 12px;
+  .ai-output-mark { margin-top: 0; }
+}
+.fc-studio__reviewed { display: inline-flex; align-items: center; gap: 3px; }
+.fc-studio__review-btn {
+  padding: 1px 6px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  &:hover, &:focus-visible { color: #534AB7; border-color: #534AB7; }
+}

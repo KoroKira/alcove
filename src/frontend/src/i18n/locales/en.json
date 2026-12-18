@@ -559,7 +559,16 @@
     "convDeleteTitle": "Delete \"{{title}}\"?",
     "convDeleteMessage": "This AI conversation and all its messages will be permanently deleted.",
     "convDeleted": "Conversation deleted.",
-    "convDeleteFailed": "The conversation could not be deleted, it is still there."
+    "convDeleteFailed": "The conversation could not be deleted, it is still there.",
+    "generatedOutput": "AI-generated content",
+    "markReviewed": "Mark as reviewed",
+    "markUnreviewed": "Remove review mark",
+    "reviewedBy": "Reviewed by {{name}} on {{date}}",
+    "reviewedUnknown": "a human",
+    "reviewMarkFailed": "Could not save the review mark",
+    "agentCreatedPad": "Created by an agent",
+    "automaticSuggestion": "Automatic suggestion, no generative AI",
+    "suggestedByAi": "AI"
   },
   "offline": "Offline: previously opened pads stay readable, changes won't be saved until you're back online.",
   "gantt": {
@@ -1899,7 +1908,8 @@
     "dormantDays_other": "untouched for {{count}} days",
     "openFolder": "Open folder {{folder}}",
     "moreDormant_one": "+{{count}} more dormant folder",
-    "moreDormant_other": "+{{count}} more dormant folders"
+    "moreDormant_other": "+{{count}} more dormant folders",
+    "notAi": "Computed automatically, no generative AI"
   },
   "provenance": {
     "source": "Source:",

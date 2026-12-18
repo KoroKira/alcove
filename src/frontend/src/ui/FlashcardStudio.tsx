@@ -5,15 +5,25 @@ import { FSRSCard, Rating, review, today, newCard, migrateFromSM2 } from '../lib
 import { logReview } from '../lib/reviewActivity';
 import {
   fetchQueue, saveCards, gradeCard, deleteCard as deleteReviewCard, legacyFsrsState,
+  markCardReviewed,
   type ReviewCard, type CardToSave,
 } from '../lib/reviewApi';
+import { newAiProvenance, type AiProvenance } from '../lib/chatTypes';
+import { AiOutputMark } from './AiTransparency';
 import { useConfirm, useToast } from './primitives';
 import './FlashcardStudio.scss';
 import { pressable } from '../lib/a11y';
 import { api } from '../api/client';
 import { useTranslation } from 'react-i18next';
 
-interface Card { q: string; a: string; padId?: string; padName?: string; serverId?: string; }
+interface Card {
+  q: string; a: string; padId?: string; padName?: string; serverId?: string;
+  /** AI marking (#255): origin + provenance + human-review trace. */
+  origin?: string;
+  aiProvenance?: AiProvenance;
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+}
 
 function serverCardToCard(c: ReviewCard): { card: Card; fsrs: FSRSCard } {
   return {
@@ -21,6 +31,18 @@ function serverCardToCard(c: ReviewCard): { card: Card; fsrs: FSRSCard } {
       q: c.question, a: c.answer, serverId: c.id,
       ...(c.pad_id ? { padId: c.pad_id } : {}),
       ...(c.pad_title ? { padName: c.pad_title } : {}),
+      origin: c.origin,
+      ...(c.origin === 'generated' || c.origin === 'quiz'
+        ? {
+            aiProvenance: {
+              ...(c.ai_model ? { model: c.ai_model, provider: 'Ollama' } : {}),
+              ...(c.ai_generated_at ? { generatedAt: c.ai_generated_at } : {}),
+              ...(c.ai_generation_id ? { generationId: c.ai_generation_id } : {}),
+            },
+          }
+        : {}),
+      reviewedByName: c.reviewed_by_name,
+      reviewedAt: c.reviewed_at,
     },
     fsrs: {
       due: c.due_day, stability: c.stability, difficulty: c.difficulty,
@@ -128,6 +150,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
   // the user confirms which ones enter the persisted queue.
   const [pending, setPending] = useState<Card[] | null>(null);
   const [pendingOrigin, setPendingOrigin] = useState<'extract' | 'generated'>('extract');
+  const [pendingProvenance, setPendingProvenance] = useState<AiProvenance | undefined>(undefined);
   const [kept, setKept] = useState<Set<number>>(new Set());
   const [queueInfo, setQueueInfo] = useState<{ total: number; due: number } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -238,6 +261,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
       const raw = await quizGenerate(model, [...selectedIds], topic || undefined, 8, i18n.language.startsWith('fr') ? 'fr' : 'en');
       const all = parseFlashcards(raw, 'generated', t('ai.assistant'));
       if (!all.length) { setError(t('flashcardStudio.aiNoCards')); setStatus('idle'); return; }
+      setPendingProvenance(newAiProvenance(model));
       setPendingOrigin('generated');
       setPending(all);
       setKept(new Set(all.map((_, i) => i)));
@@ -262,6 +286,15 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
           pad_id: card.padId && card.padId !== 'generated' ? card.padId : null,
           pad_title: card.padName ?? null,
           origin: pendingOrigin,
+          ...(pendingOrigin === 'generated' && pendingProvenance
+            ? {
+                ai_provenance: {
+                  ...(pendingProvenance.model ? { model: pendingProvenance.model } : {}),
+                  ...(pendingProvenance.generatedAt ? { generated_at: pendingProvenance.generatedAt } : {}),
+                  ...(pendingProvenance.generationId ? { generation_id: pendingProvenance.generationId } : {}),
+                },
+              }
+            : {}),
         };
         const legacy = legacyFsrsState(card.padId, index, card.q);
         if (legacy) item.fsrs = legacy;
@@ -326,6 +359,19 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
     if (nextIdx >= queue.length) { setDone(true); return; }
     setQueueIdx(nextIdx);
     setFlipped(false);
+  };
+
+  // Traceable human review (#255): server stamps who/when.
+  const toggleCardReviewed = async (card: Card) => {
+    if (!card.serverId) return;
+    try {
+      const saved = await markCardReviewed(card.serverId, !card.reviewedAt);
+      setCards(prev => prev.map(c => (c.serverId === saved.id
+        ? { ...c, reviewedByName: saved.reviewed_by_name, reviewedAt: saved.reviewed_at }
+        : c)));
+    } catch {
+      toast({ message: t('ai.reviewMarkFailed'), tone: 'error' });
+    }
   };
 
   const deleteCurrentCard = async () => {
@@ -545,6 +591,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
                 <div className="fc-studio__pending-head">
                   <h2>{t('flashcardStudio.keepTitle')}</h2>
                   <p>{t('flashcardStudio.keepSub', { count: kept.size, total: pending.length })}</p>
+                  {pendingOrigin === 'generated' && <AiOutputMark provenance={pendingProvenance} />}
                 </div>
                 <ul className="fc-studio__pending-list">
                   {pending.map((card, index) => (
@@ -603,6 +650,28 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
                 <div className="fc-studio__progress-label">
                   {queueIdx + 1} / {queue.length} · ✓ {score.ok} · ✕ {score.ko}
                 </div>
+                {(currentCard.origin === 'generated' || currentCard.origin === 'quiz') && (
+                  <div className="fc-studio__ai-mark">
+                    <AiOutputMark provenance={currentCard.aiProvenance} />
+                    {currentCard.reviewedAt ? (
+                      <span className="fc-studio__reviewed">
+                        <Check size={11} aria-hidden /> {t('ai.reviewedBy', {
+                          name: currentCard.reviewedByName || t('ai.reviewedUnknown'),
+                          date: new Date(currentCard.reviewedAt).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }),
+                        })}
+                      </span>
+                    ) : null}
+                    {currentCard.serverId && (
+                      <button
+                        type="button"
+                        className="fc-studio__review-btn"
+                        onClick={() => toggleCardReviewed(currentCard)}
+                      >
+                        {currentCard.reviewedAt ? t('ai.markUnreviewed') : t('ai.markReviewed')}
+                      </button>
+                    )}
+                  </div>
+                )}
                 <div className="fc-studio__session-actions">
                   <button
                     className="fc-studio__delete-btn"

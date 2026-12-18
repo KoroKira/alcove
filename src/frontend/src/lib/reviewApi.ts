@@ -26,6 +26,14 @@ export interface ReviewCard {
   source_excerpt: string | null;
   source_timestamp_seconds: number | null;
   origin: string;
+  /** AI provenance (#255); null = not recorded / not AI-generated. */
+  ai_model: string | null;
+  ai_generated_at: string | null;
+  ai_generation_id: string | null;
+  /** Traceable human review (#255); null = not reviewed yet. */
+  reviewed_by_id: string | null;
+  reviewed_by_name: string | null;
+  reviewed_at: string | null;
   due_day: number;
   stability: number;
   difficulty: number;
@@ -42,6 +50,12 @@ export interface CardToSave {
   pad_title?: string | null;
   source_excerpt?: string | null;
   origin: 'extract' | 'generated' | 'quiz' | 'manual';
+  /** Generation facts for AI origins, as known by the generating client. */
+  ai_provenance?: {
+    model?: string;
+    generated_at?: string;
+    generation_id?: string;
+  };
   /** Migrated localStorage FSRS state, when this card had one. */
   fsrs?: {
     due_day: number;
@@ -131,9 +145,14 @@ export async function saveQuizResults(
   results: { question: string; answer: string; correct: boolean }[],
   padId?: string | null,
   padTitle?: string | null,
+  aiProvenance?: CardToSave['ai_provenance'],
 ): Promise<{ created: number; existing: number; graded: number }> {
   const data = await api.post<{ created: number; existing: number; graded: number }>('/api/review/quiz-results', {
-    body: { results, pad_id: padId ?? null, pad_title: padTitle ?? null, today: today() },
+    body: {
+      results, pad_id: padId ?? null, pad_title: padTitle ?? null,
+      ...(aiProvenance ? { ai_provenance: aiProvenance } : {}),
+      today: today(),
+    },
   });
   notifyQueueChanged();
   return data;
@@ -168,4 +187,14 @@ export function legacyFsrsState(
   } catch {
     return undefined;
   }
+}
+
+/** Mark (or unmark) an AI-generated card as human-reviewed (#255).
+ * The server stamps who/when from the session. */
+export async function markCardReviewed(id: string, reviewed: boolean): Promise<ReviewCard> {
+  const data = await api.post<{ card: ReviewCard }>(
+    `/api/review/cards/${encodeURIComponent(id)}/review-mark`,
+    { body: { reviewed } },
+  );
+  return data.card;
 }

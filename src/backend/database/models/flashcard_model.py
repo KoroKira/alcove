@@ -22,6 +22,7 @@ from typing import Optional
 from sqlalchemy import (
     Boolean,
     Column,
+    DateTime,
     Float,
     ForeignKey,
     Index,
@@ -35,6 +36,9 @@ from sqlalchemy import UUID as SQLUUID
 from .base_model import Base, BaseModel, SCHEMA_NAME
 
 ORIGINS = ("extract", "generated", "quiz", "manual", "import")
+# Origins whose content was produced by a model (#255): these cards
+# carry the AI marking; extract/manual/import never claim to be AI.
+AI_ORIGINS = ("generated", "quiz")
 
 
 def normalize_question(question: str) -> str:
@@ -80,6 +84,22 @@ class FlashcardStore(Base, BaseModel):
     # timestamped transcript; NULL otherwise.
     source_timestamp_seconds = Column(Float, nullable=True)
     origin = Column(String(20), nullable=False, default="manual")
+    # AI provenance (#255), only for AI_ORIGINS cards and only with facts
+    # the generating client actually knew; NULL = not recorded (cards
+    # generated before marking existed), never backfilled.
+    ai_model = Column(String(200), nullable=True)
+    ai_generated_at = Column(DateTime(timezone=True), nullable=True)
+    ai_generation_id = Column(String(100), nullable=True)
+    # Traceable human review (#255): who marked this AI output as
+    # reviewed, and when. Server-stamped; name snapshot survives user
+    # deletion (reviewed_by_id goes NULL via ON DELETE SET NULL).
+    reviewed_by_id = Column(
+        SQLUUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA_NAME}.users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    reviewed_by_name = Column(String(200), nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
     dedupe_key = Column(String(64), nullable=False)
 
     # FSRS-5 state (services/fsrs.py, day-index unit).
@@ -101,6 +121,12 @@ class FlashcardStore(Base, BaseModel):
             "source_excerpt": self.source_excerpt,
             "source_timestamp_seconds": self.source_timestamp_seconds,
             "origin": self.origin,
+            "ai_model": self.ai_model,
+            "ai_generated_at": self.ai_generated_at.isoformat() if self.ai_generated_at else None,
+            "ai_generation_id": self.ai_generation_id,
+            "reviewed_by_id": str(self.reviewed_by_id) if self.reviewed_by_id else None,
+            "reviewed_by_name": self.reviewed_by_name,
+            "reviewed_at": self.reviewed_at.isoformat() if self.reviewed_at else None,
             "due_day": self.due_day,
             "stability": self.stability,
             "difficulty": self.difficulty,
