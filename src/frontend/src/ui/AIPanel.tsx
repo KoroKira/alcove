@@ -12,9 +12,10 @@ import {
 } from '../lib/aiPrompts';
 import QuizModal from './QuizModal';
 import { indexAll, indexPad, agenticRagChat } from '../lib/rag';
-import { Message, filterThinkBlocks, renderChatContent } from '../lib/chatTypes';
+import { Message, filterThinkBlocks, renderChatContent, newAiProvenance, serializeMessageForPersistence, aiProvenanceMarkdown } from '../lib/chatTypes';
 import { getActivePersonaInstructions } from '../lib/personas';
 import ChatMessage from './ChatMessage';
+import { AiInteractionNotice, AiProvenanceLine } from './AiTransparency';
 import PromptExamples from './PromptExamples';
 import PersonaPicker from './PersonaPicker';
 import { useAgentMemory, MemoryProposal } from '../hooks/useAgentMemory';
@@ -158,13 +159,13 @@ export default function AIPanel({
           await apiFetch(`/api/ai/conversations/${activeConvId}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ messages }),
+            body: JSON.stringify({ messages: messages.map(serializeMessageForPersistence) }),
           });
         } else {
           const r = await apiFetch('/api/ai/conversations', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ messages, pad_id: padId ?? null }),
+            body: JSON.stringify({ messages: messages.map(serializeMessageForPersistence), pad_id: padId ?? null }),
           });
           const d = await r.json();
           if (d.id) setActiveConvId(d.id);
@@ -303,7 +304,8 @@ export default function AIPanel({
       ? [{ role: 'system', content: mergedSystem }, ...history.map(m => ({ role: m.role, content: m.content }))]
       : history.map(m => ({ role: m.role, content: m.content }));
 
-    setMessages(prev => [...prev, { role: 'assistant', content: '' }]);
+    const provenance = newAiProvenance(model);
+    setMessages(prev => [...prev, { role: 'assistant', content: '', provenance }]);
     const ctrl = new AbortController();
     abortRef.current = ctrl;
 
@@ -317,6 +319,18 @@ export default function AIPanel({
           return copy;
         });
       }, ctrl.signal);
+      // Completion time is the honest generation timestamp.
+      setMessages(prev => {
+        const copy = [...prev];
+        const last = copy[copy.length - 1];
+        if (last?.provenance) {
+          copy[copy.length - 1] = {
+            ...last,
+            provenance: { ...last.provenance, generatedAt: new Date().toISOString() },
+          };
+        }
+        return copy;
+      });
     } catch (e: unknown) {
       if ((e as Error)?.name !== 'AbortError') {
         const msg = (e as Error)?.message || t('ai.error');
@@ -549,8 +563,9 @@ export default function AIPanel({
     setRagQuery('');
     setRagMessages(prev => [...prev, { role: 'user', content: q }]);
     setRagStreaming(true);
+    const provenance = newAiProvenance(model);
     setRagMessages(prev => [...prev, {
-      role: 'assistant', content: '', sources: [], subqueries: [], followups: [],
+      role: 'assistant', content: '', sources: [], subqueries: [], followups: [], provenance,
     }]);
 
     // Every SSE update touches only the last (assistant) message; the helper
@@ -581,8 +596,9 @@ export default function AIPanel({
         },
         onFollowups: (items) => patchLast({ followups: items }),
       }, { lang, personaInstructions: getActivePersonaInstructions() });
+      patchLast({ provenance: { ...provenance, generatedAt: new Date().toISOString() } });
     } catch (e) {
-      patchLast({ content: e instanceof Error ? e.message : t('ai.error') });
+      patchLast({ content: e instanceof Error ? e.message : t('ai.error'), provenance: undefined });
     } finally { setRagStreaming(false); }
   }, [ragQuery, ragStreaming, model, lang, t]);
 
@@ -604,6 +620,7 @@ export default function AIPanel({
     const parts: string[] = [];
     if (question) parts.push(`# ${title}\n\n> ${question}\n`);
     parts.push(msg.content.trim());
+    parts.push(aiProvenanceMarkdown(msg));
     if (msg.sources && msg.sources.length) {
       parts.push(`\n\n---\n\n## ${t('ai.notebookSources')}\n`);
       msg.sources.forEach((s, i) => {
@@ -709,6 +726,7 @@ export default function AIPanel({
           {/* ── CHAT MODE ── */}
           {panelMode === 'chat' && (
             <>
+              <AiInteractionNotice model={model} />
               {/* Conversation bar — history + new thread */}
               <div className="ai-panel__conv-bar">
                 <Button variant="ghost" size="sm"
@@ -944,6 +962,7 @@ export default function AIPanel({
                       ) : (
                         <>
                           <div className="ai-msg__content">{msg.role === 'assistant' ? renderChatContent(displayed) : displayed}</div>
+                          {msg.role === 'assistant' && <AiProvenanceLine msg={{ ...msg, content: displayed }} />}
                           {msg.role === 'assistant' && displayed && onInsertContent && (
                             <IconButton size="sm" label={t('ai.insertIntoPad')}
                               className="ai-msg__insert-btn"
@@ -1027,6 +1046,7 @@ export default function AIPanel({
           {/* ── RAG MODE ── */}
           {panelMode === 'rag' && (
             <>
+              <AiInteractionNotice model={model} />
               {/* Index controls */}
               <div className="ai-panel__rag-header">
                 <div className="ai-panel__rag-desc">{t('ai.ragDesc')}</div>

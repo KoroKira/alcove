@@ -61,11 +61,23 @@ de doublons à l'ingest, tags suggérés en attente de validation humaine,
 flashcards avec provenance du pad source, versions conservées sur édition,
 audit transactionnel des écritures agent.
 
-À formaliser pour chaque génération : modèle et version, fournisseur,
-sources RAG utilisées, identifiant de génération, horodatage, agent ou
-utilisateur demandeur, relecture humaine tracée (qui, quand, accepté ou
-corrigé). Tant que cette chaîne n'est pas complète dans le produit, l'état
-reste « aligné, partiel » dans [CONFORMITE.md](CONFORMITE.md).
+État produit au 2026-12-18 (#255, tranche chat/assistant) : mention
+d'interaction IA toujours visible dans le panneau assistant (chat et
+recherche) et la page Chat, avec le modèle sélectionné ; chaque réponse
+de l'assistant porte une ligne de provenance (modèle, fournisseur
+Ollama, horodatage de fin de génération, nombre de sources citées,
+identifiant de génération), persistée avec la conversation avec les
+références des sources citées (sans extraits) ; l'ajout d'une réponse
+au notebook emporte un bloc Provenance dans le pad créé. Les réponses
+antérieures à ce marquage affichent « détails de génération non
+enregistrés » plutôt que des métadonnées inventées.
+
+Reste à formaliser : les autres sorties générées (résumés, flashcards,
+quiz, tags/liens suggérés, digest, écritures d'agents MCP), le marquage
+lisible par machine, l'agent ou utilisateur demandeur, et la relecture
+humaine tracée (qui, quand, accepté ou corrigé). Tant que cette chaîne
+n'est pas complète dans le produit, l'état reste « aligné, partiel »
+dans [CONFORMITE.md](CONFORMITE.md).
 
 ## Fiche système Alcove (modèle, par version)
 

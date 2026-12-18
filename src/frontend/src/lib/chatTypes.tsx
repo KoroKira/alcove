@@ -11,9 +11,24 @@ import i18n from '../i18n';
 import { sanitizeMarkdownHtml } from './markdownSanitize';
 import type { AgenticSource, AgenticStep } from './rag';
 
+/**
+ * Provenance of one AI-generated answer (#255): what produced it, when,
+ * and under which generation id. Every field is optional and only ever
+ * filled from facts the client actually knows (selected model, Ollama
+ * endpoint, local clock) — unknown fields stay absent, never invented.
+ * Persisted with the conversation so a reloaded answer keeps its marking.
+ */
+export interface AiProvenance {
+  model?: string;
+  provider?: string;
+  generatedAt?: string;
+  generationId?: string;
+}
+
 export interface Message {
   role: 'user' | 'assistant';
   content: string;
+  provenance?: AiProvenance | undefined;
   sources?: RagSource[];
   // Fanout sub-queries the agentic flow generated for this turn.
   subqueries?: string[];
@@ -32,6 +47,67 @@ export type RagSource = Partial<AgenticSource> & {
   pad_name: string;
   score: number;
 };
+
+/** Stamp a fresh generation: selected model via the configured Ollama
+ * endpoint, a client-generated id, and the completion time (refreshed by
+ * the caller once streaming settles). */
+export function newAiProvenance(model?: string): AiProvenance {
+  const generationId = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `gen-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return {
+    ...(model ? { model } : {}),
+    provider: 'Ollama',
+    generatedAt: new Date().toISOString(),
+    generationId,
+  };
+}
+
+/**
+ * Wire shape persisted per message: role/content plus, for assistant
+ * answers, the provenance and the cited sources reduced to their
+ * references (no chunk excerpts — the pad itself stays the source).
+ */
+export function serializeMessageForPersistence(msg: Message) {
+  return {
+    role: msg.role,
+    content: msg.content,
+    ...(msg.provenance ? { provenance: msg.provenance } : {}),
+    ...(msg.sources && msg.sources.length > 0
+      ? {
+          sources: msg.sources.map(s => ({
+            ...(s.n !== undefined ? { n: s.n } : {}),
+            pad_id: s.pad_id,
+            pad_name: s.pad_name,
+            score: s.score,
+            ...(s.timestamp_seconds != null ? { timestamp_seconds: s.timestamp_seconds } : {}),
+            ...(s.timestamp_label ? { timestamp_label: s.timestamp_label } : {}),
+          })),
+        }
+      : {}),
+  };
+}
+
+/** Markdown provenance block appended when an AI answer is saved as a pad,
+ * so the marking travels with the content instead of staying in the chat. */
+export function aiProvenanceMarkdown(msg: Message): string {
+  const prov = msg.provenance;
+  const parts = [i18n.t('ai.generatedByAi')];
+  if (prov?.model) parts.push(prov.provider ? `${prov.model} (${prov.provider})` : prov.model);
+  else if (prov?.provider) parts.push(prov.provider);
+  if (prov?.generatedAt) {
+    const d = new Date(prov.generatedAt);
+    if (!Number.isNaN(d.getTime())) {
+      parts.push(d.toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }));
+    }
+  }
+  if (msg.sources && msg.sources.length > 0) {
+    parts.push(i18n.t('ai.provenanceSources', { count: msg.sources.length }));
+  }
+  if (prov?.generationId) parts.push(i18n.t('ai.provenanceId', { id: prov.generationId }));
+  if (!prov) parts.push(i18n.t('ai.provenanceDetailsUnknown'));
+  return `\n\n---\n\n## ${i18n.t('ai.notebookProvenance')}\n\n${parts.join(' · ')}\n`;
+}
 
 export function filterThinkBlocks(text: string): string {
   return text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();

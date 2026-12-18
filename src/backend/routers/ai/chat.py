@@ -9,7 +9,7 @@ from uuid import UUID
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dependencies import UserSession, require_auth
@@ -27,9 +27,35 @@ router = APIRouter()
 
 # ── Conversation persistence ────────────────────────────────────────────────
 
+class AiProvenance(BaseModel):
+    """Provenance of one AI-generated answer (#255), as known by the
+    client that ran the generation: selected model, provider endpoint,
+    completion timestamp, client-generated id. All optional — absent
+    means not recorded, never backfilled server-side."""
+
+    model: Optional[str] = Field(default=None, max_length=200)
+    provider: Optional[str] = Field(default=None, max_length=100)
+    generatedAt: Optional[str] = Field(default=None, max_length=64)
+    generationId: Optional[str] = Field(default=None, max_length=100)
+
+
+class ConvSourceRef(BaseModel):
+    """Cited-source reference persisted with an answer (no excerpt: the
+    pad itself stays the source of truth)."""
+
+    n: Optional[int] = None
+    pad_id: str = Field(max_length=100)
+    pad_name: str = Field(max_length=500)
+    score: float = 0.0
+    timestamp_seconds: Optional[float] = None
+    timestamp_label: Optional[str] = Field(default=None, max_length=100)
+
+
 class ConvMessage(BaseModel):
     role: str
     content: str
+    provenance: Optional[AiProvenance] = None
+    sources: Optional[List[ConvSourceRef]] = Field(default=None, max_length=100)
 
 
 class ConvCreate(BaseModel):
@@ -97,7 +123,7 @@ async def create_conversation(
         session,
         owner_id=user.id,
         title=title,
-        messages=[m.model_dump() for m in body.messages],
+        messages=[m.model_dump(exclude_none=True) for m in body.messages],
         pad_id=pad_uuid,
     )
     return conv.to_dict()
@@ -110,7 +136,7 @@ async def update_conversation(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
 ):
-    messages = [m.model_dump() for m in body.messages] if body.messages is not None else None
+    messages = [m.model_dump(exclude_none=True) for m in body.messages] if body.messages is not None else None
     conv = await AIConversation.update_owned(
         session, UUID(conv_id), user.id,
         title=body.title, messages=messages,
