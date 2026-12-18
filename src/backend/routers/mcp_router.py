@@ -2425,13 +2425,20 @@ async def mcp_endpoint(request: Request) -> Response:
             return Response(status_code=202)
 
         if method == "tools/list":
-            tools = _TOOLS
+            # #275: delegate_key only exists for keys whose owner opted
+            # delegation in; every other catalog (anonymous, OAuth,
+            # non-opted key) never sees it.
+            tools = [tool for tool in _TOOLS if tool["name"] != "delegate_key"]
             if principal is not None or request.headers.get("authorization"):
                 principal = principal or await _resolve_principal(request)
                 tools = [
                     tool for tool in _TOOLS
-                    if tool["name"] == "delegate_key"
-                    or ("read" if tool["name"] in _READ_TOOLS else "write") in principal.scopes
+                    if (tool["name"] == "delegate_key"
+                        and principal.key_id is not None
+                        and principal.allow_delegation)
+                    or (tool["name"] != "delegate_key"
+                        and ("read" if tool["name"] in _READ_TOOLS else "write")
+                        in principal.scopes)
                 ]
             if settings is not None:
                 tools = [{**tool, "securitySchemes": [{"type": "oauth2", "scopes": [

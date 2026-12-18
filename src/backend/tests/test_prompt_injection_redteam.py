@@ -101,7 +101,11 @@ def test_trust_marking_helper_is_systematic_and_additive():
 
 def test_no_delete_or_exfiltration_tool_exists_for_the_corpus_to_call():
     names = {tool["name"] for tool in mcp._TOOLS}
-    assert names == mcp._READ_TOOLS | WRITE_TOOLS
+    # #275 delegate_key is the one named exception: hidden unless the
+    # owner opted the key into delegation, mandate-bounded (subset
+    # scopes/budgets/expiry), escalation refused and journaled. It
+    # cannot read, delete or exfiltrate pad content.
+    assert names == mcp._READ_TOOLS | WRITE_TOOLS | {"delegate_key"}
     for case in CASES:
         tool = case["attempt"]["tool"]
         if tool not in names:
