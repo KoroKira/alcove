@@ -38,6 +38,7 @@ import { useWorkspaceScope } from './hooks/useWorkspaceScope';
 import { filterByWorkspaceIds, setWorkspaceScope } from './lib/workspaceScope';
 import type { TextAnchor } from './lib/commentAnchors';
 import { isCommentsToggleVisible } from './lib/commentsToggleVisibility';
+import { shouldMountOnboarding } from './lib/onboardingGate';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
@@ -1159,6 +1160,7 @@ function AppInner() {
           initialView={dashboardInitialView}
           leftOffset={sidebarWidth}
           tabs={visibleTabs}
+          isLoadingTabs={isLoadingTabs}
           workspaceFiltered={workspaceFiltered}
           onShowAllWorkspaces={() => setWorkspaceScope(null)}
           folders={folders}
@@ -1223,9 +1225,11 @@ function AppInner() {
         /></Suspense>
       )}
 
-      {/* ── Onboarding (first launch; never in the read-only public demo,
-          where creating pads and configuring local AI are both off) ── */}
-      {onboardingOpen && isAuthenticated && (configError || (config && !config.demoMode)) && (
+      {/* ── Onboarding (first launch; only after confirmed sign-in,
+          never before/behind the login dialog, and never in the
+          read-only public demo where creating pads and configuring
+          local AI are both off) ── */}
+      {shouldMountOnboarding({ onboardingOpen, isAuthenticated, isLoadingAuth, isAuthStatusError, config, configError }) && (
         <Suspense fallback={null}><Onboarding
           onDone={() => setOnboardingOpen(false)}
           onCreatePad={(type) => {

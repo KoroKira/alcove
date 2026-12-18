@@ -12,12 +12,19 @@ import AuthGate from "./src/AuthGate";
 import ErrorBoundary from './src/ui/ErrorBoundary';
 import i18n from './src/i18n';
 import { installVisualViewportVars } from './src/lib/visualViewport';
+import { installPreloadErrorRecovery } from './src/lib/staleBundleRecovery';
 
 const queryClient = new QueryClient();
 
 // Publish the visible-viewport slice for keyboard-aware mobile layouts
 // (--ap-vv-height / --ap-kb-inset, issue #117) before first render.
 installVisualViewportVars();
+
+// A deploy deletes the previous build's hashed chunks; a page (or
+// service-worker shell) still running that build then fails lazy
+// loads with "Unable to preload CSS/JS ...". Recover with one
+// guarded automatic reload instead of the raw crash screen.
+installPreloadErrorRecovery();
 
 // In dev, a service worker registered by a past *production* build persists on
 // this origin and will keep serving stale precached JS/CSS — which silently

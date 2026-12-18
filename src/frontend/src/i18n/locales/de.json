@@ -130,6 +130,7 @@
   },
   "dashboard": {
     "title": "Arbeitsbereich",
+    "showMore": "Mehr anzeigen ({{count}} übrig)",
     "recentPads": "Aktuelle Pads",
     "templates": "Vorlagen",
     "newCanvas": "Neues Canvas",

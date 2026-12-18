@@ -29,6 +29,8 @@ interface Props {
   initialView?: 'pads' | 'templates' | 'favorites';
   leftOffset?: number;
   tabs: Tab[];
+  /** Pad list still loading: show skeletons, never "no results". */
+  isLoadingTabs?: boolean;
   /** #62: tabs already narrowed to a workspace; empty = guided state. */
   workspaceFiltered?: boolean;
   onShowAllWorkspaces?: () => void;
@@ -120,6 +122,7 @@ const ActivityHeatmap: React.FC = () => {
 const Dashboard: React.FC<Props> = ({
   initialView = 'pads',
   tabs,
+  isLoadingTabs = false,
   workspaceFiltered = false,
   onShowAllWorkspaces,
   folders = [],
@@ -164,6 +167,8 @@ const Dashboard: React.FC<Props> = ({
   const [contentImages, setContentImages] = useState<Record<string, string>>({});
   const [emptyPadIds, setEmptyPadIds] = useState<Set<string>>(new Set());
   const [previewsLoading, setPreviewsLoading] = useState(true);
+  const [visibleCount, setVisibleCount] = useState(150);
+  useEffect(() => { setVisibleCount(150); }, [query, activeTag, typeFilter, folderFilter, statusFilter, sortKey]);
   const searchRef = useRef<HTMLInputElement>(null);
   // Toggle Text ⇄ AI dans la barre de recherche — le geste Recall qui
   // bascule la même input entre plein-texte (titres + contenu) et sémantique
@@ -400,10 +405,11 @@ const Dashboard: React.FC<Props> = ({
    *  actif). Retourne un tableau d'entrées [dateISO, tabs[]] ordonnées par
    *  date décroissante — la même que la sort actuelle. Skipé pour les tris
    *  name/type (le grouping par date n'a alors aucun sens). */
+  const visibleRanked = ranked.slice(0, visibleCount);
   const groupedByDate = (): [string, Tab[]][] => {
     const dateField = (t: Tab) => (sortKey === 'created' ? t.createdAt : t.updatedAt);
     const map = new Map<string, Tab[]>();
-    for (const tab of ranked) {
+    for (const tab of visibleRanked) {
       const iso = dateField(tab).slice(0, 10);
       if (!map.has(iso)) map.set(iso, []);
       map.get(iso)!.push(tab);
@@ -800,12 +806,12 @@ const Dashboard: React.FC<Props> = ({
                   <div className="dashboard__grid dashboard__grid--resume">{resumeTabs.map(tab => renderCard(tab))}</div>
                 </section>
               )}
-              {previewsLoading && filtered.length > 0 && (
+              {isLoadingTabs && filtered.length === 0 && (
                 <div className="dashboard__grid" aria-busy="true">
-                  {[0, 1, 2].map(i => <Skeleton key={i} height={168} />)}
+                  {[0, 1, 2, 3, 4, 5].map(i => <Skeleton key={i} height={168} />)}
                 </div>
               )}
-              {filtered.length === 0 && (
+              {!isLoadingTabs && filtered.length === 0 && (
                 workspaceFiltered && !query && tabs.length === 0 ? (
                   <EmptyState
                     icon={<Layers size={20} />}
@@ -842,9 +848,16 @@ const Dashboard: React.FC<Props> = ({
                   </div>
                 </section>
               ))}
-              {ranked.length > 0 && !useDateGrouping && (
+              {visibleRanked.length > 0 && !useDateGrouping && (
                 <div className={`dashboard__grid dashboard__grid--flat${layoutMode === 'list' ? ' dashboard__grid--list' : ''}`}>
-                  {ranked.map(tab => renderCard(tab))}
+                  {visibleRanked.map(tab => renderCard(tab))}
+                </div>
+              )}
+              {ranked.length > visibleCount && (
+                <div className="dashboard__show-more">
+                  <Button variant="ghost" size="sm" onClick={() => setVisibleCount(c => c + 300)}>
+                    {t('dashboard.showMore', { count: ranked.length - visibleCount })}
+                  </Button>
                 </div>
               )}
             </div>

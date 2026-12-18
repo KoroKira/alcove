@@ -7,7 +7,8 @@ from uuid import UUID
 
 from datetime import datetime, timezone
 
-from sqlalchemy import and_, exists, or_, select
+from sqlalchemy import and_, case, exists, func, or_, select
+from sqlalchemy.orm import defer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.authorization import PadAction, authorize, authorize_read
@@ -183,14 +184,79 @@ class PadQueryService:
         *,
         pad_type: Optional[str] = None,
         workspace_id: Optional[UUID] = None,
+        include_data: bool = True,
     ) -> List[PadStore]:
         stmt = select(PadStore).where(
             self.readable_filter(user_id, workspace_id)
         )
         if pad_type is not None:
             stmt = stmt.where(PadStore.pad_type == pad_type)
+        if not include_data:
+            # Metadata-only listing (pad list / dashboard): never drag
+            # the content column along. Measured 2026-12-18 on the
+            # real library (5,320 pads): `data` is 575 MB stored /
+            # 1.39 GB as text, and selecting it made /api/users/me
+            # take seconds of detoast + transfer + JSON decoding for
+            # a summary that discards it. Callers that read
+            # `store.data` must keep the default.
+            stmt = stmt.options(defer(PadStore.data), defer(PadStore.whitelist))
         stmt = stmt.order_by(PadStore.created_at)
         return list((await self.session.execute(stmt)).scalars().all())
+
+    async def list_accessible_preview_rows(
+        self,
+        user_id: UUID,
+        *,
+        workspace_id: Optional[UUID] = None,
+    ) -> List[dict]:
+        """Dashboard preview projection, computed in PostgreSQL.
+
+        Returns one small row per readable pad: id, type, the first
+        1,200 characters of document content, the first markdown /
+        HTML image URL in the full content (dashboard cover), and
+        the structured `data` only for non-document pads (kanban /
+        gantt / canvas summaries). The previous implementation
+        loaded every pad's full `data` into Python (1.39 GB of text
+        on the real library, 2026-12-18) to keep 1,200 characters
+        and one image URL per pad. The content text is materialized
+        once in the inner query so the three extractions share a
+        single detoast.
+        """
+        content = func.coalesce(PadStore.data.op("->>")("content"), "")
+        structured = case(
+            (
+                or_(PadStore.pad_type.is_(None), PadStore.pad_type != "document"),
+                PadStore.data,
+            ),
+            else_=None,
+        )
+        inner = (
+            select(
+                PadStore.id.label("id"),
+                PadStore.pad_type.label("pad_type"),
+                PadStore.created_at.label("created_at"),
+                content.label("content"),
+                structured.label("structured_data"),
+            )
+            .where(self.readable_filter(user_id, workspace_id))
+            .subquery()
+        )
+        # PostgreSQL ARE regex dialect: \y is the word boundary
+        # (\b would be a backspace), (?i) is case-insensitive.
+        stmt = select(
+            inner.c.id,
+            inner.c.pad_type,
+            func.left(func.ltrim(inner.c.content, " \t\n\r"), 1200).label("content_prefix"),
+            func.substring(
+                inner.c.content, r"!\[[^\]]*\]\(\s*<?([^)>\s]+)"
+            ).label("markdown_image"),
+            func.substring(
+                inner.c.content, r"(?i)<img\y[^>]*\ysrc=[\"']([^\"']+)"
+            ).label("html_image"),
+            inner.c.structured_data,
+        ).order_by(inner.c.created_at)
+        rows = (await self.session.execute(stmt)).mappings().all()
+        return [dict(row) for row in rows]
 
     async def get_pad(
         self, pad_id: UUID, user_id: UUID,
@@ -227,7 +293,7 @@ class PadQueryService:
         self, user_id: UUID, workspace_id: Optional[UUID] = None
     ) -> List[PadSummaryDict]:
         stores = await self.list_accessible_stores(
-            user_id, workspace_id=workspace_id
+            user_id, workspace_id=workspace_id, include_data=False
         )
         return [pad_summary(store) for store in stores]
 

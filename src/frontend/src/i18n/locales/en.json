@@ -130,6 +130,7 @@
   },
   "dashboard": {
     "title": "Workspace",
+    "showMore": "Show more ({{count}} remaining)",
     "recentPads": "Recent pads",
     "templates": "Templates",
     "newCanvas": "New canvas",
