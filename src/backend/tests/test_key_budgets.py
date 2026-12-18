@@ -220,6 +220,10 @@ def test_mcp_tools_call_budget_refusal_is_explicit_429(monkeypatch):
     session = MagicMock()
     session.commit = AsyncMock()
     session.add = MagicMock()
+    # #261: the refusal audit is hash-chained, which reads the previous
+    # link (and takes the advisory lock) through session.execute.
+    session.execute = AsyncMock(
+        return_value=MagicMock(scalar_one_or_none=lambda: None))
 
     @asynccontextmanager
     async def fake_async_session():
