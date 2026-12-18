@@ -75,7 +75,7 @@
 
   &__bar {
     background: var(--ap-bg3);
-    border-radius: 999px;
+    border-radius: var(--ap-radius-xs);
     display: inline-block;
     flex: 1 1 120px;
     height: 6px;
