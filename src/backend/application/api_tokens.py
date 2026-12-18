@@ -50,6 +50,7 @@ class ApiTokenService:
         daily_write_limit: int | None = None,
         daily_pad_limit: int | None = None,
         require_approval: bool = False,
+        allow_delegation: bool = False,
     ) -> tuple[ApiTokenStore, str]:
         name = " ".join(name.strip().split())
         if not 1 <= len(name) <= 120:
@@ -95,6 +96,7 @@ class ApiTokenService:
             expires_at=datetime.now(timezone.utc) + timedelta(days=expires_in_days),
             workspace_id=workspace_id,
             require_approval=bool(require_approval),
+            allow_delegation=bool(allow_delegation),
             **limits,
         )
         self.session.add(token)
@@ -160,6 +162,13 @@ class ApiTokenService:
                 )
                 if not scopes:
                     return None
+
+        if getattr(token, "delegated_from_id", None) is not None:
+            # #275: a delegate lives only inside its mandant chain.
+            from application.agent_delegation import chain_is_active
+
+            if not await chain_is_active(self.session, ApiTokenStore, token):
+                return None
 
         actor = Principal(
             id=user.id,
@@ -234,6 +243,9 @@ class ApiTokenService:
             workspace_id=workspace_id,
             require_approval=bool(getattr(token, "require_approval", False)),
             token_name=token.name,
+            allow_delegation=bool(getattr(token, "allow_delegation", False)),
+            delegation_depth=int(getattr(token, "delegation_depth", 0) or 0),
+            delegated_from_id=getattr(token, "delegated_from_id", None),
             username=user.username,
             email=user.email,
             email_verified=user.email_verified,
@@ -248,15 +260,22 @@ class ApiTokenService:
         if not principal.is_api_token or principal.token_id is None:
             return True
         token = (await self.session.execute(
-            select(ApiTokenStore.expires_at, ApiTokenStore.revoked_at).where(
+            select(ApiTokenStore).where(
                 ApiTokenStore.id == principal.token_id,
                 ApiTokenStore.user_id == principal.id,
             )
-        )).one_or_none()
+        )).scalar_one_or_none()
         if token is None:
             return False
-        expires_at, revoked_at = token
-        return revoked_at is None and expires_at > datetime.now(timezone.utc)
+        if token.revoked_at is not None or \
+                token.expires_at <= datetime.now(timezone.utc):
+            return False
+        if getattr(token, "delegated_from_id", None) is not None:
+            # #275: a live connection dies with its mandant chain.
+            from application.agent_delegation import chain_is_active
+
+            return await chain_is_active(self.session, ApiTokenStore, token)
+        return True
 
     async def list_for_user(self, user_id: UUID) -> list[ApiTokenStore]:
         result = await self.session.execute(
@@ -281,6 +300,8 @@ class ApiTokenService:
             from application.agent_approvals import cancel_for_credential
             await cancel_for_credential(
                 self.session, source="api_token", credential_id=token.id)
+            # #275: revoking a mandant revokes its whole subtree.
+            cascaded = await self._revoke_delegate_subtree(token)
             await record_audit(
                 self.session,
                 principal,
@@ -288,7 +309,7 @@ class ApiTokenService:
                 resource_type="api_token",
                 resource_id=token.id,
                 metadata={"tool": "api_token.revoked", "result": "success",
-                          "key_kind": "api"},
+                          "key_kind": "api", "cascade_count": len(cascaded)},
                 chain=True,
             )
             await self.session.commit()
@@ -319,6 +340,14 @@ class ApiTokenService:
             return None
         if token.revoked_at is not None:
             raise ApiTokenError("Token is revoked")
+        # #275: never narrow a mandant below a live delegate.
+        from application.agent_delegation import (
+            DelegationError, assert_budget_not_below_delegates)
+        try:
+            await assert_budget_not_below_delegates(
+                self.session, ApiTokenStore, token, validated)
+        except DelegationError as error:
+            raise ApiTokenError(str(error)) from error
         for field, value in validated.items():
             setattr(token, field, value)
         await record_audit(
@@ -362,6 +391,189 @@ class ApiTokenService:
             resource_type="api_token",
             resource_id=token.id,
             metadata={"require_approval": bool(require_approval)},
+        )
+        await self.session.commit()
+        await self.session.refresh(token)
+        return token
+
+    async def _revoke_delegate_subtree(self, token: ApiTokenStore) -> list:
+        """Cascade-revoke every live delegate below ``token`` (#275).
+
+        Each cascade revocation cancels pending proposals and lands in
+        the chained agent journal with its mandate link. Caller commits.
+        """
+        from application.agent_approvals import cancel_for_credential
+        from application.agent_delegation import (
+            mandate_metadata, revoke_descendants)
+
+        revoked = await revoke_descendants(self.session, ApiTokenStore, token)
+        by_id = {token.id: token, **{child.id: child for child in revoked}}
+        for child in revoked:
+            await cancel_for_credential(
+                self.session, source="api_token", credential_id=child.id)
+            parent = by_id.get(child.delegated_from_id)
+            await record_audit(
+                self.session,
+                Principal(id=token.user_id),
+                action="api_token.revoked",
+                resource_type="api_token",
+                resource_id=child.id,
+                metadata={
+                    "tool": "api_token.revoked", "result": "success",
+                    "key_kind": "api", "revoked_via": "cascade",
+                    **mandate_metadata(
+                        parent_public_id=str(parent.id) if parent else "",
+                        depth=int(child.delegation_depth or 0),
+                        scopes=child.scopes or [],
+                        expires_at=child.expires_at),
+                },
+                api_token_id=child.id,
+                chain=True,
+            )
+        return revoked
+
+    async def delegate(
+        self,
+        actor: Principal,
+        parent: ApiTokenStore,
+        *,
+        name: str,
+        scopes: Iterable[str],
+        expires_at: datetime | None,
+        daily_call_limit: int | None = None,
+        daily_write_limit: int | None = None,
+        daily_pad_limit: int | None = None,
+        require_approval: bool | None = None,
+        allow_delegation: bool = False,
+    ) -> tuple[ApiTokenStore, str]:
+        """Mint a delegate token inside ``parent``'s mandate (#275).
+
+        ``actor`` is the browser-session owner or the parent token
+        itself; either way the mandate rules are identical and any
+        escalation is journaled as a chained denial before raising
+        DelegationError. Workspace binding is inherited exactly.
+        Returns (row, raw_token), the raw token shown once.
+        """
+        from application.agent_delegation import (
+            DelegationError, assert_ancestors_allow_delegation,
+            assert_delegate_capacity, mandate_metadata, validate_mandate)
+
+        clean_name = " ".join(str(name or "").split())
+        requested = list(scopes) if isinstance(
+            scopes, (list, tuple, set, frozenset)) else []
+        try:
+            if not 1 <= len(clean_name) <= 120:
+                raise DelegationError(
+                    "invalid_name",
+                    "Delegate name must contain between 1 and 120 characters")
+            try:
+                limits = validate_limits(
+                    daily_call_limit, daily_write_limit, daily_pad_limit)
+            except ValueError as error:
+                raise DelegationError("invalid_mandate", str(error)) from error
+            mandate = validate_mandate(
+                parent, scopes=requested, expires_at=expires_at,
+                limits=limits, require_approval=require_approval,
+                allow_delegation=allow_delegation)
+            if mandate["require_approval"] and "pads:share" in mandate["scopes"]:
+                raise DelegationError(
+                    "approval_dropped",
+                    "Approval mode cannot be combined with the "
+                    "pads:share scope")
+            await assert_ancestors_allow_delegation(
+                self.session, ApiTokenStore, parent)
+            await assert_delegate_capacity(
+                self.session, ApiTokenStore, parent.id)
+        except DelegationError as error:
+            await record_audit(
+                self.session,
+                actor,
+                action="api_token.delegation_denied",
+                resource_type="api_token",
+                resource_id=parent.id,
+                metadata={
+                    "tool": "api_token.delegation_denied",
+                    "result": "denied", "key_kind": "api",
+                    "error_code": error.code,
+                    **mandate_metadata(
+                        parent_public_id=str(parent.id),
+                        depth=int(getattr(parent, "delegation_depth", 0) or 0) + 1,
+                        scopes=requested, expires_at=expires_at),
+                },
+                api_token_id=parent.id,
+                chain=True,
+            )
+            await self.session.commit()
+            raise
+
+        raw_secret = secrets.token_urlsafe(32)
+        prefix = secrets.token_hex(8)
+        raw_token = f"alcove_at_{prefix}_{raw_secret}"
+        token = ApiTokenStore(
+            user_id=parent.user_id,
+            name=clean_name,
+            token_prefix=prefix,
+            token_hash=_hash_token(raw_token),
+            scopes=mandate["scopes"],
+            expires_at=mandate["expires_at"],
+            workspace_id=mandate["workspace_id"],
+            require_approval=mandate["require_approval"],
+            allow_delegation=mandate["allow_delegation"],
+            delegated_from_id=parent.id,
+            delegation_depth=mandate["delegation_depth"],
+            daily_call_limit=mandate["daily_call_limit"],
+            daily_write_limit=mandate["daily_write_limit"],
+            daily_pad_limit=mandate["daily_pad_limit"],
+        )
+        self.session.add(token)
+        await self.session.flush()
+        await record_audit(
+            self.session,
+            actor,
+            action="api_token.delegated",
+            resource_type="api_token",
+            resource_id=token.id,
+            metadata={
+                "tool": "api_token.delegated", "result": "success",
+                "key_kind": "api", "delegate_key_id": str(token.id),
+                **mandate_metadata(
+                    parent_public_id=str(parent.id),
+                    depth=mandate["delegation_depth"],
+                    scopes=mandate["scopes"],
+                    expires_at=mandate["expires_at"]),
+            },
+            api_token_id=parent.id,
+            chain=True,
+        )
+        await self.session.commit()
+        await self.session.refresh(token)
+        return token, raw_token
+
+    async def update_delegation(
+        self, principal: Principal, token_id: UUID, allow_delegation: bool,
+    ) -> ApiTokenStore | None:
+        """Toggle the delegation opt-in (#275). Browser owner only;
+        the router enforces the session. None = not the principal's."""
+        token = (await self.session.execute(
+            select(ApiTokenStore).where(
+                ApiTokenStore.id == token_id,
+                ApiTokenStore.user_id == principal.id,
+            ).with_for_update()
+        )).scalar_one_or_none()
+        if token is None:
+            return None
+        if token.revoked_at is not None:
+            raise ApiTokenError("Token is revoked")
+        token.allow_delegation = bool(allow_delegation)
+        await record_audit(
+            self.session,
+            principal,
+            action="api_token.delegation_updated",
+            resource_type="api_token",
+            resource_id=token.id,
+            metadata={"tool": "api_token.delegation_updated",
+                      "result": "success", "key_kind": "api"},
+            chain=True,
         )
         await self.session.commit()
         await self.session.refresh(token)

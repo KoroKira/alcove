@@ -203,10 +203,34 @@ class ApiTokenCreateRequest(StrictModel):
     daily_pad_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
     # #260: opt-in human approval for pad writes.
     require_approval: bool = False
+    # #275: opt-in delegation (mint bounded sub-tokens). Default off.
+    allow_delegation: bool = False
 
 
 class ApiTokenApprovalRequest(StrictModel):
     require_approval: bool
+
+
+class ApiTokenDelegationRequest(StrictModel):
+    allow_delegation: bool
+
+
+class ApiTokenDelegateRequest(StrictModel):
+    """Mint a delegate inside the parent token's mandate (#275).
+
+    Absent scopes/budgets/expiry inherit the parent's mandate;
+    explicit values must fit inside it or the mint is refused and
+    journaled. An explicit null budget asks for unlimited.
+    """
+
+    name: StrictStr = Field(min_length=1, max_length=120)
+    scopes: Optional[List[StrictStr]] = Field(default=None, max_length=20)
+    expires_in_days: Optional[int] = Field(default=None, ge=1, le=90)
+    daily_call_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+    daily_write_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+    daily_pad_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+    require_approval: Optional[bool] = None
+    allow_delegation: bool = False
 
 
 class ApiTokenResponse(StrictModel):
@@ -228,6 +252,10 @@ class ApiTokenResponse(StrictModel):
     pads_today: int = 0
     budget_resets_at: Optional[datetime] = None
     require_approval: bool = False
+    # #275: delegation mandate link (depth 0 / null parent = root).
+    allow_delegation: bool = False
+    delegation_depth: int = 0
+    delegated_from_id: Optional[UUID] = None
 
 
 class ApiTokenCreatedResponse(ApiTokenResponse):

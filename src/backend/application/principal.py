@@ -44,6 +44,11 @@ class Principal:
     # human-approved proposals instead of executing immediately.
     require_approval: bool = False
     token_name: str = ""
+    # #275: delegation mandate of an API-token principal (depth 0 =
+    # owner-minted root; allow_delegation is the owner opt-in).
+    allow_delegation: bool = False
+    delegation_depth: int = 0
+    delegated_from_id: Optional[UUID] = None
 
     @property
     def is_api_token(self) -> bool:

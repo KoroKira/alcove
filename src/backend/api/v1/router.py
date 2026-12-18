@@ -1,6 +1,6 @@
 """Versioned HTTP boundary for external and browser clients."""
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 from uuid import UUID
 
@@ -32,6 +32,8 @@ from dependencies import require_auth
 from .schemas import (
     ApiTokenApprovalRequest,
     ApiTokenBudgetsRequest,
+    ApiTokenDelegateRequest,
+    ApiTokenDelegationRequest,
     ApiTokenCreateRequest,
     ApiTokenCreatedResponse,
     ApiTokenResponse,
@@ -247,6 +249,9 @@ def _token_response(token: Any) -> dict[str, Any]:
         "last_used_at": token.last_used_at,
         "workspace_id": getattr(token, "workspace_id", None),
         "require_approval": bool(getattr(token, "require_approval", False)),
+        "allow_delegation": bool(getattr(token, "allow_delegation", False)),
+        "delegation_depth": int(getattr(token, "delegation_depth", 0) or 0),
+        "delegated_from_id": getattr(token, "delegated_from_id", None),
         **{
             ("budget_resets_at" if key == "resets_at" else key): (datetime.fromisoformat(value) if key == "resets_at" else value)
             for key, value in usage_snapshot(token).items()
@@ -861,6 +866,7 @@ async def create_api_token(
             daily_write_limit=body.daily_write_limit,
             daily_pad_limit=body.daily_pad_limit,
             require_approval=body.require_approval,
+            allow_delegation=body.allow_delegation,
         )
         return {**_token_response(token), "token": raw}
     except ApiTokenError as error:
@@ -1051,3 +1057,96 @@ async def obsidian_sync_push(
         )
     except ApplicationError as error:
         raise _http_error(error) from error
+
+
+
+@v1_router.post(
+    "/tokens/{token_id}/delegate",
+    response_model=ApiTokenCreatedResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def delegate_api_token(
+    token_id: UUID,
+    body: ApiTokenDelegateRequest,
+    user: Principal = Depends(require_v1_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Mint a bounded delegate token (#275).
+
+    Callable by the browser-session owner, or by the parent token
+    itself (an agent delegating to a sub-agent). A token can only
+    ever delegate from itself, inside its own mandate; escalation
+    attempts are refused and journaled.
+    """
+    from sqlalchemy import select
+
+    from application.agent_delegation import DelegationError
+    from database.models import ApiTokenStore
+
+    if getattr(user, "is_api_token", False) and user.token_id != token_id:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "delegation_forbidden",
+                    "message": "A token can only delegate from itself"},
+        )
+    parent = (await session.execute(
+        select(ApiTokenStore).where(
+            ApiTokenStore.id == token_id,
+            ApiTokenStore.user_id == user.id,
+        )
+    )).scalar_one_or_none()
+    if parent is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "not_found", "message": "Token not found"})
+    now = datetime.now(timezone.utc)
+    if body.expires_in_days is not None:
+        expires_at = now + timedelta(days=body.expires_in_days)
+    else:
+        expires_at = min(now + timedelta(days=30), parent.expires_at)
+    limits = {
+        field: (getattr(body, field) if field in body.model_fields_set
+                else getattr(parent, field, None))
+        for field in ("daily_call_limit", "daily_write_limit",
+                      "daily_pad_limit")
+    }
+    try:
+        token, raw = await ApiTokenService(session).delegate(
+            user, parent,
+            name=body.name,
+            scopes=body.scopes if body.scopes is not None
+            else list(parent.scopes or []),
+            expires_at=expires_at,
+            require_approval=body.require_approval,
+            allow_delegation=body.allow_delegation,
+            **limits,
+        )
+    except DelegationError as error:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": error.code, "message": str(error)},
+        ) from error
+    return {**_token_response(token), "token": raw}
+
+
+@v1_router.patch("/tokens/{token_id}/delegation", response_model=ApiTokenResponse)
+async def update_api_token_delegation(
+    token_id: UUID,
+    body: ApiTokenDelegationRequest,
+    user: Principal = Depends(require_v1_browser_session),
+    session: AsyncSession = Depends(get_session),
+):
+    """Toggle the delegation opt-in (#275), browser owner only."""
+    try:
+        token = await ApiTokenService(session).update_delegation(
+            user, token_id, body.allow_delegation)
+    except ApiTokenError as error:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "conflict", "message": str(error)},
+        ) from error
+    if token is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "not_found", "message": "Token not found"})
+    return _token_response(token)
