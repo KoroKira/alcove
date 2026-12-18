@@ -30,7 +30,7 @@ précise, mesures appliquées, preuves datées. Certifié/qualifié : seulement
 après évaluation par l'organisme compétent, dans un périmètre écrit.
 Définitions complètes dans [README.md](README.md).
 
-## État par domaine au 2026-12-17
+## État par domaine au 2026-12-18
 
 | Domaine | État | Preuve disponible | Limite ou chantier |
 | --- | --- | --- | --- |
@@ -40,7 +40,7 @@ Définitions complètes dans [README.md](README.md).
 | Agents MCP au moindre privilège | Aligné | 11 outils MCP, écriture opt-in, aucun outil de suppression, clés scopées par workspace, expiration et révocation, verrous optimistes, versions conservées ; voir [MCP.md](../MCP.md) | Approbations humaines des écritures, budgets par clé, journal agent exportable : manquants |
 | Audit des actions agent | Prêt à prouver | Audit transactionnel présent | Couverture partielle ; pas encore de journal utilisateur par agent, d'anti-altération ni d'alertes |
 | Prompt injection | Partiel | Corpus synthétique rejoué en CI (job bloquant `prompt-injection-redteam` + rejeu PostgreSQL), marquage systématique `content_trust: untrusted`, limites écrites dans [PROMPT_INJECTION_REDTEAM.md](../PROMPT_INJECTION_REDTEAM.md) | Pas d'évaluation avec modèles réels ; un agent en écriture dans son budget/workspace reste un risque résiduel documenté |
-| Identité et accès | Aligné, base | Keycloak OIDC, invitation-only, un pad = un workspace strict | PKCE S256 + nonce du login web livrés et prouvés sur Keycloak isolé ; MFA TOTP activable et imposable aux admins livré (config + script + doc), activation sur une instance = décision opérateur, pas encore faite sur l'instance personnelle ; LDAP/SAML/SCIM hérités de Keycloak mais non documentés ni testés comme promesse Alcove |
+| Identité et accès | Aligné, base | Keycloak OIDC, invitation-only, un pad = un workspace strict | PKCE S256 + nonce du login web livrés et prouvés sur Keycloak isolé ; MFA TOTP activable et imposable aux admins livré (config + script + doc), activation sur une instance = décision opérateur, pas encore faite sur l'instance personnelle ; SSO entreprise OIDC fédéré et LDAP lecture seule documentés et testés de bout en bout le 2026-12-18 (guide + script idempotent + preuve rejouable, docs/SSO_ENTREPRISE.md) ; SAML/SCIM hérités de Keycloak mais non documentés ni testés comme promesse Alcove, Entra/Okta/AD réels à valider chez le premier client |
 | Sécurité runtime | Aligné | Non-root, rootfs lecture seule, cap_drop, réseaux internes, anti-SSRF, LaTeX sandboxé ; [modèle de menace](../THREAT_MODEL.md), [durcissement](../SECURITY_HARDENING.md) | Revue externe indépendante : non réalisée |
 | Sauvegardes et restauration | Aligné chez le mainteneur | Sauvegardes quotidiennes, copie chiffrée hors hôte, extraction et restauration prouvées le 2026-12-17 ; voir [BACKUPS.md](../BACKUPS.md) | À transformer en procédure client rejouable et testée chez chaque client |
 | Supply chain | Prêt à prouver | CI avec gitleaks, Trivy, audits de dépendances, CodeQL | SBOM par release, signature d'images et provenance de build : manquants |

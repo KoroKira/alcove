@@ -72,6 +72,10 @@ nouveau mot de passe, **supprimer `initial-admin-credentials.txt`**.
 L'inscription publique est désactivée : les comptes suivants sont créés par
 l'admin ou par invitation (voir `ACCOUNT_ADMINISTRATION.md`).
 
+Fédération à l'annuaire du client (OIDC Entra/Okta/Keycloak, LDAP lecture
+seule, rôles par groupe, mode invitation stricte) : voir
+[SSO_ENTREPRISE.md](SSO_ENTREPRISE.md), testé de bout en bout le 2026-12-18.
+
 ## Limites explicites
 
 - **SMTP non inclus par défaut.** Sans SMTP, « mot de passe oublié » et la
