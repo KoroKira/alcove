@@ -8,6 +8,8 @@ from sqlalchemy.dialects.postgresql import JSONB, array
 from sqlalchemy.orm import relationship, Mapped
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from domain.folder_names import normalize_folder_names
+
 from .base_model import Base, BaseModel, SCHEMA_NAME
 
 if TYPE_CHECKING:
@@ -235,7 +237,7 @@ class UserStore(Base, BaseModel):
             "given_name": self.given_name,
             "family_name": self.family_name,
             "roles": self.roles,
-            "folders": list(self.folders or []),
+            "folders": normalize_folder_names(self.folders),
             "open_pads": [str(pid) for pid in self.open_pads] if self.open_pads else [],
             "last_selected_pad": str(self.last_selected_pad) if self.last_selected_pad else None,
             "active_workspace_id": str(self.active_workspace_id) if self.active_workspace_id else None,

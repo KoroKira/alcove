@@ -18,6 +18,7 @@ from database.models.pad_model import PadStore
 from domain.user import User
 from domain.pad import Pad
 from application.authorization import authorize_read
+from domain.folder_names import normalize_folder_names
 
 users_router = APIRouter()
 
@@ -97,7 +98,7 @@ async def get_user_info(
     user_data = {
         **token_data,
         "pads": pads,
-        "folders": list(user_obj._store.folders or []) if user_obj and user_obj._store else [],
+        "folders": normalize_folder_names(user_obj._store.folders) if user_obj and user_obj._store else [],
         "last_selected_pad": str(user_obj.last_selected_pad) if user_obj and user_obj.last_selected_pad else None
     }
     
@@ -122,7 +123,7 @@ async def create_folder(
     store = await UserStore.get_by_id(session, user.id)
     if not store:
         raise HTTPException(404, "User not found")
-    folders = [str(value).strip() for value in (store.folders or []) if str(value).strip()]
+    folders = normalize_folder_names(store.folders)
     existing = next((value for value in folders if value.casefold() == name.casefold()), None)
     if existing:
         return {"folders": folders, "folder": existing, "created": False}

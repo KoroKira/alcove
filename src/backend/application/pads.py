@@ -19,6 +19,7 @@ from database.pad_serialization import serialize_pad
 from domain.pad import Pad, PadSummaryDict
 from domain.pad_schema import PadContent, note_legacy_deviation
 from domain.user import User
+from domain.folder_names import normalize_folder_names
 from services.pad_search import match_pad
 
 
@@ -389,7 +390,7 @@ class PadQueryService:
             "family_name": session_user.family_name,
             "roles": session_user.roles,
             "last_selected_pad": str(user.last_selected_pad) if user.last_selected_pad else None,
-            "folders": list(user._store.folders or []),
+            "folders": normalize_folder_names(user._store.folders),
             "pads": await self.list_pads(user_id, workspace_id),
         }
 

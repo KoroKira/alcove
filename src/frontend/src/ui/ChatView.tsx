@@ -19,6 +19,7 @@ import { useOllamaModels, isEmbeddingModel, pickChatModel } from '../hooks/useOl
 import { agenticRagChat } from '../lib/rag';
 import { Message, newAiProvenance, serializeMessageForPersistence, aiProvenanceMarkdown } from '../lib/chatTypes';
 import { markMessageReviewed } from '../lib/aiReview';
+import { compareText, textValue } from '../lib/textValue';
 import { getActivePersonaInstructions } from '../lib/personas';
 import ChatMessage from './ChatMessage';
 import { AiInteractionNotice } from './AiTransparency';
@@ -61,11 +62,11 @@ function sectionLabel(iso: string, t: (k: string) => string, language: string): 
 function groupByDate(convs: ConvSummary[]): [string, ConvSummary[]][] {
   const groups = new Map<string, ConvSummary[]>();
   for (const c of convs) {
-    const key = (c.updated_at || '').slice(0, 10);
+    const key = textValue(c.updated_at).slice(0, 10);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(c);
   }
-  return Array.from(groups.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  return Array.from(groups.entries()).sort((a, b) => compareText(b[0], a[0]));
 }
 
 export default function ChatView({ onClose }: Props) {

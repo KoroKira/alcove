@@ -1,5 +1,6 @@
 import type { ApiSearchResult } from '../api/client';
 import { cleanSnippet } from './plainText';
+import { textValue } from './textValue';
 
 /**
  * Dashboard text search = title (instant, local) + full text (the same
@@ -37,10 +38,10 @@ export function contentHitsByPad(
 }
 
 /** Case-insensitive title match, same semantics as the old filter. */
-export function titleMatchesQuery(title: string, query: string): boolean {
+export function titleMatchesQuery(title: unknown, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return title.toLowerCase().includes(q);
+  return textValue(title).toLowerCase().includes(q);
 }
 
 /**

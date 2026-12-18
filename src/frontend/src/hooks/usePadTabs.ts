@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { capture } from "../lib/posthog";
 import { apiFetch } from '../api/client';
 import { getWorkspaceScope } from '../lib/workspaceScope';
+import { textList, textValue } from '../lib/textValue';
 import { useToast } from '../ui/primitives';
 import { useTranslation } from 'react-i18next';
 
@@ -120,7 +121,7 @@ const fetchUserPads = async (): Promise<PadResponse> => {
     // Transform pads into tabs format
     const rawTabs: Tab[] = userData.pads.map(pad => ({
         id: pad.id,
-        title: pad.display_name,
+        title: textValue(pad.display_name, 'Sans titre'),
         ownerId: pad.owner_id,
         sharingPolicy: pad.sharing_policy as SharingPolicy,
         createdAt: pad.created_at,
@@ -129,8 +130,8 @@ const fetchUserPads = async (): Promise<PadResponse> => {
         ...(pad.theme ? { theme: pad.theme as 'light' | 'dark' } : {}),
         isScratch: !!pad.is_scratch,
         padType: (pad.pad_type as 'canvas' | 'document' | 'kanban' | 'gantt' | 'latex' | 'database') || 'canvas',
-        tags: pad.tags || [],
-        ...(pad.folder ? { folder: pad.folder } : {}),
+        tags: textList(pad.tags),
+        ...(textValue(pad.folder) ? { folder: textValue(pad.folder) } : {}),
         ...(pad.thumbnail_url ? { thumbnailUrl: pad.thumbnail_url } : {}),
         ...(pad.source_url ? { sourceUrl: pad.source_url } : {}),
         ...(pad.source_type ? { sourceType: pad.source_type } : {}),
@@ -154,7 +155,7 @@ const fetchUserPads = async (): Promise<PadResponse> => {
     return {
         tabs,
         activeTabId,
-        folders: userData.folders || [],
+        folders: textList(userData.folders),
     };
 };
 

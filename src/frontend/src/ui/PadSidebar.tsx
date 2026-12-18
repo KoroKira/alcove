@@ -57,6 +57,7 @@ import NotificationCenter from './NotificationCenter';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
 import './PadSidebar.scss';
 import { pressable } from '../lib/a11y';
+import { compareText, textList, textValue } from '../lib/textValue';
 import { Button, IconButton, Input, Dialog, EmptyState, Badge, useConfirm, useToast } from './primitives';
 
 export type NavDestination = 'home' | 'search' | 'chat' | 'graph' | 'review' | 'favorites' | 'trash' | null;
@@ -281,7 +282,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     const q = query.toLowerCase().trim();
     return [...tabs]
       .filter(t => {
-        const matchQ = !q || t.title.toLowerCase().includes(q);
+        const matchQ = !q || textValue(t.title).toLowerCase().includes(q);
         const matchTag = !activeTag || (t.tags || []).includes(activeTag);
         return matchQ && matchTag;
       })
@@ -307,13 +308,15 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   }, []);
 
   const folderNames = useMemo(() => {
-    const s = new Set<string>(folders);
-    sortedFiltered.forEach(tb => { if (tb.folder) s.add(tb.folder); });
-    return Array.from(s).sort((a, b) => a.localeCompare(b));
+    // Legacy folder objects ({id, name, ...}) must never reach the
+    // sort: textList extracts names and drops null/number junk.
+    const s = new Set<string>(textList(folders));
+    sortedFiltered.forEach(tb => { const f = textValue(tb.folder); if (f) s.add(f); });
+    return Array.from(s).sort(compareText);
   }, [sortedFiltered, folders]);
 
   const knownFolders = useMemo(
-    () => Array.from(new Set([...folders, ...(tabs.map(tb => tb.folder).filter(Boolean) as string[])])).sort(),
+    () => textList([...textList(folders), ...tabs.map(tb => tb.folder)]).sort(compareText),
     [tabs, folders],
   );
 

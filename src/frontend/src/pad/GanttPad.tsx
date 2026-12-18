@@ -5,6 +5,7 @@ import { FieldValueRow, AttachmentList } from './FieldEditor';
 import type { FieldDef, FieldValue, FieldType, Attachment, Priority } from './fieldTypes';
 import { uid, PRIORITY_COLORS } from './fieldTypes';
 import { snapshotDomPad } from '../lib/thumbnailSnapshot';
+import { compareText } from '../lib/textValue';
 import { enqueueSerializedSave } from '../lib/saveQueue';
 import { retryStructuredSaveAfterMetadataChange } from '../lib/metadataConflict';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
@@ -669,7 +670,7 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
   // a blank grid with no explanation. Offer a jump to the first task.
   const hasVisibleTask = tasks.some(task => task.end >= viewStart && task.start < viewEnd);
   const jumpToFirstTask = () => {
-    const first = [...tasks].sort((a, b) => a.start.localeCompare(b.start))[0];
+    const first = [...tasks].sort((a, b) => compareText(a.start, b.start))[0];
     if (first) setViewOffset(daysBetween(today(), first.start) - 7);
   };
 
