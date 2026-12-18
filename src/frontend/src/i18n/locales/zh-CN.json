@@ -1668,6 +1668,26 @@
     "revokedMessage": "令牌“{{name}}”已撤销。",
     "revokeFailed": "无法撤销令牌。"
   },
+  "keyBudgets": {
+    "legend": "每日预算（可选）",
+    "hint": "每日上限（UTC）。留空 = 无限制。超过上限后，该密钥将被拒绝，直到第二天。",
+    "calls": "每日调用次数",
+    "writes": "每日写入次数",
+    "pads": "每日创建的 Pad 数",
+    "callsShort": "调用",
+    "writesShort": "写入",
+    "padsShort": "创建的 Pad",
+    "unlimited": "无限制",
+    "usage": "今天 {{used}} / {{limit}}",
+    "usageUnlimited": "今天 {{used}} · 无限制",
+    "nearLimit": "接近上限",
+    "reached": "已达上限，明天恢复",
+    "edit": "修改预算",
+    "save": "保存预算",
+    "invalid": "请输入至少为 1 的整数，或留空表示无限制。",
+    "saved": "预算已保存。",
+    "saveFailed": "预算保存失败。"
+  },
   "split": {
     "noDocument": "没有文档",
     "document": "文档"
@@ -1931,7 +1951,14 @@
       "invitation_request": "邀请申请",
       "invitation_accepted": "已接受的邀请",
       "mention": "提及",
-      "comment": "评论"
+      "comment": "评论",
+      "key_budget": "密钥预算提醒"
+    },
+    "keyBudget": "“{{name}}”：今天 {{budget}} {{used}}/{{limit}}",
+    "keyBudgetDimension": {
+      "calls": "调用",
+      "writes": "写入",
+      "pads": "创建的 Pad"
     }
   },
   "webhooks": {

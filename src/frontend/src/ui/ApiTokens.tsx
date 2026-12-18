@@ -3,6 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { apiV1, type ApiToken, type ApiTokenScope } from '../api/client';
 import { Badge, Button, Dialog, EmptyState, Input, Select, useConfirm, useToast } from './primitives';
 import './ApiTokens.scss';
+import {
+  EMPTY_BUDGET_INPUTS, KeyBudgetEditor, KeyBudgetFields, KeyBudgetGauge,
+  parseBudgetInputs, setBudgetValues, type KeyBudgetInputs, type KeyBudgetValues,
+} from './KeyBudgets';
 
 /** Scopes accepted by POST /api/v1/tokens (backend ALL_EXTERNAL_SCOPES). */
 const SCOPES: Array<{ value: ApiTokenScope; labelKey: string }> = [
@@ -29,6 +33,7 @@ export default function ApiTokens() {
   const [name, setName] = useState('');
   const [selectedScopes, setSelectedScopes] = useState<ApiTokenScope[]>(['pads:read']);
   const [expiresDays, setExpiresDays] = useState('90');
+  const [budgetInputs, setBudgetInputs] = useState<KeyBudgetInputs>(EMPTY_BUDGET_INPUTS);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
   // The raw secret exists only here, between creation and dialog close.
@@ -70,6 +75,11 @@ export default function ApiTokens() {
       setFormError(t('apiTokens.scopesRequired'));
       return;
     }
+    const budgets = parseBudgetInputs(budgetInputs);
+    if (!budgets) {
+      setFormError(t('keyBudgets.invalid'));
+      return;
+    }
     setBusy(true);
     setFormError('');
     try {
@@ -77,10 +87,12 @@ export default function ApiTokens() {
         name: name.trim(),
         scopes: selectedScopes,
         expires_in_days: Number(expiresDays),
+        ...setBudgetValues(budgets),
       });
       const { token: rawSecret, ...token } = created;
       setTokens(previous => [token, ...previous]);
       setName('');
+      setBudgetInputs(EMPTY_BUDGET_INPUTS);
       setSecret(rawSecret);
       setSecretVisible(false);
       toast({ message: t('apiTokens.created'), tone: 'success' });
@@ -128,6 +140,12 @@ export default function ApiTokens() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const saveBudgets = async (token: ApiToken, values: KeyBudgetValues) => {
+    const updated = await apiV1.updateTokenBudgets(token.id, values);
+    setTokens(previous => previous.map(row => row.id === token.id ? updated : row));
+    toast({ message: t('keyBudgets.saved'), tone: 'success' });
   };
 
   const statusOf = (token: ApiToken): { label: string; tone: 'danger' | 'warning' | 'success' } => {
@@ -189,6 +207,12 @@ export default function ApiTokens() {
                 { value: '365', label: t('apiTokens.expiryOneYear') },
               ]}
             />
+            <KeyBudgetFields
+              idPrefix={`${id}-budget`}
+              inputs={budgetInputs}
+              onChange={setBudgetInputs}
+              disabled={busy}
+            />
             {formError && <p role="alert">{formError}</p>}
             <Button type="submit" loading={busy} disabled={!name.trim() || busy}>
               {busy ? t('apiTokens.creating') : t('apiTokens.create')}
@@ -222,6 +246,16 @@ export default function ApiTokens() {
                       {' · '}
                       {t('apiTokens.expiresOn', { date: formatDate(token.expires_at) })}
                     </p>
+                    {!token.revoked_at && status.tone !== 'warning' && (
+                      <>
+                        <KeyBudgetGauge usage={token} />
+                        <KeyBudgetEditor
+                          usage={token}
+                          disabled={busy}
+                          onSave={values => saveBudgets(token, values)}
+                        />
+                      </>
+                    )}
                     {!token.revoked_at && status.tone !== 'warning' && (
                       <Button
                         variant="danger"
