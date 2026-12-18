@@ -268,3 +268,14 @@ Windows and/or VoiceOver + Safari on macOS, ~5 minutes) to judge actual
 announcement wording and order. That is the only remaining item before
 #33 can be closed without asterisks, and it needs a human at a desktop
 machine.
+
+## RGAA / EN 301 549 dossier (2026-12-18, #272)
+
+The product evidence above is mapped to RGAA 4.1 themes and to a
+VPAT-style ACR grid in
+[docs/trust/ACCESSIBILITE-RGAA.md](trust/ACCESSIBILITE-RGAA.md) and
+[docs/trust/ACCESSIBILITE-ACR-VPAT.md](trust/ACCESSIBILITE-ACR-VPAT.md),
+with a draft accessibility statement (status: non conforme, no full
+audit yet), client schema/action-plan templates and a replayable audit
+method. The axe harness was re-run clean on 2026-12-18 (12/12 screens);
+the desktop screen-reader run above remains the open item for #33.
