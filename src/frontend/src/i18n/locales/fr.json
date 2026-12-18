@@ -1638,7 +1638,11 @@
     "embed": "Réglages d'intégration",
     "embedLockTime": "Délai de verrouillage des intégrations : {{ms}} ms",
     "theme": "Thème",
-    "themeHint": "Importez un thème communautaire, exportez le thème actuel ou revenez au thème Alcove."
+    "themeHint": "Importez un thème communautaire, exportez le thème actuel ou revenez au thème Alcove.",
+    "about": "À propos",
+    "version": "Alcove {{version}}",
+    "build": "build {{build}}",
+    "supportHint": "Canal stable : les versions étiquetées. Fenêtre de support et avis de sécurité : voir support.json et docs/VERSIONS_SUPPORT.md dans le dépôt. Correctifs de sécurité annoncés dans le journal de sécurité du dépôt, sans astreinte 24/7."
   },
   "apiTokens": {
     "title": "Tokens API",

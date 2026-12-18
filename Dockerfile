@@ -68,6 +68,11 @@ RUN groupadd -g 10001 alcove && \
     useradd -u 10001 -g 10001 -m -d /home/alcove alcove && \
     mkdir -p /data/pads && chown alcove:alcove /data/pads
 
+# Issue #271: the runtime image knows its build id, so
+# GET /api/ops/health reports the exact build instead of "unknown".
+ARG ALCOVE_BUILD_ID=local
+ENV ALCOVE_BUILD_ID=$ALCOVE_BUILD_ID
+
 # Set environment variables
 ENV PYTHONUNBUFFERED=1 HOME=/home/alcove
 

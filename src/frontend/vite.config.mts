@@ -90,7 +90,18 @@ function excalidrawFonts(): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
+  // Issue #271: bake the release version (package.json SemVer) and the
+  // image build id (ALCOVE_BUILD_ID, commit SHA in CI) into the bundle so
+  // Settings > About names the exact build a client runs.
+  const pkg = JSON.parse(
+    fs.readFileSync(path.resolve(HERE, 'package.json'), 'utf8'));
+
   return {
+    define: {
+      __ALCOVE_VERSION__: JSON.stringify(pkg.version ?? 'dev'),
+      __ALCOVE_BUILD_ID__: JSON.stringify(
+        process.env.ALCOVE_BUILD_ID || env.ALCOVE_BUILD_ID || 'local'),
+    },
     server: {
       port: 3003,
       open: false,
