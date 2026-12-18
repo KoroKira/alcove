@@ -53,3 +53,13 @@ The envelopes are the restore source of truth: each one carries the pad's
 metadata (name, type, folder, tags, timestamps) and its original `data`
 verbatim, so embedded `data:` attachments survive the round-trip inside
 the pad data; the Markdown/LaTeX/Excalidraw files also open anywhere.
+
+## Moving a whole instance
+
+This export is per-user and secret-free by design: it does not carry other
+accounts, roles, sharing, or Keycloak. To move or take over a complete
+self-managed instance (accounts, roles, sharing, contents, configuration,
+Keycloak), use the instance migration bundle described in
+[`INSTANCE_MIGRATION.md`](INSTANCE_MIGRATION.md)
+(`scripts/instance_migration.py`): export, inspect, dry-run import, then
+verified import with per-table counts.

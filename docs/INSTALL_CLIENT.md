@@ -129,7 +129,7 @@ en place, la réinstallation reprend l'instance telle quelle. `--purge`
 exige la double confirmation et le marqueur d'installation, et conserve
 encore les sauvegardes et `.env` (à effacer manuellement pour une sortie
 complète). L'export complet des données (formats ouverts, sans secrets) est
-décrit dans `EXPORT.md` : le client peut quitter Alcove sans l'opérateur.
+décrit dans `EXPORT.md`, et le déménagement complet d'instance (comptes, rôles, partages, Keycloak) dans `INSTANCE_MIGRATION.md` : le client peut quitter Alcove sans l'opérateur.
 
 ## Proxy HTTPS externe
 
