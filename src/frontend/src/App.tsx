@@ -40,6 +40,7 @@ import type { TextAnchor } from './lib/commentAnchors';
 import { isCommentsToggleVisible } from './lib/commentsToggleVisibility';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
+import { useDocumentTitle } from './hooks/useDocumentTitle';
 import OfflineBanner from './ui/OfflineBanner';
 const PresentationMode = lazy(() => import('./ui/PresentationMode'));
 const PadPresentation = lazy(() => import('./ui/PadPresentation'));
@@ -316,6 +317,14 @@ function AppInner() {
   const isGanttMode = selectedTab?.padType === 'gantt';
   const isLatexMode = selectedTab?.padType === 'latex';
   const isDatabaseMode = selectedTab?.padType === 'database';
+  // RGAA 8.5: the SPA title follows the open view (pad, dashboard,
+  // graph, chat) instead of staying the static index.html value.
+  useDocumentTitle(
+    dashboardOpen ? t('dashboard.title')
+    : graphOpen ? t('sidebar.graph')
+    : chatViewOpen ? t('shortcuts.chat')
+    : selectedTab?.title,
+  );
   const isStructuredMode = isDocumentMode || isKanbanMode || isGanttMode || isLatexMode || isDatabaseMode;
   const {
     data: kanbanData, setData: setKanbanData, error: kanbanLoadError, retry: retryKanbanLoad,
