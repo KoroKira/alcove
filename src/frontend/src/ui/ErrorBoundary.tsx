@@ -1,14 +1,18 @@
 import React from 'react';
 import i18n from '../i18n';
 import AlcoveArch from './AlcoveArch';
+import { isChunkLoadError, recoverFromChunkError } from '../lib/staleBundleRecovery';
 
 interface Props {
   children: React.ReactNode;
+  /** Injectable for tests; defaults to the guarded chunk recovery. */
+  recoverChunk?: (error: unknown) => boolean;
 }
 
 interface State {
   error: Error | null;
   info: string | null;
+  recovering: boolean;
 }
 
 /**
@@ -18,7 +22,7 @@ interface State {
 export default class ErrorBoundary extends React.Component<Props, State> {
   constructor(props: Props) {
     super(props);
-    this.state = { error: null, info: null };
+    this.state = { error: null, info: null, recovering: false };
   }
 
   static getDerivedStateFromError(error: Error): Partial<State> {
@@ -28,14 +32,28 @@ export default class ErrorBoundary extends React.Component<Props, State> {
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     // Keep the console trail for debugging; also stash the component stack.
     console.error('[alcove] Uncaught render error:', error, info.componentStack);
-    this.setState({ info: info.componentStack ?? null });
+    // Defense in depth (GraphView incident 2026-12-18): a chunk-load
+    // failure that reached here means the vite:preloadError handler
+    // was missed or its claim was spent elsewhere. Trigger the same
+    // per-asset guarded auto-reload instead of the crash screen;
+    // only a refused claim (same asset / cap) shows the screen.
+    const recover = this.props.recoverChunk ?? recoverFromChunkError;
+    const recovering = isChunkLoadError(error) && recover(error);
+    this.setState({ info: info.componentStack ?? null, recovering });
   }
 
   private handleReload = () => window.location.reload();
 
   render() {
-    const { error, info } = this.state;
+    const { error, info, recovering } = this.state;
     if (!error) return this.props.children;
+    if (recovering) {
+      return (
+        <div role="status" style={{ position: 'fixed', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--ap-bg0)', color: 'var(--ap-text2)', fontFamily: 'var(--ap-font-ui, sans-serif)', fontSize: 14 }}>
+          {i18n.t('errors.reloadPage')}…
+        </div>
+      );
+    }
 
     return (
       <div

@@ -1,4 +1,5 @@
-import React, { useEffect, useState, lazy, Suspense } from 'react';
+import React, { useEffect, useState, Suspense } from 'react';
+import { lazyWithRetry } from './lib/lazyWithRetry';
 import { Lock } from 'lucide-react';
 import { debounce } from './lib/debounce';
 import type { NonDeleted, ExcalidrawEmbeddableElement } from '@atyrode/excalidraw/element/types';
@@ -6,13 +7,13 @@ import type { AppState, ExcalidrawImperativeAPI } from '@atyrode/excalidraw/type
 // Direct lazy imports: the './pad' barrel statically pulled Monaco (Editor)
 // and marked/DOMPurify (MarkdownViewer) into the initial bundle even though
 // embeddables only render when a canvas actually contains one.
-const Dashboard = lazy(() => import('./pad/Dashboard'));
-const StateIndicator = lazy(() => import('./pad/StateIndicator'));
-const ControlButton = lazy(() => import('./pad/buttons/ControlButton'));
-const Editor = lazy(() => import('./pad/editors/Editor'));
-const Terminal = lazy(() => import('./pad/Terminal'));
-const MarkdownViewer = lazy(() => import('./pad/MarkdownViewer'));
-const TerminalLocal = lazy(() => import('./pad/TerminalLocal'));
+const Dashboard = lazyWithRetry(() => import('./pad/Dashboard'), 'Dashboard');
+const StateIndicator = lazyWithRetry(() => import('./pad/StateIndicator'), 'StateIndicator');
+const ControlButton = lazyWithRetry(() => import('./pad/buttons/ControlButton'), 'ControlButton');
+const Editor = lazyWithRetry(() => import('./pad/editors/Editor'), 'Editor');
+const Terminal = lazyWithRetry(() => import('./pad/Terminal'), 'Terminal');
+const MarkdownViewer = lazyWithRetry(() => import('./pad/MarkdownViewer'), 'MarkdownViewer');
+const TerminalLocal = lazyWithRetry(() => import('./pad/TerminalLocal'), 'TerminalLocal');
 import { ActionButton } from './pad/buttons';
 import "./CustomEmbeddableRenderer.scss";
 import i18n from './i18n';

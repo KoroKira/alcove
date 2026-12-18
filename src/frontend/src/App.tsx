@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
+import React, { useState, useEffect, useRef, useCallback, Suspense } from "react";
+import { importWithRetry, lazyWithRetry } from './lib/lazyWithRetry';
 import { FilePlus2, LayoutTemplate, MessageSquare, Play } from 'lucide-react';
 import type { CanvasTemplate } from './constants/templates';
 import type { StarterTemplate } from './ui/TemplateGallery';
@@ -26,12 +27,12 @@ import Dashboard from './ui/Dashboard';
 import AlcoveArch from './ui/AlcoveArch';
 // Heavy pad editors are lazy-loaded — they pull Monaco / Mermaid / KaTeX /
 // frappe-gantt, none of which the default canvas view needs.
-const DocumentPad = lazy(() => import('./pad/DocumentPad'));
-const KanbanPad = lazy(() => import('./pad/KanbanPad'));
+const DocumentPad = lazyWithRetry(() => import('./pad/DocumentPad'), 'DocumentPad');
+const KanbanPad = lazyWithRetry(() => import('./pad/KanbanPad'), 'KanbanPad');
 import type { KanbanData } from './pad/KanbanPad';
-const GanttPad = lazy(() => import('./pad/GanttPad'));
+const GanttPad = lazyWithRetry(() => import('./pad/GanttPad'), 'GanttPad');
 import type { GanttData } from './pad/GanttPad';
-const DatabasePad = lazy(() => import('./pad/DatabasePad'));
+const DatabasePad = lazyWithRetry(() => import('./pad/DatabasePad'), 'DatabasePad');
 import type { DatabaseData } from './pad/DatabasePad';
 import { apiFetch, apiV1 } from './api/client';
 import { useWorkspaceScope } from './hooks/useWorkspaceScope';
@@ -43,42 +44,42 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import OfflineBanner from './ui/OfflineBanner';
-const PresentationMode = lazy(() => import('./ui/PresentationMode'));
-const PadPresentation = lazy(() => import('./ui/PadPresentation'));
-const CommandPalette = lazy(() => import('./ui/CommandPalette'));
+const PresentationMode = lazyWithRetry(() => import('./ui/PresentationMode'), 'PresentationMode');
+const PadPresentation = lazyWithRetry(() => import('./ui/PadPresentation'), 'PadPresentation');
+const CommandPalette = lazyWithRetry(() => import('./ui/CommandPalette'), 'CommandPalette');
 // Account (MCP/webhooks) and Settings (tokens/invitations/restore) used to
 // live only in the Excalidraw hamburger menu, so they were unreachable from
 // the dashboard, documents and every structured pad. They are global
 // overlays now, opened from the sidebar and ⌘K (discoverability fix).
-const AccountDialog = lazy(() => import('./ui/AccountDialog'));
-const SettingsDialog = lazy(() => import('./ui/SettingsDialog'));
-const GraphView = lazy(() => import('./ui/GraphView'));
+const AccountDialog = lazyWithRetry(() => import('./ui/AccountDialog'), 'AccountDialog');
+const SettingsDialog = lazyWithRetry(() => import('./ui/SettingsDialog'), 'SettingsDialog');
+const GraphView = lazyWithRetry(() => import('./ui/GraphView'), 'GraphView');
 import PadSidebar from './ui/PadSidebar';
 import { ConfirmProvider, ToastProvider } from './ui/primitives';
-const TrashDialog = lazy(() => import('./ui/TrashDialog'));
-const PomodoroTimer = lazy(() => import('./ui/PomodoroTimer'));
-const DocumentTemplateDialog = lazy(() => import('./ui/DocumentTemplateDialog'));
+const TrashDialog = lazyWithRetry(() => import('./ui/TrashDialog'), 'TrashDialog');
+const PomodoroTimer = lazyWithRetry(() => import('./ui/PomodoroTimer'), 'PomodoroTimer');
+const DocumentTemplateDialog = lazyWithRetry(() => import('./ui/DocumentTemplateDialog'), 'DocumentTemplateDialog');
 // Lazy — statically imports DocumentPad, so keeping it eager would defeat the split.
-const SplitDocPanel = lazy(() => import('./ui/SplitDocPanel'));
-const ChatView = lazy(() => import('./ui/ChatView'));
-const AIPanel = lazy(() => import('./ui/AIPanel'));
-const CommentsPanel = lazy(() => import('./ui/CommentsPanel'));
-const QuickCapture = lazy(() => import('./ui/QuickCapture'));
-const ObsidianImport = lazy(() => import('./ui/ObsidianImport'));
-const RecallImport = lazy(() => import('./ui/RecallImport'));
-const BookmarksImport = lazy(() => import('./ui/BookmarksImport'));
-const BookmarkletDialog = lazy(() => import('./ui/BookmarkletDialog'));
-const AddFromLink = lazy(() => import('./ui/AddFromLink'));
-const SmartResearch = lazy(() => import('./ui/SmartResearch'));
-const FlashcardStudio = lazy(() => import('./ui/FlashcardStudio'));
-const ReviewDashboard = lazy(() => import('./ui/ReviewDashboard'));
-const LibraryHealth = lazy(() => import('./ui/LibraryHealth'));
+const SplitDocPanel = lazyWithRetry(() => import('./ui/SplitDocPanel'), 'SplitDocPanel');
+const ChatView = lazyWithRetry(() => import('./ui/ChatView'), 'ChatView');
+const AIPanel = lazyWithRetry(() => import('./ui/AIPanel'), 'AIPanel');
+const CommentsPanel = lazyWithRetry(() => import('./ui/CommentsPanel'), 'CommentsPanel');
+const QuickCapture = lazyWithRetry(() => import('./ui/QuickCapture'), 'QuickCapture');
+const ObsidianImport = lazyWithRetry(() => import('./ui/ObsidianImport'), 'ObsidianImport');
+const RecallImport = lazyWithRetry(() => import('./ui/RecallImport'), 'RecallImport');
+const BookmarksImport = lazyWithRetry(() => import('./ui/BookmarksImport'), 'BookmarksImport');
+const BookmarkletDialog = lazyWithRetry(() => import('./ui/BookmarkletDialog'), 'BookmarkletDialog');
+const AddFromLink = lazyWithRetry(() => import('./ui/AddFromLink'), 'AddFromLink');
+const SmartResearch = lazyWithRetry(() => import('./ui/SmartResearch'), 'SmartResearch');
+const FlashcardStudio = lazyWithRetry(() => import('./ui/FlashcardStudio'), 'FlashcardStudio');
+const ReviewDashboard = lazyWithRetry(() => import('./ui/ReviewDashboard'), 'ReviewDashboard');
+const LibraryHealth = lazyWithRetry(() => import('./ui/LibraryHealth'), 'LibraryHealth');
 const shouldShowOnboarding = () => !localStorage.getItem('alcove_onboarded');
-const Onboarding = lazy(() => import('./ui/Onboarding'));
-const UnifiedAddModal = lazy(() => import('./ui/UnifiedAddModal'));
-const ThemePicker = lazy(() => import('./ui/ThemePicker'));
-const ThemeBuilder = lazy(() => import('./ui/ThemeBuilder'));
-const ShortcutOverlay = lazy(() => import('./ui/ShortcutOverlay'));
+const Onboarding = lazyWithRetry(() => import('./ui/Onboarding'), 'Onboarding');
+const UnifiedAddModal = lazyWithRetry(() => import('./ui/UnifiedAddModal'), 'UnifiedAddModal');
+const ThemePicker = lazyWithRetry(() => import('./ui/ThemePicker'), 'ThemePicker');
+const ThemeBuilder = lazyWithRetry(() => import('./ui/ThemeBuilder'), 'ThemeBuilder');
+const ShortcutOverlay = lazyWithRetry(() => import('./ui/ShortcutOverlay'), 'ShortcutOverlay');
 import { applyTheme, loadSavedTheme, resolveTheme, DEFAULT_THEME_ID, type Theme } from './themes';
 
 // Apply theme before first render (no FOUC)
@@ -358,7 +359,7 @@ function AppInner() {
   useEffect(() => {
     if ((!canvasMounted && !canvasWanted) || CanvasViewComp) return;
     let cancelled = false;
-    import('./ui/CanvasView')
+    importWithRetry(() => import('./ui/CanvasView'), 'CanvasView')
       .then(m => {
         if (cancelled) return;
         setCanvasViewComp(() => m.default);
