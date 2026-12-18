@@ -310,6 +310,8 @@ export interface ApiToken {
   daily_call_limit?: number | null;
   daily_write_limit?: number | null;
   daily_pad_limit?: number | null;
+  /** #260: pad writes wait for human approval. */
+  require_approval?: boolean;
   calls_today?: number;
   writes_today?: number;
   pads_today?: number;
@@ -328,6 +330,7 @@ export interface ApiTokenCreateRequest {
   daily_call_limit?: number | null;
   daily_write_limit?: number | null;
   daily_pad_limit?: number | null;
+  require_approval?: boolean;
 }
 
 export interface ApiTokenBudgetsRequest {
@@ -460,6 +463,9 @@ export const apiV1 = {
   // #262: edit daily ceilings (null = back to unlimited).
   updateTokenBudgets: (tokenId: string, body: ApiTokenBudgetsRequest, options?: ApiRequestOptions) =>
     api.patch<ApiToken>(`${v1}/tokens/${encodeURIComponent(tokenId)}/budgets`, { ...options, body }),
+  // #260: toggle human-approval proposal mode.
+  updateTokenApproval: (tokenId: string, requireApproval: boolean, options?: ApiRequestOptions) =>
+    api.patch<ApiToken>(`${v1}/tokens/${encodeURIComponent(tokenId)}/approval`, { ...options, body: { require_approval: requireApproval } }),
   // Fine-grained sharing (#63): pad/folder grants, expiry, guest links.
   listPadMembers: (padId: string, options?: ApiRequestOptions) =>
     api.get<ApiPadMember[]>(`${v1}/pads/${encodeURIComponent(padId)}/members`, options),

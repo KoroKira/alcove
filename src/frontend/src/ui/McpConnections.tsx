@@ -15,6 +15,7 @@ interface McpKey extends KeyBudgetUsage {
   expires_at: string | null;
   revoked_at: string | null;
   workspace_id?: string | null;
+  require_approval?: boolean;
 }
 
 interface WorkspaceOption {
@@ -58,6 +59,7 @@ export default function McpConnections() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [name, setName] = useState('');
   const [allowWrite, setAllowWrite] = useState(false);
+  const [requireApproval, setRequireApproval] = useState(false);
   const [expiresDays, setExpiresDays] = useState('90');
   const [workspaces, setWorkspaces] = useState<WorkspaceOption[]>([]);
   const [workspaceId, setWorkspaceId] = useState('');
@@ -137,6 +139,7 @@ export default function McpConnections() {
       const result = await withFallback(api.post<McpCreateKeyResponse>('/api/mcp/keys', {
         body: {
           name: name.trim(), allow_write: allowWrite, expires_days: Number(expiresDays),
+          require_approval: requireApproval,
           // #62 strict: bind the key to one workspace when picked;
           // absent = unbound legacy behaviour.
           ...(workspaceId ? { workspace_id: workspaceId } : {}),
@@ -146,7 +149,7 @@ export default function McpConnections() {
       }), t('mcpConnections.createFailedRetry'));
       setToken(result.token); setVisible(false);
       setKeys(previous => [result.key, ...previous]);
-      setName(''); setAllowWrite(false); setBudgetInputs(EMPTY_BUDGET_INPUTS);
+      setName(''); setAllowWrite(false); setRequireApproval(false); setBudgetInputs(EMPTY_BUDGET_INPUTS);
       setMessage(t('mcpConnections.created'));
       window.setTimeout(() => tokenRef.current?.focus(), 0);
     } catch (cause) { setError(cause instanceof Error ? cause.message : t('mcpConnections.createFailed')); }
@@ -162,6 +165,18 @@ export default function McpConnections() {
       setConfirmRevoke(null); setMessage(t('mcpConnections.revokedMessage', { name: key.name }));
     } catch (cause) { setError(cause instanceof Error ? cause.message : t('mcpConnections.revokeFailed')); }
     finally { setBusy(false); }
+  };
+
+  const toggleApproval = async (key: McpKey, requireApproval: boolean) => {
+    try {
+      const result = await withFallback(
+        api.patch<{ key: McpKey }>(`/api/mcp/keys/${encodeURIComponent(key.public_id)}/approval`, { body: { require_approval: requireApproval } }),
+        t('agentApprovals.toggleFailed'),
+      );
+      setKeys(previous => previous.map(row => row.public_id === key.public_id ? result.key : row));
+      setMessage(t(requireApproval ? 'agentApprovals.enabledMessage' : 'agentApprovals.disabledMessage'));
+      setError('');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t('agentApprovals.toggleFailed')); }
   };
 
   const saveBudgets = async (key: McpKey, values: KeyBudgetValues) => {
@@ -209,6 +224,8 @@ export default function McpConnections() {
           <KeyBudgetFields idPrefix={`${id}-budget`} inputs={budgetInputs} onChange={setBudgetInputs} disabled={busy} />
           <p>{t('mcpConnections.readIncluded')}</p>
           <label className="mcp-connections__checkbox"><input type="checkbox" checked={allowWrite} onChange={e => setAllowWrite(e.target.checked)} />{t('mcpConnections.allowWrite')}</label>
+          <label className="mcp-connections__checkbox"><input type="checkbox" checked={requireApproval} onChange={e => setRequireApproval(e.target.checked)} />{t('agentApprovals.requireApproval')}</label>
+          <p>{t('agentApprovals.requireApprovalHint')}</p>
           <button type="submit" disabled={!name.trim() || busy || Boolean(token)}>{busy ? t('mcpConnections.busy') : t('mcpConnections.createKey')}</button>
         </fieldset>
       </form>
@@ -230,6 +247,13 @@ export default function McpConnections() {
           name: workspaces.find(ws => ws.id === key.workspace_id)?.name ?? key.workspace_id,
         })}</span>}
         <span> {key.revoked_at ? t('mcpConnections.revoked') : key.expires_at ? t('mcpConnections.expiresOn', { date: new Date(key.expires_at).toLocaleDateString(i18n.language) }) : t('mcpConnections.noExpiry')}</span>
+        {!key.revoked_at && key.scopes.includes('write') && (
+          <label className="mcp-connections__checkbox">
+            <input type="checkbox" checked={Boolean(key.require_approval)} disabled={busy}
+              onChange={e => void toggleApproval(key, e.target.checked)} />
+            {t('agentApprovals.requireApproval')}
+          </label>
+        )}
         {!key.revoked_at && <>
           <KeyBudgetGauge usage={key} />
           <KeyBudgetEditor usage={key} disabled={busy} onSave={values => saveBudgets(key, values)} />

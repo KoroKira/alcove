@@ -1,0 +1,249 @@
+import React, { useCallback, useEffect, useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { api } from '../api/client';
+import { Badge, Button, EmptyState, useConfirm, useToast } from './primitives';
+import './AgentApprovals.scss';
+
+/**
+ * Human approval queue for agent writes (#260). Proposals come from
+ * MCP keys / API tokens with proposal mode on: nothing was written
+ * yet. Approving replays the stored call once; rejecting, expiry or
+ * credential revocation never applies anything.
+ */
+
+export interface AgentProposal {
+  id: string;
+  source: 'mcp' | 'api_token';
+  credential_name: string;
+  operation: string;
+  status: 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled' | 'failed';
+  preview: {
+    title?: string;
+    pad_name?: string;
+    before?: string;
+    after?: string;
+    before_truncated?: boolean;
+    after_truncated?: boolean;
+    edit_count?: number;
+  };
+  created_at: string | null;
+  expires_at: string | null;
+  decided_at: string | null;
+  result: { url?: string; id?: string } | null;
+  error: string | null;
+}
+
+interface ProposalsResponse {
+  proposals?: AgentProposal[];
+  pending_count?: number;
+}
+
+const OPERATIONS = [
+  'write_note', 'append_to_pad', 'edit_pad', 'organize_pad',
+  'create_pad', 'update_pad_content', 'update_pad_metadata',
+  'capture', 'obsidian_push',
+] as const;
+
+export default function AgentApprovals() {
+  const { t, i18n } = useTranslation();
+  const { toast } = useToast();
+  const confirm = useConfirm();
+  const id = useId();
+  const [proposals, setProposals] = useState<AgentProposal[]>([]);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const data = await api.get<ProposalsResponse>(
+        showHistory ? '/api/agent-approvals' : '/api/agent-approvals?status=pending',
+        { signal },
+      );
+      if (signal?.aborted) return;
+      setProposals(Array.isArray(data.proposals) ? data.proposals : []);
+      setPendingCount(data.pending_count ?? 0);
+    } catch (cause) {
+      if (!signal?.aborted) {
+        setLoadError(cause instanceof Error && cause.message
+          ? cause.message : t('agentApprovals.loadFailed'));
+      }
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+    // t is stable enough; reloads are driven by showHistory.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showHistory]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  const decide = async (proposal: AgentProposal, action: 'approve' | 'reject') => {
+    if (action === 'reject') {
+      const confirmed = await confirm({
+        title: t('agentApprovals.rejectTitle'),
+        message: t('agentApprovals.rejectMessage'),
+        confirmLabel: t('agentApprovals.reject'),
+        danger: true,
+      });
+      if (!confirmed) return;
+    }
+    setBusyId(proposal.id);
+    try {
+      const data = await api.post<{ proposal: AgentProposal }>(
+        `/api/agent-approvals/${encodeURIComponent(proposal.id)}/${action}`,
+      );
+      const updated = data.proposal;
+      setProposals(previous => showHistory
+        ? previous.map(row => row.id === updated.id ? updated : row)
+        : previous.filter(row => row.id !== updated.id));
+      setPendingCount(previous => Math.max(0, previous - 1));
+      toast({
+        message: updated.status === 'failed'
+          ? t('agentApprovals.failedMessage', { error: updated.error ?? '' })
+          : t(action === 'approve'
+            ? 'agentApprovals.approvedMessage'
+            : 'agentApprovals.rejectedMessage'),
+        tone: updated.status === 'failed' ? 'error' : 'success',
+      });
+    } catch (cause) {
+      toast({
+        message: cause instanceof Error && cause.message
+          ? cause.message : t('agentApprovals.decideFailed'),
+        tone: 'error',
+      });
+      void load();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const formatDate = (value: string | null) => value
+    ? new Date(value).toLocaleString(i18n.language, {
+      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+    })
+    : '';
+
+  const operationLabel = (operation: string) =>
+    (OPERATIONS as readonly string[]).includes(operation)
+      ? t(`agentApprovals.operation.${operation}`)
+      : operation;
+
+  const statusTone = (status: AgentProposal['status']) =>
+    status === 'approved' ? 'success'
+      : status === 'pending' ? 'accent'
+        : status === 'failed' || status === 'rejected' ? 'danger' : 'warning';
+
+  return (
+    <section className="agent-approvals" aria-labelledby={`${id}-title`}>
+      <h3 id={`${id}-title`} className="settings-dialog__section-title">
+        {t('agentApprovals.title')}
+        {pendingCount > 0 && (
+          <span className="agent-approvals__count" aria-label={t('agentApprovals.pendingCount', { count: pendingCount })}>
+            {pendingCount}
+          </span>
+        )}
+      </h3>
+      <p className="agent-approvals__intro">{t('agentApprovals.intro')}</p>
+      <div className="agent-approvals__toolbar">
+        <label className="agent-approvals__history">
+          <input
+            type="checkbox"
+            checked={showHistory}
+            onChange={event => setShowHistory(event.target.checked)}
+          />
+          {t('agentApprovals.showHistory')}
+        </label>
+        <Button variant="ghost" size="sm" onClick={() => void load()}>
+          {t('agentApprovals.reload')}
+        </Button>
+      </div>
+
+      {loading ? (
+        <p role="status">{t('agentApprovals.loading')}</p>
+      ) : loadError ? (
+        <div>
+          <p role="alert">{loadError}</p>
+          <Button variant="ghost" onClick={() => void load()}>
+            {t('agentApprovals.reload')}
+          </Button>
+        </div>
+      ) : proposals.length === 0 ? (
+        <EmptyState
+          title={t('agentApprovals.emptyTitle')}
+          description={t('agentApprovals.emptyDescription')}
+        />
+      ) : (
+        <ul className="agent-approvals__list">
+          {proposals.map(proposal => (
+            <li key={proposal.id} className="agent-approvals__item">
+              <div className="agent-approvals__head">
+                <strong>{operationLabel(proposal.operation)}</strong>
+                <Badge tone={statusTone(proposal.status)}>
+                  {t(`agentApprovals.status.${proposal.status}`)}
+                </Badge>
+              </div>
+              <p className="agent-approvals__meta">
+                {t('agentApprovals.proposedBy', {
+                  name: proposal.credential_name,
+                  source: t(proposal.source === 'mcp'
+                    ? 'agentApprovals.sourceMcp' : 'agentApprovals.sourceApi'),
+                })}
+                {proposal.preview.pad_name && <> · {proposal.preview.pad_name}</>}
+                {proposal.preview.title && <> · {proposal.preview.title}</>}
+                {proposal.created_at && <> · {formatDate(proposal.created_at)}</>}
+                {proposal.status === 'pending' && proposal.expires_at && (
+                  <> · {t('agentApprovals.expiresOn', { date: formatDate(proposal.expires_at) })}</>
+                )}
+              </p>
+              {proposal.preview.before && (
+                <div className="agent-approvals__diff">
+                  <span>{t('agentApprovals.before')}</span>
+                  <pre>{proposal.preview.before}</pre>
+                  {proposal.preview.before_truncated && <p>{t('agentApprovals.truncated')}</p>}
+                </div>
+              )}
+              {proposal.preview.after && (
+                <div className="agent-approvals__diff agent-approvals__diff--after">
+                  <span>{t('agentApprovals.after')}</span>
+                  <pre>{proposal.preview.after}</pre>
+                  {proposal.preview.after_truncated && <p>{t('agentApprovals.truncated')}</p>}
+                </div>
+              )}
+              {proposal.status === 'failed' && proposal.error && (
+                <p role="alert">{t('agentApprovals.failedMessage', { error: proposal.error })}</p>
+              )}
+              {proposal.status === 'pending' && (
+                <div className="agent-approvals__actions">
+                  <Button
+                    size="sm"
+                    loading={busyId === proposal.id}
+                    disabled={busyId !== null}
+                    onClick={() => void decide(proposal, 'approve')}
+                  >
+                    {t('agentApprovals.approve')}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busyId !== null}
+                    onClick={() => void decide(proposal, 'reject')}
+                  >
+                    {t('agentApprovals.reject')}
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

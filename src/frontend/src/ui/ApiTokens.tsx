@@ -34,6 +34,7 @@ export default function ApiTokens() {
   const [selectedScopes, setSelectedScopes] = useState<ApiTokenScope[]>(['pads:read']);
   const [expiresDays, setExpiresDays] = useState('90');
   const [budgetInputs, setBudgetInputs] = useState<KeyBudgetInputs>(EMPTY_BUDGET_INPUTS);
+  const [requireApproval, setRequireApproval] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
   // The raw secret exists only here, between creation and dialog close.
@@ -87,11 +88,13 @@ export default function ApiTokens() {
         name: name.trim(),
         scopes: selectedScopes,
         expires_in_days: Number(expiresDays),
+        require_approval: requireApproval,
         ...setBudgetValues(budgets),
       });
       const { token: rawSecret, ...token } = created;
       setTokens(previous => [token, ...previous]);
       setName('');
+      setRequireApproval(false);
       setBudgetInputs(EMPTY_BUDGET_INPUTS);
       setSecret(rawSecret);
       setSecretVisible(false);
@@ -139,6 +142,22 @@ export default function ApiTokens() {
       });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const toggleApproval = async (token: ApiToken, requireApproval: boolean) => {
+    try {
+      const updated = await apiV1.updateTokenApproval(token.id, requireApproval);
+      setTokens(previous => previous.map(row => row.id === token.id ? updated : row));
+      toast({
+        message: t(requireApproval ? 'agentApprovals.enabledMessage' : 'agentApprovals.disabledMessage'),
+        tone: 'success',
+      });
+    } catch (cause) {
+      toast({
+        message: cause instanceof Error && cause.message ? cause.message : t('agentApprovals.toggleFailed'),
+        tone: 'error',
+      });
     }
   };
 
@@ -213,6 +232,15 @@ export default function ApiTokens() {
               onChange={setBudgetInputs}
               disabled={busy}
             />
+            <label className="api-tokens__scope">
+              <input
+                type="checkbox"
+                checked={requireApproval}
+                onChange={event => setRequireApproval(event.target.checked)}
+              />
+              <span>{t('agentApprovals.requireApproval')}</span>
+            </label>
+            <p className="api-tokens__intro">{t('agentApprovals.requireApprovalHint')}</p>
             {formError && <p role="alert">{formError}</p>}
             <Button type="submit" loading={busy} disabled={!name.trim() || busy}>
               {busy ? t('apiTokens.creating') : t('apiTokens.create')}
@@ -255,6 +283,17 @@ export default function ApiTokens() {
                           onSave={values => saveBudgets(token, values)}
                         />
                       </>
+                    )}
+                    {!token.revoked_at && status.tone !== 'warning' && (
+                      <label className="api-tokens__scope">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(token.require_approval)}
+                          disabled={busy}
+                          onChange={event => void toggleApproval(token, event.target.checked)}
+                        />
+                        <span>{t('agentApprovals.requireApproval')}</span>
+                      </label>
                     )}
                     {!token.revoked_at && status.tone !== 'warning' && (
                       <Button

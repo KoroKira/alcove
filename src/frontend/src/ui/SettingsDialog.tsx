@@ -4,6 +4,7 @@ import { Dialog } from "./primitives";
 import { Range } from "./Range";
 import ApiTokens from "./ApiTokens";
 import AgentJournal from "./AgentJournal";
+import AgentApprovals from "./AgentApprovals";
 import InvitationsAdmin from "./InvitationsAdmin";
 import RestoreArchive from "./RestoreArchive";
 import AccountErasure from "./AccountErasure";
@@ -137,6 +138,7 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
         </div>
       </div>
       <div className="settings-dialog__section">
+        <AgentApprovals />
         <ApiTokens />
         <AgentJournal />
         <InvitationsAdmin />
