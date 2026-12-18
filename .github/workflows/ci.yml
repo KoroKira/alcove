@@ -74,6 +74,33 @@ jobs:
       - name: Canvas performance budgets (backend, #55)
         run: python scripts/loadtest/bench_canvas_worker.py --check
 
+  prompt-injection-redteam:
+    runs-on: ubuntu-latest
+    # Issue #263: deterministic prompt-injection red team, blocking.
+    # No real model and no database: corpus completeness gate, then
+    # the unit/dispatch replay (read-only key refuses every write the
+    # trapped corpus provokes, unknown delete/exfiltration tools
+    # refused, budget refusal before handler, untrusted marking on
+    # every result). Fast and stable, so it blocks; the real-
+    # PostgreSQL replay of the same corpus runs in
+    # database-integration below. Limits: docs/PROMPT_INJECTION_REDTEAM.md.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: src/backend/requirements.lock
+      - name: Install dependencies
+        working-directory: src/backend
+        run: |
+          pip install --require-hashes -r requirements.lock && pip install -r requirements-dev.txt
+      - name: Corpus completeness report (synthetic fixtures only)
+        run: python scripts/redteam_prompt_injection.py
+      - name: Red-team replay (unit + dispatch, no model, no DB)
+        working-directory: src/backend
+        run: python -m pytest tests/test_prompt_injection_redteam.py -m "not integration" -v
+
   database-integration:
     runs-on: ubuntu-latest
     # No `services:` block: the Gitea runner runs job containers with host
