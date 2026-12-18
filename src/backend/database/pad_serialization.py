@@ -55,6 +55,38 @@ def _iso(value: Any) -> Optional[str]:
     return value.isoformat() if value is not None else None
 
 
+def _text(value: Any, fallback: str = "") -> str:
+    """Wire contract is str: legacy rows/imports may hold null,
+    numbers or {"name": ...} objects where text is declared, and
+    the frontend sorts/searches these fields (localeCompare crash,
+    2026-12-18). Degrade to a readable string, never crash."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bool) or value is None:
+        return fallback
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, dict):
+        for key in ("name", "display_name", "title"):
+            name = value.get(key)
+            if isinstance(name, str) and name.strip():
+                return name
+    return fallback
+
+
+def _text_list(value: Any) -> List[str]:
+    if not isinstance(value, (list, tuple)):
+        return []
+    out: List[str] = []
+    seen = set()
+    for item in value:
+        text = _text(item).strip()
+        if text and text.casefold() not in seen:
+            seen.add(text.casefold())
+            out.append(text)
+    return out
+
+
 @overload
 def serialize_pad(obj: Any, *, include_data: Literal[True],
                   include_whitelist: Literal[True],
@@ -78,7 +110,7 @@ def serialize_pad(obj: Any, *, include_data: bool = False,
     out: SerializedPad = {
         "id": str(obj.id),
         "owner_id": str(obj.owner_id),
-        "display_name": obj.display_name,
+        "display_name": _text(obj.display_name, "Sans titre"),
         "created_at": _iso(getattr(obj, "created_at", None)),
         "updated_at": _iso(getattr(obj, "updated_at", None)),
         "sharing_policy": getattr(obj, "sharing_policy", None) or "private",
@@ -86,9 +118,9 @@ def serialize_pad(obj: Any, *, include_data: bool = False,
         "theme": getattr(obj, "theme", None),
         "is_scratch": bool(getattr(obj, "is_scratch", False)),
         "pad_type": getattr(obj, "pad_type", None) or "canvas",
-        "tags": list(getattr(obj, "tags", None) or []),
+        "tags": _text_list(getattr(obj, "tags", None)),
         # None/empty = ungrouped.
-        "folder": getattr(obj, "folder", None) or None,
+        "folder": _text(getattr(obj, "folder", None)) or None,
         # None = fallback iconique par type dans le Dashboard ; sinon URL
         # de miniature (YouTube API, OG-image, cover PDF, snapshot canvas).
         "thumbnail_url": getattr(obj, "thumbnail_url", None) or None,

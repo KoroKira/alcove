@@ -30,6 +30,7 @@ from application.pad_restore import RestorePlan, parse_restore_archive
 from database.database import get_session
 from database.models import PadStore
 from dependencies import UserSession, require_auth
+from domain.folder_names import normalize_folder_names
 
 logger = logging.getLogger(__name__)
 
@@ -225,7 +226,7 @@ async def restore_archive(
 
         # Folder union: restored folders (from user.json and pad folders)
         # are added, existing ones are never removed.
-        current_folders = [f for f in (real_user.folders or []) if isinstance(f, str)]
+        current_folders = normalize_folder_names(real_user.folders)
         wanted_folders = list(plan.folders)
         for pad in pads_to_restore:
             if pad.folder and pad.folder not in wanted_folders:

@@ -43,6 +43,7 @@ from database.models.pad_model import PadStore
 from database.models.sharing_model import FolderMemberStore, ShareLinkStore
 from database.models.user_model import UserStore
 from database.models.version_model import PadVersion
+from domain.folder_names import normalize_folder_names
 
 MAX_FOLDER_NAME = 80
 
@@ -142,7 +143,7 @@ async def _folder_state(
     user = await UserStore.get_by_id(session, owner_id)
     if user is None:
         raise ResourceNotFoundError("User not found")
-    folders = [str(v).strip() for v in (user.folders or []) if str(v).strip()]
+    folders = normalize_folder_names(user.folders)
     return user, folders
 
 

@@ -23,6 +23,7 @@ import {
 import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
 import { withWorkspaceScope } from '../lib/workspaceScope';
 import MorningDigest from './MorningDigest';
+import { compareText, textList } from '../lib/textValue';
 import ProvenanceLine, { hasProvenance } from './ProvenanceLine';
 
 interface Props {
@@ -64,7 +65,7 @@ type StatusFilter = 'all' | 'ready' | 'empty' | 'saved';
 type LayoutMode = 'grid' | 'list';
 
 const allTags = (tabs: Tab[]): string[] =>
-  Array.from(new Set(tabs.flatMap(t => t.tags || []).filter(tag => tag !== 'read-later'))).sort();
+  textList(tabs.flatMap(t => t.tags || [])).filter(tag => tag !== 'read-later').sort(compareText);
 
 // TYPE_LABELS is now built dynamically using t() inside the component
 
@@ -329,8 +330,8 @@ const Dashboard: React.FC<Props> = ({
   }, [tabs.length, workspaceScope]);
 
   const sorted = [...tabs].sort((a, b) => {
-    if (sortKey === 'name') return a.title.localeCompare(b.title);
-    if (sortKey === 'type') return (a.padType || 'canvas').localeCompare(b.padType || 'canvas');
+    if (sortKey === 'name') return compareText(a.title, b.title);
+    if (sortKey === 'type') return compareText(a.padType || 'canvas', b.padType || 'canvas');
     if (sortKey === 'created') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
   });
