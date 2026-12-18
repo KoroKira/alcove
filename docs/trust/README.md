@@ -66,6 +66,7 @@ daté ».
 | [QUALIFICATION-JURIDIQUE.md](QUALIFICATION-JURIDIQUE.md) | Dossier prêt à remettre à un juriste/DPO : faits, rôles probables par offre (RGPD, AI Act, CRA, Data Act, NIS2), wording autorisé/interdit, questions numérotées, risques avant qualification. Brouillon, aucune conformité revendiquée. |
 | [ACCESSIBILITE-RGAA.md](ACCESSIBILITE-RGAA.md) | Dossier accessibilité RGAA / EN 301 549 daté : qui est obligé par quoi, état prouvé et écarts, modèles de déclaration et schéma pluriannuel. Brouillon, aucune conformité revendiquée. |
 | [ACCESSIBILITE-ACR-VPAT.md](ACCESSIBILITE-ACR-VPAT.md) | Grille ACR/VPAT critère par critère (WCAG 2.2 A/AA, EN 301 549) en brouillon d'auto-évaluation daté, pas un rapport d'audit indépendant. |
+| [HEBERGEMENT-QUALIFIE.md](HEBERGEMENT-QUALIFIE.md) | Option hébergement tiers qualifié : offres SecNumCloud nommées et datées, limites écrites, aucun transfert de qualification à Alcove, contrat client-hébergeur, procédure générique non encore testée chez ces hébergeurs. |
 
 Documents existants auxquels ce dossier renvoie sans les dupliquer :
 [export utilisateur](../EXPORT.md), [sauvegardes](../BACKUPS.md),
