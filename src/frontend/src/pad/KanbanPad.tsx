@@ -480,6 +480,9 @@ function Card({
   };
   const priority = card.priority ?? 'none';
   const priorityColor = PRIORITY_COLORS[priority];
+  const priorityLabel = priority === 'none' ? null : t(`kanban.priority${priority.charAt(0).toUpperCase()}${priority.slice(1)}`);
+  const descPreview = card.desc?.replace(/\s+/g, ' ').trim() || null;
+  const labels = (card.labels ?? []).map(l => l.trim()).filter(Boolean);
   const overdue = card.dueDate && isOverdue(card.dueDate);
 
   return (
@@ -514,9 +517,26 @@ function Card({
         </IconButton>
       </div>
 
-      {/* Meta row: due date, attachment count, desc indicator */}
-      {(card.dueDate || (card.attachments?.length ?? 0) > 0 || card.desc) && (
+      {/* Real-content preview: the description written in the card dialog
+          is readable on the board (2 lines), not hidden behind a click. */}
+      {descPreview && <p className="kanban__card-desc">{descPreview}</p>}
+
+      {/* Meta row: priority as text (never colour alone), labels, due
+          date, attachment count. */}
+      {(priorityLabel || labels.length > 0 || card.dueDate || (card.attachments?.length ?? 0) > 0) && (
         <div className="kanban__card-meta">
+          {priorityLabel && (
+            <span
+              className="kanban__card-priority"
+              style={{ '--kanban-priority-color': priorityColor } as React.CSSProperties}
+            >
+              <span className="kanban__card-priority-dot" aria-hidden />
+              {priorityLabel}
+            </span>
+          )}
+          {labels.map(label => (
+            <span key={label} className="kanban__card-label">{label}</span>
+          ))}
           {card.dueDate && (
             <span className={`kanban__card-due${overdue ? ' kanban__card-due--overdue' : ''}`}>
               <Calendar size={10} /> {formatDate(card.dueDate, i18n.language)}

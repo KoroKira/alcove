@@ -229,3 +229,36 @@ describe('KanbanPad card creation', () => {
     expect(title.value).toBe('Relire le plan\nsuite');
   });
 });
+
+// Card preview: priority was colour alone (border strip), the description
+// and labels never showed on the board, and a desc-only card rendered an
+// empty meta row. The board now shows the real content.
+describe('KanbanPad card preview', () => {
+  const rich: KanbanData = {
+    columns: [{
+      id: 'todo', title: 'À faire', cards: [
+        { id: 'c1', title: 'Revue', priority: 'urgent', desc: '  Vérifier   les tolérances\ndu support. ', labels: ['Thales', ' '] },
+        { id: 'c2', title: 'Simple', desc: 'Description seule' },
+        { id: 'c3', title: 'Nue' },
+      ],
+    }],
+    fieldSchema: [], cardTemplates: [],
+  };
+
+  it('shows priority as text, description preview and labels on the card', () => {
+    const { container } = render(<KanbanPad padId="p1" data={rich} onDataChange={vi.fn()} />);
+    expect(screen.getByText('kanban.priorityUrgent')).toBeInTheDocument();
+    expect(screen.getByText('Vérifier les tolérances du support.')).toBeInTheDocument();
+    expect(screen.getByText('Thales')).toBeInTheDocument();
+    expect(container.querySelectorAll('.kanban__card-priority')).toHaveLength(1);
+    expect(container.querySelectorAll('.kanban__card-label')).toHaveLength(1);
+  });
+
+  it('renders no empty meta row and no chip for a bare or desc-only card', () => {
+    const { container } = render(<KanbanPad padId="p1" data={rich} onDataChange={vi.fn()} />);
+    expect(screen.getByText('Description seule')).toBeInTheDocument();
+    const metas = [...container.querySelectorAll('.kanban__card-meta')];
+    expect(metas).toHaveLength(1);
+    expect(metas.every(m => m.textContent?.trim())).toBe(true);
+  });
+});
