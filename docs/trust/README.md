@@ -1,12 +1,12 @@
 # Trust pack Alcove v1
 
-Statut : brouillon de travail, daté du 2026-12-17, à faire relire par un
+Statut : brouillon de travail, daté du 2026-12-18, à faire relire par un
 juriste en droit du numérique et/ou un DPO avant tout usage contractuel ou
 commercial. Aucun document de ce dossier ne constitue un avis juridique, une
 garantie, une certification ou une promesse de conformité.
 
-État produit de référence pour cette version : `main` à `545900f`
-(2026-12-17). Les affirmations factuelles doivent être revérifiées à chaque
+État produit de référence pour cette version : `main` à `dc494ad`
+(2026-12-18, avant ce lot de resynchronisation documentaire). Les affirmations factuelles doivent être revérifiées à chaque
 release concernée, puis la date et le commit de référence mis à jour.
 
 ## Le modèle, sans ambiguïté
@@ -74,8 +74,15 @@ Documents existants auxquels ce dossier renvoie sans les dupliquer :
 [export utilisateur](../EXPORT.md), [sauvegardes](../BACKUPS.md),
 [modèle de menace](../THREAT_MODEL.md),
 [durcissement](../SECURITY_HARDENING.md),
-[accessibilité](../ACCESSIBILITY.md), [MCP](../MCP.md),
-[politique de sécurité](../../SECURITY.md), [installation](../../SETUP.md).
+[accessibilité](../ACCESSIBILITY.md), [MCP](../MCP.md), [API](../API.md),
+[politique de sécurité](../../SECURITY.md), [installation](../../SETUP.md),
+[installation client](../INSTALL_CLIENT.md),
+[migration d'instance](../INSTANCE_MIGRATION.md),
+[supervision et diagnostic](../SUPERVISION.md),
+[supply chain, SBOM et security.txt](../SUPPLY_CHAIN.md),
+[effacement de compte](../ACCOUNT_ERASURE.md),
+[SSO entreprise](../SSO_ENTREPRISE.md), [MFA et PKCE](../MFA_PKCE.md),
+[red team prompt injection](../PROMPT_INJECTION_REDTEAM.md).
 Attention : [docs/RETENTION.md](../RETENTION.md) parle de rétention disque
 (images, releases, dumps), pas de conservation des données personnelles ;
 c'est [RETENTION-DONNEES.md](RETENTION-DONNEES.md) qui couvre ce sujet.

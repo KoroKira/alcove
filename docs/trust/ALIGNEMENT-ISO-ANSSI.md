@@ -98,7 +98,7 @@ documentés, donc continuité possible sans le mainteneur.
 | Supply chain, SBOM, signatures | [SUPPLY_CHAIN.md](../SUPPLY_CHAIN.md) | SBOM reproductibles ; signatures absentes, assumé par écrit |
 | Sous-traitants types, DPA, RGPD, rétention | [SOUS-TRAITANTS.md](SOUS-TRAITANTS.md), [DPA-TYPE.md](DPA-TYPE.md), [RGPD-KIT.md](RGPD-KIT.md), [RETENTION-DONNEES.md](RETENTION-DONNEES.md) | Brouillons à valider juriste/DPO |
 | Export, sortie, migration d'instance | [SORTIE-EXPORT.md](SORTIE-EXPORT.md), [EXPORT.md](../EXPORT.md), [INSTANCE_MIGRATION.md](../INSTANCE_MIGRATION.md) | Export ouvert ; migration complète vérifiée 2026-12-18 |
-| Effacement de compte et de données | [ACCOUNT_ERASURE.md](../ACCOUNT_ERASURE.md) | Procédure client écrite, bornes à prouver par test |
+| Effacement de compte et de données | [ACCOUNT_ERASURE.md](../ACCOUNT_ERASURE.md) | Effacement libre-service prouvé par test automatisé, bornes écrites ; preuve par instance cliente restante (Keycloak admin, rotation des sauvegardes) |
 | Accessibilité | [ACCESSIBILITE-RGAA.md](ACCESSIBILITE-RGAA.md) | Dossier daté, aucune conformité revendiquée |
 
 Écarts de politique, assumés : pas de politique de sécurité de

@@ -1,6 +1,6 @@
 # Conservation des données et bornes de l'effacement
 
-Statut : brouillon daté du 2026-12-17, à faire relire par un juriste/DPO.
+Statut : brouillon daté du 2026-12-18, à faire relire par un juriste/DPO.
 Ne pas confondre avec [docs/RETENTION.md](../RETENTION.md), qui couvre la
 rétention disque de l'opérateur (images, releases, dumps predeploy), pas les
 données personnelles.
@@ -26,7 +26,7 @@ ou une vérification restante.
 | Comptes utilisateurs | Alcove + Keycloak de l'instance | Durée de la relation avec l'organisation cliente | Effacement libre-service dans Réglages (confirmation par e-mail complet, export proposé avant) : données personnelles supprimées en une transaction, pads/espaces partagés transférés au membre restant le plus habilité, identité Keycloak supprimée via le client admin ou signalée explicitement si non configuré | Prouvé par test automatisé (`test_account_erasure259.py`) ; procédure client [../ACCOUNT_ERASURE.md](../ACCOUNT_ERASURE.md) |
 | Invitations et demandes d'invitation | Base de l'instance | Liens d'invitation à usage unique, expiration 7 jours sur l'instance du mainteneur ; réglage client `[À VÉRIFIER]` | Expiration automatique ; demandes refusées à purger `[À FIXER]` | À documenter par instance |
 | Clés API et clés MCP | Base, hachées (SHA-256 pour les clés agent) | Jusqu'à expiration ou révocation par l'utilisateur | Révocation immédiate, une clé par agent | Aligné ; rotation documentée dans [MCP.md](../MCP.md) |
-| Journal d'audit agent | Base de l'instance | `[À FIXER par le client]` selon ses obligations de traçabilité | Purge bornée et journalisée ; ne pas effacer ce qui sert de preuve sans décision écrite | Couverture partielle ; export du journal manquant |
+| Journal d'audit agent | Base de l'instance | `[À FIXER par le client]` selon ses obligations de traçabilité | Purge bornée et journalisée ; ne pas effacer ce qui sert de preuve sans décision écrite | Journal par clé/token exportable en JSON/CSV, entrées chaînées par empreinte SHA-256 (détection d'altération si un export est conservé hors instance, pas une signature) ; ni arguments d'outil, ni contenu, ni secret dans le journal |
 | Logs applicatifs et techniques | Hôte client / conteneurs | `[À FIXER, par exemple 30 à 90 jours]` avec rotation | Rotation automatique | Contenu exact des logs à inventorier (pas de contenus de pads par défaut : `[À VÉRIFIER]`) |
 | Sauvegardes base de données | Chez le client, copie chiffrée hors hôte si configurée | Hypothèse d'offre : 7 jours Essentiel, 30 jours Standard/Renforcé, à adapter au contrat ; voir [BACKUPS.md](../BACKUPS.md) | Expiration par rotation ; un effacement ne réécrit pas les sauvegardes existantes, il y expire | Borne à écrire dans le contrat et l'information des personnes |
 | Exports ZIP générés | Poste de l'utilisateur qui exporte | Hors Alcove dès le téléchargement | À la charge du détenteur | Consigne : traiter un export comme les données elles-mêmes |

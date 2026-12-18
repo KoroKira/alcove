@@ -8,8 +8,8 @@ la relecture externe demandée par l'issue interne #253 : il expose les faits,
 les qualifications probables, les options et les questions, pour que le
 juriste tranche vite et par écrit.
 
-État produit de référence : `main` à `fc7affa` (2026-12-18). Les faits
-produit ci-dessous renvoient au trust pack daté du 2026-12-17
+État produit de référence : `main` à `dc494ad` (2026-12-18). Les faits
+produit ci-dessous renvoient au trust pack daté du 2026-12-18
 ([README.md](README.md), [CONFORMITE.md](CONFORMITE.md)) ; ils doivent être
 revérifiés à la date de la note du juriste.
 
@@ -55,13 +55,17 @@ Faits techniques pertinents pour la qualification, détaillés et datés dans
 le trust pack : comptes sur invitation, Keycloak OIDC, cloisonnement strict
 par workspace, clés agent MCP scopées, expirables et révocables, écriture
 agent opt-in, aucun outil de suppression pour les agents, export complet en
-formats ouverts testé, mention d'interaction IA et provenance des réponses
-livrées dans le produit le 2026-12-18, SBOM CycloneDX reproductibles,
+formats ouverts testé, migration d'instance complète, approbations humaines
+opt-in, budgets et journal par clé agent, délégation sous mandat borné,
+mention d'interaction IA et provenance des sorties générées livrées dans le
+produit le 2026-12-18, SBOM CycloneDX reproductibles et security.txt,
 politique de support datée par version (au moins 12 mois par release stable,
 voir [../VERSIONS_SUPPORT.md](../VERSIONS_SUPPORT.md)). Limites connues,
 également écrites dans [CONFORMITE.md](CONFORMITE.md) : pas de revue de
-sécurité externe, journal agent partiel, marquage lisible par machine des
-sorties IA à formaliser, releases et images non signées à ce jour.
+sécurité externe, approbations et budgets agent opt-in (désactivés ou
+illimités par défaut), chaînage du journal sans valeur de signature,
+marquage lisible par machine des sorties IA à formaliser, releases et
+images non signées à ce jour.
 
 ### 2.2 Les offres envisagées
 

@@ -1,6 +1,6 @@
 # AI Act art. 50 : transparence, provenance, fiche système
 
-Statut : brouillon daté du 2026-12-17, à faire relire par un juriste/DPO.
+Statut : brouillon daté du 2026-12-18, à faire relire par un juriste/DPO.
 Ce document prépare la transparence exigée par l'article 50 du règlement
 européen sur l'IA ; il ne revendique aucune conformité AI Act. Calendrier de
 travail vérifié le 2026-12-17 sur les sources officielles citées dans
@@ -59,7 +59,7 @@ Mention type pour le client, à adapter et faire valider :
 État aligné : captures avec source et URL canonique, citations RAG, détection
 de doublons à l'ingest, tags suggérés en attente de validation humaine,
 flashcards avec provenance du pad source, versions conservées sur édition,
-audit transactionnel des écritures agent.
+journal par clé des actions agent, exportable et chaîné.
 
 État produit au 2026-12-18 (#255, tranche chat/assistant) : mention
 d'interaction IA toujours visible dans le panneau assistant (chat et
@@ -102,7 +102,7 @@ cette chaîne n'est pas complète dans le produit, l'état reste
 ## Fiche système Alcove (modèle, par version)
 
 À remplir et dater à chaque release concernée. Version de référence de ce
-brouillon : `main` à `545900f`, 2026-12-17.
+brouillon : `main` à `dc494ad`, 2026-12-18.
 
 | Champ | Contenu |
 | --- | --- |
@@ -112,8 +112,8 @@ brouillon : `main` à `545900f`, 2026-12-17.
 | Fonctions IA | Chat contextualisé avec citations, résumés, flashcards et quiz générés, tags/liens suggérés, RAG hybride, digest, écritures d'agents MCP |
 | Modèles | Aucun modèle fourni par Alcove ; modèle local Ollama ou fournisseur tiers choisi et contracté par le déployeur, clés du déployeur ; registre ci-dessous |
 | Données d'entrée | Contenus des workspaces auxquels l'utilisateur ou la clé agent a accès ; cloisonnement strict par workspace |
-| Supervision humaine | Écriture agent opt-in, aucun outil de suppression, clés scopées et révocables, verrous optimistes ; approbations humaines des écritures et budgets par clé : manquants à ce jour |
-| Limites connues | Audit agent partiel, pas de journal utilisateur par agent, pas de red team prompt injection en CI, marquage machine des sorties à formaliser, PKCE login web livré ; MFA admin livré mais activation à prouver instance par instance |
+| Supervision humaine | Écriture agent opt-in, aucun outil de suppression, clés scopées et révocables, verrous optimistes ; approbations humaines opt-in par clé MCP/token API (mode proposition), budgets quotidiens par clé avec alertes 80 %/100 %, délégation sous mandat borné ; approbations désactivées par défaut et budgets illimités sans plafond configuré |
+| Limites connues | Journal par clé exportable et chaîné livré (chaînage, pas signature) ; red team prompt injection en CI sur corpus synthétique, sans modèle réel ; marquage lisible par machine au sens strict à formaliser ; PKCE S256 + nonce du login web livrés ; MFA TOTP livrée mais activation à prouver instance par instance |
 | Risques résiduels | Prompt injection via contenus non fiables, fuite via connecteur trop permissif, contenu généré trompeur diffusé sans relecture |
 | Mesures | Moindre privilège, lecture seule par défaut recommandée, une clé par agent, expiration, révocation, versions, export complet, procédure incident IA dans [INCIDENTS.md](INCIDENTS.md) |
 | Maîtrise de l'IA | Formation référents prévue dans l'offre installation ; documentation MCP et exemples ; le déployeur forme ses utilisateurs selon ses usages |

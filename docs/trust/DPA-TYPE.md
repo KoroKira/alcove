@@ -87,9 +87,12 @@ versions, durcissement des conteneurs (non-root, rootfs lecture seule,
 cap_drop, réseaux internes), sauvegardes quotidiennes et restauration
 testée, journalisation, PKCE S256 sur le login web, MFA TOTP activable et
 imposable aux admins (activation à confirmer en annexe B pour l'instance
-réelle). Limites connues à la date du brouillon : journal agent partiel,
-pas de revue de
-sécurité externe. Ces limites sont dites au Client ; elles ne doivent pas
+réelle), approbations humaines opt-in et budgets par clé agent, journal
+par clé exportable et chaîné, délégation sous mandat borné. Limites connues
+à la date du brouillon : approbations désactivées par défaut, budgets
+illimités sans plafond configuré, chaînage du journal sans valeur de
+signature, pas de revue de sécurité externe. Ces limites sont dites au
+Client ; elles ne doivent pas
 être gommées du contrat signé sans preuve nouvelle.
 
 ## 8. Sous-traitants ultérieurs
