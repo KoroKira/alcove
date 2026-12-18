@@ -260,6 +260,25 @@ montre la consommation du jour ; une notification Alcove prévient à
 l'audit. Les connexions OAuth n'ont pas de clé à plafonner : seuls les
 plafonds par clé personnelle et par token API existent.
 
+### Journal des agents et révocation
+
+Réglages, section **Journal des agents** : ce que chaque clé MCP et
+chaque jeton API a fait, clé par clé. Outil ou route, pad concerné,
+horodatage, résultat (réussi, erreur, refusé) et, quand un instantané
+pré-édition existe, lien vers l'historique du pad (diff). Filtres par
+clé, résultat et période ; export JSON ou CSV du journal filtré. Le
+journal ne contient ni arguments d'outil, ni contenu de pad, ni secret.
+Chaque entrée est chaînée par empreinte SHA-256 à la précédente :
+conserver un export hors de l'instance permet de détecter une
+modification ou une suppression ultérieure du journal (preuve
+d'altération, pas une signature).
+
+Révoquer une connexion (écran **Connecter un assistant**, confirmation
+nommant la clé) prend effet immédiatement : la vérification contrôle la
+révocation à chaque appel, la demande suivante de l'agent est refusée.
+Création, révocation et changements de budgets sont eux-mêmes
+journalisés.
+
 ### Configuration Hermes en lecture seule
 
 Pour le profil `default`, placer la clé dans `~/.hermes/.env` sous le nom
