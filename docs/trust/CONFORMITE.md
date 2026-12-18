@@ -17,6 +17,8 @@ Statut : brouillon à faire relire par un juriste/DPO. Cette page décrit un
   chez un hébergeur qualifié SecNumCloud ne rendrait pas Alcove qualifié ;
   la qualification vise l'offre cloud du prestataire, pas le logiciel
   auto-hébergé.
+  L'alignement ISO 27001 / ANSSI documenté, ses écarts et l'audit à blanc
+  préalable sont dans [ALIGNEMENT-ISO-ANSSI.md](ALIGNEMENT-ISO-ANSSI.md).
 - Pas un hébergement de données de santé ou de données sensibles réglementées
   sans cadre adapté et écrit.
 - Pas une astreinte 24/7 : support en heures ouvrées Europe/Paris, selon le
