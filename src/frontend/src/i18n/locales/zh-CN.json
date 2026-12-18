@@ -1639,8 +1639,8 @@
     "embedLockTime": "嵌入锁定时间：{{ms}} 毫秒",
     "theme": "主题",
     "themeHint": "导入社区主题、导出当前主题，或回到 Alcove 主题。",
-    "about": "关于",
-    "version": "Alcove {{version}}",
+    "about": "关于 Alcove",
+    "version": "Alcove 版本 {{version}}",
     "build": "构建 {{build}}",
     "supportHint": "稳定渠道：带标签的发布版本。支持窗口与安全通知见仓库中的 support.json 和 docs/VERSIONS_SUPPORT.md。安全修复在仓库安全日志中公布；不提供 24/7 值班。"
   },

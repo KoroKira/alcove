@@ -1640,7 +1640,7 @@
     "theme": "Theme",
     "themeHint": "Importiere ein Community-Theme, exportiere das aktuelle Theme oder kehre zum Alcove-Theme zurück.",
     "about": "Über Alcove",
-    "version": "Alcove {{version}}",
+    "version": "Alcove, Version {{version}}",
     "build": "Build {{build}}",
     "supportHint": "Stabiler Kanal: getaggte Releases. Supportfenster und Sicherheitshinweise: siehe support.json und docs/VERSIONS_SUPPORT.md im Repository. Sicherheitsfixes werden im Sicherheitsjournal des Repositorys angekündigt; es gibt keine 24/7-Bereitschaft."
   },

@@ -1639,8 +1639,8 @@
     "embedLockTime": "Embed lock time: {{ms}} ms",
     "theme": "Theme",
     "themeHint": "Import a community theme, export the current theme, or go back to the Alcove theme.",
-    "about": "About",
-    "version": "Alcove {{version}}",
+    "about": "About Alcove",
+    "version": "Alcove version {{version}}",
     "build": "build {{build}}",
     "supportHint": "Stable channel: tagged releases. Support window and security notices: see support.json and docs/VERSIONS_SUPPORT.md in the repository. Security fixes are announced in the repository security journal; there is no 24/7 on-call."
   },
