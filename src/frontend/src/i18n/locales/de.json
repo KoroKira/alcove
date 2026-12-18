@@ -1516,7 +1516,19 @@
     "loading": "Konto wird geladen…",
     "error": "Das Konto konnte nicht geladen werden. Versuche es in wenigen Augenblicken erneut.",
     "manageProfile": "Profil und Passwort verwalten (neuer Tab)",
-    "manageUsers": "Benutzerkonten verwalten (neuer Tab)"
+    "manageUsers": "Benutzerkonten verwalten (neuer Tab)",
+    "erasureTitle": "Mein Konto und meine Daten löschen",
+    "erasureIntro": "Endgültige, sofortige Löschung Ihres Kontos, Ihrer persönlichen Pads, Versionen, des Suchindex, Kommentare, Tokens, MCP-Schlüssel, Benachrichtigungen und KI-Gespräche. Geteilte Pads und Arbeitsbereiche gehen an das stärkste verbleibende Mitglied über und werden nie still gelöscht.",
+    "erasurePreview": "Vorschau: {{padsDeleted}} persönliche(s) Pad(s) gelöscht, {{padsTransferred}} geteilte(s) Pad(s) übertragen, {{workspacesDeleted}} Arbeitsbereich(e) gelöscht, {{workspacesTransferred}} Arbeitsbereich(e) übertragen.",
+    "erasureBackups": "Die verschlüsselten Backups des Betreibers laufen nach der dokumentierten Aufbewahrung aus (täglich: maximal 14 Tage, Predeploy: 7 Tage); danach bleibt keine Kopie.",
+    "erasureExportFirst": "Zuerst meine Daten exportieren (ZIP)",
+    "erasureConfirmLabel": "Zur Bestätigung die Konto-E-Mail eingeben: {{email}}",
+    "erasureButton": "Mein Konto endgültig löschen",
+    "erasureBusy": "Wird gelöscht…",
+    "erasureError": "Löschung fehlgeschlagen, nichts wurde gelöscht. Bitte erneut versuchen.",
+    "erasureDone": "Konto und Daten gelöscht. Sie sind abgemeldet.",
+    "erasureDoneIdentityPending": "Daten gelöscht. Die Anmeldeidentität konnte nicht automatisch entfernt werden: Der Betreiber dieser Instanz muss sie löschen (dokumentiertes Verfahren).",
+    "erasureBackHome": "Zurück zur Startseite"
   },
   "quickCapture": {
     "title": "Schnellnotiz",

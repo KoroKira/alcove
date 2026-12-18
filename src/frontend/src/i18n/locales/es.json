@@ -1516,7 +1516,19 @@
     "loading": "Cargando la cuenta…",
     "error": "No se pudo cargar la cuenta. Inténtalo de nuevo en unos instantes.",
     "manageProfile": "Gestionar el perfil y la contraseña (pestaña nueva)",
-    "manageUsers": "Gestionar las cuentas de usuario (pestaña nueva)"
+    "manageUsers": "Gestionar las cuentas de usuario (pestaña nueva)",
+    "erasureTitle": "Eliminar mi cuenta y mis datos",
+    "erasureIntro": "Eliminación permanente e inmediata de tu cuenta, pads personales, versiones, índice de búsqueda, comentarios, tokens, claves MCP, notificaciones y conversaciones de IA. Los pads y espacios compartidos se transfieren al miembro restante con más permisos, nunca se eliminan en silencio.",
+    "erasurePreview": "Vista previa: {{padsDeleted}} pad(s) personal(es) eliminado(s), {{padsTransferred}} pad(s) compartido(s) transferido(s), {{workspacesDeleted}} espacio(s) eliminado(s), {{workspacesTransferred}} espacio(s) transferido(s).",
+    "erasureBackups": "Las copias cifradas del operador caducan según la retención documentada (diarias: 14 días máximo, predeploy: 7 días); después no queda ninguna copia.",
+    "erasureExportFirst": "Exportar primero mis datos (ZIP)",
+    "erasureConfirmLabel": "Para confirmar, escribe el correo de la cuenta: {{email}}",
+    "erasureButton": "Eliminar mi cuenta definitivamente",
+    "erasureBusy": "Eliminando…",
+    "erasureError": "La eliminación falló, no se borró nada. Inténtalo de nuevo.",
+    "erasureDone": "Cuenta y datos eliminados. Sesión cerrada.",
+    "erasureDoneIdentityPending": "Datos eliminados. La identidad de acceso no pudo retirarse automáticamente: el operador de esta instancia debe eliminarla (procedimiento documentado).",
+    "erasureBackHome": "Volver al inicio"
   },
   "quickCapture": {
     "title": "Captura rápida",

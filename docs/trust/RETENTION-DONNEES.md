@@ -23,7 +23,7 @@ ou une vérification restante.
 | Pièces jointes embarquées | Dans les données du pad | Suivent le pad | Suivent le pad | Pièces jointes à URL externe : hors Alcove, chez l'hébergeur de l'URL |
 | Flashcards FSRS | Base de l'instance | Suivent le compte ; provenance vers le pad source | Suppression avec le compte ou la carte | Exportées dans `flashcards.json` |
 | Embeddings / index RAG | Base de l'instance (pgvector) | Dérivés des contenus ; régénérables | Supprimés avec le pad lors de la purge définitive | Prouvé par le même test d'intégration |
-| Comptes utilisateurs | Alcove + Keycloak de l'instance | Durée de la relation avec l'organisation cliente | Suppression compte : procédure à tester de bout en bout | Chantier P0 identifié, pas encore prouvé |
+| Comptes utilisateurs | Alcove + Keycloak de l'instance | Durée de la relation avec l'organisation cliente | Effacement libre-service dans Réglages (confirmation par e-mail complet, export proposé avant) : données personnelles supprimées en une transaction, pads/espaces partagés transférés au membre restant le plus habilité, identité Keycloak supprimée via le client admin ou signalée explicitement si non configuré | Prouvé par test automatisé (`test_account_erasure259.py`) ; procédure client [../ACCOUNT_ERASURE.md](../ACCOUNT_ERASURE.md) |
 | Invitations et demandes d'invitation | Base de l'instance | Liens d'invitation à usage unique, expiration 7 jours sur l'instance du mainteneur ; réglage client `[À VÉRIFIER]` | Expiration automatique ; demandes refusées à purger `[À FIXER]` | À documenter par instance |
 | Clés API et clés MCP | Base, hachées (SHA-256 pour les clés agent) | Jusqu'à expiration ou révocation par l'utilisateur | Révocation immédiate, une clé par agent | Aligné ; rotation documentée dans [MCP.md](../MCP.md) |
 | Journal d'audit agent | Base de l'instance | `[À FIXER par le client]` selon ses obligations de traçabilité | Purge bornée et journalisée ; ne pas effacer ce qui sert de preuve sans décision écrite | Couverture partielle ; export du journal manquant |
@@ -44,11 +44,15 @@ Défendable aujourd'hui :
 - Les sauvegardes expirent par rotation bornée ; la borne est écrite au
   contrat.
 
-Pas encore prouvé, donc pas promis :
+Prouvé depuis le lot #259 : effacement de compte de bout en bout
+(pads, versions, embeddings, journal d'audit, tokens, notifications,
+commentaires, transfert des partagés sans casser les autres membres),
+test automatisé et procédure client
+([../ACCOUNT_ERASURE.md](../ACCOUNT_ERASURE.md)), bornes backups/logs
+écrites. Reste à prouver sur chaque instance cliente : client admin
+Keycloak configuré et rotation des sauvegardes réellement active.
 
-- Effacement de compte de bout en bout couvrant pads, versions, embeddings,
-  journal d'audit et Keycloak, avec test automatisé et procédure client.
-  C'est un chantier P0 explicite.
+Pas encore prouvé, donc pas promis :
 - Effacement instantané dans les sauvegardes déjà prises : techniquement,
   l'effacement y est différé jusqu'à expiration de la rotation. Cette borne
   doit être dite aux personnes concernées, pas cachée.

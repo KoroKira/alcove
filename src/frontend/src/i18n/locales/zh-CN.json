@@ -1516,7 +1516,19 @@
     "loading": "正在加载账户…",
     "error": "无法加载账户，请稍后重试。",
     "manageProfile": "管理个人资料和密码（新标签页）",
-    "manageUsers": "管理用户账户（新标签页）"
+    "manageUsers": "管理用户账户（新标签页）",
+    "erasureTitle": "删除我的账户和数据",
+    "erasureIntro": "永久且立即删除您的账户、个人 pad、版本、搜索索引、评论、令牌、MCP 密钥、通知和 AI 对话。共享的 pad 和工作区会转移给权限最高的剩余成员，绝不会被悄悄删除。",
+    "erasurePreview": "预览：将删除 {{padsDeleted}} 个个人 pad，转移 {{padsTransferred}} 个共享 pad，删除 {{workspacesDeleted}} 个工作区，转移 {{workspacesTransferred}} 个工作区。",
+    "erasureBackups": "运营者的加密备份按已记录的保留期过期（每日备份最多 14 天，predeploy 7 天）；此后不再留有任何副本。",
+    "erasureExportFirst": "先导出我的数据（ZIP）",
+    "erasureConfirmLabel": "如需确认，请输入账户邮箱：{{email}}",
+    "erasureButton": "永久删除我的账户",
+    "erasureBusy": "正在删除…",
+    "erasureError": "删除失败，未删除任何内容。请重试。",
+    "erasureDone": "账户和数据已删除。您已退出登录。",
+    "erasureDoneIdentityPending": "数据已删除。登录身份无法自动移除：此实例的运营者必须将其删除（有记录的流程）。",
+    "erasureBackHome": "返回首页"
   },
   "quickCapture": {
     "title": "快速记录",

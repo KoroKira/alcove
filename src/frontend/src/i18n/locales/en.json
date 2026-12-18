@@ -1516,7 +1516,19 @@
     "loading": "Loading account…",
     "error": "Could not load the account. Try again in a few moments.",
     "manageProfile": "Manage profile and password (new tab)",
-    "manageUsers": "Manage user accounts (new tab)"
+    "manageUsers": "Manage user accounts (new tab)",
+    "erasureTitle": "Delete my account and data",
+    "erasureIntro": "Permanent, immediate deletion of your account, personal pads, versions, search index, comments, tokens, MCP keys, notifications and AI conversations. Shared pads and workspaces transfer to the strongest remaining member, never silently deleted.",
+    "erasurePreview": "Preview: {{padsDeleted}} personal pad(s) deleted, {{padsTransferred}} shared pad(s) transferred, {{workspacesDeleted}} workspace(s) deleted, {{workspacesTransferred}} workspace(s) transferred.",
+    "erasureBackups": "The operator’s encrypted backups expire on the documented retention (daily: 14 days maximum, predeploy: 7 days); after that, no copy remains.",
+    "erasureExportFirst": "Export my data first (ZIP)",
+    "erasureConfirmLabel": "To confirm, type the account email: {{email}}",
+    "erasureButton": "Permanently delete my account",
+    "erasureBusy": "Deleting…",
+    "erasureError": "Deletion failed, nothing was erased. Try again.",
+    "erasureDone": "Account and data deleted. You are signed out.",
+    "erasureDoneIdentityPending": "Data deleted. The sign-in identity could not be removed automatically: this instance’s operator must delete it (documented procedure).",
+    "erasureBackHome": "Back to home"
   },
   "quickCapture": {
     "title": "Quick capture",

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from cache import RedisClient
 from config import get_jwks_client, OIDC_CLIENT_ID, FRONTEND_URL
-from dependencies import UserSession, require_admin, require_auth
+from dependencies import UserSession, get_session_domain, require_admin, require_auth
 from database.database import get_session
 from database.models.user_model import UserStore
 from database.models.pad_model import PadStore
@@ -267,3 +267,82 @@ async def close_pad(
             status_code=500,
             detail=f"Failed to remove pad from open pads: {str(e)}"
         )
+
+
+class AccountErasureRequest(BaseModel):
+    # Strong confirmation: the account email, typed in full. Anything
+    # else is a 400 and nothing is touched.
+    confirmation: str
+
+
+@users_router.get("/me/erasure-preview")
+async def account_erasure_preview(
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """What deleting this account would erase vs transfer (#259)."""
+    from application.account_erasure import AccountNotFound, erasure_preview
+
+    try:
+        return await erasure_preview(session, UUID(str(user.id)))
+    except AccountNotFound:
+        raise HTTPException(404, "User not found")
+
+
+@users_router.delete("/me")
+async def delete_my_account(
+    body: AccountErasureRequest,
+    request: Request,
+    response: Response,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    session_domain=Depends(get_session_domain),
+):
+    """Erase this account and its data, end to end (#259).
+
+    Shared pads/workspaces transfer to the strongest remaining member;
+    personal data is hard-deleted in one transaction. The Keycloak
+    identity is removed after the database commit: if that step fails
+    or is not configured, the response says so explicitly
+    (``keycloak_deleted: false``) instead of claiming a clean erasure,
+    and the operator procedure in docs/ACCOUNT_ERASURE.md applies.
+    """
+    from application.account_erasure import AccountNotFound, erase_account
+    from services.keycloak_admin import (
+        KeycloakAdminError,
+        KeycloakAdminNotConfigured,
+        delete_user as keycloak_delete_user,
+    )
+
+    store = await UserStore.get_by_id(session, UUID(str(user.id)))
+    if not store:
+        raise HTTPException(404, "User not found")
+    if body.confirmation.strip().casefold() != (store.email or "").casefold():
+        raise HTTPException(
+            400, "Confirmation must be the account email, typed in full")
+    try:
+        report = await erase_account(session, UUID(str(user.id)))
+    except AccountNotFound:
+        raise HTTPException(404, "User not found")
+    await session.commit()
+
+    keycloak_deleted = False
+    try:
+        await keycloak_delete_user(str(user.id))
+        keycloak_deleted = True
+    except KeycloakAdminNotConfigured:
+        keycloak_deleted = False
+    except KeycloakAdminError:
+        keycloak_deleted = False
+
+    session_id = request.cookies.get("session_id")
+    if session_id:
+        try:
+            await session_domain.delete(session_id)
+        except Exception as exc:  # session TTL + Keycloak removal bound it
+            print(f"erasure: session cleanup failed: {exc}")
+    response.delete_cookie(
+        key="session_id", path="/", secure=True, httponly=True,
+        samesite="lax")
+    return {"status": "erased", "keycloak_deleted": keycloak_deleted,
+            **report}

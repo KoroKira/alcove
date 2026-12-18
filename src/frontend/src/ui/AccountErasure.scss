@@ -1,0 +1,60 @@
+// Account erasure (issue #259). Matte neutral surface, one restrained
+// danger border, violet only on focus. No gradient/glass/glow.
+.account-erasure {
+  margin-top: var(--ap-space-6);
+  padding: var(--ap-space-4);
+  border: 1px solid var(--ap-bg4);
+  border-left: 3px solid var(--ap-danger, #b3261e);
+  border-radius: var(--ap-radius-md);
+  background: var(--ap-bg1);
+  overflow-wrap: anywhere;
+
+  &__title {
+    color: var(--ap-text0);
+    font-size: var(--ap-text-md);
+    font-weight: var(--ap-weight-semibold);
+    margin: 0 0 var(--ap-space-2);
+  }
+
+  &__text {
+    color: var(--ap-text1);
+    line-height: 1.5;
+    margin: 0 0 var(--ap-space-3);
+  }
+
+  &__label {
+    display: block;
+    color: var(--ap-text1);
+    margin-bottom: var(--ap-space-2);
+  }
+
+  &__input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 var(--ap-space-3);
+    margin-bottom: var(--ap-space-3);
+    border: 1px solid var(--ap-bg4);
+    border-radius: var(--ap-radius-md);
+    background: var(--ap-bg0, var(--ap-bg1));
+    color: var(--ap-text0);
+
+    &:focus-visible {
+      outline: 2px solid #534ab7;
+      outline-offset: 1px;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ap-space-3);
+    margin-bottom: var(--ap-space-3);
+  }
+
+  &__error {
+    color: var(--ap-danger, #b3261e);
+    margin: 0 0 var(--ap-space-3);
+  }
+}
