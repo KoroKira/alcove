@@ -81,7 +81,7 @@ brouillon : `main` à `545900f`, 2026-12-17.
 | Modèles | Aucun modèle fourni par Alcove ; modèle local Ollama ou fournisseur tiers choisi et contracté par le déployeur, clés du déployeur ; registre ci-dessous |
 | Données d'entrée | Contenus des workspaces auxquels l'utilisateur ou la clé agent a accès ; cloisonnement strict par workspace |
 | Supervision humaine | Écriture agent opt-in, aucun outil de suppression, clés scopées et révocables, verrous optimistes ; approbations humaines des écritures et budgets par clé : manquants à ce jour |
-| Limites connues | Audit agent partiel, pas de journal utilisateur par agent, pas de red team prompt injection en CI, marquage machine des sorties à formaliser, MFA admin et PKCE login web manquants |
+| Limites connues | Audit agent partiel, pas de journal utilisateur par agent, pas de red team prompt injection en CI, marquage machine des sorties à formaliser, PKCE login web livré ; MFA admin livré mais activation à prouver instance par instance |
 | Risques résiduels | Prompt injection via contenus non fiables, fuite via connecteur trop permissif, contenu généré trompeur diffusé sans relecture |
 | Mesures | Moindre privilège, lecture seule par défaut recommandée, une clé par agent, expiration, révocation, versions, export complet, procédure incident IA dans [INCIDENTS.md](INCIDENTS.md) |
 | Maîtrise de l'IA | Formation référents prévue dans l'offre installation ; documentation MCP et exemples ; le déployeur forme ses utilisateurs selon ses usages |

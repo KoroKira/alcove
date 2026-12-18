@@ -81,7 +81,7 @@ forwarded headers. It is allowlist-checked hourly
 
 | Threat | Main surfaces | Current posture |
 |---|---|---|
-| Spoofing | OIDC login, invitations, tokens, guest links | Keycloak + brute-force lockout after 5 failures, hashed bearer tokens, single-use invites. No MFA enforced, no PKCE (see §7.1) |
+| Spoofing | OIDC login, invitations, tokens, guest links | Keycloak + brute-force lockout after 5 failures, hashed bearer tokens, single-use invites, PKCE S256 + OIDC nonce on web/desktop login. MFA delivered but not yet enforced in prod (see §3) |
 | Tampering | Pad writes, canvas WS, sync push, restore/import | Central authorization matrix, WS re-checks access periodically and per write, sync conflicts return 409 instead of overwriting, restore is transactional with new UUIDs |
 | Repudiation | Sharing, token lifecycle, admin actions | Transactional audit writer for security-sensitive mutations (`application/audit.py`), Keycloak login/admin events; coverage is partial and there is no alerting on the audit table |
 | Information disclosure | IDOR across pads/workspaces, RAG/search scoping, error messages, logs | Non-member/non-reader lookups return 404, RAG/search scoped to owner/readable pads, access-log query redaction; some endpoints still echo `str(e)` in error details |
@@ -117,14 +117,23 @@ Implemented, in code:
 
 Partial / missing / accepted:
 
-- **No PKCE and no OIDC `nonce`.** Mitigated by the confidential client,
-  exact redirect URI and one-time `state`, but a code-interception or
-  mix-up defence-in-depth layer is absent. Adding PKCE S256 is cheap and is
-  the top auth hardening item.
-- **No MFA requirement.** Keycloak can enforce OTP/WebAuthn; the versioned
-  realm does not. For an invite-only instance whose admin is one person,
-  this is an accepted risk until the operator enables it — it should be
-  enabled for the admin account at minimum.
+- **PKCE S256 + OIDC `nonce`** on the web login (desktop reuses the same
+  server-side flow), issue #257: per-attempt verifier/nonce in the one-time
+  Redis state record, challenge-only in the authorization URL, ID-token
+  signature/issuer/audience/nonce verified at the callback, and Keycloak
+  client-side enforcement (`pkce.code.challenge.method=S256`) created by
+  `scripts/setup.sh` on fresh installs and applied to existing ones by
+  `scripts/configure-keycloak-mfa.sh --apply` — after the backend deploy,
+  never before. Proven on a throwaway Keycloak by
+  `scripts/test-mfa-pkce-e2e.py` (no-challenge and wrong-verifier refusals).
+- **MFA delivered, enforcement is an operator decision.** TOTP policy is
+  versioned in `deploy/keycloak/*.json`; `configure-keycloak-mfa.sh`
+  (dry-run by default) enables TOTP/recovery-code enrolment, makes the
+  recovery-code form usable, and with `--enforce-admins` forces enrolment
+  for `admin`-role accounts at next login. Until the operator runs it on
+  the production realm and enrols, the prod admin account remains one
+  password away from full control: that residual risk is accepted only
+  until that explicit activation (guide: docs/MFA_PKCE.md).
 - **Session lifetime is inherited, not chosen.** The cookie `max_age` and
   Redis TTL follow Keycloak's `refresh_expires_in`; the realm files do not
   pin access-token, SSO idle or max lifespans, so Keycloak defaults apply
@@ -440,7 +449,7 @@ job; this table tells them where to look and what we already know is weak.
 | ASVS chapter | Status | Evidence / gap |
 |---|---|---|
 | V1 Architecture | Partial | This document; boundaries §1. No formal data-flow review sign-off, single-node SPOF accepted |
-| V2 Authentication | Partial | Keycloak, closed registration, brute-force, password policy (§3). Missing: PKCE/nonce, MFA enforcement, pinned session lifespans |
+| V2 Authentication | Partial | Keycloak, closed registration, brute-force, password policy, PKCE S256 + nonce (§3). Missing: MFA enforcement activated in prod (delivered, operator-gated), pinned session lifespans |
 | V3 Session management | Partial | Opaque HttpOnly/SameSite/Secure cookie, server-side Redis sessions, logout invalidation. Missing: idle timeout, rotation after auth, concurrent-session controls |
 | V4 Access control | Implemented (main paths) | Central matrix, 404 for non-readers/non-members, guest caps, WS re-checks (§4). No exhaustive route IDOR audit yet |
 | V5 Validation, encoding, injection | Partial | Pydantic schemas, pad schema hardening, DOMPurify, ORM queries (no string-built SQL found), upload/restore caps. `detail=str(e)` leakage; parser sandboxing absent |
@@ -459,8 +468,11 @@ job; this table tells them where to look and what we already know is weak.
 1. **Single-node backups** (#110): backups only on the node they protect,
    retention broken in prod, no scheduled real restore drill. Impact:
    total data loss. Fix is operator-side and already scripted.
-2. **No MFA + no PKCE** (§3): admin account is one password away from full
-   control, mitigated by lockout and Access on the admin console only.
+2. **MFA not yet enforced in prod** (§3): PKCE/nonce shipped, TOTP
+   enrolment + admin imposition delivered and E2E-proven on an isolated
+   Keycloak, but the production realm still waits for the operator
+   activation; until then the admin account is one password away from
+   full control, mitigated by lockout and Access on the admin console.
 3. **Dev-mode/demo configuration boundary** (§6): an env mistake turns a
    stack unauthenticated; add an interlock (refuse dev mode when OIDC is
    configured / production DB attached).
@@ -493,8 +505,8 @@ SECURITY_HARDENING.md / BACKUPS.md: landing redeploy for complete headers
 (#105), Postgres glibc collation maintenance window (#106), LaTeX sidecar
 activation in prod + control compile (#109), backup retention/prune timers
 and off-node copy (#110, the top residual risk §9.1), public exposure
-decision for `git.codicam.fr` (#111), MFA for the admin account and PKCE
-(§3). Nothing in this list blocks an external review; all of it should be
+decision for `git.codicam.fr` (#111), MFA activation on the production
+realm (§3, delivered in repo, operator-gated). Nothing in this list blocks an external review; all of it should be
 handed to the reviewer as known state.
 
 ## 11. Disclosure and review process

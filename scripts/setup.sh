@@ -94,12 +94,13 @@ client_uuid() {
 CLIENT_UUID=$(client_uuid)
 if [ -z "$CLIENT_UUID" ]; then
   jq -n --arg client "$KC_CLIENT_ID" --arg origin "$FRONTEND_URL" \
-    '{clientId:$client,enabled:true,protocol:"openid-connect",publicClient:false,clientAuthenticatorType:"client-secret",standardFlowEnabled:true,directAccessGrantsEnabled:false,redirectUris:[($origin+"/api/auth/callback")],webOrigins:[$origin]}' |
+    '{clientId:$client,enabled:true,protocol:"openid-connect",publicClient:false,clientAuthenticatorType:"client-secret",standardFlowEnabled:true,directAccessGrantsEnabled:false,redirectUris:[($origin+"/api/auth/callback")],webOrigins:[$origin],attributes:{"pkce.code.challenge.method":"S256"}}' |
     curl --fail --silent --show-error --max-time 20 -X POST "$KC_URL/admin/realms/$KC_REALM/clients" \
       -H "Authorization: Bearer $KC_TOKEN" -H 'Content-Type: application/json' --data-binary @- >/dev/null
   CLIENT_UUID=$(client_uuid)
 else
   printf 'Client %s already exists; verify its exact redirect URI in the console.\n' "$KC_CLIENT_ID"
+  printf '%s\n' 'Enforce PKCE S256 on it with scripts/configure-keycloak-mfa.sh (dry run first) once the PKCE backend is deployed.'
 fi
 [ -n "$CLIENT_UUID" ] || die "Could not find the OIDC client."
 MAPPER_URL="$KC_URL/admin/realms/$KC_REALM/clients/$CLIENT_UUID/protocol-mappers/models"

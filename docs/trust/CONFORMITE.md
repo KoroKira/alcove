@@ -40,7 +40,7 @@ Définitions complètes dans [README.md](README.md).
 | Agents MCP au moindre privilège | Aligné | 11 outils MCP, écriture opt-in, aucun outil de suppression, clés scopées par workspace, expiration et révocation, verrous optimistes, versions conservées ; voir [MCP.md](../MCP.md) | Approbations humaines des écritures, budgets par clé, journal agent exportable : manquants |
 | Audit des actions agent | Prêt à prouver | Audit transactionnel présent | Couverture partielle ; pas encore de journal utilisateur par agent, d'anti-altération ni d'alertes |
 | Prompt injection | Manquant | Risque documenté dans le [modèle de menace](../THREAT_MODEL.md) | Pas encore de corpus red team rejoué en CI ni de marquage systématique du contenu non fiable |
-| Identité et accès | Aligné, base | Keycloak OIDC, invitation-only, un pad = un workspace strict | MFA admin et PKCE du login web : manquants ; LDAP/SAML/SCIM hérités de Keycloak mais non documentés ni testés comme promesse Alcove |
+| Identité et accès | Aligné, base | Keycloak OIDC, invitation-only, un pad = un workspace strict | PKCE S256 + nonce du login web livrés et prouvés sur Keycloak isolé ; MFA TOTP activable et imposable aux admins livré (config + script + doc), activation sur une instance = décision opérateur, pas encore faite sur l'instance personnelle ; LDAP/SAML/SCIM hérités de Keycloak mais non documentés ni testés comme promesse Alcove |
 | Sécurité runtime | Aligné | Non-root, rootfs lecture seule, cap_drop, réseaux internes, anti-SSRF, LaTeX sandboxé ; [modèle de menace](../THREAT_MODEL.md), [durcissement](../SECURITY_HARDENING.md) | Revue externe indépendante : non réalisée |
 | Sauvegardes et restauration | Aligné chez le mainteneur | Sauvegardes quotidiennes, copie chiffrée hors hôte, extraction et restauration prouvées le 2026-12-17 ; voir [BACKUPS.md](../BACKUPS.md) | À transformer en procédure client rejouable et testée chez chaque client |
 | Supply chain | Prêt à prouver | CI avec gitleaks, Trivy, audits de dépendances, CodeQL | SBOM par release, signature d'images et provenance de build : manquants |
@@ -62,7 +62,7 @@ Définitions complètes dans [README.md](README.md).
    restauration testée chez le client, export/sortie chronométré.
 3. Gouvernance agent complète : approbations humaines, journal par clé,
    budgets, red team prompt injection en CI.
-4. SBOM et releases/images signées ; MFA admin et PKCE login web.
+4. SBOM et releases/images signées ; MFA admin activé et prouvé sur instance client (mécanisme livré, preuve isolée faite).
 5. Effacement compte et données de bout en bout, testé, bornes écrites.
 
 Chaque ligne du tableau ne pourra passer à « conforme » que pour une

@@ -85,8 +85,10 @@ cloisonnement par workspace, clés agent scopées, expirables et révocables,
 absence d'outil de suppression pour les agents MCP, verrous optimistes et
 versions, durcissement des conteneurs (non-root, rootfs lecture seule,
 cap_drop, réseaux internes), sauvegardes quotidiennes et restauration
-testée, journalisation. Limites connues à la date du brouillon : MFA admin
-et PKCE du login web non livrés, journal agent partiel, pas de revue de
+testée, journalisation, PKCE S256 sur le login web, MFA TOTP activable et
+imposable aux admins (activation à confirmer en annexe B pour l'instance
+réelle). Limites connues à la date du brouillon : journal agent partiel,
+pas de revue de
 sécurité externe. Ces limites sont dites au Client ; elles ne doivent pas
 être gommées du contrat signé sans preuve nouvelle.
 
