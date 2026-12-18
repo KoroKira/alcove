@@ -1743,6 +1743,27 @@
       "obsidian_push": "Obsidian push"
     }
   },
+  "agentDelegation": {
+    "allowDelegation": "Allow delegation to a sub-agent",
+    "allowDelegationHint": "This key will be able to mint delegates with a narrower mandate: scopes within its own, budgets and expiry never higher. Revoking this key revokes its delegates.",
+    "delegate": "Create a delegate",
+    "delegateName": "Delegate name",
+    "delegateNamePlaceholder": "E.g. Research sub-agent",
+    "delegateExpiry": "Mandate length",
+    "delegateHint": "The delegate inherits this key's budgets, workspace and approval mode, and can never exceed them. Everything is journaled.",
+    "delegateWrite": "Allow writing (within the mandate)",
+    "delegateScopes": "Delegate scopes (within the mandate)",
+    "createDelegate": "Create delegate",
+    "cancel": "Cancel",
+    "created": "Delegate created: copy its key now, it will not be shown again.",
+    "createFailed": "Could not create the delegate.",
+    "enabledMessage": "Delegation allowed for this key.",
+    "disabledMessage": "Delegation disabled: no new delegates.",
+    "toggleFailed": "Could not change delegation.",
+    "delegatedFrom": "Delegate of “{{name}}” · level {{depth}}",
+    "delegatesCount": "{{count}} active delegate(s): revoking this key revokes them too.",
+    "revokeCascadeWarning": "Its delegates will be cascade-revoked."
+  },
   "keyBudgets": {
     "legend": "Daily budgets (optional)",
     "hint": "Ceiling per day (UTC). Empty = unlimited. Past the ceiling, the key is refused until the next day.",

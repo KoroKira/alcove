@@ -30,6 +30,13 @@ interface JournalEntry {
   pad_title: string | null;
   diff_url: string | null;
   error_code: string | null;
+  // #275 delegation mandate link, when the entry is one.
+  parent_key_id?: string | null;
+  delegate_key_id?: string | null;
+  delegation_depth?: number | null;
+  delegate_scopes?: string | null;
+  revoked_via?: string | null;
+  cascade_count?: number | null;
   event_hash: string | null;
 }
 
@@ -199,6 +206,21 @@ export default function AgentJournal() {
                 </time>
               )}
               {entry.error_code && <span>{entry.error_code}</span>}
+              {entry.parent_key_id && (
+                <span className="agent-journal__mandate">
+                  {t('agentDelegation.delegatedFrom', {
+                    name: entry.key_name ?? entry.parent_key_id,
+                    depth: entry.delegation_depth ?? 1,
+                  })}
+                  {entry.delegate_scopes && <> · {entry.delegate_scopes}</>}
+                  {entry.revoked_via && <> · {entry.revoked_via}</>}
+                </span>
+              )}
+              {Boolean(entry.cascade_count) && (
+                <span>{t('agentDelegation.delegatesCount', {
+                  count: entry.cascade_count ?? 0,
+                })}</span>
+              )}
             </li>
           ))}
         </ul>

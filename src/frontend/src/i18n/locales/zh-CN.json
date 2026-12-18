@@ -1743,6 +1743,27 @@
       "obsidian_push": "Obsidian 推送"
     }
   },
+  "agentDelegation": {
+    "allowDelegation": "允许委托给子代理",
+    "allowDelegationHint": "此密钥可创建授权范围更窄的委托密钥：权限在其自身范围内，预算与过期时间永不超过它。撤销此密钥将同时撤销其委托密钥。",
+    "delegate": "创建委托密钥",
+    "delegateName": "委托密钥名称",
+    "delegateNamePlaceholder": "例如：研究子代理",
+    "delegateExpiry": "授权期限",
+    "delegateHint": "委托密钥继承此密钥的预算、工作区与审批模式，且永不超过它们。所有操作都会记入日志。",
+    "delegateWrite": "允许写入（在授权范围内）",
+    "delegateScopes": "委托密钥权限（在授权范围内）",
+    "createDelegate": "创建委托密钥",
+    "cancel": "取消",
+    "created": "委托密钥已创建：请立即复制，它不会再次显示。",
+    "createFailed": "无法创建委托密钥。",
+    "enabledMessage": "已允许此密钥委托。",
+    "disabledMessage": "已禁用委托：不再创建新的委托密钥。",
+    "toggleFailed": "无法更改委托设置。",
+    "delegatedFrom": "“{{name}}”的委托密钥 · 第 {{depth}} 级",
+    "delegatesCount": "{{count}} 个活跃委托密钥：撤销此密钥将同时撤销它们。",
+    "revokeCascadeWarning": "其委托密钥将被级联撤销。"
+  },
   "keyBudgets": {
     "legend": "每日预算（可选）",
     "hint": "每日上限（UTC）。留空 = 无限制。超过上限后，该密钥将被拒绝，直到第二天。",

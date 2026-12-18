@@ -47,7 +47,31 @@ the same Settings section; revocation takes effect immediately.
 Token management is deliberately **session-only**: an API token can
 never create, list, or revoke tokens, even with every scope (the
 `/api/v1/tokens` endpoints return `403 session_required` for token
-auth). This bounds the blast radius of a leaked token.
+auth). This bounds the blast radius of a leaked token. The single
+exception is delegation (#275, below): a token may mint a bounded
+delegate *of itself*, never of another token.
+
+### Delegation: bounded sub-tokens (#275)
+
+With **Allow delegation to a sub-agent** enabled on a token (off by
+default, owner-controlled in Settings or via
+`PATCH /api/v1/tokens/{id}/delegation`), that token can mint a
+delegate token inside its own mandate:
+`POST /api/v1/tokens/{id}/delegate` with the parent token itself as
+the Bearer credential (the browser-session owner can call it too).
+The delegate's scopes must be a subset of the parent's, its daily
+budgets never higher (an unlimited delegate under a capped parent is
+refused; omitted budgets are inherited), it always expires within
+90 days and never after the parent, and it inherits the workspace
+binding and approval mode exactly. Depth is capped at 3, with at
+most 10 active delegates per token. Escalation attempts return
+`422` with a machine-readable `code` (`scope_escalation`,
+`budget_escalation`, `expiry_escalation`, `delegation_not_allowed`,
+…) and are recorded as denials in the agent journal, alongside every
+mint and cascade revocation with its mandate link. **Revoking a
+parent token cascade-revokes its whole delegate subtree**,
+immediately; authentication also re-walks the mandate chain, so a
+delegate dies with its parent even if a cascade was missed.
 
 ### Scopes
 
@@ -258,6 +282,8 @@ document fails CI. `session` means interactive browser session only
 | DELETE | `/api/v1/tokens/{token_id}` | `session` |
 | PATCH | `/api/v1/tokens/{token_id}/budgets` | `session` |
 | PATCH | `/api/v1/tokens/{token_id}/approval` | `session` |
+| PATCH | `/api/v1/tokens/{token_id}/delegation` | `session` |
+| POST | `/api/v1/tokens/{token_id}/delegate` | `session-or-parent-token` |
 | GET | `/api/v1/sync/obsidian/manifest` | `pads:read` |
 | GET | `/api/v1/sync/obsidian/pads/{pad_id}` | `pads:read` |
 | PUT | `/api/v1/sync/obsidian/pads/{pad_id}` | `pads:write` |
@@ -743,6 +769,27 @@ with the `pads:share` scope cannot enable approval mode (`409`),
 because sharing writes are not proposal-gated. The same toggle
 exists for MCP keys at `PATCH /api/mcp/keys/{public_id}/approval`
 (internal surface); see [MCP.md](MCP.md).
+
+### PATCH /api/v1/tokens/{token_id}/delegation
+
+Session only. Toggle the delegation opt-in (#275): body
+`{"allow_delegation": true|false}`. Off by default; while off, the
+token cannot mint delegates. Turning it off stops further minting in
+the whole subtree but does not revoke existing delegates.
+
+### POST /api/v1/tokens/{token_id}/delegate
+
+Session or the parent token itself (a token can only delegate from
+itself; any other token gets `403 delegation_forbidden`). Mint a
+delegate inside the parent mandate (#275, see
+[Delegation](#delegation-bounded-sub-tokens-275)): body
+`{"name": "Sous-agent", "scopes": ["pads:read"],
+"expires_in_days": 7}` — omitted scopes/budgets/expiry inherit the
+parent mandate, explicit values must fit inside it. Response `201`:
+the delegate metadata (`delegation_depth`, `delegated_from_id`,
+`allow_delegation`) plus the one-time secret. Escalation attempts
+return `422` with `detail.code` naming the refused dimension and are
+journaled as denials.
 
 ### DELETE /api/v1/tokens/{token_id}
 

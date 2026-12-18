@@ -11,7 +11,8 @@ CI instead of silently drifting.
 import re
 from pathlib import Path
 
-from api.v1.router import require_v1_browser_session, v1_router
+from api.v1.router import (
+    require_v1_auth, require_v1_browser_session, v1_router)
 from application.principal import ALL_EXTERNAL_SCOPES
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -63,6 +64,11 @@ def _route_requirement(route) -> str:
         call = dependency.call
         if call is require_v1_browser_session:
             return "session"
+        # #275: the delegate endpoint accepts the browser-session
+        # owner or the parent token itself (enforced in the handler:
+        # a token delegating from another token gets 403).
+        if call is require_v1_auth and route.path.endswith("/delegate"):
+            return "session-or-parent-token"
         for cell in getattr(call, "__closure__", None) or ():
             value = cell.cell_contents
             if isinstance(value, str) and value in ALL_EXTERNAL_SCOPES:

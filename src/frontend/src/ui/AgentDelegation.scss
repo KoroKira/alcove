@@ -1,0 +1,51 @@
+.agent-delegation {
+  &__chain {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding-left: 0.5rem;
+    border-left: 2px solid var(--ap-accent);
+    color: var(--ap-text1, inherit);
+    font-size: 0.9em;
+  }
+  &__form {
+    margin: 0.5rem 0 0.5rem 0.25rem;
+    padding: 0.75rem;
+    border: 1px solid var(--ap-bg3);
+    border-left: 2px solid var(--ap-accent);
+    border-radius: var(--ap-radius-sm);
+    background: var(--ap-bg1);
+    label { display: block; margin: 0.5rem 0; }
+    input:not([type='checkbox']), select {
+      box-sizing: border-box;
+      min-height: 44px;
+      min-width: 0;
+      width: 100%;
+      color: var(--ap-text0);
+      background: var(--ap-bg0, var(--ap-bg1));
+      border: 1px solid var(--ap-bg3);
+      border-radius: var(--ap-radius-sm);
+      padding: 0.5rem;
+      font: inherit;
+    }
+    button { min-height: 44px; padding: 0.5rem 0.75rem; cursor: pointer; }
+    :is(button, input, select):focus-visible {
+      outline: 2px solid var(--ap-accent);
+      outline-offset: 3px;
+    }
+  }
+  &__scopes {
+    min-width: 0;
+    margin: 0.5rem 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--ap-bg3);
+    border-radius: var(--ap-radius-sm);
+  }
+  &__checkbox {
+    display: flex !important;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+  }
+  &__hint { line-height: 1.5; font-size: 0.92em; }
+  &__row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+}

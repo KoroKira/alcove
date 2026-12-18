@@ -63,7 +63,7 @@ describe('API tokens settings', () => {
     expect(secret).toHaveValue('fake-test-token');
     expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/tokens', expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({ name: 'Nouveau', scopes: ['pads:read', 'pads:write'], expires_in_days: 90, require_approval: false }),
+      body: JSON.stringify({ name: 'Nouveau', scopes: ['pads:read', 'pads:write'], expires_in_days: 90, require_approval: false, allow_delegation: false }),
     }));
 
     fireEvent.click(screen.getByRole('button', { name: 'apiTokens.copySecret' }));

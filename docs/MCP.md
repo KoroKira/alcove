@@ -300,6 +300,39 @@ immédiates, l'appel proposé compte dans les budgets quotidiens, et
 un token API en mode proposition ne peut pas porter le scope
 `pads:share` (les partages ne sont pas soumis à approbation).
 
+### Délégation traçable à un sous-agent (#275)
+
+Une clé peut **déléguer** à une sous-clé, mais seulement si le
+propriétaire a coché « Autoriser la délégation à un sous-agent » sur
+cette clé (désactivé par défaut ; l'outil `delegate_key` n'apparaît
+dans `tools/list` que pour les clés opt-in). Le mandat du délégué est
+toujours plus étroit que celui du mandant, vérifié côté serveur :
+
+- scopes inclus dans ceux du mandant (une clé lecture seule ne peut
+  pas créer un délégué écriture) ;
+- plafonds quotidiens jamais supérieurs (un délégué illimité sous un
+  mandant plafonné est refusé) ; sans précision, les plafonds sont
+  hérités ;
+- expiration obligatoire, au plus 90 jours et jamais après celle du
+  mandant ;
+- liaison workspace et mode approbation hérités exactement, jamais
+  abandonnés ;
+- profondeur de délégation plafonnée à 3, 10 délégués actifs par clé.
+
+L'agent crée son délégué avec l'outil `delegate_key`
+(`name`, `scopes`, `expires_days`, plafonds optionnels,
+`allow_delegation` pour autoriser le délégué à déléguer à son tour) ;
+le propriétaire peut aussi le créer depuis **Connecter un assistant**
+(bouton « Créer un délégué » sous la clé). La clé du délégué est
+affichée une seule fois. Toute tentative d'escalade (scope, budget ou
+expiration au-delà du mandat) est refusée et journalisée comme refus
+dans le journal des agents, avec le lien de mandat (mandant, niveau,
+scopes, expiration). **Révoquer le mandant révoque en cascade tous
+ses délégués**, immédiatement ; la rotation d'une clé révoque aussi
+son sous-arbre plutôt que de le transférer au nouveau secret. Baisser
+un plafond du mandant sous le mandat d'un délégué actif est refusé :
+révoquer ou réduire le délégué d'abord.
+
 ### Configuration Hermes en lecture seule
 
 Pour le profil `default`, placer la clé dans `~/.hermes/.env` sous le nom

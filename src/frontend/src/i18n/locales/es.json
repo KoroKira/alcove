@@ -1743,6 +1743,27 @@
       "obsidian_push": "Push de Obsidian"
     }
   },
+  "agentDelegation": {
+    "allowDelegation": "Permitir la delegación a un subagente",
+    "allowDelegationHint": "Esta clave podrá crear delegados con un mandato más estrecho: permisos dentro de los suyos, presupuestos y caducidad nunca superiores. Revocar esta clave revoca a sus delegados.",
+    "delegate": "Crear un delegado",
+    "delegateName": "Nombre del delegado",
+    "delegateNamePlaceholder": "Ej. Subagente de investigación",
+    "delegateExpiry": "Duración del mandato",
+    "delegateHint": "El delegado hereda los presupuestos, el espacio y el modo de aprobación de esta clave, sin superarlos nunca. Todo queda registrado.",
+    "delegateWrite": "Permitir la escritura (dentro del mandato)",
+    "delegateScopes": "Permisos del delegado (dentro del mandato)",
+    "createDelegate": "Crear el delegado",
+    "cancel": "Cancelar",
+    "created": "Delegado creado: copia su clave ahora, no se mostrará de nuevo.",
+    "createFailed": "No se pudo crear el delegado.",
+    "enabledMessage": "Delegación permitida para esta clave.",
+    "disabledMessage": "Delegación desactivada: no habrá nuevos delegados.",
+    "toggleFailed": "No se pudo cambiar la delegación.",
+    "delegatedFrom": "Delegado de «{{name}}» · nivel {{depth}}",
+    "delegatesCount": "{{count}} delegado(s) activo(s): revocar esta clave los revoca también.",
+    "revokeCascadeWarning": "Sus delegados se revocarán en cascada."
+  },
   "keyBudgets": {
     "legend": "Presupuestos diarios (opcional)",
     "hint": "Techo por día (UTC). Vacío = ilimitado. Superado el techo, la clave se rechaza hasta el día siguiente.",
