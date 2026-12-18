@@ -79,14 +79,14 @@ def test_d62_migration_chains_on_c62_and_covers_drift_tables():
         assert f"ix_pad_ws_{table}_created_at" in index_names
 
 
-def test_single_migration_head_is_f255():
+def test_single_migration_head_is_a264():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
     config = Config(str(BACKEND / "alembic.ini"))
     config.set_main_option("script_location", str(BACKEND / "migrations"))
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["f255c0ffee005"]  # #255 AI output marking
+    assert script.get_heads() == ["a264c0ffee006"]  # #264 MCP idempotency scope/expiry
 
 
 @pytest.mark.integration
