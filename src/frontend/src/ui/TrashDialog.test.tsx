@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import TrashDialog from './TrashDialog';
+import { ConfirmProvider } from './primitives';
 
 const i18nMock = vi.hoisted(() => ({
   t: (key: string, values?: Record<string, string>) => key === 'sidebar.trashDeletedAt'
@@ -26,7 +27,9 @@ function renderDialog(onClose = vi.fn()) {
     onClose,
     ...render(
       <QueryClientProvider client={queryClient}>
-        <TrashDialog onClose={onClose} />
+        <ConfirmProvider>
+          <TrashDialog onClose={onClose} />
+        </ConfirmProvider>
       </QueryClientProvider>,
     ),
   };
@@ -84,10 +87,10 @@ describe('TrashDialog', () => {
     const { unmount } = renderDialog();
     const close = screen.getByRole('button', { name: 'common.close' });
     expect(close).toHaveFocus();
-    const restore = await screen.findByRole('button', { name: 'sidebar.trashRestore Pad de test isolé' });
+    const purge = await screen.findByRole('button', { name: 'sidebar.trashPurge Pad de test isolé' });
     const dialog = screen.getByRole('dialog');
     fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true });
-    expect(restore).toHaveFocus();
+    expect(purge).toHaveFocus();
     fireEvent.keyDown(dialog, { key: 'Tab' });
     expect(close).toHaveFocus();
     unmount();
@@ -106,6 +109,48 @@ describe('TrashDialog', () => {
     await waitFor(() => expect(screen.queryByText('Pad de test isolé')).not.toBeInTheDocument());
     expect(screen.getByRole('status')).toHaveTextContent('sidebar.trashRestored');
     expect(screen.getByRole('button', { name: 'common.close' })).toHaveFocus();
+  });
+
+  it('permanently deletes only after the named confirmation', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ pads: [trashedPad] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true }) });
+    vi.stubGlobal('fetch', fetchMock);
+    renderDialog();
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'sidebar.trashPurge Pad de test isolé',
+    }));
+    // Cancelling the confirmation deletes nothing.
+    fireEvent.click(await screen.findByRole('button', { name: 'common.cancel' }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Pad de test isolé')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'sidebar.trashPurge Pad de test isolé',
+    }));
+    fireEvent.click(await screen.findByRole('button', { name: 'sidebar.trashPurge' }));
+    await waitFor(() => expect(screen.queryByText('Pad de test isolé')).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/pad/test-pad-1/permanent',
+      expect.objectContaining({ method: 'DELETE', credentials: 'include' }),
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('sidebar.trashPurged');
+  });
+
+  it('keeps a pad visible and reports an error when permanent deletion fails', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ pads: [trashedPad] }) })
+      .mockResolvedValueOnce({ ok: false });
+    vi.stubGlobal('fetch', fetchMock);
+    renderDialog();
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'sidebar.trashPurge Pad de test isolé',
+    }));
+    fireEvent.click(await screen.findByRole('button', { name: 'sidebar.trashPurge' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('sidebar.trashPurgeError');
+    expect(screen.getByText('Pad de test isolé')).toBeInTheDocument();
   });
 
 });

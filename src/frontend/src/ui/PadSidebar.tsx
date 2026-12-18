@@ -39,6 +39,7 @@ import {
   Plus,
   Palette,
   Share2,
+  Pencil,
   Timer,
   User,
   Settings,
@@ -55,7 +56,7 @@ import NotificationCenter from './NotificationCenter';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
 import './PadSidebar.scss';
 import { pressable } from '../lib/a11y';
-import { Button, IconButton, Input, Dialog, EmptyState, Badge, useToast } from './primitives';
+import { Button, IconButton, Input, Dialog, EmptyState, Badge, useConfirm, useToast } from './primitives';
 
 export type NavDestination = 'home' | 'search' | 'chat' | 'graph' | 'review' | 'favorites' | 'trash' | null;
 
@@ -108,6 +109,8 @@ interface PadSidebarProps {
   onUpdateTags?: ((args: { padId: string; tags: string[] }) => void) | undefined;
   onUpdateFolder?: ((args: { padId: string; folder: string | null }) => void) | undefined;
   onCreateFolder?: ((name: string) => Promise<unknown>) | undefined;
+  onRenameFolder?: ((folder: string, name: string) => Promise<unknown>) | undefined;
+  onDeleteFolder?: ((folder: string) => Promise<{ pads_moved_to_root?: number }>) | undefined;
   collapsed: boolean;
   onToggleCollapse: () => void;
   onTogglePomodoro?: (() => void) | undefined;
@@ -167,6 +170,8 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   onUpdateTags,
   onUpdateFolder,
   onCreateFolder,
+  onRenameFolder,
+  onDeleteFolder,
   collapsed,
   onToggleCollapse,
   onTogglePomodoro,
@@ -186,12 +191,16 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
+  const confirm = useConfirm();
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [folderError, setFolderError] = useState('');
+  const [renamingFolder, setRenamingFolder] = useState<string | null>(null);
+  const [renameFolderValue, setRenameFolderValue] = useState('');
+  const [folderBusy, setFolderBusy] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [tagsExpanded, setTagsExpanded] = useState(false);
@@ -318,6 +327,58 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       setFolderError(message);
       toast({ message, tone: 'error' });
     } finally { setCreatingFolder(false); }
+  };
+
+  // Rename/delete only ever target the signed-in user's own folders:
+  // a folder that exists only through someone else's shared pads is
+  // theirs, and the server would (rightly) not find it under our name.
+  const isOwnFolder = useCallback((folder: string) =>
+    folders.includes(folder)
+    || (!!currentUserId && tabs.some(
+      tab => tab.folder === folder && tab.ownerId === currentUserId)),
+  [folders, tabs, currentUserId]);
+
+  const submitRenameFolder = async (folder: string) => {
+    const name = renameFolderValue.trim();
+    if (!name || !onRenameFolder || folderBusy) return;
+    if (name === folder) { setRenamingFolder(null); return; }
+    setFolderBusy(folder);
+    try {
+      await onRenameFolder(folder, name);
+      setRenamingFolder(null);
+      toast({ message: t('sidebar.folderRenamed', { name }), tone: 'success' });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : t('sidebar.folderRenameError');
+      toast({ message, tone: 'error' });
+    } finally { setFolderBusy(null); }
+  };
+
+  // Deleting a folder never deletes pads: the server moves them to the
+  // root and revokes the folder's own sharing. The confirmation says
+  // exactly that; the success toast reports the server's real count
+  // (the sidebar only sees open pads, so a pre-count could lie).
+  const deleteFolderAction = async (folder: string) => {
+    if (!onDeleteFolder || folderBusy) return;
+    const confirmed = await confirm({
+      title: t('sidebar.folderDeleteConfirmTitle', { folder }),
+      message: t('sidebar.folderDeleteConfirmMessage'),
+      confirmLabel: t('sidebar.deleteFolder'),
+      danger: true,
+    });
+    if (!confirmed) return;
+    setFolderBusy(folder);
+    try {
+      const result = await onDeleteFolder(folder);
+      toast({
+        message: t('sidebar.folderDeleted', {
+          name: folder, count: result?.pads_moved_to_root ?? 0,
+        }),
+        tone: 'success',
+      });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : t('sidebar.folderDeleteError');
+      toast({ message, tone: 'error' });
+    } finally { setFolderBusy(null); }
   };
 
   // Flat render sequence: folder groups (alphabetical) then ungrouped pads.
@@ -698,6 +759,16 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           {rows.map(row => {
             if (row.kind === 'header') {
               const isCollapsed = collapsedFolders.has(row.folder);
+              if (renamingFolder === row.folder) {
+                return (
+                  <div key={`folder-${row.folder}`} className="pad-sidebar__new-folder" role="group" aria-label={t('sidebar.renameFolder', { folder: row.folder })}>
+                    <Folder size={13} />
+                    <Input autoFocus value={renameFolderValue} onChange={e => setRenameFolderValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void submitRenameFolder(row.folder); if (e.key === 'Escape') setRenamingFolder(null); }} aria-label={t('sidebar.folderName')} maxLength={80} />
+                    <IconButton size="sm" label={t('common.rename')} onClick={() => void submitRenameFolder(row.folder)} disabled={!renameFolderValue.trim() || folderBusy === row.folder}><Check size={14} /></IconButton>
+                    <IconButton size="sm" label={t('common.cancel')} onClick={() => setRenamingFolder(null)}><X size={14} /></IconButton>
+                  </div>
+                );
+              }
               return (
                 <div key={`folder-${row.folder}`} className="pad-sidebar__folder-header">
                   <button
@@ -718,6 +789,26 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                   >
                     <Share2 size={12} />
                   </IconButton>
+                  {onRenameFolder && isOwnFolder(row.folder) && (
+                    <IconButton
+                      size="sm"
+                      label={t('sidebar.renameFolder', { folder: row.folder })}
+                      onClick={() => { setRenameFolderValue(row.folder); setRenamingFolder(row.folder); }}
+                      disabled={folderBusy === row.folder}
+                    >
+                      <Pencil size={12} />
+                    </IconButton>
+                  )}
+                  {onDeleteFolder && isOwnFolder(row.folder) && (
+                    <IconButton
+                      size="sm"
+                      label={t('sidebar.deleteFolderNamed', { folder: row.folder })}
+                      onClick={() => void deleteFolderAction(row.folder)}
+                      disabled={folderBusy === row.folder}
+                    >
+                      <Trash2 size={12} />
+                    </IconButton>
+                  )}
                 </div>
               );
             }

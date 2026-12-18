@@ -161,6 +161,8 @@ function AppInner() {
     updateTags,
     updateFolder,
     createFolder,
+    renameFolder,
+    deleteFolder,
     refetchTabs,
   } = usePadTabs(isAuthenticated);
 
@@ -804,6 +806,8 @@ function AppInner() {
         onUpdateTags={updateTags}
         onUpdateFolder={updateFolder}
         onCreateFolder={createFolder}
+        onRenameFolder={renameFolder}
+        onDeleteFolder={deleteFolder}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(v => !v)}
         onTogglePomodoro={() => setPomodoroOpen(v => !v)}

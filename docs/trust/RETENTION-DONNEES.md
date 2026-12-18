@@ -17,12 +17,12 @@ ou une vérification restante.
 
 | Donnée | Où elle vit | Durée proposée / mécanisme | Effacement | État |
 | --- | --- | --- | --- | --- |
-| Pads et contenus actifs | Base PostgreSQL de l'instance client | Tant que le compte et le workspace existent ; décision client | Suppression par l'utilisateur (corbeille) puis purge | Mécanisme présent ; purge automatique de la corbeille `[À VÉRIFIER]` |
-| Versions précédentes des pads | Base de l'instance | Version précédente conservée sur édition (verrou optimiste) ; profondeur d'historique `[À VÉRIFIER]` | Doit suivre l'effacement du pad | À prouver par test d'effacement de bout en bout |
-| Corbeille | Base de l'instance | `[À FIXER par le client, par exemple 30 jours]` puis purge définitive | Purge manuelle ou automatique selon réglage | Exportable tant qu'elle existe ; voir [SORTIE-EXPORT.md](SORTIE-EXPORT.md) |
+| Pads et contenus actifs | Base PostgreSQL de l'instance client | Tant que le compte et le workspace existent ; décision client | Suppression par l'utilisateur (corbeille) puis purge | Mécanisme présent : purge manuelle définitive depuis la corbeille (propriétaire seul, confirmation nommant le pad) ; pas de purge automatique |
+| Versions précédentes des pads | Base de l'instance | Version précédente conservée sur édition (verrou optimiste) ; profondeur d'historique `[À VÉRIFIER]` | Suit l'effacement du pad | Prouvé par test d'intégration (`test_trash_folders.py` : versions, embeddings, commentaires, grants, liens et conversations du pad purgé supprimés, pads voisins intacts, flashcards/notifications détachées) |
+| Corbeille | Base de l'instance | `[À FIXER par le client, par exemple 30 jours]` puis purge définitive | Purge manuelle définitive par le propriétaire depuis la corbeille ; aucune purge automatique à ce jour | Exportable tant qu'elle existe ; voir [SORTIE-EXPORT.md](SORTIE-EXPORT.md) |
 | Pièces jointes embarquées | Dans les données du pad | Suivent le pad | Suivent le pad | Pièces jointes à URL externe : hors Alcove, chez l'hébergeur de l'URL |
 | Flashcards FSRS | Base de l'instance | Suivent le compte ; provenance vers le pad source | Suppression avec le compte ou la carte | Exportées dans `flashcards.json` |
-| Embeddings / index RAG | Base de l'instance (pgvector) | Dérivés des contenus ; régénérables | Doivent être supprimés quand le contenu source est effacé | À prouver par test ; risque classique d'oubli |
+| Embeddings / index RAG | Base de l'instance (pgvector) | Dérivés des contenus ; régénérables | Supprimés avec le pad lors de la purge définitive | Prouvé par le même test d'intégration |
 | Comptes utilisateurs | Alcove + Keycloak de l'instance | Durée de la relation avec l'organisation cliente | Suppression compte : procédure à tester de bout en bout | Chantier P0 identifié, pas encore prouvé |
 | Invitations et demandes d'invitation | Base de l'instance | Liens d'invitation à usage unique, expiration 7 jours sur l'instance du mainteneur ; réglage client `[À VÉRIFIER]` | Expiration automatique ; demandes refusées à purger `[À FIXER]` | À documenter par instance |
 | Clés API et clés MCP | Base, hachées (SHA-256 pour les clés agent) | Jusqu'à expiration ou révocation par l'utilisateur | Révocation immédiate, une clé par agent | Aligné ; rotation documentée dans [MCP.md](../MCP.md) |
@@ -52,9 +52,10 @@ Pas encore prouvé, donc pas promis :
 - Effacement instantané dans les sauvegardes déjà prises : techniquement,
   l'effacement y est différé jusqu'à expiration de la rotation. Cette borne
   doit être dite aux personnes concernées, pas cachée.
-- Purge automatique de la corbeille et des demandes d'invitation refusées :
-  comportements à vérifier dans le code puis à documenter ici avec la
-  version qui les prouve.
+- Purge automatique de la corbeille : absente à ce jour, seule la purge
+  manuelle définitive par le propriétaire existe. Demandes d'invitation
+  refusées : comportement à vérifier dans le code puis à documenter ici
+  avec la version qui le prouve.
 
 ## Règles de décision pour le client
 

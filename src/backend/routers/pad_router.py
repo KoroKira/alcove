@@ -1116,6 +1116,35 @@ async def restore_pad(
     schedule_pad_event(store.owner_id, "pad.updated", store)
     return pad_summary(store)
 
+@pad_router.delete("/{pad_id}/permanent")
+async def purge_trashed_pad_endpoint(
+    pad_id: UUID,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Permanently delete a trashed pad (owner only, #63 delete role).
+
+    Only a pad already in the caller's trash can be purged: an active
+    pad, another user's pad (whatever grant the caller holds on it) and
+    a missing pad all answer 404. Versions, embeddings, comments,
+    grants, share links and pad conversations go with it in one
+    transaction; flashcards/notifications survive detached.
+    """
+    from application.principal import principal_from_session
+    from application.trash_folders import purge_trashed_pad
+
+    result = await purge_trashed_pad(session, principal_from_session(user), pad_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Pad not found in trash")
+    try:
+        from cache import RedisClient
+        redis = await RedisClient.get_instance()
+        await redis.delete(f"pad:{pad_id}")
+    except Exception:
+        log_best_effort_failure(logger, "purge_cache_invalidate", pad_id=pad_id)
+    return {"success": True, **result}
+
+
 @pad_router.delete("/{pad_id}")
 async def delete_pad(
     pad_access: Tuple[Pad, UserSession] = Depends(require_pad_delete),
