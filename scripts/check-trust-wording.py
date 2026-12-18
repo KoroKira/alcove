@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Garde-fou wording du trust pack (issue #253).
+"""Garde-fou wording du trust pack (issues #253, #273).
 
 Vérifie que docs/trust/QUALIFICATION-JURIDIQUE.md reste un brouillon
-à valider par un juriste et qu'aucune formulation interdite n'y est
-affirmée positivement. Les mentions interdites sont autorisées quand
+à valider par un juriste, que docs/trust/ALIGNEMENT-ISO-ANSSI.md ne
+revendique ni certification ISO ni qualification ANSSI, et qu'aucune
+formulation interdite n'y est affirmée positivement. Les mentions interdites sont autorisées quand
 la ligne les nie ou les cite comme interdites (ne jamais, pas, aucun,
 interdit, ne pas, sans, guillemets d'exemple dans une liste d'interdits).
 
@@ -15,6 +16,26 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT = ROOT / "docs" / "trust" / "QUALIFICATION-JURIDIQUE.md"
+ISO_DOC = ROOT / "docs" / "trust" / "ALIGNEMENT-ISO-ANSSI.md"
+
+ISO_REQUIRED = [
+    "brouillon",
+    "n'est pas certifié iso",
+    "n'est pas qualifié par l'anssi",
+    "## 4. Analyse de risques",
+    "## 5. Continuité",
+    "## 6. Sauvegardes testées",
+    "## 9. Audit à blanc",
+]
+
+ISO_FORBIDDEN = [
+    "certifié iso",
+    "conforme iso",
+    "iso 27001 compliant",
+    "qualifié anssi",
+    "certifié anssi",
+    "conforme anssi",
+]
 
 REQUIRED = [
     "brouillon",
@@ -47,15 +68,15 @@ NEGATION = re.compile(
 )
 
 
-def check(text):
+def check(text, required=REQUIRED, forbidden=FORBIDDEN):
     errors = []
     low = text.lower()
-    for needle in REQUIRED:
+    for needle in required:
         if needle.lower() not in low:
             errors.append(f"section ou mention requise absente : {needle}")
     for lineno, line in enumerate(text.splitlines(), 1):
         ll = line.lower()
-        for phrase in FORBIDDEN:
+        for phrase in forbidden:
             if phrase in ll and not NEGATION.search(line):
                 # Les listes d'exemples interdits citent entre guillemets.
                 if "«" in line and "»" in line:
@@ -68,14 +89,26 @@ def check(text):
 
 
 def main():
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT
-    errors = check(path.read_text(encoding="utf-8"))
-    for e in errors:
-        print("FAIL -", e)
-    if errors:
-        return 1
-    print(f"ok - wording trust pack conforme aux garde-fous ({path.name})")
-    return 0
+    if len(sys.argv) > 1:
+        path = Path(sys.argv[1])
+        targets = [(path, REQUIRED, FORBIDDEN)]
+        if path.name == ISO_DOC.name:
+            targets = [(path, ISO_REQUIRED, FORBIDDEN + ISO_FORBIDDEN)]
+    else:
+        targets = [
+            (DEFAULT, REQUIRED, FORBIDDEN),
+            (ISO_DOC, ISO_REQUIRED, FORBIDDEN + ISO_FORBIDDEN),
+        ]
+    failed = False
+    for path, required, forbidden in targets:
+        errors = check(path.read_text(encoding="utf-8"), required, forbidden)
+        for e in errors:
+            print(f"FAIL - {path.name} : {e}")
+        if errors:
+            failed = True
+        else:
+            print(f"ok - wording trust pack conforme aux garde-fous ({path.name})")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

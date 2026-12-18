@@ -67,6 +67,7 @@ daté ».
 | [ACCESSIBILITE-RGAA.md](ACCESSIBILITE-RGAA.md) | Dossier accessibilité RGAA / EN 301 549 daté : qui est obligé par quoi, état prouvé et écarts, modèles de déclaration et schéma pluriannuel. Brouillon, aucune conformité revendiquée. |
 | [ACCESSIBILITE-ACR-VPAT.md](ACCESSIBILITE-ACR-VPAT.md) | Grille ACR/VPAT critère par critère (WCAG 2.2 A/AA, EN 301 549) en brouillon d'auto-évaluation daté, pas un rapport d'audit indépendant. |
 | [HEBERGEMENT-QUALIFIE.md](HEBERGEMENT-QUALIFIE.md) | Option hébergement tiers qualifié : offres SecNumCloud nommées et datées, limites écrites, aucun transfert de qualification à Alcove, contrat client-hébergeur, procédure générique non encore testée chez ces hébergeurs. |
+| [ALIGNEMENT-ISO-ANSSI.md](ALIGNEMENT-ISO-ANSSI.md) | Alignement ISO 27001 / ANSSI documenté et daté : politiques, risques, continuité, sauvegardes testées, écarts et audit à blanc avant certification éventuelle. Brouillon, aucune certification ni qualification revendiquée. |
 
 Documents existants auxquels ce dossier renvoie sans les dupliquer :
 [export utilisateur](../EXPORT.md), [sauvegardes](../BACKUPS.md),
