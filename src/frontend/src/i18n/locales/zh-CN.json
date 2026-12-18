@@ -1673,10 +1673,10 @@
     "hint": "每日上限（UTC）。留空 = 无限制。超过上限后，该密钥将被拒绝，直到第二天。",
     "calls": "每日调用次数",
     "writes": "每日写入次数",
-    "pads": "每日创建的 Pad 数",
+    "pads": "每日创建的 pad 数",
     "callsShort": "调用",
     "writesShort": "写入",
-    "padsShort": "创建的 Pad",
+    "padsShort": "创建的 pad",
     "unlimited": "无限制",
     "usage": "今天 {{used}} / {{limit}}",
     "usageUnlimited": "今天 {{used}} · 无限制",
@@ -1958,7 +1958,7 @@
     "keyBudgetDimension": {
       "calls": "调用",
       "writes": "写入",
-      "pads": "创建的 Pad"
+      "pads": "创建的 pad"
     }
   },
   "webhooks": {
