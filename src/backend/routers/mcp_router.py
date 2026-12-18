@@ -2379,22 +2379,30 @@ async def mcp_endpoint(request: Request) -> Response:
                 try:
                     result = await _tool_check_proposal(arguments, principal)
                 except ValueError as ve:
+                    await _journal_tool_call(
+                        principal, name, "error", arguments,
+                        error_code="invalid_request")
                     return JSONResponse(_rpc_error(req.id, -32602, str(ve)), status_code=200)
-                return JSONResponse(_rpc_response(req.id, {
-                    "content": [{"type": "text",
-                                 "text": json.dumps(result, ensure_ascii=False, indent=2)}],
-                    "isError": False,
-                }))
+                await _journal_tool_call(
+                    principal, name, "success", arguments, payload=result)
+                return _tool_result_response(req.id, result)
             if name not in _READ_TOOLS and principal.require_approval and principal.key_id is not None:
                 try:
                     result = await _propose_write(principal, name, arguments)
                 except ValueError as ve:
+                    await _abandon_idempotent_write(idem_record_id)
+                    await _journal_tool_call(
+                        principal, name, "error", arguments,
+                        error_code="invalid_request")
                     return JSONResponse(_rpc_error(req.id, -32602, str(ve)), status_code=200)
-                return JSONResponse(_rpc_response(req.id, {
-                    "content": [{"type": "text",
-                                 "text": json.dumps(result, ensure_ascii=False, indent=2)}],
-                    "isError": False,
-                }))
+                # The pending proposal is the first result of this logical
+                # operation: completing the reservation makes a network
+                # retry replay it instead of stacking another proposal or
+                # hitting an in-progress conflict (#260 x #264).
+                await _finish_idempotent_write(idem_record_id, result)
+                await _journal_tool_call(
+                    principal, name, "success", arguments, payload=result)
+                return _tool_result_response(req.id, result)
             user_id = principal.owner_id
             # Own session — get_session is a FastAPI Depends, and we're
             # dispatching manually here, so we bypass the dep system.

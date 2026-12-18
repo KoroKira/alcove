@@ -295,7 +295,7 @@ le refus, l'expiration (7 jours) ou la révocation de la clé
 n'appliquent rien. L'agent suit le résultat avec `check_proposal`
 (`pending`, `approved`, `rejected`, `expired`, `cancelled`,
 `failed`). Chaque transition est journalisée dans l'audit et une
-notification prévient le propriétaire. Les lectures restent
+notification prévient le propriétaire. Avec une `idempotency_key`, un retry réseau rejoue la même réponse `pending_approval` sans créer une seconde proposition ni recharger le budget. Les lectures restent
 immédiates, l'appel proposé compte dans les budgets quotidiens, et
 un token API en mode proposition ne peut pas porter le scope
 `pads:share` (les partages ne sont pas soumis à approbation).

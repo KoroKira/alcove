@@ -118,9 +118,11 @@ def mcp_dispatch(integration_engine, monkeypatch):
     monkeypatch.setattr(mcp, "async_session", factory)
     monkeypatch.setattr(mcp, "get_session", get_session)
 
-    async def call(name, arguments, *, owner, key_id=None, headers=None):
+    async def call(name, arguments, *, owner, key_id=None, headers=None,
+                   require_approval=False):
         holder["principal"] = mcp.McpPrincipal(
-            owner, frozenset({"read", "write"}), key_id=key_id)
+            owner, frozenset({"read", "write"}), key_id=key_id,
+            key_name="Idempotency agent", require_approval=require_approval)
         return await mcp.mcp_endpoint(
             _FakeRequest(_call_body(name, arguments), headers))
 
@@ -332,3 +334,31 @@ async def test_api_pad_writes_scope_and_expiry(integration_session):
     await integration_session.commit()
     fresh, replayed_fresh = await writes.create_pad(token_a, **kwargs)
     assert replayed_fresh is False and fresh["id"] != first["id"]
+
+
+@pytest.mark.integration
+async def test_approval_proposal_retry_replays_pending_without_duplicate(
+        integration_session, mcp_dispatch):
+    """#260 x #264: pending approval is the idempotent first result."""
+    from database.models.agent_proposal_model import AgentWriteProposalStore
+
+    owner, key_id = await _user(integration_session), uuid4()
+    args = {"title": "À approuver", "content": "x",
+            "idempotency_key": "approval-op-1"}
+    first = _result(await mcp_dispatch(
+        "write_note", args, owner=owner, key_id=key_id,
+        require_approval=True))
+    second_response = await mcp_dispatch(
+        "write_note", args, owner=owner, key_id=key_id,
+        require_approval=True)
+    second = _result(second_response)
+    assert first["status"] == "pending_approval"
+    assert second == first
+    assert second_response.headers.get("idempotent-replay") == "true"
+    assert mcp_dispatch.holder["budget_calls"] == 1
+    proposals = (await integration_session.execute(
+        select(AgentWriteProposalStore).where(
+            AgentWriteProposalStore.owner_id == owner))).scalars().all()
+    assert len(proposals) == 1
+    assert proposals[0].status == "pending"
+    assert await _pad_count(integration_session, owner) == []

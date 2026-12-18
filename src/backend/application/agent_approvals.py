@@ -144,6 +144,44 @@ def serialize(row: AgentWriteProposalStore) -> dict:
     }
 
 
+async def _record_proposal_audit(
+    session: AsyncSession, row: AgentWriteProposalStore, *, result: str,
+    error_code: str | None = None,
+) -> None:
+    """Journal one proposal transition on the owning credential (#261).
+
+    The event is hash-chained and carries only whitelisted journal
+    metadata: operation, outcome, credential kind and pad id. Proposal
+    arguments and preview content never enter the journal/export.
+    """
+    metadata = {
+        "tool": row.operation,
+        "result": result,
+        "key_kind": "mcp" if row.source == "mcp" else "api",
+    }
+    raw_pad_id = (row.arguments or {}).get("pad_id")
+    if raw_pad_id:
+        try:
+            metadata["pad_id"] = str(UUID(str(raw_pad_id)))
+        except ValueError:
+            pass
+    if error_code:
+        metadata["error_code"] = error_code[:80]
+    await record_audit(
+        session,
+        Principal(
+            id=row.owner_id,
+            auth_type="api_token" if row.source == "api_token" else "session",
+            token_id=row.credential_id if row.source == "api_token" else None,
+        ),
+        action="agent_proposal.created" if row.status == "pending" else f"agent_proposal.{row.status}",
+        resource_type="agent_write_proposal",
+        resource_id=row.id,
+        metadata=metadata,
+        mcp_api_key_id=row.credential_id if row.source == "mcp" else None,
+        chain=True,
+    )
+
 async def create_proposal(
     session: AsyncSession,
     *,
@@ -208,16 +246,7 @@ async def create_proposal(
     )
     session.add(row)
     await session.flush()
-    await record_audit(
-        session,
-        Principal(id=owner_id, auth_type="api_token",
-                  token_id=credential_id if source == "api_token" else None),
-        action="agent_proposal.created",
-        resource_type="agent_write_proposal",
-        resource_id=row.id,
-        metadata={"source": source, "operation": operation,
-                  "credential_name": credential_name},
-    )
+    await _record_proposal_audit(session, row, result="success")
     notification = await notify(
         session,
         user_id=owner_id,
@@ -260,13 +289,8 @@ async def expire_stale(
     for row in rows:
         row.status = "expired"
         row.decided_at = now
-        await record_audit(
-            session, None,
-            action="agent_proposal.expired",
-            resource_type="agent_write_proposal",
-            resource_id=row.id,
-            metadata={"source": row.source, "operation": row.operation},
-        )
+        await _record_proposal_audit(
+            session, row, result="denied", error_code="proposal_expired")
     if rows:
         await session.flush()
     return len(rows)
@@ -288,14 +312,8 @@ async def cancel_for_credential(
         row.status = "cancelled"
         row.decided_at = now
         row.error = "credential_revoked"
-        await record_audit(
-            session, None,
-            action="agent_proposal.cancelled",
-            resource_type="agent_write_proposal",
-            resource_id=row.id,
-            metadata={"source": source, "operation": row.operation,
-                      "reason": "credential_revoked"},
-        )
+        await _record_proposal_audit(
+            session, row, result="denied", error_code="credential_revoked")
     if rows:
         await session.flush()
     return len(rows)
@@ -373,14 +391,10 @@ async def _claim(
         select(AgentWriteProposalStore).where(
             AgentWriteProposalStore.id == proposal_id)
     )).scalar_one()
-    await record_audit(
-        session, Principal(id=owner_id),
-        action=f"agent_proposal.{new_status}",
-        resource_type="agent_write_proposal",
-        resource_id=row.id,
-        metadata={"source": row.source, "operation": row.operation,
-                  "credential_name": row.credential_name},
-    )
+    await _record_proposal_audit(
+        session, row,
+        result="success" if new_status == "approved" else "denied",
+        error_code=None if new_status == "approved" else "proposal_rejected")
     await session.commit()
     await session.refresh(row)
     return row
@@ -421,14 +435,8 @@ async def approve_proposal(
         )).scalar_one()
         row.status = "failed"
         row.error = message
-        await record_audit(
-            session, Principal(id=owner_id),
-            action="agent_proposal.failed",
-            resource_type="agent_write_proposal",
-            resource_id=row.id,
-            metadata={"source": row.source, "operation": row.operation,
-                      "error": message},
-        )
+        await _record_proposal_audit(
+            session, row, result="error", error_code="proposal_replay_failed")
         await session.commit()
         await session.refresh(row)
         logger.info("Agent proposal %s replay failed: %s", row.id, message)

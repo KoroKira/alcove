@@ -131,6 +131,10 @@ def test_create_proposal_notifies_audits_and_dedupes(factory):
     assert [n.type for n in notifs] == ["agent_approval"]
     assert notifs[0].payload["proposal_id"] == str(row.id)
     assert [a.action for a in audits] == ["agent_proposal.created"]
+    assert audits[0].mcp_api_key_id == KEY_ID
+    assert audits[0].event_hash and audits[0].prev_hash is None
+    assert audits[0].event_metadata == {
+        "tool": "write_note", "result": "success", "key_kind": "mcp"}
 
 
 def test_approve_replays_exactly_once(factory):
@@ -276,6 +280,7 @@ def test_mcp_write_blocked_without_approval(factory, monkeypatch):
     handler.assert_not_awaited()
     result = json.loads(body["result"]["content"][0]["text"])
     assert result["status"] == "pending_approval"
+    assert result["content_trust"] == "untrusted"
     proposal_id = result["proposal_id"]
 
     # The agent can poll the outcome with check_proposal.
@@ -286,6 +291,20 @@ def test_mcp_write_blocked_without_approval(factory, monkeypatch):
     status = json.loads(body["result"]["content"][0]["text"])
     assert status["status"] == "pending"
     assert status["operation"] == "write_note"
+    assert status["content_trust"] == "untrusted"
+
+    async def journal_actions():
+        async with factory() as session:
+            rows = (await session.execute(
+                select(AuditEventStore).order_by(AuditEventStore.created_at)
+            )).scalars().all()
+            return [(r.action, r.event_metadata.get("tool"),
+                     r.mcp_api_key_id, bool(r.event_hash)) for r in rows]
+
+    actions = _run(journal_actions())
+    assert ("agent_proposal.created", "write_note", KEY_ID, True) in actions
+    assert ("agent.tool_call", "write_note", KEY_ID, True) in actions
+    assert ("agent.tool_call", "check_proposal", KEY_ID, True) in actions
 
 
 def test_mcp_write_immediate_when_approval_off(factory, monkeypatch):
@@ -298,7 +317,8 @@ def test_mcp_write_immediate_when_approval_off(factory, monkeypatch):
         arguments={"title": "Libre", "content": "Écriture directe"})
     handler.assert_awaited_once()
     result = json.loads(body["result"]["content"][0]["text"])
-    assert result == {"id": "written"}
+    assert result["id"] == "written"
+    assert result["content_trust"] == "untrusted"
 
 
 # ── API token gate ────────────────────────────────────────────────────
