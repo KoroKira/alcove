@@ -161,6 +161,9 @@ services:
       ALCOVE_TRUSTED_PROXY_IPS: ${ALCOVE_TRUSTED_PROXY_IPS:-}
       # API docs (/docs, /openapi.json): empty = off in production.
       ALCOVE_ENABLE_API_DOCS: ${ALCOVE_ENABLE_API_DOCS:-}
+      # Issue #270 supervision: bearer token for GET /api/ops/metrics
+      # (client Prometheus). Empty = admin session only. See docs/SUPERVISION.md.
+      ALCOVE_METRICS_TOKEN: ${ALCOVE_METRICS_TOKEN:-}
       ALCOVE_RATE_LIMIT_AUTH_PER_MINUTE: ${ALCOVE_RATE_LIMIT_AUTH_PER_MINUTE:-}
       ALCOVE_RATE_LIMIT_API_PER_MINUTE: ${ALCOVE_RATE_LIMIT_API_PER_MINUTE:-}
       ALCOVE_RATE_LIMIT_GENERAL_PER_MINUTE: ${ALCOVE_RATE_LIMIT_GENERAL_PER_MINUTE:-}

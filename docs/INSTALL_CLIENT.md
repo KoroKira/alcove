@@ -100,6 +100,8 @@ l'admin ou par invitation (voir `ACCOUNT_ADMINISTRATION.md`).
 
 ```sh
 bash scripts/install.sh status     # état, santé locale, dernière sauvegarde
+python3 scripts/diagnostic-bundle.py --check --env-file .env --backup-dir backups  # supervision (docs/SUPERVISION.md)
+python3 scripts/diagnostic-bundle.py --env-file .env --backup-dir backups          # bundle diagnostic expurgé
 bash scripts/install.sh backup     # sauvegarde vérifiée immédiate
 bash scripts/install.sh install --domain alcove.example.org --admin-email admin@example.org
                                    # relance idempotente = réparation/convergence

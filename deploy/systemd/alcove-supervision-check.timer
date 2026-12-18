@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly Alcove supervision check
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

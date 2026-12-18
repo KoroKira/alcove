@@ -63,6 +63,11 @@ logging.basicConfig(
 
 
 logging.getLogger("uvicorn.access").addFilter(RedactAccessLogQuery())
+
+# Issue #270: keep the last redacted log lines in memory so the admin
+# diagnostic bundle works without host/Docker access.
+from services.diagnostic import install_log_buffer
+install_log_buffer()
 logger = logging.getLogger(__name__)
 
 if POSTHOG_API_KEY:
@@ -413,6 +418,8 @@ app.include_router(agent_journal_router)
 app.include_router(webhooks_router)
 from api.v1.router import v1_router
 app.include_router(v1_router)
+from routers.ops_router import ops_router
+app.include_router(ops_router)
 
 # Vite's PWA plugin emits the manifest, service-worker registration script,
 # service worker, Workbox runtime, and app icons at the dist root. The HTML
