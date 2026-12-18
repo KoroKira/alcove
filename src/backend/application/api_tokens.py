@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from application.audit import record_audit
 from application.principal import ALL_EXTERNAL_SCOPES, Principal
 from database.models import ApiTokenStore, UserStore
+from services.key_budgets import BudgetExceeded, charge, queue_budget_alerts, validate_limits
 
 
 class ApiTokenError(ValueError):
@@ -45,6 +46,9 @@ class ApiTokenService:
         scopes: Iterable[str],
         expires_in_days: int,
         workspace_id: UUID | None = None,
+        daily_call_limit: int | None = None,
+        daily_write_limit: int | None = None,
+        daily_pad_limit: int | None = None,
     ) -> tuple[ApiTokenStore, str]:
         name = " ".join(name.strip().split())
         if not 1 <= len(name) <= 120:
@@ -53,6 +57,12 @@ class ApiTokenService:
             raise ApiTokenError("Token expiration must be between 1 and 365 days")
 
         normalized_scopes = self.validate_scopes(scopes)
+        # #262: None = unlimited (default); invalid ceilings never mint.
+        try:
+            limits = validate_limits(
+                daily_call_limit, daily_write_limit, daily_pad_limit)
+        except ValueError as error:
+            raise ApiTokenError(str(error)) from error
         if workspace_id is not None:
             # Same binding contract as MCP keys (#62 strict): member
             # required, editor when any write-ish scope is granted.
@@ -78,6 +88,7 @@ class ApiTokenService:
             scopes=normalized_scopes,
             expires_at=datetime.now(timezone.utc) + timedelta(days=expires_in_days),
             workspace_id=workspace_id,
+            **limits,
         )
         self.session.add(token)
         await self.session.flush()
@@ -88,13 +99,18 @@ class ApiTokenService:
             resource_type="api_token",
             resource_id=token.id,
             metadata={"scopes": normalized_scopes, "expires_in_days": expires_in_days,
-                      "workspace_id": str(workspace_id) if workspace_id else None},
+                      "workspace_id": str(workspace_id) if workspace_id else None,
+                      **limits},
         )
         await self.session.commit()
         await self.session.refresh(token)
         return token, raw_token
 
-    async def authenticate(self, raw_token: str) -> Principal | None:
+    async def authenticate(self, raw_token: str, *, writes: int = 0, pads: int = 0) -> Principal | None:
+        # #262: every authenticated use charges 1 call (plus the
+        # write/pad hints the HTTP boundary derived from the request)
+        # against the token daily budgets. BudgetExceeded propagates
+        # so the boundary can answer an explicit 429, never a 401.
         if not raw_token or len(raw_token) > 512:
             return None
         parts = raw_token.split("_", 3)
@@ -134,6 +150,42 @@ class ApiTokenService:
                 if not scopes:
                     return None
 
+        actor = Principal(
+            id=user.id,
+            auth_type="api_token",
+            scopes=scopes,
+            token_id=token.id,
+            workspace_id=workspace_id,
+            username=user.username,
+            email=user.email,
+            roles=tuple(user.roles or []),
+        )
+        try:
+            charged = await charge(
+                self.session, ApiTokenStore, token.id,
+                calls=1, writes=writes, pads=pads,
+            )
+        except BudgetExceeded as exceeded:
+            await record_audit(
+                self.session,
+                actor,
+                action="api_token.budget_exceeded",
+                resource_type="api_token",
+                resource_id=token.id,
+                metadata=exceeded.as_dict(),
+            )
+            await self.session.commit()
+            raise
+        except KeyError:
+            await self.session.rollback()
+            return None
+        alerts = await queue_budget_alerts(
+            self.session,
+            owner_id=user.id,
+            key_name=token.name,
+            key_kind="api",
+            alerts=charged.alerts,
+        )
         token.last_used_at = now
         await record_audit(
             self.session,
@@ -152,6 +204,10 @@ class ApiTokenService:
             resource_id=token.id,
         )
         await self.session.commit()
+        if alerts:
+            from application.notifications import publish_many
+
+            await publish_many(alerts)
         return Principal(
             id=user.id,
             auth_type="api_token",
@@ -210,3 +266,42 @@ class ApiTokenService:
             )
             await self.session.commit()
         return True
+
+
+    async def update_budgets(
+        self, principal: Principal, token_id: UUID, changes: dict,
+    ) -> ApiTokenStore | None:
+        """Edit daily ceilings (#262). ``changes`` holds only the fields
+        the owner sent; an explicit None restores unlimited. Returns
+        None when the token is not the principal's, raises
+        ApiTokenError for a revoked token or an invalid ceiling."""
+        try:
+            validated = {
+                field: validate_limits(**{field: value})[field]
+                for field, value in changes.items()
+            }
+        except ValueError as error:
+            raise ApiTokenError(str(error)) from error
+        token = (await self.session.execute(
+            select(ApiTokenStore).where(
+                ApiTokenStore.id == token_id,
+                ApiTokenStore.user_id == principal.id,
+            ).with_for_update()
+        )).scalar_one_or_none()
+        if token is None:
+            return None
+        if token.revoked_at is not None:
+            raise ApiTokenError("Token is revoked")
+        for field, value in validated.items():
+            setattr(token, field, value)
+        await record_audit(
+            self.session,
+            principal,
+            action="api_token.budgets_updated",
+            resource_type="api_token",
+            resource_id=token.id,
+            metadata=validated,
+        )
+        await self.session.commit()
+        await self.session.refresh(token)
+        return token

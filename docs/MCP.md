@@ -208,6 +208,26 @@ Dans Alcove, ouvrir **Compte et connexions → Connecter un assistant** :
 4. Configurer l'en-tête `Authorization: Bearer <clé>` dans le client MCP.
 5. Révoquer une connexion perdue ou inutilisée depuis le même écran.
 
+### Budgets quotidiens par clé
+
+Chaque clé personnelle peut porter des plafonds quotidiens optionnels
+(appels d'outils, écritures, pads créés par jour UTC), réglables à la
+création ou plus tard depuis le même écran **Connecter un assistant**
+(bouton « Modifier les budgets » sous chaque connexion). Sans plafond
+(défaut), la clé est illimitée : rien ne change pour les clés
+existantes. Chaque `tools/call` compte 1 appel, un outil d'écriture
+compte en plus 1 écriture, et `write_note` 1 pad créé ; `initialize`
+et `tools/list` ne comptent pas. Un appel qui dépasserait un plafond
+est refusé sans rien exécuter ni compter : réponse HTTP **429**,
+en-tête `Retry-After`, erreur JSON-RPC `-32029` avec
+`data.code = "budget_exceeded"`, `data.budget`
+(`calls`/`writes`/`pads`), `data.limit`, `data.used` et
+`data.resets_at` (prochain minuit UTC). La jauge sous chaque connexion
+montre la consommation du jour ; une notification Alcove prévient à
+80 % puis à 100 % d'un plafond, et chaque refus est journalisé dans
+l'audit. Les connexions OAuth n'ont pas de clé à plafonner : seuls les
+plafonds par clé personnelle et par token API existent.
+
 ### Configuration Hermes en lecture seule
 
 Pour le profil `default`, placer la clé dans `~/.hermes/.env` sous le nom

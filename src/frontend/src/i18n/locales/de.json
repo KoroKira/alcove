@@ -1668,6 +1668,26 @@
     "revokedMessage": "Token „{{name}}“ widerrufen.",
     "revokeFailed": "Das Token konnte nicht widerrufen werden."
   },
+  "keyBudgets": {
+    "legend": "Tagesbudgets (optional)",
+    "hint": "Obergrenze pro Tag (UTC). Leer = unbegrenzt. Über der Grenze wird der Schlüssel bis zum nächsten Tag abgelehnt.",
+    "calls": "Aufrufe pro Tag",
+    "writes": "Schreibzugriffe pro Tag",
+    "pads": "Erstellte Pads pro Tag",
+    "callsShort": "Aufrufe",
+    "writesShort": "Schreibzugriffe",
+    "padsShort": "Erstellte Pads",
+    "unlimited": "Unbegrenzt",
+    "usage": "{{used}} / {{limit}} heute",
+    "usageUnlimited": "{{used}} heute · unbegrenzt",
+    "nearLimit": "nahe an der Grenze",
+    "reached": "Grenze erreicht, weiter morgen",
+    "edit": "Budgets bearbeiten",
+    "save": "Budgets speichern",
+    "invalid": "Geben Sie eine ganze Zahl ab 1 ein oder lassen Sie das Feld leer für unbegrenzt.",
+    "saved": "Budgets gespeichert.",
+    "saveFailed": "Budgets konnten nicht gespeichert werden."
+  },
   "split": {
     "noDocument": "Kein Dokument",
     "document": "Dokument"
@@ -1931,7 +1951,14 @@
       "invitation_request": "Einladungsanfragen",
       "invitation_accepted": "Angenommene Einladungen",
       "mention": "Erwähnungen",
-      "comment": "Kommentare"
+      "comment": "Kommentare",
+      "key_budget": "Budgetwarnungen für Schlüssel"
+    },
+    "keyBudget": "„{{name}}“: {{used}}/{{limit}} {{budget}} heute",
+    "keyBudgetDimension": {
+      "calls": "Aufrufe",
+      "writes": "Schreibzugriffe",
+      "pads": "erstellte Pads"
     }
   },
   "webhooks": {

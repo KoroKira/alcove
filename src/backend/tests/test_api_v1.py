@@ -133,7 +133,7 @@ def test_v1_token_management_requires_session_and_returns_created_at(monkeypatch
         def __init__(self, session):
             pass
 
-        async def create(self, principal, *, name, scopes, expires_in_days, workspace_id=None):
+        async def create(self, principal, *, name, scopes, expires_in_days, workspace_id=None, **_budgets):
             assert principal.is_session
             assert (name, scopes, expires_in_days) == ("CLI portable", ["pads:read"], 90)
             return stored, "fake-test-token"

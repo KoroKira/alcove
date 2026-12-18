@@ -1668,6 +1668,26 @@
     "revokedMessage": "Token “{{name}}” revoked.",
     "revokeFailed": "Could not revoke the token."
   },
+  "keyBudgets": {
+    "legend": "Daily budgets (optional)",
+    "hint": "Ceiling per day (UTC). Empty = unlimited. Past the ceiling, the key is refused until the next day.",
+    "calls": "Calls per day",
+    "writes": "Writes per day",
+    "pads": "Pads created per day",
+    "callsShort": "Calls",
+    "writesShort": "Writes",
+    "padsShort": "Pads created",
+    "unlimited": "Unlimited",
+    "usage": "{{used}} / {{limit}} today",
+    "usageUnlimited": "{{used}} today · unlimited",
+    "nearLimit": "close to the ceiling",
+    "reached": "ceiling reached, resumes tomorrow",
+    "edit": "Edit budgets",
+    "save": "Save budgets",
+    "invalid": "Enter a whole number of at least 1, or leave empty for unlimited.",
+    "saved": "Budgets saved.",
+    "saveFailed": "Saving the budgets failed."
+  },
   "split": {
     "noDocument": "No document",
     "document": "Document"
@@ -1931,7 +1951,14 @@
       "invitation_request": "Invitation requests",
       "invitation_accepted": "Accepted invitations",
       "mention": "Mentions",
-      "comment": "Comments"
+      "comment": "Comments",
+      "key_budget": "Key budget alerts"
+    },
+    "keyBudget": "\"{{name}}\": {{used}}/{{limit}} {{budget}} today",
+    "keyBudgetDimension": {
+      "calls": "calls",
+      "writes": "writes",
+      "pads": "pads created"
     }
   },
   "webhooks": {

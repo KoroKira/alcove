@@ -15,6 +15,9 @@ from database.database import get_session
 from database.models.mcp_api_key_model import McpApiKey
 from database.models.user_model import UserStore
 from dependencies import UserSession, require_auth
+from application.audit import record_audit
+from application.principal import Principal
+from services.key_budgets import MAX_DAILY_LIMIT, usage_snapshot, validate_limits
 from services.mcp_api_key_service import create_api_key, revoke_api_key
 
 mcp_keys_router = APIRouter(prefix="/api/mcp", tags=["MCP connections"])
@@ -28,6 +31,10 @@ class McpKeyCreate(BaseModel):
     # #62 strict: bind the key to one workspace. Absent = unbound
     # (legacy behaviour, every readable pad).
     workspace_id: UUID | None = None
+    # #262: optional daily ceilings; absent/null = unlimited.
+    daily_call_limit: int | None = Field(default=None, ge=1, le=MAX_DAILY_LIMIT, strict=True)
+    daily_write_limit: int | None = Field(default=None, ge=1, le=MAX_DAILY_LIMIT, strict=True)
+    daily_pad_limit: int | None = Field(default=None, ge=1, le=MAX_DAILY_LIMIT, strict=True)
 
     @field_validator("name")
     @classmethod
@@ -48,6 +55,8 @@ def _safe_key(row: McpApiKey) -> dict:
         "last_used_at": row.last_used_at,
         "revoked_at": row.revoked_at,
         "workspace_id": str(row.workspace_id) if getattr(row, "workspace_id", None) else None,
+        # #262: ceilings + today counters for the Settings gauge.
+        **usage_snapshot(row),
     }
 
 
@@ -111,6 +120,9 @@ async def create_key(
             session, UUID(str(user.id)), name=body.name,
             expires_at=now + timedelta(days=body.expires_days), scopes=scopes,
             workspace_id=body.workspace_id,
+            daily_call_limit=body.daily_call_limit,
+            daily_write_limit=body.daily_write_limit,
+            daily_pad_limit=body.daily_pad_limit,
         )
     except ValueError:
         # Non-member workspace (or viewer asking for write): the same
@@ -133,3 +145,45 @@ async def revoke_key(
     if row.revoked_at is None:
         await revoke_api_key(session, public_id)
     return _private_json({"revoked": True})
+
+
+class McpKeyBudgets(BaseModel):
+    # Daily ceilings edit (#262): absent field = unchanged, explicit
+    # null = back to unlimited, integer = new ceiling.
+    model_config = ConfigDict(extra="forbid")
+    daily_call_limit: int | None = Field(default=None, ge=1, le=MAX_DAILY_LIMIT, strict=True)
+    daily_write_limit: int | None = Field(default=None, ge=1, le=MAX_DAILY_LIMIT, strict=True)
+    daily_pad_limit: int | None = Field(default=None, ge=1, le=MAX_DAILY_LIMIT, strict=True)
+
+
+@mcp_keys_router.patch("/keys/{public_id}/budgets")
+async def update_key_budgets(
+    public_id: str,
+    body: McpKeyBudgets,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    row = (await session.execute(select(McpApiKey).where(
+        McpApiKey.owner_id == user.id, McpApiKey.public_id == public_id,
+    ).with_for_update())).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Connexion introuvable.")
+    if row.revoked_at is not None:
+        raise HTTPException(status_code=409, detail="Cette connexion est révoquée.")
+    changes = {
+        field: validate_limits(**{field: getattr(body, field)})[field]
+        for field in body.model_fields_set
+    }
+    for field, value in changes.items():
+        setattr(row, field, value)
+    await record_audit(
+        session,
+        Principal(id=UUID(str(user.id))),
+        action="mcp_key.budgets_updated",
+        resource_type="mcp_api_key",
+        resource_id=row.id,
+        metadata=changes,
+    )
+    await session.commit()
+    await session.refresh(row)
+    return _private_json({"key": _safe_key(row)})

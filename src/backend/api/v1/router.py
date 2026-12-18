@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.api_tokens import ApiTokenError, ApiTokenService
+from services.key_budgets import BudgetExceeded, usage_snapshot
 from application.errors import (
     ApplicationError,
     PermissionDeniedError,
@@ -29,6 +30,7 @@ from database.database import get_session
 from dependencies import require_auth
 
 from .schemas import (
+    ApiTokenBudgetsRequest,
     ApiTokenCreateRequest,
     ApiTokenCreatedResponse,
     ApiTokenResponse,
@@ -99,7 +101,27 @@ async def require_v1_auth(
                 detail={"code": "unauthenticated", "message": "Invalid Authorization header"},
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        principal = await ApiTokenService(session).authenticate(credentials.strip())
+        # #262: charge hints from the request shape. A non-GET v1
+        # call is a write; POST /pads creates a pad. Capture counts
+        # as a write only (it may append instead of creating).
+        writes = 0 if request.method in ("GET", "HEAD", "OPTIONS") else 1
+        pads = 1 if request.method == "POST" and request.url.path.rstrip("/") == "/api/v1/pads" else 0
+        try:
+            principal = await ApiTokenService(session).authenticate(
+                credentials.strip(), writes=writes, pads=pads)
+        except BudgetExceeded as exceeded:
+            raise HTTPException(
+                status_code=429,
+                detail={
+                    **exceeded.as_dict(),
+                    "message": (
+                        "Daily budget reached for this API token "
+                        f"({exceeded.budget}: {exceeded.used}/{exceeded.limit}). "
+                        "Raise the ceiling in Alcove Settings > API tokens."
+                    ),
+                },
+                headers={"Retry-After": str(exceeded.retry_after)},
+            ) from exceeded
         if principal is None:
             raise HTTPException(
                 status_code=401,
@@ -219,6 +241,10 @@ def _token_response(token: Any) -> dict[str, Any]:
         "revoked_at": token.revoked_at,
         "last_used_at": token.last_used_at,
         "workspace_id": getattr(token, "workspace_id", None),
+        **{
+            ("budget_resets_at" if key == "resets_at" else key): (datetime.fromisoformat(value) if key == "resets_at" else value)
+            for key, value in usage_snapshot(token).items()
+        },
     }
 
 
@@ -745,6 +771,9 @@ async def create_api_token(
             user, name=body.name, scopes=body.scopes,
             expires_in_days=body.expires_in_days,
             workspace_id=body.workspace_id,
+            daily_call_limit=body.daily_call_limit,
+            daily_write_limit=body.daily_write_limit,
+            daily_pad_limit=body.daily_pad_limit,
         )
         return {**_token_response(token), "token": raw}
     except ApiTokenError as error:
@@ -771,6 +800,26 @@ async def revoke_api_token(
     if not await ApiTokenService(session).revoke(user, token_id):
         raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Token not found"})
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@v1_router.patch("/tokens/{token_id}/budgets", response_model=ApiTokenResponse)
+async def update_api_token_budgets(
+    token_id: UUID,
+    body: ApiTokenBudgetsRequest,
+    user: Principal = Depends(require_v1_browser_session),
+    session: AsyncSession = Depends(get_session),
+):
+    changes = {field: getattr(body, field) for field in body.model_fields_set}
+    try:
+        token = await ApiTokenService(session).update_budgets(user, token_id, changes)
+    except ApiTokenError as error:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "conflict", "message": str(error)},
+        ) from error
+    if token is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Token not found"})
+    return _token_response(token)
 
 
 @v1_router.post(

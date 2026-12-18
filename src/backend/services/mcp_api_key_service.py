@@ -33,6 +33,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models.mcp_api_key_model import McpApiKey
+from services.key_budgets import validate_limits
 
 _TOKEN_PREFIX = "amk"
 _PUBLIC_ID_BYTES = 8  # -> 16 hex chars
@@ -47,6 +48,10 @@ class McpPrincipal:
     # #62 strict: single-workspace binding of the key, None = unbound
     # (legacy keys and OAuth principals).
     workspace_id: Optional[UUID] = None
+    # #262: set only for API-key principals (OAuth/dev have no key row
+    # to budget); key_name snapshots the label for budget alerts.
+    key_id: Optional[UUID] = None
+    key_name: str = ""
 
 
 def normalize_scopes(scopes) -> list[str]:
@@ -88,6 +93,9 @@ async def create_api_key(
     expires_at: Optional[datetime] = None,
     scopes=("read",),
     workspace_id: Optional[UUID] = None,
+    daily_call_limit: Optional[int] = None,
+    daily_write_limit: Optional[int] = None,
+    daily_pad_limit: Optional[int] = None,
 ) -> Tuple[str, McpApiKey]:
     """Mint a new MCP API key bound to owner_id.
 
@@ -96,6 +104,8 @@ async def create_api_key(
     rotated (see rotate_api_key).
     """
     scopes = normalize_scopes(scopes)
+    # #262: None = unlimited (default); invalid ceilings never mint.
+    limits = validate_limits(daily_call_limit, daily_write_limit, daily_pad_limit)
     if workspace_id is not None:
         # Binding requires membership; a write key requires the editor
         # role. Non-member and insufficient role both raise ValueError
@@ -115,6 +125,7 @@ async def create_api_key(
         expires_at=expires_at,
         scopes=scopes,
         workspace_id=workspace_id,
+        **limits,
     )
     session.add(row)
     await session.commit()
@@ -178,7 +189,8 @@ async def verify_api_key_principal(session: AsyncSession, token: Optional[str]) 
                 return None
     row.last_used_at = datetime.now(timezone.utc)
     await session.commit()
-    return McpPrincipal(row.owner_id, scopes, workspace_id)
+    return McpPrincipal(row.owner_id, scopes, workspace_id,
+                        key_id=row.id, key_name=row.name or "")
 
 
 async def revoke_api_key(session: AsyncSession, public_id: str) -> bool:
@@ -218,6 +230,9 @@ async def rotate_api_key(
         expires_at=row.expires_at,
         scopes=scopes,
         workspace_id=getattr(row, "workspace_id", None),
+        daily_call_limit=getattr(row, "daily_call_limit", None),
+        daily_write_limit=getattr(row, "daily_write_limit", None),
+        daily_pad_limit=getattr(row, "daily_pad_limit", None),
     )
     session.add(new_row)
     await session.commit()

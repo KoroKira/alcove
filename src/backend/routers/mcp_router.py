@@ -55,6 +55,7 @@ from domain.json_types import JsonObject
 from services.rag_indexer import extract_text_from_pad
 from routers.auth_router import DEV_USER_ID
 from services.mcp_api_key_service import McpPrincipal, verify_api_key_principal
+from services.key_budgets import BudgetExceeded, charge, queue_budget_alerts
 from services.mcp_oauth import (
     auth_challenge, oauth_settings, protected_resource_metadata, verify_oauth_principal,
 )
@@ -1866,6 +1867,76 @@ def _rpc_error(id: Any, code: int, message: str, data: Any = None) -> JsonRpcErr
     return {"jsonrpc": "2.0", "id": id, "error": err}
 
 
+
+async def _charge_key_budget(principal: McpPrincipal, tool_name: str, rpc_id: Any):
+    """Charge one tools/call against the key's daily budgets (#262).
+
+    Returns None when the call may proceed (including OAuth/dev
+    principals, which have no key row to budget), or the 429 JSON-RPC
+    response to send instead of running the tool. A refusal is
+    audit-logged; 80 %/100 % crossings queue a key_budget notification.
+    """
+    if principal.key_id is None:
+        return None
+    from application.audit import record_audit
+    from application.notifications import publish_many
+    from application.principal import Principal
+    from database.models.mcp_api_key_model import McpApiKey
+
+    actor = Principal(id=principal.owner_id)
+    async with async_session() as session:
+        try:
+            result = await charge(
+                session, McpApiKey, principal.key_id,
+                calls=1,
+                writes=0 if tool_name in _READ_TOOLS else 1,
+                pads=1 if tool_name == "write_note" else 0,
+            )
+        except BudgetExceeded as exceeded:
+            await record_audit(
+                session, actor,
+                action="mcp_key.budget_exceeded",
+                resource_type="mcp_api_key",
+                resource_id=principal.key_id,
+                metadata={"tool": tool_name, **exceeded.as_dict()},
+            )
+            await session.commit()
+            logger.warning(
+                "MCP key budget exceeded: key=%s tool=%s budget=%s %s/%s",
+                principal.key_id, tool_name, exceeded.budget,
+                exceeded.used, exceeded.limit,
+            )
+            return JSONResponse(
+                _rpc_error(
+                    rpc_id, -32029,
+                    "Daily budget reached for this MCP key "
+                    f"({exceeded.budget}: {exceeded.used}/{exceeded.limit}). "
+                    f"Resets at {exceeded.resets_at.isoformat()}. "
+                    "Raise the ceiling in Alcove Settings > MCP connections.",
+                    exceeded.as_dict(),
+                ),
+                status_code=429,
+                headers={"Retry-After": str(exceeded.retry_after)},
+            )
+        except KeyError:
+            # Key deleted between authentication and charge: refuse
+            # like a revoked key rather than running uncharged.
+            return JSONResponse(
+                _rpc_error(rpc_id, -32001, "MCP key no longer exists"),
+                status_code=401,
+            )
+        alerts = await queue_budget_alerts(
+            session,
+            owner_id=principal.owner_id,
+            key_name=principal.key_name or "Connexion MCP",
+            key_kind="mcp",
+            alerts=result.alerts,
+        )
+        await session.commit()
+    await publish_many(alerts)
+    return None
+
+
 class _MCPRequest(BaseModel):
     jsonrpc: Literal["2.0"]
     id: Optional[Any] = None
@@ -1954,6 +2025,11 @@ async def mcp_endpoint(request: Request) -> Response:
                     headers={"WWW-Authenticate": auth_challenge(settings, scope=f"alcove:{required_scope}")} if settings else None)
             if not _valid_tool_arguments(name, arguments):
                 return JSONResponse(_rpc_error(req.id, -32602, "Invalid tool arguments"), status_code=200)
+            # #262: per-key daily budgets, charged before the tool runs
+            # (a refused call executes nothing and counts nothing).
+            budget_refusal = await _charge_key_budget(principal, name, req.id)
+            if budget_refusal is not None:
+                return budget_refusal
             user_id = principal.owner_id
             # Own session — get_session is a FastAPI Depends, and we're
             # dispatching manually here, so we bypass the dep system.

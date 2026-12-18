@@ -306,6 +306,14 @@ export interface ApiToken {
   expires_at: string;
   revoked_at: string | null;
   last_used_at: string | null;
+  /** #262 daily ceilings; null/absent = unlimited. */
+  daily_call_limit?: number | null;
+  daily_write_limit?: number | null;
+  daily_pad_limit?: number | null;
+  calls_today?: number;
+  writes_today?: number;
+  pads_today?: number;
+  budget_resets_at?: string | null;
 }
 
 export interface ApiTokenCreated extends ApiToken {
@@ -317,6 +325,15 @@ export interface ApiTokenCreateRequest {
   name: string;
   scopes: ApiTokenScope[];
   expires_in_days: number;
+  daily_call_limit?: number | null;
+  daily_write_limit?: number | null;
+  daily_pad_limit?: number | null;
+}
+
+export interface ApiTokenBudgetsRequest {
+  daily_call_limit?: number | null;
+  daily_write_limit?: number | null;
+  daily_pad_limit?: number | null;
 }
 
 export interface ApiCaptureRequest {
@@ -440,6 +457,9 @@ export const apiV1 = {
     api.post<ApiTokenCreated>(`${v1}/tokens`, { ...options, body }),
   revokeToken: (tokenId: string, options?: ApiRequestOptions) =>
     api.delete<void>(`${v1}/tokens/${encodeURIComponent(tokenId)}`, options),
+  // #262: edit daily ceilings (null = back to unlimited).
+  updateTokenBudgets: (tokenId: string, body: ApiTokenBudgetsRequest, options?: ApiRequestOptions) =>
+    api.patch<ApiToken>(`${v1}/tokens/${encodeURIComponent(tokenId)}/budgets`, { ...options, body }),
   // Fine-grained sharing (#63): pad/folder grants, expiry, guest links.
   listPadMembers: (padId: string, options?: ApiRequestOptions) =>
     api.get<ApiPadMember[]>(`${v1}/pads/${encodeURIComponent(padId)}/members`, options),

@@ -2,9 +2,10 @@ from sqlalchemy import ARRAY, CheckConstraint, Column, String, DateTime, Foreign
 from sqlalchemy import UUID as SQLUUID
 
 from .base_model import Base, BaseModel, SCHEMA_NAME
+from .key_budget_columns import KeyBudgetColumns
 
 
-class McpApiKey(Base, BaseModel):
+class McpApiKey(Base, BaseModel, KeyBudgetColumns):
     """Machine-to-machine API key for the MCP endpoint.
 
     Separate from user web sessions (Keycloak/OIDC) — this is how non-browser
@@ -22,6 +23,12 @@ class McpApiKey(Base, BaseModel):
         Index("ix_mcp_api_keys_workspace_id", "workspace_id"),
         CheckConstraint("cardinality(scopes) > 0 AND scopes <@ ARRAY['read', 'write']::varchar[]",
                         name="ck_mcp_api_keys_scopes"),
+        # #262: NULL ceiling = unlimited; a set ceiling is positive.
+        CheckConstraint(
+            "(daily_call_limit IS NULL OR daily_call_limit > 0) AND "
+            "(daily_write_limit IS NULL OR daily_write_limit > 0) AND "
+            "(daily_pad_limit IS NULL OR daily_pad_limit > 0)",
+            name="ck_mcp_api_keys_daily_limits"),
         {"schema": SCHEMA_NAME},
     )
 

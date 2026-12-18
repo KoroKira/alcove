@@ -48,6 +48,15 @@ internationalisation and agent tooling, merged PR by PR with green CI.
 
 ### Added
 
+- **Per-key daily budgets** (#262): MCP keys and API tokens accept
+  optional daily ceilings for calls, writes and pads created (UTC day,
+  unset = unlimited, existing keys untouched), set at creation or
+  edited in Settings with a usage gauge per key. Charges are atomic
+  and all-or-nothing; crossing a ceiling is an explicit, documented
+  `429 budget_exceeded` (JSON-RPC `-32029` over MCP) with
+  `Retry-After`, an audit event, and owner notifications at 80 % and
+  100 %.
+
 - **Multi-workspace scoped reads** (#62 lot 2): pad list, search, RAG
   (KNN, related pads, indexable list), graph/previews/activity/trash/
   duplicates/cluster suggestions and the ZIP export accept an optional

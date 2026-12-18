@@ -3,8 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api/client';
 import './McpConnections.scss';
 import { Select } from './primitives';
+import {
+  EMPTY_BUDGET_INPUTS, KeyBudgetEditor, KeyBudgetFields, KeyBudgetGauge,
+  parseBudgetInputs, setBudgetValues, type KeyBudgetInputs, type KeyBudgetUsage, type KeyBudgetValues,
+} from './KeyBudgets';
 
-interface McpKey {
+interface McpKey extends KeyBudgetUsage {
   public_id: string;
   name: string;
   scopes: string[];
@@ -57,6 +61,7 @@ export default function McpConnections() {
   const [expiresDays, setExpiresDays] = useState('90');
   const [workspaces, setWorkspaces] = useState<WorkspaceOption[]>([]);
   const [workspaceId, setWorkspaceId] = useState('');
+  const [budgetInputs, setBudgetInputs] = useState<KeyBudgetInputs>(EMPTY_BUDGET_INPUTS);
   const [token, setToken] = useState('');
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -125,6 +130,8 @@ export default function McpConnections() {
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy || !name.trim()) return;
+    const budgets = parseBudgetInputs(budgetInputs);
+    if (!budgets) { setError(t('keyBudgets.invalid')); return; }
     setBusy(true); setError(''); setMessage('');
     try {
       const result = await withFallback(api.post<McpCreateKeyResponse>('/api/mcp/keys', {
@@ -133,11 +140,13 @@ export default function McpConnections() {
           // #62 strict: bind the key to one workspace when picked;
           // absent = unbound legacy behaviour.
           ...(workspaceId ? { workspace_id: workspaceId } : {}),
+          // #262: omitted ceiling = unlimited.
+          ...setBudgetValues(budgets),
         },
       }), t('mcpConnections.createFailedRetry'));
       setToken(result.token); setVisible(false);
       setKeys(previous => [result.key, ...previous]);
-      setName(''); setAllowWrite(false);
+      setName(''); setAllowWrite(false); setBudgetInputs(EMPTY_BUDGET_INPUTS);
       setMessage(t('mcpConnections.created'));
       window.setTimeout(() => tokenRef.current?.focus(), 0);
     } catch (cause) { setError(cause instanceof Error ? cause.message : t('mcpConnections.createFailed')); }
@@ -153,6 +162,16 @@ export default function McpConnections() {
       setConfirmRevoke(null); setMessage(t('mcpConnections.revokedMessage', { name: key.name }));
     } catch (cause) { setError(cause instanceof Error ? cause.message : t('mcpConnections.revokeFailed')); }
     finally { setBusy(false); }
+  };
+
+  const saveBudgets = async (key: McpKey, values: KeyBudgetValues) => {
+    const result = await withFallback(
+      api.patch<{ key: McpKey }>(`/api/mcp/keys/${encodeURIComponent(key.public_id)}/budgets`, { body: values }),
+      t('keyBudgets.saveFailed'),
+    );
+    setKeys(previous => previous.map(row => row.public_id === key.public_id ? result.key : row));
+    setMessage(t('keyBudgets.saved'));
+    setError('');
   };
 
   return <section className="mcp-connections" aria-labelledby={`${id}-title`}>
@@ -187,6 +206,7 @@ export default function McpConnections() {
             ]} />
             <p>{t('mcpConnections.workspaceHint')}</p>
           </>}
+          <KeyBudgetFields idPrefix={`${id}-budget`} inputs={budgetInputs} onChange={setBudgetInputs} disabled={busy} />
           <p>{t('mcpConnections.readIncluded')}</p>
           <label className="mcp-connections__checkbox"><input type="checkbox" checked={allowWrite} onChange={e => setAllowWrite(e.target.checked)} />{t('mcpConnections.allowWrite')}</label>
           <button type="submit" disabled={!name.trim() || busy || Boolean(token)}>{busy ? t('mcpConnections.busy') : t('mcpConnections.createKey')}</button>
@@ -210,6 +230,10 @@ export default function McpConnections() {
           name: workspaces.find(ws => ws.id === key.workspace_id)?.name ?? key.workspace_id,
         })}</span>}
         <span> {key.revoked_at ? t('mcpConnections.revoked') : key.expires_at ? t('mcpConnections.expiresOn', { date: new Date(key.expires_at).toLocaleDateString(i18n.language) }) : t('mcpConnections.noExpiry')}</span>
+        {!key.revoked_at && <>
+          <KeyBudgetGauge usage={key} />
+          <KeyBudgetEditor usage={key} disabled={busy} onSave={values => saveBudgets(key, values)} />
+        </>}
         {!key.revoked_at && (confirmRevoke === key.public_id ? <div className="mcp-connections__row" role="group" aria-label={t('mcpConnections.revoke', { name: key.name })} onKeyDown={event => {
           if (event.key === 'Escape' && !busy) {
             event.preventDefault(); event.stopPropagation(); cancelRevoke();

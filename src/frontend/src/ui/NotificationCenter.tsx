@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AtSign, Bell, Bot, CheckCheck, MessageSquare, Settings2, Share2, UserPlus, X } from 'lucide-react';
+import { AtSign, Bell, Bot, CheckCheck, Gauge, MessageSquare, Settings2, Share2, UserPlus, X } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import './NotificationCenter.scss';
 
@@ -18,6 +18,7 @@ export type NotificationType =
   | 'agent_write'
   | 'invitation_request'
   | 'invitation_accepted'
+  | 'key_budget'
   | 'mention'
   | 'comment';
 
@@ -35,6 +36,12 @@ export interface AlcoveNotification {
     action?: string;
     count?: number;
     comment_id?: string;
+    key_name?: string;
+    key_kind?: string;
+    budget?: string;
+    limit?: number;
+    used?: number;
+    threshold?: number;
     thread_id?: string;
     excerpt?: string;
   };
@@ -48,6 +55,7 @@ const PREF_TYPES: NotificationType[] = [
   'agent_write',
   'invitation_request',
   'invitation_accepted',
+  'key_budget',
   'mention',
   'comment',
 ];
@@ -203,6 +211,13 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({ onOpenPad, vari
         return t('notifications.invitationRequest', { email: p.email || '' });
       case 'invitation_accepted':
         return t('notifications.invitationAccepted', { email: p.email || '' });
+      case 'key_budget':
+        return t('notifications.keyBudget', {
+          name: p.key_name || '',
+          used: p.used ?? 0,
+          limit: p.limit ?? 0,
+          budget: t(`notifications.keyBudgetDimension.${p.budget ?? 'calls'}`),
+        });
       case 'mention':
         return t('notifications.mention', {
           actor: p.actor_name || t('notifications.someone'),
@@ -230,6 +245,7 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({ onOpenPad, vari
     if (item.type.startsWith('invitation')) return <UserPlus size={15} />;
     if (item.type === 'mention') return <AtSign size={15} />;
     if (item.type === 'comment') return <MessageSquare size={15} />;
+    if (item.type === 'key_budget') return <Gauge size={15} />;
     return <Share2 size={15} />;
   };
 
