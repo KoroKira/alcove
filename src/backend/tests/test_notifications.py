@@ -145,7 +145,8 @@ def test_preferences_default_on_and_gate_emission(env):
     assert prefs["pad_shared"] is True and prefs["agent_write"] is True
     assert set(prefs) == {
         "pad_shared", "pad_share_removed", "agent_write",
-        "invitation_request", "invitation_accepted", "mention", "comment",
+        "invitation_request", "invitation_accepted", "key_budget",
+        "mention", "comment",
     }
     resp = client.put("/api/notifications/preferences",
                       json={"preferences": {"agent_write": False}})

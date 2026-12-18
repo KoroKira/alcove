@@ -196,6 +196,10 @@ class ApiTokenCreateRequest(StrictModel):
     # #62 strict: bind the token to one workspace (member required,
     # editor for write scopes). Absent = legacy unbound token.
     workspace_id: Optional[UUID] = None
+    # #262: optional daily ceilings; absent/null = unlimited.
+    daily_call_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+    daily_write_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+    daily_pad_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
 
 
 class ApiTokenResponse(StrictModel):
@@ -208,6 +212,14 @@ class ApiTokenResponse(StrictModel):
     revoked_at: Optional[datetime] = None
     last_used_at: Optional[datetime] = None
     workspace_id: Optional[UUID] = None
+    # #262: ceilings (null = unlimited) + today counters (UTC day).
+    daily_call_limit: Optional[int] = None
+    daily_write_limit: Optional[int] = None
+    daily_pad_limit: Optional[int] = None
+    calls_today: int = 0
+    writes_today: int = 0
+    pads_today: int = 0
+    budget_resets_at: Optional[datetime] = None
 
 
 class ApiTokenCreatedResponse(ApiTokenResponse):
@@ -315,3 +327,11 @@ class ObsidianSyncPushRequest(StrictModel):
 class ObsidianSyncPushResponse(ObsidianSyncEntry):
     # False when the server already held this exact content (no-op).
     changed: bool
+
+
+class ApiTokenBudgetsRequest(StrictModel):
+    """Daily ceilings edit (#262): absent = unchanged, null = unlimited."""
+
+    daily_call_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+    daily_write_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+    daily_pad_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)

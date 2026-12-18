@@ -79,14 +79,14 @@ def test_d62_migration_chains_on_c62_and_covers_drift_tables():
         assert f"ix_pad_ws_{table}_created_at" in index_names
 
 
-def test_single_migration_head_is_d62():
+def test_single_migration_head_is_e262():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
     config = Config(str(BACKEND / "alembic.ini"))
     config.set_main_option("script_location", str(BACKEND / "migrations"))
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["d62c0ffee003"]
+    assert script.get_heads() == ["e262c0ffee004"]  # #262 key budgets
 
 
 @pytest.mark.integration

@@ -145,14 +145,34 @@ keep the historical behaviour. MCP keys support the same binding
 Pad content is capped at **2 MB** of JSON per write (initial `content`
 on creation included). Over the limit → `422 validation_error`.
 
-### Rate limits
+### Rate limits and per-token daily budgets
 
-There is **no rate limiting on `/api/v1` today**. (The AI endpoints
-have their own admission control, but they are internal surface.)
-Operators may still put a reverse proxy in front of Alcove that adds
-limits, so clients should treat `429`/`5xx` as retryable with
-exponential backoff. If first-class rate limits land, they will be
-documented here with their headers before being enforced.
+Two independent layers:
+
+- A generous per-client-IP token bucket covers `/api/*` and `/mcp`
+  (abuse dampening, not a quota). Exhausting it returns `429` with a
+  `Retry-After` header.
+- **Per-token daily budgets** (issue #262): each API token — and each
+  MCP key, see MCP.md — may carry optional ceilings for calls, writes
+  and pads created per UTC day (`daily_call_limit`,
+  `daily_write_limit`, `daily_pad_limit`; `null`, the default, means
+  unlimited). They are set at creation or edited later in
+  **Settings → API tokens** (or `PATCH /api/v1/tokens/{id}/budgets`).
+  Every authenticated request charges 1 call; a non-GET request also
+  charges 1 write; `POST /api/v1/pads` also charges 1 pad. A charge
+  that would cross a ceiling is refused whole (nothing is counted,
+  nothing executes) with `429`, `Retry-After` until the next UTC
+  midnight, and `detail.code = "budget_exceeded"` plus
+  `detail.budget` (`calls`/`writes`/`pads`), `detail.limit`,
+  `detail.used` and `detail.resets_at`. The owner gets an in-app
+  notification when a ceiling crosses 80 % and when it reaches
+  100 %; refusals are audit-logged. Token listings expose the
+  ceilings and today's counters (`calls_today`, `writes_today`,
+  `pads_today`, `budget_resets_at`) for the Settings gauge.
+
+Clients should treat `429` as retryable after `Retry-After`; a
+`budget_exceeded` 429 will keep failing until `resets_at` unless the
+owner raises the ceiling.
 
 ## Errors
 
@@ -180,6 +200,7 @@ Branch on `detail.code`, not on the human-readable `message`.
 | 409    | `conflict`              | Stale `If-Match` (`details.server_updated_at` included), or idempotency-key reuse with a different/in-flight request. |
 | 422    | `validation_error`      | Semantically invalid request (bad scope name, owner added as member, over size limit, …). |
 | 428    | `precondition_required` | `If-Match` missing on a pad write.                                      |
+| 429    | `budget_exceeded`       | The token's daily budget for `detail.budget` is reached; `Retry-After` and `detail.resets_at` say when it resets. |
 
 Two exceptions to the envelope, both from layers outside `/api/v1`
 itself:
@@ -230,6 +251,7 @@ document fails CI. `session` means interactive browser session only
 | POST | `/api/v1/tokens` | `session` |
 | GET | `/api/v1/tokens` | `session` |
 | DELETE | `/api/v1/tokens/{token_id}` | `session` |
+| PATCH | `/api/v1/tokens/{token_id}/budgets` | `session` |
 | GET | `/api/v1/sync/obsidian/manifest` | `pads:read` |
 | GET | `/api/v1/sync/obsidian/pads/{pad_id}` | `pads:read` |
 | PUT | `/api/v1/sync/obsidian/pads/{pad_id}` | `pads:write` |
@@ -670,7 +692,9 @@ directly, but it is documented for completeness.
 Body: `{"name": "CLI portable", "scopes": ["pads:read"], "expires_in_days": 90}`
 — `name` 1–120 chars, `scopes` 1–20 entries from the
 [scope table](#scopes) (unknown scope → `422 validation_error`),
-`expires_in_days` 1–365 (default 90).
+`expires_in_days` 1–365 (default 90). Optional `daily_call_limit`,
+`daily_write_limit` and `daily_pad_limit` (integers ≥ 1, absent/`null`
+= unlimited) set the per-token daily budgets described above.
 
 Response `201`: the token metadata plus the one-time secret:
 
@@ -686,6 +710,16 @@ Response `201`: the token metadata plus the one-time secret:
 Session only. Your tokens, newest first, metadata only — the secret
 is never returned again. `revoked_at`/`last_used_at` tell you whether
 a token is dead and whether it is still in use.
+
+### PATCH /api/v1/tokens/{token_id}/budgets
+
+Session only. Edit the token's daily ceilings: send any subset of
+`daily_call_limit`, `daily_write_limit`, `daily_pad_limit`; an absent
+field is unchanged, an explicit `null` restores unlimited, an integer
+≥ 1 sets the ceiling. Returns the updated token metadata. `404
+not_found` if the token is not yours, `409 conflict` if it is revoked.
+The same edit exists for MCP keys at
+`PATCH /api/mcp/keys/{public_id}/budgets` (internal surface).
 
 ### DELETE /api/v1/tokens/{token_id}
 

@@ -31,6 +31,8 @@ NOTIFICATION_TYPES = (
     "agent_write",
     "invitation_request",
     "invitation_accepted",
+    # #262: a key ceiling crossed 80 % / reached 100 % for the day.
+    "key_budget",
     # Reserved for future emitters; preferences already cover them so the
     # settings UI does not change when comments/mentions land.
     "mention",

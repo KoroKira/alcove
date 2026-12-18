@@ -1,18 +1,25 @@
 """Persistent API credentials; raw secrets are never stored."""
 
-from sqlalchemy import Column, ForeignKey, Index, String
+from sqlalchemy import CheckConstraint, Column, ForeignKey, Index, String
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
 from sqlalchemy.types import DateTime
 
 from .base_model import Base, BaseModel, SCHEMA_NAME
+from .key_budget_columns import KeyBudgetColumns
 
 
-class ApiTokenStore(Base, BaseModel):
+class ApiTokenStore(Base, BaseModel, KeyBudgetColumns):
     __tablename__ = "api_tokens"
     __table_args__ = (
         Index("ix_api_tokens_user_id", "user_id"),
         Index("ix_api_tokens_token_hash", "token_hash"),
         Index("ix_api_tokens_workspace_id", "workspace_id"),
+        # #262: NULL ceiling = unlimited; a set ceiling is positive.
+        CheckConstraint(
+            "(daily_call_limit IS NULL OR daily_call_limit > 0) AND "
+            "(daily_write_limit IS NULL OR daily_write_limit > 0) AND "
+            "(daily_pad_limit IS NULL OR daily_pad_limit > 0)",
+            name="ck_api_tokens_daily_limits"),
         {"schema": SCHEMA_NAME},
     )
 
