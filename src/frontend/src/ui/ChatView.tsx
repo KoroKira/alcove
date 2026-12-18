@@ -6,22 +6,21 @@
  * agentic RAG chat (from AIPanel's RAG tab, same `agenticRagChat` engine and
  * `ChatMessage` renderer) on the right.
  *
- * Scope boundary: conversations persist via the existing
- * /api/ai/conversations endpoints, which only store {role, content} per
- * message (see `AIConversation.messages` — no sources/citations column).
- * A LIVE conversation renders full citations/sources/follow-ups; reloading
- * a past conversation from history shows plain content only. That's an
- * honest limitation of the current persistence shape, not a bug — extending
- * it to store rich metadata is a separate, larger change.
+ * Conversations persist via /api/ai/conversations: {role, content} plus,
+ * for assistant answers, the AI provenance and cited-source references
+ * (#255, no chunk excerpts). Follow-ups and reasoning steps stay
+ * live-only; answers persisted before provenance existed reload with an
+ * explicit "details not recorded" marking instead of invented metadata.
  */
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Plus, MessageSquare, Trash2, Pencil, Search } from 'lucide-react';
 import { useOllamaModels, isEmbeddingModel, pickChatModel } from '../hooks/useOllama';
 import { agenticRagChat } from '../lib/rag';
-import { Message } from '../lib/chatTypes';
+import { Message, newAiProvenance, serializeMessageForPersistence, aiProvenanceMarkdown } from '../lib/chatTypes';
 import { getActivePersonaInstructions } from '../lib/personas';
 import ChatMessage from './ChatMessage';
+import { AiInteractionNotice } from './AiTransparency';
 import PromptExamples from './PromptExamples';
 import PersonaPicker from './PersonaPicker';
 import './AIPanel.scss'; // ai-msg__* / ai-panel__empty rules — shared with ChatMessage
@@ -113,7 +112,7 @@ export default function ChatView({ onClose }: Props) {
   useEffect(() => {
     if (streaming || messages.length === 0) return;
     const timer = setTimeout(async () => {
-      const payload = messages.map(m => ({ role: m.role, content: m.content }));
+      const payload = messages.map(serializeMessageForPersistence);
       try {
         if (activeConvId) {
           await apiFetch(`/api/ai/conversations/${activeConvId}`, {
@@ -204,8 +203,9 @@ export default function ChatView({ onClose }: Props) {
     setQuery('');
     setMessages(prev => [...prev, { role: 'user', content: q }]);
     setStreaming(true);
+    const provenance = newAiProvenance(model);
     setMessages(prev => [...prev, {
-      role: 'assistant', content: '', sources: [], subqueries: [], followups: [],
+      role: 'assistant', content: '', sources: [], subqueries: [], followups: [], provenance,
     }]);
 
     const ctrl = new AbortController();
@@ -227,9 +227,10 @@ export default function ChatView({ onClose }: Props) {
         },
         onFollowups: (items) => patchLast({ followups: items }),
       }, { lang, signal: ctrl.signal, personaInstructions: getActivePersonaInstructions() });
+      patchLast({ provenance: { ...provenance, generatedAt: new Date().toISOString() } });
     } catch (e) {
       if ((e as Error)?.name !== 'AbortError') {
-        patchLast({ content: (e as Error)?.message || t('ai.error') });
+        patchLast({ content: (e as Error)?.message || t('ai.error'), provenance: undefined });
       }
     } finally {
       setStreaming(false);
@@ -248,6 +249,7 @@ export default function ChatView({ onClose }: Props) {
     const parts: string[] = [];
     if (question) parts.push(`# ${title}\n\n> ${question}\n`);
     parts.push(msg.content.trim());
+    parts.push(aiProvenanceMarkdown(msg));
     if (msg.sources && msg.sources.length) {
       parts.push(`\n\n---\n\n## ${t('ai.notebookSources')}\n`);
       msg.sources.forEach((s, i) => {
@@ -347,6 +349,7 @@ export default function ChatView({ onClose }: Props) {
           </select>
         </div>
 
+        <AiInteractionNotice model={model} />
         <div className="chatview-main__messages">
           {messages.length === 0 && (
             <div className="ai-panel__empty-guided">

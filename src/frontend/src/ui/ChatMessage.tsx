@@ -8,6 +8,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Play, BookmarkPlus, ArrowDownToLine, Sigma, Check, Loader } from 'lucide-react';
 import { Message, analyzeCitations, renderChatContent } from '../lib/chatTypes';
+import { AiProvenanceLine } from './AiTransparency';
 
 interface Props {
   msg: Message;
@@ -96,6 +97,7 @@ export default function ChatMessage({
               : msg.content}
           </div>
           {citationWarning && <div className="ai-msg__citation-warning" role="note">{citationWarning}</div>}
+          <AiProvenanceLine msg={msg} />
           {msg.role === 'assistant' && msg.sources && msg.sources.length > 0 && (
             <div className="ai-msg__sources ai-msg__sources--numbered">
               <div className="ai-msg__sources-label">

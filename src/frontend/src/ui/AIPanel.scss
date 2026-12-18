@@ -1400,3 +1400,28 @@
     min-height: 44px;
   }
 }
+
+/* AI transparency (#255): interaction notice + per-answer provenance.
+   Matte neutral surface, violet #534AB7 only as the discreet left rule,
+   no glow/gradient/glass. */
+.ai-transparency-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 12px 0;
+  padding: 6px var(--ap-space-2);
+  border-left: 3px solid #534AB7;
+  background: var(--ap-bg1, rgba(128, 128, 128, 0.08));
+  color: var(--ap-text1, inherit);
+  font-size: var(--ap-text-xs);
+  line-height: 1.45;
+  svg { flex-shrink: 0; margin-top: 1px; color: #534AB7; }
+}
+.chatview-main .ai-transparency-notice { margin: 8px 16px 0; }
+.ai-msg__provenance {
+  margin-top: 6px;
+  color: var(--ap-text2);
+  font-size: var(--ap-text-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}

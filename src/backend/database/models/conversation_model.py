@@ -11,11 +11,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .base_model import Base, BaseModel, SCHEMA_NAME
 
 
-class ChatMessage(TypedDict):
-    """One persisted message; mirrors ``ConvMessage`` in routers/ai/chat."""
+class ChatMessage(TypedDict, total=False):
+    """One persisted message; mirrors ``ConvMessage`` in routers/ai/chat.
+    ``provenance``/``sources`` (#255) are present only on assistant
+    answers generated after provenance marking shipped."""
 
     role: str
     content: str
+    provenance: dict
+    sources: list
 
 
 class ConversationSummary(TypedDict):
@@ -46,7 +50,7 @@ class _ConversationUpdate(TypedDict, total=False):
 class AIConversation(Base, BaseModel):
     """A persisted AI chat conversation, optionally attached to a pad.
 
-    `messages` is a JSON list of {role, content} objects. `pad_id` is nullable —
+    `messages` is a JSON list of {role, content[, provenance, sources]} objects. `pad_id` is nullable —
     a conversation can be global (not tied to a specific pad)."""
     __tablename__ = "ai_conversations"
     __table_args__ = (
