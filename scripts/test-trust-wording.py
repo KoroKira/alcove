@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests fixtures pour scripts/check-trust-wording.py (issue #253)."""
+"""Tests fixtures pour scripts/check-trust-wording.py (#253, #274)."""
 import importlib.util
 from pathlib import Path
 
@@ -40,5 +40,34 @@ expect("exemple cité entre guillemets accepté",
 real = (HERE.parent / "docs" / "trust" / "QUALIFICATION-JURIDIQUE.md")
 expect("dossier du dépôt accepté",
        not mod.check(real.read_text(encoding="utf-8")))
+
+A2A_BASE = """# Note de décision datée du 2026-12-18
+Pas de code A2A maintenant. MCP reste le socle, sans pilote demandeur.
+Jamais de SaaS public.
+## 3. Utilité pour les offres
+## 4. Coût solo
+## 5. Sécurité
+## 6. Délégation et traçabilité comparées
+## 7. Critères de réouverture
+"""
+
+expect("note A2A propre acceptée",
+       not mod.check(A2A_BASE, mod.A2A_REQUIRED,
+                     mod.FORBIDDEN + mod.A2A_FORBIDDEN))
+expect("décision A2A absente refusée",
+       bool(mod.check(A2A_BASE.replace("Pas de code A2A maintenant.",
+                                       "Code A2A bientôt."),
+                      mod.A2A_REQUIRED, mod.FORBIDDEN + mod.A2A_FORBIDDEN)))
+expect("claim A2A interdit refusé",
+       bool(mod.check(A2A_BASE + "\nAlcove est A2A-ready.\n",
+                      mod.A2A_REQUIRED, mod.FORBIDDEN + mod.A2A_FORBIDDEN)))
+expect("claim A2A nié accepté",
+       not mod.check(A2A_BASE + "\nNe jamais écrire A2A-ready.\n",
+                     mod.A2A_REQUIRED, mod.FORBIDDEN + mod.A2A_FORBIDDEN))
+
+a2a_real = (HERE.parent / "docs" / "trust" / "DECISION-A2A.md")
+expect("note A2A du dépôt acceptée",
+       not mod.check(a2a_real.read_text(encoding="utf-8"), mod.A2A_REQUIRED,
+                     mod.FORBIDDEN + mod.A2A_FORBIDDEN))
 
 raise SystemExit(1 if FAILURES else 0)

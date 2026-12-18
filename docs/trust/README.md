@@ -68,6 +68,7 @@ daté ».
 | [ACCESSIBILITE-ACR-VPAT.md](ACCESSIBILITE-ACR-VPAT.md) | Grille ACR/VPAT critère par critère (WCAG 2.2 A/AA, EN 301 549) en brouillon d'auto-évaluation daté, pas un rapport d'audit indépendant. |
 | [HEBERGEMENT-QUALIFIE.md](HEBERGEMENT-QUALIFIE.md) | Option hébergement tiers qualifié : offres SecNumCloud nommées et datées, limites écrites, aucun transfert de qualification à Alcove, contrat client-hébergeur, procédure générique non encore testée chez ces hébergeurs. |
 | [ALIGNEMENT-ISO-ANSSI.md](ALIGNEMENT-ISO-ANSSI.md) | Alignement ISO 27001 / ANSSI documenté et daté : politiques, risques, continuité, sauvegardes testées, écarts et audit à blanc avant certification éventuelle. Brouillon, aucune certification ni qualification revendiquée. |
+| [DECISION-A2A.md](DECISION-A2A.md) | Note de décision A2A datée : utilité pour les offres, coût solo, sécurité, délégation et traçabilité comparées à l'existant MCP ; pas de code A2A sans pilote demandeur, critères de réouverture. |
 
 Documents existants auxquels ce dossier renvoie sans les dupliquer :
 [export utilisateur](../EXPORT.md), [sauvegardes](../BACKUPS.md),
