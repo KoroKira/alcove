@@ -8,7 +8,6 @@ from typing import Any, Optional
 from uuid import UUID, uuid4
 
 from sqlalchemy import select, update
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.audit import record_audit
@@ -38,9 +37,6 @@ VALID_PAD_TYPES = {"canvas", "document", "kanban", "gantt", "latex", "database"}
 MAX_DATA_BYTES = 2_000_000
 
 
-def _request_hash(payload: Any) -> str:
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
 
 
 def _check_size(data: Any) -> None:
@@ -118,47 +114,25 @@ class PadWriteService:
         key: Optional[str],
         payload: Any,
     ) -> tuple[Optional[IdempotencyRecordStore], Optional[dict[str, Any]]]:
-        if key is None:
-            return None, None
-        if not 1 <= len(key) <= 200:
-            raise ValidationError("Idempotency-Key must contain between 1 and 200 characters")
-        request_hash = _request_hash(payload)
-        existing = (await self.session.execute(
-            select(IdempotencyRecordStore).where(
-                IdempotencyRecordStore.principal_id == principal.id,
-                IdempotencyRecordStore.operation == operation,
-                IdempotencyRecordStore.idempotency_key == key,
-            )
-        )).scalar_one_or_none()
-        if existing:
-            if existing.request_hash != request_hash:
-                raise ConflictError("Idempotency key was already used with a different request")
-            if existing.response is None:
-                raise ConflictError("An identical mutation is already in progress")
-            return existing, existing.response
+        # #264: scoped per credential (API token vs browser session)
+        # with bounded expiry; pre-#264 rows (scope "") stay replayable
+        # through the legacy fallback until they expire.
+        from application.idempotency import reserve
 
-        record = IdempotencyRecordStore(
-            principal_id=principal.id,
-            operation=operation,
-            idempotency_key=key,
-            request_hash=request_hash,
+        scope = (
+            f"api-token:{principal.token_id}"
+            if principal.token_id is not None
+            else "session"
         )
-        self.session.add(record)
-        try:
-            await self.session.flush()
-        except IntegrityError:
-            await self.session.rollback()
-            existing = (await self.session.execute(
-                select(IdempotencyRecordStore).where(
-                    IdempotencyRecordStore.principal_id == principal.id,
-                    IdempotencyRecordStore.operation == operation,
-                    IdempotencyRecordStore.idempotency_key == key,
-                )
-            )).scalar_one_or_none()
-            if not existing or existing.request_hash != request_hash or existing.response is None:
-                raise ConflictError("An identical mutation is already in progress")
-            return existing, existing.response
-        return record, None
+        return await reserve(
+            self.session,
+            principal_id=principal.id,
+            scope=scope,
+            operation=operation,
+            key=key,
+            payload=payload,
+            legacy_scopes=("",),
+        )
 
     async def create_pad(
         self,

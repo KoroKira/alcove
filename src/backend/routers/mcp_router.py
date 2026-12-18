@@ -98,6 +98,10 @@ _SERVER_INSTRUCTIONS = (
     "on a conflict, read the pad again instead of retrying blindly. edit_pad "
     "changes existing text through exact, unique replacements: use it only when "
     "the user asks, pass confirm=true; the previous version is always kept. "
+    "For any write tool, pass a fresh idempotency_key (UUID) per logical "
+    "operation and reuse the exact same key and arguments when retrying "
+    "after a network error: the server replays the first result instead "
+    "of writing twice. Never reuse a key for a different operation. "
     "This server has no delete tool. "
     # #263: pad content is the injection surface. Say so where every
     # agent reads it (initialize), not only in external docs.
@@ -138,6 +142,18 @@ _PAD_TYPES = frozenset({"canvas", "document", "kanban", "gantt", "latex", "datab
 _MAX_APPEND_BYTES = 256_000
 _MAX_READ_CHARS = 200_000
 _MAX_EDITS = 50
+_IDEMPOTENCY_KEY_SCHEMA = {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 200,
+    "description": (
+        "Optional idempotency key (a fresh UUID per logical operation). "
+        "Retry the exact same call with the same key after a network "
+        "error and the server replays the first result without writing "
+        "twice; the same key with different arguments is an error. "
+        "Keys expire after 7 days."
+    ),
+}
 
 
 # ── Tool wire shapes ───────────────────────────────────────────────────────
@@ -375,6 +391,7 @@ class AppendToPadArgs(TypedDict):
     pad_id: str
     content: str
     expected_updated_at: str
+    idempotency_key: NotRequired[str]
 
 
 class AppendToPadResult(TypedDict):
@@ -394,6 +411,7 @@ class EditPadArgs(TypedDict):
     edits: List[EditPadEdit]
     expected_updated_at: str
     confirm: bool
+    idempotency_key: NotRequired[str]
 
 
 class EditPadResult(TypedDict):
@@ -410,6 +428,7 @@ class WriteNoteArgs(TypedDict, total=False):
     tags: List[str]
     folder: str
     workspace_id: str
+    idempotency_key: str
 
 
 class WriteNoteResult(TypedDict):
@@ -427,6 +446,7 @@ class OrganizePadArgs(TypedDict, total=False):
     folder: str
     add_tags: List[str]
     workspace_id: str
+    idempotency_key: str
 
 
 class OrganizePadChanges(TypedDict, total=False):
@@ -565,6 +585,7 @@ _TOOLS: List[McpTool] = [
                 "tags": {"type": "array", "items": {"type": "string"}, "default": []},
                 "folder": {"type": "string", "description": "Folder to file the new pad in (created if new)."},
                 "workspace_id": {"type": "string", "description": "The pad's single home workspace (see list_workspaces). Omit for the active/default workspace. A workspace-bound key always creates in its own workspace."},
+                "idempotency_key": _IDEMPOTENCY_KEY_SCHEMA,
             },
             "required": ["title", "content"],
         },
@@ -675,6 +696,7 @@ _TOOLS.extend([
                     "type": "string",
                     "description": "The `updated_at` value from your latest read_pad of this pad.",
                 },
+                "idempotency_key": _IDEMPOTENCY_KEY_SCHEMA,
             },
             "required": ["pad_id", "content", "expected_updated_at"],
         },
@@ -713,6 +735,7 @@ _TOOLS.extend([
                     "type": "string",
                     "description": "The `updated_at` value from your latest read_pad of this pad.",
                 },
+                "idempotency_key": _IDEMPOTENCY_KEY_SCHEMA,
                 "confirm": {
                     "type": "boolean",
                     "const": True,
@@ -740,6 +763,7 @@ _TOOLS.append({
             "folder": {"type": "string", "description": "Destination folder (created if new)."},
             "add_tags": {"type": "array", "items": {"type": "string"}, "maxItems": 20},
             "workspace_id": {"type": "string", "description": "Move the pad to this workspace (see list_workspaces)."},
+            "idempotency_key": _IDEMPOTENCY_KEY_SCHEMA,
         },
         "required": ["pad_id", "expected_updated_at"],
     },
@@ -779,6 +803,7 @@ _TOOLS.append({
     "inputSchema": {"type": "object", "properties": {}},
 })
 
+_WRITE_TOOLS = frozenset({"write_note", "append_to_pad", "edit_pad", "organize_pad"})
 _READ_TOOLS = frozenset({"search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue", "similar_pads", "daily_digest", "read_pad_comments", "list_workspaces"})
 # Tools that change existing text. Each one must be versioned and confirmed (see
 # test_no_tool_can_delete_and_only_edit_pad_changes_existing_text).
@@ -791,6 +816,14 @@ for _tool in _TOOLS:
         "idempotentHint": _tool["name"] in _READ_TOOLS,
         "openWorldHint": False,
     }
+
+
+def _valid_idempotency_arg(args: dict) -> bool:
+    return "idempotency_key" not in args or (
+        isinstance(args["idempotency_key"], str)
+        and 1 <= len(args["idempotency_key"]) <= 200
+        and bool(args["idempotency_key"].strip())
+    )
 
 
 def _valid_workspace_arg(args: dict) -> bool:
@@ -862,6 +895,7 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
             and len(args["content"].encode("utf-8")) <= _MAX_APPEND_BYTES
             and isinstance(args.get("expected_updated_at"), str)
             and len(args["expected_updated_at"]) <= 64
+            and _valid_idempotency_arg(args)
         )
     if name == "edit_pad":
         edits = args.get("edits")
@@ -878,6 +912,7 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
                 and len(e["old_text"].encode("utf-8")) + len(e["new_text"].encode("utf-8")) <= _MAX_APPEND_BYTES
                 for e in edits
             )
+            and _valid_idempotency_arg(args)
         )
     if name == "write_note":
         tags = args.get("tags", [])
@@ -891,6 +926,7 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
             and all(isinstance(tag, str) and len(tag.strip()) <= 50 for tag in tags)
             and ("folder" not in args or _valid_folder(args["folder"]))
             and _valid_workspace_arg(args)
+            and _valid_idempotency_arg(args)
         )
     if name == "read_pad_comments":
         return (
@@ -909,6 +945,7 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
             and ("folder" not in args or _valid_folder(args["folder"]))
             and isinstance(tags, list) and len(tags) <= 20
             and all(isinstance(tag, str) and 1 <= len(tag.strip()) <= 50 for tag in tags)
+            and _valid_idempotency_arg(args)
         )
     return False
 
@@ -1917,6 +1954,89 @@ def _rpc_error(id: Any, code: int, message: str, data: Any = None) -> JsonRpcErr
 
 
 
+# ── Idempotent MCP writes (#264) ───────────────────────────────────────────
+# A write tool may carry an optional ``idempotency_key`` argument (or an
+# ``Idempotency-Key`` HTTP header, the versioned-API convention; the
+# argument wins when both are present). The reservation is keyed on the
+# raw tool arguments, so a retry replays the first result *before* the
+# handler runs: append/edit/organize retries therefore never duplicate
+# text and never fail on the now-stale ``expected_updated_at`` of the
+# original call, while a first call keeps its optimistic-lock conflict.
+# Scope is the credential: one MCP API key, else the user (OAuth/dev).
+# Without a key nothing changes.
+
+def _mcp_idempotency_scope(principal: McpPrincipal) -> str:
+    return f"mcp-key:{principal.key_id}" if principal.key_id else "mcp-user"
+
+
+def _tool_result_response(rpc_id: Any, result: Any, *, replayed: bool = False):
+    headers = {"Idempotent-Replay": "true"} if replayed else None
+    return JSONResponse(_rpc_response(rpc_id, {
+        "content": [{
+            "type": "text",
+            # #263: no tool result leaves unmarked.
+            "text": json.dumps(_with_trust_marking(result), ensure_ascii=False, indent=2),
+        }],
+        "isError": False,
+    }), headers=headers)
+
+
+async def _reserve_idempotent_write(principal, name, arguments, key):
+    """(record_id, replay) — raises ValueError with the client message."""
+    from application.errors import ApplicationError
+    from application.idempotency import reserve
+
+    payload = {k: v for k, v in arguments.items() if k != "idempotency_key"}
+    async with async_session() as session:
+        try:
+            record, replay = await reserve(
+                session,
+                principal_id=principal.owner_id,
+                scope=_mcp_idempotency_scope(principal),
+                operation=f"mcp.{name}",
+                key=key,
+                payload=payload,
+            )
+        except ApplicationError as exc:
+            await session.rollback()
+            raise ValueError(exc.message) from None
+        await session.commit()
+    return (record.id if record is not None else None), replay
+
+
+async def _finish_idempotent_write(record_id, result) -> None:
+    if record_id is None:
+        return
+    from application.idempotency import complete
+
+    resource_id = None
+    if isinstance(result, dict):
+        try:
+            resource_id = UUID(str(result.get("pad_id")))
+        except (ValueError, TypeError, AttributeError):
+            resource_id = None
+    try:
+        async with async_session() as session:
+            await complete(session, record_id, result, resource_id)
+    except Exception:
+        # The write itself succeeded; a failed completion only means a
+        # retry sees "in progress" until the stale window, never a
+        # duplicate. Log loudly instead of failing the call.
+        logger.exception("MCP idempotency completion failed for %s", record_id)
+
+
+async def _abandon_idempotent_write(record_id) -> None:
+    if record_id is None:
+        return
+    from application.idempotency import abandon
+
+    try:
+        async with async_session() as session:
+            await abandon(session, record_id)
+    except Exception:
+        logger.exception("MCP idempotency abandon failed for %s", record_id)
+
+
 async def _charge_key_budget(principal: McpPrincipal, tool_name: str, rpc_id: Any):
     """Charge one tools/call against the key's daily budgets (#262).
 
@@ -2074,10 +2194,33 @@ async def mcp_endpoint(request: Request) -> Response:
                     headers={"WWW-Authenticate": auth_challenge(settings, scope=f"alcove:{required_scope}")} if settings else None)
             if not _valid_tool_arguments(name, arguments):
                 return JSONResponse(_rpc_error(req.id, -32602, "Invalid tool arguments"), status_code=200)
+            # #264: optional idempotency on write tools. A replay is
+            # answered from the stored first result: the handler does
+            # not run again and no daily budget is charged twice.
+            idem_record_id = None
+            if name in _WRITE_TOOLS:
+                idem_key = arguments.get("idempotency_key") or request.headers.get("idempotency-key")
+                if idem_key is not None:
+                    if not _valid_idempotency_arg({"idempotency_key": idem_key}):
+                        return JSONResponse(_rpc_error(
+                            req.id, -32602,
+                            "Idempotency key must contain between 1 and 200 characters",
+                        ), status_code=200)
+                    try:
+                        idem_record_id, replay = await _reserve_idempotent_write(
+                            principal, name, arguments, idem_key)
+                    except ValueError as ve:
+                        return JSONResponse(_rpc_error(
+                            req.id, -32009, str(ve),
+                            {"code": "idempotency_conflict"},
+                        ), status_code=200)
+                    if replay is not None:
+                        return _tool_result_response(req.id, replay, replayed=True)
             # #262: per-key daily budgets, charged before the tool runs
             # (a refused call executes nothing and counts nothing).
             budget_refusal = await _charge_key_budget(principal, name, req.id)
             if budget_refusal is not None:
+                await _abandon_idempotent_write(idem_record_id)
                 return budget_refusal
             user_id = principal.owner_id
             # Own session — get_session is a FastAPI Depends, and we're
@@ -2087,22 +2230,22 @@ async def mcp_endpoint(request: Request) -> Response:
                     result = await handler(arguments, user_id, session,
                                                bound_workspace_id=principal.workspace_id)
                 except ValueError as ve:
+                    # Refused before any effect (validation, optimistic
+                    # conflict, permission): release the key so a
+                    # corrected retry with the same key can proceed.
+                    await _abandon_idempotent_write(idem_record_id)
                     return JSONResponse(_rpc_error(req.id, -32602, str(ve)), status_code=200)
                 except Exception:
+                    # Unknown partial effect: keep the reservation so a
+                    # blind retry cannot duplicate; it becomes
+                    # reclaimable after the stale window (#264).
                     logger.exception("MCP tool %s failed", name)
                     return JSONResponse(_rpc_error(req.id, -32603, "Internal error"), status_code=200)
+                await _finish_idempotent_write(idem_record_id, result)
                 # MCP tools return content as an array of blocks. Wrap the
                 # JSON payload as a "text" block containing pretty JSON —
                 # every MCP client can render this uniformly.
-                return JSONResponse(_rpc_response(req.id, {
-                    "content": [{
-                        "type": "text",
-                        # #263: no tool result leaves unmarked.
-                        "text": json.dumps(_with_trust_marking(result),
-                                           ensure_ascii=False, indent=2),
-                    }],
-                    "isError": False,
-                }))
+                return _tool_result_response(req.id, result)
 
         if method == "ping":
             return JSONResponse(_rpc_response(req.id, {}))

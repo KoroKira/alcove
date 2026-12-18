@@ -92,15 +92,20 @@ from your last read:
 
 `POST /api/v1/pads`, `PUT …/content`, and `PATCH /api/v1/pads/{pad_id}`
 accept an optional `Idempotency-Key` header (1–200 characters). Keys
-are scoped per user and per operation:
+are scoped per credential (API token, else browser session), per user
+and per operation — the same key string under two tokens is two
+logical operations:
 
 - Same key + same request → the original response is replayed
   (`POST /pads` then returns `200` instead of `201`); no duplicate pad.
 - Same key + different request → `409 conflict`.
 - Same key while the first request is still in flight → `409 conflict`.
+- Keys expire 7 days after the first call; an expired key may be
+  reused for a new operation and its record is purged.
 
 Use a fresh UUID per logical operation and reuse it only for retries
-of that operation.
+of that operation. The MCP write tools expose the same contract as an
+`idempotency_key` argument (see MCP.md).
 
 ### Workspaces: one pad, one home (`?workspace_id=`)
 

@@ -55,6 +55,38 @@ documents et respecte les droits du compte (un simple lecteur d'un pad partagé
 ne peut pas y écrire). Un futur outil destructif devra exiger la permission
 d'écriture **et** un argument `confirm` explicite.
 
+### Écritures idempotentes : réessayer sans doublon (#264)
+
+Les quatre outils d'écriture (`write_note`, `append_to_pad`, `edit_pad`,
+`organize_pad`) acceptent un argument optionnel `idempotency_key`
+(1 à 200 caractères ; un en-tête HTTP `Idempotency-Key` est aussi
+accepté, l'argument prime). Le client génère une clé fraîche (UUID)
+par opération logique et, après une erreur réseau ou un timeout,
+**réessaie exactement le même appel avec la même clé** :
+
+- même clé + mêmes arguments → le serveur renvoie le résultat du
+  premier appel (en-tête `Idempotent-Replay: true`) sans réécrire :
+  pas de pad dupliqué, pas de texte ajouté deux fois, pas de version
+  supplémentaire, et le budget journalier de la clé MCP n'est pas
+  facturé une seconde fois. Le rejeu ne bute pas sur le
+  `expected_updated_at` devenu périmé du premier appel ;
+- même clé + arguments différents → erreur explicite
+  (`idempotency_conflict`, code JSON-RPC `-32009`), rien n'est écrit ;
+- même clé pendant que le premier appel est encore en cours → même
+  erreur explicite : réessayer quelques secondes plus tard avec la
+  même clé ;
+- un appel refusé avant tout effet (validation, conflit
+  `expected_updated_at`, permission, budget) libère la clé : un
+  réessai corrigé avec la même clé est accepté.
+
+Les clés sont scopées par credential : la même chaîne sous deux clés
+API MCP différentes (ou sous OAuth) désigne deux opérations
+distinctes. Elles expirent **7 jours** après le premier appel ; passé
+ce délai la clé peut être réutilisée pour une nouvelle opération et
+l'enregistrement est purgé. Sans `idempotency_key`, le comportement
+est inchangé. L'idempotence ne masque pas un vrai conflit d'édition :
+au premier appel, `expected_updated_at` reste la règle.
+
 Une réponse du modèle n'est pas une validation de ses sources : chaque résultat
 contient l'`url` du pad à citer, et `search_pads` indique `degraded: true`
 (avec un `notice`) quand Ollama est indisponible ou l'index absent : il s'agit
