@@ -2067,7 +2067,10 @@ async def _charge_key_budget(principal: McpPrincipal, tool_name: str, rpc_id: An
                 action="mcp_key.budget_exceeded",
                 resource_type="mcp_api_key",
                 resource_id=principal.key_id,
-                metadata={"tool": tool_name, **exceeded.as_dict()},
+                metadata={"tool": tool_name, "result": "denied",
+                          "key_kind": "mcp", **exceeded.as_dict()},
+                mcp_api_key_id=principal.key_id,
+                chain=True,
             )
             await session.commit()
             logger.warning(
@@ -2104,6 +2107,49 @@ async def _charge_key_budget(principal: McpPrincipal, tool_name: str, rpc_id: An
         await session.commit()
     await publish_many(alerts)
     return None
+
+
+
+async def _journal_tool_call(principal, tool_name, result, arguments=None,
+                             payload=None, error_code=None):
+    """#261: one journal entry per MCP tools/call made with a key.
+
+    Only tool name, pad id, result and the pre-edit version id are
+    recorded — never arguments or content. Journaling must never break
+    the tool call itself, so failures are logged and swallowed.
+    """
+    if principal is None or principal.key_id is None:
+        return
+    try:
+        from application.agent_journal import record_agent_event
+
+        pad_raw = None
+        version_raw = None
+        if isinstance(payload, dict):
+            pad_raw = payload.get("pad_id")
+            version_raw = payload.get("previous_version_id")
+        if pad_raw is None and isinstance(arguments, dict):
+            pad_raw = arguments.get("pad_id")
+        def _uuid(value):
+            try:
+                return UUID(str(value)) if value else None
+            except (ValueError, TypeError):
+                return None
+        async with async_session() as session:
+            await record_agent_event(
+                session,
+                owner_id=principal.owner_id,
+                key_kind="mcp",
+                key_row_id=principal.key_id,
+                tool=tool_name,
+                result=result,
+                pad_id=_uuid(pad_raw),
+                version_id=_uuid(version_raw),
+                error_code=error_code,
+            )
+            await session.commit()
+    except Exception:
+        logger.exception("Agent journal write failed for tool %s", tool_name)
 
 
 class _MCPRequest(BaseModel):
@@ -2189,10 +2235,14 @@ async def mcp_endpoint(request: Request) -> Response:
             principal = principal or await _resolve_principal(request)
             required_scope = "read" if name in _READ_TOOLS else "write"
             if required_scope not in principal.scopes:
+                await _journal_tool_call(principal, name, "denied", arguments,
+                                         error_code="scope_denied")
                 return JSONResponse(_rpc_error(req.id, -32003, "MCP token scope denied"),
                     status_code=403 if settings is not None else 200,
                     headers={"WWW-Authenticate": auth_challenge(settings, scope=f"alcove:{required_scope}")} if settings else None)
             if not _valid_tool_arguments(name, arguments):
+                await _journal_tool_call(principal, name, "error", arguments,
+                                         error_code="invalid_arguments")
                 return JSONResponse(_rpc_error(req.id, -32602, "Invalid tool arguments"), status_code=200)
             # #264: optional idempotency on write tools. A replay is
             # answered from the stored first result: the handler does
@@ -2234,14 +2284,20 @@ async def mcp_endpoint(request: Request) -> Response:
                     # conflict, permission): release the key so a
                     # corrected retry with the same key can proceed.
                     await _abandon_idempotent_write(idem_record_id)
+                    await _journal_tool_call(principal, name, "error", arguments,
+                                             error_code="invalid_request")
                     return JSONResponse(_rpc_error(req.id, -32602, str(ve)), status_code=200)
                 except Exception:
                     # Unknown partial effect: keep the reservation so a
                     # blind retry cannot duplicate; it becomes
                     # reclaimable after the stale window (#264).
                     logger.exception("MCP tool %s failed", name)
+                    await _journal_tool_call(principal, name, "error", arguments,
+                                             error_code="internal_error")
                     return JSONResponse(_rpc_error(req.id, -32603, "Internal error"), status_code=200)
                 await _finish_idempotent_write(idem_record_id, result)
+                await _journal_tool_call(principal, name, "success", arguments,
+                                         payload=result if isinstance(result, dict) else None)
                 # MCP tools return content as an array of blocks. Wrap the
                 # JSON payload as a "text" block containing pretty JSON —
                 # every MCP client can render this uniformly.
