@@ -1,10 +1,19 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Alcove</title>
-<style>body{font-family:system-ui;background:#17142b;color:#ece9ff;display:grid;place-items:center;height:100vh;margin:0}main{text-align:center;max-width:420px;padding:24px}h1{color:#afa9ec}input{width:100%;padding:12px;border-radius:10px;border:1px solid #534ab7;background:#221d42;color:#fff}button{margin-top:14px;padding:12px 22px;border:0;border-radius:10px;background:#534ab7;color:#fff;font-size:16px;cursor:pointer}p{opacity:.75;font-size:14px}</style></head>
-<body><main><h1>Alcove</h1><p>Connecte-toi à l'instance de Guilhem, sur invitation. Pas de compte ? Demande-lui une invitation, l'inscription n'est pas ouverte.</p>
-<input id="server" value="https://app-alcove.codicam.fr" aria-label="URL du serveur Alcove">
-<button id="go">Ouvrir Alcove</button><p id="err"></p></main>
-<script>
-const input=document.getElementById('server');
-input.value=localStorage.getItem('alcove-server')||input.value;
-document.getElementById('go').onclick=()=>{try{const u=new URL(input.value);if(!['https:','http:'].includes(u.protocol))throw 0;localStorage.setItem('alcove-server',u.origin);location.href=u.origin;}catch{document.getElementById('err').textContent='URL invalide';}};
-</script></body></html>
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alcove</title>
+  <link rel="stylesheet" href="./launcher.css">
+  <script src="./launcher.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Alcove</h1>
+    <p>Connecte-toi à l'instance de Guilhem, sur invitation. Pas de compte ? Demande-lui une invitation, l'inscription n'est pas ouverte.</p>
+    <input id="server" value="https://app-alcove.codicam.fr" aria-label="URL du serveur Alcove">
+    <button id="go">Ouvrir Alcove</button>
+    <p id="err"></p>
+  </main>
+</body>
+</html>

@@ -36,6 +36,6 @@ cd desktop && npm install && npx tauri dev
 ## Mode invitation (décision produit)
 L'app desktop se connecte à app-alcove.codicam.fr sur invitation uniquement :
 inscription Keycloak fermée, comptes créés/invités par Guilhem. L'app ne
-contient aucun secret et ne crée aucun compte ; un ami sans invitation voit
+contient aucun secret, n'accorde aucune permission IPC Tauri aux pages locales ou distantes et ne crée aucun compte ; un ami sans invitation voit
 l'écran de login Keycloak et ne peut pas s'inscrire seul. À vérifier côté
 Keycloak avant distribution : registration désactivée dans le realm alcove.

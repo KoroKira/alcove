@@ -1,0 +1,6 @@
+body{font-family:system-ui;background:#17142b;color:#ece9ff;display:grid;place-items:center;height:100vh;margin:0}
+main{text-align:center;max-width:420px;padding:24px}
+h1{color:#afa9ec}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #534ab7;background:#221d42;color:#fff;box-sizing:border-box}
+button{margin-top:14px;padding:12px 22px;border:0;border-radius:10px;background:#534ab7;color:#fff;font-size:16px;cursor:pointer}
+p{opacity:.75;font-size:14px}

@@ -77,6 +77,11 @@ jobs:
           python scripts/test-trust-wording.py
           python scripts/check-trust-wording.py
 
+      # Issue #65: desktop launcher grants no IPC permission, especially
+      # not to remote Alcove origins, and keeps a strict local CSP.
+      - name: Desktop shell security guard
+        run: python scripts/test-desktop-security.py
+
       # Issue #110: restore-drill scratch image must stay the production
       # pgvector pin (a plain postgres image cannot restore prod dumps).
       - name: Restore drill image guard
