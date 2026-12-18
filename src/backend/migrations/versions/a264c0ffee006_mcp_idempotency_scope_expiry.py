@@ -105,8 +105,21 @@ def downgrade() -> None:
         for name, cols in uniques.items():
             if cols == NEW_COLUMNS and name:
                 op.drop_constraint(name, TABLE, schema=SCHEMA, type_="unique")
-        # May fail if the same key was legitimately reused under two
-        # scopes; that is the honest signal that data would collide.
+        # The same key may legitimately exist under several scopes;
+        # the old constraint cannot represent that. Idempotency rows
+        # are a bounded replay cache, so keep the most recent row per
+        # (principal, operation, key) and drop the scoped duplicates
+        # instead of failing the rollback.
+        if "scope" in _columns(bind):
+            op.execute(
+                f"DELETE FROM {SCHEMA}.{TABLE} WHERE id IN ("
+                "SELECT id FROM ("
+                "SELECT id, ROW_NUMBER() OVER ("
+                "PARTITION BY principal_id, operation, idempotency_key "
+                "ORDER BY created_at DESC NULLS LAST, id DESC"
+                f") AS rn FROM {SCHEMA}.{TABLE}"
+                ") ranked WHERE rn > 1)"
+            )
         op.create_unique_constraint(
             OLD_UNIQUE, TABLE, list(OLD_COLUMNS), schema=SCHEMA
         )
