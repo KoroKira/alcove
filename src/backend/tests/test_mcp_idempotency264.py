@@ -341,8 +341,13 @@ async def test_approval_proposal_retry_replays_pending_without_duplicate(
         integration_session, mcp_dispatch):
     """#260 x #264: pending approval is the idempotent first result."""
     from database.models.agent_proposal_model import AgentWriteProposalStore
+    from services.mcp_api_key_service import create_api_key
 
-    owner, key_id = await _user(integration_session), uuid4()
+    owner = await _user(integration_session)
+    _token, key_row = await create_api_key(
+        integration_session, owner, name="Approval agent",
+        scopes=("read", "write"), require_approval=True)
+    key_id = key_row.id
     args = {"title": "À approuver", "content": "x",
             "idempotency_key": "approval-op-1"}
     first = _result(await mcp_dispatch(
