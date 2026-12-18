@@ -55,9 +55,8 @@ et de traçabilité, à maintenir en parallèle.
 
 Vérifié dans le code et la documentation de `main` à `ec8a62b`, pas
 supposé. Le détail d'usage est dans [MCP.md](../MCP.md) et
-[API.md](../API.md) ; certaines pages anciennes du trust pack décrivent
-encore ces fonctions comme manquantes et doivent être resynchronisées
-séparément, le code et MCP.md font foi pour cette note.
+[API.md](../API.md) ; le reste du trust pack a été resynchronisé sur cet
+état le 2026-12-18, le code et MCP.md font foi pour cette note.
 
 | Garde-fou | État réel | Limite honnête |
 | --- | --- | --- |

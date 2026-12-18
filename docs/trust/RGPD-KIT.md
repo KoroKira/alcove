@@ -1,6 +1,6 @@
 # Kit client RGPD : registre, AIPD, runbooks droits et violation
 
-Statut : brouillon daté du 2026-12-17, à faire relire par un juriste/DPO.
+Statut : brouillon daté du 2026-12-18, à faire relire par un juriste/DPO.
 Ce kit prépare le travail du client, responsable de traitement de son
 instance ; il ne produit pas une « conformité RGPD incluse ». Le client
 complète, arbitre et signe. Le mainteneur assiste selon l'offre et le
@@ -53,8 +53,9 @@ est le préremplissage technique, pas l'analyse.
 - Instance auto-hébergée chez le client, comptes invitation-only, Keycloak
   OIDC, cloisonnement strict par workspace, un pad = un workspace.
 - Agents MCP : clés scopées par workspace, écriture opt-in, aucun outil de
-  suppression, expiration et révocation, verrous optimistes, audit
-  transactionnel partiel.
+  suppression, expiration et révocation, verrous optimistes, approbations
+  humaines opt-in par clé, budgets quotidiens par clé, journal par clé
+  exportable et chaîné, délégation sous mandat borné, écritures idempotentes.
 - IA : modèle local possible (Ollama) ou fournisseur tiers choisi et
   contracté par le client ; RAG avec citations ; provenance des captures.
 - Export complet en formats ouverts, restore avec dry-run ; sauvegardes
@@ -75,9 +76,13 @@ est le préremplissage technique, pas l'analyse.
 ### Mesures et limites à joindre
 
 Reprendre l'état daté de [CONFORMITE.md](CONFORMITE.md) sans le durcir :
-approbations humaines des écritures agent, budgets par clé, journal agent
-exportable, MFA admin, effacement de bout en bout prouvé et red team prompt
-injection sont des chantiers identifiés, pas des mesures acquises.
+approbations humaines opt-in, budgets par clé (illimités sans plafond),
+journal agent exportable et chaîné, délégation bornée, red team prompt
+injection en CI sur corpus synthétique, MFA TOTP et effacement de compte
+testé sont livrés dans le produit ; leur activation et leur preuve sur
+l'instance du client, la relecture juriste/DPO et l'évaluation avec modèles
+réels restent à faire. Ce ne sont pas des mesures acquises chez le client
+tant qu'elles n'y sont ni activées ni prouvées.
 
 ## 4. Runbook droits des personnes
 
@@ -91,7 +96,7 @@ de pièces excessives.
 | Accès | Export ZIP de l'utilisateur (menu principal ou `GET /api/pad/export/zip`) plus informations du registre ; voir [EXPORT.md](../EXPORT.md) | L'export couvre ce que l'utilisateur possède, pas les pads d'autrui partagés avec lui au-delà de ses accès |
 | Portabilité | Même export, formats ouverts et enveloppes versionnées ; restore avec dry-run | Pads structurés en JSON Alcove, sans format normalisé |
 | Rectification | Correction par l'utilisateur ou l'administrateur client ; versions conservées sur édition | L'historique de versions peut conserver l'ancienne valeur : durée et accès à borner |
-| Effacement | Suppression des pads, purge corbeille, suppression du compte selon procédure client, révocation des clés | Versions, embeddings, logs et sauvegardes : effacement différé ou à prouver, bornes écrites dans [RETENTION-DONNEES.md](RETENTION-DONNEES.md) |
+| Effacement | Suppression des pads, purge corbeille, effacement de compte libre-service livré et testé (export proposé avant, identité Keycloak supprimée si le client admin est configuré, sinon signalée), révocation des clés ; voir [ACCOUNT_ERASURE.md](../ACCOUNT_ERASURE.md) | Sauvegardes déjà prises : effacement différé jusqu'à expiration de la rotation ; logs bornés par rotation ; bornes écrites dans [RETENTION-DONNEES.md](RETENTION-DONNEES.md), preuve par instance cliente restante |
 | Limitation / opposition | Désactivation du compte ou des connecteurs concernés, gel des traitements contestés | À arbitrer par le client selon la base légale |
 | Information | Mention d'information du client : finalités, base légale, destinataires, durées, droits, IA et agents utilisés | Mention IA spécifique : voir [AI-ACT-ART50.md](AI-ACT-ART50.md) |
 

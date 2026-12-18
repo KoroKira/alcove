@@ -1,6 +1,6 @@
 # Export, sortie et réversibilité
 
-Statut : brouillon daté du 2026-12-17, à faire relire par un juriste/DPO
+Statut : brouillon daté du 2026-12-18, à faire relire par un juriste/DPO
 pour les clauses contractuelles. Le détail technique de l'export vit dans
 [docs/EXPORT.md](../EXPORT.md) ; cette page est la matrice de sortie lisible
 par un DSI/DPO. Principe : la réversibilité fait partie du produit. Le client
@@ -28,11 +28,11 @@ Archive versionnée (`alcove.export/v2`), restore avec dry-run
 | Corbeille | Oui, optionnel | Même structure, `deleted_at` en métadonnée | `?include_trash=false` pour l'exclure |
 | Export par workspace | Oui | `?workspace_id=<id>`, membres uniquement | Flashcards limitées aux pads exportés |
 | Partages et whitelist | Non | Absents de l'export, par conception | Le restore crée des pads privés ; aucun identifiant d'un autre utilisateur ne sort |
-| Comptes, rôles, groupes | Non (export utilisateur) | Hors périmètre | Voir « limites » ci-dessous |
+| Comptes, rôles, groupes | Non (export utilisateur) | Hors périmètre de l'export utilisateur | Transportés par le bundle de migration d'instance, voir ci-dessous |
 | Tokens API, clés MCP, secrets | Non, jamais | Absents de l'export | À réémettre sur la cible, jamais à transporter |
 | Embeddings / index RAG | Non | Dérivés, régénérables | Recalculés à partir des contenus réimportés |
-| Logs et journal d'audit | Non (export utilisateur) | Hors périmètre | Export du journal agent : chantier identifié, pas encore livré |
-| Configuration d'instance, Keycloak | Non | Hors périmètre | Migration d'instance complète : manquante, voir limites |
+| Logs et journal d'audit | Non (export utilisateur) | Hors périmètre de l'export utilisateur | Journal agent exportable séparément, par clé/token, en JSON/CSV chaîné SHA-256 ; logs techniques chez l'opérateur |
+| Configuration d'instance, Keycloak | Non (export utilisateur) | Hors périmètre de l'export utilisateur | Migration d'instance complète livrée : bundle bases Alcove + Keycloak, configuration, manifeste versionné et pertes explicites, voir [INSTANCE_MIGRATION.md](../INSTANCE_MIGRATION.md) et limites |
 | Sauvegardes base de données | Oui, côté opérateur | Dump PostgreSQL selon [BACKUPS.md](../BACKUPS.md) | Chez le client, sous son contrôle ; c'est la voie « instance entière » actuelle |
 
 ## Restore : garanties actuelles
@@ -85,10 +85,13 @@ explicite dans tout devis.
 
 ## Limites connues, écrites noir sur blanc
 
-- Pas de migration d'instance complète en un clic : comptes, rôles, partages,
-  configuration et Keycloak ne se transportent pas encore par l'export
-  utilisateur. La voie actuelle « instance entière » est la sauvegarde base
-  de données plus le runbook, sur la même stack.
+- L'export utilisateur ne transporte ni comptes, ni rôles, ni partages, ni
+  configuration, ni Keycloak, par conception. La voie « instance entière »
+  est le bundle de migration d'instance livré le 2026-12-18 (bases Alcove et
+  Keycloak, données, configuration, manifeste avec comptages et pertes
+  explicites ; [INSTANCE_MIGRATION.md](../INSTANCE_MIGRATION.md)) : il
+  contient secrets et hashes et vaut l'instance, à protéger comme telle.
+  Redis, modèles Ollama et certificats/DNS de la source ne migrent pas.
 - L'export est par utilisateur propriétaire ; un export « organisation »
   multi-utilisateurs avec partages n'existe pas.
 - Les pads structurés sortent en JSON Alcove versionné : réimportables dans
