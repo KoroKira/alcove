@@ -60,8 +60,7 @@
   }
 
   /* Bottom toolbars wrap instead of overflowing. */
-  .pad-sidebar__bottom,
-  .pad-sidebar__bottom-bar {
+  .pad-sidebar__bottom {
     flex-wrap: wrap;
   }
 
@@ -207,9 +206,8 @@
   }
 
   .ap-toasts { bottom: calc(12px + var(--ap-bottom-nav-h, 0px)); }
-  .pad-sidebar__bottom,
-  .pad-sidebar__bottom-bar {
-    padding-bottom: env(safe-area-inset-bottom);
+  .pad-sidebar__bottom {
+    padding-bottom: calc(6px + env(safe-area-inset-bottom));
   }
 }
 
@@ -217,8 +215,7 @@
    secondary navigation, so its icon actions need full 44px width too,
    not just height. */
 @media (max-width: 768px) {
-  .pad-sidebar .pad-sidebar__item-more,
-  .pad-sidebar .pad-sidebar__lang-flag {
+  .pad-sidebar .pad-sidebar__item-more {
     min-width: 44px;
     min-height: 44px;
     justify-content: center;

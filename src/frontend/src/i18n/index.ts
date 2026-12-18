@@ -8,11 +8,11 @@ import es from './locales/es.json';
 import zhCN from './locales/zh-CN.json';
 
 export const LANGUAGES = {
-  fr: { label: 'Français', flag: '🇫🇷' },
-  en: { label: 'English', flag: '🇬🇧' },
-  de: { label: 'Deutsch', flag: '🇩🇪' },
-  es: { label: 'Español', flag: '🇪🇸' },
-  'zh-CN': { label: '中文', flag: '🇨🇳' },
+  fr: { label: 'Français', shortCode: 'FR' },
+  en: { label: 'English', shortCode: 'EN' },
+  de: { label: 'Deutsch', shortCode: 'DE' },
+  es: { label: 'Español', shortCode: 'ES' },
+  'zh-CN': { label: '中文', shortCode: 'ZH' },
 } as const;
 
 export type LangCode = keyof typeof LANGUAGES;

@@ -327,7 +327,7 @@ describe('PadSidebar global navigation (issue #23)', () => {
   });
 });
 
-describe('PadSidebar tags and language flags readability (anti-slop)', () => {
+describe('PadSidebar tags and discreet language access (anti-slop)', () => {
   it('shows a pad count on each tag chip and marks the active filter pressed', async () => {
     const user = userEvent.setup();
     render(<PadSidebar {...baseProps({
@@ -343,12 +343,23 @@ describe('PadSidebar tags and language flags readability (anti-slop)', () => {
     expect(screen.getByRole('button', { name: /#admin\s*1/ })).toBeInTheDocument();
   });
 
-  it('shows the language code next to each flag so it stays readable', () => {
+  it('keeps flags out of the sidebar and offers language from the tools menu', async () => {
+    const user = userEvent.setup();
     render(<PadSidebar {...baseProps()} />);
-    const fr = screen.getByRole('button', { name: 'Français' });
-    expect(fr.textContent).toContain('FR');
-    expect(fr).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: '中文' }).textContent).toContain('ZH');
+    expect(document.querySelector('.pad-sidebar__lang-flag')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Français' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'sidebar.tools' }));
+    const language = screen.getByRole('menuitem', { name: /settings\.language.*FR/ });
+    expect(language).toHaveAttribute('aria-expanded', 'false');
+    await user.click(language);
+
+    expect(screen.getByRole('menuitemradio', { name: /Français.*FR/ }))
+      .toHaveAttribute('aria-checked', 'true');
+    const chinese = screen.getByRole('menuitemradio', { name: /中文.*ZH/ });
+    expect(chinese).toHaveAttribute('aria-checked', 'false');
+    await user.click(chinese);
+    expect(localStorage.getItem('pad-ws-lang')).toBe('zh-CN');
   });
 });
 

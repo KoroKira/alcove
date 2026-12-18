@@ -59,3 +59,21 @@
   font-size: var(--ap-text-xs);
   margin-left: 8px;
 }
+
+.settings-dialog__select {
+  background: var(--ap-bg1);
+  border: 1px solid var(--ap-bg3);
+  border-radius: var(--ap-radius-md);
+  color: var(--ap-text0);
+  font: inherit;
+  font-size: 16px;
+  min-height: 44px;
+  padding: 8px 36px 8px 12px;
+  width: 100%;
+
+  &:focus-visible {
+    border-color: var(--ap-accent);
+    outline: 2px solid color-mix(in srgb, var(--ap-accent) 45%, transparent);
+    outline-offset: 1px;
+  }
+}
