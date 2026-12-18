@@ -1,0 +1,47 @@
+/* AI transparency (#255): interaction notice, per-answer provenance and
+   generated-output mark. Owned by AiTransparency.tsx so every surface
+   that shows a mark (chat, flashcards, quiz, suggested tags/links)
+   loads these rules, not only the AI panel.
+   Matte neutral surface, violet #534AB7 only as the discreet rule/icon,
+   no glow/gradient/glass. */
+.ai-transparency-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 12px 0;
+  padding: 6px var(--ap-space-2);
+  border-left: 3px solid #534AB7;
+  background: var(--ap-bg1, rgba(128, 128, 128, 0.08));
+  color: var(--ap-text1, inherit);
+  font-size: var(--ap-text-xs);
+  line-height: 1.45;
+  svg { flex-shrink: 0; margin-top: 1px; color: #534AB7; }
+}
+.chatview-main .ai-transparency-notice { margin: 8px 16px 0; }
+.ai-msg__provenance {
+  margin-top: 6px;
+  color: var(--ap-text2);
+  font-size: var(--ap-text-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.ai-output-mark {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 0;
+  svg { flex-shrink: 0; color: #534AB7; }
+}
+.ai-msg__reviewed { color: var(--ap-text1, inherit); }
+.ai-msg__review-btn {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--ap-border, rgba(128, 128, 128, 0.35));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ap-text2);
+  font-size: var(--ap-text-xs);
+  cursor: pointer;
+  &:hover, &:focus-visible { color: #534AB7; border-color: #534AB7; }
+}
+.quiz-modal .ai-output-mark { padding: 0 16px 8px; }

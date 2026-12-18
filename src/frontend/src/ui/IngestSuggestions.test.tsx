@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import IngestSuggestions, { type IngestSelection } from './IngestSuggestions';
+import { generateFlashcards } from '../lib/aiPrompts';
 
 const backend = {
   folder: { folder: 'Spatial', is_new: false, support: 2 },
@@ -47,6 +48,13 @@ describe('IngestSuggestions', () => {
       expect(last.folder).toBeNull();
     });
 
+    // #255: AI-proposed tags carry the provenance mark (model known)
+    // right in the tags block, not only under the generated cards.
+    const tagsMark = document.querySelector('.ingest-suggest__tags .ai-output-mark');
+    expect(tagsMark).toBeTruthy();
+    expect(tagsMark!.textContent).toContain('ai.generatedOutput');
+    expect(tagsMark!.textContent).toContain('llama3.2');
+
     // Discard one card, drop one tag chip, accept the folder.
     fireEvent.click(screen.getAllByRole('button', { name: 'addFromLink.suggestDiscard' })[0]!);
     fireEvent.click(screen.getByRole('button', { name: /capillaire/ }));
@@ -58,5 +66,27 @@ describe('IngestSuggestions', () => {
       expect(last.tags).toEqual(['thermique']);
       expect(last.folder).toBe('Spatial');
     });
+  });
+
+  it('marks AI tags even when no flashcard was generated (#255)', async () => {
+    vi.mocked(generateFlashcards).mockResolvedValueOnce('');
+    render(
+      <IngestSuggestions
+        title="Tags seuls"
+        markdown="La thermique des caloducs."
+        lang="fr"
+        onChange={vi.fn()}
+      />,
+    );
+    const chip = await screen.findByRole('button', { name: /capillaire/ });
+    expect(chip).toBeInTheDocument();
+    await waitFor(() => {
+      const mark = document.querySelector('.ingest-suggest__tags .ai-output-mark');
+      expect(mark).toBeTruthy();
+      expect(mark!.textContent).toContain('ai.generatedOutput');
+      expect(mark!.textContent).toContain('llama3.2');
+    });
+    // No generated card, so no second mark under the cards label.
+    expect(document.querySelector('.ingest-suggest__cards .ai-output-mark')).toBeNull();
   });
 });
