@@ -109,6 +109,82 @@ def accent_regex(term: str) -> str:
     return "".join(out)
 
 
+# Members of each accent class, for LIKE-variant expansion below.
+_ACCENT_MEMBERS = {
+    "a": "aàâäáãå", "c": "cç", "e": "eéèêë", "i": "iíìîï",
+    "n": "nñ", "o": "oóòôöõ", "u": "uúùûü", "y": "yýÿ",
+}
+
+
+def _variant_count(text: str) -> int:
+    count, i = 1, 0
+    while i < len(text):
+        pair = text[i:i + 2]
+        if pair in ("ae", "oe"):
+            count *= 2
+            i += 2
+        elif text[i] in _ACCENT_MEMBERS:
+            count *= len(_ACCENT_MEMBERS[text[i]])
+            i += 1
+        else:
+            i += 1
+    return count
+
+
+def _variants(text: str) -> list[str]:
+    variants, i = [""], 0
+    while i < len(text):
+        pair = text[i:i + 2]
+        if pair in ("ae", "oe"):
+            options = [pair, "æ" if pair == "ae" else "œ"]
+            i += 2
+        elif text[i] in _ACCENT_MEMBERS:
+            options = list(_ACCENT_MEMBERS[text[i]])
+            i += 1
+        else:
+            options = [text[i]]
+            i += 1
+        variants = [v + o for v in variants for o in options]
+    return variants
+
+
+def accent_like_patterns(term: str, cap: int = 256) -> list[str] | None:
+    """LIKE patterns prefiltering every accent spelling of a folded term.
+
+    The live-text SQL prefilter used to be ``data::text ~* accent_regex``
+    over the whole library: a sequential detoast+regex scan per query
+    (seconds on 5,320 pads / 1.39 GB), and even with the pg_trgm index
+    the regex form extracts only weak trigrams around the accent
+    classes (measured on the fixture: bitmap candidate set = the whole
+    table, 14 s recheck). Enumerating spellings as LIKE patterns on
+    lower(data::text) gives the trigram index exact trigrams, but a
+    whole term explodes combinatorially ("kubernetes" = 1,250 accent
+    spellings). So enumerate the spellings of the cheapest 5-8 char
+    window of the term instead: any pad containing the full term
+    contains that window, so the prefilter stays a superset and the
+    Python matched_terms() check remains authoritative. Returns None
+    when even the cheapest window exceeds ``cap`` variants (caller
+    falls back to the regex form, still on lower(data::text)).
+    """
+    if len(term) <= 8:
+        windows = [term]
+    else:
+        windows = [
+            term[i:i + n]
+            for n in (8, 7, 6, 5)
+            for i in range(len(term) - n + 1)
+        ]
+    # Cheapest expansion first; among equals prefer the longest window
+    # (fewest false-positive candidates to verify).
+    window = min(windows, key=lambda w: (_variant_count(w), -len(w)))
+    if _variant_count(window) > cap:
+        return None
+    return [
+        "%" + v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        for v in _variants(window)
+    ]
+
+
 def matched_terms(text: str, terms: dict[str, tuple[str, ...]]) -> list[str]:
     """Query terms present as whole words in text (accent-insensitive).
 

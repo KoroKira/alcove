@@ -167,7 +167,7 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
     """
     from types import SimpleNamespace
 
-    from sqlalchemy import String, cast, or_
+    from sqlalchemy import or_
 
     from services.hybrid_search import accent_regex, excerpt_around, matched_terms, query_terms
 
@@ -202,14 +202,27 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
     for row in chunk_rows:
         consider(row.pad_id, row.display_name, row.chunk_text, row.display_name)
 
-    data_text = cast(PadStore.data, String)
-    pad_rows = (await session.execute(
-        sa_select(PadStore.id, PadStore.display_name, PadStore.pad_type, PadStore.data)
-        .where(readable, or_(*[data_text.op("~*")(p) for p in patterns],
-                             *[PadStore.display_name.op("~*")(p) for p in patterns]))
-        .order_by(PadStore.updated_at.desc())
-        .limit(50)
-    )).all()
+    from application.pads import (
+        execute_rows_with_timeout,
+        live_data_text_condition,
+    )
+
+    def pad_stmt(fallback):
+        return (
+            sa_select(PadStore.id, PadStore.display_name,
+                      PadStore.pad_type, PadStore.data)
+            .where(readable, or_(
+                live_data_text_condition(terms, fallback=fallback),
+                *[PadStore.display_name.op("~*")(p) for p in patterns]))
+            .order_by(PadStore.updated_at.desc())
+            .limit(50)
+        )
+
+    # Bounded indexed attempt, legacy regex scan as fallback (see
+    # live_data_text_condition).
+    pad_rows = await execute_rows_with_timeout(session, pad_stmt(False), 1500)
+    if pad_rows is None:
+        pad_rows = (await session.execute(pad_stmt(True))).all()
     for row in pad_rows:
         text = extract_text_from_pad(
             SimpleNamespace(pad_type=row.pad_type, data=row.data))

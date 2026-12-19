@@ -144,6 +144,9 @@ async def run_startup_migrations(engine: AsyncEngine) -> str:
         try:
             await conn.execute(CreateSchema(SCHEMA_NAME, if_not_exists=True))
             await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+            # pg_trgm backs the pads search indexes declared in the ORM
+            # metadata; a fresh create_all bootstrap needs it first.
+            await conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
             await conn.commit()
 
             def _has_pads(sync_conn) -> bool:

@@ -4,7 +4,7 @@ from typing_extensions import TypedDict
 from uuid import UUID, uuid4
 from datetime import datetime
 
-from sqlalchemy import Column, String, Text, Boolean, ForeignKey, Index, UUID as SQLUUID, select, update, func, ARRAY, DateTime
+from sqlalchemy import Column, String, Text, Boolean, ForeignKey, Index, UUID as SQLUUID, select, update, func, ARRAY, DateTime, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship, Mapped
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,6 +41,24 @@ class PadStore(Base, BaseModel):
         Index("ix_pads_display_name", "display_name"),
         Index("ix_pads_owner_deleted_at", "owner_id", "deleted_at"),
         Index("ix_pads_workspace_id", "workspace_id"),
+        # Full-text substring search prefilter (2026-12-19): pg_trgm GIN
+        # on the exact expressions application.pads.search() queries.
+        # Declared here so a fresh create_all bootstrap gets them (the
+        # migration builds them CONCURRENTLY on existing databases).
+        Index(
+            "ix_pads_content_lower_trgm",
+            text(
+                "(case when pad_type = 'document' "
+                "then lower(coalesce(data ->> 'content', '')) "
+                "else lower((data)::text) end) gin_trgm_ops"
+            ),
+            postgresql_using="gin",
+        ),
+        Index(
+            "ix_pads_display_name_lower_trgm",
+            text("(lower(display_name)) gin_trgm_ops"),
+            postgresql_using="gin",
+        ),
         {"schema": SCHEMA_NAME}
     )
 
