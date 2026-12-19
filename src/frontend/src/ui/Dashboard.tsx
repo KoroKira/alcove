@@ -62,6 +62,35 @@ type PadSummary =
   | { kind: 'latex'; lines: string[] }
   | { kind: 'database'; total: number; columns: string[]; rows: string[][] };
 type StatusFilter = 'all' | 'ready' | 'empty' | 'saved';
+
+/** Card excerpt cleaning, unchanged from the whole-library fetch era:
+ *  strip HTML comments, callout blockquotes, markdown markers and
+ *  emoji noise, then clip to a miniature-sized line. */
+const cleanCardPreview = (value: unknown): string => {
+  const cleaned = String(value || '')
+    // Retire les commentaires HTML (blocs alcove:video etc.)
+    .replace(/<!--[\s\S]*?-->/g, '')
+    // Retire les callouts blockquote entiers (>...) — souvent la
+    // note "Source" injectée par AddFromLink en tête de digest.
+    .replace(/^>.*$/gm, '')
+    // Titres, gras, italiques, code, ancres wiki
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    // Emojis/markers noise
+    .replace(/[👤📅🔗📋✨📚🎬📄🎥🧠]/g, '')
+    // Séparateurs et sauts de ligne multiples
+    .replace(/\n{2,}/g, ' · ')
+    .replace(/^-{3,}$/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned.length > 160 ? `${cleaned.slice(0, 159).trimEnd()}…` : cleaned;
+};
+
+/** Backend bound for GET /api/pad/previews?ids= (PREVIEWS_MAX_IDS). */
+const PREVIEWS_PAGE_IDS = 200;
 type LayoutMode = 'grid' | 'list';
 
 const allTags = (tabs: Tab[]): string[] =>
@@ -287,47 +316,6 @@ const Dashboard: React.FC<Props> = ({
     return () => document.removeEventListener('keydown', handler);
   }, [onClose]);
 
-  // One batched request instead of one DB-backed fetch per document. The old
-  // fan-out was enough to exhaust PostgreSQL on a real Recall-sized library.
-  useEffect(() => {
-    apiFetch(withWorkspaceScope('/api/pad/previews', workspaceScope), { credentials: 'include' })
-      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-      .then(data => {
-        const next: Record<string, string> = {};
-        Object.entries(data.previews || {}).forEach(([id, value]) => {
-          const cleaned = String(value || '')
-            // Retire les commentaires HTML (blocs alcove:video etc.)
-            .replace(/<!--[\s\S]*?-->/g, '')
-            // Retire les callouts blockquote entiers (>...) — souvent la
-            // note "Source" injectée par AddFromLink en tête de digest.
-            .replace(/^>.*$/gm, '')
-            // Titres, gras, italiques, code, ancres wiki
-            .replace(/^#{1,6}\s+/gm, '')
-            .replace(/\*\*(.*?)\*\*/g, '$1')
-            .replace(/`([^`]+)`/g, '$1')
-            .replace(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g, '$1')
-            .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-            // Emojis/markers noise
-            .replace(/[👤📅🔗📋✨📚🎬📄🎥🧠]/g, '')
-            // Séparateurs et sauts de ligne multiples
-            .replace(/\n{2,}/g, ' · ')
-            .replace(/^-{3,}$/gm, '')
-            .replace(/\s+/g, ' ')
-            .trim();
-          next[id] = cleaned.length > 160 ? `${cleaned.slice(0, 159).trimEnd()}…` : cleaned;
-        });
-        setPreviews(next);
-        setSummaries(data.summaries || {});
-        setContentImages(data.images || {});
-        setEmptyPadIds(new Set(data.empty || []));
-      })
-      .catch(() => {
-        // Offline, previews are simply absent (never cached): the offline
-        // banner already says so, an error toast on top is just noise.
-        if (navigator.onLine) toast({ message: t('dashboard.previewsError'), tone: 'error' });
-      })
-      .finally(() => setPreviewsLoading(false));
-  }, [tabs.length, workspaceScope]);
 
   const sorted = [...tabs].sort((a, b) => {
     if (sortKey === 'name') return compareText(a.title, b.title);
@@ -407,6 +395,94 @@ const Dashboard: React.FC<Props> = ({
    *  date décroissante — la même que la sort actuelle. Skipé pour les tris
    *  name/type (le grouping par date n'a alors aucun sens). */
   const visibleRanked = ranked.slice(0, visibleCount);
+
+  // Bounded previews (2026-12-19): fetch excerpts/covers/summaries
+  // only for the cards actually rendered (visible page + resume row),
+  // not the whole library — the unbounded response shipped ~6 Mio of
+  // excerpts for 5,320 pads to draw the first 150 cards. "Afficher
+  // plus", filters, sort and search change the rendered set, which
+  // refetches exactly the missing ids; already-fetched cards are
+  // kept. The empty/ready filter and the resume row need the global
+  // empty list, so the first request of an epoch (workspace or pad
+  // count change, the old refetch triggers) also asks for
+  // include_empty=1: a bare id list, no excerpt. Search itself never
+  // read previews (server full-text + titles), so nothing else moves.
+  const resumeVisible = !query && typeFilter === 'all' && folderFilter === 'all'
+    && statusFilter === 'all' && !activeTag;
+  const desiredPreviewIds = Array.from(new Set([
+    ...visibleRanked.map(tab => tab.id),
+    ...(resumeVisible ? resumeTabs.map(tab => tab.id) : []),
+  ]));
+  const desiredPreviewKey = desiredPreviewIds.join(',');
+  const previewsEpoch = `${workspaceScope ?? ''}|${tabs.length}`;
+  const fetchedPreviewsRef = useRef<{ epoch: string; ids: Set<string>; emptyLoaded: boolean }>(
+    { epoch: '', ids: new Set(), emptyLoaded: false },
+  );
+  useEffect(() => {
+    if (activeView !== 'pads') return;
+    if (fetchedPreviewsRef.current.epoch !== previewsEpoch) {
+      fetchedPreviewsRef.current = { epoch: previewsEpoch, ids: new Set(), emptyLoaded: false };
+    }
+    const fetched = fetchedPreviewsRef.current;
+    const missing = desiredPreviewIds.filter(id => !fetched.ids.has(id));
+    const needEmpty = !fetched.emptyLoaded;
+    if (missing.length === 0 && !needEmpty) return;
+    // Mark in flight so a re-render never duplicates the request;
+    // unmarked on failure so the next rendered-set change retries.
+    missing.forEach(id => fetched.ids.add(id));
+    if (needEmpty) fetched.emptyLoaded = true;
+    const chunks: string[][] = [];
+    for (let i = 0; i < missing.length; i += PREVIEWS_PAGE_IDS) {
+      chunks.push(missing.slice(i, i + PREVIEWS_PAGE_IDS));
+    }
+    if (chunks.length === 0) chunks.push([]);
+    let cancelled = false;
+    (async () => {
+      try {
+        await Promise.all(chunks.map(async (chunk, index) => {
+          const params = new URLSearchParams({ ids: chunk.join(',') });
+          if (needEmpty && index === 0) params.set('include_empty', '1');
+          const response = await apiFetch(
+            withWorkspaceScope(`/api/pad/previews?${params.toString()}`, workspaceScope),
+            { credentials: 'include' },
+          );
+          if (!response.ok) throw new Error(String(response.status));
+          const data = await response.json();
+          // A workspace/count change superseded this epoch meanwhile:
+          // its own effect refetches, stale merges must not pollute.
+          if (cancelled || fetchedPreviewsRef.current.epoch !== previewsEpoch) return;
+          const nextPreviews: Record<string, string> = {};
+          Object.entries(data.previews || {}).forEach(([id, value]) => {
+            nextPreviews[id] = cleanCardPreview(value);
+          });
+          setPreviews(prev => ({ ...prev, ...nextPreviews }));
+          setSummaries(prev => ({ ...prev, ...(data.summaries || {}) }));
+          setContentImages(prev => ({ ...prev, ...(data.images || {}) }));
+          setEmptyPadIds(prev => {
+            if (Array.isArray(data.empty_all)) return new Set<string>(data.empty_all);
+            const next = new Set(prev);
+            chunk.forEach(id => next.delete(id));
+            (data.empty || []).forEach((id: string) => next.add(id));
+            return next;
+          });
+        }));
+      } catch {
+        if (fetchedPreviewsRef.current.epoch === previewsEpoch) {
+          missing.forEach(id => fetched.ids.delete(id));
+          if (needEmpty) fetched.emptyLoaded = false;
+        }
+        // Offline, previews are simply absent (never cached): the offline
+        // banner already says so, an error toast on top is just noise.
+        if (!cancelled && navigator.onLine) toast({ message: t('dashboard.previewsError'), tone: 'error' });
+      } finally {
+        if (!cancelled) setPreviewsLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  // desiredPreviewIds is captured through its key; t/toast are stable
+  // enough for an error path, as in the former whole-library effect.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desiredPreviewKey, previewsEpoch, activeView]);
   const groupedByDate = (): [string, Tab[]][] => {
     const dateField = (t: Tab) => (sortKey === 'created' ? t.createdAt : t.updatedAt);
     const map = new Map<string, Tab[]>();

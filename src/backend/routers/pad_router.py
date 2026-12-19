@@ -109,6 +109,45 @@ class PreviewsResponse(TypedDict):
     # (kanban/gantt/canvas/latex/database), keyed by pad id. Shape per
     # kind is owned by services.pad_preview.build_pad_summary.
     summaries: Dict[str, Dict[str, JsonValue]]
+    # Only present when ?include_empty=1: ids of every readable empty
+    # pad in scope, so a bounded (?ids=) caller still gets the global
+    # empty/ready filter without every excerpt. See get_document_previews.
+    empty_all: NotRequired[List[str]]
+
+
+# One dashboard page is 150 cards (+"show more" adds 300, fetched in
+# two bounded calls); 200 keeps a single response small by construction.
+PREVIEWS_MAX_IDS = 200
+
+
+def _parse_preview_ids(ids: Optional[str]) -> Optional[List[UUID]]:
+    """Parse the bounded ``?ids=`` form of GET /previews.
+
+    Absent = legacy unbounded listing (other clients keep working).
+    Present (even empty) = only those pads, at most PREVIEWS_MAX_IDS;
+    duplicates collapse. A malformed or oversized list is a 422, never
+    a silent widening to the whole library.
+    """
+    if ids is None:
+        return None
+    parsed: List[UUID] = []
+    seen = set()
+    for chunk in ids.split(","):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        try:
+            pad_id = UUID(chunk)
+        except ValueError:
+            raise HTTPException(422, "Invalid pad id in ids") from None
+        if pad_id not in seen:
+            seen.add(pad_id)
+            parsed.append(pad_id)
+    if len(parsed) > PREVIEWS_MAX_IDS:
+        raise HTTPException(
+            422, f"At most {PREVIEWS_MAX_IDS} pad ids per previews request"
+        )
+    return parsed
 
 
 class TrashedPad(TypedDict):
@@ -832,12 +871,24 @@ async def get_document_previews(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
     workspace_id: Optional[UUID] = None,
+    ids: Optional[str] = None,
+    include_empty: bool = False,
 ) -> PreviewsResponse:
-    """Return every pad preview in one query.
+    """Return pad previews, bounded to ``?ids=`` when given.
 
     The former Dashboard issued one `/api/pad/{id}` request per document on
     every open. A medium library could exhaust PostgreSQL before the graph or
     AI helpers got a connection. Keep the response intentionally small.
+
+    Bounded form (2026-12-19): the dashboard renders 150 cards at a
+    time, so it asks for exactly those ids (at most PREVIEWS_MAX_IDS)
+    instead of shipping every excerpt in the library (~6 Mio for
+    5,320 pads) on each open. ``empty`` then covers only the
+    requested ids; ``?include_empty=1`` adds ``empty_all``, the bare
+    id list of every empty pad in scope, which the empty/ready
+    filter and the resume row need globally. Without ``ids`` the
+    legacy whole-library response is unchanged for other clients.
+    Requested ids the caller may not read are simply absent.
 
     One ``list_accessible_preview_rows`` projection covers all pad
     types, so the
@@ -851,9 +902,11 @@ async def get_document_previews(
     from application.pads import PadQueryService
     from services.pad_preview import build_pad_summary
 
+    pad_ids = _parse_preview_ids(ids)
     scope = await _workspace_scope(session, user.id, workspace_id)
-    rows = await PadQueryService(session).list_accessible_preview_rows(
-        user.id, workspace_id=scope
+    service = PadQueryService(session)
+    rows = await service.list_accessible_preview_rows(
+        user.id, workspace_id=scope, pad_ids=pad_ids
     )
     previews: Dict[str, str] = {}
     images: Dict[str, str] = {}
@@ -887,7 +940,17 @@ async def get_document_previews(
         )
         if first:
             images[pad_id] = first
-    return {"previews": previews, "images": images, "empty": empty, "summaries": summaries}
+    payload: PreviewsResponse = {
+        "previews": previews, "images": images, "empty": empty, "summaries": summaries,
+    }
+    if include_empty:
+        payload["empty_all"] = [
+            str(pad_id)
+            for pad_id in await service.list_accessible_empty_pad_ids(
+                user.id, workspace_id=scope
+            )
+        ]
+    return payload
 
 
 @pad_router.get("/search")

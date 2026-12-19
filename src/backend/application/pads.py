@@ -21,6 +21,7 @@ from domain.pad import Pad, PadSummaryDict
 from domain.pad_schema import PadContent, note_legacy_deviation
 from domain.user import User
 from domain.folder_names import normalize_folder_names
+from services.pad_preview import build_pad_summary
 from services.pad_search import like_pattern, match_pad, prefilter_safe
 
 
@@ -296,6 +297,7 @@ class PadQueryService:
         user_id: UUID,
         *,
         workspace_id: Optional[UUID] = None,
+        pad_ids: Optional[List[UUID]] = None,
     ) -> List[dict]:
         """Dashboard preview projection, materialized on write.
 
@@ -324,6 +326,13 @@ class PadQueryService:
         results are identical either way. PostgreSQL CASE is lazy,
         so computed rows never detoast `data` here; the structured
         branch likewise only loads `data` for non-document pads.
+
+        ``pad_ids`` bounds the projection to the cards actually on
+        screen (2026-12-19 previews-page lot): without it the response
+        shipped every excerpt in the library (~6 Mio for 5,320 pads)
+        to render the first 150 cards. The readable filter still
+        applies on top, so a requested id the caller may not read is
+        simply absent, exactly as in the unbounded listing.
         """
         content = func.coalesce(PadStore.data.op("->>")("content"), "")
         computed = PadStore.preview_computed.is_(True)
@@ -363,8 +372,76 @@ class PadQueryService:
             .where(self.readable_filter(user_id, workspace_id))
             .order_by(PadStore.created_at)
         )
+        if pad_ids is not None:
+            stmt = stmt.where(PadStore.id.in_(pad_ids))
         rows = (await self.session.execute(stmt)).mappings().all()
         return [dict(row) for row in rows]
+
+    async def list_accessible_empty_pad_ids(
+        self,
+        user_id: UUID,
+        *,
+        workspace_id: Optional[UUID] = None,
+    ) -> List[UUID]:
+        """Ids of every readable pad whose dashboard card is empty.
+
+        The dashboard needs this globally (the empty/ready status
+        filter and the resume row pick from the whole library) even
+        though card excerpts are now fetched per rendered page, so it
+        travels as a bare id list — a few dozen bytes per empty pad
+        instead of every excerpt. The definition is exactly the one
+        the previews router applies per row: a document whose
+        materialized excerpt is whitespace-only (Python ``str.strip``
+        semantics, hence the full Unicode whitespace class below),
+        a non-document whose structured summary is ``None``.
+        Documents are decided in SQL so no excerpt leaves the
+        database; only non-document ``data`` is loaded, as before.
+        """
+        content = func.coalesce(PadStore.data.op("->>")("content"), "")
+        computed = PadStore.preview_computed.is_(True)
+        prefix = case(
+            (computed, PadStore.preview_prefix),
+            else_=func.left(func.ltrim(content, " \t\n\r"), 1200),
+        )
+        # Every character Python's str.strip() removes: \s covers
+        # space/tab/newline/CR/FF/VT in PostgreSQL ARE; the rest of
+        # the Unicode whitespace set is spelled out.
+        whitespace_only = (
+            "^[\\s\u001c-\u001f\u0085\u00a0\u1680"
+            "\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$"
+        )
+        doc_stmt = (
+            select(PadStore.id, PadStore.created_at)
+            .where(
+                self.readable_filter(user_id, workspace_id),
+                PadStore.pad_type == "document",
+                func.coalesce(prefix, "").op("~")(whitespace_only),
+            )
+            .order_by(PadStore.created_at)
+        )
+        structured_stmt = (
+            select(
+                PadStore.id,
+                PadStore.pad_type,
+                PadStore.data,
+                PadStore.created_at,
+            )
+            .where(
+                self.readable_filter(user_id, workspace_id),
+                or_(PadStore.pad_type.is_(None), PadStore.pad_type != "document"),
+            )
+            .order_by(PadStore.created_at)
+        )
+        found = [
+            (row.created_at, row.id)
+            for row in (await self.session.execute(doc_stmt)).all()
+        ]
+        for row in (await self.session.execute(structured_stmt)).all():
+            data = row.data if isinstance(row.data, dict) else {}
+            if build_pad_summary(row.pad_type or "canvas", data) is None:
+                found.append((row.created_at, row.id))
+        found.sort(key=lambda item: item[0])
+        return [pad_id for _created, pad_id in found]
 
     async def list_accessible_graph_rows(
         self,
