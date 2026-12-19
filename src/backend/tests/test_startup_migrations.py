@@ -79,14 +79,14 @@ def test_d62_migration_chains_on_c62_and_covers_drift_tables():
         assert f"ix_pad_ws_{table}_created_at" in index_names
 
 
-def test_single_migration_head_is_f88c():
+def test_single_migration_head_is_f89c():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
     config = Config(str(BACKEND / "alembic.ini"))
     config.set_main_option("script_location", str(BACKEND / "migrations"))
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["f88c0ffee011"]  # chunk folded materialise, chainee sur f87c (wikilinks)
+    assert script.get_heads() == ["f89c0ffee012"]  # pad covers cache, chainee sur f88c (chunk folded)
 
 
 @pytest.mark.integration

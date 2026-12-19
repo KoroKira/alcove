@@ -940,6 +940,18 @@ async def get_document_previews(
         )
         if first:
             images[pad_id] = first
+        else:
+            # Derived cover (2026-12-19): the first image of 4,670
+            # pads in the real library is a relative
+            # ../media/page<N>.jpg ref whose file was never imported,
+            # so it can never be shipped as-is. When the pad's source
+            # is an https PDF, the cover endpoint renders page N of
+            # that PDF server-side (services.pad_cover); the client
+            # only ever sees this same-origin URL, never the source.
+            from services.pad_cover import derived_cover_page
+
+            if derived_cover_page(candidates, row.get("source_url")) is not None:
+                images[pad_id] = f"/api/pad/{pad_id}/cover"
     payload: PreviewsResponse = {
         "previews": previews, "images": images, "empty": empty, "summaries": summaries,
     }
@@ -951,6 +963,76 @@ async def get_document_previews(
             )
         ]
     return payload
+
+
+@pad_router.get("/{pad_id}/cover")
+async def get_pad_cover(
+    pad_id: UUID,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Derived dashboard cover for a pad with a dead relative image ref.
+
+    Serves the JPEG rendered from page N of the pad's https PDF
+    source (services.pad_cover), cached in pad_covers. The readable
+    boundary is exactly the pad list's (owner / member / whitelist /
+    public, trash excluded): a pad the caller may not read is a plain
+    404, indistinguishable from a pad with no derivable cover, so
+    neither existence nor the (possibly signed) source URL leaks
+    across owners or workspaces.
+    """
+    from fastapi.responses import Response
+
+    from application.pads import PadQueryService
+    from services.pad_cover import get_or_create_cover
+
+    content = sa_func.coalesce(PadStore.data.op("->>")("content"), "")
+    computed = PadStore.preview_computed.is_(True)
+    from sqlalchemy import case as sa_case
+
+    stmt = (
+        sa_select(
+            PadStore.source_url,
+            sa_case(
+                (computed, PadStore.preview_image_md),
+                else_=sa_func.substring(
+                    content, r"!\[[^\]]*\]\(\s*<?([^)>\s]+)"
+                ),
+            ).label("markdown_image"),
+            sa_case(
+                (computed, PadStore.preview_image_html),
+                else_=sa_func.substring(
+                    content, r"(?i)<img\y[^>]*\ysrc=[\"']([^\"']+)"
+                ),
+            ).label("html_image"),
+        )
+        .where(PadStore.id == pad_id)
+        .where(PadQueryService(session).readable_filter(user.id))
+        .where(PadStore.pad_type == "document")
+    )
+    row = (await session.execute(stmt)).mappings().first()
+    if row is None:
+        raise HTTPException(404, "Cover not available")
+    jpeg = await get_or_create_cover(
+        session,
+        pad_id,
+        row["source_url"],
+        [row["markdown_image"], row["html_image"]],
+    )
+    if jpeg is None:
+        raise HTTPException(
+            404,
+            "Cover not available",
+            headers={"Cache-Control": "private, max-age=3600"},
+        )
+    return Response(
+        content=jpeg,
+        media_type="image/jpeg",
+        headers={
+            "Cache-Control": "private, max-age=86400",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @pad_router.get("/search")

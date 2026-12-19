@@ -368,6 +368,11 @@ class PadQueryService:
                     ),
                 ).label("html_image"),
                 structured.label("structured_data"),
+                # Derived covers (2026-12-19): a relative page-image
+                # ref is rendered from the https PDF source, so the
+                # previews router needs the source URL (never shipped
+                # to the client as a cover, see services.pad_cover).
+                PadStore.source_url,
             )
             .where(self.readable_filter(user_id, workspace_id))
             .order_by(PadStore.created_at)
