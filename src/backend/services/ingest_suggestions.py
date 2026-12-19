@@ -19,7 +19,10 @@ import re
 from collections import Counter
 from typing import Optional
 
-from services.similarity import CLUSTER_THRESHOLD, PadInfo, centroid, cosine, normalize_title
+from services.similarity import (
+    CLUSTER_THRESHOLD, PAIRWISE_BLOCK_ROWS, PadInfo, centroid,
+    normalize_title,
+)
 
 # A folder is only suggested from a cluster, never from a single pad:
 # one neighbour is an anecdote, two agreeing neighbours are a pattern.
@@ -56,14 +59,32 @@ def semantic_neighbours(
     query = centroid([query_vector])
     if query is None:
         return []
+    # Blocked matrix-vector product (lot C): centroids arrive bounded
+    # (SQL avg / streamed accumulation, at most MAX_PADS_SCANNED pads)
+    # and are scored a block at a time instead of one Python dot
+    # product per pad. Same scores, same order: pads order is kept
+    # and the sort below is stable, exactly like the legacy loop.
+    # Centroids of another dimension scored 0.0 in the legacy cosine,
+    # below any positive threshold, so they are skipped here.
+    import numpy as np
+
     scored = []
-    for pad in pads:
-        centre = centroids.get(pad.id)
-        if centre is None:
-            continue
-        score = cosine(query, centre)
-        if score >= threshold:
-            scored.append({"pad": pad, "score": round(score, 3), "basis": "semantic"})
+    dim = len(query)
+    query_vec = np.asarray(query, dtype=np.float64)
+    indexed = [
+        pad for pad in pads
+        if centroids.get(pad.id) is not None and len(centroids[pad.id]) == dim
+    ]
+    for start in range(0, len(indexed), PAIRWISE_BLOCK_ROWS):
+        block_pads = indexed[start:start + PAIRWISE_BLOCK_ROWS]
+        matrix = np.asarray(
+            [centroids[pad.id] for pad in block_pads], dtype=np.float64
+        )
+        for pad, score in zip(block_pads, (matrix @ query_vec).tolist()):
+            if score >= threshold:
+                scored.append(
+                    {"pad": pad, "score": round(score, 3), "basis": "semantic"}
+                )
     return sorted(scored, key=lambda n: -n["score"])[:MAX_NEIGHBOURS]
 
 

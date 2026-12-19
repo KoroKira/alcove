@@ -216,12 +216,83 @@ class PadCandidate:
     folder: Optional[str] = None
     tags: Sequence[str] = ()
     chunks: list = field(default_factory=list)       # [(chunk_text, embedding)]
+    # Lot C streamed aggregates: when chunks were scored batch by
+    # batch from a cursor instead of materialised, only these bounded
+    # per-pad results survive (content terms are capped by the query
+    # term count, best chunk is one text). score_lexical reads them
+    # exactly like the chunk list they summarise.
+    content_terms: set = field(default_factory=set)
+    content_best_chunk: Optional[str] = None
+    content_best_hits: int = 0
+    chunks_streamed: bool = False
     exact_text: Optional[str] = None                 # live-text excerpt (fresh/stale pad)
     semantic: float = 0.0
     best_chunk: Optional[str] = None
     lexical: float = 0.0
     matched_terms: list = field(default_factory=list)
     score: float = 0.0
+
+
+def aggregate_chunk_batch(candidates_by_id, rows, terms,
+                          query_vec=None) -> None:
+    """Fold one streamed batch of (pad_id, chunk_text, embedding) rows
+    into per-candidate aggregates (lot C).
+
+    Equivalent to appending every row to ``cand.chunks`` and later
+    running ``score_semantic`` + the content pass of
+    ``score_lexical``, but the batch is discarded afterwards: memory
+    stays O(batch + candidates), never O(library chunks). Rows must
+    arrive in the order the legacy load fed the scorers for
+    best-chunk ties to break the same way (strict ``>`` keeps the
+    first winner, here as there). ``terms`` may be empty (semantic
+    only); ``query_vec`` may be None (lexical only). Semantic scores
+    use the same float32 numpy cosine as ``score_semantic``.
+    """
+    rows = list(rows)
+    if not rows:
+        return
+    if terms:
+        for pad_id, text, _emb in rows:
+            cand = candidates_by_id.get(pad_id)
+            if cand is None:
+                continue
+            cand.chunks_streamed = True
+            lowered = (text or "").lower()
+            found = [
+                t for t, forms in terms.items()
+                if any(_contains(lowered, f) for f in forms)
+            ]
+            cand.content_terms.update(found)
+            if len(found) > cand.content_best_hits:
+                cand.content_best_chunk = text
+                cand.content_best_hits = len(found)
+    if query_vec:
+        import numpy as np
+
+        dim = len(query_vec)
+        flat, owners = [], []
+        for pad_id, text, emb in rows:
+            cand = candidates_by_id.get(pad_id)
+            if cand is None:
+                continue
+            cand.chunks_streamed = True
+            if isinstance(emb, list) and len(emb) == dim:
+                flat.append(emb)
+                owners.append((cand, text))
+        if not flat:
+            return
+        q = np.asarray(query_vec, dtype=np.float32)
+        qn = float(np.linalg.norm(q))
+        if qn == 0:
+            return
+        mat = np.asarray(flat, dtype=np.float32)
+        norms = np.linalg.norm(mat, axis=1)
+        norms[norms == 0] = np.inf
+        sims = (mat @ q) / (norms * qn)
+        for (cand, text), sim in zip(owners, sims.tolist()):
+            if sim > cand.semantic:
+                cand.semantic = sim
+                cand.best_chunk = text
 
 
 def score_semantic(q_vec: Sequence[float], candidates: Iterable[PadCandidate]) -> None:
@@ -264,14 +335,22 @@ def score_lexical(terms: dict[str, tuple[str, ...]], candidates: Iterable[PadCan
         title = fold(cand.title)
         labels = fold(" ".join([cand.folder or "", *[t for t in (cand.tags or []) if isinstance(t, str)]]))
         hits: dict[str, float] = {}
-        best_chunk, best_chunk_hits = None, 0
-        content_terms: set[str] = set()
-        for text, _emb in cand.chunks:
-            lowered = (text or "").lower()
-            found = [t for t, forms in terms.items() if any(_contains(lowered, f) for f in forms)]
-            content_terms.update(found)
-            if len(found) > best_chunk_hits:
-                best_chunk, best_chunk_hits = text, len(found)
+        if cand.chunks_streamed:
+            # Aggregates from the streamed pass (see
+            # aggregate_chunk_batch): identical values to scanning
+            # cand.chunks here, without holding every chunk.
+            best_chunk = cand.content_best_chunk
+            best_chunk_hits = cand.content_best_hits
+            content_terms = set(cand.content_terms)
+        else:
+            best_chunk, best_chunk_hits = None, 0
+            content_terms = set()
+            for text, _emb in cand.chunks:
+                lowered = (text or "").lower()
+                found = [t for t, forms in terms.items() if any(_contains(lowered, f) for f in forms)]
+                content_terms.update(found)
+                if len(found) > best_chunk_hits:
+                    best_chunk, best_chunk_hits = text, len(found)
         if cand.exact_text:
             # Live text of a fresh/stale pad: fold it (bounded, prefiltered
             # set) so an accentless query still matches accented content.

@@ -14,7 +14,6 @@ from typing_extensions import NotRequired, TypedDict
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import func as sa_func, type_coerce, update as sa_update, select as sa_select, text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import defer as sa_defer
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 import numpy as np
@@ -289,14 +288,39 @@ def _semantic_edges_from_reps(
         return []
     dim = min(len(reps[pid]) for pid in ids)
     matrix = np.asarray([reps[pid][:dim] for pid in ids], dtype=np.float32)
+    return _semantic_edges_from_matrix(ids, matrix, seen)
+
+
+def _semantic_edges_from_matrix(ids, matrix, seen):
+    """Blocked exact cosine edges from a centroid matrix (lot C).
+
+    The legacy form built the full N x N similarity matrix: on the
+    real 5,320-pad library that is ~28M float32 (~113 MiB) plus the
+    triu/where copies, per graph open, with no concurrency bound.
+    Here similarities are computed ``PAIRWISE_BLOCK_ROWS`` rows at a
+    time -- one block in RAM whatever the library size -- and only
+    pairs above the 0.68 threshold are kept. Scores, ordering
+    (strongest first, legacy tuple sort) and the degree cap below
+    are unchanged.
+    """
+    from services.similarity import PAIRWISE_BLOCK_ROWS
+
+    if len(ids) < 2:
+        return []
     norms = np.linalg.norm(matrix, axis=1, keepdims=True)
     norms[norms == 0] = 1
-    similarities = (matrix / norms) @ (matrix / norms).T
-    left_idx, right_idx = np.where(np.triu(similarities, k=1) >= .68)
-    exact = [
-        (float(similarities[left, right]), ids[left], ids[right])
-        for left, right in zip(left_idx.tolist(), right_idx.tolist())
-    ]
+    unit = matrix / norms
+    exact = []
+    n = len(ids)
+    for start in range(0, n, PAIRWISE_BLOCK_ROWS):
+        stop = min(start + PAIRWISE_BLOCK_ROWS, n)
+        block = unit[start:stop] @ unit.T
+        for offset in range(stop - start):
+            left = start + offset
+            row = block[offset, left + 1:]
+            for right_offset in np.nonzero(row >= .68)[0].tolist():
+                right = left + 1 + right_offset
+                exact.append((float(row[right_offset]), ids[left], ids[right]))
 
     edges: list[GraphEdge] = []
     degree: Dict[str, int] = {}
@@ -404,10 +428,10 @@ async def _cas_save_pad_data(
     """
     from database.models import PadStore  # local import; module-level is already imported below
 
+    _enforce_legacy_pad_size(new_data, existing_data=getattr(pad, "data", None))
     # Strict schema check (#27): new shape deviations reject with 422,
     # deviations already in the stored payload are tolerated (legacy
     # pads stay editable), unknown keys pass through untouched.
-    _enforce_legacy_pad_size(new_data, existing_data=getattr(pad, "data", None))
     from domain.pad_schema import (
         PadDataValidationError,
         enforce_pad_data,
@@ -780,6 +804,62 @@ async def get_activity(
     return {"since": since.isoformat(), "counts": counts}
 
 
+async def _graph_semantic_edges(session, accessible_ids, seen):
+    """Semantic graph edges + indexed node count (lot C bounded).
+
+    SQL centroids (avg of the first six chunk vectors per pad) into
+    a float32 matrix row by row -- never a dict of Python float
+    lists for the whole library. If any chunk in scope has no
+    pgvector copy, the exact legacy JSONB centroid is rebuilt from
+    a streamed cursor, accumulating per-pad sums batch by batch
+    (``chunk_text``/``data`` never selected either way).
+    """
+    from database.models.embedding_model import PadEmbedding
+
+    bind = session.bind
+    if bind is not None and bind.dialect.name == "postgresql":
+        raw, complete = await PadEmbedding.pad_centroids(
+            session, accessible_ids, 6
+        )
+    else:
+        raw, complete = {}, False
+    if complete:
+        ids = [pid for pid, vec in raw.items() if any(vec)]
+        indexed_nodes = len(raw)
+        if len(ids) < 2:
+            return [], indexed_nodes
+        matrix = np.asarray([raw[pid] for pid in ids], dtype=np.float32)
+        edges = await run_in_threadpool(
+            _semantic_edges_from_matrix, ids, matrix, seen
+        )
+        return edges, indexed_nodes
+
+    # Streamed legacy fallback: mean of up to six chunk vectors per
+    # pad, dimension = shortest vector seen (legacy truncation).
+    sums: Dict[UUID, list] = {}  # pad_id -> [sum list, count]
+    async for row in PadEmbedding.stream_pad_embeddings(
+        session, accessible_ids, 6
+    ):
+        embedding = row.embedding
+        if not isinstance(embedding, list) or not embedding:
+            continue
+        entry = sums.get(row.pad_id)
+        if entry is None:
+            sums[row.pad_id] = [list(embedding), 1]
+            continue
+        total, count = entry
+        dim = min(len(total), len(embedding))
+        entry[0] = [total[i] + embedding[i] for i in range(dim)]
+        entry[1] = count + 1
+    reps = {
+        pid: [x / count for x in total]
+        for pid, (total, count) in sums.items()
+    }
+    indexed_nodes = len(reps)
+    edges = await run_in_threadpool(_semantic_edges_from_reps, reps, seen)
+    return edges, indexed_nodes
+
+
 @pad_router.get("/graph")
 async def get_knowledge_graph(
     user: UserSession = Depends(require_auth),
@@ -842,54 +922,51 @@ async def get_knowledge_graph(
     # legacy JSONB path runs instead.
     indexed_nodes = 0
     try:
-        from pgvector.sqlalchemy import Vector
-
-        from database.models.embedding_model import EMBEDDING_DIM, PadEmbedding
+        from database.models.embedding_model import PadEmbedding
+        from services.similarity import (
+            heavy_similarity_slot,
+            suggestion_cache_get,
+            suggestion_cache_put,
+        )
 
         accessible_ids = [r["id"] for r in rows]
-        anomaly_stmt = sa_select(sa_func.count()).where(
-            PadEmbedding.pad_id.in_(accessible_ids),
-            PadEmbedding.chunk_index < 6,
-            PadEmbedding.embedding_vec.is_(None),
+        # Lot C: the semantic enrichment is the heavy part (centroid
+        # scan + pairwise cosine). It is cached briefly on a
+        # fingerprint of the accessible set + embeddings + wikilink
+        # edges (any pad/embedding change misses), computed under a
+        # process-wide semaphore, and the pairwise step itself runs
+        # in row blocks (see _semantic_edges_from_matrix) instead of
+        # a full N x N matrix. The anomaly fallback streams JSONB
+        # embeddings batch by batch instead of materialising them.
+        emb_fingerprint = await PadEmbedding.embedding_fingerprint(
+            session, accessible_ids, 6
         )
-        anomalies = (await session.execute(anomaly_stmt)).scalar_one()
-        if anomalies:
-            grouped: Dict[UUID, list[list[float]]] = {}
-            emb_stmt = sa_select(
-                PadEmbedding.pad_id, PadEmbedding.embedding
-            ).where(
-                PadEmbedding.pad_id.in_(accessible_ids),
-                PadEmbedding.chunk_index < 6,
-            )
-            for row in (await session.execute(emb_stmt)).all():
-                if isinstance(row.embedding, list) and row.embedding:
-                    grouped.setdefault(row.pad_id, []).append(row.embedding)
-            indexed_nodes = len(grouped)
-            edges.extend(await run_in_threadpool(_semantic_graph_edges, grouped, seen))
+        cache_key = (
+            "graph-semantic", str(user.id),
+            str(scope) if scope else None,
+            hash(frozenset(accessible_ids)), emb_fingerprint,
+            hash(frozenset(seen)),
+        )
+        cached = suggestion_cache_get(cache_key)
+        if cached is not None:
+            semantic_edges, indexed_nodes = cached
+            edges.extend(semantic_edges)
         else:
-            centroid_stmt = (
-                sa_select(
-                    PadEmbedding.pad_id,
-                    type_coerce(
-                        sa_func.avg(PadEmbedding.embedding_vec),
-                        Vector(EMBEDDING_DIM),
-                    ).label("centroid"),
-                )
-                .where(
-                    PadEmbedding.pad_id.in_(accessible_ids),
-                    PadEmbedding.chunk_index < 6,
-                )
-                .group_by(PadEmbedding.pad_id)
-                .order_by(PadEmbedding.pad_id)
-            )
-            reps: Dict[UUID, list[float]] = {}
-            for row in (await session.execute(centroid_stmt)).all():
-                if row.centroid is not None:
-                    reps[row.pad_id] = list(row.centroid)
-            indexed_nodes = len(reps)
-            edges.extend(
-                await run_in_threadpool(_semantic_edges_from_reps, reps, seen)
-            )
+            async with heavy_similarity_slot():
+                cached = suggestion_cache_get(cache_key)
+                if cached is not None:
+                    semantic_edges, indexed_nodes = cached
+                    edges.extend(semantic_edges)
+                else:
+                    semantic_edges, indexed_nodes = (
+                        await _graph_semantic_edges(
+                            session, accessible_ids, seen
+                        )
+                    )
+                    suggestion_cache_put(
+                        cache_key, (semantic_edges, indexed_nodes)
+                    )
+                    edges.extend(semantic_edges)
     except Exception:
         log_best_effort_failure(logger, "semantic_graph_edges")
 
@@ -1089,26 +1166,23 @@ async def list_trashed_pads(
 ) -> TrashResponse:
     """List only the authenticated owner's trashed pads, without their contents."""
     scope = await _workspace_scope(session, user.id, workspace_id)
-    # Metadata projection only: the trash list never reads content,
-    # so never select `data` for what can be thousands of trashed pads
-    # (OOM audit 2026-12-19).
-    stmt = sa_select(
-        PadStore.id, PadStore.display_name, PadStore.pad_type,
-        PadStore.deleted_at,
-    ).where(PadStore.owner_id == user.id, PadStore.deleted_at.is_not(None))
+    stmt = (
+        sa_select(PadStore)
+        .where(PadStore.owner_id == user.id, PadStore.deleted_at.is_not(None))
+    )
     if scope is not None:
         stmt = stmt.where(PadStore.workspace_id == scope)
     stmt = stmt.order_by(PadStore.deleted_at.desc())
-    rows = (await session.execute(stmt)).all()
+    stores = (await session.execute(stmt)).scalars().all()
     return {
         "pads": [
             {
-                "id": str(row.id),
-                "display_name": row.display_name,
-                "pad_type": row.pad_type,
-                "deleted_at": row.deleted_at.isoformat() if row.deleted_at else None,
+                "id": str(store.id),
+                "display_name": store.display_name,
+                "pad_type": store.pad_type,
+                "deleted_at": store.deleted_at.isoformat() if store.deleted_at else None,
             }
-            for row in rows
+            for store in stores
         ]
     }
 
@@ -1196,17 +1270,12 @@ async def pad_by_source(
     from services.provenance import canonical_url
 
     target = canonical_url(url)
-    # Metadata projection only (OOM audit 2026-12-19): scanning every
-    # sourced pad must not load each pad's full `data`.
-    stmt = sa_select(
-        PadStore.id, PadStore.display_name, PadStore.source_url,
-        PadStore.source_type, PadStore.ingested_at,
-    ).where(
+    stmt = sa_select(PadStore).where(
         PadStore.owner_id == user.id,
         PadStore.source_url.is_not(None),
         PadStore.deleted_at.is_(None),
     )
-    for pad in (await session.execute(stmt)).all():
+    for pad in (await session.execute(stmt)).scalars().all():
         if pad.source_url and canonical_url(pad.source_url) == target:
             return {
                 "exists": True,
@@ -1221,45 +1290,59 @@ async def pad_by_source(
 async def _owner_pads_and_centroids(
     session: AsyncSession, owner_id: UUID, workspace_id: Optional[UUID] = None
 ):
-    """Owner pads + centroid embedding per pad (#122), capped scan."""
-    from collections import defaultdict
+    """Owner pads + centroid embedding per pad (#122), capped scan.
 
-    from database.models.embedding_model import PadEmbedding
-    from services.similarity import MAX_PADS_SCANNED, PadInfo, centroid
+    Lot C: metadata projection only (``data`` never selected) and
+    SQL centroids with a streamed JSONB fallback -- see
+    services.pad_centroids. Same boundary/cap/order as before.
+    """
+    from services.pad_centroids import centroids_for_pads, load_owner_pads
 
-    stmt = (
-        sa_select(PadStore)
-        .where(PadStore.owner_id == owner_id, PadStore.deleted_at.is_(None))
+    pads, _fingerprint = await load_owner_pads(session, owner_id, workspace_id)
+    centroids = await centroids_for_pads(
+        session, [UUID(pad.id) for pad in pads]
     )
-    if workspace_id is not None:
-        stmt = stmt.where(PadStore.workspace_id == workspace_id)
-    stmt = stmt.order_by(PadStore.updated_at.desc()).limit(MAX_PADS_SCANNED)
-    # PadInfo is metadata-only: defer the content column instead of
-    # loading up to MAX_PADS_SCANNED full pad bodies (OOM audit
-    # 2026-12-19).
-    stmt = stmt.options(
-        sa_defer(PadStore.data), sa_defer(PadStore.preview_prefix),
-        sa_defer(PadStore.wikilinks),
-    )
-    stores = (await session.execute(stmt)).scalars().all()
-    pads = [
-        PadInfo(s.id, s.display_name, s.folder, s.tags, s.source_url)
-        for s in stores
-    ]
-    vectors: dict[str, list] = defaultdict(list)
-    if stores:
-        emb_stmt = sa_select(PadEmbedding.pad_id, PadEmbedding.embedding).where(
-            PadEmbedding.pad_id.in_([s.id for s in stores])
-        )
-        for pad_id, embedding in (await session.execute(emb_stmt)).all():
-            if embedding:
-                vectors[str(pad_id)].append(embedding)
-    centroids = {}
-    for pad_id, rows in vectors.items():
-        c = centroid(rows)
-        if c is not None:
-            centroids[pad_id] = c
     return pads, centroids
+
+
+async def _suggestion_scan(session, user_id, scope, kind, compute):
+    """Duplicates/clusters scan: semaphore + short-TTL cache (lot C).
+
+    The cache key fingerprints the scanned pads (count, newest
+    updated_at) and their embeddings (chunk count, newest chunk
+    updated_at), so any pad edit or reindex misses the cache; the
+    30 s TTL only absorbs repeat panel opens on unchanged data.
+    The semaphore bounds concurrent heavy scans process-wide.
+    """
+    from database.models.embedding_model import PadEmbedding
+    from services.pad_centroids import centroids_for_pads, load_owner_pads
+    from services.similarity import (
+        heavy_similarity_slot,
+        suggestion_cache_get,
+        suggestion_cache_put,
+    )
+
+    pads, pads_fingerprint = await load_owner_pads(session, user_id, scope)
+    pad_ids = [UUID(pad.id) for pad in pads]
+    emb_fingerprint = await PadEmbedding.embedding_fingerprint(
+        session, pad_ids
+    )
+    cache_key = (
+        kind, str(user_id), str(scope) if scope else None,
+        pads_fingerprint, emb_fingerprint,
+    )
+    cached = suggestion_cache_get(cache_key)
+    if cached is not None:
+        return cached, len(pads)
+    async with heavy_similarity_slot():
+        # Another request may have filled the cache while we queued.
+        cached = suggestion_cache_get(cache_key)
+        if cached is not None:
+            return cached, len(pads)
+        centroids = await centroids_for_pads(session, pad_ids)
+        result = await run_in_threadpool(compute, pads, centroids)
+    suggestion_cache_put(cache_key, result)
+    return result, len(pads)
 
 
 @pad_router.get("/duplicates")
@@ -1273,9 +1356,10 @@ async def pad_duplicates(
     from services.similarity import find_duplicates
 
     scope = await _workspace_scope(session, user.id, workspace_id)
-    pads, centroids = await _owner_pads_and_centroids(session, user.id, scope)
-    duplicates = await run_in_threadpool(find_duplicates, pads, centroids)
-    return {"duplicates": duplicates, "scanned": len(pads)}
+    duplicates, scanned = await _suggestion_scan(
+        session, user.id, scope, "duplicates", find_duplicates
+    )
+    return {"duplicates": duplicates, "scanned": scanned}
 
 
 @pad_router.get("/cluster-suggestions")
@@ -1289,9 +1373,10 @@ async def pad_cluster_suggestions(
     from services.similarity import suggest_clusters
 
     scope = await _workspace_scope(session, user.id, workspace_id)
-    pads, centroids = await _owner_pads_and_centroids(session, user.id, scope)
-    clusters = await run_in_threadpool(suggest_clusters, pads, centroids)
-    return {"clusters": clusters, "scanned": len(pads)}
+    clusters, scanned = await _suggestion_scan(
+        session, user.id, scope, "clusters", suggest_clusters
+    )
+    return {"clusters": clusters, "scanned": scanned}
 
 
 @pad_router.get("/{pad_id}")
