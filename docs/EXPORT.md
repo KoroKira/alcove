@@ -26,6 +26,14 @@ above); other structured content lives inside pad data and is covered by
 the envelopes. The manifest's per-pad `file` and `envelope_file`
 fields point at each pad's two representations.
 
+The archive is built by streaming pads and flashcards in batches to a
+temp file on the data volume (`ALCOVE_EXPORT_TMP_DIR`, otherwise
+`$SYNC_DIR/.alcove-export-tmp`) and streamed back from disk: neither
+the library nor the ZIP is held in RAM, and the entry layout above is
+unchanged. One export runs at a time per process; a concurrent export
+request gets `429` with `Retry-After`. Restore (preview included) is
+likewise single-slot and answers `429` while another restore runs.
+
 ## Restore
 
 **Settings → Export and restore** restores an export archive in one click

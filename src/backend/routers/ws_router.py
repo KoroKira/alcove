@@ -1,6 +1,7 @@
 import json
 import asyncio
 import logging
+import os
 import uuid
 from uuid import UUID
 from typing import Optional, Any, Dict, List, Tuple
@@ -14,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from dependencies import UserSession, get_session_domain, PadAccess
 from cache import RedisClient
 from domain.pad import Pad
-from database.database import async_session, get_session
+from database.database import async_session
 from workers.canvas_worker import CanvasWorker
 from config import ALLOWED_ORIGINS, PAD_DEV_MODE, ALCOVE_DEMO_MODE
 from application.authorization import authorize_write
@@ -30,6 +31,111 @@ STREAM_EXPIRY = 3600
 PAD_USERS_EXPIRY = 3600  # Expiry time for the pad users hash
 POINTER_CHANNEL_PREFIX = "pad:pointer:updates:"  # Prefix for pointer update pub/sub channels
 MUTATING_MESSAGE_TYPES = frozenset({"scene_update", "appstate_update"})
+
+# ── Lot D bounds ─────────────────────────────────────────────────────
+# A WebSocket used to pin a pooled DB connection for its whole life
+# (the handler session and the access-check session were opened at
+# connect and never committed/rolled back), the canvas worker task
+# for a pad ran forever after the first join, and nothing capped how
+# many sockets one user could hold or how large one frame could be.
+# Now: DB sessions are short (one per check/mutation, closed right
+# after), the canvas worker stops when the last client of a pad
+# leaves, sockets per user and connection rate are capped, and one
+# frame is at most 2 MiB (also enforced by uvicorn --ws-max-size in
+# scripts/startup.sh; the check here covers other servers/tests).
+WS_MAX_MESSAGE_BYTES = int(
+    os.getenv("ALCOVE_WS_MAX_MESSAGE_BYTES", str(2 * 1024 * 1024))
+)
+WS_MAX_PER_USER = int(os.getenv("ALCOVE_WS_MAX_PER_USER", "20"))
+WS_CONNECT_PER_MINUTE = float(
+    os.getenv("ALCOVE_WS_CONNECT_PER_MINUTE", "30")
+)
+
+from services.rate_limit import TokenBucket as _TokenBucket
+
+# Per-user connection-rate bucket (the IP bucket in
+# services.rate_limit still applies at the middleware layer; this
+# one stops a single account reconnect-storming from many IPs).
+_ws_connect_bucket = _TokenBucket(
+    burst=max(5, WS_CONNECT_PER_MINUTE / 3),
+    per_minute=WS_CONNECT_PER_MINUTE,
+)
+# Live sockets per user (pad + notifications), this process.
+_ws_per_user: Dict[str, int] = {}
+# Live clients per pad in this process: pad_id -> {count, pad_type,
+# lock}. The lock serialises join/leave so the canvas worker start
+# (first client) and stop (last client) cannot race a reconnect.
+_pad_clients: Dict[UUID, Dict[str, Any]] = {}
+
+
+def _ws_connect_allowed(user_id: Any) -> bool:
+    ok, _retry = _ws_connect_bucket.allow(str(user_id))
+    _ws_connect_bucket.prune()
+    return ok
+
+
+def _try_register_ws(user_id: Any) -> bool:
+    key = str(user_id)
+    if _ws_per_user.get(key, 0) >= WS_MAX_PER_USER:
+        return False
+    _ws_per_user[key] = _ws_per_user.get(key, 0) + 1
+    return True
+
+
+def _unregister_ws(user_id: Any) -> None:
+    key = str(user_id)
+    remaining = _ws_per_user.get(key, 0) - 1
+    if remaining <= 0:
+        _ws_per_user.pop(key, None)
+    else:
+        _ws_per_user[key] = remaining
+
+
+async def _join_pad(pad_id: UUID, pad_type: str) -> None:
+    """Register a client; first canvas client starts the worker."""
+    entry = _pad_clients.setdefault(
+        pad_id, {"count": 0, "pad_type": pad_type, "lock": asyncio.Lock()}
+    )
+    async with entry["lock"]:
+        entry["count"] += 1
+        entry["pad_type"] = pad_type
+        if entry["count"] == 1 and pad_type == "canvas":
+            # Ensure the canvas worker is processing this pad's stream.
+            # Critical after server restarts: stale worker_id in Redis
+            # cache tricks ensure_worker() into returning True, so we
+            # must start directly.
+            try:
+                canvas_worker = await CanvasWorker.get_instance()
+                await canvas_worker.start_processing_pad(pad_id)
+            except Exception:
+                entry["count"] -= 1
+                if entry["count"] <= 0:
+                    _pad_clients.pop(pad_id, None)
+                raise
+
+
+async def _leave_pad(pad_id: UUID) -> bool:
+    """Unregister a client; last canvas client stops the worker.
+
+    Returns True when this was the last client. Stopping is graceful
+    (drain stream, flush, final DB save, drop in-memory state), so a
+    pad nobody has open costs no task, no periodic save and no RAM.
+    A reconnect during the stop waits on the per-pad lock, then
+    starts the worker again, bounded by the worker's drain.
+    """
+    entry = _pad_clients.get(pad_id)
+    if entry is None:
+        return True
+    async with entry["lock"]:
+        entry["count"] -= 1
+        if entry["count"] > 0:
+            return False
+        _pad_clients.pop(pad_id, None)
+        if entry["pad_type"] == "canvas":
+            worker = await CanvasWorker.get_instance()
+            await worker.stop_processing_pad(pad_id, graceful=True)
+        return True
+
 
 class WebSocketMessage(BaseModel):
     type: str
@@ -57,16 +163,22 @@ class WebSocketMessage(BaseModel):
 
 async def get_ws_user(
     websocket: WebSocket,
-    session: AsyncSession = Depends(get_session),
 ) -> Optional[Principal]:
-    """WebSocket-specific authentication dependency"""
+    """WebSocket-specific authentication dependency.
+
+    Lot D: no ``Depends(get_session)`` here — a yielded dependency
+    session stays open for the whole socket life and pins a pooled
+    DB connection. Bearer-token auth opens a short session, uses it,
+    and closes it before the socket is accepted.
+    """
     try:
         authorization = websocket.headers.get("authorization", "")
         if authorization:
             scheme, _, credentials = authorization.partition(" ")
             if scheme.lower() != "bearer" or not credentials.strip():
                 return None
-            principal = await ApiTokenService(session).authenticate(credentials.strip())
+            async with async_session() as session:
+                principal = await ApiTokenService(session).authenticate(credentials.strip())
             if principal is None or not principal.has_scope("pads:read"):
                 return None
             return principal
@@ -74,19 +186,19 @@ async def get_ws_user(
         session_id = websocket.cookies.get('session_id')
         if not session_id:
             return None
-        
+
         current_session_domain = await get_session_domain()
-            
+
         session_data = await current_session_domain.get(session_id)
         if not session_data:
             return None
-            
+
         if current_session_domain.is_token_expired(session_data):
             success, new_session_data = await current_session_domain.refresh_token(session_id, session_data)
             if not success:
                 return None
             session_data = new_session_data
-        
+
         user = await UserSession.create(
             access_token=session_data.get('access_token'),
             token_data=session_data,
@@ -96,6 +208,7 @@ async def get_ws_user(
     except Exception as e:
         logger.exception("Error in WebSocket authentication")
         return None
+
 
 async def publish_event_to_redis(redis_client: aioredis.Redis, stream_key: str, event_model: WebSocketMessage):
     """Formats event data from WebSocketMessage model and publishes it to a Redis stream."""
@@ -155,17 +268,23 @@ async def periodic_auth_check(
     redis_client: aioredis.Redis,
     stream_key: str,
     connection_id: str,
-    session: AsyncSession
+    session_factory=None,
 ):
-    """Periodically check if the user still has access to the pad."""
+    """Periodically check if the user still has access to the pad.
+
+    Lot D: each check opens its own short session and closes it;
+    nothing DB-related is held between checks.
+    """
+    factory = session_factory or async_session
     while websocket.client_state.CONNECTED:
         try:
-            if user.is_api_token and not await ApiTokenService(session).is_active(user):
-                await websocket.close(code=4001, reason="API token expired or revoked")
-                break
-            # Check pad access
-            has_access, error_reason = await check_pad_access(pad_id, user, session)
-            
+            async with factory() as session:
+                if user.is_api_token and not await ApiTokenService(session).is_active(user):
+                    await websocket.close(code=4001, reason="API token expired or revoked")
+                    break
+                # Check pad access
+                has_access, error_reason = await check_pad_access(pad_id, user, session)
+
             if not has_access:
                 # Create a disconnect message
                 disconnect_message = WebSocketMessage(
@@ -180,11 +299,11 @@ async def periodic_auth_check(
                 # Close the websocket
                 await websocket.close(code=4003, reason=error_reason)
                 break
-                
+
         except Exception as e:
             logger.exception("Error in periodic auth check for %s", connection_id[:5])
             break
-            
+
         # Wait between checks. Was 1s — that meant a DB round-trip every
         # second per open WebSocket, per pad, and per user. At 30s we still
         # kick users promptly if access is revoked (sharing change, delete)
@@ -192,14 +311,28 @@ async def periodic_auth_check(
         # it via Redis pub/sub instead.
         await asyncio.sleep(30)
 
+
 async def _handle_received_data(raw_data: str, pad_id: UUID, user: Principal,
                                redis_client: aioredis.Redis, stream_key: str, connection_id: str,
-                               session: AsyncSession) -> bool:
-    """Processes decoded message data, wraps it in WebSocketMessage, and publishes to Redis."""
+                               session_factory=None) -> bool:
+    """Processes decoded message data, wraps it in WebSocketMessage, and publishes to Redis.
+
+    Lot D: frames over ``WS_MAX_MESSAGE_BYTES`` (2 MiB) are refused,
+    and the per-mutation authorization re-read uses a short session
+    opened for that message only — no DB session (hence no pooled
+    connection) is held for the socket's life. Pointer updates touch
+    no DB at all.
+    """
     try:
+        if len(raw_data.encode("utf-8")) > WS_MAX_MESSAGE_BYTES:
+            logger.warning(
+                "Rejected oversized WebSocket message (%d bytes, conn %s)",
+                len(raw_data), connection_id[:5],
+            )
+            return False
 
         client_message_dict = json.loads(raw_data)
-        
+
         message_type = client_message_dict.get("type")
         if message_type in MUTATING_MESSAGE_TYPES and ALCOVE_DEMO_MODE:
             logger.warning("Rejected WebSocket mutation in read-only demo mode")
@@ -212,8 +345,14 @@ async def _handle_received_data(raw_data: str, pad_id: UUID, user: Principal,
             # Re-read the pad before each mutation so a whitelist revocation
             # takes effect without waiting for a reconnect. Public pads are
             # deliberately read-only until explicit editor roles exist.
-            current_pad = await session.get(PadStore, pad_id)
-            if not current_pad or not await authorize_write(session, user, current_pad):
+            factory = session_factory or async_session
+            async with factory() as session:
+                current_pad = await session.get(PadStore, pad_id)
+                authorized = bool(
+                    current_pad
+                    and await authorize_write(session, user, current_pad)
+                )
+            if not authorized:
                 logger.warning("Rejected read-only WebSocket mutation for pad %s by user %s", pad_id, user.id)
                 return False
         elif message_type != "pointer_update":
@@ -236,8 +375,7 @@ async def _handle_received_data(raw_data: str, pad_id: UUID, user: Principal,
             await publish_event_to_redis(redis_client, stream_key, processed_message)
 
         return True
-        
-            
+
     except WebSocketDisconnect:
         raise
     except json.JSONDecodeError:
@@ -246,6 +384,7 @@ async def _handle_received_data(raw_data: str, pad_id: UUID, user: Principal,
     except Exception:
         logger.exception("Error processing message from conn %s", connection_id[:5])
         return False
+
 
 async def consume_redis_stream(redis_client: aioredis.Redis, stream_key: str, 
                               websocket: WebSocket, connection_id: str, last_id: str = '$'):
@@ -399,7 +538,13 @@ async def websocket_endpoint(
     pad_id: UUID,
     user: Optional[Principal] = Depends(get_ws_user)
 ):
-    """WebSocket endpoint for pad collaboration."""
+    """WebSocket endpoint for pad collaboration.
+
+    Lot D bounds: per-user connection rate + live-socket cap (1013
+    when exceeded), 2 MiB max frame (1009), short DB sessions only
+    (initial access check, then one per mutation / periodic check),
+    and the canvas worker stops when the last client leaves.
+    """
     origin = websocket.headers.get("origin")
     # Browsers always send Origin on a WebSocket handshake. Production also
     # refuses a missing Origin; dev mode accepts non-browser clients without one
@@ -414,10 +559,18 @@ async def websocket_endpoint(
     if not user:
         await websocket.close(code=4001, reason="Authentication required")
         return
+    if not _ws_connect_allowed(user.id):
+        await websocket.close(code=1013, reason="Too many connections")
+        return
+    if not _try_register_ws(user.id):
+        await websocket.close(code=1013, reason="Too many open connections")
+        return
 
     connection_id = None  # Initialize connection_id before try block
     redis_client = None  # Initialize redis_client before try block
-    auth_session = None  # dedicated session of the periodic access check
+    stream_key = f"pad:stream:{pad_id}"
+    joined = False
+    pad_type = "canvas"
 
     try:
         # The canvas worker debounces cache writes (issue #55): flush
@@ -431,173 +584,214 @@ async def websocket_endpoint(
         except Exception:
             logger.warning("Canvas flush before join failed for pad %s", pad_id, exc_info=True)
 
-        # Create a database session for the WebSocket connection
+        # Short session for the initial access check only; it is
+        # closed before the socket is accepted (lot D).
         async with async_session() as session:
-            # Check initial pad access
             pad_access = PadAccess()
             try:
                 pad, _ = await pad_access(pad_id, user, session)
             except HTTPException as e:
                 await websocket.close(code=e.status_code, reason=e.detail)
                 return
+        pad_type = getattr(pad, "pad_type", "canvas") or "canvas"
 
-            # Accept the connection and set up
-            await websocket.accept()
-            connection_id = str(uuid.uuid4())
-            stream_key = f"pad:stream:{pad_id}"
-            redis_client = await RedisClient.get_instance()
+        # Accept the connection and set up
+        await websocket.accept()
+        connection_id = str(uuid.uuid4())
+        redis_client = await RedisClient.get_instance()
 
-            # Ensure the canvas worker is processing this pad's stream.
-            # This is critical after server restarts: stale worker_id in Redis cache
-            # tricks ensure_worker() into returning True, so we must start directly.
-            if getattr(pad, "pad_type", "canvas") == "canvas":
-                canvas_worker = await CanvasWorker.get_instance()
-                await canvas_worker.start_processing_pad(pad_id)
+        # First canvas client starts the worker (see _join_pad).
+        await _join_pad(pad_id, pad_type)
+        joined = True
 
-            await add_connection(redis_client, pad_id, str(user.id), user.username, connection_id)
+        await add_connection(redis_client, pad_id, str(user.id), user.username, connection_id)
 
-            # Send connected message to client with connected users info
-            connected_users = await pad.get_connected_users()
-            connected_msg = WebSocketMessage(
-                type="connected",
-                pad_id=str(pad_id),
-                user_id=str(user.id),
-                connection_id=connection_id,
-                data={
-                    "collaboratorsList": connected_users
-                }
-            )
-            await websocket.send_text(connected_msg.model_dump_json())
+        # Send connected message to client with connected users info
+        connected_users = await pad.get_connected_users()
+        connected_msg = WebSocketMessage(
+            type="connected",
+            pad_id=str(pad_id),
+            user_id=str(user.id),
+            connection_id=connection_id,
+            data={
+                "collaboratorsList": connected_users
+            }
+        )
+        await websocket.send_text(connected_msg.model_dump_json())
 
-            # Send saved scene data so the client can load the correct pad state.
-            # This is the authoritative SCENE_INIT — client will replace (not reconcile) its canvas.
-            if getattr(pad, 'pad_type', 'canvas') != 'document':
-                pad_elements = (pad.data or {}).get("elements", [])
-                if pad_elements:
-                    scene_init_msg = WebSocketMessage(
-                        type="scene_update",
-                        pad_id=str(pad_id),
-                        user_id=str(user.id),
-                        connection_id=connection_id,
-                        data={
-                            "update_subtype": "SCENE_INIT",
-                            "elements": pad_elements,
-                        }
-                    )
-                    await websocket.send_text(scene_init_msg.model_dump_json())
+        # Send saved scene data so the client can load the correct pad state.
+        # This is the authoritative SCENE_INIT — client will replace (not reconcile) its canvas.
+        if pad_type != 'document':
+            pad_elements = (pad.data or {}).get("elements", [])
+            if pad_elements:
+                scene_init_msg = WebSocketMessage(
+                    type="scene_update",
+                    pad_id=str(pad_id),
+                    user_id=str(user.id),
+                    connection_id=connection_id,
+                    data={
+                        "update_subtype": "SCENE_INIT",
+                        "elements": pad_elements,
+                    }
+                )
+                await websocket.send_text(scene_init_msg.model_dump_json())
 
-            # Broadcast user joined message
-            join_event_data = {"username": user.username}
-            join_message = WebSocketMessage(
-                type="user_joined",
-                pad_id=str(pad_id),
-                user_id=str(user.id),
-                connection_id=connection_id,
-                data=join_event_data
-            )
-            await publish_event_to_redis(redis_client, stream_key, join_message)
-            
-            # Handle incoming messages from client
-            async def handle_websocket_messages():
-                while websocket.client_state.CONNECTED:
-                    try:
-                        data = await websocket.receive_text()
-                        accepted = await _handle_received_data(data, pad_id, user, redis_client, stream_key, connection_id, session)
-                        if not accepted and websocket.client_state.CONNECTED:
-                            await websocket.send_text(WebSocketMessage(
-                                type="error",
-                                pad_id=str(pad_id),
-                                data={"code": "read_only", "message": "This pad is read-only for the current user."}
-                            ).model_dump_json())
-                    except WebSocketDisconnect as e:
-                        logger.info("WS disconnected (user %s conn %s): %s", str(user.id)[:5], connection_id[:5], e.reason)
+        # Broadcast user joined message
+        join_event_data = {"username": user.username}
+        join_message = WebSocketMessage(
+            type="user_joined",
+            pad_id=str(pad_id),
+            user_id=str(user.id),
+            connection_id=connection_id,
+            data=join_event_data
+        )
+        await publish_event_to_redis(redis_client, stream_key, join_message)
+
+        # Handle incoming messages from client
+        async def handle_websocket_messages():
+            while websocket.client_state.CONNECTED:
+                try:
+                    data = await websocket.receive_text()
+                    if len(data.encode("utf-8")) > WS_MAX_MESSAGE_BYTES:
+                        await websocket.close(
+                            code=1009, reason="Message too large"
+                        )
                         break
-                    except json.JSONDecodeError:
-                        logger.warning("Invalid JSON received from conn %s", connection_id[:5])
+                    accepted = await _handle_received_data(data, pad_id, user, redis_client, stream_key, connection_id)
+                    if not accepted and websocket.client_state.CONNECTED:
                         await websocket.send_text(WebSocketMessage(
                             type="error",
                             pad_id=str(pad_id),
-                            data={"message": "Invalid message format. Please send valid JSON."}
+                            data={"code": "read_only", "message": "This pad is read-only for the current user."}
                         ).model_dump_json())
-                    except Exception as e:
-                        logger.exception("Error in WebSocket connection for %s", connection_id[:5])
-                        break
+                except WebSocketDisconnect as e:
+                    logger.info("WS disconnected (user %s conn %s): %s", str(user.id)[:5], connection_id[:5], e.reason)
+                    break
+                except json.JSONDecodeError:
+                    logger.warning("Invalid JSON received from conn %s", connection_id[:5])
+                    await websocket.send_text(WebSocketMessage(
+                        type="error",
+                        pad_id=str(pad_id),
+                        data={"message": "Invalid message format. Please send valid JSON."}
+                    ).model_dump_json())
+                except Exception as e:
+                    logger.exception("Error in WebSocket connection for %s", connection_id[:5])
+                    break
 
-            # Set up tasks for message handling
-            ws_task = asyncio.create_task(handle_websocket_messages())
-            redis_task = asyncio.create_task(
-                consume_redis_stream(redis_client, stream_key, websocket, connection_id, last_id='$')
-            )
-            pointer_task = asyncio.create_task(
-                consume_pointer_updates(redis_client, pad_id, websocket, connection_id)
-            )
-            # An AsyncSession must not be used by two tasks at once: the access
-            # re-check runs concurrently with the message handler, so it gets
-            # its own session.
-            auth_session = async_session()
-            auth_task = asyncio.create_task(
-                periodic_auth_check(websocket, pad_id, user, redis_client, stream_key, connection_id, auth_session)
-            )
-            
-            # Wait for any task to complete
-            done, pending = await asyncio.wait(
-                [ws_task, redis_task, pointer_task, auth_task],
-                return_when=asyncio.FIRST_COMPLETED
-            )
-            
-            # Cancel pending tasks
-            for task in pending:
-                task.cancel()
-                try:
-                    await task
-                except asyncio.CancelledError:
-                    pass
-                except Exception:
-                    logger.exception("WS task failed during shutdown for %s", pad_id)
-                
+        # Set up tasks for message handling. Each task opens its own
+        # short DB sessions as needed; none holds one while idle.
+        ws_task = asyncio.create_task(handle_websocket_messages())
+        redis_task = asyncio.create_task(
+            consume_redis_stream(redis_client, stream_key, websocket, connection_id, last_id='$')
+        )
+        pointer_task = asyncio.create_task(
+            consume_pointer_updates(redis_client, pad_id, websocket, connection_id)
+        )
+        auth_task = asyncio.create_task(
+            periodic_auth_check(websocket, pad_id, user, redis_client, stream_key, connection_id)
+        )
+
+        # Wait for any task to complete
+        done, pending = await asyncio.wait(
+            [ws_task, redis_task, pointer_task, auth_task],
+            return_when=asyncio.FIRST_COMPLETED
+        )
+
+        # Cancel pending tasks
+        for task in pending:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                logger.exception("WS task failed during shutdown for %s", pad_id)
+
     except Exception as e:
         logger.exception("Error in WebSocket connection")
-        
-    finally:
-        if auth_session is not None:
-            try:
-                await auth_session.close()
-            except Exception:
-                logger.warning("Could not close the access-check session", exc_info=True)
-        if connection_id:  # Only try to clean up if connection_id was set
-            # Flush pad to DB immediately so no data is lost on disconnect
-            try:
-                worker = await CanvasWorker.get_instance()
-                await worker.save_pad(pad_id)
-            except Exception:
-                logger.exception("Error saving pad %s on disconnect", pad_id)
 
-            # Remove the connection from Redis
-            if redis_client:
+    finally:
+        # Cleanup must run to completion even if this task is being
+        # cancelled (abrupt disconnect / server shutdown): the leave
+        # message, Redis presence removal, canvas-worker stop on last
+        # client and the per-user slot release are all in here, and a
+        # bare await in a finally dies on the first CancelledError.
+        # Each Redis step is time-bounded so a dead Redis cannot hang
+        # the shielded cleanup forever.
+        async def _cleanup() -> None:
+            if connection_id:  # Only clean up if connection_id was set
+                if redis_client:
+                    # Send user left message (before a possible worker
+                    # stop, so remaining clients see it promptly)
+                    try:
+                        leave_message = WebSocketMessage(
+                            type="user_left",
+                            pad_id=str(pad_id),
+                            user_id=str(user.id),
+                            connection_id=connection_id,
+                            data={}
+                        )
+                        await asyncio.wait_for(
+                            publish_event_to_redis(
+                                redis_client, stream_key, leave_message
+                            ),
+                            timeout=5,
+                        )
+                    except Exception as e:
+                        logger.exception("Error publishing leave message")
+
+                    # Remove the connection from Redis
+                    try:
+                        await asyncio.wait_for(
+                            remove_connection(
+                                redis_client, pad_id, str(user.id),
+                                connection_id,
+                            ),
+                            timeout=5,
+                        )
+                    except Exception as e:
+                        logger.exception("Error removing connection from Redis")
+
+                if joined:
+                    # Last canvas client: graceful worker stop (drain +
+                    # flush + final save + drop state). Otherwise flush
+                    # this pad now so no diff is lost on disconnect.
+                    try:
+                        was_last = await _leave_pad(pad_id)
+                        if not (was_last and pad_type == "canvas"):
+                            worker = await CanvasWorker.get_instance()
+                            await worker.save_pad(pad_id)
+                    except Exception:
+                        logger.exception(
+                            "Error leaving pad %s on disconnect", pad_id
+                        )
+
+            _unregister_ws(user.id)
+
+            # Close the WebSocket if still connected
+            if websocket.client_state.CONNECTED:
                 try:
-                    await remove_connection(redis_client, pad_id, str(user.id), connection_id)
-                except Exception as e:
-                    logger.exception("Error removing connection from Redis")
-                
-                # Send user left message
-                try:
-                    leave_message = WebSocketMessage(
-                        type="user_left",
-                        pad_id=str(pad_id),
-                        user_id=str(user.id),
-                        connection_id=connection_id,
-                        data={}
+                    await websocket.close()
+                except Exception:
+                    logger.debug(
+                        "WebSocket close failed for %s", pad_id,
+                        exc_info=True,
                     )
-                    await publish_event_to_redis(redis_client, stream_key, leave_message)
-                except Exception as e:
-                    logger.exception("Error publishing leave message")
-        
-        # Close the WebSocket if still connected
-        if websocket.client_state.CONNECTED:
+
+        cleanup_task = asyncio.ensure_future(_cleanup())
+        cancelled = False
+        while not cleanup_task.done():
             try:
-                await websocket.close()
-            except Exception:
-                logger.debug("WebSocket close failed for %s", pad_id, exc_info=True)
+                await asyncio.shield(cleanup_task)
+            except asyncio.CancelledError:
+                cancelled = True
+        if cancelled:
+            # Cleanup is bounded and the socket is ending either way;
+            # finish normally instead of propagating the cancellation
+            # into the server/test harness after the work is done.
+            current = asyncio.current_task()
+            if current is not None and hasattr(current, "uncancel"):
+                current.uncancel()
 
 
 @ws_router.websocket("/ws/notifications")
@@ -610,7 +804,7 @@ async def notifications_websocket(
     One Redis pub/sub channel per user; emitters publish after commit via
     ``application.notifications.publish``. The client treats every message
     as a hint to refetch and also polls, so a dropped push is not a lost
-    notification.
+    notification. Lot D: same per-user rate/cap as pad sockets.
     """
     origin = websocket.headers.get("origin")
     origin_ok = PAD_DEV_MODE if origin is None else origin in ALLOWED_ORIGINS
@@ -620,42 +814,56 @@ async def notifications_websocket(
     if not user:
         await websocket.close(code=4001, reason="Authentication required")
         return
+    if not _ws_connect_allowed(user.id):
+        await websocket.close(code=1013, reason="Too many connections")
+        return
+    if not _try_register_ws(user.id):
+        await websocket.close(code=1013, reason="Too many open connections")
+        return
 
     from application.notifications import channel_for
 
-    await websocket.accept()
-    redis_client = await RedisClient.get_instance()
-    pubsub = redis_client.pubsub()
-    channel = channel_for(user.id)
-
-    async def forward() -> None:
-        await pubsub.subscribe(channel)
-        await websocket.send_text(json.dumps({"type": "notifications_connected"}))
-        while True:
-            message = await pubsub.get_message(
-                ignore_subscribe_messages=True, timeout=1.0
-            )
-            if message and message.get("data"):
-                await websocket.send_text(message["data"])
-
-    async def watch_disconnect() -> None:
-        # The client never sends payloads; any frame (or the disconnect
-        # exception) just tells us the socket is gone.
-        while True:
-            await websocket.receive_text()
-
-    tasks = [asyncio.create_task(forward()), asyncio.create_task(watch_disconnect())]
     try:
-        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-        for task in done:
-            exc = task.exception()
-            if exc is not None and not isinstance(exc, WebSocketDisconnect):
-                logger.exception("Notifications WebSocket failed for %s", user.id, exc_info=exc)
-    finally:
-        for task in tasks:
-            task.cancel()
+        await websocket.accept()
+        redis_client = await RedisClient.get_instance()
+        pubsub = redis_client.pubsub()
+        channel = channel_for(user.id)
+
+        async def forward() -> None:
+            await pubsub.subscribe(channel)
+            await websocket.send_text(json.dumps({"type": "notifications_connected"}))
+            while True:
+                message = await pubsub.get_message(
+                    ignore_subscribe_messages=True, timeout=1.0
+                )
+                if message and message.get("data"):
+                    await websocket.send_text(message["data"])
+
+        async def watch_disconnect() -> None:
+            # The client never sends payloads; any frame (or the disconnect
+            # exception) just tells us the socket is gone.
+            while True:
+                data = await websocket.receive_text()
+                if len(data.encode("utf-8")) > WS_MAX_MESSAGE_BYTES:
+                    await websocket.close(
+                        code=1009, reason="Message too large"
+                    )
+                    return
+
+        tasks = [asyncio.create_task(forward()), asyncio.create_task(watch_disconnect())]
         try:
-            await pubsub.unsubscribe(channel)
-            await pubsub.close()
-        except Exception:
-            logger.debug("Notifications pubsub cleanup failed", exc_info=True)
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                exc = task.exception()
+                if exc is not None and not isinstance(exc, WebSocketDisconnect):
+                    logger.exception("Notifications WebSocket failed for %s", user.id, exc_info=exc)
+        finally:
+            for task in tasks:
+                task.cancel()
+            try:
+                await pubsub.unsubscribe(channel)
+                await pubsub.close()
+            except Exception:
+                logger.debug("Notifications pubsub cleanup failed", exc_info=True)
+    finally:
+        _unregister_ws(user.id)

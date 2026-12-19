@@ -1090,7 +1090,7 @@ async def get_pad_cover(
     from fastapi.responses import Response
 
     from application.pads import PadQueryService
-    from services.pad_cover import get_or_create_cover
+    from services.pad_cover import CoverBusy, get_or_create_cover
 
     content = sa_func.coalesce(PadStore.data.op("->>")("content"), "")
     computed = PadStore.preview_computed.is_(True)
@@ -1119,12 +1119,21 @@ async def get_pad_cover(
     row = (await session.execute(stmt)).mappings().first()
     if row is None:
         raise HTTPException(404, "Cover not available")
-    jpeg = await get_or_create_cover(
-        session,
-        pad_id,
-        row["source_url"],
-        [row["markdown_image"], row["html_image"]],
-    )
+    try:
+        jpeg = await get_or_create_cover(
+            session,
+            pad_id,
+            row["source_url"],
+            [row["markdown_image"], row["html_image"]],
+        )
+    except CoverBusy:
+        # Lot D: busy is transient — 503 + Retry-After, never the
+        # cacheable 404 below (a browser would cache it for an hour).
+        raise HTTPException(
+            503,
+            "Cover busy",
+            headers={"Retry-After": "5", "Cache-Control": "no-store"},
+        ) from None
     if jpeg is None:
         raise HTTPException(
             404,
@@ -1187,6 +1196,86 @@ async def list_trashed_pads(
     }
 
 
+# Lot D: one whole-library export at a time per process. A second
+# caller gets 429 immediately instead of queueing (or, before this
+# lot, building a second multi-GB archive in RAM next to the first).
+from services.heavy_ops import SingleSlotGate as _SingleSlotGate
+
+_export_gate = _SingleSlotGate("export")
+EXPORT_BATCH_SIZE = 100
+
+
+def _export_tempfile():
+    """Temp archive file on the data volume, never in RAM.
+
+    ``ALCOVE_EXPORT_TMP_DIR`` wins; otherwise a ``.alcove-export-tmp``
+    folder under ``SYNC_DIR`` (``/data/pads`` in the shipped composes,
+    i.e. the persistent data volume — the container layer and tmpfs
+    are both too small for a whole-library ZIP). Without either, the
+    system temp dir. The file is created 0600 by mkstemp: it holds
+    the owner's whole library until the download ends.
+    """
+    import os
+    import tempfile
+
+    tmp_dir = os.getenv("ALCOVE_EXPORT_TMP_DIR", "").strip()
+    if not tmp_dir:
+        try:
+            from config import SYNC_DIR
+        except Exception:
+            SYNC_DIR = ""
+        if SYNC_DIR:
+            tmp_dir = os.path.join(SYNC_DIR, ".alcove-export-tmp")
+    if tmp_dir:
+        os.makedirs(tmp_dir, exist_ok=True)
+    fd, path = tempfile.mkstemp(
+        prefix="alcove-export-", suffix=".zip.tmp", dir=tmp_dir or None
+    )
+    return os.fdopen(fd, "wb"), path
+
+
+def _pad_snapshot(pad):
+    """Plain copy of the export fields; the ORM row can then be freed."""
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        id=pad.id,
+        display_name=pad.display_name,
+        pad_type=pad.pad_type,
+        folder=pad.folder,
+        tags=list(pad.tags or []),
+        theme=pad.theme,
+        is_scratch=pad.is_scratch,
+        sharing_policy=pad.sharing_policy,
+        thumbnail_url=pad.thumbnail_url,
+        source_url=pad.source_url,
+        source_type=pad.source_type,
+        source_author=pad.source_author,
+        source_transform=pad.source_transform,
+        ingested_at=pad.ingested_at,
+        created_at=pad.created_at,
+        updated_at=pad.updated_at,
+        deleted_at=pad.deleted_at,
+        data=pad.data,
+    )
+
+
+def _user_snapshot(user):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        id=user.id,
+        username=user.username,
+        email=user.email,
+        name=user.name,
+        folders=user.folders,
+        open_pads=list(user.open_pads or []),
+        last_selected_pad=user.last_selected_pad,
+        created_at=user.created_at,
+        updated_at=user.updated_at,
+    )
+
+
 @pad_router.get("/export/zip")
 async def export_all_zip(
     include_trash: bool = True,
@@ -1204,57 +1293,174 @@ async def export_all_zip(
     lot 2, membership checked, non-member 404) only the owner's pads
     assigned to that workspace are exported, and only flashcards whose
     source pad is in the export.
+
+    Lot D streaming: pads and flashcards are read in batches of
+    ``EXPORT_BATCH_SIZE``, written batch by batch to a temp file on
+    the data volume, and the finished archive is streamed from disk —
+    neither the library nor the ZIP is ever held in RAM, and the DB
+    connection is returned to the pool between batches (rollback)
+    instead of being pinned for the whole build + download. Archive
+    entries, order and contents are identical to the previous
+    in-memory builder. One export at a time per process: a concurrent
+    caller gets 429 + Retry-After. The slot and the temp file are
+    released when the download finishes or the client disconnects.
     """
-    from fastapi.responses import Response
+    import os
+
+    from fastapi.responses import StreamingResponse
     from database.models.user_model import UserStore
     from sqlalchemy import select as _sel
-    from application.pad_exports import build_export_zip
+    from application.pad_exports import ExportArchiveWriter
 
-    # UserStore (not the domain User) carries folders/open_pads settings.
-    real_user = await UserStore.get_by_id(session, user.id)
-    if not real_user:
-        raise HTTPException(status_code=401)
-
-    scope = await _workspace_scope(session, user.id, workspace_id)
-    stmt = _sel(PadStore).where(PadStore.owner_id == real_user.id)
-    if scope is not None:
-        stmt = stmt.where(PadStore.workspace_id == scope)
-    if not include_trash:
-        stmt = stmt.where(PadStore.deleted_at.is_(None))
-    stmt = stmt.order_by(PadStore.created_at, PadStore.id)
-    pads = (await session.execute(stmt)).scalars().all()
-
-    # The FSRS review queue is part of "everything you own" (#119).
-    from database.models.flashcard_model import FlashcardStore
-
-    card_stmt = (
-        _sel(FlashcardStore)
-        .where(FlashcardStore.owner_id == real_user.id)
-    )
-    if scope is not None:
-        # Scoped export: only cards sourced from an exported pad.
-        card_stmt = card_stmt.where(
-            FlashcardStore.pad_id.in_([pad.id for pad in pads])
+    if not _export_gate.try_acquire():
+        raise HTTPException(
+            429,
+            "Un export est déjà en cours, réessayez dans quelques instants",
+            headers={"Retry-After": "60"},
         )
-    card_stmt = card_stmt.order_by(
-        FlashcardStore.due_day, FlashcardStore.created_at
-    )
-    flashcards = (await session.execute(card_stmt)).scalars().all()
 
-    # ZIP building is CPU/IO work over potentially thousands of pads; keep
-    # it off the event loop.
-    archive = await run_in_threadpool(
-        build_export_zip, pads, real_user, flashcards=flashcards
-    )
-    filename = f"alcove-export-{datetime.now(timezone.utc):%Y-%m-%d}.zip"
-    return Response(
-        archive,
-        media_type='application/zip',
-        headers={
-            'Content-Disposition': f'attachment; filename="{filename}"',
-            'Cache-Control': 'no-store',
-        },
-    )
+    tmp_path = None
+    tmp_file = None
+    writer = None
+    handed_off = False
+    try:
+        # UserStore (not the domain User) carries folders/open_pads settings.
+        real_user = await UserStore.get_by_id(session, user.id)
+        if not real_user:
+            raise HTTPException(status_code=401)
+        user_snapshot = _user_snapshot(real_user)
+        owner_id = real_user.id
+
+        scope = await _workspace_scope(session, user.id, workspace_id)
+
+        # Snapshot the id list first (metadata only): batches then read
+        # a stable set in the historical (created_at, id) order without
+        # offset drift if pads are created/deleted mid-export.
+        id_stmt = _sel(PadStore.id).where(PadStore.owner_id == owner_id)
+        if scope is not None:
+            id_stmt = id_stmt.where(PadStore.workspace_id == scope)
+        if not include_trash:
+            id_stmt = id_stmt.where(PadStore.deleted_at.is_(None))
+        id_stmt = id_stmt.order_by(PadStore.created_at, PadStore.id)
+        pad_ids = list((await session.execute(id_stmt)).scalars().all())
+
+        from database.models.flashcard_model import FlashcardStore
+
+        card_id_stmt = _sel(FlashcardStore.id).where(
+            FlashcardStore.owner_id == owner_id
+        )
+        if scope is not None:
+            # Scoped export: only cards sourced from an exported pad.
+            card_id_stmt = card_id_stmt.join(
+                PadStore, FlashcardStore.pad_id == PadStore.id
+            ).where(PadStore.workspace_id == scope)
+            if not include_trash:
+                card_id_stmt = card_id_stmt.where(
+                    PadStore.deleted_at.is_(None)
+                )
+        card_id_stmt = card_id_stmt.order_by(
+            FlashcardStore.due_day,
+            FlashcardStore.created_at,
+            FlashcardStore.id,
+        )
+        card_ids = list(
+            (await session.execute(card_id_stmt)).scalars().all()
+        )
+        # Return the connection to the pool before the long build.
+        await session.rollback()
+
+        tmp_file, tmp_path = await run_in_threadpool(_export_tempfile)
+        writer = ExportArchiveWriter(tmp_file, user=user_snapshot)
+
+        for start in range(0, len(pad_ids), EXPORT_BATCH_SIZE):
+            batch_ids = pad_ids[start:start + EXPORT_BATCH_SIZE]
+            rows = (
+                await session.execute(
+                    _sel(PadStore).where(PadStore.id.in_(batch_ids))
+                )
+            ).scalars().all()
+            by_id = {row.id: row for row in rows}
+            snapshots = [
+                _pad_snapshot(by_id[pad_id])
+                for pad_id in batch_ids
+                if pad_id in by_id
+            ]
+            # Free the ORM rows and the connection before zipping.
+            session.expunge_all()
+            await session.rollback()
+            await run_in_threadpool(writer.add_pads, snapshots)
+            del snapshots, rows, by_id
+
+        await run_in_threadpool(writer.begin_flashcards)
+        for start in range(0, len(card_ids), EXPORT_BATCH_SIZE):
+            batch_ids = card_ids[start:start + EXPORT_BATCH_SIZE]
+            rows = (
+                await session.execute(
+                    _sel(FlashcardStore).where(
+                        FlashcardStore.id.in_(batch_ids)
+                    )
+                )
+            ).scalars().all()
+            by_id = {row.id: row for row in rows}
+            card_rows = [
+                by_id[card_id].to_dict()
+                for card_id in batch_ids
+                if card_id in by_id
+            ]
+            session.expunge_all()
+            await session.rollback()
+            await run_in_threadpool(writer.add_flashcard_rows, card_rows)
+            del card_rows, rows, by_id
+
+        await run_in_threadpool(writer.finish)
+        writer = None
+        tmp_file.close()
+        size = os.path.getsize(tmp_path)
+        filename = f"alcove-export-{datetime.now(timezone.utc):%Y-%m-%d}.zip"
+
+        def _stream_archive():
+            # Runs in the threadpool; finally also fires on client
+            # disconnect (generator close), so the temp file and the
+            # single-export slot never leak.
+            try:
+                with open(tmp_path, "rb") as archive:
+                    while chunk := archive.read(1024 * 1024):
+                        yield chunk
+            finally:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+                _export_gate.release()
+
+        handed_off = True
+        return StreamingResponse(
+            _stream_archive(),
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Cache-Control": "no-store",
+                "Content-Length": str(size),
+            },
+        )
+    finally:
+        if not handed_off:
+            if writer is not None:
+                try:
+                    await run_in_threadpool(writer.abort)
+                except Exception:
+                    logger.warning("Export writer abort failed", exc_info=True)
+            if tmp_file is not None:
+                try:
+                    tmp_file.close()
+                except Exception:
+                    log_best_effort_failure(logger, "export_temp_close")
+            if tmp_path is not None:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+            _export_gate.release()
 
 
 @pad_router.get("/by-source")

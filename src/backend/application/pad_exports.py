@@ -133,44 +133,51 @@ def _decode_data_uri(url: str) -> Optional[bytes]:
         return None
 
 
-def build_pad_export_files(
-    pads: Iterable[Any],
-    user: Any = None,
-    exported_at: Optional[datetime] = None,
-    flashcards: Optional[Iterable[Any]] = None,
-) -> list[tuple[str, Any]]:
-    """Return (archive path, str|bytes content) pairs for a full export.
+class _ExportBuilder:
+    """Incremental export state: one pad at a time, metadata only kept.
 
-    Documents and LaTeX stay directly editable, canvas files retain the
-    Excalidraw JSON shape, structured pads use the versioned JSON envelope,
-    and every pad also gets that envelope as a lossless sidecar so metadata
-    and original data survive a round-trip. Trashed pads land under
-    ``trash/``. Embedded ``data:`` attachments are extracted to
-    ``attachments/<pad-id>/``; external attachment URLs are only listed in
-    the manifest (the server never fetches them).
+    The previous builder materialised every file's content in a list
+    before zipping: on a real library (5,320 pads, ~1.4 GB of text)
+    that pinned the whole library plus the whole ZIP in RAM. This
+    builder returns each pad's files as soon as it is processed so the
+    caller can write them to a temp file on the data volume and drop
+    the pad; only manifest metadata (paths, counts, attachment index)
+    accumulates, never pad data.
     """
-    exported_at = exported_at or datetime.now(timezone.utc)
-    files: list[tuple[str, Any]] = []
-    manifest_pads: list[dict[str, Any]] = []
-    manifest_attachments: list[dict[str, Any]] = []
-    used_paths: set[str] = set()
-    pad_count = 0
-    trashed_count = 0
 
-    def add_file(path: str, content: Any) -> str:
-        if path in used_paths:
+    def __init__(
+        self,
+        user: Any = None,
+        exported_at: Optional[datetime] = None,
+    ) -> None:
+        self.user = user
+        self.exported_at = exported_at or datetime.now(timezone.utc)
+        self.manifest_pads: list[dict[str, Any]] = []
+        self.manifest_attachments: list[dict[str, Any]] = []
+        self.used_paths: set[str] = set()
+        self.pad_count = 0
+        self.trashed_count = 0
+
+    def _claim(self, path: str) -> str:
+        if path in self.used_paths:
             raise ValueError(f"duplicate export path {path}")
-        used_paths.add(path)
-        files.append((path, content))
+        self.used_paths.add(path)
         return path
 
-    for pad in pads:
-        pad_count += 1
+    def add_pad(self, pad: Any) -> list[tuple[str, Any]]:
+        """Files for one pad (content + envelope + attachments)."""
+        files: list[tuple[str, Any]] = []
+
+        def add_file(path: str, content: Any) -> str:
+            files.append((self._claim(path), content))
+            return path
+
+        self.pad_count += 1
         metadata = _pad_metadata(pad)
         pad_id = metadata["id"]
         pad_type = metadata["pad_type"]
         trashed = metadata["deleted_at"] is not None
-        trashed_count += int(trashed)
+        self.trashed_count += int(trashed)
         name = _safe_segment(pad.display_name or "untitled")
         folder_parts = [
             _safe_segment(part)
@@ -227,7 +234,7 @@ def build_pad_export_files(
                 base = _safe_segment(attachment["name"])
                 path = f"attachments/{pad_id}/{base}"
                 suffix = 2
-                while path in used_paths:
+                while path in self.used_paths:
                     stem, dot, ext = base.rpartition(".")
                     path = (
                         f"attachments/{pad_id}/{stem}-{suffix}.{ext}"
@@ -245,9 +252,9 @@ def build_pad_export_files(
                     else None
                 )
             pad_attachments.append(entry)
-            manifest_attachments.append(entry)
+            self.manifest_attachments.append(entry)
 
-        manifest_pads.append(
+        self.manifest_pads.append(
             {
                 **metadata,
                 "file": content_path,
@@ -255,54 +262,196 @@ def build_pad_export_files(
                 "attachments": pad_attachments,
             }
         )
+        return files
 
-    card_rows = [
-        card.to_dict() if hasattr(card, "to_dict") else dict(card)
-        for card in (flashcards or [])
-    ]
-    if flashcards is not None:
-        add_file(
-            "flashcards.json",
-            json.dumps(
-                {"schema": "alcove.flashcards-export/v1", "cards": card_rows},
-                ensure_ascii=False,
-                indent=2,
-                allow_nan=False,
-            ),
-        )
-    manifest: dict[str, Any] = {
-        "schema": EXPORT_SCHEMA,
-        "exported_at": exported_at.isoformat(),
-        "counts": {
-            "pads": pad_count,
-            "trashed_pads": trashed_count,
-            "attachments": len(manifest_attachments),
-            **({"flashcards": len(card_rows)} if flashcards is not None else {}),
-        },
-        "pads": manifest_pads,
-        "attachments": manifest_attachments,
-    }
-    if user is not None:
-        user_metadata = _user_metadata(user)
-        manifest["user"] = {
-            "id": user_metadata["id"],
-            "username": user_metadata["username"],
+    def finish_files(
+        self,
+        flashcards: Optional[Iterable[Any]] = None,
+        *,
+        flashcards_written: bool = False,
+        flashcard_count: int = 0,
+    ) -> list[tuple[str, Any]]:
+        """Trailing files: flashcards (unless already streamed), user,
+        README, manifest — in the historical archive order."""
+        files: list[tuple[str, Any]] = []
+
+        def add_file(path: str, content: Any) -> str:
+            files.append((self._claim(path), content))
+            return path
+
+        if flashcards is not None:
+            card_rows = [
+                card.to_dict() if hasattr(card, "to_dict") else dict(card)
+                for card in flashcards
+            ]
+            flashcard_count = len(card_rows)
+            flashcards_written = True
+            add_file(
+                "flashcards.json",
+                json.dumps(
+                    {"schema": "alcove.flashcards-export/v1", "cards": card_rows},
+                    ensure_ascii=False,
+                    indent=2,
+                    allow_nan=False,
+                ),
+            )
+        manifest: dict[str, Any] = {
+            "schema": EXPORT_SCHEMA,
+            "exported_at": self.exported_at.isoformat(),
+            "counts": {
+                "pads": self.pad_count,
+                "trashed_pads": self.trashed_count,
+                "attachments": len(self.manifest_attachments),
+                **({"flashcards": flashcard_count} if flashcards_written else {}),
+            },
+            "pads": self.manifest_pads,
+            "attachments": self.manifest_attachments,
         }
+        if self.user is not None:
+            user_metadata = _user_metadata(self.user)
+            manifest["user"] = {
+                "id": user_metadata["id"],
+                "username": user_metadata["username"],
+            }
+            add_file(
+                "user.json",
+                json.dumps(
+                    {"schema": "alcove.user-export/v1", "user": user_metadata},
+                    ensure_ascii=False,
+                    indent=2,
+                    allow_nan=False,
+                ),
+            )
+        add_file("README.md", _README)
         add_file(
-            "user.json",
-            json.dumps(
-                {"schema": "alcove.user-export/v1", "user": user_metadata},
-                ensure_ascii=False,
-                indent=2,
-                allow_nan=False,
-            ),
+            "manifest.json",
+            json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False),
         )
-    add_file("README.md", _README)
-    add_file(
-        "manifest.json",
-        json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False),
-    )
+        return files
+
+
+def build_pad_export_files(
+    pads: Iterable[Any],
+    user: Any = None,
+    exported_at: Optional[datetime] = None,
+    flashcards: Optional[Iterable[Any]] = None,
+) -> list[tuple[str, Any]]:
+    """Return (archive path, str|bytes content) pairs for a full export.
+
+    Documents and LaTeX stay directly editable, canvas files retain the
+    Excalidraw JSON shape, structured pads use the versioned JSON envelope,
+    and every pad also gets that envelope as a lossless sidecar so metadata
+    and original data survive a round-trip. Trashed pads land under
+    ``trash/``. Embedded ``data:`` attachments are extracted to
+    ``attachments/<pad-id>/``; external attachment URLs are only listed in
+    the manifest (the server never fetches them).
+
+    Kept for tests and small in-memory callers; the HTTP export streams
+    through :class:`ExportArchiveWriter` instead of building this list.
+    """
+    builder = _ExportBuilder(user=user, exported_at=exported_at)
+    files: list[tuple[str, Any]] = []
+    for pad in pads:
+        files.extend(builder.add_pad(pad))
+    files.extend(builder.finish_files(flashcards=flashcards))
     return files
+
+
+class ExportArchiveWriter:
+    """Streaming ZIP writer: pads in batches, archive on disk.
+
+    Entry names, order and contents are byte-identical to
+    :func:`build_pad_export_files` / :func:`build_export_zip` (pinned
+    by tests); only where the bytes live changes — a temp file on the
+    data volume instead of RAM. Flashcards are streamed as JSON rows
+    so the review queue is never materialised either.
+
+    Not thread-safe: drive it from one thread at a time (the router
+    hands each batch to the threadpool sequentially).
+    """
+
+    def __init__(
+        self,
+        fileobj: Any,
+        user: Any = None,
+        exported_at: Optional[datetime] = None,
+    ) -> None:
+        self._builder = _ExportBuilder(user=user, exported_at=exported_at)
+        self._zip = zipfile.ZipFile(
+            fileobj, "w", compression=zipfile.ZIP_DEFLATED
+        )
+        self._flashcards_open = False
+        self._flashcard_count = 0
+        self._flashcards_stream: Any = None
+        self._finished = False
+
+    def add_pads(self, pads: Iterable[Any]) -> None:
+        """Write one batch of pads, then the caller may drop them."""
+        for pad in pads:
+            for archive_path, content in self._builder.add_pad(pad):
+                self._zip.writestr(archive_path, content)
+
+    def begin_flashcards(self) -> None:
+        """Open ``flashcards.json`` for streamed rows (may stay empty)."""
+        if self._flashcards_open:
+            raise ValueError("flashcards already started")
+        self._builder._claim("flashcards.json")
+        self._flashcards_open = True
+        self._flashcards_stream = self._zip.open("flashcards.json", "w")
+        # Byte-identical to json.dumps({"schema": ..., "cards": [...]},
+        # indent=2): the empty-queue case is closed in finish().
+        self._flashcards_stream.write(
+            b'{\n  "schema": "alcove.flashcards-export/v1",\n  "cards": '
+        )
+
+    def add_flashcard_rows(self, rows: Iterable[dict[str, Any]]) -> None:
+        """Append card dicts (``FlashcardStore.to_dict()`` shape)."""
+        if not self._flashcards_open or self._flashcards_stream is None:
+            raise ValueError("begin_flashcards() first")
+        for row in rows:
+            rendered = json.dumps(
+                row, ensure_ascii=False, indent=2, allow_nan=False
+            )
+            indented = "\n".join(
+                "    " + line for line in rendered.split("\n")
+            )
+            prefix = "[\n" if self._flashcard_count == 0 else ",\n"
+            self._flashcards_stream.write(
+                (prefix + indented).encode("utf-8")
+            )
+            self._flashcard_count += 1
+
+    def _close_flashcards(self) -> None:
+        if self._flashcards_stream is None:
+            return
+        tail = "[]\n}\n" if self._flashcard_count == 0 else "\n  ]\n}\n"
+        # json.dumps(..., indent=2) has no trailing newline; drop ours.
+        self._flashcards_stream.write(tail[:-1].encode("utf-8"))
+        self._flashcards_stream.close()
+        self._flashcards_stream = None
+
+    def finish(self) -> None:
+        """Write user/README/manifest and close the archive."""
+        if self._finished:
+            return
+        self._close_flashcards()
+        for archive_path, content in self._builder.finish_files(
+            flashcards_written=self._flashcards_open,
+            flashcard_count=self._flashcard_count,
+        ):
+            self._zip.writestr(archive_path, content)
+        self._zip.close()
+        self._finished = True
+
+    def abort(self) -> None:
+        """Close without finishing (error path; caller unlinks)."""
+        try:
+            if self._flashcards_stream is not None:
+                self._flashcards_stream.close()
+                self._flashcards_stream = None
+        finally:
+            self._zip.close()
+            self._finished = True
 
 
 def build_export_zip(
@@ -311,11 +460,19 @@ def build_export_zip(
     exported_at: Optional[datetime] = None,
     flashcards: Optional[Iterable[Any]] = None,
 ) -> bytes:
-    """Build the complete export ZIP in memory (call from a threadpool)."""
+    """Build the complete export ZIP in memory (small callers/tests).
+
+    The HTTP export must not use this on a real library: it streams
+    batches to a temp file via :class:`ExportArchiveWriter`.
+    """
     buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for archive_path, content in build_pad_export_files(
-            pads, user=user, exported_at=exported_at, flashcards=flashcards
-        ):
-            zf.writestr(archive_path, content)
+    writer = ExportArchiveWriter(buf, user=user, exported_at=exported_at)
+    writer.add_pads(pads)
+    if flashcards is not None:
+        writer.begin_flashcards()
+        writer.add_flashcard_rows(
+            card.to_dict() if hasattr(card, "to_dict") else dict(card)
+            for card in flashcards
+        )
+    writer.finish()
     return buf.getvalue()

@@ -1,6 +1,13 @@
-"""The WebSocket access re-check must not share a database session with the message handler."""
-import asyncio
-import json
+"""Lot D: WebSocket DB sessions are short-lived.
+
+No session is held for the socket's life: bearer auth, the initial
+access check, each mutation authorization and each periodic access
+re-check open their own session and close it right after, so an idle
+socket pins no pooled DB connection. This test tracks every session
+the endpoint creates and asserts they are distinct and all closed
+after disconnect; the last client leaving also stops the canvas
+worker for the pad.
+"""
 import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -20,7 +27,7 @@ from routers import ws_router
 
 
 @pytest.mark.integration
-async def test_access_check_uses_its_own_session_and_closes_it(
+async def test_ws_sessions_are_short_and_all_closed(
     integration_session, integration_database_url, monkeypatch,
 ):
     owner_id = uuid4()
@@ -49,39 +56,25 @@ async def test_access_check_uses_its_own_session_and_closes_it(
         created.append(session)
         return session
 
-    async def override_session():
-        async with factory() as session:
-            yield session
+    worker_calls = []
 
     class FakeWorker:
         worker_id = "iso-worker"
-        async def start_processing_pad(self, _pad_id): return True
-        async def save_pad(self, _pad_id): return None
+        async def flush_pad(self, _pad_id): worker_calls.append("flush")
+        async def start_processing_pad(self, _pad_id): worker_calls.append("start")
+        async def stop_processing_pad(self, _pad_id, graceful=True): worker_calls.append("stop")
+        async def save_pad(self, _pad_id): worker_calls.append("save")
 
     async def connected_users():
         return []
     fake_pad = SimpleNamespace(id=pad.id, owner_id=owner_id, display_name="iso", data=pad.data, pad_type="canvas",
                                sharing_policy="private", whitelist=[], get_connected_users=connected_users)
 
-    seen = {"handler": [], "auth": []}
-    real_handle = ws_router._handle_received_data
-
-    async def spy_handle(raw_data, pad_id, user, redis_client, stream_key, connection_id, session):
-        seen["handler"].append(session)
-        return await real_handle(raw_data, pad_id, user, redis_client, stream_key, connection_id, session)
-
-    async def spy_auth(websocket, pad_id, user, redis_client, stream_key, connection_id, session):
-        seen["auth"].append(session)
-        await asyncio.sleep(3600)          # never re-check during this short test
-
     app = FastAPI()
     app.include_router(ws_router.ws_router)
-    app.dependency_overrides[ws_router.get_session] = override_session
     monkeypatch.setattr(ws_router, "async_session", tracked_session)
     monkeypatch.setattr(ws_router.Pad, "get_by_id", AsyncMock(return_value=fake_pad))
     monkeypatch.setattr(ws_router.CanvasWorker, "get_instance", AsyncMock(return_value=FakeWorker()))
-    monkeypatch.setattr(ws_router, "_handle_received_data", spy_handle)
-    monkeypatch.setattr(ws_router, "periodic_auth_check", spy_auth)
     monkeypatch.setattr(ws_router, "PAD_DEV_MODE", True)
     await RedisClient.close()
 
@@ -89,14 +82,25 @@ async def test_access_check_uses_its_own_session_and_closes_it(
         with TestClient(app) as client:
             with client.websocket_connect(f"/ws/pad/{pad.id}", headers={"Authorization": f"Bearer {raw}"}) as websocket:
                 assert websocket.receive_json()["type"] == "connected"
+                # Pointer: no DB. Mutation: one short session.
                 websocket.send_json({"type": "pointer_update", "data": {"x": 1, "y": 2}})
-                time.sleep(0.3)
-            time.sleep(0.3)
+                websocket.send_json({"type": "scene_update", "data": {"elements": []}})
+                time.sleep(0.5)
+            time.sleep(0.5)
     finally:
         await RedisClient.close()
         await engine.dispose()
 
-    assert len(seen["auth"]) == 1 and seen["handler"], seen
-    auth_session = seen["auth"][0]
-    assert all(auth_session is not handler_session for handler_session in seen["handler"])
-    assert any(auth_session is s for s in closed), "the access-check session must be closed on disconnect"
+    # Bearer auth + initial access + periodic check + mutation each
+    # opened a session; every one is distinct and closed, including
+    # after disconnect (nothing held for the socket's life).
+    assert len(created) >= 3, created
+    assert len({id(s) for s in created}) == len(created)
+    assert all(any(s is c for c in closed) for s in created), (
+        "every WS session must be closed"
+    )
+    # First (only) client started the canvas worker; last leaving
+    # stopped it gracefully instead of leaving it running forever.
+    assert "start" in worker_calls and "stop" in worker_calls, worker_calls
+    assert pad.id not in ws_router._pad_clients
+    assert str(owner_id) not in ws_router._ws_per_user

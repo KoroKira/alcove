@@ -19,4 +19,6 @@ else
   BIND_HOST="${PAD_HOST:-0.0.0.0}"
 fi
 
-exec uvicorn main:app --host "$BIND_HOST" --port 8000 --workers "${API_WORKERS:-1}"
+# Lot D: one WebSocket frame is at most 2 MiB (mirrors
+# ALCOVE_WS_MAX_MESSAGE_BYTES in routers/ws_router.py).
+exec uvicorn main:app --host "$BIND_HOST" --port 8000 --workers "${API_WORKERS:-1}" --ws-max-size "${ALCOVE_WS_MAX_MESSAGE_BYTES:-2097152}"

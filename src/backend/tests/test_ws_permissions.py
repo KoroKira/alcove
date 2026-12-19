@@ -1,11 +1,20 @@
 import json
 import asyncio
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
 from routers import ws_router
 import pytest
+
+
+def _factory(session):
+    @asynccontextmanager
+    async def _ctx():
+        yield session
+
+    return lambda: _ctx()
 
 
 def test_public_reader_cannot_publish_scene_mutation(monkeypatch):
@@ -24,7 +33,7 @@ def test_public_reader_cannot_publish_scene_mutation(monkeypatch):
         AsyncMock(),
         "stream",
         "connection",
-        session,
+        _factory(session),
     ))
 
     assert accepted is False
@@ -44,7 +53,7 @@ def test_public_reader_can_still_publish_pointer_presence(monkeypatch):
         AsyncMock(),
         "stream",
         "connection",
-        AsyncMock(),
+        _factory(AsyncMock()),
     ))
 
     assert accepted is True
@@ -72,7 +81,7 @@ def test_websocket_mutations_use_central_authorization(monkeypatch, role, allowe
         AsyncMock(),
         "stream",
         "connection",
-        session,
+        _factory(session),
     ))
 
     assert accepted is allowed

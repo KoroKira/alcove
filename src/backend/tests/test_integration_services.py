@@ -108,6 +108,12 @@ async def test_pad_members_permission_matrix(integration_session, integration_re
     for user_id, resource, allowed in ws_cases:
         monkeypatch.setattr(ws_router.Pad, "get_by_id", AsyncMock(return_value=resource))
         stream = f"alcove:integration:ws:{uuid4()}"
+        from contextlib import asynccontextmanager
+
+        @asynccontextmanager
+        async def _session_ctx():
+            yield integration_session
+
         accepted = await ws_router._handle_received_data(
             json.dumps({"type": "scene_update", "data": {"elements": []}}),
             resource.id,
@@ -115,7 +121,7 @@ async def test_pad_members_permission_matrix(integration_session, integration_re
             integration_redis,
             stream,
             str(uuid4()),
-            integration_session,
+            lambda: _session_ctx(),
         )
         assert accepted is allowed
         assert await integration_redis.xlen(stream) == (1 if allowed else 0)
@@ -246,11 +252,17 @@ async def test_zip_export_contains_active_pads_and_trash_only_when_requested(int
     integration_session.add_all([owner, active, trashed])
     await integration_session.commit()
 
+    async def _archive_bytes(response):
+        # Lot D: the export streams from a temp file on disk.
+        return b"".join(
+            [chunk async for chunk in response.body_iterator]
+        )
+
     # Default export is complete: trashed pads are included under trash/.
     response = await export_all_zip(
         user=SimpleNamespace(id=owner_id), session=integration_session
     )
-    with zipfile.ZipFile(io.BytesIO(response.body)) as archive:
+    with zipfile.ZipFile(io.BytesIO(await _archive_bytes(response))) as archive:
         names = archive.namelist()
         manifest = json.loads(archive.read("manifest.json"))
         content = "\n".join(archive.read(name).decode("utf-8") for name in names)
@@ -270,7 +282,7 @@ async def test_zip_export_contains_active_pads_and_trash_only_when_requested(int
         user=SimpleNamespace(id=owner_id),
         session=integration_session,
     )
-    with zipfile.ZipFile(io.BytesIO(response.body)) as archive:
+    with zipfile.ZipFile(io.BytesIO(await _archive_bytes(response))) as archive:
         names = archive.namelist()
         manifest = json.loads(archive.read("manifest.json"))
         content = "\n".join(archive.read(name).decode("utf-8") for name in names)
@@ -661,8 +673,14 @@ async def test_real_websocket_handshake_tokens_scopes_presence_and_revocation(
     class FakeWorker:
         worker_id = "integration-ws-worker"
 
+        async def flush_pad(self, _pad_id):
+            return True
+
         async def start_processing_pad(self, _pad_id):
             return True
+
+        async def stop_processing_pad(self, _pad_id, graceful=True):
+            return None
 
         async def save_pad(self, _pad_id):
             return None
@@ -691,7 +709,8 @@ async def test_real_websocket_handshake_tokens_scopes_presence_and_revocation(
 
     app = FastAPI()
     app.include_router(ws_router.ws_router)
-    app.dependency_overrides[ws_router.get_session] = override_session
+    # Lot D: no yielded get_session dependency on the WS path; the
+    # endpoint opens short sessions via ws_router.async_session.
     monkeypatch.setattr(ws_router, "async_session", test_sessions)
     monkeypatch.setattr(ws_router.Pad, "get_by_id", AsyncMock(return_value=fake_pad))
     monkeypatch.setattr(ws_router.CanvasWorker, "get_instance", AsyncMock(return_value=fake_worker))

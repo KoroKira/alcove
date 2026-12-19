@@ -31,6 +31,7 @@ from database.database import async_session, engine  # noqa: E402
 from database.models.pad_cover_model import PadCoverStore  # noqa: E402
 from database.models.pad_model import PadStore  # noqa: E402
 from services.pad_cover import (  # noqa: E402
+    CoverBusy,
     cover_fingerprint,
     derived_cover_page,
     get_or_create_cover,
@@ -94,10 +95,13 @@ async def main() -> None:
     todo = missing[: args.limit] if args.limit else missing
     done = failed = 0
     for index, (pad_id, source_url, candidates, _fp) in enumerate(todo):
-        async with async_session() as session:
-            jpeg = await get_or_create_cover(
-                session, pad_id, source_url, candidates
-            )
+        try:
+            async with async_session() as session:
+                jpeg = await get_or_create_cover(
+                    session, pad_id, source_url, candidates
+                )
+        except CoverBusy:
+            jpeg = None
         if jpeg is None:
             failed += 1
         else:

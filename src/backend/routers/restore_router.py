@@ -40,6 +40,23 @@ restore_router = APIRouter()
 # oversized body is refused before Starlette spools it all to disk.
 RESTORE_MAX_BYTES = int(os.getenv("RESTORE_MAX_BYTES", str(100 * 1024 * 1024)))
 
+# Lot D: one restore (preview included — it parses the same archive)
+# at a time per process. Parsing holds the whole archive + plan in
+# RAM and applying inserts a whole library in one transaction; a
+# concurrent caller gets 429 immediately instead of doubling that.
+from services.heavy_ops import SingleSlotGate as _SingleSlotGate
+
+_restore_gate = _SingleSlotGate("restore")
+
+
+def _acquire_restore_slot() -> None:
+    if not _restore_gate.try_acquire():
+        raise HTTPException(
+            429,
+            "Une restauration est déjà en cours, réessayez dans quelques instants",
+            headers={"Retry-After": "60"},
+        )
+
 
 async def _read_upload_capped(file: UploadFile, max_bytes: int) -> bytes:
     """Read the archive in chunks, aborting with 413 past the cap."""
@@ -91,16 +108,41 @@ async def restore_preview(
     session: AsyncSession = Depends(get_session),
 ):
     """Dry-run an export archive: validate everything, write nothing."""
-    plan = await _parse_upload(file)
-    summary = plan.summary()
-    summary["name_collisions"] = (
-        await _name_collisions(session, user.id, plan) if plan.valid else 0
-    )
-    return summary
+    _acquire_restore_slot()
+    try:
+        plan = await _parse_upload(file)
+        summary = plan.summary()
+        summary["name_collisions"] = (
+            await _name_collisions(session, user.id, plan) if plan.valid else 0
+        )
+        return summary
+    finally:
+        _restore_gate.release()
 
 
 @restore_router.post("/restore")
 async def restore_archive(
+    file: UploadFile = File(...),
+    include_trash: bool = Form(True),
+    include_flashcards: bool = Form(True),
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Restore entry point: single-slot gate (lot D), then the impl."""
+    _acquire_restore_slot()
+    try:
+        return await _restore_archive_impl(
+            file=file,
+            include_trash=include_trash,
+            include_flashcards=include_flashcards,
+            user=user,
+            session=session,
+        )
+    finally:
+        _restore_gate.release()
+
+
+async def _restore_archive_impl(
     file: UploadFile = File(...),
     include_trash: bool = Form(True),
     include_flashcards: bool = Form(True),
