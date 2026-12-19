@@ -300,6 +300,10 @@
     width: 100%;
     min-width: 0;
     margin: 0;
+    // Skip layout/paint of off-screen cards (150 rendered at a
+    // time); intrinsic size approximates thumb 104px + body.
+    content-visibility: auto;
+    contain-intrinsic-size: auto 190px;
 
     &:hover {
       border-color: color-mix(in srgb, rgb(var(--card-tint)) 45%, transparent);

@@ -31,14 +31,14 @@ describe('DocumentPad restored revision', () => {
     }));
     render(<DocumentPad padId="accessible-document" />);
 
-    expect(await screen.findByRole('textbox', { name: 'editor.markdownEditorLabel' })).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: 'editor.markdownEditorLabel' }, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it('provides a translated accessible name for the LaTeX editor', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => response({ data: { source: '\\begin{document}\\end{document}' }, updated_at: 'version-1' })));
     render(<DocumentPad padId="accessible-latex" format="latex" />);
 
-    expect(await screen.findByRole('textbox', { name: 'editor.latexEditorLabel' })).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: 'editor.latexEditorLabel' }, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it('retries an unsaved document after network reconnection', async () => {

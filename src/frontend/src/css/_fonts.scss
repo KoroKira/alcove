@@ -1,8 +1,21 @@
+// Roboto variable, subset latin + latin-ext, woff2 (perf lot
+// 2026-12-19): 468 KB raw TTF served uncompressed and unhashed
+// became 57 KB hashed/immutable. The stack only reaches Roboto
+// where no system UI font matched first (Linux/Android), so this
+// is a fallback face, never a render blocker (font-display: swap).
+// Regenerate from the upstream Roboto variable TTF (Apache 2.0):
+//   fonttools varLib.instancer Roboto.ttf wght=400:800 wdth=100
+//   fonttools subset <instanced> --flavor=woff2 --layout-features='*'
+//     --unicodes='U+0000-00FF,U+0100-024F,U+1E00-1EFF,U+2000-206F,
+//       U+2070-209F,U+20A0-20BF,U+2100-214F,U+2190-21FF,U+2200-22FF,
+//       U+FEFF,U+FFFD'
 @font-face {
     font-family: 'Roboto';
-    src: url('/assets/fonts/Roboto-VariableFont_wdth,wght.ttf') format('truetype-variations');
-    font-weight: 100 900;
-    font-stretch: 75% 100%;
+    src: url('../assets/roboto-latin.woff2') format('woff2-variations');
+    font-weight: 400 800;
     font-style: normal;
     font-display: swap;
+    unicode-range: U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F,
+      U+2070-209F, U+20A0-20BF, U+2100-214F, U+2190-21FF, U+2200-22FF,
+      U+FEFF, U+FFFD;
 }

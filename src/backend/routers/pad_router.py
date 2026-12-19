@@ -1149,14 +1149,19 @@ async def get_pad_cover(
             "Cover not available",
             headers={"Cache-Control": "private, max-age=3600"},
         )
-    return Response(
-        content=jpeg,
-        media_type="image/jpeg",
-        headers={
-            "Cache-Control": "private, max-age=86400",
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
+    # ETag so a revalidation after max-age is a 304, not a re-download
+    # of every cover on the dashboard (perf lot 2026-12-19).
+    import hashlib
+
+    etag = '"' + hashlib.sha256(jpeg).hexdigest()[:32] + '"'
+    cache_headers = {
+        "Cache-Control": "private, max-age=86400",
+        "ETag": etag,
+        "X-Content-Type-Options": "nosniff",
+    }
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=cache_headers)
+    return Response(content=jpeg, media_type="image/jpeg", headers=cache_headers)
 
 
 @pad_router.get("/search")

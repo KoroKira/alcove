@@ -24,6 +24,7 @@ import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
 import { withWorkspaceScope } from '../lib/workspaceScope';
 import MorningDigest from './MorningDigest';
 import { compareText, textList } from '../lib/textValue';
+import { prefetchPadEditor } from '../lib/prefetchPad';
 import ProvenanceLine, { hasProvenance } from './ProvenanceLine';
 
 interface Props {
@@ -622,6 +623,8 @@ const Dashboard: React.FC<Props> = ({
       <div
         key={tab.id}
         className={`dashboard__card dashboard__card--${tab.padType || 'canvas'} ${selectedTabId === tab.id ? 'active' : ''} ${tab.isScratch ? 'scratch' : ''} ${isEmpty ? 'empty' : ''}`}
+        onPointerEnter={() => prefetchPadEditor(tab.padType)}
+        onFocusCapture={() => prefetchPadEditor(tab.padType)}
       >
         {/* Stretched open button: the card itself is not a <button>, so the
             tag filters inside can be real buttons instead of interactive
