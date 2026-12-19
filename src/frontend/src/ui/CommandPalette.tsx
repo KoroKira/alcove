@@ -33,6 +33,8 @@ interface Props {
       Offered whenever a search has no exact-title pad, so a fruitless
       search is never a dead end. Absent in read-only contexts. */
   onCreatePadWithTitle?: (title: string) => void;
+  /** Same, for a blank canvas titled after the query. */
+  onCreateCanvasWithTitle?: (title: string) => void;
   onNewKanban?: () => void;
   onNewGantt?: () => void;
   onNewDatabase?: () => void;
@@ -54,7 +56,7 @@ interface Props {
 
 const CommandPalette: React.FC<Props> = ({
   tabs, onSelectPad, onClose,
-  onNewCanvas, onNewDocument, onCreatePadWithTitle, onNewKanban, onNewGantt, onNewDatabase, onDailyNote, onGraph,
+  onNewCanvas, onNewDocument, onCreatePadWithTitle, onCreateCanvasWithTitle, onNewKanban, onNewGantt, onNewDatabase, onDailyNote, onGraph,
   onDashboard, onToggleGrid, onQuickCapture, onImportObsidian, onFlashcardStudio,
   onOpenGuide, onAddFromLink, onSmartResearch, onShortcuts,
   onAccount, onSettings, onExportZip,
@@ -159,7 +161,7 @@ const CommandPalette: React.FC<Props> = ({
     | { kind: 'cmd'; cmd: Command }
     | { kind: 'pad'; tab: Tab }
     | { kind: 'result'; result: ApiSearchResult }
-    | { kind: 'create' };
+    | { kind: 'create'; padType: 'document' | 'canvas' };
   const cmdItems: Item[] = matchedCommands.map(c => ({ kind: 'cmd' as const, cmd: c }));
   const padItems: Item[] = matchedPads.map(t => ({ kind: 'pad' as const, tab: t }));
   // Full-text hits, minus pads already shown by title match.
@@ -174,8 +176,11 @@ const CommandPalette: React.FC<Props> = ({
   // is capped at the API's 100-char display-name limit.
   const createTitle = q.slice(0, 100).trimEnd();
   const hasExactTitle = tabs.some(tab => tab.title.trim().toLowerCase() === q.toLowerCase());
-  const createItems: Item[] = onCreatePadWithTitle && createTitle && !hasExactTitle
-    ? [{ kind: 'create' }]
+  const createItems: Item[] = createTitle && !hasExactTitle
+    ? [
+        ...(onCreatePadWithTitle ? [{ kind: 'create' as const, padType: 'document' as const }] : []),
+        ...(onCreateCanvasWithTitle ? [{ kind: 'create' as const, padType: 'canvas' as const }] : []),
+      ]
     : [];
   const items: Item[] = q
     ? [...padItems, ...resultItems, ...cmdItems, ...createItems]
@@ -226,7 +231,11 @@ const CommandPalette: React.FC<Props> = ({
       const item = items[activeIndex];
       if (!item) return;
       if (item.kind === 'cmd') item.cmd.action();
-      else if (item.kind === 'create') { onCreatePadWithTitle?.(createTitle); onClose(); }
+      else if (item.kind === 'create') {
+        if (item.padType === 'canvas') onCreateCanvasWithTitle?.(createTitle);
+        else onCreatePadWithTitle?.(createTitle);
+        onClose();
+      }
       else if (item.kind === 'pad') { onSelectPad(item.tab.id); onClose(); }
       else { onSelectPad(item.result.pad_id); onClose(); }
     }
@@ -323,20 +332,25 @@ const CommandPalette: React.FC<Props> = ({
                     onMouseEnter: () => setActiveIndex(idx),
                   };
                   if (item.kind === 'create') {
+                    const isCanvas = item.padType === 'canvas';
                     return (
                       <button
-                        key="create-pad"
+                        key={`create-${item.padType}`}
                         {...common}
                         className={`${common.className} command-palette__item--create`}
-                        onClick={() => { onCreatePadWithTitle?.(createTitle); onClose(); }}
+                        onClick={() => {
+                          if (isCanvas) onCreateCanvasWithTitle?.(createTitle);
+                          else onCreatePadWithTitle?.(createTitle);
+                          onClose();
+                        }}
                       >
-                        <span className="command-palette__item-icon"><Plus size={15} /></span>
+                        <span className="command-palette__item-icon">{isCanvas ? <Pencil size={15} /> : <Plus size={15} />}</span>
                         <span className="command-palette__item-label">
-                          {t('command.createPadNamed', { title: createTitle })}
+                          {t(isCanvas ? 'command.createCanvasNamed' : 'command.createDocumentNamed', { title: createTitle })}
                         </span>
                         <span className="command-palette__item-meta">
-                          <span className="command-palette__item-badge command-palette__item-badge--document">
-                            {t('command.typeDocument')}
+                          <span className={`command-palette__item-badge command-palette__item-badge--${item.padType}`}>
+                            {t(isCanvas ? 'command.typeCanvas' : 'command.typeDocument')}
                           </span>
                         </span>
                       </button>

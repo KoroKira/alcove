@@ -236,6 +236,14 @@
     "groupResults": "Résultats",
     "groupCreate": "Créer",
     "createPadNamed": "Créer le pad « {{title}} »",
+    "createDocumentNamed": "Créer le document « {{title}} »",
+    "createCanvasNamed": "Créer le canvas vierge « {{title}} »",
+    "nameCanvas": "Nouveau canvas",
+    "nameDocument": "Nouveau document",
+    "nameKanban": "Nouveau kanban",
+    "nameGantt": "Nouveau gantt",
+    "nameLatex": "Nouveau LaTeX",
+    "nameDatabase": "Nouvelle base de données",
     "newNote": "Nouvelle note",
     "newCanvas": "Nouveau canvas",
     "dailyNote": "Daily note",
@@ -366,7 +374,9 @@
     "emptyTitle": "Un espace calme pour commencer",
     "emptySubtitle": "Dessine librement, ou pars d'une note ou d'un modèle.",
     "newNote": "Nouvelle note",
-    "useTemplate": "Choisir un modèle"
+    "useTemplate": "Choisir un modèle",
+    "renameNew": "Nom du nouveau canvas",
+    "renameHint": "Entrée pour valider · Échap pour garder ce nom et dessiner"
   },
   "templates": {
     "title": "Nouveau document",

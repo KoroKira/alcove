@@ -1,5 +1,4 @@
 import os
-import json
 import httpx
 import jwt
 import ipaddress
@@ -137,8 +136,9 @@ MIN_INTERVAL_MINUTES = 5
 DEFAULT_PAD_NAME = "Untitled"
 DEFAULT_TEMPLATE_NAME = "default"
 
-with open("templates/default.json") as f:
-    default_pad = json.load(f)
+# A new canvas starts truly empty (see domain.pad.Pad.create): the old
+# templates/default.json scene (20 seeded elements, a Dashboard embed)
+# is no longer injected into pads the user never touched.
 
 # ── Ollama ───────────────────────────────────────────────────────────────────
 

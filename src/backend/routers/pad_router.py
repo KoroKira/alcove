@@ -354,14 +354,18 @@ class FolderUpdate(BaseModel):
 
 class NewPadRequest(BaseModel):
     pad_type: str = "canvas"
-    display_name: str = "New pad"
+    # Empty = server-side French default per pad type (the frontend
+    # sends its own localised default; API callers may omit the name).
+    display_name: str = ""
     # Optional initial content for `pad_type=="document"`. Anything else is
     # ignored — the other pad types have their own default shapes below. Lets
     # callers create-and-fill in one round trip (e.g. the RAG chat's
     # "Add to notebook" button doesn't need a second PUT).
     content: Optional[str] = None
     # Optional initial structured data for database/kanban/gantt pads
-    # (Notion CSV databases import atomically, no create-then-PUT window).
+    # (Notion CSV databases import atomically, no create-then-PUT window)
+    # and for canvas pads (a template scene lands at creation, in the
+    # same round trip — never applied over the user's first strokes).
     data: Optional[dict] = None
     folder: Optional[str] = Field(default=None, max_length=80)
     # Provenance attached at creation (Recall import): tags + source URL in
@@ -532,8 +536,8 @@ async def create_new_pad(
         req = body or NewPadRequest()
         VALID_PAD_TYPES = ("canvas", "document", "kanban", "gantt", "latex", "database")
         pad_type = req.pad_type if req.pad_type in VALID_PAD_TYPES else "canvas"
-        default_names = {"document": "New document", "kanban": "New kanban", "gantt": "New gantt", "latex": "New LaTeX", "database": "New database"}
-        display_name = req.display_name or default_names.get(pad_type, "New pad")
+        default_names = {"canvas": "Nouveau canvas", "document": "Nouveau document", "kanban": "Nouveau kanban", "gantt": "Nouveau gantt", "latex": "Nouveau LaTeX", "database": "Nouvelle base de données"}
+        display_name = (req.display_name or "").strip() or default_names.get(pad_type, "Nouveau canvas")
 
         # The Obsidian importer sends an idempotency key because a network
         # timeout can happen after the database commit but before the browser
@@ -581,7 +585,7 @@ async def create_new_pad(
 
         if pad_type == "document" and req.content is not None:
             _enforce_legacy_pad_size({"content": req.content, "format": "markdown"})
-        if req.data is not None and pad_type in ("database", "kanban", "gantt"):
+        if req.data is not None and pad_type in ("database", "kanban", "gantt", "canvas"):
             _enforce_legacy_pad_size(req.data)
             from domain.pad_schema import PadDataValidationError, enforce_pad_data
             try:
@@ -618,7 +622,12 @@ async def create_new_pad(
             # so set it on the store row that save() merges.
             pad.source_url = req.source_url.strip()
             pad._store.source_url = pad.source_url
-        if pad_type == "document":
+        if pad_type == "canvas":
+            # Truly blank unless a template scene was sent with the
+            # creation request; identical shape to the API v1 path.
+            from application.pad_writes import initial_canvas_data
+            pad.data = initial_canvas_data(user.id, req.data)
+        elif pad_type == "document":
             pad.data = {"content": req.content or "", "format": "markdown"}
         elif pad_type == "kanban":
             pad.data = {"columns": [
