@@ -1154,6 +1154,10 @@ def _default_excluded_folders() -> List[str]:
 
 _DEFAULT_EXCLUDED_FOLDERS = ("Tests & Diagnostics",)
 
+# Lot C: streamed search fallback batch (chunks per cursor fetch /
+# aggregation pass). 256 chunk texts + JSONB embeddings is a few MiB.
+_SEARCH_STREAM_BATCH = 256
+
 
 def _search_filters(args: SearchPadsArgs) -> List[Any]:
     """SQL conditions for search_pads' folder/tag/exclude arguments."""
@@ -1177,6 +1181,7 @@ def _search_filters(args: SearchPadsArgs) -> List[Any]:
 async def _search_candidates(
     user_id: UUID, session: AsyncSession, filters: List[Any], with_vectors: bool,
     terms: Optional[Dict[str, Any]] = None,
+    query_vec: Optional[List[float]] = None,
 ):
     """Every readable pad matching the filters, plus the chunks ranking needs.
 
@@ -1197,12 +1202,19 @@ async def _search_candidates(
     in ctid (heap) order, the order the legacy seq scan fed
     score_lexical, so best-chunk ties break the same way.
 
-    Legacy full chunk load remains the fallback when the semantic half
-    needs the JSONB vectors in Python (pgvector off/unavailable), when
-    any chunk is unmaterialized (chunk_text_folded IS NULL, checked
-    through its partial index), on non-PostgreSQL harnesses, and when
-    the bounded prefilter attempt times out (dense trigram candidate
-    set; worst case stays the legacy cost plus the bounded attempt).
+    The fallback when the semantic half needs the JSONB vectors in
+    Python (pgvector off/unavailable), when any chunk is
+    unmaterialized (chunk_text_folded IS NULL, checked through its
+    partial index), on non-PostgreSQL harnesses, and when the bounded
+    prefilter attempt times out (dense trigram candidate set) used to
+    be a full chunk load: every readable chunk's text (and JSONB
+    embedding) materialised in the app process -- the memory shape
+    that OOM-killed prod on /related-pads (2026-12-19). Lot C streams
+    it instead: a server-side cursor feeds bounded batches to
+    ``aggregate_chunk_batch``, which keeps only per-pad aggregates
+    (best semantic chunk/score, matched content terms, best lexical
+    chunk). Same scores, O(batch) memory; the scan stays O(library)
+    CPU/transfer, which is why it remains a fallback.
     """
     from application.pads import PadQueryService
     from services.hybrid_search import PadCandidate
@@ -1216,21 +1228,54 @@ async def _search_candidates(
         for row in pads
     }
 
-    async def load_all_chunks():
+    async def stream_all_chunks():
+        """Exact legacy scoring over streamed batches (lot C).
+
+        Returns has_index (any chunk on a readable, filter-matching
+        pad -- the legacy ``any(c.chunks)``). Chunk order is
+        (pad_id, chunk_index): the legacy load had no ORDER BY, so
+        best-chunk ties were heap-order luck; this makes them
+        deterministic without changing any score.
+        """
+        from services.hybrid_search import aggregate_chunk_batch
+
         columns = [PadEmbedding.pad_id, PadEmbedding.chunk_text]
         if with_vectors:
             columns.append(PadEmbedding.embedding)
-        rows = (await session.execute(
-            sa_select(*columns).join(PadStore, PadStore.id == PadEmbedding.pad_id).where(*readable)
-        )).all()
-        for row in rows:
-            cand = by_id.get(row.pad_id)
-            if cand is not None:
-                cand.chunks.append((row.chunk_text, row.embedding if with_vectors else None))
-        return any(c.chunks for c in by_id.values())
+        stmt = (
+            sa_select(*columns)
+            .join(PadStore, PadStore.id == PadEmbedding.pad_id)
+            .where(*readable)
+            .order_by(
+                PadEmbedding.pad_id, PadEmbedding.chunk_index,
+                PadEmbedding.id,
+            )
+            .execution_options(yield_per=_SEARCH_STREAM_BATCH)
+        )
+        has_index = False
+        batch = []
+        result = await session.stream(stmt)
+        async for row in result:
+            has_index = True
+            batch.append((
+                row.pad_id, row.chunk_text,
+                row.embedding if with_vectors else None,
+            ))
+            if len(batch) >= _SEARCH_STREAM_BATCH:
+                aggregate_chunk_batch(
+                    by_id, batch, terms or {},
+                    query_vec if with_vectors else None,
+                )
+                batch = []
+        if batch:
+            aggregate_chunk_batch(
+                by_id, batch, terms or {},
+                query_vec if with_vectors else None,
+            )
+        return has_index
 
     if with_vectors:
-        return list(by_id.values()), await load_all_chunks()
+        return list(by_id.values()), await stream_all_chunks()
 
     # has_index without dragging chunk text along: any indexed chunk
     # on a readable, filter-matching pad (the legacy any(c.chunks)).
@@ -1248,14 +1293,14 @@ async def _search_candidates(
 
     bind = session.bind
     if bind is None or bind.dialect.name != "postgresql":
-        return list(by_id.values()), await load_all_chunks()
+        return list(by_id.values()), await stream_all_chunks()
     unmaterialized = (await session.execute(
         sa_select(PadEmbedding.pad_id)
         .where(PadEmbedding.chunk_text_folded.is_(None))
         .limit(1)
     )).first()
     if unmaterialized is not None:
-        return list(by_id.values()), await load_all_chunks()
+        return list(by_id.values()), await stream_all_chunks()
 
     from sqlalchemy import or_, text as sa_text
     from application.pads import execute_rows_with_timeout
@@ -1269,7 +1314,7 @@ async def _search_candidates(
     )).one()
     if not all(folded):
         # A form folding to nothing cannot prefilter its matches.
-        return list(by_id.values()), await load_all_chunks()
+        return list(by_id.values()), await stream_all_chunks()
     patterns = [
         "%" + value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         for value in dict.fromkeys(folded)
@@ -1285,7 +1330,7 @@ async def _search_candidates(
     )
     rows = await execute_rows_with_timeout(session, stmt, 1500)
     if rows is None:
-        return list(by_id.values()), await load_all_chunks()
+        return list(by_id.values()), await stream_all_chunks()
     for row in rows:
         cand = by_id.get(row.pad_id)
         if cand is not None:
@@ -1377,6 +1422,7 @@ async def _tool_search_pads(
         user_id, session, filters,
         with_vectors=bool(emb) and not use_pgvector,
         terms=query_terms(query),
+        query_vec=emb if emb and not use_pgvector else None,
     )
     if use_pgvector:
         # Semantic half from pgvector (best chunk per pad); lexical + fuse
@@ -1399,9 +1445,14 @@ async def _tool_search_pads(
         notice = "Semantic search is unavailable (embedding service unreachable); showing keyword matches."
     elif not has_index:
         notice = "No semantic index yet (indexing runs automatically on save); showing keyword matches."
+    # Semantic scores are already final when pgvector answered or
+    # when the streamed fallback aggregated them batch by batch
+    # (with_vectors); _rank_candidates must not rescore from the
+    # (empty) chunk lists in either case.
+    semantic_done = use_pgvector or (bool(emb) and not use_pgvector)
     top = await run_in_threadpool(
         _rank_candidates, query, emb if has_index else None, candidates, top_k,
-        use_pgvector,
+        semantic_done,
     )
     if top:
         return {
@@ -1694,54 +1745,124 @@ async def _tool_daily_digest(
     )
 
 
+def _rank_similar_centroids(target, centroids, titles, target_id, limit):
+    """Rank candidate centroids against the target (lot C fallback).
+
+    ``centroids`` maps pad_id -> unit-norm centroid (or None),
+    ``titles`` pad_id -> display name. Same result as the legacy
+    loop: cosine = dot of unit centroids, target excluded, sorted
+    by (score, pad_id) descending, top ``limit``, score >= 0.35.
+    Blocked numpy instead of one Python dot per pad.
+    """
+    import numpy as np
+
+    from services.similarity import PAIRWISE_BLOCK_ROWS
+
+    if target is None:
+        return []
+    dim = len(target)
+    indexed = [
+        pad_id for pad_id, centre in centroids.items()
+        if pad_id != target_id and centre is not None and len(centre) == dim
+    ]
+    target_vec = np.asarray(target, dtype=np.float64)
+    scored = []
+    for start in range(0, len(indexed), PAIRWISE_BLOCK_ROWS):
+        block_ids = indexed[start:start + PAIRWISE_BLOCK_ROWS]
+        matrix = np.asarray(
+            [centroids[pad_id] for pad_id in block_ids], dtype=np.float64
+        )
+        for pad_id, score in zip(block_ids, (matrix @ target_vec).tolist()):
+            scored.append((score, pad_id))
+    scored.sort(key=lambda item: (item[0], item[1].int), reverse=True)
+    return [
+        {"pad_id": str(pad_id), "title": titles[pad_id],
+         "score": round(score, 3)}
+        for score, pad_id in scored[:limit] if score >= 0.35
+    ]
+
+
 async def _tool_similar_pads(
     args: SimilarPadsArgs, user_id: UUID, session: AsyncSession,
     bound_workspace_id: Optional[UUID] = None,
 ) -> SimilarPadsResult:
-    from collections import defaultdict
+    """Centroid-cosine neighbours of one pad, bounded (lot C).
 
+    Legacy: every chunk embedding of every owner pad loaded as JSONB
+    and averaged in Python -- the whole library, unbounded, per MCP
+    call. Now the centroids average and rank in SQL over pgvector
+    (``PadEmbedding.centroid_knn``: at most ``limit`` rows back),
+    with the exact legacy ranking rebuilt from a streamed cursor
+    when a chunk has no pgvector copy or off PostgreSQL. Owner-only
+    scope, workspace scope and the 0.35 floor are unchanged; the
+    heavy scan runs under the process-wide similarity semaphore.
+    """
     from database.models.embedding_model import PadEmbedding
-    from services.similarity import centroid, cosine
+    from services.similarity import CentroidAccumulator, heavy_similarity_slot
 
     try:
         target_id = UUID(args["pad_id"])
     except (ValueError, TypeError):
         raise ValueError("invalid pad_id")
     scope = await _workspace_scope(args, user_id, session, bound_workspace_id)
-    conditions = [PadStore.owner_id == user_id, PadStore.deleted_at.is_(None)]
-    if scope is not None:
-        # Scoped: target and candidates all live in the workspace.
-        conditions.append(PadStore.workspace_id == scope)
-    rows = (await session.execute(
-        sa_select(PadEmbedding.pad_id, PadEmbedding.embedding, PadStore.display_name)
-        .join(PadStore, PadStore.id == PadEmbedding.pad_id)
-        .where(*conditions)
-    )).all()
-    vectors: dict[UUID, list] = defaultdict(list)
-    titles: dict[UUID, str] = {}
-    for pad_id, embedding, title in rows:
-        if embedding:
-            vectors[pad_id].append(embedding)
-            titles[pad_id] = title
-    target = centroid(vectors.get(target_id, []))
-    if target is None:
-        return {"similar": []}
-    scored = []
-    for pad_id, pad_vectors in vectors.items():
-        if pad_id == target_id:
-            continue
-        c = centroid(pad_vectors)
-        if c is not None:
-            scored.append((cosine(target, c), pad_id))
-    scored.sort(reverse=True)
-    limit = int(args.get("limit") or 5)
-    return {
-        "similar": [
-            {"pad_id": str(pid), "title": titles[pid], "score": round(score, 3)}
-            for score, pid in scored[:limit] if score >= 0.35
-        ]
-    }
+    limit = max(1, min(20, int(args.get("limit") or 5)))
 
+    async with heavy_similarity_slot():
+        bind = session.bind
+        if bind is not None and bind.dialect.name == "postgresql":
+            try:
+                rows, complete, target_indexed = (
+                    await PadEmbedding.centroid_knn(
+                        session, user_id, target_id, limit,
+                        workspace_id=scope,
+                    )
+                )
+            except Exception:
+                # pgvector unavailable at query time: degrade to the
+                # streamed exact ranking instead of failing the tool.
+                logger.warning(
+                    "similar_pads pgvector path failed; streamed fallback",
+                    exc_info=True,
+                )
+                await session.rollback()
+                rows, complete, target_indexed = [], False, True
+            if complete:
+                if not target_indexed:
+                    return {"similar": []}
+                return {
+                    "similar": [
+                        {"pad_id": str(row.pad_id),
+                         "title": row.display_name,
+                         "score": round(float(row.score), 3)}
+                        for row in rows
+                    ]
+                }
+
+        # Streamed exact fallback: per-pad centroid accumulators,
+        # one cursor batch of JSONB embeddings in RAM at a time.
+        accumulators: dict[UUID, CentroidAccumulator] = {}
+        titles: dict[UUID, str] = {}
+        async for row in PadEmbedding.stream_owner_embeddings(
+            session, user_id, workspace_id=scope
+        ):
+            if row.embedding:
+                accumulator = accumulators.get(row.pad_id)
+                if accumulator is None:
+                    accumulator = accumulators[row.pad_id] = (
+                        CentroidAccumulator()
+                    )
+                accumulator.add(row.embedding)
+                titles[row.pad_id] = row.display_name
+        centroids = {
+            pad_id: accumulator.centroid()
+            for pad_id, accumulator in accumulators.items()
+        }
+        return {
+            "similar": _rank_similar_centroids(
+                centroids.get(target_id), centroids, titles,
+                target_id, limit,
+            )
+        }
 
 async def _tool_append_to_pad(
     args: AppendToPadArgs, user_id: UUID, session: AsyncSession,

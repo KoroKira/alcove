@@ -5,7 +5,7 @@ from uuid import UUID
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Column, Float, ForeignKey, Index, Integer, String, Text,
-    func, text as sa_text, delete, select,
+    func, text as sa_text, delete, select, type_coerce,
 )
 from sqlalchemy import UUID as SQLUUID
 from sqlalchemy.dialects.postgresql import JSONB
@@ -26,6 +26,11 @@ def valid_vector(vec) -> bool:
 
 def vector_literal(vec) -> str:
     return "[" + ",".join(repr(float(x)) for x in vec) + "]"
+
+
+def type_coerce_avg(column):
+    """avg(embedding_vec) typed as vector(768) for pgvector operators."""
+    return type_coerce(func.avg(column), Vector(EMBEDDING_DIM))
 
 
 class PadEmbedding(Base, BaseModel):
@@ -318,6 +323,241 @@ class PadEmbedding(Base, BaseModel):
                 exclude_pad_id=exclude_pad_id, include_chunk_text=False,
             )
         )).all()
+
+    # --- Lot C: bounded centroids (duplicates/clusters/ingest/graph/
+    # similar_pads). The legacy loaders shipped every chunk's JSONB
+    # embedding to Python and averaged there (2,000 pads scanned for
+    # duplicates/clusters/ingest, the whole library for MCP
+    # similar_pads). Centroids now average in SQL over the pgvector
+    # column -- one bounded row per pad -- and the JSONB path only
+    # survives as a streamed fallback for chunks with no pgvector
+    # copy (wrong dimension at write time), accumulated batch by
+    # batch by the caller, never materialised whole.
+
+    @classmethod
+    def _centroids_stmt(cls, pad_ids, max_chunks=None):
+        stmt = (
+            select(
+                cls.pad_id,
+                type_coerce_avg(cls.embedding_vec).label("centroid"),
+                func.count().label("chunks"),
+                func.count(cls.embedding_vec).label("vec_chunks"),
+            )
+            .where(cls.pad_id.in_(list(pad_ids)))
+        )
+        if max_chunks is not None:
+            stmt = stmt.where(cls.chunk_index < max_chunks)
+        return stmt.group_by(cls.pad_id).order_by(cls.pad_id)
+
+    @classmethod
+    async def pad_centroids(cls, session: AsyncSession, pad_ids,
+                            max_chunks=None):
+        """SQL centroids for ``pad_ids``: ``(centroids, complete)``.
+
+        ``centroids`` maps pad_id -> raw avg(embedding_vec) list (not
+        unit-normalised; the caller normalises, as ``centroid()``
+        did). ``complete`` is False when any chunk in scope has no
+        pgvector copy: its JSONB vector would have counted in the
+        legacy centroid, so the caller must fall back to the streamed
+        JSONB accumulation to stay exact. At most one row per pad
+        ever leaves the database. PostgreSQL only -- callers check
+        the dialect and stream on anything else.
+        """
+        pad_ids = list(pad_ids)
+        if not pad_ids:
+            return {}, True
+        rows = (await session.execute(
+            cls._centroids_stmt(pad_ids, max_chunks)
+        )).all()
+        centroids = {}
+        complete = True
+        for row in rows:
+            if int(row.vec_chunks) != int(row.chunks):
+                complete = False
+            if row.centroid is not None:
+                centroids[row.pad_id] = list(row.centroid)
+        return centroids, complete
+
+    @classmethod
+    async def embedding_fingerprint(cls, session: AsyncSession, pad_ids,
+                                    max_chunks=None):
+        """(chunk count, max updated_at) over ``pad_ids``.
+
+        Cheap cache key component for suggestion results: any
+        reindex (delete + insert) moves the count or the timestamp.
+        """
+        pad_ids = list(pad_ids)
+        if not pad_ids:
+            return (0, None)
+        stmt = select(func.count(), func.max(cls.updated_at)).where(
+            cls.pad_id.in_(pad_ids)
+        )
+        if max_chunks is not None:
+            stmt = stmt.where(cls.chunk_index < max_chunks)
+        row = (await session.execute(stmt)).one()
+        return (int(row[0]), row[1])
+
+    @classmethod
+    def _stream_pad_embeddings_stmt(cls, pad_ids, max_chunks=None):
+        stmt = (
+            select(cls.pad_id, cls.embedding)
+            .where(cls.pad_id.in_(list(pad_ids)))
+            .order_by(cls.pad_id, cls.chunk_index, cls.id)
+        )
+        if max_chunks is not None:
+            stmt = stmt.where(cls.chunk_index < max_chunks)
+        return stmt
+
+    @classmethod
+    async def stream_pad_embeddings(cls, session: AsyncSession, pad_ids,
+                                    max_chunks=None, batch_size: int = 256):
+        """Stream JSONB embeddings for ``pad_ids``, one batch in RAM.
+
+        Fallback for ``pad_centroids`` when a chunk has no pgvector
+        copy (or off PostgreSQL): the caller accumulates per-pad sums
+        and discards each batch. ``chunk_text`` is never selected.
+        Order is (pad_id, chunk_index) so the first vector of a pad --
+        which fixes the legacy centroid dimension -- is deterministic.
+        """
+        stmt = cls._stream_pad_embeddings_stmt(
+            pad_ids, max_chunks
+        ).execution_options(yield_per=batch_size)
+        result = await session.stream(stmt)
+        async for row in result:
+            yield row
+
+    @classmethod
+    def _owner_conditions(cls, owner_id, workspace_id=None):
+        from .pad_model import PadStore
+
+        conditions = [
+            PadStore.owner_id == owner_id,
+            PadStore.deleted_at.is_(None),
+        ]
+        if workspace_id is not None:
+            conditions.append(PadStore.workspace_id == workspace_id)
+        return conditions
+
+    @classmethod
+    def _centroid_knn_stmt(cls, owner_id, target_pad_id, limit,
+                           workspace_id=None, min_score: float = 0.35):
+        """Centroid-cosine KNN for MCP similar_pads, bounded in SQL.
+
+        Legacy semantics: centroid = mean of all chunk vectors of a
+        pad (unit-normalised), score = cosine between centroids,
+        owner-only scope (deleted excluded, optional workspace for
+        target and candidates alike), target excluded, best ``limit``
+        with score >= ``min_score``. Here both centroids average in
+        SQL over ``embedding_vec`` and only ``limit`` (pad_id, title,
+        score) rows leave the database. Zero centroids have no
+        cosine direction (legacy ``centroid()`` returned None for
+        them) and are filtered with ``vector_norm``. Ties break by
+        pad_id descending, the legacy ``sorted(reverse=True)`` order
+        on (score, pad_id) tuples.
+        """
+        from .pad_model import PadStore
+
+        conditions = cls._owner_conditions(owner_id, workspace_id)
+        target = (
+            select(
+                type_coerce_avg(cls.embedding_vec).label("centroid"),
+                func.count().label("chunks"),
+                func.count(cls.embedding_vec).label("vec_chunks"),
+            )
+            .join(PadStore, PadStore.id == cls.pad_id)
+            .where(cls.pad_id == target_pad_id, *conditions)
+            .subquery()
+        )
+        candidates = (
+            select(
+                cls.pad_id.label("pad_id"),
+                PadStore.display_name.label("display_name"),
+                type_coerce_avg(cls.embedding_vec).label("centroid"),
+                func.count().label("chunks"),
+                func.count(cls.embedding_vec).label("vec_chunks"),
+            )
+            .join(PadStore, PadStore.id == cls.pad_id)
+            .where(cls.pad_id != target_pad_id, *conditions)
+            .group_by(cls.pad_id, PadStore.display_name)
+            .subquery()
+        )
+        distance = candidates.c.centroid.op("<=>", return_type=Float)(
+            target.c.centroid
+        )
+        score = (1 - distance).label("score")
+        return (
+            select(candidates.c.pad_id, candidates.c.display_name, score)
+            .select_from(candidates.join(target, sa_text("true")))
+            .where(
+                target.c.centroid.is_not(None),
+                func.vector_norm(target.c.centroid) > 0,
+                func.vector_norm(candidates.c.centroid) > 0,
+                score >= min_score,
+            )
+            .order_by(score.desc(), candidates.c.pad_id.desc())
+            .limit(limit)
+        )
+
+    @classmethod
+    async def centroid_knn(cls, session: AsyncSession, owner_id,
+                           target_pad_id, limit: int, workspace_id=None,
+                           min_score: float = 0.35):
+        """``(rows, complete, target_indexed)`` for similar_pads.
+
+        ``complete`` is False when any chunk in the owner/workspace
+        scope (target included) has no pgvector copy -- the SQL
+        centroid would silently drop it where the legacy JSONB
+        centroid counted it, so the caller falls back to the streamed
+        exact ranking. The anomaly count is one aggregate query; the
+        KNN itself is ``_centroid_knn_stmt``.
+        """
+        from .pad_model import PadStore
+
+        conditions = cls._owner_conditions(owner_id, workspace_id)
+        counts = (await session.execute(
+            select(
+                func.count(),
+                func.count(cls.embedding_vec),
+                func.count().filter(cls.pad_id == target_pad_id),
+            )
+            .join(PadStore, PadStore.id == cls.pad_id)
+            .where(*conditions)
+        )).one()
+        total, vec_total, target_chunks = (int(c) for c in counts)
+        if target_chunks == 0:
+            return [], True, False
+        if vec_total != total:
+            return [], False, True
+        rows = (await session.execute(
+            cls._centroid_knn_stmt(
+                owner_id, target_pad_id, limit, workspace_id, min_score
+            )
+        )).all()
+        return rows, True, True
+
+    @classmethod
+    async def stream_owner_embeddings(cls, session: AsyncSession, owner_id,
+                                      workspace_id=None,
+                                      batch_size: int = 256):
+        """Stream (pad_id, embedding, display_name) for an owner scope.
+
+        Streamed fallback of ``centroid_knn`` with the exact legacy
+        boundary (owner only, deleted excluded, optional workspace);
+        the caller accumulates centroids batch by batch.
+        ``chunk_text`` is never selected.
+        """
+        from .pad_model import PadStore
+
+        stmt = (
+            select(cls.pad_id, cls.embedding, PadStore.display_name)
+            .join(PadStore, PadStore.id == cls.pad_id)
+            .where(*cls._owner_conditions(owner_id, workspace_id))
+            .order_by(cls.pad_id, cls.chunk_index, cls.id)
+            .execution_options(yield_per=batch_size)
+        )
+        result = await session.stream(stmt)
+        async for row in result:
+            yield row
 
     @classmethod
     async def semantic_top_chunks(

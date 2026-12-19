@@ -286,69 +286,44 @@ async def ingest_suggestions(
     body: IngestSuggestionsRequest,
     user: UserSession = Depends(require_auth),
 ):
-    from collections import defaultdict
-
     import httpx
-    from sqlalchemy import select as sa_select
 
     from database.database import async_session
-    from database.models.embedding_model import PadEmbedding
-    from database.models.pad_model import PadStore
     from services.ingest_suggestions import build_suggestions
-    from services.similarity import MAX_PADS_SCANNED, PadInfo, centroid
+    from services.pad_centroids import centroids_for_pads, load_owner_pads
+    from services.similarity import heavy_similarity_slot
 
     title = body.title[:200]
     content = body.markdown[:20000]
-    async with async_session() as session:
-        from sqlalchemy.orm import defer as _defer
-
-        stmt = (
-            sa_select(PadStore)
-            .where(PadStore.owner_id == user.id, PadStore.deleted_at.is_(None))
-            .order_by(PadStore.updated_at.desc())
-            .limit(MAX_PADS_SCANNED)
-            # PadInfo below is metadata-only; never load up to
-            # MAX_PADS_SCANNED full pad bodies for suggestions
-            # (OOM audit 2026-12-19).
-            .options(
-                _defer(PadStore.data), _defer(PadStore.preview_prefix),
-                _defer(PadStore.wikilinks),
+    # Lot C: metadata projection (never the ``data`` blob of up to
+    # 2,000 pads) + SQL centroids with streamed JSONB fallback,
+    # under the process-wide heavy-similarity semaphore. Same scan
+    # boundary/cap/order as the legacy full-row load.
+    async with heavy_similarity_slot():
+        async with async_session() as session:
+            scanned, _fingerprint = await load_owner_pads(session, user.id)
+            pads = [
+                pad for pad in scanned
+                if pad.id != (body.exclude_pad_id or "")
+            ]
+            centroids = await centroids_for_pads(
+                session, [uuid.UUID(pad.id) for pad in scanned]
             )
+
+        # Best-effort semantic query vector; without Ollama the lexical
+        # fallback in build_suggestions still answers, labelled as such.
+        # Not charged to the AI quota: one small embedding per ingest, and a
+        # 429 here would only punish the preview the user is looking at.
+        query_vector = None
+        if centroids:
+            from services.pad_indexing import embed
+
+            async with httpx.AsyncClient(timeout=4) as client:
+                query_vector = await embed(f"{title}\n{content[:2000]}", client)
+
+        return await run_in_threadpool(
+            build_suggestions, pads, centroids, title, content, query_vector,
         )
-        stores = (await session.execute(stmt)).scalars().all()
-        pads = [
-            PadInfo(s.id, s.display_name, s.folder, s.tags, s.source_url)
-            for s in stores if str(s.id) != (body.exclude_pad_id or "")
-        ]
-        vectors: dict[str, list] = defaultdict(list)
-        if stores:
-            emb_stmt = sa_select(PadEmbedding.pad_id, PadEmbedding.embedding).where(
-                PadEmbedding.pad_id.in_([s.id for s in stores])
-            )
-            for pad_id, embedding in (await session.execute(emb_stmt)).all():
-                if embedding:
-                    vectors[str(pad_id)].append(embedding)
-    centroids = {}
-    for pad_id, rows in vectors.items():
-        centre = centroid(rows)
-        if centre is not None:
-            centroids[pad_id] = centre
-
-    # Best-effort semantic query vector; without Ollama the lexical
-    # fallback in build_suggestions still answers, labelled as such.
-    # Not charged to the AI quota: one small embedding per ingest, and a
-    # 429 here would only punish the preview the user is looking at.
-    query_vector = None
-    if centroids:
-        from services.pad_indexing import embed
-
-        async with httpx.AsyncClient(timeout=4) as client:
-            query_vector = await embed(f"{title}\n{content[:2000]}", client)
-
-    return await run_in_threadpool(
-        build_suggestions, pads, centroids, title, content, query_vector,
-    )
-
 
 # ── PDF ─────────────────────────────────────────────────────────────────────
 
