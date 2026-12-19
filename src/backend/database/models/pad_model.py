@@ -6,7 +6,7 @@ from datetime import datetime
 
 from sqlalchemy import Column, String, Text, Boolean, ForeignKey, Index, UUID as SQLUUID, select, update, func, ARRAY, DateTime, text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import relationship, Mapped
+from sqlalchemy.orm import deferred, relationship, Mapped
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from domain.json_types import JsonObject
@@ -59,6 +59,31 @@ class PadStore(Base, BaseModel):
             text("(lower(display_name)) gin_trgm_ops"),
             postgresql_using="gin",
         ),
+        # Materialized search text (2026-12-19, common-word lot):
+        # trigram GIN on the search_text column below, so the
+        # candidate recheck detoasts that lz4 column instead of
+        # extracting + lowering the JSONB content per candidate
+        # (measured on the real library: 'projet' 1,222 trigram
+        # candidates rechecked in ~2.7 s on the expression, the
+        # bitmap index scan itself is <10 ms). Declared here so a
+        # fresh create_all bootstrap gets them; the migration
+        # builds them CONCURRENTLY on existing databases.
+        Index(
+            "ix_pads_search_text_trgm",
+            "search_text",
+            postgresql_using="gin",
+            postgresql_ops={"search_text": "gin_trgm_ops"},
+        ),
+        # Reader guard: any unmaterialized row forces the legacy
+        # expression path, so the check must stay index-only.
+        Index(
+            "ix_pads_search_text_null",
+            "id",
+            postgresql_where=text("search_text IS NULL"),
+        ),
+        # Ordered candidate scan (oldest-first results): batch
+        # cursor over (created_at, id) without a sort per batch.
+        Index("ix_pads_created_at_id", "created_at", "id"),
         {"schema": SCHEMA_NAME}
     )
 
@@ -134,6 +159,23 @@ class PadStore(Base, BaseModel):
     wikilinks_computed = Column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
+    # Search text materialized (2026-12-19, common-word lot): the
+    # exact expression application.pads.search_text_expression()
+    # builds per query -- lower(document content), lower(data::text)
+    # for other pad types -- stored once by the
+    # pads_search_text_refresh trigger below on every insert / data
+    # update, lz4-compressed where the PostgreSQL build supports it.
+    # The dashboard search recheck then detoasts this column
+    # (~0.1 ms per candidate on the fixture) instead of extracting
+    # and lowering the JSONB content (~1.7-2.2 ms per candidate on
+    # the real 5,320-pad library, 2.7 s for 'projet' and 6.5-6.9 s
+    # for 'document', whose bitmap index scans take <10 ms).
+    # NULL = not materialized yet (pre-migration row, trigger-less
+    # bootstrap): readers keep the legacy expression path, so
+    # results are identical either way. Deferred: the column
+    # duplicates the pad text, so entity selects must never load it
+    # implicitly; only explicit column selects in search read it.
+    search_text = deferred(Column(Text, nullable=True, default=None))
     # Soft deletion preserves pad contents and history until the owner restores it.
     deleted_at = Column(DateTime(timezone=True), nullable=True, default=None)
     # Multi-workspace (#62 strict): the pad's single home, NOT NULL
@@ -388,6 +430,73 @@ _sa_event.listen(
         "BEFORE INSERT OR UPDATE OF data, pad_type ON pad_ws.pads "
         "FOR EACH ROW EXECUTE FUNCTION pad_ws.pads_wikilinks_refresh()"
     ).execute_if(dialect="postgresql"),
+)
+
+
+# Search-text materialization trigger (2026-12-19, common-word lot).
+# The expression is byte-identical to
+# application.pads.search_text_expression(), which is what makes the
+# column a pure cache: same LIKE superset, same match_pad()
+# verification, same results. lz4 column compression is attempted
+# in a DO block and silently skipped where the PostgreSQL build
+# lacks it (the column then keeps the default pglz compression:
+# correct, just a slower recheck). Declared as after_create DDL so
+# a fresh create_all bootstrap gets the trigger; existing databases
+# get it from migration f90c0ffee013 (frozen copy there).
+# PostgreSQL only: SQLite test harnesses keep search_text NULL and
+# readers fall back to the legacy expression path.
+_SEARCH_TEXT_FUNCTION_SQL = r"""
+CREATE OR REPLACE FUNCTION pad_ws.pads_search_text_refresh() RETURNS trigger
+LANGUAGE plpgsql AS $func$
+BEGIN
+    IF NEW.pad_type = 'document' THEN
+        NEW.search_text := lower(coalesce(NEW.data ->> 'content', ''));
+    ELSE
+        NEW.search_text := lower(NEW.data::text);
+    END IF;
+    RETURN NEW;
+END;
+$func$
+"""
+
+_SEARCH_TEXT_COMPRESSION_SQL = r"""
+DO $do$
+BEGIN
+    BEGIN
+        ALTER TABLE pad_ws.pads
+            ALTER COLUMN search_text SET COMPRESSION lz4;
+    EXCEPTION WHEN OTHERS THEN
+        RAISE NOTICE 'search_text lz4 compression unavailable';
+    END;
+END
+$do$
+"""
+
+_sa_event.listen(
+    PadStore.__table__,
+    "after_create",
+    _DDL(_SEARCH_TEXT_FUNCTION_SQL).execute_if(dialect="postgresql"),
+)
+_sa_event.listen(
+    PadStore.__table__,
+    "after_create",
+    _DDL(
+        "DROP TRIGGER IF EXISTS pads_search_text_refresh ON pad_ws.pads"
+    ).execute_if(dialect="postgresql"),
+)
+_sa_event.listen(
+    PadStore.__table__,
+    "after_create",
+    _DDL(
+        "CREATE TRIGGER pads_search_text_refresh "
+        "BEFORE INSERT OR UPDATE OF data, pad_type ON pad_ws.pads "
+        "FOR EACH ROW EXECUTE FUNCTION pad_ws.pads_search_text_refresh()"
+    ).execute_if(dialect="postgresql"),
+)
+_sa_event.listen(
+    PadStore.__table__,
+    "after_create",
+    _DDL(_SEARCH_TEXT_COMPRESSION_SQL).execute_if(dialect="postgresql"),
 )
 
 

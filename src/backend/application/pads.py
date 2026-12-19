@@ -2,13 +2,14 @@
 
 import re
 from copy import deepcopy
+from types import SimpleNamespace
 from typing import List, Optional, Tuple, Union
 from typing_extensions import TypedDict
 from uuid import UUID
 
 from datetime import datetime, timezone
 
-from sqlalchemy import String, and_, case, cast, exists, func, or_, select, text
+from sqlalchemy import String, and_, any_, case, cast, exists, func, or_, select, text
 from sqlalchemy.orm import defer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,6 +24,23 @@ from domain.user import User
 from domain.folder_names import normalize_folder_names
 from services.pad_preview import build_pad_summary
 from services.pad_search import like_pattern, match_pad, prefilter_safe
+
+# Common-word search bounds (2026-12-19). The materialized
+# search_text candidate probe is attempted with a statement timeout:
+# distinctive/absent terms finish far below it (20-90 ms on the real
+# library), while a dense term whose trigram candidate set is huge
+# ('document': 4,117 candidates) would otherwise spend the whole
+# LIKE recheck enumerating matches the caller never sees (limit
+# <= 100 on the dashboard, oldest first), and a sparse-but-deep
+# term ('projet': 1,222 candidates, 91 matches) would spend it on
+# false-positive rechecks. On timeout the dense path enumerates
+# exact substring candidates with a parallel strpos scan over the
+# materialized column (fixture, 5,320 pads, end to end: ~0.77 s
+# median for 'projet', ~0.39 s for 'document'), so the worst
+# case stays that
+# scan plus verification, never the legacy JSONB recheck.
+SEARCH_PROBE_TIMEOUT_MS = 100
+SEARCH_PARALLEL_WORKERS = 6
 
 
 class MeDict(TypedDict):
@@ -154,6 +172,41 @@ async def execute_rows_with_timeout(session, stmt, timeout_ms):
         if code != "57014":
             raise
         return None
+
+
+async def execute_rows_with_parallel_scan(session, stmt, workers):
+    """Execute ``stmt`` with parallel seq-scan settings, restored after.
+
+    The readable-filter EXISTS subplans make the planner refuse a
+    parallel scan, so callers restrict the statement to a readable
+    id array instead; this helper only flips the planner GUCs for
+    the one statement (SET LOCAL semantics via set_config, previous
+    values restored before the savepoint is released).
+    """
+    settings = {
+        "max_parallel_workers_per_gather": str(int(workers)),
+        "parallel_setup_cost": "0",
+        "parallel_tuple_cost": "0",
+        "min_parallel_table_scan_size": "0",
+    }
+    async with session.begin_nested():
+        previous = {}
+        for name in settings:
+            previous[name] = (await session.execute(
+                text(f"SELECT current_setting('{name}')")
+            )).scalar_one()
+        for name, value in settings.items():
+            await session.execute(
+                text(f"SELECT set_config('{name}', :value, true)"),
+                {"value": value},
+            )
+        rows = (await session.execute(stmt)).all()
+        for name, value in previous.items():
+            await session.execute(
+                text(f"SELECT set_config('{name}', :value, true)"),
+                {"value": value},
+            )
+    return rows
 
 
 def live_data_text_condition(terms, *, fallback=False):
@@ -657,28 +710,38 @@ class PadQueryService:
         """Substring search, results identical to the legacy full scan.
 
         Ordering (created_at, then id for ties), the `limit` cut and
-        match_pad() verification are unchanged. What changed
-        (2026-12-19): for prefilter-safe queries PostgreSQL first
-        narrows the readable pads with the pg_trgm indexes on the
-        search-text expression / lower(display_name), so a query no
-        longer loads the whole library into Python (6.9-8.5 s on the
-        real 5,320-pad library). Unsafe queries (see
+        match_pad() verification are unchanged in every path below;
+        only candidate generation differs. Unsafe queries (see
         services.pad_search.prefilter_safe) keep the legacy scan.
 
-        Measured on the real library after building the index
-        (aggregate timings only): a distinctive term probes in
-        20-90 ms; a common French word whose trigrams are ubiquitous
-        ('projet', 1,221 trigram candidates) probes in ~2.7 s; a term
-        present in most pads ('document', 3,591 matches) rechecks in
-        ~6.5 s, i.e. the legacy cost. An ordered dense scan was tried
-        and rejected on real data: results are oldest-first while the
-        bulk corpus is newest, so it detoasted most of the library
-        before reaching 50 matches (7.5 s). Candidate `data` is
-        therefore fetched in ordered batches and verification stops
-        at `limit`, so a common term never transfers every match.
+        History, measured on the real 5,320-pad / 1.39 GB library
+        (aggregate timings only): loading every pad into Python took
+        6.9-8.5 s. The pg_trgm expression index (f75c0ffee008) made
+        distinctive terms probe in 20-90 ms and absent terms in
+        ~15 ms, but a common word still rechecked every trigram
+        candidate by extracting + lowering its JSONB content:
+        'projet' (1,222 candidates, 91 matches, first match at rank
+        1,481 in result order) took ~2.7 s and 'document' (4,117
+        candidates, 3,591 matches, 100th match at rank 204) took
+        ~6.5-6.9 s, while both bitmap index scans take <10 ms and
+        ordering is a few ms. Neither pure strategy wins: candidate
+        enumeration wastes the recheck on matches past the limit,
+        an ordered scan detoasts the whole library when matches are
+        deep ('projet').
+
+        Current path (f90c0ffee013): the search text is materialized
+        in the lz4 `search_text` column, so a candidate recheck
+        detoasts that column instead of the JSONB content. The
+        candidate probe runs under SEARCH_PROBE_TIMEOUT_MS; on
+        timeout (dense trigram candidate set) exact substring
+        candidates are enumerated by a parallel strpos scan over
+        the readable pads' search_text, ordered in Python from the
+        readable id list, and verified in batches as before.
+        Unmaterialized rows (search_text NULL anywhere) keep the
+        legacy expression path below, unchanged.
         """
         query = query.strip().lower()
-        if len(query) < 2:
+        if len(query) < 2 or limit < 1:
             return []
         if not prefilter_safe(query):
             stores = await self.list_accessible_stores(
@@ -688,14 +751,102 @@ class PadQueryService:
 
         pattern = like_pattern(query)
         readable = self.readable_filter(user_id, workspace_id)
-        like = or_(
-            search_text_expression().like(pattern, escape="\\"),
-            func.lower(PadStore.display_name).like(pattern, escape="\\"),
+        if await self._search_text_materialized():
+            return await self._search_materialized(
+                readable, pattern, query, limit
+            )
+        like = self._search_like(
+            pattern, search_text_expression(), PadStore.display_name
         )
         candidate_ids = list((await self.session.execute(
             select(PadStore.id).where(readable, like)
         )).scalars().all())
-        if not candidate_ids:
+        return await self._verify_ordered_candidate_ids(
+            readable, candidate_ids, query, limit
+        )
+
+    @staticmethod
+    def _search_like(pattern, search_column, name_column):
+        """Candidate condition: search text or title contains query."""
+        return or_(
+            search_column.like(pattern, escape="\\"),
+            func.lower(name_column).like(pattern, escape="\\"),
+        )
+
+    async def _search_text_materialized(self) -> bool:
+        """True when every pad carries the materialized search text.
+
+        One NULL anywhere forces the legacy expression path: a
+        per-row fallback condition would still recheck the
+        expression over every trigram candidate, defeating the
+        column. The partial index ix_pads_search_text_null keeps
+        this check index-only and instant once backfilled.
+        PostgreSQL only (the trigger and the statement timeout are
+        PostgreSQL features); SQLite harnesses keep the legacy path.
+        """
+        bind = self.session.get_bind()
+        if bind is None or bind.dialect.name != "postgresql":
+            return False
+        row = await self.session.execute(
+            select(PadStore.id)
+            .where(PadStore.search_text.is_(None))
+            .limit(1)
+        )
+        return row.first() is None
+
+    async def _search_materialized(self, readable, pattern, query, limit):
+        like = self._search_like(
+            pattern, PadStore.search_text, PadStore.display_name
+        )
+        probe = select(PadStore.id).where(readable, like)
+        rows = await execute_rows_with_timeout(
+            self.session, probe, SEARCH_PROBE_TIMEOUT_MS
+        )
+        if rows is not None:
+            return await self._verify_ordered_candidate_ids(
+                readable, [row[0] for row in rows], query, limit
+            )
+        return await self._search_dense(readable, pattern, query, limit)
+
+    async def _search_dense(self, readable, pattern, query, limit):
+        """Dense-term path: parallel strpos scan over search_text.
+
+        The readable ids are listed first (metadata only, ordered):
+        the EXISTS subplans in the readable filter would block a
+        parallel scan, and the ordered list doubles as the result
+        order for the candidate intersection. strpos is the exact
+        substring test on the already-lowercased column (the LIKE
+        pattern matcher scans false-positive candidates ~1.7x
+        slower on the fixture), and it needs no trigram recheck.
+        """
+        readable_ids = list((await self.session.execute(
+            select(PadStore.id)
+            .where(readable)
+            .order_by(PadStore.created_at, PadStore.id)
+        )).scalars().all())
+        if not readable_ids:
+            return []
+        stmt = select(PadStore.id).where(
+            PadStore.id == any_(readable_ids),
+            or_(
+                func.strpos(PadStore.search_text, query) > 0,
+                func.lower(PadStore.display_name).like(
+                    pattern, escape="\\"
+                ),
+            ),
+        )
+        rows = await execute_rows_with_parallel_scan(
+            self.session, stmt, SEARCH_PARALLEL_WORKERS
+        )
+        candidate_ids = {row[0] for row in rows}
+        ordered_ids = [pid for pid in readable_ids if pid in candidate_ids]
+        return await self._verify_candidate_ids(ordered_ids, query, limit)
+
+    async def _verify_ordered_candidate_ids(
+        self, readable, candidate_ids, query, limit
+    ):
+        """Order candidate ids, then verify in batches until limit."""
+        if not candidate_ids or limit < 1:
             return []
         # Order candidates without transferring their content, then
         # fetch `data` in batches until `limit` verified results.
@@ -704,16 +855,54 @@ class PadQueryService:
             .where(readable, PadStore.id.in_(candidate_ids))
             .order_by(PadStore.created_at, PadStore.id)
         )).scalars().all())
+        return await self._verify_candidate_ids(ordered_ids, query, limit)
+
+    async def _verify_candidate_ids(self, ordered_ids, query, limit):
+        """Fetch candidate content in ordered batches and verify.
+
+        Document pads fetch only their content string (the JSONB
+        decode of the whole `data` dict measurably dominates the
+        fetch for huge pads); other pad types fetch `data` as
+        before. A non-string document content yields NULL here and
+        match_pad() extracts "" from it, exactly as it does from
+        the raw dict.
+        """
         results: List[SearchResultDict] = []
         batch_size = max(limit, 50)
         for start in range(0, len(ordered_ids), batch_size):
             if len(results) >= limit:
                 break
             batch_ids = ordered_ids[start:start + batch_size]
-            stores = list((await self.session.execute(
-                select(PadStore).where(PadStore.id.in_(batch_ids))
-            )).scalars().all())
-            by_id = {store.id: store for store in stores}
+            rows = (await self.session.execute(
+                select(
+                    PadStore.id,
+                    PadStore.display_name,
+                    PadStore.pad_type,
+                    case(
+                        (and_(
+                            PadStore.pad_type == "document",
+                            func.jsonb_typeof(
+                                PadStore.data.op("->")("content")
+                            ) == "string",
+                        ), PadStore.data.op("->>")("content")),
+                        else_=None,
+                    ).label("content"),
+                    case(
+                        (PadStore.pad_type != "document", PadStore.data),
+                        else_=None,
+                    ).label("data"),
+                ).where(PadStore.id.in_(batch_ids))
+            )).all()
+            by_id = {
+                row.id: SimpleNamespace(
+                    id=row.id,
+                    display_name=row.display_name,
+                    pad_type=row.pad_type,
+                    data=({"content": row.content}
+                          if row.pad_type == "document" else row.data),
+                )
+                for row in rows
+            }
             results.extend(self._verify_search_candidates(
                 [by_id[pid] for pid in batch_ids if pid in by_id],
                 query, limit - len(results),
