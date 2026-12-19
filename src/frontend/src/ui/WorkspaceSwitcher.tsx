@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Check, ChevronDown, Layers, Plus, Settings } from "lucide-react";
 import WorkspaceSettingsDialog from "./WorkspaceSettingsDialog";
 import { apiRequest } from "../api/client";
+import { invalidateSharedGet, sharedGet } from "../lib/sharedRequest";
 import {
   WORKSPACE_CHANGED_EVENT,
   getWorkspaceScope,
@@ -68,7 +69,7 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
 
   const load = useCallback(async () => {
     try {
-      const data = await apiRequest<WorkspaceList>("/api/workspaces");
+      const data = await sharedGet<WorkspaceList>("/api/workspaces");
       setItems(data.workspaces);
       // A persisted scope pointing at a deleted/revoked workspace
       // falls back to Tous instead of filtering everything out.
@@ -162,6 +163,7 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
     setWorkspaceScope(ws.id);
     try {
       await apiRequest(`/api/workspaces/${ws.id}/activate`, { method: "POST" });
+      invalidateSharedGet("/api/workspaces");
     } catch {
       setScopeId(previous);
       setWorkspaceScope(previous);
@@ -178,6 +180,7 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
         method: "POST",
         body: { name },
       });
+      invalidateSharedGet("/api/workspaces");
       setItems((prev) => [...prev, ws]);
       setScopeId(ws.id);
       setWorkspaceScope(ws.id);

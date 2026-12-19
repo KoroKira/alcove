@@ -420,7 +420,10 @@ const Dashboard: React.FC<Props> = ({
     { epoch: '', ids: new Set(), emptyLoaded: false },
   );
   useEffect(() => {
-    if (activeView !== 'pads') return;
+    // Wait for the pad list: firing with an empty desired set first
+    // (include_empty only) then again with the real cards doubled
+    // the previews request on every cold dashboard load.
+    if (activeView !== 'pads' || isLoadingTabs) return;
     if (fetchedPreviewsRef.current.epoch !== previewsEpoch) {
       fetchedPreviewsRef.current = { epoch: previewsEpoch, ids: new Set(), emptyLoaded: false };
     }
@@ -483,7 +486,7 @@ const Dashboard: React.FC<Props> = ({
   // desiredPreviewIds is captured through its key; t/toast are stable
   // enough for an error path, as in the former whole-library effect.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [desiredPreviewKey, previewsEpoch, activeView]);
+  }, [desiredPreviewKey, previewsEpoch, activeView, isLoadingTabs]);
   const groupedByDate = (): [string, Tab[]][] => {
     const dateField = (t: Tab) => (sortKey === 'created' ? t.createdAt : t.updatedAt);
     const map = new Map<string, Tab[]>();
