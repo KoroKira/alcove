@@ -20,6 +20,7 @@ AI_MAX_REQUEST_BYTES = int(os.getenv("AI_MAX_REQUEST_BYTES", "262144"))
 AI_MAX_MESSAGES = int(os.getenv("AI_MAX_MESSAGES", "40"))
 AI_MAX_CONTEXT_CHARS = int(os.getenv("AI_MAX_CONTEXT_CHARS", "120000"))
 AI_MAX_EMBED_CHARS = int(os.getenv("AI_MAX_EMBED_CHARS", "16000"))
+AI_MAX_EMBED_ITEMS = int(os.getenv("AI_MAX_EMBED_ITEMS", "64"))
 AI_UPSTREAM_TIMEOUT_SECONDS = float(os.getenv("AI_UPSTREAM_TIMEOUT_SECONDS", "180"))
 
 
@@ -53,6 +54,10 @@ def _validated_payload(raw: bytes, path: str) -> dict:
     elif path in {"/api/embed", "/api/embeddings"}:
         value = payload.get("input", payload.get("prompt", ""))
         values = value if isinstance(value, list) else [value]
+        if len(values) > AI_MAX_EMBED_ITEMS or sum(
+            len(str(item)) for item in values
+        ) > AI_MAX_EMBED_CHARS * AI_MAX_EMBED_ITEMS:
+            raise HTTPException(413, "Texte d'embedding trop volumineux")
         if any(len(str(item)) > AI_MAX_EMBED_CHARS for item in values):
             raise HTTPException(413, "Texte d'embedding trop volumineux")
     return payload
@@ -65,9 +70,34 @@ def _normalize_embedding_payload(payload: dict) -> dict:
     return normalized
 
 
+async def _read_body_capped(request: Request) -> bytes:
+    """Read the request body under AI_MAX_REQUEST_BYTES.
+
+    The declared Content-Length is checked before a single byte is
+    read, and the streamed read aborts as soon as the cap is crossed:
+    previously ``await request.body()`` buffered an unbounded body in
+    RAM and the size check in _validated_payload ran afterwards.
+    (The global ASGI body cap also applies; this tighter AI cap is
+    enforced here so the proxy never buffers past it.)"""
+    declared = request.headers.get("content-length")
+    if declared is not None:
+        try:
+            if int(declared) > AI_MAX_REQUEST_BYTES:
+                raise HTTPException(413, "Requête IA trop volumineuse")
+        except ValueError:
+            raise HTTPException(400, "Content-Length invalide") from None
+    chunks = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > AI_MAX_REQUEST_BYTES:
+            raise HTTPException(413, "Requête IA trop volumineuse")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 async def _forward(request: Request, path: str, stream: bool, user: UserSession):
-    raw = await request.body()
-    payload = _validated_payload(raw, path)
+    payload = _validated_payload(await _read_body_capped(request), path)
     return await _forward_payload(path, payload, stream, user)
 
 
@@ -113,7 +143,7 @@ async def _forward_payload(path: str, payload: dict, stream: bool, user: UserSes
 async def embeddings(request: Request, user: UserSession = Depends(require_auth)):
     # Convert cached legacy clients to Ollama's current /api/embed schema.
     payload = _normalize_embedding_payload(
-        _validated_payload(await request.body(), "/api/embeddings")
+        _validated_payload(await _read_body_capped(request), "/api/embeddings")
     )
     return await _forward_payload("/api/embed", payload, False, user)
 
@@ -125,6 +155,9 @@ async def embed(request: Request, user: UserSession = Depends(require_auth)):
 
 @router.post("/api/chat")
 async def chat(request: Request, user: UserSession = Depends(require_auth)):
-    raw = await request.body()
-    parsed = _validated_payload(raw, "/api/chat")
-    return await _forward(request, "/api/chat", bool(parsed.get("stream", False)), user)
+    # Parse/validate once, then forward the payload: _forward would
+    # re-read (and re-validate) the same body.
+    parsed = _validated_payload(await _read_body_capped(request), "/api/chat")
+    return await _forward_payload(
+        "/api/chat", parsed, bool(parsed.get("stream", False)), user
+    )

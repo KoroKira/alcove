@@ -41,9 +41,9 @@ from application.pads import PadQueryService
 from application.workspaces import resolve_workspace_scope
 
 from config import RAG_PGVECTOR
-from database.models.embedding_model import valid_vector
+from database.models.embedding_model import EMBEDDING_DIM, valid_vector
 from error_logging import log_best_effort_failure
-from services.rag_indexer import extract_text_from_pad, rank_rows
+from services.rag_indexer import extract_text_from_pad
 
 
 logger = logging.getLogger(__name__)
@@ -160,7 +160,14 @@ async def index_chunks(
 # ── KNN (client sends embedding, server ranks) ─────────────────────────────
 
 class KnnRequest(BaseModel):
-    query_embedding: List[float] = Field(..., min_length=1)
+    # Exactly the stored dimension: any other length used to fall
+    # through to the legacy path, which loaded every chunk embedding
+    # + text of the library into RAM (the related-pads OOM shape).
+    # Wrong dimension is a client bug: 422, never a full scan.
+    query_embedding: List[float] = Field(
+        ..., min_length=EMBEDDING_DIM, max_length=EMBEDDING_DIM
+    )
+    # Clamped to 1..50 in the endpoint (old clients keep working).
     top_k: int = 5
     # nomic cosines for unrelated French text measure 0.46-0.55; the old
     # 0.3 default fed the chat unrelated sources instead of no source.
@@ -294,6 +301,89 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
     return sorted(best.values(), key=lambda r: -r["score"])
 
 
+_KNN_MAX_TOP_K = 50
+_KNN_FALLBACK_BATCH = 256
+
+
+def _clamp_knn_top_k(top_k: int) -> int:
+    return min(max(top_k, 1), _KNN_MAX_TOP_K)
+
+
+def _rank_knn_batch(query_embedding, rows):
+    """Cosine-score one bounded batch of streamed chunk rows.
+
+    Returns [(score, pad_id, chunk_index, display_name)]; rows whose
+    stored embedding is not EMBEDDING_DIM (or is the zero vector)
+    are skipped, exactly like the pgvector path skips NULL
+    embedding_vec rows. chunk_text is never selected here."""
+    qn = math.sqrt(sum(x * x for x in query_embedding))
+    if qn == 0:
+        return []
+    scored = []
+    for row in rows:
+        emb = row.embedding
+        if not valid_vector(emb):
+            continue
+        rn = math.sqrt(sum(x * x for x in emb))
+        if rn == 0:
+            continue
+        score = sum(x * y for x, y in zip(query_embedding, emb)) / (qn * rn)
+        scored.append((score, row.pad_id, row.chunk_index, row.display_name))
+    return scored
+
+
+async def _knn_fallback_streamed(session, user_id, scope, query_embedding, top_k):
+    """Exact legacy KNN over streamed batches (bounded memory).
+
+    Replaces get_all_for_owner + rank_rows, which materialised every
+    readable chunk's JSONB embedding and chunk_text in the app
+    process. Only the current top_k candidates are retained; winner
+    chunk texts are fetched afterwards by (pad_id, chunk_index),
+    at most top_k rows. Same readable/workspace boundary as the
+    pgvector path; O(library) CPU is the documented fallback price.
+    """
+    best: list = []
+    batch: list = []
+
+    async def flush(rows):
+        if not rows:
+            return
+        scored = await run_in_threadpool(_rank_knn_batch, query_embedding, rows)
+        best.extend(scored)
+        best.sort(key=lambda item: -item[0])
+        del best[top_k:]
+
+    async for row in PadEmbedding.stream_for_owner(
+        session, user_id, scope, batch_size=_KNN_FALLBACK_BATCH
+    ):
+        batch.append(row)
+        if len(batch) >= _KNN_FALLBACK_BATCH:
+            await flush(batch)
+            batch = []
+    await flush(batch)
+    if not best:
+        return []
+    from sqlalchemy import and_, or_
+
+    rows = (await session.execute(
+        sa_select(PadEmbedding.pad_id, PadEmbedding.chunk_index,
+                  PadEmbedding.chunk_text)
+        .where(or_(*[
+            and_(PadEmbedding.pad_id == pad_id,
+                 PadEmbedding.chunk_index == chunk_index)
+            for _score, pad_id, chunk_index, _name in best
+        ]))
+    )).all()
+    texts = {(r.pad_id, r.chunk_index): r.chunk_text for r in rows}
+    return [
+        {"score": float(score), "pad_id": str(pad_id),
+         "pad_name": name,
+         "chunk_text": texts.get((pad_id, chunk_index), ""),
+         "match": "semantic"}
+        for score, pad_id, chunk_index, name in best
+    ]
+
+
 @router.post("/rag/knn")
 async def knn(
     body: KnnRequest,
@@ -307,29 +397,30 @@ async def knn(
     outranks a merely similar one, and no semantic hit below min_score is
     returned to fill the list.
     """
+    if not all(math.isfinite(x) for x in body.query_embedding):
+        raise HTTPException(422, "query_embedding must contain finite numbers")
+    top_k = _clamp_knn_top_k(body.top_k)
     scope = await _workspace_scope(session, user.id, body.workspace_id)
     semantic: list[dict] = []
-    if RAG_PGVECTOR and valid_vector(body.query_embedding):
+    if RAG_PGVECTOR:
         rows = await PadEmbedding.knn(
             session, user.id, body.query_embedding,
-            max(body.top_k * 4, body.top_k), workspace_id=scope,
+            top_k * 4, workspace_id=scope,
         )
         semantic = [
             {"score": round(float(r.score), 4), "pad_id": str(r.pad_id),
              "pad_name": r.display_name, "chunk_text": r.chunk_text,
              "match": "semantic"}
             for r in rows if r.score > body.min_score
-        ][:body.top_k]
+        ][:top_k]
     else:
-        rows = await PadEmbedding.get_all_for_owner(session, user.id, scope)
-        if rows:
-            scored = await run_in_threadpool(rank_rows, body.query_embedding, rows)
-            semantic = [
-                {"score": round(s, 4), "pad_id": str(r.pad_id),
-                 "pad_name": r.display_name, "chunk_text": r.chunk_text,
-                 "match": "semantic"}
-                for s, r in scored[:body.top_k] if s > body.min_score
-            ]
+        semantic = [
+            {**r, "score": round(r["score"], 4)}
+            for r in await _knn_fallback_streamed(
+                session, user.id, scope, body.query_embedding, top_k
+            )
+            if r["score"] > body.min_score
+        ]
     if not body.query:
         return {"results": semantic}
     merged: dict = {}
@@ -343,7 +434,7 @@ async def knn(
             # Exact words beat similarity for the same pad; keep the
             # excerpt that actually contains them for citation.
             merged[hit["pad_id"]] = {**hit, "score": hit["score"]}
-    results = sorted(merged.values(), key=lambda r: -r["score"])[:body.top_k]
+    results = sorted(merged.values(), key=lambda r: -r["score"])[:top_k]
     return {"results": results}
 
 

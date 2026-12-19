@@ -53,10 +53,12 @@ class OAuthStateRecord(TypedDict, total=False):
     code_verifier: str
     nonce: str
 
+import asyncio
 import base64
 import json
 import logging
 import secrets
+import threading
 import time
 import hashlib
 import jwt
@@ -65,6 +67,20 @@ import httpx
 from redis.asyncio import Redis as AsyncRedis
 
 logger = logging.getLogger(__name__)
+
+# JWKS clients are process-wide singletons keyed by certs URL. A Session
+# domain object is built per request, so an instance attribute meant a
+# fresh PyJWKClient (empty cache) on every authenticated request: the
+# signing-key lookup then did a synchronous urllib fetch of the Keycloak
+# certs document, with PyJWT's default 30 s timeout, on the event loop.
+# One shared client with key caching turns that into one fetch per
+# lifespan (plus a refetch when an unknown kid shows up, e.g. rotation),
+# and the 2 s timeout bounds the damage when Keycloak is unreachable:
+# auth fails closed fast instead of freezing every other request.
+JWKS_TIMEOUT_SECONDS = 2.0
+JWKS_CACHE_LIFESPAN_SECONDS = 3600
+_JWKS_CLIENTS: dict = {}
+_JWKS_CLIENTS_LOCK = threading.Lock()
 
 
 def generate_code_verifier() -> str:
@@ -97,7 +113,6 @@ class Session:
         """
         self.redis_client = redis_client
         self.oidc_config = oidc_config
-        self._jwks_client = None
 
     async def get(self, session_id: str) -> Optional[SessionData]:
         """
@@ -255,11 +270,28 @@ class Session:
             # Never log token material or claim values.
             logger.warning("ID token verification failed")
             return False
+        return self._nonce_claims_ok(claims, expected_nonce)
+
+    def _nonce_claims_ok(self, claims, expected_nonce: str) -> bool:
         azp = claims.get("azp")
         if azp is not None and azp != self.oidc_config['client_id']:
             return False
         actual = claims.get("nonce")
         return isinstance(actual, str) and secrets.compare_digest(actual, expected_nonce)
+
+    async def verify_id_token_nonce_async(
+        self, id_token: str, expected_nonce: str
+    ) -> bool:
+        """Async twin of verify_id_token_nonce: the (cached, 2 s-bounded)
+        JWKS lookup runs in a thread, never on the event loop."""
+        if not id_token or not expected_nonce:
+            return False
+        try:
+            claims = await self.verify_token(id_token)
+        except Exception:
+            logger.warning("ID token verification failed")
+            return False
+        return self._nonce_claims_ok(claims, expected_nonce)
 
     def get_token_url(self) -> str:
         """
@@ -273,44 +305,36 @@ class Session:
 
     def is_token_expired(self, token_data: SessionData, buffer_seconds: int = 30) -> bool:
         """
-        Check if the access token is expired.
+        Refresh hint only: is the stored access token at/past expiry?
 
-        Args:
-            token_data: The token data to check
-            buffer_seconds: Buffer time in seconds before actual expiration
+        Reads ``exp`` from the unverified payload -- no JWKS fetch, no
+        signature check. That is safe here because this only decides
+        whether to attempt a refresh; the caller verifies the signature
+        exactly once (verify_token, via UserSession.create) before
+        trusting any claim, and a forged far-future ``exp`` in the
+        server-side session record just defers to that check, which
+        rejects it. Previously this re-verified the full signature
+        (synchronous JWKS fetch included) and the caller then verified
+        it again to build the UserSession: two verifications and up to
+        two blocking fetches per request.
 
-        Returns:
-            True if the token is expired, False otherwise
+        Malformed/missing token or ``exp`` counts as expired so the
+        refresh path (and its failure handling) decides the outcome.
         """
         if token_data and token_data.get('dev_session'):
             return False
-
         if not token_data or 'access_token' not in token_data:
             return True
-            
         try:
-            # Get the signing key
-            jwks_client = self._get_jwks_client()
-            signing_key = jwks_client.get_signing_key_from_jwt(token_data['access_token'])
-            
-            # Decode with verification
-            decoded = jwt.decode(
+            payload = jwt.decode(
                 token_data['access_token'],
-                signing_key.key,
-                algorithms=["RS256"],
-                audience=self.oidc_config['client_id'],
-                issuer=f"{self.oidc_config['server_url']}/realms/{self.oidc_config['realm']}",
+                options={"verify_signature": False},
             )
-            
-            # Check expiration
-            exp_time = decoded.get('exp', 0)
-            current_time = time.time()
-            return current_time + buffer_seconds >= exp_time
-        except jwt.ExpiredSignatureError:
+            exp_time = float(payload.get('exp', 0))
+        except (jwt.InvalidTokenError, ValueError, TypeError, AttributeError):
+            logger.debug("Stored access token has no readable exp; treating as expired")
             return True
-        except Exception:
-            logger.exception("Error checking token expiration")
-            return True
+        return time.time() + buffer_seconds >= exp_time
 
     async def refresh_token(self, session_id: str, token_data: SessionData) -> Tuple[bool, SessionData]:
         """
@@ -359,17 +383,55 @@ class Session:
             return False, token_data
 
     def _get_jwks_client(self) -> PyJWKClient:
-        """
-        Get or create a PyJWKClient for token verification.
+        """The process-wide JWKS client for this realm's certs URL.
 
-        Returns:
-            The JWKs client
+        Shared across every per-request Session instance (see the
+        module-level note): keys are cached for
+        JWKS_CACHE_LIFESPAN_SECONDS, an unknown kid triggers one
+        bounded refetch, and every fetch times out after
+        JWKS_TIMEOUT_SECONDS instead of PyJWT's 30 s default.
         """
-        if self._jwks_client is None:
-            base = self.oidc_config.get('internal_server_url') or self.oidc_config['server_url']
-            jwks_url = f"{base}/realms/{self.oidc_config['realm']}/protocol/openid-connect/certs"
-            self._jwks_client = PyJWKClient(jwks_url)
-        return self._jwks_client
+        base = self.oidc_config.get('internal_server_url') or self.oidc_config['server_url']
+        jwks_url = f"{base}/realms/{self.oidc_config['realm']}/protocol/openid-connect/certs"
+        with _JWKS_CLIENTS_LOCK:
+            client = _JWKS_CLIENTS.get(jwks_url)
+            if client is None:
+                client = PyJWKClient(
+                    jwks_url,
+                    cache_keys=True,
+                    lifespan=JWKS_CACHE_LIFESPAN_SECONDS,
+                    timeout=JWKS_TIMEOUT_SECONDS,
+                )
+                _JWKS_CLIENTS[jwks_url] = client
+            return client
+
+    def _decode_verified(self, token: str, signing_key) -> dict:
+        return jwt.decode(
+            token,
+            signing_key.key,
+            algorithms=["RS256"],
+            audience=self.oidc_config['client_id'],
+            issuer=f"{self.oidc_config['server_url']}/realms/{self.oidc_config['realm']}",
+        )
+
+    def verify_token_sync(self, token: str) -> dict:
+        """Verify signature/issuer/audience/expiry, return the claims.
+
+        Synchronous: only for non-async callers. The JWKS lookup is
+        cache-served in steady state and bounded to
+        JWKS_TIMEOUT_SECONDS when it does fetch. Async callers must
+        use verify_token so a fetch never blocks the event loop.
+        """
+        signing_key = self._get_jwks_client().get_signing_key_from_jwt(token)
+        return self._decode_verified(token, signing_key)
+
+    async def verify_token(self, token: str) -> dict:
+        """Async verify_token_sync: the signing-key lookup (the only
+        part that can do network I/O) runs in a worker thread."""
+        signing_key = await asyncio.to_thread(
+            self._get_jwks_client().get_signing_key_from_jwt, token
+        )
+        return self._decode_verified(token, signing_key)
 
     async def track_event(self, session_id: str, event_type: str, metadata: Optional[Dict[str, JsonValue]] = None) -> bool:
         """

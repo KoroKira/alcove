@@ -109,14 +109,14 @@ async def test_chat_knn_finds_fresh_unindexed_note_and_excludes_kanban(integrati
     kanban, fresh = await _audit_workspace(integration_session, owner)
 
     found = await knn(
-        KnnRequest(query_embedding=[1.0, 0.0], query=QUESTION),
+        KnnRequest(query_embedding=[1.0, 0.0] + [0.0] * 766, query=QUESTION),
         SimpleNamespace(id=owner), integration_session)
     assert [r["pad_id"] for r in found["results"]] == [str(fresh.id)]
     assert "XYZZY-1234" in found["results"][0]["chunk_text"]
 
     # Read boundary: another user gets neither the fresh note nor the kanban.
     other = await knn(
-        KnnRequest(query_embedding=[1.0, 0.0], query=QUESTION),
+        KnnRequest(query_embedding=[1.0, 0.0] + [0.0] * 766, query=QUESTION),
         SimpleNamespace(id=stranger), integration_session)
     assert other["results"] == []
 

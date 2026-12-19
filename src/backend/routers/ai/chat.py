@@ -59,21 +59,25 @@ class ConvSourceRef(BaseModel):
 
 
 class ConvMessage(BaseModel):
-    role: str
-    content: str
+    # Bounded like every other persisted payload: the global 4 MiB
+    # body cap bounds the request, these bound what one conversation
+    # row can grow to across PUTs (1000 messages x 200k chars is far
+    # past any real thread; sources were already capped).
+    role: str = Field(max_length=32)
+    content: str = Field(max_length=200_000)
     provenance: Optional[AiProvenance] = None
     sources: Optional[List[ConvSourceRef]] = Field(default=None, max_length=100)
 
 
 class ConvCreate(BaseModel):
-    title: Optional[str] = None
-    pad_id: Optional[str] = None
-    messages: List[ConvMessage] = []
+    title: Optional[str] = Field(default=None, max_length=500)
+    pad_id: Optional[str] = Field(default=None, max_length=100)
+    messages: List[ConvMessage] = Field(default=[], max_length=1000)
 
 
 class ConvUpdate(BaseModel):
-    title: Optional[str] = None
-    messages: Optional[List[ConvMessage]] = None
+    title: Optional[str] = Field(default=None, max_length=500)
+    messages: Optional[List[ConvMessage]] = Field(default=None, max_length=1000)
 
 
 def _derive_title(messages: List[ConvMessage]) -> str:

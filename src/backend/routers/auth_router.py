@@ -151,7 +151,7 @@ async def callback(
         token_data = token_response.json()
 
         # OIDC nonce: the ID token must answer this exact login attempt.
-        if not session_domain.verify_id_token_nonce(
+        if not await session_domain.verify_id_token_nonce_async(
             token_data.get('id_token', ''), pending["nonce"]
         ):
             logger.warning("OIDC callback rejected: ID token nonce check failed")
@@ -167,7 +167,7 @@ async def callback(
         await session_domain.track_event(session_id, 'login')
         
         access_token = token_data['access_token']
-        user_info = UserSession(access_token, token_data, session_domain).token_data
+        user_info = (await UserSession.create(access_token, token_data, session_domain)).token_data
         
         # Ensure user exists in database (only during login)
         async with async_session() as db_session:

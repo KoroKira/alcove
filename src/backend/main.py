@@ -28,7 +28,7 @@ from services.host_guard import DevHostGuard, build_allowed_hosts
 from services.http_security import SecurityHeadersMiddleware
 from services.rate_limit import RateLimitMiddleware, parse_trusted_proxies
 from services.access_log import AccessLogMiddleware
-from services.upload_cap import IngestUploadCapMiddleware
+from services.upload_cap import RequestBodyCapMiddleware
 from dependencies import UserSession, optional_auth
 from routers.auth_router import auth_router
 from routers.users_router import users_router
@@ -248,11 +248,14 @@ if not ALLOWED_ORIGINS and not HAS_STATIC_BUILD:
         "origin. Every browser-side cross-origin call WILL be blocked until "
         "you set FRONTEND_URL or ALLOWED_ORIGINS in the env."
     )
-# Bound ingest upload bodies while they stream in (issue #109): Starlette
-# spools multipart to disk before the endpoint runs, so the endpoint cap
-# alone cannot stop a giant upload from filling the disk. Added before CORS
-# so CORS (and the headers/rate-limit stack added later) stay outside it.
-app.add_middleware(IngestUploadCapMiddleware)
+# Bound request bodies while they stream in (issue #109 + lot A):
+# Starlette spools multipart to disk / buffers JSON in RAM before the
+# endpoint runs, so endpoint caps alone cannot stop a giant body from
+# filling the disk or memory. Default 4 MiB for state-changing routes
+# (ALCOVE_MAX_REQUEST_BYTES), larger capped exceptions for the upload
+# routes. Added before CORS so CORS (and the headers/rate-limit stack
+# added later) stay outside it.
+app.add_middleware(RequestBodyCapMiddleware)
 
 app.add_middleware(
     CORSMiddleware,

@@ -125,12 +125,14 @@ def test_middleware_passes_under_cap_and_other_routes():
         await send({"type": "http.response.start", "status": 200, "headers": []})
         await send({"type": "http.response.body", "body": b"ok"})
 
-    middleware = IngestUploadCapMiddleware(app, caps={"/api/ingest/file": 1000})
+    middleware = IngestUploadCapMiddleware(
+        app, caps={"/api/ingest/file": 1000}, default_cap=0
+    )
     sent = run_asgi(middleware, scope_for("/api/ingest/file"), [b"a" * 500, b"b" * 500])
     assert sent[0]["status"] == 200
     assert seen["/api/ingest/file"] == b"a" * 500 + b"b" * 500
 
-    # Uncapped route: large body passes untouched.
+    # Default tier disabled: other routes pass untouched.
     sent = run_asgi(middleware, scope_for("/api/pads"), [b"x" * 5000])
     assert sent[0]["status"] == 200
     assert len(seen["/api/pads"]) == 5000

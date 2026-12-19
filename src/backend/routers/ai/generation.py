@@ -21,7 +21,7 @@ from uuid import UUID
 from typing import List
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select as sa_select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -73,12 +73,19 @@ def _parse_json_obj(raw: str) -> dict:
 
 # ── Request shapes ─────────────────────────────────────────────────────────
 
+# Bounded + deduplicated below: previously pad_ids was unbounded and
+# every id (duplicates included) cost its own query and its own copy
+# of the pad body in the response.
+_QUIZ_MAX_PAD_IDS = 50
+_QUIZ_MAX_CARDS_PER_DECK = 1000
+
+
 class QuizExtractRequest(BaseModel):
-    pad_ids: List[str]
+    pad_ids: List[str] = Field(max_length=_QUIZ_MAX_PAD_IDS)
 
 
 class QuizCollectRequest(BaseModel):
-    pad_ids: List[str]
+    pad_ids: List[str] = Field(max_length=_QUIZ_MAX_PAD_IDS)
 
 
 # ── Shared helpers ─────────────────────────────────────────────────────────
@@ -98,25 +105,32 @@ def _extract_doc_content(row: PadStore) -> str:
 
 async def _owned_document_pads(session: AsyncSession, user_id, pad_ids: List[str]) -> List[PadStore]:
     """Return the owned document pads for the given ids, in the caller's order.
-    Silently drops invalid UUIDs, non-owned rows and non-document types."""
-    resolved: List[PadStore] = []
-    for pid_str in pad_ids:
+    Silently drops invalid UUIDs, non-owned rows and non-document types.
+    Duplicate ids are deduplicated (first occurrence wins) and the rows
+    come from a single query instead of one round-trip per id."""
+    ordered: List[UUID] = []
+    seen = set()
+    for pid_str in pad_ids[:_QUIZ_MAX_PAD_IDS]:
         try:
             pid = UUID(pid_str)
         except Exception:
             logger.debug("Dropping invalid pad id %r", str(pid_str)[:64])
             continue
-        row = (await session.execute(
-            sa_select(PadStore).where(
-                PadStore.id == pid,
-                PadStore.owner_id == user_id,
-                PadStore.deleted_at.is_(None),
-            )
-        )).scalar_one_or_none()
-        if not row or row.pad_type != "document":
-            continue
-        resolved.append(row)
-    return resolved
+        if pid not in seen:
+            seen.add(pid)
+            ordered.append(pid)
+    if not ordered:
+        return []
+    rows = (await session.execute(
+        sa_select(PadStore).where(
+            PadStore.id.in_(ordered),
+            PadStore.owner_id == user_id,
+            PadStore.deleted_at.is_(None),
+            PadStore.pad_type == "document",
+        )
+    )).scalars().all()
+    by_id = {row.id: row for row in rows}
+    return [by_id[pid] for pid in ordered if pid in by_id]
 
 
 # ── Endpoints ──────────────────────────────────────────────────────────────
@@ -138,7 +152,8 @@ async def quiz_extract(
             for m in re.finditer(r'^Q:[ \t]*(.+?)\n^A:[ \t]*(.+)', content, re.MULTILINE)
         ]
         if pairs:
-            decks.append({"padId": str(row.id), "padName": row.display_name or "Sans titre", "cards": pairs})
+            decks.append({"padId": str(row.id), "padName": row.display_name or "Sans titre",
+                          "cards": pairs[:_QUIZ_MAX_CARDS_PER_DECK]})
     return {"decks": decks}
 
 

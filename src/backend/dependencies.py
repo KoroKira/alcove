@@ -42,7 +42,7 @@ class UserSession:
     Unified user session model that integrates authentication data with user information.
     This provides a single interface for accessing both token data and user details.
     """
-    def __init__(self, access_token: str, token_data: dict, session_domain: Session, user_id: UUID = None):
+    def __init__(self, access_token: str, token_data: dict, session_domain: Session, user_id: UUID = None, verified_claims: Optional[Dict[str, Any]] = None):
         self.access_token = access_token
         self._user_data = None
         self._session_domain = session_domain
@@ -59,18 +59,18 @@ class UserSession:
             }
             return
 
-        # Get the signing key and decode with verification
-        try:
-            jwks_client = self._session_domain._get_jwks_client()
-            signing_key = jwks_client.get_signing_key_from_jwt(access_token)
+        # Claims already verified by UserSession.create (the async
+        # path): trust them as-is, no second verification.
+        if verified_claims is not None:
+            self.token_data = verified_claims
+            return
 
-            self.token_data = jwt.decode(
-                access_token,
-                signing_key.key,
-                algorithms=["RS256"],
-                audience=oidc_config['client_id'],
-                issuer=f"{oidc_config['server_url']}/realms/{oidc_config['realm']}",
-            )
+        # Synchronous fallback for non-async callers. The JWKS client
+        # is a cached process-wide singleton with a 2 s fetch timeout
+        # (domain/session.py); async callers must use create() so a
+        # cache-miss fetch never blocks the event loop.
+        try:
+            self.token_data = self._session_domain.verify_token_sync(access_token)
 
         except jwt.InvalidTokenError as e:
             # NEVER log the exception message: PyJWT often includes token
@@ -78,6 +78,23 @@ class UserSession:
             # aggregation. Log the class only.
             logger.warning("Invalid authentication token (%s)", e.__class__.__name__)
             raise ValueError("Invalid authentication token")
+
+    @classmethod
+    async def create(cls, access_token, token_data, session_domain):
+        """Build a UserSession verifying the token exactly once,
+        off the event loop (JWKS lookup in a thread, cached client,
+        2 s fetch bound). Raises ValueError on an invalid token,
+        same contract as the synchronous constructor."""
+        if token_data.get('dev_session'):
+            return cls(access_token, token_data, session_domain)
+        try:
+            claims = await session_domain.verify_token(access_token)
+        except jwt.InvalidTokenError as e:
+            # Class only, never the message (may carry token bytes).
+            logger.warning("Invalid authentication token (%s)", e.__class__.__name__)
+            raise ValueError("Invalid authentication token") from None
+        return cls(access_token, token_data, session_domain,
+                   verified_claims=claims)
 
     @property
     def is_authenticated(self) -> bool:
@@ -165,7 +182,7 @@ class AuthDependency:
         
         # Create user session object
         try:
-            user_session = UserSession(
+            user_session = await UserSession.create(
                 access_token=session_data.get('access_token'),
                 token_data=session_data,
                 session_domain=current_session_domain
