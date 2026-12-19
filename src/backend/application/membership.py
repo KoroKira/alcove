@@ -14,8 +14,8 @@ from typing import Any, Optional
 from uuid import UUID
 
 from sqlalchemy import delete, func, or_, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from error_logging import log_best_effort_failure
 
@@ -720,29 +720,41 @@ class MembershipService:
                 raise ResourceNotFoundError("Share link not found")
             return {"role": role.value, "folder": None, "pads": [pad]}
 
-        # Summaries for the whole folder, content only when exactly
-        # one pad is resolved (the router reads `data` then): defer
-        # `data` for the listing and load it explicitly for the
-        # single-pad case instead of dragging every folder pad body
-        # into memory (OOM audit 2026-12-19).
-        pads = list((await self.session.execute(
-            select(PadStore).where(
-                PadStore.owner_id == link.owner_id,
-                PadStore.folder == link.folder,
-                PadStore.deleted_at.is_(None),
-            ).order_by(PadStore.display_name)
-            .options(
-                defer(PadStore.data), defer(PadStore.preview_prefix),
-                defer(PadStore.wikilinks),
-            )
-        )).scalars().all())
+        # Summary projection for the folder listing (2026-12-19
+        # robustness lot): a guest folder link used to load the
+        # full `data` of every pad in the folder to render their
+        # summaries. Only the single pad whose content the guest
+        # page actually shows (explicit pad_id) is loaded whole;
+        # a one-pad folder's content is fetched by the router for
+        # that pad alone.
+        folder_filter = (
+            PadStore.owner_id == link.owner_id,
+            PadStore.folder == link.folder,
+            PadStore.deleted_at.is_(None),
+        )
         if pad_id is not None:
-            pads = [pad for pad in pads if pad.id == pad_id]
+            pads = list((await self.session.execute(
+                select(PadStore).where(
+                    *folder_filter, PadStore.id == pad_id
+                )
+            )).scalars().all())
             if not pads:
                 raise ResourceNotFoundError("Share link not found")
             role = await share_link_role(self.session, token, pads[0])
             if role is None:
                 raise ResourceNotFoundError("Share link not found")
-        if len(pads) == 1:
-            await self.session.refresh(pads[0], ["data"])
+            return {"role": link.role, "folder": link.folder, "pads": pads}
+        pads = list((await self.session.execute(
+            select(PadStore)
+            .options(
+                defer(PadStore.data),
+                defer(PadStore.whitelist),
+                defer(PadStore.preview_prefix),
+                defer(PadStore.preview_image_md),
+                defer(PadStore.preview_image_html),
+                defer(PadStore.wikilinks),
+            )
+            .where(*folder_filter)
+            .order_by(PadStore.display_name)
+        )).scalars().all())
         return {"role": link.role, "folder": link.folder, "pads": pads}

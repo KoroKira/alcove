@@ -97,6 +97,48 @@ describe('RAG indexing', () => {
       expect.objectContaining({ padId: 'pad-note', status: 'done', chunks: 1 }),
     ]));
   });
+
+  it('follows indexable-list cursors page by page', async () => {
+    const listUrls: string[] = [];
+    const progress: unknown[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith('/api/ai/rag/indexable-list')) {
+        listUrls.push(url);
+        if (!url.includes('cursor=')) {
+          return new Response(JSON.stringify({
+            pads: [{ pad_id: 'pad-1', display_name: 'One', text: 'first page' }],
+            next_cursor: 'cursor-2',
+            total: 2,
+          }), { status: 200 });
+        }
+        expect(url).toContain('cursor=cursor-2');
+        return new Response(JSON.stringify({
+          pads: [{ pad_id: 'pad-2', display_name: 'Two', text: 'second page' }],
+          next_cursor: null,
+          total: 2,
+        }), { status: 200 });
+      }
+      if (url === '/api/ai/ollama/api/embed') {
+        return new Response(JSON.stringify({ embeddings: [[0.1, 0.2]] }), { status: 200 });
+      }
+      if (url === '/api/ai/rag/index-chunks') {
+        return new Response('{"indexed":1}', { status: 200 });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    const result = await indexAll(p => progress.push(p));
+    expect(result).toEqual({ pads: 2, totalChunks: 2 });
+    expect(listUrls).toEqual([
+      '/api/ai/rag/indexable-list',
+      '/api/ai/rag/indexable-list?cursor=cursor-2',
+    ]);
+    expect(progress).toEqual(expect.arrayContaining([
+      expect.objectContaining({ padId: 'pad-1', status: 'done', current: 1, total: 2 }),
+      expect.objectContaining({ padId: 'pad-2', status: 'done', current: 2, total: 2 }),
+    ]));
+  });
 });
 
 describe('RAG answer evidence prompt', () => {

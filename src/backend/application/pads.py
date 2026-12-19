@@ -1,5 +1,6 @@
 """Read-oriented pad use cases used by both legacy and versioned APIs."""
 
+import asyncio
 import re
 from copy import deepcopy
 from types import SimpleNamespace
@@ -23,7 +24,12 @@ from domain.pad_schema import PadContent, note_legacy_deviation
 from domain.user import User
 from domain.folder_names import normalize_folder_names
 from services.pad_preview import build_pad_summary
-from services.pad_search import like_pattern, match_pad, prefilter_safe
+from services.pad_search import (
+    like_pattern,
+    match_pad,
+    prefilter_safe,
+    unsafe_prefilter_fragments,
+)
 
 # Common-word search bounds (2026-12-19). The materialized
 # search_text candidate probe is attempted with a statement timeout:
@@ -49,6 +55,21 @@ from services.pad_search import like_pattern, match_pad, prefilter_safe
 # fall back to the bounded dense scan.
 SEARCH_PROBE_TIMEOUT_MS = 850
 SEARCH_PARALLEL_WORKERS = 6
+
+# Unsafe-query search bounds (2026-12-19 robustness lot). Queries
+# the trigram prefilter cannot prove safe (<3 chars, ': ', quotes,
+# ...) used to load every readable pad's data into RAM and verify
+# it on the event loop: on the real 5,320-pad / 1.39 GB library a
+# single 2-character query could pin the process. They now run at
+# most SEARCH_UNSAFE_CONCURRENCY at a time, prefilter candidate ids
+# on the materialized search_text, and verify content in batches
+# of SEARCH_UNSAFE_BATCH_SIZE pads off the event loop, stopping as
+# soon as `limit` results are verified. RAM stays bounded by one
+# batch whatever the library size; a query with no trustworthy
+# fragment streams readable ids in the same batches instead.
+SEARCH_UNSAFE_CONCURRENCY = 2
+SEARCH_UNSAFE_BATCH_SIZE = 20
+_search_unsafe_semaphore = asyncio.Semaphore(SEARCH_UNSAFE_CONCURRENCY)
 
 
 class MeDict(TypedDict):
@@ -726,7 +747,9 @@ class PadQueryService:
         Ordering (created_at, then id for ties), the `limit` cut and
         match_pad() verification are unchanged in every path below;
         only candidate generation differs. Unsafe queries (see
-        services.pad_search.prefilter_safe) keep the legacy scan.
+        services.pad_search.prefilter_safe) take the bounded path
+        (_search_unsafe): search_text fragment prefilter, batched
+        verification off the event loop, never a full-library load.
 
         History, measured on the real 5,320-pad / 1.39 GB library
         (aggregate timings only): loading every pad into Python took
@@ -758,10 +781,10 @@ class PadQueryService:
         if len(query) < 2 or limit < 1:
             return []
         if not prefilter_safe(query):
-            stores = await self.list_accessible_stores(
-                user_id, workspace_id=workspace_id
-            )
-            return self._verify_search_candidates(stores, query, limit)
+            async with _search_unsafe_semaphore:
+                return await self._search_unsafe(
+                    user_id, query, limit, workspace_id
+                )
 
         pattern = like_pattern(query)
         readable = self.readable_filter(user_id, workspace_id)
@@ -856,6 +879,69 @@ class PadQueryService:
         ordered_ids = [pid for pid in readable_ids if pid in candidate_ids]
         return await self._verify_candidate_ids(ordered_ids, query, limit)
 
+    async def _search_unsafe(self, user_id, query, limit, workspace_id):
+        """Bounded path for queries the trigram prefilter cannot prove.
+
+        Candidate ids come from a search_text fragment prefilter
+        (services.pad_search.unsafe_prefilter_fragments: every
+        fragment must appear in search_text, or the title must
+        contain the whole query), so only ids cross into Python
+        before verification. When no fragment is trustworthy the
+        readable ids are streamed in batches instead. Either way
+        content is fetched and verified SEARCH_UNSAFE_BATCH_SIZE
+        pads at a time, off the event loop, stopping at `limit`:
+        the whole library is never resident, and 2-character
+        queries stay functional (the fragment LIKE simply cannot
+        use the trigram index and scans search_text in PostgreSQL,
+        returning ids only).
+        """
+        readable = self.readable_filter(user_id, workspace_id)
+        fragments = unsafe_prefilter_fragments(query)
+        if fragments:
+            if await self._search_text_materialized():
+                search_column = PadStore.search_text
+            else:
+                search_column = search_text_expression()
+            prefilter = or_(
+                func.lower(PadStore.display_name).like(
+                    like_pattern(query), escape="\\"
+                ),
+                and_(*[
+                    search_column.like(like_pattern(fragment), escape="\\")
+                    for fragment in fragments
+                ]),
+            )
+            candidate_ids = list((await self.session.execute(
+                select(PadStore.id)
+                .where(readable, prefilter)
+                .order_by(PadStore.created_at, PadStore.id)
+            )).scalars().all())
+            return await self._verify_candidate_ids(
+                candidate_ids, query, limit,
+                batch_size=SEARCH_UNSAFE_BATCH_SIZE, off_loop=True,
+            )
+        # No trustworthy fragment (": ", '""', scientific float):
+        # stream readable ids in bounded batches, verifying as we
+        # go and stopping at `limit`.
+        results: List[SearchResultDict] = []
+        offset = 0
+        while len(results) < limit:
+            batch_ids = list((await self.session.execute(
+                select(PadStore.id)
+                .where(readable)
+                .order_by(PadStore.created_at, PadStore.id)
+                .offset(offset)
+                .limit(SEARCH_UNSAFE_BATCH_SIZE)
+            )).scalars().all())
+            if not batch_ids:
+                break
+            offset += len(batch_ids)
+            results.extend(await self._verify_candidate_ids(
+                batch_ids, query, limit - len(results),
+                batch_size=SEARCH_UNSAFE_BATCH_SIZE, off_loop=True,
+            ))
+        return results
+
     async def _verify_ordered_candidate_ids(
         self, readable, candidate_ids, query, limit
     ):
@@ -871,7 +957,9 @@ class PadQueryService:
         )).scalars().all())
         return await self._verify_candidate_ids(ordered_ids, query, limit)
 
-    async def _verify_candidate_ids(self, ordered_ids, query, limit):
+    async def _verify_candidate_ids(
+        self, ordered_ids, query, limit, *, batch_size=None, off_loop=False
+    ):
         """Fetch candidate content in ordered batches and verify.
 
         Document pads fetch only their content string (the JSONB
@@ -879,10 +967,13 @@ class PadQueryService:
         fetch for huge pads); other pad types fetch `data` as
         before. A non-string document content yields NULL here and
         match_pad() extracts "" from it, exactly as it does from
-        the raw dict.
+        the raw dict. `off_loop` runs the match_pad() verification
+        in a thread (unsafe-query path, whose batches can hold
+        megabytes of text); results and order are unchanged.
         """
         results: List[SearchResultDict] = []
-        batch_size = max(limit, 50)
+        if batch_size is None:
+            batch_size = max(limit, 50)
         for start in range(0, len(ordered_ids), batch_size):
             if len(results) >= limit:
                 break
@@ -917,10 +1008,17 @@ class PadQueryService:
                 )
                 for row in rows
             }
-            results.extend(self._verify_search_candidates(
-                [by_id[pid] for pid in batch_ids if pid in by_id],
-                query, limit - len(results),
-            ))
+            batch = [by_id[pid] for pid in batch_ids if pid in by_id]
+            if off_loop:
+                verified = await asyncio.to_thread(
+                    self._verify_search_candidates,
+                    batch, query, limit - len(results),
+                )
+            else:
+                verified = self._verify_search_candidates(
+                    batch, query, limit - len(results)
+                )
+            results.extend(verified)
         return results
 
     @staticmethod

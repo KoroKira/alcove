@@ -114,22 +114,24 @@ export async function indexPad(
 }
 
 
-/** Reindex every pad the user owns. Server returns the pad list + extracted
- * text in one call so we avoid N+1 round-trips on /rag/indexable-text/{id}. */
+/** Reindex every pad the user owns. The server pages the pad list +
+ * extracted text by cursor (bounded page count and text bytes), so
+ * neither side ever holds the whole library: each page is indexed
+ * before the next one is fetched. `total` comes from the server for
+ * progress; a legacy unpaginated response (no next_cursor/total)
+ * still works as a single page. */
 export async function indexAll(
   onProgress?: (p: IndexProgress & { current: number; total: number }) => void,
   model = EMBED_MODEL_DEFAULT,
 ): Promise<{ pads: number; totalChunks: number }> {
-  const list = await apiFetch('/api/ai/rag/indexable-list', { credentials: 'include' })
-    .then(r => { if (!r.ok) throw new Error(`indexable-list ${r.status}`); return r.json(); });
-  const pads: { pad_id: string; display_name: string; text: string }[] = list.pads || [];
-  const total = pads.length;
-
+  let total = 0;
   let done = 0;
   let indexedPads = 0;
   let totalChunks = 0;
 
-  for (const p of pads) {
+  async function indexOne(
+    p: { pad_id: string; display_name: string; text: string },
+  ): Promise<void> {
     onProgress?.({
       padId: p.pad_id, displayName: p.display_name, chunks: 0,
       status: 'chunking', current: done, total,
@@ -151,7 +153,7 @@ export async function indexAll(
           current: done, total,
         });
       }
-      continue;
+      return;
     }
 
     onProgress?.({
@@ -182,9 +184,33 @@ export async function indexAll(
       });
     }
   }
+
+  let cursor: string | null = null;
+  const seenCursors = new Set<string>();
+  do {
+    const url: string = cursor
+      ? `/api/ai/rag/indexable-list?cursor=${encodeURIComponent(cursor)}`
+      : '/api/ai/rag/indexable-list';
+    const list: any = await apiFetch(url, { credentials: 'include' })
+      .then(r => { if (!r.ok) throw new Error(`indexable-list ${r.status}`); return r.json(); });
+    const pads: { pad_id: string; display_name: string; text: string }[] = list.pads || [];
+    if (typeof list.total === 'number') total = list.total;
+    else if (!cursor) total = pads.length;
+    for (const p of pads) {
+      await indexOne(p);
+    }
+    cursor = typeof list.next_cursor === 'string' && list.next_cursor
+      ? list.next_cursor
+      : null;
+    if (cursor) {
+      if (seenCursors.has(cursor)) {
+        throw new Error('indexable-list cursor loop');
+      }
+      seenCursors.add(cursor);
+    }
+  } while (cursor);
   return { pads: indexedPads, totalChunks };
 }
-
 
 // ── Search + RAG chat ───────────────────────────────────────────────────────
 
