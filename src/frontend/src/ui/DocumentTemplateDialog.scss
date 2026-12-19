@@ -45,6 +45,26 @@
     margin: 0;
   }
 
+  &__drawing {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    background: var(--ap-accent);
+    border: none;
+    border-radius: var(--ap-radius-lg);
+    color: var(--ap-on-accent, #fff);
+    cursor: pointer;
+    text-align: left;
+
+    span { display: flex; flex-direction: column; gap: 2px; }
+    strong { font-size: 15px; }
+    small { font-size: 12px; opacity: 0.85; }
+    &:hover { filter: brightness(1.08); }
+  }
+
   &__grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

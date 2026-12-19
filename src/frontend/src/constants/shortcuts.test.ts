@@ -26,6 +26,13 @@ describe('shortcut registry', () => {
     for (const s of kanban) expect(s.handler).toBeUndefined();
   });
 
+  it('binds Cmd+Shift+D to the blank drawing page', () => {
+    const def = GLOBAL_SHORTCUTS.find(s => s.id === 'new-drawing');
+    expect(def?.handler).toBe('onNewDrawing');
+    expect(def?.key).toBe('D');
+    expect(def?.shift).toBe(true);
+  });
+
   it('shows the modifier as ⌘ on Apple platforms and Ctrl elsewhere', () => {
     expect(displayShortcutKey('⌘', 'MacIntel')).toBe('⌘');
     expect(displayShortcutKey('⌘', 'iPhone')).toBe('⌘');

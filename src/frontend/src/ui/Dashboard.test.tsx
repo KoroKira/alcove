@@ -59,6 +59,7 @@ const previewsPayload = {
   },
 };
 
+const onNewCanvas = vi.fn();
 function renderDashboard(tabs: Tab[]) {
   return render(
     <Dashboard
@@ -66,6 +67,7 @@ function renderDashboard(tabs: Tab[]) {
       selectedTabId=""
       onSelectPad={vi.fn()}
       onUnifiedAdd={vi.fn()}
+      onNewCanvas={onNewCanvas}
       onClose={vi.fn()}
     />,
   );
@@ -80,6 +82,14 @@ describe('Dashboard card mini-previews (anti-slop)', () => {
         json: async () => (url.includes('/previews') ? previewsPayload : { counts: {} }),
       }),
     );
+  });
+
+  it('offers the blank drawing page as a header gesture, no template imposed', async () => {
+    onNewCanvas.mockClear();
+    renderDashboard([tab()]);
+    const btn = await screen.findByRole('button', { name: /create\.blankDrawing/ });
+    fireEvent.click(btn);
+    expect(onNewCanvas).toHaveBeenCalledOnce();
   });
 
   it('shows real kanban content and its card count, not a decorative icon', async () => {

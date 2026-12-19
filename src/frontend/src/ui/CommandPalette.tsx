@@ -3,10 +3,9 @@ import { useTranslation } from 'react-i18next';
 import {
   Search, FileText, CalendarDays, Network,
   Grid2X2, Grid3X3, Plus, Columns3, GanttChart, Zap, Upload, BookOpen, LifeBuoy, Link2, Telescope, Table2, Sigma, Pencil, Keyboard,
-  User, Settings, Archive,
-} from 'lucide-react';
+  User, Settings, Archive, PenLine } from 'lucide-react';
 import { Tab } from '../hooks/usePadTabs';
-import { fuzzyFilter } from '../lib/fuzzy';
+import { fuzzyFilter, fuzzyScore } from '../lib/fuzzy';
 import { cleanSnippet } from '../lib/plainText';
 import { apiV1, type ApiSearchResult } from '../api/client';
 import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
@@ -115,7 +114,7 @@ const CommandPalette: React.FC<Props> = ({
   const wrap = (fn: () => void) => () => { fn(); onClose(); };
 
   const commands: Command[] = [
-    { id: 'new-canvas',   label: t('command.newCanvas'),    icon: <Plus size={15} />,          action: wrap(onNewCanvas) },
+    { id: 'new-canvas',   label: t('command.newCanvas'),    icon: <PenLine size={15} />, kbd: '⌘⇧D', keywords: 'dessin dessiner draw drawing blank vierge page tableau blanc whiteboard sketch croquis canvas nouveau', action: wrap(onNewCanvas) },
     { id: 'new-doc',      label: t('command.newNote'),      icon: <FileText size={15} />,      action: wrap(onNewDocument) },
     ...(onNewKanban ? [{ id: 'new-kanban', label: t('command.newKanban'),  icon: <Columns3 size={15} />, action: wrap(onNewKanban) }] : []),
     ...(onNewGantt  ? [{ id: 'new-gantt',  label: t('command.newGantt'),   icon: <GanttChart size={15} />, action: wrap(onNewGantt) }] : []),
@@ -141,7 +140,21 @@ const CommandPalette: React.FC<Props> = ({
   const q = query.trim();
 
   // Fuzzy-rank commands by label.
-  const matchedCommands = fuzzyFilter(commands, q, c => c.keywords ? `${c.label} ${c.keywords}` : c.label).map(r => r.item);
+  // Score label and keywords separately and keep the best: concatenating
+  // them lets the greedy subsequence matcher consume early letters in
+  // the label and miss an exact keyword word ("dessin" must rank the
+  // blank drawing page first, not an unrelated command).
+  const matchedCommands = commands
+    .map(c => ({
+      c,
+      score: Math.max(
+        fuzzyScore(q, c.label) ?? -1,
+        c.keywords ? (fuzzyScore(q, c.keywords) ?? -1) : -1,
+      ),
+    }))
+    .filter(r => !q || r.score >= 0)
+    .sort((a, b) => (q ? b.score - a.score : 0))
+    .map(r => r.c);
 
   // Pads: fuzzy-rank by title when searching; otherwise show the most recently
   // updated first (a proper "jump to what I was working on" switcher). Scratch

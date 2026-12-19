@@ -29,6 +29,16 @@ describe('CommandPalette accessibility', () => {
     render(<CommandPalette tabs={[]} {...callbacks} />);
     const option = screen.getByRole('option', { name: /command\.newCanvas/ });
     expect(option.textContent).not.toContain('⌘N');
+    expect(option.textContent).toContain('⌘⇧D');
+  });
+
+  it('finds the blank drawing page when typing "dessin"', async () => {
+    render(<CommandPalette tabs={[]} {...callbacks} />);
+    const input = screen.getByRole('combobox', { name: 'command.placeholder' });
+    fireEvent.change(input, { target: { value: 'dessin' } });
+    const option = await screen.findByRole('option', { name: /command\.newCanvas/ });
+    fireEvent.click(option);
+    expect(callbacks.onNewCanvas).toHaveBeenCalled();
   });
 
   it('announces itself as a modal and keeps focus inside until it closes', () => {

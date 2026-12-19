@@ -28,6 +28,7 @@ export interface CanvasViewProps {
   canvasColors: { bg: string; ink: string; dark: boolean };
   onOpenDashboard: () => void;
   onNewDocument: () => void;
+  onNewCanvas: () => void;
   onCommandPalette: () => void;
   onDailyNote: () => void;
   onGraph: () => void;
@@ -58,6 +59,7 @@ export default function CanvasView({
   canvasColors,
   onOpenDashboard,
   onNewDocument,
+  onNewCanvas,
   onCommandPalette,
   onDailyNote,
   onGraph,
@@ -117,6 +119,7 @@ export default function CanvasView({
         excalidrawAPI={excalidrawAPI}
         onOpenDashboard={onOpenDashboard}
         onNewDocument={onNewDocument}
+        onNewCanvas={onNewCanvas}
         onCommandPalette={onCommandPalette}
         onDailyNote={onDailyNote}
         onGraph={onGraph}

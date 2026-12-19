@@ -31,7 +31,7 @@
     "trashOnlyRestore": "Pad im Papierkorb",
     "trashRetention": "Pads bleiben im Papierkorb, bis du sie wiederherstellst oder endgültig löschst.",
     "newNote": "Neue Notiz (Cmd+N)",
-    "newCanvas": "Neues Canvas",
+    "newCanvas": "Leere Zeichenseite",
     "dailyNote": "Tagesnotiz (Cmd+T)",
     "graph": "Wissensgraph",
     "templates": "Canvas-Vorlagen",
@@ -133,9 +133,9 @@
     "showMore": "Mehr anzeigen ({{count}} übrig)",
     "recentPads": "Aktuelle Pads",
     "templates": "Vorlagen",
-    "newCanvas": "Neues Canvas",
+    "newCanvas": "Leere Zeichenseite",
     "newDocument": "Neues Dokument",
-    "newFromTemplate": "Neues Canvas aus Vorlage",
+    "newFromTemplate": "Vorlagen (optional) — oder mit einer leeren Seite starten",
     "typeCanvas": "Canvas",
     "typeDocument": "Dokument",
     "heatmapTitle": "Aktivität der letzten 6 Monate",
@@ -245,7 +245,7 @@
     "nameLatex": "Neues LaTeX",
     "nameDatabase": "Neue Datenbank",
     "newNote": "Neue Notiz",
-    "newCanvas": "Neues Canvas",
+    "newCanvas": "Leere Zeichenseite",
     "dailyNote": "Tagesnotiz",
     "graph": "Graph",
     "dashboard": "Dashboard",
@@ -376,11 +376,12 @@
     "newNote": "Neue Notiz",
     "useTemplate": "Vorlage wählen",
     "renameNew": "Name des neuen Canvas",
-    "renameHint": "Enter zum Bestätigen · Esc, um den Namen zu behalten und zu zeichnen"
+    "renameHint": "Enter zum Bestätigen · Esc, um den Namen zu behalten und zu zeichnen",
+    "drawNow": "Zeichnen"
   },
   "templates": {
     "title": "Neues Dokument",
-    "subtitle": "Vorlage wählen",
+    "subtitle": "Zeichenseite, leeres Dokument oder eine Vorlage",
     "blank": "Leeres Dokument",
     "blank_desc": "Leere Seite",
     "meeting": "Meeting",
@@ -401,8 +402,8 @@
     "gallerySearch": "Vorlagen suchen…",
     "galleryFilterLabel": "Vorlagenkategorie",
     "galleryNoResults": "Keine Vorlage gefunden",
-    "canvas_blank": "Leer",
-    "canvas_blank_desc": "Leeres Canvas, bereit für Ihre Ideen",
+    "canvas_blank": "Leere Zeichenseite",
+    "canvas_blank_desc": "Bereit zum Zeichnen, ohne Vorlage",
     "canvas_meeting": "Besprechung",
     "canvas_meeting_desc": "Agenda, Notizen, Aktionen",
     "canvas_brainstorm": "Brainstorming",
@@ -1054,7 +1055,8 @@
     "linkGraph": "Link-Graph",
     "presentationNav": "Präsentation — Navigation",
     "closeHint": "zum Schließen",
-    "workspaceSwitcher": "Arbeitsbereich wechseln"
+    "workspaceSwitcher": "Arbeitsbereich wechseln",
+    "newDrawing": "Leere Zeichenseite"
   },
   "mcpConnections": {
     "title": "Einen Assistenten mit Alcove verbinden",
@@ -1129,7 +1131,8 @@
     "account": "Konto",
     "settings": "Einstellungen",
     "loggingOut": "Abmeldung…",
-    "logout": "Abmelden"
+    "logout": "Abmelden",
+    "newDrawing": "Leere Zeichenseite"
   },
   "database": {
     "networkError": "Netzwerkfehler",
@@ -1509,7 +1512,7 @@
     "bookmarklet": "Bookmarklet „Speichern“",
     "bookmarkletHint": "Ein Klick von jeder Website, um sie an Alcove zu senden",
     "documentHint": "Markdown · Wikilinks · KaTeX · Mermaid",
-    "canvasHint": "Excalidraw-Whiteboard",
+    "canvasHint": "Bereit zum Zeichnen, ohne Vorlage",
     "kanbanHint": "Zu erledigen · In Arbeit · Fertig",
     "ganttHint": "Interaktives Projektdiagramm",
     "database": "Datenbank",
@@ -2405,5 +2408,11 @@
     "openPad": "Pad öffnen",
     "revoked": "widerrufen",
     "chainHint": "Jeder Eintrag ist per SHA-256-Hash mit dem vorherigen verkettet: Ein außerhalb von Alcove aufbewahrter Export macht spätere Änderungen oder Löschungen erkennbar."
+  },
+  "create": {
+    "blankDrawing": "Leere Zeichenseite",
+    "blankDrawingHint": "Bereit zum Zeichnen, ohne Vorlage",
+    "fromTemplate": "Mit einer Vorlage starten",
+    "fromTemplateHint": "Optional: Canvas, Dokument oder Starter-Pad"
   }
 }

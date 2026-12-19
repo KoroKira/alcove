@@ -31,7 +31,7 @@
     "trashOnlyRestore": "Pad in trash",
     "trashRetention": "Pads stay in the trash until you restore them or delete them permanently.",
     "newNote": "New note (Cmd+N)",
-    "newCanvas": "New canvas",
+    "newCanvas": "Blank drawing page",
     "dailyNote": "Daily note (Cmd+T)",
     "graph": "Knowledge graph",
     "templates": "Canvas templates",
@@ -133,9 +133,9 @@
     "showMore": "Show more ({{count}} remaining)",
     "recentPads": "Recent pads",
     "templates": "Templates",
-    "newCanvas": "New canvas",
+    "newCanvas": "Blank drawing page",
     "newDocument": "New document",
-    "newFromTemplate": "New canvas from template",
+    "newFromTemplate": "Templates (optional) — or start from a blank page",
     "typeCanvas": "Canvas",
     "typeDocument": "Document",
     "heatmapTitle": "Activity over the last 6 months",
@@ -245,7 +245,7 @@
     "nameLatex": "New LaTeX",
     "nameDatabase": "New database",
     "newNote": "New note",
-    "newCanvas": "New canvas",
+    "newCanvas": "Blank drawing page",
     "dailyNote": "Daily note",
     "graph": "Graph",
     "dashboard": "Dashboard",
@@ -376,11 +376,12 @@
     "newNote": "New note",
     "useTemplate": "Choose a template",
     "renameNew": "Name of the new canvas",
-    "renameHint": "Enter to confirm · Esc to keep this name and draw"
+    "renameHint": "Enter to confirm · Esc to keep this name and draw",
+    "drawNow": "Draw"
   },
   "templates": {
     "title": "New document",
-    "subtitle": "Choose a template",
+    "subtitle": "Drawing page, blank document, or a template if you like",
     "blank": "Blank",
     "blank_desc": "Empty page",
     "meeting": "Meeting",
@@ -401,8 +402,8 @@
     "gallerySearch": "Search templates…",
     "galleryFilterLabel": "Template category",
     "galleryNoResults": "No template found",
-    "canvas_blank": "Blank",
-    "canvas_blank_desc": "Empty canvas, ready for your ideas",
+    "canvas_blank": "Blank drawing page",
+    "canvas_blank_desc": "Ready to draw, no template",
     "canvas_meeting": "Meeting",
     "canvas_meeting_desc": "Agenda, notes, actions",
     "canvas_brainstorm": "Brainstorm",
@@ -1054,7 +1055,8 @@
     "linkGraph": "Link graph",
     "presentationNav": "Presentation — navigation",
     "closeHint": "to close",
-    "workspaceSwitcher": "Switch workspace"
+    "workspaceSwitcher": "Switch workspace",
+    "newDrawing": "Blank drawing page"
   },
   "mcpConnections": {
     "title": "Connect an assistant to Alcove",
@@ -1129,7 +1131,8 @@
     "account": "Account",
     "settings": "Settings",
     "loggingOut": "Logging out…",
-    "logout": "Logout"
+    "logout": "Logout",
+    "newDrawing": "Blank drawing page"
   },
   "database": {
     "networkError": "Network error",
@@ -1509,7 +1512,7 @@
     "bookmarklet": "“Save” bookmarklet",
     "bookmarkletHint": "One click from any site to send it to Alcove",
     "documentHint": "Markdown · wikilinks · KaTeX · Mermaid",
-    "canvasHint": "Excalidraw whiteboard",
+    "canvasHint": "Ready to draw, no template",
     "kanbanHint": "To do · In progress · Done",
     "ganttHint": "Interactive project chart",
     "database": "Database",
@@ -2405,5 +2408,11 @@
     "openPad": "Open pad",
     "revoked": "revoked",
     "chainHint": "Each entry is SHA-256 hash-chained to the previous one: an export kept outside Alcove lets you detect any later edit or deletion of the journal."
+  },
+  "create": {
+    "blankDrawing": "Blank drawing page",
+    "blankDrawingHint": "Ready to draw, no template",
+    "fromTemplate": "Start from a template",
+    "fromTemplateHint": "Optional: canvas, document or starter pad"
   }
 }

@@ -42,6 +42,8 @@ interface Props {
   /** Ouvre la modale unifiée d'ajout (Ingérer / Créer). Remplace les
    *  anciens boutons Nouveau canvas / Nouveau document. */
   onUnifiedAdd: () => void;
+  /** Obvious blank-drawing gesture, no template imposed. */
+  onNewCanvas?: () => void;
   onCreateFromTemplate?: (template: CanvasTemplate) => void;
   onCreateDocumentTemplate?: (template: DocumentTemplate) => void;
   onCreateUserTemplate?: (template: UserDocTemplate) => void;
@@ -160,6 +162,7 @@ const Dashboard: React.FC<Props> = ({
   selectedTabId,
   onSelectPad,
   onUnifiedAdd,
+  onNewCanvas,
   onCreateFromTemplate,
   onCreateDocumentTemplate,
   onCreateUserTemplate,
@@ -750,7 +753,12 @@ const Dashboard: React.FC<Props> = ({
                 <Layers size={14} /> {t('dashboard.templates')}
               </Button>
             </div>
-            <Button size="sm" onClick={onUnifiedAdd} title={t('dashboard.addTitle')}>
+            {onNewCanvas && (
+              <Button size="sm" onClick={onNewCanvas} title={t('create.blankDrawingHint')}>
+                <PenTool size={14} /> {t('create.blankDrawing')}
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={onUnifiedAdd} title={t('dashboard.addTitle')}>
               <Plus size={14} /> {t('dashboard.add')}
             </Button>
             <IconButton label={t('dashboard.close')} className="dashboard__close" onClick={onClose}><X size={18} /></IconButton>
@@ -761,6 +769,11 @@ const Dashboard: React.FC<Props> = ({
         {activeView === 'templates' && (
           <div className="dashboard__templates">
             <div className="dashboard__templates-label">{t('dashboard.newFromTemplate')}</div>
+            {onNewCanvas && (
+              <Button className="dashboard__blank-drawing" onClick={onNewCanvas}>
+                <PenTool size={16} /> {t('create.blankDrawing')} — {t('create.blankDrawingHint')}
+              </Button>
+            )}
             <TemplateGallery
               onCreateCanvasTemplate={onCreateFromTemplate}
               onCreateDocumentTemplate={onCreateDocumentTemplate}

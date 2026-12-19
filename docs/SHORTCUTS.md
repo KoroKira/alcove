@@ -26,6 +26,7 @@
 | Shortcut | Action |
 | --- | --- |
 | ⌘ + N | New document (templates) |
+| ⌘ + ⇧ + D | Blank drawing page |
 | ⌘ + ⇧ + A | Add: ingest or create |
 | ⌘ + ⇧ + N | Quick capture → Scratch |
 | ⌘ + Enter | Save quick capture |

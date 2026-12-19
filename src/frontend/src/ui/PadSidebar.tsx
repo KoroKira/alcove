@@ -604,6 +604,11 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         {nav && (
           <button className="pad-sidebar__add" onClick={nav.onAdd} title={t('nav.add')} aria-label={t('nav.add')} data-focus-return="add"><Plus size={21} /></button>
         )}
+        {isAuthenticated && (
+          <IconButton label={t('create.blankDrawing')} className="pad-sidebar__nav-icon pad-sidebar__drawing" onClick={() => onNewCanvas()} disabled={isCreatingPad}>
+            <PenLine size={19} /><span className="pad-sidebar__nav-tip">{t('create.blankDrawing')}</span>
+          </IconButton>
+        )}
         <div className="pad-sidebar__nav-icons">
           {destinations.map(d => (
             <IconButton key={d.id} label={d.badge ? t('nav.withBadge', { label: d.label, count: d.badge }) : d.label} className={`pad-sidebar__nav-icon${nav?.active === d.id ? ' pad-sidebar__nav-icon--active' : ''}`} onClick={d.onClick} aria-current={nav?.active === d.id ? 'page' : undefined}>
@@ -1132,6 +1137,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           {...(onUpdateFolder ? { onMoveToFolder: (padId: string) => openFolderEditor([padId]) } : {})}
           {...(ctxTab.folder !== undefined ? { currentFolder: ctxTab.folder } : {})}
           {...(onUpdateTags ? { onToggleReadLater: (padId: string, tags: string[]) => onUpdateTags({ padId, tags }) } : {})}
+          onNewDrawing={() => { void onNewCanvas(); }}
           onClose={closeContextMenu}
         />
       )}

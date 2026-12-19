@@ -26,6 +26,7 @@ interface MainMenuConfigProps {
   excalidrawAPI: ExcalidrawImperativeAPI | null;
   onOpenDashboard?: () => void;
   onNewDocument?: () => void;
+  onNewCanvas?: () => void;
   onCommandPalette?: () => void;
   onDailyNote?: () => void;
   onGraph?: () => void;
@@ -37,6 +38,7 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
   excalidrawAPI,
   onOpenDashboard,
   onNewDocument,
+  onNewCanvas,
   onCommandPalette,
   onDailyNote,
   onGraph,
@@ -316,7 +318,10 @@ export const MainMenuConfig: React.FC<MainMenuConfigProps> = ({
         <MainMenu.Item icon={<CalendarDays />} onClick={() => onDailyNote?.()}>
           {t('mainMenu.dailyNote')}
         </MainMenu.Item>
-        <MainMenu.Item icon={<PenLine />} onClick={() => onNewDocument?.()}>
+        <MainMenu.Item icon={<PenLine />} onClick={() => onNewCanvas?.()}>
+          {t('mainMenu.newDrawing')}
+        </MainMenu.Item>
+        <MainMenu.Item icon={<FileText />} onClick={() => onNewDocument?.()}>
           {t('mainMenu.newDocument')}
         </MainMenu.Item>
       </MainMenu.Group>

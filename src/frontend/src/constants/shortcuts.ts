@@ -16,7 +16,7 @@ export type ShortcutHandlerName =
   | 'onNewPad' | 'onSearch' | 'onToggleGrid' | 'onDashboard'
   | 'onCommandPalette' | 'onDailyNote' | 'onGraph' | 'onToggleSidebar'
   | 'onFocusMode' | 'onQuickCapture' | 'onShortcuts' | 'onHome' | 'onWorkspaceSwitcher'
-  | 'onUnifiedAdd' | 'onChat';
+  | 'onUnifiedAdd' | 'onChat' | 'onNewDrawing';
 
 export type ShortcutGroupId = 'navigation' | 'create' | 'interface' | 'presentation' | 'kanban';
 
@@ -53,6 +53,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'workspace-switcher', group: 'navigation', keys: ['⌘', '⇧', 'W'], descKey: 'shortcuts.workspaceSwitcher', handler: 'onWorkspaceSwitcher', key: 'W', shift: true },
   // Create
   { id: 'new-pad', group: 'create', keys: ['⌘', 'N'], descKey: 'shortcuts.newPad', handler: 'onNewPad', key: 'n', shift: false, skipWhenTyping: true },
+  { id: 'new-drawing', group: 'create', keys: ['⌘', '⇧', 'D'], descKey: 'shortcuts.newDrawing', handler: 'onNewDrawing', key: 'D', shift: true },
   { id: 'unified-add', group: 'create', keys: ['⌘', '⇧', 'A'], descKey: 'shortcuts.unifiedAdd', handler: 'onUnifiedAdd', key: 'A', shift: true },
   { id: 'quick-capture', group: 'create', keys: ['⌘', '⇧', 'N'], descKey: 'shortcuts.quickCapture', handler: 'onQuickCapture', key: 'N', shift: true },
   { id: 'quick-capture-save', group: 'create', keys: ['⌘', 'Enter'], descKey: 'shortcuts.quickCaptureSave' },

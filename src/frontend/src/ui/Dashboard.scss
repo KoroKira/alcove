@@ -684,6 +684,8 @@
     margin-bottom: 14px;
   }
 
+  &__blank-drawing { margin-bottom: 18px; }
+
   &__templates-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
