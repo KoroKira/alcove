@@ -3,7 +3,10 @@ import os
 from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Column, Float, ForeignKey, Index, Integer, String, Text, text as sa_text, delete, select
+from sqlalchemy import (
+    Column, Float, ForeignKey, Index, Integer, String, Text,
+    func, text as sa_text, delete, select,
+)
 from sqlalchemy import UUID as SQLUUID
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -133,21 +136,136 @@ class PadEmbedding(Base, BaseModel):
         return (await session.execute(stmt)).all()
 
     @classmethod
-    def _knn_stmt(cls, owner_id, query_vec, limit, extra_filters=(), workspace_id=None):
+    def _stream_stmt(cls, owner_id, workspace_id=None):
+        from .pad_model import PadStore
+        from application.pads import PadQueryService
+        return (
+            select(cls.pad_id, cls.embedding, PadStore.display_name)
+            .join(PadStore, PadStore.id == cls.pad_id)
+            .where(PadQueryService.readable_filter(owner_id, workspace_id))
+        )
+
+    @classmethod
+    async def stream_for_owner(
+        cls, session: AsyncSession, owner_id: UUID, workspace_id=None,
+        batch_size: int = 256,
+    ):
+        """Stream readable chunk embeddings, ``batch_size`` rows at a time.
+
+        Bounded-memory legacy read for /related-pads when pgvector is
+        unavailable (flag off, target vectors NULL, KNN error): the
+        2026-12-19 12:15 prod OOM (cgroup 4 Gio, exit 137) came from
+        ``get_all_for_owner`` materialising every chunk's JSONB
+        embedding *and* chunk_text in the app process (33,969 chunks,
+        ~26M floats). This path never selects ``chunk_text`` and the
+        server-side cursor (``yield_per``) keeps only one batch of
+        JSONB vectors in RAM; the caller ranks batch by batch and
+        discards each. Exact same readable/workspace boundary as
+        ``get_all_for_owner`` -- only the memory shape changes, the
+        scan itself stays O(library) CPU, which is why it is a
+        fallback and not the primary path.
+        """
+        stmt = cls._stream_stmt(owner_id, workspace_id).execution_options(
+            yield_per=batch_size
+        )
+        result = await session.stream(stmt)
+        async for row in result:
+            yield row
+
+    @classmethod
+    async def target_vectors(
+        cls, session: AsyncSession, pad_id: UUID, owner_id: UUID, *,
+        limit: int, prefer_vec: bool,
+    ):
+        """Bounded chunk vectors of one readable pad, for /related-pads.
+
+        Returns ``(vectors, from_pgvector_column)``; ``([], False)``
+        when the pad is unreadable or has no chunk (the endpoint's
+        ``not-indexed`` case). At most ``limit`` vectors ever leave
+        the database: a pad with more chunks is sampled evenly by
+        ``chunk_index`` order in SQL (row_number stride), so a huge
+        target pad cannot blow up app memory either and the sample
+        still spans the whole document instead of only its head.
+        ``prefer_vec`` (RAG_PGVECTOR on) reads the ``embedding_vec``
+        column when at least one chunk has a pgvector copy; chunks
+        without one (wrong dimension at write time) are then skipped,
+        exactly like the /rag/knn pgvector path. With no pgvector
+        copy at all -- or the flag off -- the JSONB column is read
+        instead and the caller falls back to the streamed legacy
+        ranking. The target pad only needs to be readable; the
+        workspace scope applies to candidates, not to the target.
+        """
+        from .pad_model import PadStore
+        from application.pads import PadQueryService
+        readable = PadQueryService.readable_filter(owner_id)
+        counts = (await session.execute(
+            select(func.count(), func.count(cls.embedding_vec))
+            .join(PadStore, PadStore.id == cls.pad_id)
+            .where(cls.pad_id == pad_id, readable)
+        )).one()
+        total, vec_total = int(counts[0]), int(counts[1])
+        if total == 0:
+            return [], False
+        use_vec = bool(prefer_vec and vec_total > 0)
+        column = cls.embedding_vec if use_vec else cls.embedding
+        available = vec_total if use_vec else total
+        stride = max(1, -(-available // max(1, limit)))
+        filters = [cls.pad_id == pad_id, readable]
+        if use_vec:
+            filters.append(cls.embedding_vec.is_not(None))
+        if stride == 1:
+            stmt = (
+                select(column)
+                .join(PadStore, PadStore.id == cls.pad_id)
+                .where(*filters)
+                .order_by(cls.chunk_index, cls.id)
+                .limit(limit)
+            )
+            rows = (await session.execute(stmt)).all()
+            return [list(row[0]) for row in rows], use_vec
+        ranked = (
+            select(
+                column.label("vector"),
+                func.row_number().over(
+                    order_by=(cls.chunk_index, cls.id)
+                ).label("rn"),
+            )
+            .join(PadStore, PadStore.id == cls.pad_id)
+            .where(*filters)
+            .subquery()
+        )
+        stmt = (
+            select(ranked.c.vector)
+            .where((ranked.c.rn - 1) % stride == 0)
+            .order_by(ranked.c.rn)
+            .limit(limit)
+        )
+        rows = (await session.execute(stmt)).all()
+        return [list(row[0]) for row in rows], use_vec
+
+    @classmethod
+    def _knn_stmt(
+        cls, owner_id, query_vec, limit, extra_filters=(), workspace_id=None,
+        *, exclude_pad_id=None, include_chunk_text=True,
+    ):
         from .pad_model import PadStore
         from application.pads import PadQueryService
         distance = cls.embedding_vec.op("<=>", return_type=Float)(list(query_vec))
+        columns = [cls.pad_id]
+        if include_chunk_text:
+            columns.append(cls.chunk_text)
+        columns += [PadStore.display_name, (1 - distance).label("score")]
+        filters = [
+            PadQueryService.readable_filter(owner_id, workspace_id),
+            cls.embedding_vec.is_not(None),
+            *extra_filters,
+        ]
+        if exclude_pad_id is not None:
+            filters.append(cls.pad_id != exclude_pad_id)
         return (
-            select(
-                cls.pad_id, cls.chunk_text, PadStore.display_name,
-                (1 - distance).label("score"),
-            )
+            select(*columns)
             .join(PadStore, PadStore.id == cls.pad_id)
-            .where(
-                PadQueryService.readable_filter(owner_id, workspace_id),
-                cls.embedding_vec.is_not(None),
-                *extra_filters,
-            )
+            .where(*filters)
             .order_by(distance)
             .limit(limit)
         )
@@ -160,6 +278,45 @@ class PadEmbedding(Base, BaseModel):
         """pgvector KNN over readable chunks; score = cosine similarity."""
         return (await session.execute(
             cls._knn_stmt(owner_id, query_vec, limit, workspace_id=workspace_id)
+        )).all()
+
+    @classmethod
+    async def related_knn(
+        cls, session: AsyncSession, owner_id: UUID, query_vec, limit: int,
+        *, exclude_pad_id: UUID, workspace_id=None,
+    ):
+        """One target chunk's nearest candidate chunks for /related-pads.
+
+        Same readable/workspace boundary as ``knn`` but the target pad
+        is excluded in SQL and ``chunk_text`` is never selected (the
+        panel only needs pad id, name and score) -- detoasting text
+        for hundreds of candidate chunks is exactly the memory shape
+        that OOM-killed prod on 2026-12-19. ``limit`` here is far
+        above the HNSW default ``ef_search`` (40): without raising it
+        for this transaction the index scan silently under-returns,
+        and with the readable/workspace filter applied after the
+        index, relaxed-order iterative scan (pgvector >= 0.8, the
+        prod pin) keeps recall honest instead of returning a short
+        filtered page. Both are transaction-local ``set_config`` so
+        no other query on the connection is affected; on a pgvector
+        too old to know them they are inert placeholder GUCs.
+        """
+        if limit > 40:
+            await session.execute(
+                select(
+                    func.set_config(
+                        "hnsw.ef_search", str(min(limit, 1000)), True
+                    ),
+                    func.set_config(
+                        "hnsw.iterative_scan", "relaxed_order", True
+                    ),
+                )
+            )
+        return (await session.execute(
+            cls._knn_stmt(
+                owner_id, query_vec, limit, workspace_id=workspace_id,
+                exclude_pad_id=exclude_pad_id, include_chunk_text=False,
+            )
         )).all()
 
     @classmethod
