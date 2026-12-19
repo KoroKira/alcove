@@ -1,24 +1,28 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { X, Network, Search, SlidersHorizontal } from 'lucide-react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { X, Network, Search, SlidersHorizontal, Plus, Minus, Maximize, ArrowUpRight } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { searchRag } from '../lib/rag';
 import { api, apiV1 } from '../api/client';
 import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
 import { withWorkspaceScope } from '../lib/workspaceScope';
+import {
+  buildGraphLayout, clampScale,
+  type GraphCluster, type GraphConcept, type GraphLayout, type PlacedNode,
+} from '../lib/graphLayout';
 import './GraphView.scss';
 
-interface GraphNode {
-  id: string;
-  label: string;
-  type: 'canvas' | 'document' | 'kanban' | 'gantt' | 'latex' | 'database';
-  is_scratch: boolean;
-  created_at: string | null;
-  tags: string[];
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-}
+// Readable graph (2026-12-19): deterministic clustered layout instead of
+// the random-seed force hairball. See lib/graphLayout.ts for the layout
+// itself; this component owns rendering (LOD labels, culling, focus),
+// gestures (pan / pinch / wheel / buttons, very wide zoom-out) and the
+// existing controls (search, timeline, colour groups).
+//
+// 3D was evaluated and rejected for this surface: at 5k+ pads it adds
+// occlusion and label projection problems, loses spatial memory on
+// rotation, and costs a WebGL bundle + mobile GPU budget, while the
+// actual complaint was legibility (clusters, concepts, labels, zoom).
+// A bounded 3D exploration for small focused subgraphs is tracked as
+// a Gitea issue instead of shipping a gadget.
 
 interface GraphEdge { from: string; to: string; kind?: 'wikilink' | 'semantic'; score?: number; }
 
@@ -27,135 +31,97 @@ interface Props {
   onSelectPad: (id: string) => void;
 }
 
-// ── Physics constants ─────────────────────────────────────────────────────────
-// K_REP and REST_LEN are now mutable (refs) so the "Espacement" / "Longueur
-// des liens" sliders (chantier #21) can nudge the running simulation live.
-const K_REP_DEFAULT    = 3200;   // repulsion strength
-const K_SPRING = 0.04;   // spring stiffness
-const REST_LEN_DEFAULT = 160;    // spring rest length (px)
-const K_CENTER = 0.006;  // center gravity
-const DAMPING  = 0.82;   // velocity damping per tick
-const DT       = 1;      // time step
-const NODE_R   = 14;     // node radius
+const BRAND_VIOLET = '#534AB7';
+const MAX_LABELS_PER_FRAME = 140;
 
-// Canvas 2D can't resolve CSS var() strings — read the live theme values instead
 function themeVar(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
-// Every pad type gets a distinct color — was previously only canvas/document,
-// every other type (kanban/gantt/latex/database, all of which the backend
-// already reports via `pad_type`) silently fell back to plain text0, losing
-// all visual distinction on the graph.
-function getNodeColors(): Record<GraphNode['type'], string> {
-  return {
-    canvas:   themeVar('--ap-green', '#a6e3a1'),
-    document: themeVar('--ap-accent2', '#89b4fa'),
-    kanban:   themeVar('--ap-mauve', '#cba6f7'),
-    gantt:    themeVar('--ap-peach', '#fab387'),
-    latex:    themeVar('--ap-red', '#f38ba8'),
-    database: themeVar('--ap-teal', '#94e2d5'),
-  };
-}
-
-const TYPE_LABEL_KEYS: Record<GraphNode['type'], string> = {
+const TYPE_LABEL_KEYS: Record<string, string> = {
   canvas: 'command.typeCanvas', document: 'command.typeDocument', kanban: 'command.typeKanban',
   gantt: 'command.typeGantt', latex: 'command.typeLatex', database: 'command.typeDatabase',
 };
 
-// ── Color groups ─────────────────────────────────────────────────────────────
-// Recall's graph settings panel lets you paint nodes matching a saved query in
-// a chosen color, layered over the type color — useful to see a thematic
-// subset without filtering the rest of the graph away. Three query modes,
-// picked by prefix (mirrors Recall's tag:/source:/name: convention):
-//   "tag:xxx"   — substring match against the pad's tags, instant (tags ship
-//                 with every node in the /graph payload, no round-trip).
-//   "~xxx"      — semantic proximity: the query is embedded client-side via
-//                 the same local-Ollama path the RAG chat uses (searchRag),
-//                 the server KNN-ranks it against the owner's stored chunk
-//                 embeddings, and pads scoring above a threshold match. This
-//                 is the "content-similarity via vectorization" the user
-//                 asked about — reuses chantier #7's existing pipeline
-//                 instead of building a second one.
-//   plain text  — title substring (instant) OR the pad turns up in
-//                 /api/pad/search (title+document body+canvas text), so
-//                 matching isn't limited to the title anymore.
-// The async modes (~ and plain-text content) are debounced and resolved into
-// a per-group Set<padId> cache; draw() reads that cache on every frame but
-// never triggers the fetch itself (kept in a separate effect keyed on the
-// `groups` state, not the ref, since only state changes should fire network
-// calls).
 interface ColorGroup { id: string; query: string; color: string; }
-const GROUP_COLOR_PALETTE = ['#f38ba8', '#fab387', '#f9e2af', '#a6e3a1', '#94e2d5', '#89b4fa', '#cba6f7', '#f5c2e7'];
-// Verified empirically against nomic-embed-text on a small corpus: unrelated
-// pads still scored 0.45-0.49 cosine similarity against an off-topic query,
-// while the true semantic match scored 0.72 — a threshold of 0.35 (the RAG
-// chat's own default) let the noise floor through. 0.55 cut both false
-// positives while keeping the real match.
+// Matte palette around the brand violet; colour groups are user paint,
+// kept distinguishable without neon.
+const GROUP_COLOR_PALETTE = ['#534AB7', '#8A5BA6', '#4A7A96', '#5B8A72', '#A66A4A', '#96784A', '#6A6FA8', '#8A4A5E'];
 const SEMANTIC_MIN_SCORE = 0.55;
 const GROUP_PRESETS_KEY = 'alcove-graph-group-presets';
+
+type Focus =
+  | { kind: 'pad'; id: string }
+  | { kind: 'concept'; id: string }
+  | { kind: 'cluster'; id: string }
+  | null;
 
 const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
   const { t, i18n } = useTranslation();
   const workspaceScope = useWorkspaceScope();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const nodesRef  = useRef<GraphNode[]>([]);
-  const edgesRef  = useRef<GraphEdge[]>([]);
-  const rafRef    = useRef<number>(0);
-  const simRunRef = useRef(true);
-  const transformRef = useRef({ x: 0, y: 0, scale: 1 });
-  const dragRef   = useRef<{ startX: number; startY: number; panX: number; panY: number } | null>(null);
+  const layoutRef = useRef<GraphLayout | null>(null);
+  const edgesRef = useRef<GraphEdge[]>([]);
+  const transformRef = useRef({ x: 0, y: 0, scale: 0.3 });
+  const fitScaleRef = useRef(0.3);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const gestureRef = useRef<{
+    mode: 'pan' | 'pinch';
+    startX: number; startY: number; panX: number; panY: number;
+    pinchDist: number; pinchScale: number; midX: number; midY: number;
+    moved: boolean;
+  } | null>(null);
   const [tooltip, setTooltip] = useState<{ x: number; y: number; label: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [graphStats, setGraphStats] = useState({ nodes: 0, edges: 0, indexed: 0 });
-  const hoveredIdRef = useRef<string | null>(null);
-  const clickedRef   = useRef(false);
+  const [graphStats, setGraphStats] = useState({ nodes: 0, edges: 0, clusters: 0, concepts: 0, truncated: false });
+  const hoveredRef = useRef<string | null>(null);
+  const interactedRef = useRef(false); // pad id, concept id or cluster id
+  const [focus, setFocus] = useState<Focus>(null);
+  const focusRef = useRef<Focus>(null);
+  const [layoutVersion, setLayoutVersion] = useState(0);
 
-  // ── Controls (chantier #21) ────────────────────────────────────────────────
-  // State drives the UI (inputs, labels); refs mirror the same values for
-  // `draw()`/`tick()` to read live without needing to be recreated on every
-  // change — matches the existing pattern here (theme vars are also read
-  // live inside draw() rather than threaded through as deps).
   const [search, setSearch] = useState('');
   const searchRef = useRef('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [showUnconnected, setShowUnconnected] = useState(true);
   const showUnconnectedRef = useRef(true);
   const [showControls, setShowControls] = useState(false);
-  const [spacing, setSpacing] = useState(K_REP_DEFAULT);
-  const spacingRef = useRef(K_REP_DEFAULT);
-  const [linkLength, setLinkLength] = useState(REST_LEN_DEFAULT);
-  const linkLengthRef = useRef(REST_LEN_DEFAULT);
+  const [showConcepts, setShowConcepts] = useState(true);
+  const showConceptsRef = useRef(true);
+  const [showClusters, setShowClusters] = useState(true);
+  const showClustersRef = useRef(true);
+  const [showSemantic, setShowSemantic] = useState(true);
+  const showSemanticRef = useRef(true);
   const [dataRange, setDataRange] = useState<[number, number]>([0, 1]);
   const [timelineRange, setTimelineRange] = useState<[number, number]>([0, 1]);
   const timelineRangeRef = useRef<[number, number]>([0, 1]);
-  const connectedIdsRef = useRef<Set<string>>(new Set());
   const [groups, setGroups] = useState<ColorGroup[]>([]);
   const groupsRef = useRef<ColorGroup[]>([]);
-  // Resolved pad ids for each group's async (semantic / content) query —
-  // draw() reads this every frame; the debounce effect below is the only
-  // writer. groupReqIdRef guards against a slow request overwriting a newer
-  // one once the user keeps typing.
   const groupMatchSetsRef = useRef<Record<string, Set<string>>>({});
   const groupReqIdRef = useRef<Record<string, number>>({});
   const [groupErrors, setGroupErrors] = useState<Record<string, string>>({});
+  const [presets, setPresets] = useState<Record<string, ColorGroup[]>>(() => {
+    try { return JSON.parse(localStorage.getItem(GROUP_PRESETS_KEY) || '{}'); }
+    catch { return {}; }
+  });
+  const [selectedPreset, setSelectedPreset] = useState('');
+  const [newPresetName, setNewPresetName] = useState('');
+  const [showPresetInput, setShowPresetInput] = useState(false);
 
-  // Redraw-on-demand helper for state-driven filter changes (the physics
-  // loop already redraws every frame while running, but once it settles
-  // after 5s a filter tweak needs to trigger a repaint by itself).
   const drawRef = useRef<(() => void) | null>(null);
   const requestDraw = useCallback(() => { drawRef.current?.(); }, []);
 
   useEffect(() => { searchRef.current = search; requestDraw(); }, [search, requestDraw]);
   useEffect(() => { showUnconnectedRef.current = showUnconnected; requestDraw(); }, [showUnconnected, requestDraw]);
-  useEffect(() => { spacingRef.current = spacing; }, [spacing]);
-  useEffect(() => { linkLengthRef.current = linkLength; }, [linkLength]);
+  useEffect(() => { showConceptsRef.current = showConcepts; requestDraw(); }, [showConcepts, requestDraw]);
+  useEffect(() => { showClustersRef.current = showClusters; requestDraw(); }, [showClusters, requestDraw]);
+  useEffect(() => { showSemanticRef.current = showSemantic; requestDraw(); }, [showSemantic, requestDraw]);
   useEffect(() => { timelineRangeRef.current = timelineRange; requestDraw(); }, [timelineRange, requestDraw]);
   useEffect(() => { groupsRef.current = groups; requestDraw(); }, [groups, requestDraw]);
+  useEffect(() => { focusRef.current = focus; requestDraw(); }, [focus, requestDraw]);
 
-  // Debounced resolution of the async group query modes ("~semantic" and
-  // plain-text content search). "tag:" is synchronous (tags are already in
-  // the node payload) and skipped here entirely.
+  // Async colour-group queries (~semantic / content), unchanged behaviour.
   useEffect(() => {
     const timers = groups.map(g => {
       const raw = g.query.trim();
@@ -175,7 +141,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
             const results = await apiV1.search(raw, 50, workspaceScope);
             ids = results.map(m => m.pad_id);
           }
-          if (groupReqIdRef.current[g.id] !== reqId) return; // superseded by a newer query
+          if (groupReqIdRef.current[g.id] !== reqId) return;
           groupMatchSetsRef.current = { ...groupMatchSetsRef.current, [g.id]: new Set(ids) };
           setGroupErrors(prev => { if (!(g.id in prev)) return prev; const { [g.id]: _drop, ...rest } = prev; return rest; });
           requestDraw();
@@ -188,14 +154,14 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         }
       }, 400);
     });
-    return () => timers.forEach(t => { if (t) clearTimeout(t); });
-  }, [groups, requestDraw, workspaceScope]);
+    return () => timers.forEach(timer => { if (timer) clearTimeout(timer); });
+  }, [groups, requestDraw, workspaceScope, t]);
 
   const addGroup = useCallback(() => {
     setGroups(gs => [...gs, {
       id: Math.random().toString(36).slice(2),
       query: '',
-      color: GROUP_COLOR_PALETTE[gs.length % GROUP_COLOR_PALETTE.length] ?? '#f38ba8',
+      color: GROUP_COLOR_PALETTE[gs.length % GROUP_COLOR_PALETTE.length] ?? BRAND_VIOLET,
     }]);
   }, []);
   const updateGroup = useCallback((id: string, patch: Partial<ColorGroup>) => {
@@ -204,25 +170,10 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
   const removeGroup = useCallback((id: string) => {
     setGroups(gs => gs.filter(g => g.id !== id));
   }, []);
-
-  // ── Group presets ──────────────────────────────────────────────────────────
-  // Recall's "Save as preset" / "Select preset" for its Groups panel — the
-  // groups themselves were session-only before this. localStorage is enough
-  // (single-user, no server round-trip needed, matches how the rest of the
-  // graph's view state already behaves).
-  const [presets, setPresets] = useState<Record<string, ColorGroup[]>>(() => {
-    try { return JSON.parse(localStorage.getItem(GROUP_PRESETS_KEY) || '{}'); }
-    catch { return {}; }
-  });
-  const [selectedPreset, setSelectedPreset] = useState('');
-  const [newPresetName, setNewPresetName] = useState('');
-  const [showPresetInput, setShowPresetInput] = useState(false);
-
   const loadPreset = useCallback((name: string) => {
     setSelectedPreset(name);
     if (presets[name]) setGroups(presets[name]);
   }, [presets]);
-
   const savePreset = useCallback(() => {
     const name = newPresetName.trim();
     if (!name) return;
@@ -233,7 +184,6 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     setNewPresetName('');
     setShowPresetInput(false);
   }, [newPresetName, presets, groups]);
-
   const deletePreset = useCallback((name: string) => {
     setPresets(prev => {
       const { [name]: _drop, ...rest } = prev;
@@ -243,277 +193,383 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     setSelectedPreset(prev => (prev === name ? '' : prev));
   }, []);
 
-  const toWorld = useCallback((cx: number, cy: number) => {
-    const t = transformRef.current;
-    return { x: (cx - t.x) / t.scale, y: (cy - t.y) / t.scale };
-  }, []);
+  const fitView = useCallback(() => {
+    const canvas = canvasRef.current;
+    const layout = layoutRef.current;
+    if (!canvas || !layout) return;
+    const { bounds } = layout;
+    const width = canvas.clientWidth || 800;
+    const height = canvas.clientHeight || 600;
+    const scale = clampScale(Math.min(
+      width / Math.max(1, bounds.maxX - bounds.minX),
+      height / Math.max(1, bounds.maxY - bounds.minY),
+    ) * 0.96);
+    fitScaleRef.current = scale;
+    transformRef.current = {
+      scale,
+      x: width / 2 - ((bounds.minX + bounds.maxX) / 2) * scale,
+      y: height / 2 - ((bounds.minY + bounds.maxY) / 2) * scale,
+    };
+    requestDraw();
+  }, [requestDraw]);
 
-  const hitNode = useCallback((wx: number, wy: number) =>
-    nodesRef.current.find(n => Math.hypot(n.x - wx, n.y - wy) < NODE_R + 4),
-  []);
-
-  // ── Draw ──────────────────────────────────────────────────────────────────
-  const draw = useCallback(() => {
+  const centerOn = useCallback((wx: number, wy: number, minScale?: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const t = transformRef.current;
+    if (minScale) t.scale = clampScale(Math.max(t.scale, minScale));
+    t.x = canvas.clientWidth / 2 - wx * t.scale;
+    t.y = canvas.clientHeight / 2 - wy * t.scale;
+    requestDraw();
+  }, [requestDraw]);
+
+  const zoomBy = useCallback((factor: number) => {
+    interactedRef.current = true;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const t = transformRef.current;
+    const cx = canvas.clientWidth / 2;
+    const cy = canvas.clientHeight / 2;
+    const newScale = clampScale(t.scale * factor);
+    t.x = cx - (cx - t.x) * (newScale / t.scale);
+    t.y = cy - (cy - t.y) * (newScale / t.scale);
+    t.scale = newScale;
+    requestDraw();
+  }, [requestDraw]);
+
+  // ── Draw ────────────────────────────────────────────────────────────────
+  // Screen-space rendering with viewport culling and a hard label
+  // budget. Draw-on-demand only: no animation loop, no physics.
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    const layout = layoutRef.current;
+    if (!canvas || !layout) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const { width, height } = canvas;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const { x: tx, y: ty, scale } = transformRef.current;
-    const nodes = nodesRef.current;
-    const edges = edgesRef.current;
-    const hoveredId = hoveredIdRef.current;
+    const sx = (wx: number) => wx * scale + tx;
+    const sy = (wy: number) => wy * scale + ty;
+    const inView = (px: number, py: number, margin: number) =>
+      px >= -margin && px <= width + margin && py >= -margin && py <= height + margin;
 
-    const nodeColors = getNodeColors();
     const textRgb = themeVar('--ap-text0-rgb', '205,214,244');
     const text0 = themeVar('--ap-text0', '#cdd6f4');
     const text2 = themeVar('--ap-text2', '#a6adc8');
-    const yellow = themeVar('--ap-yellow', '#f9e2af');
+    const accent = themeVar('--ap-accent', BRAND_VIOLET);
+    const bg0 = themeVar('--ap-bg0', '#11111b');
 
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = themeVar('--ap-sidebar-bg', '#0d0d1a');
+    ctx.fillStyle = themeVar('--ap-sidebar-bg', bg0);
     ctx.fillRect(0, 0, width, height);
 
-    ctx.save();
-    ctx.translate(tx, ty);
-    ctx.scale(scale, scale);
-
-    // index
-    const byId: Record<string, GraphNode> = {};
-    nodes.forEach(n => (byId[n.id] = n));
-
-    // Active filters, read live from refs (chantier #21).
     const search = searchRef.current.trim().toLowerCase();
     const showUnconnected = showUnconnectedRef.current;
     const [tMin, tMax] = timelineRangeRef.current;
-    const connected = connectedIdsRef.current;
-    const groups = groupsRef.current;
+    const groupsNow = groupsRef.current;
+    const currentFocus = focusRef.current;
+    const hovered = hoveredRef.current;
 
-    const isVisible = (n: GraphNode): boolean => {
-      if (!showUnconnected && !connected.has(n.id)) return false;
+    const isVisible = (n: PlacedNode): boolean => {
+      if (!showUnconnected && n.degree === 0) return false;
       if (n.created_at) {
         const ts = new Date(n.created_at).getTime();
         if (ts < tMin || ts > tMax) return false;
       }
       return true;
     };
-    const isMatch = (n: GraphNode): boolean =>
-      !search || n.label.toLowerCase().includes(search);
-    // tag:xxx → tags (instant, shipped with the node) · ~xxx → semantic
-    // proximity · plain text → title (instant) or content (async), both
-    // resolved through groupMatchSetsRef by the debounce effect above.
-    const nodeMatchesGroup = (n: GraphNode, g: ColorGroup): boolean => {
+    const isMatch = (n: PlacedNode): boolean =>
+      !search || n.label.toLowerCase().includes(search) ||
+      (n.tags || []).some(tag => tag.toLowerCase().includes(search));
+    const nodeMatchesGroup = (n: PlacedNode, g: ColorGroup): boolean => {
       const raw = g.query.trim();
       if (!raw) return false;
       const lower = raw.toLowerCase();
       if (lower.startsWith('tag:')) {
         const tagQuery = lower.slice(4).trim();
-        return !!tagQuery && (n.tags || []).some(t => t.toLowerCase().includes(tagQuery));
+        return !!tagQuery && (n.tags || []).some(tag => tag.toLowerCase().includes(tagQuery));
       }
-      if (raw.startsWith('~')) {
-        return groupMatchSetsRef.current[g.id]?.has(n.id) ?? false;
-      }
+      if (raw.startsWith('~')) return groupMatchSetsRef.current[g.id]?.has(n.id) ?? false;
       if (n.label.toLowerCase().includes(lower)) return true;
       return groupMatchSetsRef.current[g.id]?.has(n.id) ?? false;
     };
-    // Later groups win when a node matches more than one query — mirrors Recall.
-    const groupColor = (n: GraphNode): string | null => {
+    const groupColor = (n: PlacedNode): string | null => {
       let color: string | null = null;
-      for (const g of groups) {
-        if (nodeMatchesGroup(n, g)) color = g.color;
-      }
+      for (const g of groupsNow) if (nodeMatchesGroup(n, g)) color = g.color;
       return color;
     };
 
-    // edges — only drawn when both endpoints are visible under the current filters.
-    edges.forEach(e => {
-      const a = byId[e.from];
-      const b = byId[e.to];
-      if (!a || !b || !isVisible(a) || !isVisible(b)) return;
-      const highlighted = hoveredId && (a.id === hoveredId || b.id === hoveredId);
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.strokeStyle = highlighted ? `rgba(${textRgb},0.5)` : `rgba(${textRgb},0.12)`;
-      ctx.lineWidth = highlighted ? 1.5 / scale : 1 / scale;
-      ctx.stroke();
-    });
+    const clusterById = new Map(layout.clusters.map(c => [c.id, c]));
+    const nodeColor = (n: PlacedNode): string => {
+      const painted = groupColor(n);
+      if (painted) return painted;
+      const hue = clusterById.get(n.clusterId)?.hue ?? 248;
+      return `hsl(${hue} 36% 54%)`;
+    };
 
-    // nodes
-    nodes.forEach(n => {
-      if (!isVisible(n)) return;
-      const dimmed = !isMatch(n);
-      const color = groupColor(n) || nodeColors[n.type] || text0;
-      const isHovered = n.id === hoveredId;
-      const r = isHovered ? NODE_R + 3 : NODE_R;
+    // Focus neighbourhood: pads kept at full strength, everything else
+    // fades. Hover does the same, lighter.
+    const focusPadIds = new Set<string>();
+    let focusConcept: GraphConcept | null = null;
+    let focusCluster: GraphCluster | null = null;
+    if (currentFocus?.kind === 'pad') {
+      focusPadIds.add(currentFocus.id);
+      for (const id of layout.adjacency.get(currentFocus.id) || []) focusPadIds.add(id);
+    } else if (currentFocus?.kind === 'concept') {
+      focusConcept = layout.concepts.find(c => c.id === currentFocus.id) || null;
+      for (const id of focusConcept?.memberIds || []) focusPadIds.add(id);
+    } else if (currentFocus?.kind === 'cluster') {
+      focusCluster = clusterById.get(currentFocus.id) || null;
+      for (const id of focusCluster?.memberIds || []) focusPadIds.add(id);
+    }
+    const hoverPadIds = new Set<string>();
+    if (hovered && layout.byId.has(hovered)) {
+      hoverPadIds.add(hovered);
+      for (const id of layout.adjacency.get(hovered) || []) hoverPadIds.add(id);
+    } else if (hovered) {
+      const concept = layout.concepts.find(c => c.id === hovered);
+      for (const id of concept?.memberIds || []) hoverPadIds.add(id);
+    }
+    const emphasised = (id: string) =>
+      (focusPadIds.size > 0 && focusPadIds.has(id)) || hoverPadIds.has(id);
+    const anyEmphasis = focusPadIds.size > 0 || hoverPadIds.size > 0;
 
-      // hover ring: flat stroke, no glow
-      if (isHovered) {
+    // Cluster discs + names (the map legend at wide zoom).
+    if (showClustersRef.current) {
+      for (const cluster of layout.clusters) {
+        const px = sx(cluster.cx);
+        const py = sy(cluster.cy);
+        const pr = cluster.radius * scale;
+        if (!inView(px, py, pr)) continue;
+        const isFocus = focusCluster?.id === cluster.id;
         ctx.beginPath();
-        ctx.arc(n.x, n.y, r + 4 / scale, 0, Math.PI * 2);
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1.5 / scale;
+        ctx.arc(px, py, Math.max(6, pr), 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${cluster.hue} 38% 52% / ${isFocus ? 0.13 : 0.05})`;
+        ctx.fill();
+        ctx.strokeStyle = `hsla(${cluster.hue} 38% 52% / ${isFocus ? 0.55 : 0.22})`;
+        ctx.lineWidth = isFocus ? 1.6 : 1;
         ctx.stroke();
-      }
-
-      ctx.globalAlpha = dimmed ? 0.18 : 1;
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = isHovered ? color : color + 'cc';
-      ctx.fill();
-
-      if (n.is_scratch) {
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
-        ctx.strokeStyle = yellow;
-        ctx.lineWidth = 2 / scale;
-        ctx.setLineDash([4 / scale, 3 / scale]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-
-      // label
-      const fontSize = Math.max(9, 11 / scale);
-      ctx.font = `${fontSize}px system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = isHovered ? text0 : text2;
-      ctx.fillText(
-        n.label.length > 20 ? n.label.slice(0, 18) + '…' : n.label,
-        n.x,
-        n.y + r + fontSize + 2
-      );
-    });
-
-    ctx.restore();
-  }, []);
-
-  // ── Physics tick ──────────────────────────────────────────────────────────
-  const tick = useCallback(() => {
-    const nodes = nodesRef.current;
-    const edges = edgesRef.current;
-
-    const byId: Record<string, GraphNode> = {};
-    nodes.forEach(n => (byId[n.id] = n));
-
-    const fx: Record<string, number> = {};
-    const fy: Record<string, number> = {};
-    nodes.forEach(n => { fx[n.id] = 0; fy[n.id] = 0; });
-
-    // Live from the "Espacement" / "Longueur des liens" sliders (#21) — refs
-    // so dragging a slider doesn't need to recreate this callback.
-    const kRep = spacingRef.current;
-    const restLen = linkLengthRef.current;
-
-    // Repulsion via a spatial hash over a cutoff radius, instead of the
-    // naive O(n²) all-pairs loop. Repulsion decays as 1/d², so past a
-    // distance where kRep/d² drops below a small epsilon the force is
-    // visually negligible — bucket nodes into cells sized to that cutoff and
-    // only test pairs sharing a cell or an adjacent one (9-cell
-    // neighborhood). Each unique pair is still tested exactly once (`j > i`
-    // guard on the node's index, not on cell direction, so it stays correct
-    // regardless of which of the two nodes' neighbor scan finds the other
-    // first). This turns the naive O(n²) — ~78M pairs/frame at the 12k-node
-    // scale a real Recall export reaches — into ~O(n) for any layout that
-    // isn't pathologically clustered into one cell. Below a few hundred
-    // nodes the grid overhead roughly cancels the savings, which is fine:
-    // it was already fast there.
-    const REPULSION_CUTOFF = Math.max(120, Math.sqrt(kRep * 20));
-    const cutoff2 = REPULSION_CUTOFF * REPULSION_CUTOFF;
-    const cellOf = (v: number) => Math.floor(v / REPULSION_CUTOFF);
-    const grid = new Map<string, { n: GraphNode; idx: number }[]>();
-    nodes.forEach((n, idx) => {
-      const key = `${cellOf(n.x)},${cellOf(n.y)}`;
-      let bucket = grid.get(key);
-      if (!bucket) { bucket = []; grid.set(key, bucket); }
-      bucket.push({ n, idx });
-    });
-    for (let i = 0; i < nodes.length; i++) {
-      const a = nodes[i];
-      if (!a) continue;
-      const cx = cellOf(a.x), cy = cellOf(a.y);
-      for (let gx = cx - 1; gx <= cx + 1; gx++) {
-        for (let gy = cy - 1; gy <= cy + 1; gy++) {
-          const bucket = grid.get(`${gx},${gy}`);
-          if (!bucket) continue;
-          for (const { n: b, idx: j } of bucket) {
-            if (j <= i) continue;
-            const dx = b.x - a.x || 0.01;
-            const dy = b.y - a.y || 0.01;
-            const d2 = dx * dx + dy * dy + 0.01;
-            if (d2 > cutoff2) continue;
-            const f = kRep / d2;
-            const dist = Math.sqrt(d2);
-            const ux = dx / dist, uy = dy / dist;
-            fx[a.id] = (fx[a.id] ?? 0) - ux * f; fy[a.id] = (fy[a.id] ?? 0) - uy * f;
-            fx[b.id] = (fx[b.id] ?? 0) + ux * f; fy[b.id] = (fy[b.id] ?? 0) + uy * f;
-          }
-        }
       }
     }
 
-    // spring
-    edges.forEach(e => {
-      const a = byId[e.from], b = byId[e.to];
-      if (!a || !b) return;
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
-      const f = K_SPRING * (d - restLen);
-      const ux = dx / d, uy = dy / d;
-      fx[a.id] = (fx[a.id] ?? 0) + ux * f; fy[a.id] = (fy[a.id] ?? 0) + uy * f;
-      fx[b.id] = (fx[b.id] ?? 0) - ux * f; fy[b.id] = (fy[b.id] ?? 0) - uy * f;
-    });
+    // Edges. Semantic edges disappear at very wide zoom (the discs carry
+    // the structure there); incident edges of hover/focus always show.
+    const showSemantic = showSemanticRef.current;
+    for (const edge of edgesRef.current) {
+      const a = layout.byId.get(edge.from);
+      const b = layout.byId.get(edge.to);
+      if (!a || !b || !isVisible(a) || !isVisible(b)) continue;
+      const incident = emphasised(a.id) && emphasised(b.id) &&
+        (hovered === a.id || hovered === b.id ||
+          (currentFocus?.kind === 'pad' && (currentFocus.id === a.id || currentFocus.id === b.id)));
+      if (edge.kind === 'semantic' && !showSemantic && !incident) continue;
+      if (edge.kind === 'semantic' && scale < 0.07 && !incident) continue;
+      const ax = sx(a.x); const ay = sy(a.y); const bx = sx(b.x); const by = sy(b.y);
+      if (!inView(ax, ay, 80) && !inView(bx, by, 80)) continue;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      if (incident) {
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = 1.6;
+      } else if (anyEmphasis) {
+        ctx.strokeStyle = `rgba(${textRgb},0.05)`;
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 1;
+      } else if (edge.kind === 'wikilink') {
+        ctx.strokeStyle = `rgba(${textRgb},0.34)`;
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 1.1;
+      } else {
+        const alpha = 0.10 + 0.14 * Math.min(1, scale);
+        ctx.strokeStyle = `rgba(${textRgb},${alpha.toFixed(3)})`;
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 1;
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
 
-    // center gravity
-    nodes.forEach(n => {
-      fx[n.id] = (fx[n.id] ?? 0) - K_CENTER * n.x;
-      fy[n.id] = (fy[n.id] ?? 0) - K_CENTER * n.y;
-    });
+    // Concept spokes: only for hovered/focused concept, or close zoom.
+    if (showConceptsRef.current) {
+      for (const concept of layout.concepts) {
+        const active = hovered === concept.id || focusConcept?.id === concept.id;
+        if (!active) continue;
+        const px = sx(concept.x);
+        const py = sy(concept.y);
+        if (!inView(px, py, 400)) continue;
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (const memberId of concept.memberIds) {
+          const member = layout.byId.get(memberId);
+          if (!member || !isVisible(member)) continue;
+          ctx.moveTo(px, py);
+          ctx.lineTo(sx(member.x), sy(member.y));
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
 
-    // integrate
-    nodes.forEach(n => {
-      n.vx = (n.vx + (fx[n.id] ?? 0) * DT) * DAMPING;
-      n.vy = (n.vy + (fy[n.id] ?? 0) * DT) * DAMPING;
-      n.x += n.vx * DT;
-      n.y += n.vy * DT;
-    });
-  }, []);
+    // Pads: constant screen size by degree, never the old r=14 discs.
+    const labelCandidates: { n: PlacedNode; px: number; py: number; priority: number }[] = [];
+    for (const n of layout.nodes) {
+      if (!isVisible(n)) continue;
+      const px = sx(n.x);
+      const py = sy(n.y);
+      if (!inView(px, py, 40)) continue;
+      const matched = isMatch(n);
+      const isEmphasised = emphasised(n.id);
+      let alpha = 1;
+      if (!matched) alpha = 0.14;
+      else if (anyEmphasis && !isEmphasised) alpha = 0.22;
+      const baseR = Math.max(2.4, Math.min(6.5, 2.4 + Math.sqrt(n.degree) * 0.95));
+      const r = baseR * Math.max(0.42, Math.min(1.3, scale / 0.5)) * (hovered === n.id ? 1.5 : 1);
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fillStyle = nodeColor(n);
+      ctx.fill();
+      if (hovered === n.id || (currentFocus?.kind === 'pad' && currentFocus.id === n.id)) {
+        ctx.beginPath();
+        ctx.arc(px, py, r + 3.5, 0, Math.PI * 2);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
 
-  // ── Simulation loop ───────────────────────────────────────────────────────
-  const loop = useCallback(() => {
-    if (!simRunRef.current) { draw(); return; }
-    tick();
-    draw();
-    rafRef.current = requestAnimationFrame(loop);
-  }, [tick, draw]);
+      // Label LOD: hubs first, everyone only when zoomed in enough
+      // that labels can physically fit; hard cap + collision grid below.
+      let priority = -1;
+      if (hovered === n.id || (currentFocus?.kind === 'pad' && currentFocus.id === n.id)) priority = 100;
+      else if (search && matched) priority = 80 + n.degree;
+      else if (isEmphasised && anyEmphasis) priority = 60 + n.degree;
+      else if (scale >= 1.6) priority = 20 + n.degree;
+      else if (scale >= 0.9 && n.degree >= 3) priority = 15 + n.degree;
+      else if (scale >= 0.45 && n.degree >= 6) priority = 10 + n.degree;
+      if (priority >= 0 && matched) labelCandidates.push({ n, px, py, priority });
+    }
+
+    // Concept nodes: matte violet pills, label always (they are the
+    // shared subjects the user asked to see), sized by membership.
+    if (showConceptsRef.current) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const conceptBudget = scale < fitScaleRef.current * 0.45 || (width < 640 && scale < 0.35) ? 0 : scale < 0.5 ? 10 : scale < 1.1 ? 24 : layout.concepts.length;
+      const clusterNames = new Set(
+        layout.clusters.map(c => (c.label || '').replace(/ \(\d+\)$/, '').toLowerCase()),
+      );
+      const visibleConcepts = [...layout.concepts]
+        .filter(c => scale >= 0.55 || !clusterNames.has(c.label.toLowerCase()))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, conceptBudget);
+      for (const concept of visibleConcepts) {
+        const px = sx(concept.x);
+        const py = sy(concept.y);
+        if (!inView(px, py, 120)) continue;
+        const active = hovered === concept.id || focusConcept?.id === concept.id;
+        const fontSize = active ? 13 : 11.5;
+        ctx.font = `600 ${fontSize}px system-ui, sans-serif`;
+        const label = `${concept.label} · ${concept.count}`;
+        const w = ctx.measureText(label).width + 18;
+        const h = 22;
+        ctx.globalAlpha = anyEmphasis && !active && focusConcept ? 0.35 : 1;
+        ctx.beginPath();
+        ctx.roundRect(px - w / 2, py - h / 2, w, h, 11);
+        ctx.fillStyle = active ? accent : BRAND_VIOLET;
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(label, px, py + 0.5);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // Cluster names on top of discs, only when the disc is big enough
+    // on screen to carry a name without colliding with everything.
+    if (showClustersRef.current) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const named = [...layout.clusters]
+        .sort((a, b) => b.count - a.count)
+        .slice(0, width < 640 ? 8 : 60);
+      for (const cluster of named) {
+        const px = sx(cluster.cx);
+        const pr = cluster.radius * scale;
+        if (pr < (width < 640 ? 17 : 34)) continue;
+        const py = sy(cluster.cy) - pr + 14;
+        if (!inView(px, py, 80)) continue;
+        const name = cluster.label ?? t('graph.unlinked');
+        ctx.font = `600 ${width < 640 ? 10.5 : 12}px system-ui, sans-serif`;
+        const label = width < 640 ? name : `${name} · ${cluster.count}`;
+        const w = ctx.measureText(label).width + 16;
+        ctx.beginPath();
+        ctx.roundRect(px - w / 2, py - 11, w, 22, 11);
+        ctx.fillStyle = bg0;
+        ctx.globalAlpha = 0.82;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = `hsla(${cluster.hue} 38% 52% / 0.5)`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = text0;
+        ctx.fillText(label, px, py + 0.5);
+      }
+    }
+
+    // Pad labels with collision avoidance and a hard per-frame budget.
+    labelCandidates.sort((a, b) => b.priority - a.priority);
+    const occupied = new Set<string>();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    let drawn = 0;
+    for (const candidate of labelCandidates) {
+      if (drawn >= MAX_LABELS_PER_FRAME) break;
+      const cellX = Math.floor(candidate.px / 96);
+      const cellY = Math.floor(candidate.py / 20);
+      const key = `${cellX},${cellY}`;
+      if (candidate.priority < 60 && occupied.has(key)) continue;
+      occupied.add(key);
+      const { n, px, py } = candidate;
+      ctx.font = `${candidate.priority >= 60 ? '600 ' : ''}11px system-ui, sans-serif`;
+      ctx.fillStyle = candidate.priority >= 60 ? text0 : text2;
+      const label = n.label.length > 26 ? `${n.label.slice(0, 24)}…` : n.label;
+      ctx.fillText(label, px, py + 7);
+      drawn++;
+    }
+  }, [t]);
 
   useEffect(() => { drawRef.current = draw; }, [draw]);
 
-  // ── Load data ─────────────────────────────────────────────────────────────
+  // ── Load ────────────────────────────────────────────────────────────────
   useEffect(() => {
-    api.get<{ nodes: Array<Omit<GraphNode, 'x' | 'y' | 'vx' | 'vy'>>; edges: GraphEdge[]; indexed_nodes?: number }>(withWorkspaceScope('/api/pad/graph', workspaceScope))
-      .then(({ nodes, edges, indexed_nodes }) => {
-        const W = canvasRef.current?.width  || 800;
-        const H = canvasRef.current?.height || 600;
-        nodesRef.current = nodes.map(n => ({
-          ...n,
-          x: (Math.random() - 0.5) * Math.min(W, H) * 0.6,
-          y: (Math.random() - 0.5) * Math.min(W, H) * 0.6,
-          vx: 0, vy: 0,
-        }));
+    let cancelled = false;
+    api.get<{
+      nodes: PlacedNode[]; edges: GraphEdge[]; indexed_nodes?: number;
+      truncated?: boolean; limit?: number;
+    }>(withWorkspaceScope('/api/pad/graph', workspaceScope))
+      .then(({ nodes, edges, truncated }) => {
+        if (cancelled) return;
+        const layout = buildGraphLayout(nodes, edges);
+        layoutRef.current = layout;
         edgesRef.current = edges;
-        setGraphStats({ nodes: nodes.length, edges: edges.length, indexed: indexed_nodes || 0 });
-
-        // Connected-ids set for "Show Unconnected" (#21).
-        const connected = new Set<string>();
-        edges.forEach(e => { connected.add(e.from); connected.add(e.to); });
-        connectedIdsRef.current = connected;
-
-        // Timeline scrubber range — span of created_at across all nodes,
-        // padded by a day on each side so endpoints aren't clipped exactly
-        // at the slider's extremes. Falls back to a 1-day window around now
-        // if no node has a timestamp (shouldn't happen — created_at is
-        // always set server-side — but keeps the sliders well-formed).
-        const timestamps = nodes.map(n => n.created_at ? new Date(n.created_at).getTime() : NaN).filter(t => !isNaN(t));
+        setGraphStats({
+          nodes: nodes.length, edges: edges.length,
+          clusters: layout.clusters.length, concepts: layout.concepts.length,
+          truncated: !!truncated,
+        });
+        const timestamps = nodes
+          .map(n => (n.created_at ? new Date(n.created_at).getTime() : NaN))
+          .filter(ts => !isNaN(ts));
         const dayMs = 86_400_000;
         const range: [number, number] = timestamps.length
           ? [Math.min(...timestamps) - dayMs, Math.max(...timestamps) + dayMs]
@@ -521,136 +577,268 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         setDataRange(range);
         setTimelineRange(range);
         timelineRangeRef.current = range;
-
         setLoading(false);
-        simRunRef.current = true;
-        // stop simulation after 5s (energy dissipated)
-        setTimeout(() => { simRunRef.current = false; }, 5000);
-        loop();
+        setLayoutVersion(v => v + 1);
+        requestAnimationFrame(() => fitView());
       })
-      .catch((error) => { setLoadError(error instanceof Error ? error.message : String(error)); setLoading(false); });
-  }, [loop, workspaceScope]);
+      .catch((error) => {
+        if (!cancelled) {
+          setLoadError(error instanceof Error ? error.message : String(error));
+          setLoading(false);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [workspaceScope, fitView]);
 
-  // ── Canvas resize ─────────────────────────────────────────────────────────
+  // ── Canvas resize: keep centre, never reset the user's zoom ───────────
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ro = new ResizeObserver(() => {
-      canvas.width  = canvas.offsetWidth;
-      canvas.height = canvas.offsetHeight;
-      // center transform
-      transformRef.current.x = canvas.width  / 2;
-      transformRef.current.y = canvas.height / 2;
-      draw();
+      // Header wrap / rotation change the stage size after load;
+      // keep fitting until the user takes over the camera.
+      if (!interactedRef.current && layoutRef.current) fitView();
+      else requestDraw();
     });
     ro.observe(canvas);
-    return () => { ro.disconnect(); cancelAnimationFrame(rafRef.current); };
-  }, [draw]);
+    return () => ro.disconnect();
+  }, [fitView, requestDraw]);
 
-  // ── Mouse events ──────────────────────────────────────────────────────────
-  const onMouseDown = (e: React.MouseEvent) => {
-    clickedRef.current = true;
-    dragRef.current = {
-      startX: e.clientX, startY: e.clientY,
-      panX: transformRef.current.x, panY: transformRef.current.y,
-    };
+  // ── Hit testing (screen space, concepts first) ─────────────────────────
+  const hitTest = useCallback((cx: number, cy: number): Focus => {
+    const layout = layoutRef.current;
+    if (!layout) return null;
+    const { x: tx, y: ty, scale } = transformRef.current;
+    if (showConceptsRef.current) {
+      for (const concept of layout.concepts) {
+        const px = concept.x * scale + tx;
+        const py = concept.y * scale + ty;
+        if (Math.abs(cx - px) < 70 && Math.abs(cy - py) < 16) {
+          return { kind: 'concept', id: concept.id };
+        }
+      }
+    }
+    let best: PlacedNode | null = null;
+    let bestDist = 14; // generous touch target in screen px
+    for (const n of layout.nodes) {
+      const px = n.x * scale + tx;
+      const py = n.y * scale + ty;
+      const dist = Math.hypot(px - cx, py - cy);
+      if (dist < bestDist) { best = n; bestDist = dist; }
+    }
+    if (best) return { kind: 'pad', id: best.id };
+    if (showClustersRef.current && scale < fitScaleRef.current * 2.2) {
+      for (const cluster of layout.clusters) {
+        const px = cluster.cx * scale + tx;
+        const py = cluster.cy * scale + ty;
+        if (Math.hypot(px - cx, py - cy) < cluster.radius * scale) {
+          return { kind: 'cluster', id: cluster.id };
+        }
+      }
+    }
+    return null;
+  }, []);
+
+  // ── Gestures: pan, pinch, wheel, tap-to-focus ──────────────────────────
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    interactedRef.current = true;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    canvas.setPointerCapture(e.pointerId);
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const t = transformRef.current;
+    if (pointersRef.current.size === 2) {
+      const [a, b] = [...pointersRef.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
+      gestureRef.current = {
+        mode: 'pinch', startX: e.clientX, startY: e.clientY,
+        panX: t.x, panY: t.y,
+        pinchDist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+        pinchScale: t.scale,
+        midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2,
+        moved: true,
+      };
+    } else {
+      gestureRef.current = {
+        mode: 'pan', startX: e.clientX, startY: e.clientY,
+        panX: t.x, panY: t.y, pinchDist: 1, pinchScale: t.scale,
+        midX: e.clientX, midY: e.clientY, moved: false,
+      };
+    }
   };
 
-  const onMouseMove = (e: React.MouseEvent) => {
+  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const cx = e.clientX - rect.left;
-    const cy = e.clientY - rect.top;
-    const { x: wx, y: wy } = toWorld(cx, cy);
-
-    // pan
-    if (dragRef.current) {
-      const dx = e.clientX - dragRef.current.startX;
-      const dy = e.clientY - dragRef.current.startY;
-      if (Math.abs(dx) + Math.abs(dy) > 3) clickedRef.current = false;
-      transformRef.current.x = dragRef.current.panX + dx;
-      transformRef.current.y = dragRef.current.panY + dy;
-      draw();
+    if (pointersRef.current.has(e.pointerId)) {
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    const gesture = gestureRef.current;
+    const transform = transformRef.current;
+    if (gesture?.mode === 'pinch' && pointersRef.current.size >= 2) {
+      const [a, b] = [...pointersRef.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const midX = (a.x + b.x) / 2 - rect.left;
+      const midY = (a.y + b.y) / 2 - rect.top;
+      const startMidX = gesture.midX - rect.left;
+      const startMidY = gesture.midY - rect.top;
+      const newScale = clampScale(gesture.pinchScale * (dist / gesture.pinchDist));
+      transform.x = midX - (startMidX - gesture.panX) * (newScale / gesture.pinchScale);
+      transform.y = midY - (startMidY - gesture.panY) * (newScale / gesture.pinchScale);
+      transform.scale = newScale;
+      requestDraw();
       return;
     }
-
-    // hover
-    const hov = hitNode(wx, wy);
-    const prev = hoveredIdRef.current;
-    hoveredIdRef.current = hov?.id || null;
-    if (hoveredIdRef.current !== prev) draw();
-
-    if (hov) {
-      // Keep the tooltip inside the viewport: near the right edge a long
-      // pad title used to run off-screen (measured right=528px at 390px).
-      // CSS caps the width at 240px, so clamp against that bound.
+    if (gesture?.mode === 'pan' && pointersRef.current.size === 1) {
+      const dx = e.clientX - gesture.startX;
+      const dy = e.clientY - gesture.startY;
+      if (Math.abs(dx) + Math.abs(dy) > 4) gesture.moved = true;
+      if (gesture.moved) {
+        transform.x = gesture.panX + dx;
+        transform.y = gesture.panY + dy;
+        requestDraw();
+      }
+      return;
+    }
+    // Hover (mouse only; touch has no hover and goes through tap).
+    if (e.pointerType !== 'mouse') return;
+    const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
+    const hitId = hit && hit.kind !== 'cluster' ? hit.id : null;
+    if (hoveredRef.current !== hitId) {
+      hoveredRef.current = hitId;
+      requestDraw();
+    }
+    const layout = layoutRef.current;
+    if (hit?.kind === 'pad' && layout) {
       const tipW = Math.min(240, window.innerWidth - 24);
       setTooltip({
         x: Math.max(12, Math.min(e.clientX + 12, window.innerWidth - tipW - 12)),
         y: Math.max(12, Math.min(e.clientY - 8, window.innerHeight - 64)),
-        label: hov.label,
+        label: layout.byId.get(hit.id)?.label || '',
       });
-      (canvas as HTMLElement).style.cursor = 'pointer';
+      canvas.style.cursor = 'pointer';
+    } else if (hit?.kind === 'concept' && layout) {
+      const concept = layout.concepts.find(c => c.id === hit.id);
+      setTooltip({
+        x: Math.max(12, Math.min(e.clientX + 12, window.innerWidth - 252)),
+        y: Math.max(12, Math.min(e.clientY - 8, window.innerHeight - 64)),
+        label: concept ? t('graph.conceptTooltip', { label: concept.label, count: concept.count }) : '',
+      });
+      canvas.style.cursor = 'pointer';
     } else {
       setTooltip(null);
-      (canvas as HTMLElement).style.cursor = 'grab';
+      canvas.style.cursor = 'grab';
     }
   };
 
-  const onMouseUp = (e: React.MouseEvent) => {
-    const wasDrag = !clickedRef.current;
-    dragRef.current = null;
-    if (wasDrag) return;
-
+  const endPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const gesture = gestureRef.current;
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size > 0) return;
+    gestureRef.current = null;
+    if (!canvas || !gesture || gesture.moved || gesture.mode !== 'pan') return;
     const rect = canvas.getBoundingClientRect();
-    const { x: wx, y: wy } = toWorld(e.clientX - rect.left, e.clientY - rect.top);
-    const node = hitNode(wx, wy);
-    if (node) { onSelectPad(node.id); onClose(); }
+    const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
+    if (hit?.kind === 'cluster') {
+      const cluster = layoutRef.current?.clusters.find(c => c.id === hit.id);
+      setFocus(hit);
+      if (cluster) {
+        const targetScale = clampScale(Math.min(
+          canvas.clientWidth / (cluster.radius * 2.3),
+          canvas.clientHeight / (cluster.radius * 2.3),
+        ));
+        transformRef.current.scale = Math.max(transformRef.current.scale, targetScale);
+        centerOn(cluster.cx, cluster.cy);
+      }
+    } else {
+      setFocus(hit);
+    }
   };
 
-  const onWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    const t = transformRef.current;
+  const onWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    interactedRef.current = true;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
-    const factor = e.deltaY < 0 ? 1.1 : 0.9;
-    const newScale = Math.max(0.2, Math.min(4, t.scale * factor));
+    const t = transformRef.current;
+    const factor = Math.exp(-e.deltaY * 0.0011);
+    const newScale = clampScale(t.scale * factor);
     t.x = mx - (mx - t.x) * (newScale / t.scale);
     t.y = my - (my - t.y) * (newScale / t.scale);
     t.scale = newScale;
-    draw();
+    requestDraw();
   };
 
-  const onMouseLeave = () => {
-    dragRef.current = null;
-    hoveredIdRef.current = null;
-    setTooltip(null);
-    draw();
+  const onDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
+    const layout = layoutRef.current;
+    if (hit?.kind === 'pad' && layout) {
+      const node = layout.byId.get(hit.id);
+      if (node) { setFocus(hit); centerOn(node.x, node.y, 1.4); }
+    } else {
+      zoomBy(1.6);
+    }
   };
 
-  // ── Legend ────────────────────────────────────────────────────────────────
-  // Only types actually present in the loaded graph get a legend entry —
-  // a user with only canvas/document pads shouldn't see 4 empty swatches.
-  const presentTypes = Array.from(new Set(nodesRef.current.map(n => n.type)));
-  const nodeColors = getNodeColors();
-  const Legend = () => (
-    <div className="graph-header__legend">
-      {(presentTypes.length ? presentTypes : ['canvas', 'document'] as const).map(type => (
-        <div key={type} className="graph-header__legend-item">
-          <span className="graph-header__legend-dot" style={{ background: nodeColors[type] }} />
-          {t(TYPE_LABEL_KEYS[type])}
-        </div>
-      ))}
-    </div>
-  );
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setFocus(null); setSearchOpen(false); }
+      if (e.key === '+' || e.key === '=') zoomBy(1.3);
+      if (e.key === '-') zoomBy(1 / 1.3);
+      if (e.key === '0') fitView();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoomBy, fitView]);
 
-  const rangeFmt = (ts: number) => new Date(ts).toLocaleDateString(i18n.language, { day: '2-digit', month: 'short', year: 'numeric' });
+  // ── Search results ──────────────────────────────────────────────────────
+  const searchResults = useMemo(() => {
+    void layoutVersion;
+    const layout = layoutRef.current;
+    const query = search.trim().toLowerCase();
+    if (!layout || query.length < 2) return [];
+    return layout.nodes
+      .filter(n => n.label.toLowerCase().includes(query) ||
+        (n.tags || []).some(tag => tag.toLowerCase().includes(query)))
+      .sort((a, b) => b.degree - a.degree)
+      .slice(0, 8);
+  }, [search, layoutVersion]);
+
+  const focusPad = (id: string, center = true) => {
+    const node = layoutRef.current?.byId.get(id);
+    setFocus({ kind: 'pad', id });
+    setSearchOpen(false);
+    if (node && center) centerOn(node.x, node.y, 0.9);
+  };
+
+  const rangeFmt = (ts: number) =>
+    new Date(ts).toLocaleDateString(i18n.language, { day: '2-digit', month: 'short', year: 'numeric' });
+
+  const layout = layoutRef.current;
+  const focusedPad = focus?.kind === 'pad' ? layout?.byId.get(focus.id) : undefined;
+  const focusedConcept = focus?.kind === 'concept'
+    ? layout?.concepts.find(c => c.id === focus.id) : undefined;
+  const focusedCluster = focus?.kind === 'cluster'
+    ? layout?.clusters.find(c => c.id === focus.id) : undefined;
+  const neighbours = focusedPad && layout
+    ? (layout.adjacency.get(focusedPad.id) || [])
+        .map(id => layout.byId.get(id))
+        .filter((n): n is PlacedNode => !!n)
+        .sort((a, b) => b.degree - a.degree)
+        .slice(0, 12)
+    : [];
+  const conceptMembers = focusedConcept && layout
+    ? focusedConcept.memberIds
+        .map(id => layout.byId.get(id))
+        .filter((n): n is PlacedNode => !!n)
+        .slice(0, 20)
+    : [];
 
   return (
     <div className="graph-overlay">
@@ -658,18 +846,48 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         <div className="graph-header__title">
           <Network size={16} />
           {t('sidebar.graph')}
-          {!loading && <small>{t('graph.stats', { nodes: graphStats.nodes, edges: graphStats.edges })}</small>}
+          {!loading && (
+            <small>
+              {t('graph.stats', { nodes: graphStats.nodes, edges: graphStats.edges })}
+              {' · '}{t('graph.statsClusters', { clusters: graphStats.clusters, concepts: graphStats.concepts })}
+              {graphStats.truncated && <> · {t('graph.truncated')}</>}
+            </small>
+          )}
         </div>
         <div className="graph-header__actions">
-          <Legend />
-          <div className="graph-search">
-            <Search size={12} />
-            <input
-              placeholder={t('graph.searchPlaceholder')}
-              aria-label={t('graph.searchPlaceholder')}
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
+          <div className="graph-search-wrap">
+            <div className="graph-search">
+              <Search size={12} />
+              <input
+                placeholder={t('graph.searchPlaceholder')}
+                aria-label={t('graph.searchPlaceholder')}
+                value={search}
+                onChange={e => { setSearch(e.target.value); setSearchOpen(true); }}
+                onFocus={() => setSearchOpen(true)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && searchResults[0]) focusPad(searchResults[0].id);
+                }}
+              />
+              {search && (
+                <button
+                  className="graph-search__clear"
+                  aria-label={t('graph.clearSearch')}
+                  onClick={() => { setSearch(''); setSearchOpen(false); }}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+            {searchOpen && searchResults.length > 0 && (
+              <div className="graph-search-results" role="listbox">
+                {searchResults.map(node => (
+                  <button key={node.id} role="option" aria-selected="false" onClick={() => focusPad(node.id)}>
+                    <span>{node.label}</span>
+                    <small>{t(TYPE_LABEL_KEYS[node.type] || 'command.typeDocument')}</small>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <button
             className={`graph-header__filters-btn${showControls ? ' active' : ''}`}
@@ -686,29 +904,21 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       {showControls && (
         <div className="graph-controls">
           <label className="graph-controls__row">
+            <input type="checkbox" checked={showClusters} onChange={e => setShowClusters(e.target.checked)} />
+            {t('graph.showClusters')}
+          </label>
+          <label className="graph-controls__row">
+            <input type="checkbox" checked={showConcepts} onChange={e => setShowConcepts(e.target.checked)} />
+            {t('graph.showConcepts')}
+          </label>
+          <label className="graph-controls__row">
+            <input type="checkbox" checked={showSemantic} onChange={e => setShowSemantic(e.target.checked)} />
+            {t('graph.showSemantic')}
+          </label>
+          <label className="graph-controls__row">
             <input type="checkbox" checked={showUnconnected} onChange={e => setShowUnconnected(e.target.checked)} />
             {t('graph.showUnconnected')}
           </label>
-
-          <div className="graph-controls__row graph-controls__row--slider">
-            <span>{t('graph.spacing')}</span>
-            <input
-              type="range" min={800} max={8000} step={100}
-              aria-label={t('graph.spacing')}
-              value={spacing}
-              onChange={e => setSpacing(Number(e.target.value))}
-            />
-          </div>
-
-          <div className="graph-controls__row graph-controls__row--slider">
-            <span>{t('graph.linkLength')}</span>
-            <input
-              type="range" min={60} max={400} step={10}
-              aria-label={t('graph.linkLength')}
-              value={linkLength}
-              onChange={e => setLinkLength(Number(e.target.value))}
-            />
-          </div>
 
           <div className="graph-controls__row graph-controls__row--timeline">
             <span>{t('graph.period', { from: rangeFmt(timelineRange[0]), to: rangeFmt(timelineRange[1]) })}</span>
@@ -742,7 +952,6 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
                 {' '}{t('graph.colorGroupsHint')}
               </span>
             </span>
-
             <div className="graph-controls__presets">
               <select
                 className="graph-controls__preset-select"
@@ -792,7 +1001,6 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
                 </button>
               )}
             </div>
-
             {groups.map(g => (
               <div key={g.id} className="graph-controls__group">
                 <div className="graph-controls__group-row">
@@ -836,7 +1044,6 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
           {t('graph.loading')}
         </div>
       )}
-
       {!loading && loadError && (
         <div className="graph-empty">{t('graph.loadError', { error: loadError })}</div>
       )}
@@ -846,18 +1053,93 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         </div>
       )}
 
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label={t('graph.canvasLabel')}
-        className="graph-canvas"
-        style={{ display: loading ? 'none' : 'block' }}
-        onMouseDown={onMouseDown}
-        onMouseMove={onMouseMove}
-        onMouseUp={onMouseUp}
-        onMouseLeave={onMouseLeave}
-        onWheel={onWheel}
-      />
+      <div className="graph-stage">
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label={t('graph.canvasLabel')}
+          className="graph-canvas"
+          style={{ display: loading ? 'none' : 'block', touchAction: 'none' }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endPointer}
+          onPointerCancel={endPointer}
+          onWheel={onWheel}
+          onDoubleClick={onDoubleClick}
+          onPointerLeave={() => { hoveredRef.current = null; setTooltip(null); requestDraw(); }}
+        />
+
+        {!loading && (
+          <div className="graph-zoom" role="group" aria-label={t('graph.zoom')}>
+            <button onClick={() => zoomBy(1.4)} aria-label={t('graph.zoomIn')} title={t('graph.zoomIn')}><Plus size={16} /></button>
+            <button onClick={() => zoomBy(1 / 1.4)} aria-label={t('graph.zoomOut')} title={t('graph.zoomOut')}><Minus size={16} /></button>
+            <button onClick={fitView} aria-label={t('graph.zoomFit')} title={t('graph.zoomFit')}><Maximize size={15} /></button>
+          </div>
+        )}
+
+        {(focusedPad || focusedConcept || focusedCluster) && (
+          <aside className="graph-focus" aria-label={t('graph.focusPanel')}>
+            <button className="graph-focus__close" onClick={() => setFocus(null)} aria-label={t('graph.clearFocus')}>
+              <X size={15} />
+            </button>
+            {focusedPad && (
+              <>
+                <div className="graph-focus__kind">{t(TYPE_LABEL_KEYS[focusedPad.type] || 'command.typeDocument')}</div>
+                <h3>{focusedPad.label}</h3>
+                {(focusedPad.tags || []).length > 0 && (
+                  <div className="graph-focus__tags">
+                    {(focusedPad.tags || []).map(tag => <span key={tag}>{tag}</span>)}
+                  </div>
+                )}
+                <button
+                  className="graph-focus__open"
+                  onClick={() => { onSelectPad(focusedPad.id); onClose(); }}
+                >
+                  {t('graph.openPad')} <ArrowUpRight size={14} />
+                </button>
+                <div className="graph-focus__section">
+                  {t('graph.neighbours', { count: neighbours.length })}
+                </div>
+                {neighbours.length === 0 && <p className="graph-focus__empty">{t('graph.noNeighbours')}</p>}
+                <ul className="graph-focus__list">
+                  {neighbours.map(node => (
+                    <li key={node.id}>
+                      <button onClick={() => focusPad(node.id)}>{node.label}</button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {focusedConcept && (
+              <>
+                <div className="graph-focus__kind">
+                  {focusedConcept.kind === 'tag' ? t('graph.conceptTag') : t('graph.conceptTerm')}
+                </div>
+                <h3>{focusedConcept.label}</h3>
+                <p className="graph-focus__empty">
+                  {t('graph.conceptMembers', { count: focusedConcept.count })}
+                </p>
+                <ul className="graph-focus__list">
+                  {conceptMembers.map(node => (
+                    <li key={node.id}>
+                      <button onClick={() => focusPad(node.id)}>{node.label}</button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {focusedCluster && (
+              <>
+                <div className="graph-focus__kind">{t('graph.clusterKind')}</div>
+                <h3>{focusedCluster.label ?? t('graph.unlinked')}</h3>
+                <p className="graph-focus__empty">
+                  {t('graph.clusterMembers', { count: focusedCluster.count })}
+                </p>
+              </>
+            )}
+          </aside>
+        )}
+      </div>
 
       {tooltip && (
         <div className="graph-tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
