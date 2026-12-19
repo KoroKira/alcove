@@ -417,11 +417,16 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     }
     const r: Row[] = [];
     let flat = 0;
+    // Global row budget: 200 folders x 200 rows is still 40k DOM
+    // rows. Past the budget, folders render header + expand only.
+    let rowBudget = 1500 + Object.values(folderRowLimits)
+      .reduce((sum, v) => sum + Math.max(0, v - 200), 0)
+      + Math.max(0, rootRowLimit - 200);
     for (const f of folderNames) {
       const inFolder = byFolder.get(f) ?? [];
       r.push({ kind: 'header', folder: f, count: inFolder.length });
       if (!collapsedFolders.has(f)) {
-        const limit = folderRowLimits[f] ?? 200;
+        const limit = Math.min(folderRowLimits[f] ?? 200, Math.max(rowBudget, 0));
         for (const tab of inFolder.slice(0, limit)) {
           r.push({ kind: 'pad', tab, flatIndex: flat++ });
         }
