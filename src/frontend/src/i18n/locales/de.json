@@ -236,6 +236,14 @@
     "groupResults": "Ergebnisse",
     "groupCreate": "Erstellen",
     "createPadNamed": "Pad „{{title}}“ erstellen",
+    "createDocumentNamed": "Dokument „{{title}}“ erstellen",
+    "createCanvasNamed": "Leeres Canvas „{{title}}“ erstellen",
+    "nameCanvas": "Neues Canvas",
+    "nameDocument": "Neues Dokument",
+    "nameKanban": "Neues Kanban",
+    "nameGantt": "Neues Gantt",
+    "nameLatex": "Neues LaTeX",
+    "nameDatabase": "Neue Datenbank",
     "newNote": "Neue Notiz",
     "newCanvas": "Neues Canvas",
     "dailyNote": "Tagesnotiz",
@@ -366,7 +374,9 @@
     "emptyTitle": "Ein ruhiger Ort zum Beginnen",
     "emptySubtitle": "Frei zeichnen oder mit einer Notiz oder Vorlage starten.",
     "newNote": "Neue Notiz",
-    "useTemplate": "Vorlage wählen"
+    "useTemplate": "Vorlage wählen",
+    "renameNew": "Name des neuen Canvas",
+    "renameHint": "Enter zum Bestätigen · Esc, um den Namen zu behalten und zu zeichnen"
   },
   "templates": {
     "title": "Neues Dokument",

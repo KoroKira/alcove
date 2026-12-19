@@ -69,6 +69,31 @@ def _enforce_schema(
         ) from error
 
 
+def initial_canvas_data(owner_id: UUID, data: Optional[dict] = None) -> dict:
+    """Canonical stored scene for a brand-new canvas pad.
+
+    No ``data`` = truly blank: ``elements: []``, ``files: {}`` and a
+    minimal per-user ``appState``. Explicit ``data`` (a template scene
+    sent at creation) is normalised to the same stored shape: missing
+    keys default empty, and a plain Excalidraw ``appState`` is wrapped
+    under the owner's id (the stored per-user shape every reader
+    expects), while an already per-user appState is kept as-is.
+    """
+    import copy
+
+    source = data if isinstance(data, dict) else {}
+    app_state = source.get("appState")
+    if not isinstance(app_state, dict):
+        app_state = {}
+    if str(owner_id) not in app_state:
+        app_state = {str(owner_id): app_state}
+    return {
+        "elements": copy.deepcopy(source.get("elements") or []),
+        "files": copy.deepcopy(source.get("files") or {}),
+        "appState": copy.deepcopy(app_state),
+    }
+
+
 def _initial_data(owner_id: UUID, pad_type: str, content: Optional[str]) -> dict:
     if pad_type == "document":
         return {"content": content or "", "format": "markdown"}
@@ -84,7 +109,7 @@ def _initial_data(owner_id: UUID, pad_type: str, content: Optional[str]) -> dict
         return {"source": ""}
     if pad_type == "database":
         return {"columns": [], "rows": [], "groupBy": None}
-    return {"files": {}, "elements": [], "appState": {str(owner_id): {}}}
+    return initial_canvas_data(owner_id)
 
 
 class PadWriteService:
@@ -160,8 +185,8 @@ class PadWriteService:
         # the rows land in the same transaction as the pad, so a failed
         # import never leaves an empty database pad behind.
         if data is not None:
-            if pad_type not in {"database", "kanban", "gantt"}:
-                raise ValidationError("Initial data is only supported for database, kanban and gantt pads")
+            if pad_type not in {"database", "kanban", "gantt", "canvas"}:
+                raise ValidationError("Initial data is only supported for database, kanban, gantt and canvas pads")
             if not isinstance(data, dict):
                 raise ValidationError("Initial data must be an object")
             _check_size(data)
@@ -201,7 +226,12 @@ class PadWriteService:
             payload["source_type"] = source_type
         if workspace_id is not None:
             payload["workspace_id"] = str(workspace_id)
-        initial = data if data is not None else _initial_data(principal.id, pad_type, content)
+        if data is not None and pad_type == "canvas":
+            initial = initial_canvas_data(principal.id, data)
+        elif data is not None:
+            initial = data
+        else:
+            initial = _initial_data(principal.id, pad_type, content)
         _enforce_schema(pad_type, initial, source="create")
         data = stamp_schema_version(initial)
         _check_size(data)

@@ -170,7 +170,9 @@
     "fitToContent": "适应内容 (Shift+1)",
     "newNote": "新建笔记",
     "presentation": "演示模式",
-    "useTemplate": "选择模板"
+    "useTemplate": "选择模板",
+    "renameNew": "新画布名称",
+    "renameHint": "按回车确认 · 按 Esc 保留名称并开始绘制"
   },
   "command": {
     "dailyNote": "每日笔记",
@@ -181,6 +183,14 @@
     "groupResults": "结果",
     "groupCreate": "新建",
     "createPadNamed": "新建 pad “{{title}}”",
+    "createDocumentNamed": "新建文档“{{title}}”",
+    "createCanvasNamed": "新建空白画布“{{title}}”",
+    "nameCanvas": "新建画布",
+    "nameDocument": "新建文档",
+    "nameKanban": "新建看板",
+    "nameGantt": "新建甘特图",
+    "nameLatex": "新建 LaTeX",
+    "nameDatabase": "新建数据库",
     "newCanvas": "新建画布",
     "newNote": "新建笔记",
     "placeholder": "搜索或运行命令…",

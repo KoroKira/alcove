@@ -87,3 +87,17 @@ def test_long_text_is_clipped():
     summary = build_pad_summary("canvas", {"elements": [{"text": "x" * 200}]})
     assert len(summary["labels"][0]) <= 80
     assert summary["labels"][0].endswith("…")
+
+
+def test_canvas_summary_ignores_deleted_elements():
+    # Erased elements stay in the scene for undo; they are not content.
+    assert build_pad_summary("canvas", {"elements": [
+        {"type": "text", "text": "Effacé", "isDeleted": True},
+        {"type": "freedraw", "isDeleted": True},
+    ]}) is None
+    summary = build_pad_summary("canvas", {"elements": [
+        {"type": "text", "text": "Effacé", "isDeleted": True},
+        {"type": "text", "text": "Gardé", "isDeleted": False},
+        {"type": "arrow"},
+    ]})
+    assert summary == {"kind": "canvas", "total": 2, "labels": ["Gardé"]}

@@ -241,7 +241,7 @@ describe('CommandPalette create-from-search', () => {
       onCreatePadWithTitle={onCreatePadWithTitle} />);
     const input = screen.getByRole('combobox');
     fireEvent.change(input, { target: { value: '  Idée marmotte  ' } });
-    const option = screen.getByRole('option', { name: /command\.createPadNamed:Idée marmotte/ });
+    const option = screen.getByRole('option', { name: /command\.createDocumentNamed:Idée marmotte/ });
     expect(option).toHaveAttribute('aria-selected', 'true');
     expect(input).toHaveAttribute('aria-activedescendant', option.id);
     fireEvent.keyDown(input, { key: 'Enter' });
@@ -257,7 +257,7 @@ describe('CommandPalette create-from-search', () => {
     const input = screen.getByRole('combobox');
     fireEvent.change(input, { target: { value: 'Notes' } });
     const options = screen.getAllByRole('option');
-    const create = screen.getByRole('option', { name: /command\.createPadNamed:Notes/ });
+    const create = screen.getByRole('option', { name: /command\.createDocumentNamed:Notes/ });
     expect(options[options.length - 1]).toBe(create);
     for (let i = 0; i < options.length - 1; i++) {
       fireEvent.keyDown(input, { key: 'ArrowDown' });
@@ -272,7 +272,7 @@ describe('CommandPalette create-from-search', () => {
     const tabs = [tab('p-road', 'Roadmap', 'document', '2026-01-04')];
     render(<CommandPalette tabs={tabs} {...callbacks} onCreatePadWithTitle={vi.fn()} />);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'roadmap' } });
-    expect(screen.queryByRole('option', { name: /command\.createPadNamed/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /command\.createDocumentNamed/ })).not.toBeInTheDocument();
   });
 
   it('shows no create action on an empty query or without a handler', async () => {
@@ -280,11 +280,24 @@ describe('CommandPalette create-from-search', () => {
     const { rerender } = render(
       <CommandPalette tabs={[]} {...callbacks} onCreatePadWithTitle={vi.fn()} />,
     );
-    expect(screen.queryByRole('option', { name: /command\.createPadNamed/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /command\.createDocumentNamed/ })).not.toBeInTheDocument();
     rerender(<CommandPalette tabs={[]} {...callbacks} />);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'zzzqqq' } });
-    expect(screen.queryByRole('option', { name: /command\.createPadNamed/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /command\.createDocumentNamed/ })).not.toBeInTheDocument();
     expect(await screen.findByText('search.noResults')).toBeInTheDocument();
+  });
+
+  it('offers a blank canvas with the searched title next to the document', () => {
+    vi.mocked(apiV1.search).mockResolvedValue([]);
+    const onCreateCanvasWithTitle = vi.fn();
+    const onClose = vi.fn();
+    render(<CommandPalette tabs={[]} {...callbacks} onClose={onClose}
+      onCreatePadWithTitle={vi.fn()} onCreateCanvasWithTitle={onCreateCanvasWithTitle} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Schéma atelier' } });
+    expect(screen.getByRole('option', { name: /command\.createDocumentNamed:Schéma atelier/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: /command\.createCanvasNamed:Schéma atelier/ }));
+    expect(onCreateCanvasWithTitle).toHaveBeenCalledWith('Schéma atelier');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('caps the created title at 100 characters', () => {
@@ -292,7 +305,7 @@ describe('CommandPalette create-from-search', () => {
     const onCreatePadWithTitle = vi.fn();
     render(<CommandPalette tabs={[]} {...callbacks} onCreatePadWithTitle={onCreatePadWithTitle} />);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'x'.repeat(140) } });
-    fireEvent.click(screen.getByRole('option', { name: /command\.createPadNamed/ }));
+    fireEvent.click(screen.getByRole('option', { name: /command\.createDocumentNamed/ }));
     expect(onCreatePadWithTitle).toHaveBeenCalledWith('x'.repeat(100));
   });
 });

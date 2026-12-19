@@ -5,7 +5,7 @@ from datetime import datetime
 from redis import RedisError
 from sqlalchemy import delete as sa_delete, select, update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
-from config import default_pad
+import copy
 import json
 
 from cache import RedisClient
@@ -121,7 +121,7 @@ class Pad:
         session: AsyncSession,
         owner_id: UUID,
         display_name: str,
-        data: PadContent = default_pad,
+        data: Optional[PadContent] = None,
         sharing_policy: str = "private",
         whitelist: List[UUID] = None,
         workspace_id: Optional[UUID] = None,
@@ -133,12 +133,18 @@ class Pad:
         default) workspace in ``PadStore.create_pad`` — a new pad
         always has exactly one home (#62 strict).
         """
-        # Create a deep copy of the default template
+        # No explicit scene = a truly blank canvas: no elements, no
+        # files, minimal per-user appState. This matches the API v1
+        # creation path (application.pad_writes._initial_data) so the
+        # same gesture yields the same pad on every channel. An
+        # explicit scene (template clone) is deep-copied so callers
+        # can never mutate the stored pad through their reference.
+        source = data or {}
         pad_data = {
-            "files": data.get("files", {}),
-            "elements": data.get("elements", []),
+            "files": copy.deepcopy(source.get("files") or {}),
+            "elements": copy.deepcopy(source.get("elements") or []),
             "appState": {
-                str(owner_id): data.get("appState", {})
+                str(owner_id): copy.deepcopy(source.get("appState") or {})
             }
         }
             

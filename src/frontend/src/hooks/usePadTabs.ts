@@ -6,6 +6,7 @@ import { getWorkspaceScope } from '../lib/workspaceScope';
 import { textList, textValue } from '../lib/textValue';
 import { useToast } from '../ui/primitives';
 import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 
 export enum SharingPolicy {
     PRIVATE = 'private',
@@ -170,16 +171,20 @@ interface NewPadApiResponse {
 }
 
 type PadType = 'canvas' | 'document' | 'kanban' | 'gantt' | 'latex' | 'database';
-const PAD_DEFAULT_NAMES: Record<PadType, string> = {
-    canvas: 'New pad', document: 'New document', kanban: 'New kanban', gantt: 'New gantt', latex: 'New LaTeX', database: 'New database',
-};
+/** Default name in the UI language (« Nouveau canvas » in French),
+    resolved at creation time so a language switch applies at once. */
+const padDefaultName = (padType: PadType): string => i18n.t({
+    canvas: 'command.nameCanvas', document: 'command.nameDocument',
+    kanban: 'command.nameKanban', gantt: 'command.nameGantt',
+    latex: 'command.nameLatex', database: 'command.nameDatabase',
+}[padType]);
 
-type CreatePadVars = PadType | { padType: PadType; displayName?: string };
+type CreatePadVars = PadType | { padType: PadType; displayName?: string; data?: Record<string, unknown> };
 
-const normalizeCreateVars = (vars: CreatePadVars | void): { padType: PadType; displayName?: string } =>
+const normalizeCreateVars = (vars: CreatePadVars | void): { padType: PadType; displayName?: string; data?: Record<string, unknown> } =>
     typeof vars === 'object' && vars !== null ? vars : { padType: vars || 'canvas' };
 
-const createNewPad = async (padType: PadType = 'canvas', displayName?: string): Promise<Tab> => {
+const createNewPad = async (padType: PadType = 'canvas', displayName?: string, data?: Record<string, unknown>): Promise<Tab> => {
     // #62 strict: a pad has exactly one home. When a workspace is
     // selected in the switcher, the new pad is created there;
     // "Tous" sends nothing and the backend uses the active/default
@@ -190,7 +195,11 @@ const createNewPad = async (padType: PadType = 'canvas', displayName?: string): 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             pad_type: padType,
-            display_name: displayName?.trim() || PAD_DEFAULT_NAMES[padType],
+            display_name: displayName?.trim() || padDefaultName(padType),
+            // Initial scene (canvas template) rides the creation
+            // request: the pad is born with its content, so nothing
+            // is applied over the user's first strokes afterwards.
+            ...(data ? { data } : {}),
             ...(workspaceId ? { workspace_id: workspaceId } : {}),
         }),
     });
@@ -262,8 +271,8 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
 
     const createPadMutation = useMutation<Tab, Error, CreatePadVars | void, { previousTabsResponse?: PadResponse, tempTabId?: string, previousSelectedTabId: string }>({
         mutationFn: (vars) => {
-            const { padType, displayName } = normalizeCreateVars(vars);
-            return createNewPad(padType, displayName);
+            const { padType, displayName, data } = normalizeCreateVars(vars);
+            return createNewPad(padType, displayName, data);
         },
         onMutate: async (vars) => {
             const { padType, displayName } = normalizeCreateVars(vars);
@@ -274,7 +283,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             const tempTabId = `temp-${Date.now()}`;
             const tempTab: Tab = {
                 id: tempTabId,
-                title: displayName?.trim() || PAD_DEFAULT_NAMES[padType],
+                title: displayName?.trim() || padDefaultName(padType),
                 ownerId: '',
                 sharingPolicy: SharingPolicy.PRIVATE,
                 createdAt: new Date().toISOString(),
@@ -759,6 +768,13 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         // so no rename round-trip can clobber it.
         createDocumentWithTitleAsync: (title: string) =>
             createPadMutation.mutateAsync({ padType: 'document', displayName: title }),
+        // Cmd+K blank-canvas twin of the above: same flow, canvas type.
+        createCanvasWithTitleAsync: (title: string) =>
+            createPadMutation.mutateAsync({ padType: 'canvas', displayName: title }),
+        // Canvas template: the scene is sent with the creation request
+        // (atomic server-side), never applied after a delay.
+        createCanvasFromTemplateAsync: (displayName: string, data: Record<string, unknown>) =>
+            createPadMutation.mutateAsync({ padType: 'canvas', displayName, data }),
         createNewKanban: () => createPadMutation.mutateAsync('kanban'),
         createNewDatabase: () => createPadMutation.mutateAsync('database'),
         createNewGantt: () => createPadMutation.mutateAsync('gantt'),

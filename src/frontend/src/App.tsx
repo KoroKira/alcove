@@ -148,6 +148,8 @@ function AppInner() {
     createNewPadAsync,
     createNewDocumentAsync,
     createDocumentWithTitleAsync,
+    createCanvasWithTitleAsync,
+    createCanvasFromTemplateAsync,
     createNewKanban,
     createNewDatabase,
     createNewGantt,
@@ -284,6 +286,10 @@ function AppInner() {
   const [bookmarkletUrl, setBookmarkletUrl] = useState<string | null>(null);
   const [smartResearchOpen, setSmartResearchOpen] = useState(false);
   const [canvasEmpty, setCanvasEmpty] = useState(true);
+  // Just-created unnamed canvas: its name field is focused in the
+  // guided empty state (Enter validates, Esc keeps the default name
+  // and hands the keyboard back to the canvas).
+  const [renameNewCanvas, setRenameNewCanvas] = useState<{ id: string; value: string } | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(shouldShowOnboarding);
   const [themePickerOpen, setThemePickerOpen] = useState(false);
   const [themeBuilderOpen, setThemeBuilderOpen] = useState(false);
@@ -455,8 +461,6 @@ function AppInner() {
     return () => ids.forEach(clearTimeout);
   }, [isMobile, excalidrawAPI, isStructuredMode, selectedTabId]);
 
-  const pendingTemplateRef = useRef<CanvasTemplate | null>(null);
-
   // Load canvas pad data whenever selectedTabId changes (replaces the usePad in Tabs.tsx)
   usePad(
     isStructuredMode ? null : selectedTabId,
@@ -481,27 +485,31 @@ function AppInner() {
     void queryClient.invalidateQueries({ queryKey: ['pad'] });
   });
 
-  // Apply pending canvas template after new pad is created
-  useEffect(() => {
-    if (!excalidrawAPI || !pendingTemplateRef.current || isDocumentMode) return;
-    const tmpl = pendingTemplateRef.current;
-    pendingTemplateRef.current = null;
-    if (!tmpl.elements.length) return;
-    setTimeout(() => {
-      // Template elements are plain scene objects; Excalidraw restores and
-      // validates them on updateScene, so assert the scene-data shape here.
-      excalidrawAPI.updateScene({
-        elements: tmpl.elements,
-        appState: tmpl.appState || {},
-      } as unknown as Parameters<typeof excalidrawAPI.updateScene>[0]);
-    }, 400);
-  }, [excalidrawAPI, selectedTabId, isDocumentMode]);
+  // Blank canvas, then focused rename in the guided empty state.
+  const createBlankCanvas = async () => {
+    // The new canvas must be what the user sees (and can rename /
+    // draw on), even when creation started from the dashboard.
+    setDashboardOpen(false);
+    const tab = await createNewPadAsync();
+    if (tab) setRenameNewCanvas({ id: tab.id, value: tab.title });
+    return tab;
+  };
 
   const handleCreateFromTemplate = async (template: CanvasTemplate) => {
-    if (template.id === 'blank') { createNewPadAsync(); setDashboardOpen(false); return; }
-    pendingTemplateRef.current = template;
-    createNewPadAsync();
     setDashboardOpen(false);
+    if (template.id === 'blank' || !template.elements.length) {
+      await createBlankCanvas();
+      return;
+    }
+    // The template scene rides the creation request and is stored
+    // server-side in the same round trip: the pad opens already
+    // composed, with no delayed updateScene that could overwrite
+    // the user's first strokes (or lose to autosave).
+    await createCanvasFromTemplateAsync(t(template.titleKey, { defaultValue: template.name }), {
+      elements: template.elements,
+      files: {},
+      appState: template.appState || {},
+    });
   };
 
   const handleSelectUserTemplate = (tpl: { content: string }) => {
@@ -803,7 +811,7 @@ function AppInner() {
         {...(user?.id !== undefined ? { currentUserId: user.id } : {})}
         onSelectPad={(id) => { selectTab(id); closeGlobalViews(); closeDrawerOnMobile(); requestPadFocus(id); }}
         onNewNote={() => { setDocTemplateOpen(true); return Promise.resolve(null); }}
-        onNewCanvas={createNewPadAsync}
+        onNewCanvas={createBlankCanvas}
         onNewKanban={() => createNewKanban()}
         onNewGantt={() => createNewGantt()}
         onNewDatabase={() => createNewDatabase()}
@@ -882,6 +890,31 @@ function AppInner() {
             <div className="canvas-empty__mark"><AlcoveArch size={36} /></div>
             <div className="canvas-empty__title">{t('canvas.emptyTitle')}</div>
             <div className="canvas-empty__subtitle">{t('canvas.emptySubtitle')}</div>
+            {renameNewCanvas && renameNewCanvas.id === selectedTabId && (
+              <div className="canvas-empty__rename">
+                <input
+                  autoFocus
+                  value={renameNewCanvas.value}
+                  aria-label={t('canvas.renameNew')}
+                  maxLength={100}
+                  onFocus={e => e.target.select()}
+                  onChange={e => setRenameNewCanvas({ id: renameNewCanvas.id, value: e.target.value })}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const name = renameNewCanvas.value.trim();
+                      if (name) renamePad({ padId: renameNewCanvas.id, newName: name });
+                      setRenameNewCanvas(null);
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setRenameNewCanvas(null);
+                    }
+                  }}
+                />
+                <span>{t('canvas.renameHint')}</span>
+              </div>
+            )}
             <div className="canvas-empty__actions">
               <button onClick={() => { setDocTemplateOpen(true); }}><FilePlus2 size={15} />{t('canvas.newNote')}</button>
               <button onClick={() => { setDashboardInitialView('templates'); setDashboardOpen(true); }}><LayoutTemplate size={15} />{t('canvas.useTemplate')}</button>
@@ -1186,7 +1219,7 @@ function AppInner() {
           onImportBookmarks={() => { setUnifiedAddOpen(false); setBookmarksImportOpen(true); }}
           onShowBookmarklet={() => { setUnifiedAddOpen(false); setBookmarkletDialogOpen(true); }}
           onQuickCapture={() => { setUnifiedAddOpen(false); setQuickCaptureOpen(true); }}
-          onCreateCanvas={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createNewPadAsync(); }}
+          onCreateCanvas={() => { setUnifiedAddOpen(false); setDashboardOpen(false); void createBlankCanvas(); }}
           onCreateDocument={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createNewDocumentAsync(); }}
           onCreateKanban={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createNewKanban(); }}
           onCreateGantt={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createNewGantt(); }}
@@ -1201,9 +1234,10 @@ function AppInner() {
           tabs={visibleTabs}
           onSelectPad={selectPadAndCloseGlobalViews}
           onClose={() => setCommandPaletteOpen(false)}
-          onNewCanvas={() => { closeGlobalViews(); createNewPadAsync(); }}
+          onNewCanvas={() => { closeGlobalViews(); void createBlankCanvas(); }}
           onNewDocument={() => { closeGlobalViews(); createNewDocumentAsync(); }}
           onCreatePadWithTitle={(title) => { closeGlobalViews(); createDocumentWithTitleAsync(title); }}
+          onCreateCanvasWithTitle={(title) => { closeGlobalViews(); createCanvasWithTitleAsync(title); }}
           onNewKanban={() => { closeGlobalViews(); createNewKanban(); }}
           onNewGantt={() => { closeGlobalViews(); createNewGantt(); }}
           onNewDatabase={() => { closeGlobalViews(); createNewDatabase(); }}
@@ -1234,7 +1268,7 @@ function AppInner() {
         <Suspense fallback={null}><Onboarding
           onDone={() => setOnboardingOpen(false)}
           onCreatePad={(type) => {
-            if (type === 'canvas') createNewPadAsync();
+            if (type === 'canvas') void createBlankCanvas();
             else if (type === 'document') createNewDocumentAsync();
             else if (type === 'kanban') createNewKanban();
             else if (type === 'gantt') createNewGantt();

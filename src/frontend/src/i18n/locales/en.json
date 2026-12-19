@@ -236,6 +236,14 @@
     "groupResults": "Results",
     "groupCreate": "Create",
     "createPadNamed": "Create pad “{{title}}”",
+    "createDocumentNamed": "Create document “{{title}}”",
+    "createCanvasNamed": "Create blank canvas “{{title}}”",
+    "nameCanvas": "New canvas",
+    "nameDocument": "New document",
+    "nameKanban": "New kanban",
+    "nameGantt": "New gantt",
+    "nameLatex": "New LaTeX",
+    "nameDatabase": "New database",
     "newNote": "New note",
     "newCanvas": "New canvas",
     "dailyNote": "Daily note",
@@ -366,7 +374,9 @@
     "emptyTitle": "A quiet space to begin",
     "emptySubtitle": "Draw freely, or start from a note or template.",
     "newNote": "New note",
-    "useTemplate": "Choose a template"
+    "useTemplate": "Choose a template",
+    "renameNew": "Name of the new canvas",
+    "renameHint": "Enter to confirm · Esc to keep this name and draw"
   },
   "templates": {
     "title": "New document",

@@ -182,6 +182,26 @@ body {
   }
   &__title { color: var(--ap-text1); font-size: 17px; font-weight: 650; }
   &__subtitle { color: var(--ap-text2); font-size: 12px; line-height: 1.55; margin-top: 6px; opacity: .75; }
+  &__rename {
+    margin-top: 16px;
+    pointer-events: auto;
+    input {
+      background: var(--ap-bg0);
+      border: 1px solid var(--ap-accent);
+      border-radius: 9px;
+      box-sizing: border-box;
+      color: var(--ap-text0);
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      min-height: 44px;
+      padding: 8px 12px;
+      text-align: center;
+      width: 100%;
+      &:focus-visible { outline: 3px solid var(--ap-accent2); outline-offset: 2px; }
+    }
+    span { color: var(--ap-text2); display: block; font-size: 11px; margin-top: 6px; }
+  }
   &__actions { display: flex; gap: 8px; justify-content: center; margin-top: 18px; pointer-events: auto; }
   &__actions button {
     align-items: center;

@@ -75,7 +75,13 @@ def _gantt(data: dict) -> Optional[Dict]:
 
 
 def _canvas(data: dict) -> Optional[Dict]:
-    elements = [e for e in _list(data.get("elements")) if isinstance(e, dict)]
+    # Deleted elements stay in the scene for undo/collab, but they are
+    # not content: counting them showed « 20 éléments » on a canvas
+    # whose every element had been erased (or seeded then removed).
+    elements = [
+        e for e in _list(data.get("elements"))
+        if isinstance(e, dict) and e.get("isDeleted") is not True
+    ]
     if not elements:
         return None
     labels: List[str] = []
