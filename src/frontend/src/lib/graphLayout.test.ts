@@ -1,0 +1,152 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildGraphLayout, clampScale, CLUSTER_MAX, MAX_CONCEPTS, MAX_SCALE, MIN_SCALE,
+  type GraphInputEdge, type GraphInputNode,
+} from './graphLayout';
+
+const node = (id: string, label: string, tags: string[] = []): GraphInputNode => ({
+  id, label, type: 'document', is_scratch: false, created_at: null, tags,
+});
+
+// Guilhem's example (2026-12-19): dishes must be visibly connected by
+// the subjects they share, not float as unrelated dots.
+function cuisineFixture() {
+  const nodes = [
+    node('tartiflette', 'Tartiflette savoyarde', ['cuisine', 'fromage', 'recette']),
+    node('raclette', 'Raclette party', ['cuisine', 'fromage']),
+    node('fondue', 'Fondue moitié-moitié', ['cuisine', 'fromage', 'recette']),
+    node('burger', 'Burger maison', ['cuisine', 'viande', 'recette']),
+    node('steak', 'Steak frites', ['cuisine', 'viande']),
+    node('salade', 'Salade César', ['cuisine', 'recette']),
+    node('code1', 'Refonte API', ['dev']),
+    node('code2', 'Revue de code', ['dev']),
+    node('code3', 'Code review checklist', ['dev']),
+    node('orphelin', 'Note perdue'),
+  ];
+  const edges: GraphInputEdge[] = [
+    { from: 'tartiflette', to: 'raclette', kind: 'semantic', score: 0.82 },
+    { from: 'raclette', to: 'fondue', kind: 'semantic', score: 0.85 },
+    { from: 'burger', to: 'steak', kind: 'semantic', score: 0.8 },
+    { from: 'code1', to: 'code2', kind: 'semantic', score: 0.9 },
+    { from: 'code2', to: 'code3', kind: 'semantic', score: 0.88 },
+  ];
+  return { nodes, edges };
+}
+
+describe('buildGraphLayout', () => {
+  it('creates shared-subject concept nodes from tags (cuisine/fromage)', () => {
+    const { nodes, edges } = cuisineFixture();
+    const layout = buildGraphLayout(nodes, edges);
+    const labels = layout.concepts.map(c => c.label);
+    expect(labels).toContain('cuisine');
+    expect(labels).toContain('fromage');
+    const cuisine = layout.concepts.find(c => c.label === 'cuisine');
+    expect(cuisine?.count).toBe(6);
+    expect(cuisine?.memberIds).toContain('tartiflette');
+    expect(cuisine?.memberIds).toContain('burger');
+    // Concept sits near its members, not at the origin.
+    const members = (cuisine?.memberIds || []).map(id => layout.byId.get(id)).filter(Boolean);
+    const cx = members.reduce((s, n) => s + (n?.x || 0), 0) / members.length;
+    expect(Math.abs((cuisine?.x || 0) - cx)).toBeLessThan(1);
+  });
+
+  it('names clusters by their dominant subject', () => {
+    const { nodes, edges } = cuisineFixture();
+    const layout = buildGraphLayout(nodes, edges);
+    const labels = layout.clusters.map(c => c.label);
+    expect(labels.some(l => l === 'cuisine' || l === 'fromage' || l === 'dev')).toBe(true);
+  });
+
+  it('keeps isolated pads in an unlinked cluster, grouped by tag when possible', () => {
+    const { nodes, edges } = cuisineFixture();
+    const layout = buildGraphLayout(nodes, edges);
+    const orphan = layout.byId.get('orphelin');
+    const cluster = layout.clusters.find(c => c.id === orphan?.clusterId);
+    expect(cluster?.labelKind).toBe('unlinked');
+    expect(cluster?.label).toBeNull();
+  });
+
+  it('is deterministic: same input, same picture', () => {
+    const { nodes, edges } = cuisineFixture();
+    const a = buildGraphLayout(nodes, edges);
+    const b = buildGraphLayout(nodes, edges);
+    expect(a.nodes.map(n => [n.id, n.x, n.y])).toEqual(b.nodes.map(n => [n.id, n.x, n.y]));
+    expect(a.clusters.map(c => [c.label, c.cx, c.cy])).toEqual(b.clusters.map(c => [c.label, c.cx, c.cy]));
+  });
+
+  it('excludes generic tags and caps concepts', () => {
+    const nodes: GraphInputNode[] = [];
+    for (let i = 0; i < 300; i++) {
+      nodes.push(node(`n${i}`, `Sujet numero ${i}`, ['note', 'projet', `theme-${i % 80}`]));
+    }
+    const layout = buildGraphLayout(nodes, []);
+    expect(layout.concepts.length).toBeLessThanOrEqual(MAX_CONCEPTS);
+    expect(layout.concepts.map(c => c.label)).not.toContain('note');
+    expect(layout.concepts.map(c => c.label)).not.toContain('projet');
+  });
+
+  it('splits giant communities so no disc exceeds CLUSTER_MAX', () => {
+    const nodes: GraphInputNode[] = [];
+    const edges: GraphInputEdge[] = [];
+    for (let i = 0; i < 900; i++) {
+      nodes.push(node(`n${i}`, `Pad ${i}`, ['masse']));
+      if (i > 0) edges.push({ from: `n${i - 1}`, to: `n${i}`, kind: 'semantic', score: 0.9 });
+      if (i > 5) edges.push({ from: `n${i - 5}`, to: `n${i}`, kind: 'semantic', score: 0.85 });
+    }
+    const layout = buildGraphLayout(nodes, edges);
+    expect(layout.clusters.length).toBeGreaterThan(1);
+    for (const cluster of layout.clusters) {
+      expect(cluster.count).toBeLessThanOrEqual(CLUSTER_MAX);
+    }
+    expect(layout.nodes).toHaveLength(900);
+  });
+
+  it('lays out a dense thematic 5,320-pad library in bounded time', () => {
+    // Synthetic dense themes, mirroring the capture fixture: 24 themes,
+    // semantic edges inside themes, shared tags, some isolates.
+    const nodes: GraphInputNode[] = [];
+    const edges: GraphInputEdge[] = [];
+    let seed = 42;
+    const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const themes = 24;
+    for (let i = 0; i < 5320; i++) {
+      const theme = i % themes;
+      nodes.push(node(`p${i}`, `Theme ${theme} note ${i}`, [`theme-${theme}`, i % 7 === 0 ? 'recette' : 'reference']));
+    }
+    for (let i = 0; i < 5320; i++) {
+      if (i % 11 === 0) continue; // isolates
+      for (let k = 0; k < 3; k++) {
+        const j = i + themes * (1 + Math.floor(rand() * 8));
+        if (j < 5320) edges.push({ from: `p${i}`, to: `p${j}`, kind: 'semantic', score: 0.7 + rand() * 0.25 });
+      }
+    }
+    const started = performance.now();
+    const layout = buildGraphLayout(nodes, edges);
+    const elapsed = performance.now() - started;
+    expect(layout.nodes).toHaveLength(5320);
+    expect(layout.clusters.length).toBeGreaterThan(10);
+    for (const cluster of layout.clusters) expect(cluster.count).toBeLessThanOrEqual(CLUSTER_MAX);
+    for (const n of layout.nodes) {
+      expect(Number.isFinite(n.x)).toBe(true);
+      expect(Number.isFinite(n.y)).toBe(true);
+    }
+    // Generous ceiling for CI noise; measured locally far below this.
+    expect(elapsed).toBeLessThan(3000);
+  });
+
+  it('handles empty and single-pad graphs', () => {
+    expect(buildGraphLayout([], []).nodes).toHaveLength(0);
+    const single = buildGraphLayout([node('a', 'Solo')], []);
+    expect(single.nodes).toHaveLength(1);
+    expect(single.clusters).toHaveLength(1);
+  });
+});
+
+describe('clampScale', () => {
+  it('allows very wide zoom-out and bounded zoom-in', () => {
+    expect(clampScale(0.0001)).toBe(MIN_SCALE);
+    expect(clampScale(100)).toBe(MAX_SCALE);
+    expect(clampScale(0.5)).toBe(0.5);
+    expect(MIN_SCALE).toBeLessThan(0.05);
+  });
+});
