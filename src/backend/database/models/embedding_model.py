@@ -140,7 +140,7 @@ class PadEmbedding(Base, BaseModel):
         from .pad_model import PadStore
         from application.pads import PadQueryService
         return (
-            select(cls.pad_id, cls.embedding, PadStore.display_name)
+            select(cls.pad_id, cls.chunk_index, cls.embedding, PadStore.display_name)
             .join(PadStore, PadStore.id == cls.pad_id)
             .where(PadQueryService.readable_filter(owner_id, workspace_id))
         )

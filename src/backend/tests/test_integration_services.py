@@ -327,13 +327,13 @@ async def test_rag_indexing_knn_and_related_pads_are_owner_scoped(integration_se
             integration_session,
         )
 
-    await index_pad(owner_id, target, [1.0, 0.0])
-    await index_pad(owner_id, related, [0.98, 0.02])
-    await index_pad(stranger_id, foreign, [1.0, 0.0])
+    await index_pad(owner_id, target, [1.0, 0.0] + [0.0] * 766)
+    await index_pad(owner_id, related, [0.98, 0.02] + [0.0] * 766)
+    await index_pad(stranger_id, foreign, [1.0, 0.0] + [0.0] * 766)
 
-    owner_results = await knn(KnnRequest(query_embedding=[1.0, 0.0]), SimpleNamespace(id=owner_id), integration_session)
+    owner_results = await knn(KnnRequest(query_embedding=[1.0, 0.0] + [0.0] * 766), SimpleNamespace(id=owner_id), integration_session)
     assert {item["pad_name"] for item in owner_results["results"]} == {"Private target", "Private related"}
-    outsider_results = await knn(KnnRequest(query_embedding=[1.0, 0.0]), SimpleNamespace(id=stranger_id), integration_session)
+    outsider_results = await knn(KnnRequest(query_embedding=[1.0, 0.0] + [0.0] * 766), SimpleNamespace(id=stranger_id), integration_session)
     assert {item["pad_name"] for item in outsider_results["results"]} == {"Foreign secret"}
 
     related_results = await related_pads(

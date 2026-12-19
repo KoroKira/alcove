@@ -43,6 +43,30 @@ from services.webhooks import schedule_pad_event
 pad_router = APIRouter()
 
 
+def _legacy_pad_data_size(data) -> int:
+    return len(json.dumps(data, ensure_ascii=False).encode("utf-8"))
+
+
+def _enforce_legacy_pad_size(new_data, existing_data=None) -> None:
+    """Legacy pad writes share the versioned API's 2 MB cap
+    (application.pad_writes.MAX_DATA_BYTES); they previously accepted
+    unbounded data (bounded only by RAM/disk). A pad already stored
+    above the cap stays editable as long as the write does not grow
+    it further, so oversized legacy/canvas pads can still be shrunk
+    instead of becoming read-only overnight."""
+    from application.pad_writes import MAX_DATA_BYTES
+
+    size = _legacy_pad_data_size(new_data)
+    if size <= MAX_DATA_BYTES:
+        return
+    if existing_data is not None and size <= _legacy_pad_data_size(existing_data):
+        return
+    raise HTTPException(
+        status_code=413,
+        detail="Pad data exceeds the 2 MB API limit",
+    )
+
+
 def _schedule_indexing(pad_id) -> None:
     """Reindex after a content save (debounced, fail-safe, never blocks).
 
@@ -383,6 +407,7 @@ async def _cas_save_pad_data(
     # Strict schema check (#27): new shape deviations reject with 422,
     # deviations already in the stored payload are tolerated (legacy
     # pads stay editable), unknown keys pass through untouched.
+    _enforce_legacy_pad_size(new_data, existing_data=getattr(pad, "data", None))
     from domain.pad_schema import (
         PadDataValidationError,
         enforce_pad_data,
@@ -554,7 +579,10 @@ async def create_new_pad(
                 raise HTTPException(status_code=409, detail="The pad created by this request is no longer available")
             return pad.to_dict()
 
+        if pad_type == "document" and req.content is not None:
+            _enforce_legacy_pad_size({"content": req.content, "format": "markdown"})
         if req.data is not None and pad_type in ("database", "kanban", "gantt"):
+            _enforce_legacy_pad_size(req.data)
             from domain.pad_schema import PadDataValidationError, enforce_pad_data
             try:
                 enforce_pad_data(pad_type, req.data, source="legacy_create")

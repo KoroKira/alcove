@@ -87,7 +87,7 @@ async def get_ws_user(
                 return None
             session_data = new_session_data
         
-        user = UserSession(
+        user = await UserSession.create(
             access_token=session_data.get('access_token'),
             token_data=session_data,
             session_domain=current_session_domain

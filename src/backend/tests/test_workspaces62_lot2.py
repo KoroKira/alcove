@@ -197,7 +197,7 @@ def test_scoped_export_and_trash(env):
         assert resp.status_code == 404, (path, resp.status_code, resp.text)
         assert "Alpha" not in resp.text
     for path, body in [
-        ("/api/ai/rag/knn", {"query_embedding": [0.1, 0.2],
+        ("/api/ai/rag/knn", {"query_embedding": [0.1, 0.2] + [0.0] * 766,
                              "workspace_id": str(WS_A)}),
         ("/api/ai/related-pads", {"pad_id": str(PAD_BOB),
                                   "workspace_id": str(WS_A)}),
