@@ -84,6 +84,19 @@ class PadStore(Base, BaseModel):
         # Ordered candidate scan (oldest-first results): batch
         # cursor over (created_at, id) without a sort per batch.
         Index("ix_pads_created_at_id", "created_at", "id"),
+        # Keyset index pages (2026-12-19 scale lot): GET
+        # /api/pad/index pages by (updated_at DESC, id DESC) per
+        # owner, optionally per folder; partial on live pads.
+        Index(
+            "ix_pads_owner_updated_id",
+            "owner_id", text("updated_at DESC"), text("id DESC"),
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index(
+            "ix_pads_owner_folder_updated_id",
+            "owner_id", "folder", text("updated_at DESC"), text("id DESC"),
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
         {"schema": SCHEMA_NAME}
     )
 

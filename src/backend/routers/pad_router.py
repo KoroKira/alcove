@@ -114,7 +114,7 @@ class GraphNode(TypedDict):
     tags: List[str]
 
 
-class GraphResponse(TypedDict):
+class GraphResponse(TypedDict, total=False):
     nodes: List[GraphNode]
     edges: List[GraphEdge]
     indexed_nodes: int
@@ -693,6 +693,44 @@ async def create_new_pad(
             detail=f"Failed to create new pad: {str(e)}"
         )
 
+
+@pad_router.get("/index")
+async def list_pad_index(
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
+    folder: Optional[str] = None,
+    pad_type: Optional[str] = None,
+    cursor: Optional[str] = None,
+    limit: int = 100,
+):
+    """Bounded keyset page of pad metadata (scale lot 2026-12-19).
+
+    Replacement primitive for the whole-library /users/me list:
+    at most 200 minimal rows per call, opaque cursor, SQL filters.
+    """
+    from datetime import datetime as _dt
+
+    from application.pads import PadQueryService
+
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    parsed = None
+    if cursor:
+        try:
+            ts, _, pid = cursor.partition("|")
+            parsed = (_dt.fromisoformat(ts), UUID(pid))
+        except (ValueError, TypeError):
+            raise HTTPException(400, "Invalid cursor") from None
+    return await PadQueryService(session).list_pads_page(
+        user.id,
+        workspace_id=scope,
+        folder=folder,
+        pad_type=pad_type,
+        cursor=parsed,
+        limit=limit,
+    )
+
+
 @pad_router.get("/daily")
 async def get_or_create_daily_pad(
     user: UserSession = Depends(require_auth),
@@ -781,18 +819,20 @@ async def get_activity(
     since = date.today() - timedelta(days=182)
 
     scope = await _workspace_scope(session, user.id, workspace_id)
+    # Scale lot 2026-12-19: never materialise every pad id to bind
+    # it back as an IN list (O(library) transfer + bind-parameter
+    # ceiling); the owned-pad set stays a SQL subquery.
     pad_ids_stmt = _sel(PadStore.id).where(
         PadStore.owner_id == user.id, PadStore.deleted_at.is_(None)
     )
     if scope is not None:
         pad_ids_stmt = pad_ids_stmt.where(PadStore.workspace_id == scope)
-    pad_ids = (await session.execute(pad_ids_stmt)).scalars().all()
     counts: Dict[str, int] = {}
 
-    if pad_ids:
+    if True:
         stmt = (
             _sel(cast(PadVersion.created_at, Date).label("day"), _f.count())
-            .where(PadVersion.pad_id.in_(pad_ids), cast(PadVersion.created_at, Date) >= since)
+            .where(PadVersion.pad_id.in_(pad_ids_stmt), cast(PadVersion.created_at, Date) >= since)
             .group_by("day")
         )
         for day, n in (await session.execute(stmt)).all():
@@ -874,6 +914,7 @@ async def get_knowledge_graph(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
     workspace_id: Optional[UUID] = None,
+    limit: int = 10000,
 ) -> GraphResponse:
     """Return graph nodes (pads) and edges (wikilinks) for the knowledge graph."""
     from application.pads import PadQueryService
@@ -886,9 +927,17 @@ async def get_knowledge_graph(
     # wikilinks; the projection is ~11 ms of SQL). created_at feeds
     # the graph's timeline scrubber (chantier #21).
     scope = await _workspace_scope(session, user.id, workspace_id)
+    # Bounded graph (scale lot 2026-12-19): a whole-library graph
+    # is O(n) payload (17.3 MB measured at 100k pads) and O(n^2)
+    # semantic edges. Cap the node set (most recent first is not
+    # assumed: rows stay in created_at order, truncated flag tells
+    # the client the picture is partial).
+    limit = max(1, min(limit, 10000))
     rows = await PadQueryService(session).list_accessible_graph_rows(
-        user.id, workspace_id=scope
+        user.id, workspace_id=scope, limit=limit + 1
     )
+    truncated = len(rows) > limit
+    rows = rows[:limit]
 
     nodes: List[GraphNode] = [{
         "id": str(r["id"]),
@@ -979,7 +1028,8 @@ async def get_knowledge_graph(
     except Exception:
         log_best_effort_failure(logger, "semantic_graph_edges")
 
-    return {"nodes": nodes, "edges": edges, "indexed_nodes": indexed_nodes}
+    return {"nodes": nodes, "edges": edges, "indexed_nodes": indexed_nodes,
+            "truncated": truncated, "limit": limit}
 
 @pad_router.get("/previews")
 async def get_document_previews(
