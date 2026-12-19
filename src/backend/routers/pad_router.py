@@ -14,6 +14,7 @@ from typing_extensions import NotRequired, TypedDict
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import func as sa_func, type_coerce, update as sa_update, select as sa_select, text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer as sa_defer
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 import numpy as np
@@ -1060,23 +1061,26 @@ async def list_trashed_pads(
 ) -> TrashResponse:
     """List only the authenticated owner's trashed pads, without their contents."""
     scope = await _workspace_scope(session, user.id, workspace_id)
-    stmt = (
-        sa_select(PadStore)
-        .where(PadStore.owner_id == user.id, PadStore.deleted_at.is_not(None))
-    )
+    # Metadata projection only: the trash list never reads content,
+    # so never select `data` for what can be thousands of trashed pads
+    # (OOM audit 2026-12-19).
+    stmt = sa_select(
+        PadStore.id, PadStore.display_name, PadStore.pad_type,
+        PadStore.deleted_at,
+    ).where(PadStore.owner_id == user.id, PadStore.deleted_at.is_not(None))
     if scope is not None:
         stmt = stmt.where(PadStore.workspace_id == scope)
     stmt = stmt.order_by(PadStore.deleted_at.desc())
-    stores = (await session.execute(stmt)).scalars().all()
+    rows = (await session.execute(stmt)).all()
     return {
         "pads": [
             {
-                "id": str(store.id),
-                "display_name": store.display_name,
-                "pad_type": store.pad_type,
-                "deleted_at": store.deleted_at.isoformat() if store.deleted_at else None,
+                "id": str(row.id),
+                "display_name": row.display_name,
+                "pad_type": row.pad_type,
+                "deleted_at": row.deleted_at.isoformat() if row.deleted_at else None,
             }
-            for store in stores
+            for row in rows
         ]
     }
 
@@ -1164,12 +1168,17 @@ async def pad_by_source(
     from services.provenance import canonical_url
 
     target = canonical_url(url)
-    stmt = sa_select(PadStore).where(
+    # Metadata projection only (OOM audit 2026-12-19): scanning every
+    # sourced pad must not load each pad's full `data`.
+    stmt = sa_select(
+        PadStore.id, PadStore.display_name, PadStore.source_url,
+        PadStore.source_type, PadStore.ingested_at,
+    ).where(
         PadStore.owner_id == user.id,
         PadStore.source_url.is_not(None),
         PadStore.deleted_at.is_(None),
     )
-    for pad in (await session.execute(stmt)).scalars().all():
+    for pad in (await session.execute(stmt)).all():
         if pad.source_url and canonical_url(pad.source_url) == target:
             return {
                 "exists": True,
@@ -1197,6 +1206,13 @@ async def _owner_pads_and_centroids(
     if workspace_id is not None:
         stmt = stmt.where(PadStore.workspace_id == workspace_id)
     stmt = stmt.order_by(PadStore.updated_at.desc()).limit(MAX_PADS_SCANNED)
+    # PadInfo is metadata-only: defer the content column instead of
+    # loading up to MAX_PADS_SCANNED full pad bodies (OOM audit
+    # 2026-12-19).
+    stmt = stmt.options(
+        sa_defer(PadStore.data), sa_defer(PadStore.preview_prefix),
+        sa_defer(PadStore.wikilinks),
+    )
     stores = (await session.execute(stmt)).scalars().all()
     pads = [
         PadInfo(s.id, s.display_name, s.folder, s.tags, s.source_url)

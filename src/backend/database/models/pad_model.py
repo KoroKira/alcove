@@ -192,7 +192,13 @@ class PadStore(Base, BaseModel):
     )
 
     # Relationships
-    owner: Mapped["UserStore"] = relationship("UserStore", back_populates="pads")
+    # lazy="raise" (OOM 2026-12-19): nothing reads ``pad.owner`` (the
+    # owner_id column is the authority), and the default lazy="select"
+    # would both fail in async and invite loading the UserStore whose
+    # pads collection must never be materialized implicitly.
+    owner: Mapped["UserStore"] = relationship(
+        "UserStore", back_populates="pads", lazy="raise"
+    )
 
     def __repr__(self) -> str:
         return f"<PadStore(id='{self.id}', display_name='{self.display_name}', sharing_policy='{self.sharing_policy}')>"

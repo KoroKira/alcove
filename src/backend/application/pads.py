@@ -667,6 +667,12 @@ class PadQueryService:
             )
             .order_by(PadStore.updated_at.desc())
             .limit(max(limit * 3, limit))
+            # Picker rows are id/title/folder/updated_at only; do not
+            # load candidate pad bodies (OOM audit 2026-12-19).
+            .options(
+                defer(PadStore.data), defer(PadStore.preview_prefix),
+                defer(PadStore.wikilinks),
+            )
         )
         stores = list((await self.session.execute(stmt)).scalars().all())
         destinations = []

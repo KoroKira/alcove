@@ -300,11 +300,20 @@ async def ingest_suggestions(
     title = body.title[:200]
     content = body.markdown[:20000]
     async with async_session() as session:
+        from sqlalchemy.orm import defer as _defer
+
         stmt = (
             sa_select(PadStore)
             .where(PadStore.owner_id == user.id, PadStore.deleted_at.is_(None))
             .order_by(PadStore.updated_at.desc())
             .limit(MAX_PADS_SCANNED)
+            # PadInfo below is metadata-only; never load up to
+            # MAX_PADS_SCANNED full pad bodies for suggestions
+            # (OOM audit 2026-12-19).
+            .options(
+                _defer(PadStore.data), _defer(PadStore.preview_prefix),
+                _defer(PadStore.wikilinks),
+            )
         )
         stores = (await session.execute(stmt)).scalars().all()
         pads = [
