@@ -100,6 +100,24 @@ class PadStore(Base, BaseModel):
     # an MCP/API-token credential, "session" for a signed-in human.
     # NULL = unknown (pads predating the marking), never assumed human.
     created_via = Column(String(20), nullable=True, default=None)
+    # Dashboard preview projection, materialized (2026-12-19): the
+    # first 1,200 chars of document content (leading whitespace
+    # trimmed) and the first markdown / HTML image URL in the full
+    # content, maintained by the pads_preview_refresh trigger below
+    # on every insert / data update. Reading them replaces a full
+    # detoast + two regex scans over every pad's content on each
+    # dashboard open (measured 12.5 s SQL on the real 5,320-pad
+    # library; the bounded-prefix alternative still cost ~4.3 s of
+    # detoast and dropped most covers). preview_computed=false means
+    # "not materialized yet" (pre-migration row, trigger-less
+    # bootstrap): readers fall back to the legacy SQL extraction for
+    # those rows only, so results are identical either way.
+    preview_prefix = Column(Text, nullable=True, default=None)
+    preview_image_md = Column(Text, nullable=True, default=None)
+    preview_image_html = Column(Text, nullable=True, default=None)
+    preview_computed = Column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     # Soft deletion preserves pad contents and history until the owner restores it.
     deleted_at = Column(DateTime(timezone=True), nullable=True, default=None)
     # Multi-workspace (#62 strict): the pad's single home, NOT NULL
@@ -239,7 +257,67 @@ class PadStore(Base, BaseModel):
 # only: SQLite test harnesses build loose DDL without the workspace
 # tables and keep their historical behaviour.
 
+from sqlalchemy import DDL as _DDL
 from sqlalchemy import event as _sa_event, text as _sa_text
+
+# Preview materialization trigger (2026-12-19). The expressions are
+# byte-identical to the legacy dashboard projection in
+# application.pads.list_accessible_preview_rows (same ltrim set, same
+# regexes, markdown and HTML candidates kept separate so the router's
+# candidate order / prefix filter is unchanged), which is what makes
+# the materialized columns a pure cache: same cover, same excerpt,
+# including images arbitrarily deep in the content. Non-document
+# pads store an empty projection: the dashboard summarizes their
+# structured data instead and never reads these columns for them.
+# Declared as after_create DDL so a fresh create_all bootstrap gets
+# the trigger; existing databases get it from migration
+# f86c0ffee009 (frozen copy there). PostgreSQL only: SQLite test
+# harnesses keep preview_computed=false and readers fall back.
+_PREVIEW_FUNCTION_SQL = r"""
+CREATE OR REPLACE FUNCTION pad_ws.pads_preview_refresh() RETURNS trigger
+LANGUAGE plpgsql AS $func$
+DECLARE
+    content text;
+BEGIN
+    IF NEW.pad_type = 'document' THEN
+        content := coalesce(NEW.data ->> 'content', '');
+        NEW.preview_prefix := left(ltrim(content, E' \t\n\r'), 1200);
+        NEW.preview_image_md :=
+            substring(content, '!\[[^\]]*\]\(\s*<?([^)>\s]+)');
+        NEW.preview_image_html :=
+            substring(content, '(?i)<img\y[^>]*\ysrc=["'']([^"'']+)');
+    ELSE
+        NEW.preview_prefix := '';
+        NEW.preview_image_md := NULL;
+        NEW.preview_image_html := NULL;
+    END IF;
+    NEW.preview_computed := true;
+    RETURN NEW;
+END;
+$func$
+"""
+
+_sa_event.listen(
+    PadStore.__table__,
+    "after_create",
+    _DDL(_PREVIEW_FUNCTION_SQL).execute_if(dialect="postgresql"),
+)
+_sa_event.listen(
+    PadStore.__table__,
+    "after_create",
+    _DDL(
+        "DROP TRIGGER IF EXISTS pads_preview_refresh ON pad_ws.pads"
+    ).execute_if(dialect="postgresql"),
+)
+_sa_event.listen(
+    PadStore.__table__,
+    "after_create",
+    _DDL(
+        "CREATE TRIGGER pads_preview_refresh "
+        "BEFORE INSERT OR UPDATE OF data, pad_type ON pad_ws.pads "
+        "FOR EACH ROW EXECUTE FUNCTION pad_ws.pads_preview_refresh()"
+    ).execute_if(dialect="postgresql"),
+)
 
 
 @_sa_event.listens_for(PadStore, "before_insert")

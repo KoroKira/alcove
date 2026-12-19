@@ -70,7 +70,23 @@ def test_preview_rows_are_a_sql_projection():
     )
     assert result == []
     sql = _compiled(session).lower()
+    # Materialized preview columns are the primary source (2026-12-19:
+    # the in-query detoast + regex over every pad cost ~12.5 s cold on
+    # the real library); the legacy extraction stays only as the
+    # fallback for rows never materialized.
+    assert "pads.preview_prefix" in sql
+    assert "pads.preview_image_md" in sql
+    assert "pads.preview_image_html" in sql
+    assert "pads.preview_computed" in sql
     assert "left(" in sql
     assert "substring(" in sql
     # Structured data only for non-document pads.
     assert "case when" in sql
+
+
+def test_list_pads_does_not_select_preview_columns():
+    session = _CapturingSession()
+    asyncio.run(PadQueryService(session).list_pads(uuid.uuid4()))
+    sql = _compiled(session)
+    assert "pads.preview_prefix" not in sql
+    assert "pads.preview_image_md" not in sql
