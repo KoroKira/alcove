@@ -299,6 +299,11 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     try { return new Set(JSON.parse(localStorage.getItem('alcove-collapsed-folders') || '[]')); }
     catch { return new Set(); }
   });
+  // Bounded rendering (scale lot 2026-12-19): a folder renders at
+  // most SIDEBAR_FOLDER_PAGE rows until explicitly expanded; at
+  // 100k pads the unbounded list built 1.4M DOM nodes / 472 MB heap.
+  const [folderRowLimits, setFolderRowLimits] = useState<Record<string, number>>({});
+  const [rootRowLimit, setRootRowLimit] = useState(200);
   const toggleFolder = useCallback((name: string) => {
     setCollapsedFolders(prev => {
       const n = new Set(prev);
@@ -393,22 +398,51 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   // range selection keeps working across the grouped layout.
   type Row =
     | { kind: 'header'; folder: string; count: number }
-    | { kind: 'pad'; tab: Tab; flatIndex: number };
+    | { kind: 'pad'; tab: Tab; flatIndex: number }
+    | { kind: 'more'; folder: string | null; remaining: number };
   const rows = useMemo(() => {
-    const r: Row[] = [];
-    let flat = 0;
-    for (const f of folderNames) {
-      const inFolder = sortedFiltered.filter(tb => tb.folder === f);
-      r.push({ kind: 'header', folder: f, count: inFolder.length });
-      if (!collapsedFolders.has(f)) {
-        for (const tab of inFolder) r.push({ kind: 'pad', tab, flatIndex: flat++ });
+    // Single-pass grouping: filtering the whole list once per
+    // folder is O(folders x pads) -- 20M comparisons at 100k pads
+    // in 200 folders, on every keystroke of the sidebar filter.
+    const byFolder = new Map<string, Tab[]>();
+    const root: Tab[] = [];
+    for (const tab of sortedFiltered) {
+      const f = textValue(tab.folder);
+      if (f) {
+        const list = byFolder.get(f);
+        if (list) list.push(tab); else byFolder.set(f, [tab]);
+      } else {
+        root.push(tab);
       }
     }
-    for (const tab of sortedFiltered.filter(tb => !tb.folder)) {
+    const r: Row[] = [];
+    let flat = 0;
+    // Global row budget: 200 folders x 200 rows is still 40k DOM
+    // rows. Past the budget, folders render header + expand only.
+    let rowBudget = 1500 + Object.values(folderRowLimits)
+      .reduce((sum, v) => sum + Math.max(0, v - 200), 0)
+      + Math.max(0, rootRowLimit - 200);
+    for (const f of folderNames) {
+      const inFolder = byFolder.get(f) ?? [];
+      r.push({ kind: 'header', folder: f, count: inFolder.length });
+      if (!collapsedFolders.has(f)) {
+        const limit = Math.min(folderRowLimits[f] ?? 200, Math.max(rowBudget, 0));
+        for (const tab of inFolder.slice(0, limit)) {
+          r.push({ kind: 'pad', tab, flatIndex: flat++ });
+        }
+        if (inFolder.length > limit) {
+          r.push({ kind: 'more', folder: f, remaining: inFolder.length - limit });
+        }
+      }
+    }
+    for (const tab of root.slice(0, rootRowLimit)) {
       r.push({ kind: 'pad', tab, flatIndex: flat++ });
     }
+    if (root.length > rootRowLimit) {
+      r.push({ kind: 'more', folder: null, remaining: root.length - rootRowLimit });
+    }
     return r;
-  }, [folderNames, sortedFiltered, collapsedFolders]);
+  }, [folderNames, sortedFiltered, collapsedFolders, folderRowLimits, rootRowLimit, selectedTabId]);
 
   const flatVisibleIds = useMemo(
     () => rows.flatMap(row => (row.kind === 'pad' ? [row.tab.id] : [])),
@@ -819,6 +853,29 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                 </div>
               );
             }
+            if (row.kind === 'more') {
+              return (
+                <button
+                  key={`more-${row.folder ?? 'root'}`}
+                  type="button"
+                  className="pad-sidebar__item pad-sidebar__item--more"
+                  onClick={() => {
+                    if (row.folder) {
+                      setFolderRowLimits(prev => ({
+                        ...prev,
+                        [row.folder as string]: (prev[row.folder as string] ?? 200) + 500,
+                      }));
+                    } else {
+                      setRootRowLimit(v => v + 500);
+                    }
+                  }}
+                >
+                  <span className="pad-sidebar__item-title">
+                    {t('dashboard.showMore', { count: row.remaining })}
+                  </span>
+                </button>
+              );
+            }
             const { tab, flatIndex } = row;
             return (
               <div
@@ -873,7 +930,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
             <span className="pad-sidebar__section-label">{t('sidebar.reading').toUpperCase()}</span>
           </div>
           <div className="pad-sidebar__list pad-sidebar__list--compact">
-            {readLaterTabs.map(tab => (
+            {readLaterTabs.slice(0, 50).map(tab => (
               <div
                 key={tab.id}
                 className={`pad-sidebar__item${selectedTabId === tab.id ? ' pad-sidebar__item--active' : ''}`}

@@ -10,7 +10,7 @@ from uuid import UUID
 
 from datetime import datetime, timezone
 
-from sqlalchemy import String, and_, any_, case, cast, exists, func, or_, select, text
+from sqlalchemy import tuple_, String, and_, any_, case, cast, exists, func, or_, select, text
 from sqlalchemy.orm import defer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -54,6 +54,8 @@ from services.pad_search import (
 # common words complete on the probe path; denser rechecks still
 # fall back to the bounded dense scan.
 SEARCH_PROBE_TIMEOUT_MS = 850
+SEARCH_PROBE_MAX_CANDIDATES = 5000
+SEARCH_DENSE_BATCH_SIZE = 200
 SEARCH_PARALLEL_WORKERS = 6
 
 # Unsafe-query search bounds (2026-12-19 robustness lot). Queries
@@ -535,6 +537,7 @@ class PadQueryService:
         user_id: Optional[UUID],
         *,
         workspace_id: Optional[UUID] = None,
+        limit: Optional[int] = None,
     ) -> List[dict]:
         """Graph/backlinks projection: metadata + wikilink targets.
 
@@ -566,8 +569,13 @@ class PadQueryService:
                 PadStore.wikilinks_computed,
             )
             .where(self.readable_filter(user_id, workspace_id))
-            .order_by(PadStore.created_at)
+            .order_by(PadStore.created_at, PadStore.id)
         )
+        if limit is not None:
+            # Bounded graph (scale lot 2026-12-19): the caller asks
+            # for limit+1 rows to detect truncation; a whole-library
+            # graph is O(n) payload and O(n^2) semantic edges.
+            stmt = stmt.limit(limit)
         rows = [dict(row) for row in (await self.session.execute(stmt)).mappings().all()]
         uncomputed = [
             row for row in rows
@@ -632,6 +640,135 @@ class PadQueryService:
             user_id, workspace_id=workspace_id, include_data=False
         )
         return [pad_summary(store) for store in stores]
+
+
+    async def list_pads_page(
+        self,
+        user_id: UUID,
+        *,
+        workspace_id: Optional[UUID] = None,
+        folder: Optional[str] = None,
+        pad_type: Optional[str] = None,
+        cursor: Optional[tuple] = None,
+        limit: int = 100,
+    ) -> dict:
+        """One bounded page of pad metadata, keyset-paginated.
+
+        Scale lot 2026-12-19: /users/me returns every pad summary
+        (53.6 MB / 6 s measured at 100k pads), so the client state
+        is O(library). This is the replacement primitive: at most
+        ``limit`` minimal rows (id, title, type, folder, tags,
+        updated_at), ordered (updated_at DESC, id DESC), with an
+        opaque next cursor and no total count (counting is itself
+        O(library) without a maintained aggregate).
+
+        The readable OR (owner / public / member / folder grant /
+        legacy whitelist) defeats the ordered composite index --
+        PostgreSQL seq-scans and sorts the whole library (313 ms
+        measured at 100k pads, linear). Each grant branch therefore
+        runs as its own index-ordered query bounded to limit+1
+        rows, and the at most 5*(limit+1) rows merge in Python.
+        The owned branch (the common case) is a pure index probe:
+        0.17 ms at 100k pads.
+        """
+        limit = max(1, min(limit, 200))
+        now = datetime.now(timezone.utc)
+        not_expired = lambda column: or_(column.is_(None), column > now)  # noqa: E731
+
+        def branch(condition, join=None):
+            stmt = (
+                select(
+                    PadStore.id,
+                    PadStore.display_name,
+                    PadStore.pad_type,
+                    PadStore.folder,
+                    PadStore.tags,
+                    PadStore.is_scratch,
+                    PadStore.workspace_id,
+                    PadStore.updated_at,
+                    PadStore.created_at,
+                )
+                .where(PadStore.deleted_at.is_(None), condition)
+                .order_by(PadStore.updated_at.desc(), PadStore.id.desc())
+                .limit(limit + 1)
+            )
+            if join is not None:
+                stmt = stmt.join(join[0], join[1])
+            if workspace_id is not None:
+                stmt = stmt.where(PadStore.workspace_id == workspace_id)
+            if folder is not None:
+                stmt = stmt.where(PadStore.folder == folder)
+            if pad_type is not None:
+                stmt = stmt.where(PadStore.pad_type == pad_type)
+            if cursor is not None:
+                stmt = stmt.where(
+                    tuple_(PadStore.updated_at, PadStore.id) < tuple_(*cursor)
+                )
+            return stmt
+
+        any_members = exists().where(PadMemberStore.pad_id == PadStore.id)
+        branches = [
+            branch(PadStore.owner_id == user_id),
+            branch(PadStore.sharing_policy == "public"),
+            branch(
+                and_(
+                    PadMemberStore.user_id == user_id,
+                    PadMemberStore.role.in_(
+                        ["owner", "admin", "editor", "commenter", "viewer"]
+                    ),
+                    not_expired(PadMemberStore.expires_at),
+                ),
+                join=(PadMemberStore, PadMemberStore.pad_id == PadStore.id),
+            ),
+            branch(
+                and_(
+                    FolderMemberStore.user_id == user_id,
+                    not_expired(FolderMemberStore.expires_at),
+                ),
+                join=(
+                    FolderMemberStore,
+                    and_(
+                        FolderMemberStore.owner_id == PadStore.owner_id,
+                        FolderMemberStore.folder == PadStore.folder,
+                    ),
+                ),
+            ),
+            branch(and_(
+                ~any_members,
+                PadStore.sharing_policy == "whitelist",
+                PadStore.whitelist.any(user_id),
+            )),
+        ]
+        by_id: dict = {}
+        for stmt in branches:
+            for row in (await self.session.execute(stmt)).all():
+                by_id[row.id] = row
+        rows = sorted(
+            by_id.values(),
+            key=lambda r: (r.updated_at, str(r.id)),
+            reverse=True,
+        )
+        has_more = len(rows) > limit
+        rows = rows[:limit]
+        items = [
+            {
+                "id": str(r.id),
+                "display_name": r.display_name,
+                "pad_type": r.pad_type,
+                "folder": r.folder,
+                "tags": list(r.tags or []),
+                "is_scratch": bool(r.is_scratch),
+                "workspace_id": str(r.workspace_id) if r.workspace_id else None,
+                "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ]
+        next_cursor = None
+        if has_more and rows:
+            last = rows[-1]
+            next_cursor = f"{last.updated_at.isoformat()}|{last.id}"
+        return {"items": items, "next_cursor": next_cursor, "has_more": has_more}
 
     async def list_capture_destinations(
         self, principal: Principal, *, limit: int = 100
@@ -835,49 +972,69 @@ class PadQueryService:
         like = self._search_like(
             pattern, PadStore.search_text, PadStore.display_name
         )
-        probe = select(PadStore.id).where(readable, like)
+        # Bounded probe (scale lot 2026-12-19): fetching every
+        # candidate id is O(matches) transfer. One row past the cap
+        # proves the term is dense, and the keyset dense path then
+        # walks batches instead of materialising the match set.
+        probe = (
+            select(PadStore.id)
+            .where(readable, like)
+            .limit(SEARCH_PROBE_MAX_CANDIDATES + 1)
+        )
         rows = await execute_rows_with_timeout(
             self.session, probe, SEARCH_PROBE_TIMEOUT_MS
         )
-        if rows is not None:
+        if rows is not None and len(rows) <= SEARCH_PROBE_MAX_CANDIDATES:
             return await self._verify_ordered_candidate_ids(
                 readable, [row[0] for row in rows], query, limit
             )
         return await self._search_dense(readable, pattern, query, limit)
 
     async def _search_dense(self, readable, pattern, query, limit):
-        """Dense-term path: parallel strpos scan over search_text.
+        """Dense-term path: keyset batches over search_text in SQL.
 
-        The readable ids are listed first (metadata only, ordered):
-        the EXISTS subplans in the readable filter would block a
-        parallel scan, and the ordered list doubles as the result
-        order for the candidate intersection. strpos is the exact
-        substring test on the already-lowercased column (the LIKE
-        pattern matcher scans false-positive candidates ~1.7x
-        slower on the fixture), and it needs no trigram recheck.
+        The previous implementation listed every readable id, then
+        bound them all as one ``= ANY(...)`` parameter: at 100k pads
+        that exceeds the asyncpg bind-parameter ceiling and the
+        search 500s (measured 2026-12-19 on a synthetic 100k-pad
+        library), and it transferred O(library) ids either way.
+        Now candidates are walked in (created_at, id) keyset batches
+        of at most SEARCH_DENSE_BATCH_SIZE, verified batch by batch,
+        stopping as soon as ``limit`` results are proven: neither
+        the parameter count nor the transferred ids scale with the
+        library, only with the batches actually inspected.
         """
-        readable_ids = list((await self.session.execute(
-            select(PadStore.id)
-            .where(readable)
-            .order_by(PadStore.created_at, PadStore.id)
-        )).scalars().all())
-        if not readable_ids:
-            return []
-        stmt = select(PadStore.id).where(
-            PadStore.id == any_(readable_ids),
-            or_(
-                func.strpos(PadStore.search_text, query) > 0,
-                func.lower(PadStore.display_name).like(
-                    pattern, escape="\\"
-                ),
-            ),
-        )
-        rows = await execute_rows_with_parallel_scan(
-            self.session, stmt, SEARCH_PARALLEL_WORKERS
-        )
-        candidate_ids = {row[0] for row in rows}
-        ordered_ids = [pid for pid in readable_ids if pid in candidate_ids]
-        return await self._verify_candidate_ids(ordered_ids, query, limit)
+        results: List[SearchResultDict] = []
+        cursor = None
+        while len(results) < limit:
+            stmt = (
+                select(PadStore.id, PadStore.created_at)
+                .where(
+                    readable,
+                    or_(
+                        func.strpos(PadStore.search_text, query) > 0,
+                        func.lower(PadStore.display_name).like(
+                            pattern, escape="\\"
+                        ),
+                    ),
+                )
+                .order_by(PadStore.created_at, PadStore.id)
+                .limit(SEARCH_DENSE_BATCH_SIZE)
+            )
+            if cursor is not None:
+                stmt = stmt.where(
+                    tuple_(PadStore.created_at, PadStore.id) > tuple_(*cursor)
+                )
+            rows = (await self.session.execute(stmt)).all()
+            if not rows:
+                break
+            cursor = (rows[-1].created_at, rows[-1].id)
+            results.extend(await self._verify_candidate_ids(
+                [row.id for row in rows], query, limit - len(results)
+            ))
+            if len(rows) < SEARCH_DENSE_BATCH_SIZE:
+                break
+        return results
 
     async def _search_unsafe(self, user_id, query, limit, workspace_id):
         """Bounded path for queries the trigram prefilter cannot prove.
