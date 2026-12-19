@@ -93,6 +93,11 @@ class PadStore(Base, BaseModel):
             postgresql_where=text("deleted_at IS NULL"),
         ),
         Index(
+            "ix_pads_sharing_updated_id",
+            "sharing_policy", text("updated_at DESC"), text("id DESC"),
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index(
             "ix_pads_owner_folder_updated_id",
             "owner_id", "folder", text("updated_at DESC"), text("id DESC"),
             postgresql_where=text("deleted_at IS NULL"),

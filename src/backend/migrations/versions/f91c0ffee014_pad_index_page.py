@@ -35,6 +35,11 @@ _INDEXES = (
         "WHERE deleted_at IS NULL",
     ),
     (
+        "ix_pads_sharing_updated_id",
+        "ON pad_ws.pads (sharing_policy, updated_at DESC, id DESC) "
+        "WHERE deleted_at IS NULL",
+    ),
+    (
         "ix_pads_owner_folder_updated_id",
         "ON pad_ws.pads (owner_id, folder, updated_at DESC, id DESC) "
         "WHERE deleted_at IS NULL",
