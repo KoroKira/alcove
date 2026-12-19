@@ -1,0 +1,154 @@
+"""Bounded dashboard previews (2026-12-19 previews-page lot).
+
+The dashboard renders 150 cards at a time but GET /api/pad/previews
+shipped every excerpt in the library (~6 Mio for 5,320 pads) on each
+open. The bounded form (?ids=, at most 200) must return byte-identical
+previews/images/summaries for the requested cards, keep the exact
+readable boundary (owner/member/whitelist/public, trash excluded,
+workspace scope 404 for non-members), and still provide the global
+empty list (?include_empty=1 -> empty_all, bare ids) that the
+empty/ready filter and the resume row need. Without ?ids= the legacy
+whole-library response is unchanged.
+"""
+
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+from fastapi import HTTPException
+
+
+def test_parse_preview_ids_bounds():
+    from routers.pad_router import PREVIEWS_MAX_IDS, _parse_preview_ids
+
+    assert _parse_preview_ids(None) is None  # legacy unbounded
+    assert _parse_preview_ids("") == []  # bounded, nothing requested
+    one, two = uuid4(), uuid4()
+    assert _parse_preview_ids(f"{one},{two},{one}") == [one, two]  # dedupe
+    assert _parse_preview_ids(f" {one} , {two} ") == [one, two]
+    with pytest.raises(HTTPException) as invalid:
+        _parse_preview_ids("not-a-uuid")
+    assert invalid.value.status_code == 422
+    too_many = ",".join(str(uuid4()) for _ in range(PREVIEWS_MAX_IDS + 1))
+    with pytest.raises(HTTPException) as oversized:
+        _parse_preview_ids(too_many)
+    assert oversized.value.status_code == 422
+    exactly = ",".join(str(uuid4()) for _ in range(PREVIEWS_MAX_IDS))
+    assert len(_parse_preview_ids(exactly)) == PREVIEWS_MAX_IDS
+
+
+@pytest.mark.integration
+async def test_bounded_previews_match_legacy_and_isolate(integration_session):
+    from database.models.pad_model import PadStore
+    from database.models.user_model import UserStore
+    from database.models.workspace_model import WorkspaceMemberStore, WorkspaceStore
+    from routers.pad_router import get_document_previews
+
+    suffix = uuid4().hex[:8]
+    owner, other, ws = uuid4(), uuid4(), uuid4()
+    for uid, name in [(owner, "owner"), (other, "other")]:
+        integration_session.add(UserStore(
+            id=uid, username=f"bp-{name}-{suffix}",
+            email=f"bp-{name}-{suffix}@example.test",
+        ))
+    integration_session.add(WorkspaceStore(
+        id=ws, name=f"BP {suffix}", owner_id=owner, is_default=False,
+    ))
+    await integration_session.flush()
+    integration_session.add(WorkspaceMemberStore(
+        workspace_id=ws, user_id=owner, role="owner",
+    ))
+    await integration_session.flush()
+
+    def pad(name, pad_type, data, **kwargs):
+        pid = uuid4()
+        integration_session.add(PadStore(
+            id=pid, owner_id=kwargs.pop("owner_id", owner),
+            display_name=f"bp {name} {suffix}", data=data,
+            sharing_policy=kwargs.pop("sharing_policy", "private"),
+            whitelist=[], pad_type=pad_type, tags=[], workspace_id=ws,
+            **kwargs,
+        ))
+        return pid
+
+    doc = pad("doc", "document", {
+        "content": "hello ![a](https://example.test/a.png) tail",
+        "format": "markdown",
+    })
+    doc_empty = pad("doc-empty", "document", {"content": "  \n\t ", "format": "markdown"})
+    # Unicode whitespace only: Python strip() calls it empty, the SQL
+    # empty_all projection must agree.
+    doc_ws = pad("doc-ws", "document", {"content": "\u00a0\u2003\u202f", "format": "markdown"})
+    kanban = pad("kanban", "kanban", {
+        "columns": [{"id": "c1", "title": "Todo",
+                     "cards": [{"id": "k1", "title": "Card one"}]}],
+    })
+    kanban_empty = pad("kanban-empty", "kanban", {
+        "columns": [{"id": "c1", "title": "Todo", "cards": []}],
+    })
+    private_other = pad("private-other", "document", {
+        "content": "secret excerpt", "format": "markdown",
+    }, owner_id=other)
+    public_other = pad("public-other", "document", {
+        "content": "public excerpt", "format": "markdown",
+    }, owner_id=other, sharing_policy="public")
+    trashed = pad("trashed", "document", {
+        "content": "trashed excerpt", "format": "markdown",
+    }, deleted_at=datetime.now(timezone.utc))
+    await integration_session.commit()
+
+    user = SimpleNamespace(id=owner)
+    legacy = await get_document_previews(
+        user=user, session=integration_session, workspace_id=ws,
+    )
+    mine = {str(p) for p in (doc, doc_empty, doc_ws, kanban, kanban_empty, public_other)}
+    assert mine <= set(legacy["previews"]) | set(legacy["summaries"]) | set(legacy["empty"])
+    assert str(private_other) not in legacy["previews"]
+    assert str(trashed) not in legacy["previews"]
+    legacy_empty = {str(doc_empty), str(doc_ws), str(kanban_empty)}
+    assert legacy_empty <= set(legacy["empty"])
+    assert "empty_all" not in legacy
+
+    # Bounded: exactly the requested readable cards, identical values,
+    # unreadable/trashed ids silently absent, empty subset only.
+    requested = [doc, kanban, doc_empty, private_other, trashed]
+    bounded = await get_document_previews(
+        user=user, session=integration_session, workspace_id=ws,
+        ids=",".join(str(p) for p in requested), include_empty=True,
+    )
+    assert set(bounded["previews"]) == {str(doc), str(doc_empty)}
+    assert bounded["previews"][str(doc)] == legacy["previews"][str(doc)]
+    assert bounded["images"] == {str(doc): "https://example.test/a.png"}
+    assert bounded["summaries"] == {str(kanban): legacy["summaries"][str(kanban)]}
+    assert bounded["empty"] == [str(doc_empty)]
+    # Global empty list: same set the legacy response reported,
+    # restricted to this fixture's pads, no excerpt attached.
+    assert legacy_empty <= set(bounded["empty_all"])
+    assert str(private_other) not in bounded["empty_all"]
+    assert str(trashed) not in bounded["empty_all"]
+
+    # Bounded with no ids + include_empty: the dashboard's
+    # filter-only refresh, still no excerpt shipped.
+    only_empty = await get_document_previews(
+        user=user, session=integration_session, workspace_id=ws,
+        ids="", include_empty=True,
+    )
+    assert only_empty["previews"] == {}
+    assert only_empty["summaries"] == {}
+    assert legacy_empty <= set(only_empty["empty_all"])
+
+    # Legacy + include_empty stays compatible and consistent.
+    legacy_empty_all = await get_document_previews(
+        user=user, session=integration_session, workspace_id=ws,
+        include_empty=True,
+    )
+    assert set(legacy_empty_all["empty_all"]) == set(legacy_empty_all["empty"])
+
+    # Non-member workspace scope: 404, bounded or not, nothing leaks.
+    with pytest.raises(HTTPException) as denied:
+        await get_document_previews(
+            user=SimpleNamespace(id=other), session=integration_session,
+            workspace_id=ws, ids=str(doc), include_empty=True,
+        )
+    assert denied.value.status_code == 404

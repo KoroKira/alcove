@@ -296,3 +296,113 @@ describe('Dashboard first load (2026-12-18 reload regression)', () => {
     expect(screen.getByText('dashboard.showMore:50')).toBeInTheDocument();
   });
 });
+
+// Bounded previews (2026-12-19): excerpts are fetched only for the
+// rendered cards, never the whole library; "show more" and filters
+// fetch exactly the newly rendered ids; the global empty list rides
+// along as bare ids on the first request.
+describe('Dashboard bounded previews', () => {
+  const previewUrls: string[] = [];
+
+  function mockBoundedPreviews(emptyAll: string[] = []) {
+    previewUrls.length = 0;
+    apiFetch.mockReset();
+    apiFetch.mockImplementation((url: string) => {
+      if (!url.includes('/previews')) {
+        return Promise.resolve({ ok: true, json: async () => ({ counts: {} }) });
+      }
+      previewUrls.push(url);
+      const params = new URLSearchParams(url.split('?')[1] || '');
+      const ids = (params.get('ids') || '').split(',').filter(Boolean);
+      const previews: Record<string, string> = {};
+      const summaries: Record<string, unknown> = {};
+      ids.forEach(id => {
+        if (id === 'kanban-rare') {
+          summaries[id] = {
+            kind: 'kanban', total: 1,
+            columns: [{ title: 'À faire', count: 1, cards: ['Carte rare'] }],
+          };
+        } else {
+          previews[id] = `Extrait ${id}`;
+        }
+      });
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          previews,
+          images: {},
+          empty: ids.filter(id => emptyAll.includes(id)),
+          summaries,
+          ...(params.get('include_empty') === '1' ? { empty_all: emptyAll } : {}),
+        }),
+      });
+    });
+  }
+
+  const requestedIds = (url: string) =>
+    (new URLSearchParams(url.split('?')[1] || '').get('ids') || '')
+      .split(',').filter(Boolean);
+
+  it('requests only the first rendered page, then the rest on show more', async () => {
+    mockBoundedPreviews();
+    const tabs = Array.from({ length: 160 }, (_, i) => tab({
+      id: `pad-${i}`,
+      title: `Note ${i}`,
+      updatedAt: new Date(Date.UTC(2026, 11, 14) - i * 60_000).toISOString(),
+    }));
+    renderDashboard(tabs);
+    await waitFor(() => expect(screen.getAllByText('Extrait pad-0').length).toBeGreaterThan(0));
+    expect(previewUrls).toHaveLength(1);
+    expect(requestedIds(previewUrls[0]!)).toHaveLength(150);
+    expect(requestedIds(previewUrls[0]!)).not.toContain('pad-159');
+    expect(previewUrls[0]!).toContain('include_empty=1');
+
+    fireEvent.click(screen.getByText('dashboard.showMore:10'));
+    await waitFor(() => expect(screen.getAllByText('Extrait pad-159').length).toBeGreaterThan(0));
+    expect(previewUrls).toHaveLength(2);
+    expect(requestedIds(previewUrls[1]!)).toEqual(
+      Array.from({ length: 10 }, (_, i) => `pad-${150 + i}`),
+    );
+    expect(previewUrls[1]!).not.toContain('include_empty');
+  });
+
+  it('fetches a card that only appears after filtering', async () => {
+    mockBoundedPreviews();
+    const tabs = [
+      ...Array.from({ length: 155 }, (_, i) => tab({
+        id: `pad-${i}`,
+        title: `Note ${i}`,
+        updatedAt: new Date(Date.UTC(2026, 11, 14) - i * 60_000).toISOString(),
+      })),
+      tab({
+        id: 'kanban-rare', title: 'Rare', padType: 'kanban', tags: ['rare'],
+        updatedAt: '2026-12-01T00:00:00Z',
+      }),
+    ];
+    renderDashboard(tabs);
+    await waitFor(() => expect(previewUrls.length).toBeGreaterThan(0));
+    expect(requestedIds(previewUrls[0]!)).not.toContain('kanban-rare');
+
+    fireEvent.click(screen.getByText('#rare'));
+    await waitFor(() => expect(screen.getAllByText('Carte rare').length).toBeGreaterThan(0));
+    const last = previewUrls[previewUrls.length - 1]!;
+    expect(requestedIds(last)).toEqual(['kanban-rare']);
+  });
+
+  it('drives the empty status filter from empty_all', async () => {
+    mockBoundedPreviews(['empty-1']);
+    renderDashboard([
+      tab({ id: 'doc-1', title: 'Pleine', padType: 'document' }),
+      tab({ id: 'empty-1', title: 'Vide', padType: 'document' }),
+    ]);
+    await waitFor(() => expect(screen.getAllByText('Extrait doc-1').length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole('button', {
+      name: 'dashboard.filterStatusLabel: dashboard.filterStatusAll',
+    }));
+    fireEvent.click(screen.getByRole('option', { name: 'dashboard.filterStatusEmpty' }));
+    await waitFor(() => expect(screen.queryByText('Pleine')).toBeNull());
+    expect(screen.getAllByText('Vide').length).toBeGreaterThan(0);
+    // Both cards were already fetched: filtering refetches nothing.
+    expect(previewUrls).toHaveLength(1);
+  });
+});
