@@ -176,7 +176,7 @@ export default function LatexPad({ padId, globalThemeDark = true }: Props) {
             body: JSON.stringify({ data: payload, expected_updated_at: lastUpdatedAt.current }),
           });
           if (response.status === 409 && padIdRef.current === savePadId) {
-            response = await retryStructuredSaveAfterMetadataChange(savePadId, persistedData.current, payload) ?? response;
+            response = await retryStructuredSaveAfterMetadataChange(savePadId, persistedData.current, payload, apiFetch) ?? response;
           }
           if (response.status === 409) {
             if (padIdRef.current === savePadId) {
