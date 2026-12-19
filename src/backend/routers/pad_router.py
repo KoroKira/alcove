@@ -1085,6 +1085,7 @@ async def get_pad_cover(
     pad_id: UUID,
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
+    if_none_match: str | None = Header(default=None),
 ):
     """Derived dashboard cover for a pad with a dead relative image ref.
 
@@ -1159,7 +1160,7 @@ async def get_pad_cover(
         "ETag": etag,
         "X-Content-Type-Options": "nosniff",
     }
-    if request.headers.get("if-none-match") == etag:
+    if if_none_match == etag:
         return Response(status_code=304, headers=cache_headers)
     return Response(content=jpeg, media_type="image/jpeg", headers=cache_headers)
 
