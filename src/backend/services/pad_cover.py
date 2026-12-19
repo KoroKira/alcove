@@ -87,6 +87,10 @@ _NEGATIVE_TTL = 3600.0
 # pipelines bound the worst case to 2 x (_MAX_PDF_BYTES + one
 # bounded bitmap + JPEG).
 _cover_semaphore = asyncio.Semaphore(2)
+# Public alias: the PDF ingest cover render shares this semaphore so
+# dashboard covers and ingest covers together stay capped at two
+# concurrent fetch/render pipelines pinning a whole PDF each.
+cover_semaphore = _cover_semaphore
 _pad_locks: dict[UUID, asyncio.Lock] = {}
 _negative_cache: dict[tuple[UUID, str], float] = {}
 

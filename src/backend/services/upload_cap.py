@@ -38,6 +38,8 @@ import os
 _MULTIPART_OVERHEAD = 1024 * 1024
 _BODY_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 DEFAULT_MAX_REQUEST_BYTES = 4 * 1024 * 1024
+# Safe media default, shared with routers/ingest_router.py (lot E).
+DEFAULT_MEDIA_MAX_MB = 2048
 
 
 def _int_env(name: str, default: int) -> int:
@@ -55,7 +57,7 @@ def default_request_cap() -> int:
 def ingest_upload_caps() -> dict:
     """Path -> max request-body bytes, from the same env vars as the router."""
     upload = _int_env("MAX_UPLOAD_BYTES", 25 * 1024 * 1024)
-    media = _int_env("MEDIA_MAX_MB", 20000) * 1024 * 1024
+    media = _int_env("MEDIA_MAX_MB", DEFAULT_MEDIA_MAX_MB) * 1024 * 1024
     restore = _int_env("RESTORE_MAX_BYTES", 100 * 1024 * 1024)
     return {
         "/api/ingest/pdf": upload + _MULTIPART_OVERHEAD,
@@ -66,8 +68,25 @@ def ingest_upload_caps() -> dict:
     }
 
 
+def ingest_upload_concurrency() -> dict:
+    """Path -> max simultaneous uploads (spool bound, see module doc)."""
+    media = max(1, _int_env("INGEST_MEDIA_UPLOAD_CONCURRENCY", 2))
+    docs = max(1, _int_env("INGEST_DOC_UPLOAD_CONCURRENCY", 4))
+    restore = max(1, _int_env("INGEST_RESTORE_UPLOAD_CONCURRENCY", 2))
+    return {
+        "/api/ingest/pdf": docs,
+        "/api/ingest/file": docs,
+        "/api/pad/restore": restore,
+        "/api/pad/restore/preview": restore,
+        "/api/ingest/media/transcribe": media,
+    }
+
+
 class _BodyTooLarge(Exception):
     pass
+
+
+_UploadTooLarge = _BodyTooLarge
 
 
 class RequestBodyCapMiddleware:
@@ -78,12 +97,17 @@ class RequestBodyCapMiddleware:
     ALCOVE_MAX_REQUEST_BYTES, 4 MiB, when not given; <= 0 disables).
     """
 
-    def __init__(self, app, caps=None, default_cap=None):
+    def __init__(self, app, caps=None, default_cap=None, concurrency=None):
         self.app = app
         self.caps = caps if caps is not None else ingest_upload_caps()
         self.default_cap = (
             default_request_cap() if default_cap is None else default_cap
         )
+        self.concurrency = (
+            concurrency if concurrency is not None
+            else ingest_upload_concurrency()
+        )
+        self._active: dict = {}
 
     async def __call__(self, scope, receive, send):
         if scope.get("type") != "http" or scope.get("method") not in _BODY_METHODS:
@@ -100,6 +124,25 @@ class RequestBodyCapMiddleware:
             await self.app(scope, receive, send)
             return
 
+        # Concurrency slot first (upload routes only): refusing here
+        # costs no spool. Check-and-increment is synchronous (no
+        # await between), atomic on the event loop without a lock.
+        limit = self.concurrency.get(path) if path in self.caps else None
+        if limit is not None:
+            if self._active.get(path, 0) >= limit:
+                await self._send_json(
+                    send, 429,
+                    "Trop d'uploads simultanés, réessaie dans un instant",
+                )
+                return
+            self._active[path] = self._active.get(path, 0) + 1
+        try:
+            await self._call_capped(scope, receive, send, cap, detail)
+        finally:
+            if limit is not None:
+                self._active[path] -= 1
+
+    async def _call_capped(self, scope, receive, send, cap, detail):
         for name, value in scope.get("headers", []):
             if name == b"content-length":
                 try:
@@ -142,10 +185,14 @@ class RequestBodyCapMiddleware:
 
     @staticmethod
     async def _send_413(send, detail):
+        await RequestBodyCapMiddleware._send_json(send, 413, detail)
+
+    @staticmethod
+    async def _send_json(send, status, detail):
         body = json.dumps({"detail": detail}).encode()
         await send({
             "type": "http.response.start",
-            "status": 413,
+            "status": status,
             "headers": [
                 (b"content-type", b"application/json"),
                 (b"content-length", str(len(body)).encode()),

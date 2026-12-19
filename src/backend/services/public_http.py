@@ -306,12 +306,21 @@ class _BufferedReader:
 
 
 class _BodySink:
-    """Streaming decompression + hard cap on raw and decompressed bytes."""
+    """Streaming decompression + hard cap on raw and decompressed bytes.
 
-    def __init__(self, content_encoding: str, max_bytes: int):
+    Without ``writer`` the body accumulates in memory (the historic
+    behaviour, bounded by ``max_bytes``). With a binary ``writer`` each
+    decompressed chunk goes straight to it (a temp file for large audio
+    downloads) and nothing is retained: ``out_len`` still tracks the
+    decompressed total so the same cap applies either way.
+    """
+
+    def __init__(self, content_encoding: str, max_bytes: int, writer=None):
         self.max_bytes = max_bytes
         self.raw_total = 0
+        self.writer = writer
         self.out = bytearray()
+        self.out_len = 0
         encoding = content_encoding.strip().lower()
         self._decompressor = None
         self._deflate_fallback = False
@@ -327,6 +336,17 @@ class _BodySink:
                 502, f"Encodage de réponse non géré : {encoding[:32]}"
             )
 
+    def _emit(self, data: bytes) -> None:
+        if not data:
+            return
+        if self.out_len + len(data) > self.max_bytes:
+            raise HTTPException(413, "Réponse distante trop volumineuse")
+        self.out_len += len(data)
+        if self.writer is not None:
+            self.writer.write(data)
+        else:
+            self.out += data
+
     def feed(self, chunk: bytes) -> None:
         if not chunk:
             return
@@ -339,37 +359,35 @@ class _BodySink:
             try:
                 # Bound the expansion of this chunk so a bomb cannot
                 # allocate far past the cap before we check it.
-                budget = self.max_bytes - len(self.out) + 1
+                budget = self.max_bytes - self.out_len + 1
                 data = self._decompressor.decompress(chunk, budget)
             except zlib.error:
-                if not self._deflate_fallback or self.out:
+                if not self._deflate_fallback or self.out_len:
                     raise HTTPException(502, "Réponse HTTP illisible (décompression)")
                 # Some servers send raw DEFLATE despite the spec.
                 self._decompressor = zlib.decompressobj(-15)
                 self._deflate_fallback = False
-                budget = self.max_bytes - len(self.out) + 1
+                budget = self.max_bytes - self.out_len + 1
                 try:
                     data = self._decompressor.decompress(chunk, budget)
                 except zlib.error as exc:
                     raise HTTPException(
                         502, "Réponse HTTP illisible (décompression)"
                     ) from exc
-        self.out += data
-        if len(self.out) > self.max_bytes:
-            raise HTTPException(413, "Réponse distante trop volumineuse")
+        self._emit(data)
 
     def finish(self) -> bytes:
         if self._decompressor is not None:
             try:
-                budget = self.max_bytes - len(self.out) + 1
-                self.out += self._decompressor.flush(budget)
+                budget = self.max_bytes - self.out_len + 1
+                tail = self._decompressor.flush(budget)
             except zlib.error as exc:
                 raise HTTPException(
                     502, "Réponse HTTP illisible (décompression)"
                 ) from exc
-            if len(self.out) > self.max_bytes:
-                raise HTTPException(413, "Réponse distante trop volumineuse")
-        return bytes(self.out)
+            self._emit(tail)
+        # With a writer the bytes are already on disk; nothing to return.
+        return b"" if self.writer is not None else bytes(self.out)
 
 
 async def _read_body(
@@ -378,10 +396,13 @@ async def _read_body(
     status: int,
     max_bytes: int,
     encoding: str,
-) -> bytes:
+    writer=None,
+) -> tuple:
+    """Read the body under the cap. Returns (body, decompressed_total);
+    body is b"" when streaming to ``writer``."""
     if status in {204, 304} or 100 <= status < 200:
-        return b""
-    sink = _BodySink(encoding, max_bytes)
+        return b"", 0
+    sink = _BodySink(encoding, max_bytes, writer=writer)
     transfer = headers.get("transfer-encoding", "").lower()
     if "chunked" in transfer:
         while True:
@@ -413,7 +434,7 @@ async def _read_body(
                     raise HTTPException(502, "Réponse HTTP invalide (chunked)")
             elif crlf != b"\n":
                 raise HTTPException(502, "Réponse HTTP invalide (chunked)")
-        return sink.finish()
+        return sink.finish(), sink.out_len
     length_text = headers.get("content-length")
     if length_text is not None:
         try:
@@ -432,14 +453,14 @@ async def _read_body(
                 raise HTTPException(502, "Réponse HTTP tronquée")
             sink.feed(chunk)
             remaining -= len(chunk)
-        return sink.finish()
+        return sink.finish(), sink.out_len
     # Close-delimited body.
     while True:
         chunk = await reader.read_some(65536)
         if not chunk:
             break
         sink.feed(chunk)
-    return sink.finish()
+    return sink.finish(), sink.out_len
 
 
 def _build_request(
@@ -484,8 +505,12 @@ async def _fetch_once(
     method: str = "GET",
     body: Optional[bytes] = None,
     redirect_as_response: bool = False,
+    body_writer=None,
 ) -> tuple:
-    """One hop: connect to a validated IP, return (status, headers, body).
+    """One hop: connect to a validated IP.
+
+    Returns (status, raw_headers, header_map, body, bytes_written);
+    body is None on a redirect hop and b"" when streaming to ``body_writer``.
 
     Redirect bodies are not read (connection is closed instead), unless
     ``redirect_as_response`` asks for the 3xx itself as the final answer
@@ -553,15 +578,21 @@ async def _fetch_once(
             and header_map.get("location")
             and not redirect_as_response
         ):
-            return status, raw_headers, header_map, None
-        response_body = await _read_body(
+            return status, raw_headers, header_map, None, 0
+        if body_writer is not None and status >= 400:
+            # Streaming callers only want a successful body on disk; an
+            # error page is neither written nor buffered (the connection
+            # is closed right after anyway).
+            return status, raw_headers, header_map, b"", 0
+        response_body, written = await _read_body(
             buffered,
             header_map,
             status,
             max_bytes,
             header_map.get("content-encoding", ""),
+            writer=body_writer,
         )
-        return status, raw_headers, header_map, response_body
+        return status, raw_headers, header_map, response_body, written
     except HTTPException:
         raise
     except (asyncio.TimeoutError, TimeoutError) as exc:
@@ -575,6 +606,57 @@ async def _fetch_once(
             writer.close()
         except Exception:
             logger.debug("closing pinned connection failed", exc_info=True)
+
+
+async def _get_public_url(
+    url: str,
+    *,
+    timeout: float,
+    headers: Optional[dict],
+    params: Optional[dict],
+    max_redirects: int,
+    max_bytes: Optional[int],
+    body_writer,
+    _resolver: Optional[Resolver],
+    _opener: Optional[Opener],
+) -> tuple:
+    """Shared GET loop. Returns (status, raw_headers, header_map, body,
+    bytes_written, final_url); body is b"" when streaming to a writer."""
+    cap = _default_max_bytes() if max_bytes is None else max_bytes
+    opener = _opener or _open_default
+    deadline = asyncio.get_running_loop().time() + timeout
+    current = url
+    current_headers = dict(headers or {})
+    previous: Optional[_Target] = None
+    for hop in range(max_redirects + 1):
+        target = _Target(current)
+        if previous is not None and (
+            target.ascii_host != previous.ascii_host
+            or (previous.use_tls and not target.use_tls)
+        ):
+            current_headers = {
+                k: v
+                for k, v in current_headers.items()
+                if k.lower() not in _SENSITIVE_HEADERS
+            }
+        await _validate_and_resolve(target, _resolver)
+        status, raw_headers, header_map, body, written = await _fetch_once(
+            target,
+            current_headers,
+            params if hop == 0 else None,
+            cap,
+            deadline,
+            opener,
+            body_writer=body_writer,
+        )
+        if body is None:  # redirect
+            if hop == max_redirects:
+                raise HTTPException(502, "Trop de redirections HTTP")
+            previous = target
+            current = urljoin(current, header_map["location"])
+            continue
+        return status, raw_headers, header_map, body, written, current
+    raise HTTPException(502, "Redirection HTTP invalide")
 
 
 async def get_public_url(
@@ -594,51 +676,57 @@ async def get_public_url(
     re-pinned. The body is streamed under a hard ``max_bytes`` cap
     (413 past it) and the whole exchange shares one ``timeout`` deadline.
     Returns an ``httpx.Response`` so existing callers keep working.
+    The body is held in memory: for large downloads (audio episodes)
+    use :func:`get_public_url_to_file` instead.
     """
-    cap = _default_max_bytes() if max_bytes is None else max_bytes
-    opener = _opener or _open_default
-    deadline = asyncio.get_running_loop().time() + timeout
-    current = url
-    current_headers = dict(headers or {})
-    previous: Optional[_Target] = None
-    for hop in range(max_redirects + 1):
-        target = _Target(current)
-        if previous is not None and (
-            target.ascii_host != previous.ascii_host
-            or (previous.use_tls and not target.use_tls)
-        ):
-            current_headers = {
-                k: v
-                for k, v in current_headers.items()
-                if k.lower() not in _SENSITIVE_HEADERS
-            }
-        await _validate_and_resolve(target, _resolver)
-        status, raw_headers, header_map, body = await _fetch_once(
-            target,
-            current_headers,
-            params if hop == 0 else None,
-            cap,
-            deadline,
-            opener,
+    status, raw_headers, _header_map, body, _written, final_url = (
+        await _get_public_url(
+            url, timeout=timeout, headers=headers, params=params,
+            max_redirects=max_redirects, max_bytes=max_bytes,
+            body_writer=None, _resolver=_resolver, _opener=_opener,
         )
-        if body is None:  # redirect
-            if hop == max_redirects:
-                raise HTTPException(502, "Trop de redirections HTTP")
-            previous = target
-            current = urljoin(current, header_map["location"])
-            continue
-        response_headers = [
-            (name, value)
-            for name, value in raw_headers
-            if name.lower() not in _DROP_RESPONSE_HEADERS
-        ]
-        return httpx.Response(
-            status,
-            headers=response_headers,
-            content=body,
-            request=httpx.Request("GET", current),
-        )
-    raise HTTPException(502, "Redirection HTTP invalide")
+    )
+    response_headers = [
+        (name, value)
+        for name, value in raw_headers
+        if name.lower() not in _DROP_RESPONSE_HEADERS
+    ]
+    return httpx.Response(
+        status,
+        headers=response_headers,
+        content=body,
+        request=httpx.Request("GET", final_url),
+    )
+
+
+async def get_public_url_to_file(
+    url: str,
+    writer,
+    *,
+    timeout: float = 15,
+    headers: Optional[dict] = None,
+    max_redirects: int = 5,
+    max_bytes: Optional[int] = None,
+    _resolver: Optional[Resolver] = None,
+    _opener: Optional[Opener] = None,
+) -> tuple:
+    """GET a public URL streaming the body to a binary ``writer``.
+
+    Same SSRF pinning, redirect re-validation, decompressed-size cap
+    and total deadline as :func:`get_public_url`, but the body never
+    accumulates in memory: each chunk is written as it arrives, so a
+    200 MiB episode costs one 64 KiB buffer, not 200 MiB of RAM.
+    Returns (status, headers, bytes_written) with lower-cased header
+    names. On an HTTP error status nothing is written and
+    bytes_written is 0; on a cap/timeout failure the partial file is
+    the caller's to discard.
+    """
+    status, _raw, header_map, _body, written, _final = await _get_public_url(
+        url, timeout=timeout, headers=headers, params=None,
+        max_redirects=max_redirects, max_bytes=max_bytes,
+        body_writer=writer, _resolver=_resolver, _opener=_opener,
+    )
+    return status, header_map, written
 
 
 async def post_public_url(
@@ -664,7 +752,7 @@ async def post_public_url(
     target = _Target(url)
     await _validate_and_resolve(target, _resolver)
     deadline = asyncio.get_running_loop().time() + timeout
-    status, raw_headers, _header_map, response_body = await _fetch_once(
+    status, raw_headers, _header_map, response_body, _written = await _fetch_once(
         target,
         headers,
         None,
