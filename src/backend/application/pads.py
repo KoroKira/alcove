@@ -7,7 +7,7 @@ from uuid import UUID
 
 from datetime import datetime, timezone
 
-from sqlalchemy import String, and_, case, cast, exists, func, or_, select, text, tuple_
+from sqlalchemy import String, and_, case, cast, exists, func, or_, select, text
 from sqlalchemy.orm import defer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -471,15 +471,6 @@ class PadQueryService:
             "pads": await self.list_pads(user_id, workspace_id),
         }
 
-    # Candidate ceiling for the sparse search path: at or below it the
-    # trigram bitmap scan rechecks few enough heap tuples (measured on a
-    # 5,320-pad / 1.3 GB fixture: ~35 ms for a rare term, ~0.56 s for
-    # 313 matches) and only candidate `data` is transferred. Above it
-    # the term is dense and the ordered path below wins (a bitmap
-    # recheck of every match measured 10.3 s for a term in every pad,
-    # vs 0.12 s scanning in created_at order until `limit` matches).
-    _SEARCH_PROBE_LIMIT = 200
-
     async def search(
         self,
         user_id: UUID,
@@ -492,11 +483,23 @@ class PadQueryService:
         Ordering (created_at, then id for ties), the `limit` cut and
         match_pad() verification are unchanged. What changed
         (2026-12-19): for prefilter-safe queries PostgreSQL first
-        narrows the readable pads with the pg_trgm indexes on
-        lower(data::text) / lower(display_name), so a query no longer
-        loads the whole library into Python (6.9-8.5 s on the real
-        5,320-pad library). Unsafe queries (see
+        narrows the readable pads with the pg_trgm indexes on the
+        search-text expression / lower(display_name), so a query no
+        longer loads the whole library into Python (6.9-8.5 s on the
+        real 5,320-pad library). Unsafe queries (see
         services.pad_search.prefilter_safe) keep the legacy scan.
+
+        Measured on the real library after building the index
+        (aggregate timings only): a distinctive term probes in
+        20-90 ms; a common French word whose trigrams are ubiquitous
+        ('projet', 1,221 trigram candidates) probes in ~2.7 s; a term
+        present in most pads ('document', 3,591 matches) rechecks in
+        ~6.5 s, i.e. the legacy cost. An ordered dense scan was tried
+        and rejected on real data: results are oldest-first while the
+        bulk corpus is newest, so it detoasted most of the library
+        before reaching 50 matches (7.5 s). Candidate `data` is
+        therefore fetched in ordered batches and verification stops
+        at `limit`, so a common term never transfers every match.
         """
         query = query.strip().lower()
         if len(query) < 2:
@@ -513,74 +516,32 @@ class PadQueryService:
             search_text_expression().like(pattern, escape="\\"),
             func.lower(PadStore.display_name).like(pattern, escape="\\"),
         )
-        # Probe unordered with a LIMIT: the bitmap scan stops rechecking
-        # heap tuples once the probe is full, so a dense term costs a
-        # bounded probe instead of a full recheck. A term whose
-        # trigrams are ubiquitous but which itself is rare can still
-        # force a recheck of thousands of huge heap tuples (measured
-        # on the fixture: a common-trigram term rechecked ~5,000 pads);
-        # bound the probe with a statement timeout and fall back to the
-        # dense ordered path, whose worst case is the legacy scan cost.
-        probe_ids = await self._probe_search_candidates(readable, like)
-        if probe_ids is None:
-            return await self._search_dense(readable, like, query, limit)
-        if len(probe_ids) <= self._SEARCH_PROBE_LIMIT:
-            if not probe_ids:
-                return []
-            stores = list((await self.session.execute(
-                select(PadStore).where(readable, PadStore.id.in_(probe_ids))
-                .order_by(PadStore.created_at, PadStore.id)
-            )).scalars().all())
-            return self._verify_search_candidates(stores, query, limit)
-        return await self._search_dense(readable, like, query, limit)
-
-    async def _probe_search_candidates(self, readable, like):
-        """Candidate ids from the trigram index, or None on timeout."""
-        rows = await execute_rows_with_timeout(
-            self.session,
+        candidate_ids = list((await self.session.execute(
             select(PadStore.id).where(readable, like)
-            .limit(self._SEARCH_PROBE_LIMIT + 1),
-            timeout_ms=1500,
-        )
-        return None if rows is None else [row[0] for row in rows]
-
-    async def _search_dense(self, readable, like, query, limit):
-        """Dense-term path: scan in result order, stop at `limit` hits.
-
-        Keyset batches over (created_at, id); planner hints keep the
-        scan on the created_at index instead of a bitmap recheck of
-        every match in the library. Worst case (matches that all fail
-        verification, e.g. the query only hits JSON keys) degrades to
-        the legacy full-scan cost, never worse asymptotically.
-        """
+        )).scalars().all())
+        if not candidate_ids:
+            return []
+        # Order candidates without transferring their content, then
+        # fetch `data` in batches until `limit` verified results.
+        ordered_ids = list((await self.session.execute(
+            select(PadStore.id)
+            .where(readable, PadStore.id.in_(candidate_ids))
+            .order_by(PadStore.created_at, PadStore.id)
+        )).scalars().all())
         results: List[SearchResultDict] = []
-        cursor = None
-        # SET LOCAL is transaction-scoped; the session transaction is
-        # the caller's and these hints only affect this search.
-        await self.session.execute(text("SET LOCAL enable_bitmapscan = off"))
-        await self.session.execute(text("SET LOCAL enable_seqscan = off"))
-        try:
-            while len(results) < limit:
-                stmt = (
-                    select(PadStore)
-                    .where(readable, like)
-                    .order_by(PadStore.created_at, PadStore.id)
-                    .limit(max(limit, 50))
-                )
-                if cursor is not None:
-                    stmt = stmt.where(
-                        tuple_(PadStore.created_at, PadStore.id) > cursor
-                    )
-                batch = list((await self.session.execute(stmt)).scalars().all())
-                if not batch:
-                    break
-                cursor = (batch[-1].created_at, batch[-1].id)
-                results.extend(self._verify_search_candidates(
-                    batch, query, limit - len(results)
-                ))
-        finally:
-            await self.session.execute(text("SET LOCAL enable_bitmapscan = on"))
-            await self.session.execute(text("SET LOCAL enable_seqscan = on"))
+        batch_size = max(limit, 50)
+        for start in range(0, len(ordered_ids), batch_size):
+            if len(results) >= limit:
+                break
+            batch_ids = ordered_ids[start:start + batch_size]
+            stores = list((await self.session.execute(
+                select(PadStore).where(PadStore.id.in_(batch_ids))
+            )).scalars().all())
+            by_id = {store.id: store for store in stores}
+            results.extend(self._verify_search_candidates(
+                [by_id[pid] for pid in batch_ids if pid in by_id],
+                query, limit - len(results),
+            ))
         return results
 
     @staticmethod
