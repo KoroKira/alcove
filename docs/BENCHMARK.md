@@ -43,35 +43,43 @@ linearly, what is lazy, what is excluded) are the durable part.
 
 ## Page load: bundle sizes (no browser timing claimed)
 
-Sizes of a real `vite build`, raw and gzip level 6. Bundle rows
-re-measured 2026-12-16 on `1f63be6` plus the shell-only precache
-trim below; other sections keep the committed run above.
+Sizes of a real `vite build`. Bundle rows re-measured 2026-12-19 on
+the weight/delay lot (`22b62d0`): lazy i18n locales (only the active
+language loads), KaTeX/Mermaid/Monaco split out of `DocumentPad`,
+structured pads no longer mounted under the dashboard, origin-side
+gzip (precompressed static assets + API JSON), subset Roboto woff2.
+Wire figures are the `.gz` siblings the origin now serves directly,
+so a self-hosted instance without a compressing proxy gets the same
+bytes a CDN would deliver.
 
 | | raw | gzip |
 |---|---:|---:|
-| Initial load (14 assets referenced by `index.html`) | 965 KiB | **299 KiB** |
-| All JS/CSS (455 files, incl. lazy chunks) | 15.97 MiB | 4.89 MiB |
-| PWA precache (18 entries, shell only) | **0.95 MiB** | n/a |
-| Excalidraw fonts (excluded from precache) | 12.5 MiB | n/a |
-| Whole `dist/` | 30.53 MiB | n/a |
+| App shell (`index` + vendors + CSS + runtime) | ~650 KiB | **~183 KiB** |
+| Active locale chunk (fr shown, one of five) | 94 KiB | 32 KiB |
+| PWA precache (13 entries, shell only) | **651 KiB** | n/a |
+| `DocumentPad` (preview path, no editor) | 76 KiB | 25 KiB |
+| Whole `dist/` (incl. `.gz` siblings + Excalidraw fonts) | ~38 MiB | n/a |
 
-Largest chunks, all lazy: Monaco `editor.api` 2.63 MiB (689 KiB
-gzip), a shared chunk 1.74 MiB, Mermaid flowchart 1.37 MiB, another
-1.06 MiB chunk, `DocumentPad` 572 KiB, app `index` 521 KiB.
+Before this lot (prod `beb3af3`, measured 2026-12-19): initial wire
+343 184 B with all five locales inside a 686 KiB `index`, precache
+1 095 KiB, `DocumentPad` 588 KiB raw carrying KaTeX, Mermaid and
+Monaco imports, and no compression at the origin at all (a
+self-hosted shell was ~1.05 MiB raw). Landing on the dashboard also
+mounted the selected document pad underneath it, downloading Monaco
+(703 KiB gzip) before anything was opened; measured cold dashboard
+wire on an isolated instance dropped from 1 109 KiB to 283 KiB
+(including the 55 KiB Roboto subset on a system without Roboto;
+Mac/Windows/iOS use system fonts and skip it).
 
-Plainly: first paint is small because the heavy editors are lazy,
-and since 2026-12-16 installing the PWA precaches only the shell
-the table above references (18 entries, 977 KiB) instead of every
-lazy chunk (487 entries, 16 697 KiB measured the same day on
-`1f63be6` before the trim - a 17x cut). Lazy editor chunks and
-Excalidraw fonts now enter bounded CacheFirst runtime caches
-(600 assets / 300 fonts, 30 days) when first loaded online, so a
-pad type opened online still reopens offline; one never opened
-does not pretend to. Opening a document or canvas pad still pulls
-MiB-scale chunks on first use. That is the honest trade of bundling
-Monaco, Mermaid, KaTeX and an Excalidraw fork. No
-time-to-interactive is claimed: that needs a browser harness on
-defined hardware and network, which this repo does not have yet.
+Largest chunks remain lazy and honest: Monaco `editor.api`
+2.63 MiB (687 KiB gzip) loads only when a document is edited,
+Excalidraw only for a canvas, KaTeX (76 KiB gzip) only when the
+document contains math, Mermaid only when it contains a diagram.
+Hovering a dashboard card prefetches that pad type's chunk once.
+Lazy chunks and Excalidraw fonts enter bounded CacheFirst runtime
+caches when first loaded online. No time-to-interactive is claimed:
+that needs a browser harness on defined hardware and network,
+which this repo does not have yet.
 
 ## Search / RAG latency and quality
 
