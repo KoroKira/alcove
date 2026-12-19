@@ -15,6 +15,7 @@ import { indexAll, indexPad, agenticRagChat } from '../lib/rag';
 import { Message, filterThinkBlocks, renderChatContent, newAiProvenance, serializeMessageForPersistence, aiProvenanceMarkdown, aiOutputProvenanceMarkdown, type AiProvenance } from '../lib/chatTypes';
 import { markMessageReviewed } from '../lib/aiReview';
 import { getActivePersonaInstructions } from '../lib/personas';
+import { createChunkCoalescer } from '../lib/streamCoalesce';
 import ChatMessage from './ChatMessage';
 import { AiInteractionNotice, AiOutputMark, AiProvenanceLine } from './AiTransparency';
 import PromptExamples from './PromptExamples';
@@ -243,8 +244,23 @@ export default function AIPanel({
     if (!localStorage.getItem(SAVED_MODEL_KEY) && defaultModel) saveModel(defaultModel);
   }, [defaultModel, saveModel]);
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
-  useEffect(() => { ragBottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [ragMessages]);
+  // Follow the stream only when already at the bottom; a smooth
+  // scroll per chunk fought anyone scrolling up (fluidity lot
+  // 2026-12-20).
+  useEffect(() => {
+    const el = bottomRef.current;
+    const scroller = el?.parentElement;
+    if (el && scroller && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 240) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages]);
+  useEffect(() => {
+    const el = ragBottomRef.current;
+    const scroller = el?.parentElement;
+    if (el && scroller && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 240) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [ragMessages]);
 
   /* Whenever a full assistant turn just settled, ask the model if anything
      durable is worth saving to memory. Runs at most once per turn thanks to
@@ -321,16 +337,18 @@ export default function AIPanel({
     const ctrl = new AbortController();
     abortRef.current = ctrl;
 
+    const coalescer = createChunkCoalescer((text) => {
+      setMessages(prev => {
+        const copy = [...prev];
+        const last = copy[copy.length - 1];
+        if (!last) return prev;
+        copy[copy.length - 1] = { ...last, content: last.content + text };
+        return copy;
+      });
+    });
     try {
-      await streamLocalOllamaChat(model, apiMessages, (chunk) => {
-        setMessages(prev => {
-          const copy = [...prev];
-          const last = copy[copy.length - 1];
-          if (!last) return prev;
-          copy[copy.length - 1] = { ...last, content: last.content + chunk };
-          return copy;
-        });
-      }, ctrl.signal);
+      await streamLocalOllamaChat(model, apiMessages, (chunk) => coalescer.push(chunk), ctrl.signal);
+      coalescer.flushNow();
       // Completion time is the honest generation timestamp.
       setMessages(prev => {
         const copy = [...prev];
@@ -344,6 +362,7 @@ export default function AIPanel({
         return copy;
       });
     } catch (e: unknown) {
+      coalescer.flushNow();
       if ((e as Error)?.name !== 'AbortError') {
         const msg = (e as Error)?.message || t('ai.error');
         setMessages(prev => { const copy = [...prev]; copy[copy.length - 1] = { role: 'assistant', content: msg }; return copy; });
@@ -598,38 +617,46 @@ export default function AIPanel({
       });
     };
 
+    const coalescer = createChunkCoalescer((text) => {
+      setRagMessages(prev => {
+        const copy = [...prev];
+        const last = copy[copy.length - 1];
+        if (!last) return prev;
+        copy[copy.length - 1] = { ...last, content: last.content + text };
+        return copy;
+      });
+    });
     try {
       await agenticRagChat(model, q, {
         onSubqueries: (items) => patchLast({ subqueries: items }),
         onSteps: (items) => patchLast({ steps: items }),
         onSources: (items) => patchLast({ sources: items }),
-        onChunk: (chunk) => {
-          setRagMessages(prev => {
-            const copy = [...prev];
-            const last = copy[copy.length - 1];
-            if (!last) return prev;
-            copy[copy.length - 1] = { ...last, content: last.content + chunk };
-            return copy;
-          });
-        },
+        onChunk: (chunk) => coalescer.push(chunk),
         onFollowups: (items) => patchLast({ followups: items }),
       }, { lang, personaInstructions: getActivePersonaInstructions() });
+      coalescer.flushNow();
       patchLast({ provenance: { ...provenance, generatedAt: new Date().toISOString() } });
     } catch (e) {
+      coalescer.flushNow();
       patchLast({ content: e instanceof Error ? e.message : t('ai.error'), provenance: undefined });
     } finally { setRagStreaming(false); }
   }, [ragQuery, ragStreaming, model, lang, t]);
 
+  const ragSendRef = useRef(handleRagSend);
+  ragSendRef.current = handleRagSend;
   const handleFollowup = useCallback((q: string) => {
-    handleRagSend(q);
-  }, [handleRagSend]);
+    void ragSendRef.current(q);
+  }, []);
+  const ragMessagesRef = useRef(ragMessages);
+  ragMessagesRef.current = ragMessages;
 
   // "Add to notebook": persist the just-answered assistant message (with its
   // sources) as a brand-new document pad, then open it in a new tab. Uses the
   // POST /api/pad/new endpoint's optional `content` field so no second PUT.
   const handleAddToNotebook = useCallback(async (msg: Message) => {
-    const idx = ragMessages.indexOf(msg);
-    const prev = idx > 0 ? ragMessages[idx - 1] : null;
+    const current = ragMessagesRef.current;
+    const idx = current.indexOf(msg);
+    const prev = idx > 0 ? current[idx - 1] : null;
     const question = prev?.role === 'user' ? prev.content : '';
     const now = new Date().toISOString().slice(0, 10);
     const title = question
@@ -660,7 +687,7 @@ export default function AIPanel({
       const data = await resp.json();
       if (data?.id) window.open(`/pad/${data.id}`, '_blank');
     } catch { /* noise not worth wiring a toast for this button */ }
-  }, [ragMessages, t]);
+  }, [t]);
 
   /* ── Setup handlers ── */
   const handleSetupDone = () => {
