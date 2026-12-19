@@ -210,4 +210,5 @@ exec python3 -m uvicorn main:app \
   --host 127.0.0.1 \
   --port 8000 \
   --reload \
-  --env-file "$ENV_FILE"
+  --env-file "$ENV_FILE" \
+  --ws-max-size 2097152

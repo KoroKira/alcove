@@ -420,6 +420,9 @@ async def test_cover_fetch_and_render_share_one_concurrency_cap(monkeypatch):
         async def commit(self):
             pass
 
+        async def rollback(self):
+            pass
+
     results = await asyncio.gather(*[
         pad_cover.get_or_create_cover(
             FakeSession(), uuid4(),

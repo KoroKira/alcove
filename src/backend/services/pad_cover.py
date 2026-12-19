@@ -92,7 +92,62 @@ _cover_semaphore = asyncio.Semaphore(2)
 # concurrent fetch/render pipelines pinning a whole PDF each.
 cover_semaphore = _cover_semaphore
 _pad_locks: dict[UUID, asyncio.Lock] = {}
+_pad_lock_refs: dict[UUID, int] = {}
 _negative_cache: dict[tuple[UUID, str], float] = {}
+
+# Lot D: waiting for a cover slot must never queue unbounded. A
+# dashboard page fires one cover request per card; before this, every
+# waiter held its request (and, via the cache-check transaction, a DB
+# connection from the small pool) for the whole fetch+render of the
+# pipelines ahead of it — up to the 60 s fetch timeout each. Now the
+# DB transaction is rolled back before any wait, and acquiring the
+# per-pad lock or the fetch+render semaphore gives up after 2 s: the
+# card keeps its excerpt and a later view retries. Busy is not a
+# failure, so a timeout is never negatively cached.
+_ACQUIRE_TIMEOUT = float(os.getenv("PAD_COVER_ACQUIRE_TIMEOUT", "2"))
+
+
+class CoverBusy(Exception):
+    """No fetch+render slot within the acquire timeout.
+
+    Distinct from "no cover": the router answers 503 + Retry-After
+    (never the cacheable 404), and nothing is negatively cached.
+    """
+_NEGATIVE_CACHE_MAX = 4096
+_PURGE_INTERVAL = 60.0
+_last_purge = 0.0
+
+
+def _purge_expired(now: Optional[float] = None) -> None:
+    """Drop expired negative entries and idle per-pad locks.
+
+    Both dicts are keyed per pad and previously only grew: one lock
+    per pad ever viewed, one negative entry per failed fingerprint,
+    for the life of the process. Called opportunistically (at most
+    once a minute, or when the negative cache is large) from
+    ``get_or_create_cover``; the negative cache is also hard-capped
+    by evicting the earliest-expiring entries.
+    """
+    global _last_purge
+    now = time.monotonic() if now is None else now
+    _last_purge = now
+    expired = [key for key, until in _negative_cache.items() if until <= now]
+    for key in expired:
+        del _negative_cache[key]
+    if len(_negative_cache) > _NEGATIVE_CACHE_MAX:
+        by_expiry = sorted(_negative_cache.items(), key=lambda item: item[1])
+        for key, _until in by_expiry[: len(_negative_cache) - _NEGATIVE_CACHE_MAX]:
+            del _negative_cache[key]
+    for pad_id, lock in list(_pad_locks.items()):
+        if _pad_lock_refs.get(pad_id, 0) <= 0 and not lock.locked():
+            del _pad_locks[pad_id]
+            _pad_lock_refs.pop(pad_id, None)
+
+
+def _maybe_purge() -> None:
+    now = time.monotonic()
+    if now - _last_purge >= _PURGE_INTERVAL or len(_negative_cache) > 1024:
+        _purge_expired(now)
 
 
 def parse_relative_page_image(url: Optional[str]) -> Optional[int]:
@@ -246,57 +301,116 @@ async def get_or_create_cover(
 
     Authorization is the caller's job (the router applies the readable
     boundary before calling); this function only derives and caches.
-    Returns None when no cover is derivable or the source cannot be
-    fetched/rendered -- the dashboard then keeps its excerpt card.
+    Returns None when no cover is derivable, the source cannot be
+    fetched/rendered, or no fetch+render slot frees up within
+    ``_ACQUIRE_TIMEOUT`` (2 s, raising :class:`CoverBusy`) — the
+    dashboard then keeps its excerpt card and a later view retries.
+    The session transaction is rolled
+    back before any wait, so waiting never pins a pooled DB
+    connection; the only transaction held is the final cache write.
     """
     page = derived_cover_page(candidates, source_url)
     if page is None or source_url is None:
         return None
     fingerprint = cover_fingerprint(source_url, candidates)
+    _maybe_purge()
 
     cached = await session.get(PadCoverStore, pad_id)
     if cached is not None and cached.source_hash == fingerprint:
-        return cached.jpeg
+        jpeg = cached.jpeg
+        await session.rollback()
+        return jpeg
+    # Roll back before waiting: the cache check opened a transaction
+    # and the pool is deliberately small (5+5). No waiter may hold a
+    # connection while queued behind a 60 s PDF fetch.
+    await session.rollback()
 
     lock = _pad_locks.setdefault(pad_id, asyncio.Lock())
-    async with lock:
-        # Re-check under the lock: a concurrent request may have filled
-        # the cache while this one waited.
-        cached = await session.get(PadCoverStore, pad_id)
-        if cached is not None and cached.source_hash == fingerprint:
-            return cached.jpeg
-        negative_until = _negative_cache.get((pad_id, fingerprint), 0.0)
-        if negative_until > time.monotonic():
-            return None
+    _pad_lock_refs[pad_id] = _pad_lock_refs.get(pad_id, 0) + 1
+    try:
+        try:
+            await asyncio.wait_for(lock.acquire(), _ACQUIRE_TIMEOUT)
+        except (asyncio.TimeoutError, TimeoutError):
+            raise CoverBusy(str(pad_id)) from None
+        try:
+            return await _get_or_create_cover_locked(
+                session, pad_id, source_url, page, fingerprint
+            )
+        finally:
+            lock.release()
+    finally:
+        refs = _pad_lock_refs.get(pad_id, 1) - 1
+        if refs <= 0:
+            _pad_lock_refs.pop(pad_id, None)
+            if _pad_locks.get(pad_id) is lock and not lock.locked():
+                del _pad_locks[pad_id]
+        else:
+            _pad_lock_refs[pad_id] = refs
+
+
+async def _get_or_create_cover_locked(
+    session: AsyncSession,
+    pad_id: UUID,
+    source_url: str,
+    page: int,
+    fingerprint: str,
+) -> Optional[bytes]:
+    """Body of get_or_create_cover under the per-pad lock."""
+    # Re-check under the lock: a concurrent request may have filled
+    # the cache while this one waited.
+    cached = await session.get(PadCoverStore, pad_id)
+    if cached is not None and cached.source_hash == fingerprint:
+        jpeg = cached.jpeg
+        await session.rollback()
+        return jpeg
+    negative_until = _negative_cache.get((pad_id, fingerprint), 0.0)
+    if negative_until > time.monotonic():
+        await session.rollback()
+        return None
+    # Roll back again before the semaphore wait (the re-check above
+    # reopened a transaction): waiting holds no DB connection.
+    await session.rollback()
+    try:
+        await asyncio.wait_for(
+            _cover_semaphore.acquire(), _ACQUIRE_TIMEOUT
+        )
+    except (asyncio.TimeoutError, TimeoutError):
+        # Busy, not failed: no negative-cache entry, retry next view.
+        raise CoverBusy(str(pad_id)) from None
+    try:
         # Fetch and render under the same semaphore, and drop the
         # PDF bytes before releasing it: total concurrent pipelines
         # (and therefore pinned PDFs/bitmaps) stay capped at 2.
-        async with _cover_semaphore:
-            data = await _fetch_source_pdf(source_url)
-            jpeg = None
-            if data is not None:
-                try:
-                    jpeg = await run_in_threadpool(
-                        render_pdf_page_jpeg, data, page
-                    )
-                finally:
-                    del data
-        if jpeg is None:
-            _negative_cache[(pad_id, fingerprint)] = (
-                time.monotonic() + _NEGATIVE_TTL
-            )
-            return None
-        if cached is None:
-            session.add(
-                PadCoverStore(
-                    pad_id=pad_id, source_hash=fingerprint, jpeg=jpeg
+        data = await _fetch_source_pdf(source_url)
+        jpeg = None
+        if data is not None:
+            try:
+                jpeg = await run_in_threadpool(
+                    render_pdf_page_jpeg, data, page
                 )
+            finally:
+                del data
+    finally:
+        _cover_semaphore.release()
+    if jpeg is None:
+        _negative_cache[(pad_id, fingerprint)] = (
+            time.monotonic() + _NEGATIVE_TTL
+        )
+        return None
+    # Fresh read for the write: the row seen before the waits was
+    # expired by the rollback, and another writer may have landed.
+    row = await session.get(PadCoverStore, pad_id)
+    if row is None:
+        session.add(
+            PadCoverStore(
+                pad_id=pad_id, source_hash=fingerprint, jpeg=jpeg
             )
-        else:
-            cached.source_hash = fingerprint
-            cached.jpeg = jpeg
-        await session.commit()
-        return jpeg
+        )
+    else:
+        row.source_hash = fingerprint
+        row.jpeg = jpeg
+    await session.commit()
+    return jpeg
 
 
 async def cover_exists(session: AsyncSession, pad_id: UUID) -> bool:

@@ -253,7 +253,10 @@ class CanvasWorker:
             while pad_id in self._active_pads:
                 try:
                     # Read from Redis stream
-                    streams = await self._redis.xread({stream_key: last_id}, count=10, block=5000)
+                    # block=1000 (was 5000): lot D stops this task when the
+                    # last client leaves; a 5 s block made every such
+                    # stop (and any immediate rejoin) wait seconds.
+                    streams = await self._redis.xread({stream_key: last_id}, count=10, block=1000)
                     
                     if not streams:
                         await asyncio.sleep(0)

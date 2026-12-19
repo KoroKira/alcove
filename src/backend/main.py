@@ -504,4 +504,4 @@ if PAD_DEV_MODE and not HAS_STATIC_BUILD:
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host=PAD_BIND_HOST, port=8000, reload=True)
+    uvicorn.run("main:app", host=PAD_BIND_HOST, port=8000, reload=True, ws_max_size=2 * 1024 * 1024)
