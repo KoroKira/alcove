@@ -66,8 +66,16 @@ async def indexable_text(
         pid = UUID(pad_id)
     except Exception:
         raise HTTPException(400, "invalid pad_id")
-    stores = await PadQueryService(session).list_accessible_stores(user.id)
-    pad = next((store for store in stores if store.id == pid), None)
+    # One pad, one row: this used to load the full ``data`` of every
+    # readable pad to find a single one (same ~6.4 s detoast measured
+    # 2026-12-19 as graph/backlinks). readable_filter is the exact
+    # boundary the listing applied, so the 404 semantics are unchanged.
+    pad = (await session.execute(
+        sa_select(PadStore).where(
+            PadStore.id == pid,
+            PadQueryService.readable_filter(user.id),
+        )
+    )).scalar_one_or_none()
     if not pad:
         raise HTTPException(404, "Pad not found")
     return {

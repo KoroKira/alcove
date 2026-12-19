@@ -79,14 +79,14 @@ def test_d62_migration_chains_on_c62_and_covers_drift_tables():
         assert f"ix_pad_ws_{table}_created_at" in index_names
 
 
-def test_single_migration_head_is_f86c():
+def test_single_migration_head_is_f87c():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
     config = Config(str(BACKEND / "alembic.ini"))
     config.set_main_option("script_location", str(BACKEND / "migrations"))
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["f86c0ffee009"]  # previews materialisees, chainee sur f75c (recherche trigram)
+    assert script.get_heads() == ["f87c0ffee010"]  # wikilinks materialises, chainee sur f86c (previews)
 
 
 @pytest.mark.integration

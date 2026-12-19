@@ -12,7 +12,7 @@ from typing import Dict, List, Optional, Tuple
 from typing_extensions import NotRequired, TypedDict
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from sqlalchemy import update as sa_update, select as sa_select, text as sa_text
+from sqlalchemy import func as sa_func, type_coerce, update as sa_update, select as sa_select, text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -207,19 +207,19 @@ class FolderResponse(TypedDict):
     folder: Optional[str]
 
 
-def _semantic_graph_edges(
-    grouped: Dict[UUID, list[list[float]]],
+def _semantic_edges_from_reps(
+    reps: Dict[UUID, list[float]],
     seen: set[tuple[str, str]],
 ) -> list[GraphEdge]:
-    """Build a sparse semantic graph with vectorised exact cosine scores."""
-    reps: Dict[UUID, list[float]] = {}
-    for pid, vectors in grouped.items():
-        vectors = vectors[:6]
-        dim = min(len(v) for v in vectors)
-        rep = [sum(v[i] for v in vectors) / len(vectors) for i in range(dim)]
-        if any(rep):
-            reps[pid] = rep
+    """Sparse semantic edges from per-pad centroid vectors.
 
+    Exact cosine over every pair, threshold 0.68, at most three
+    semantic edges per pad, strongest first, never duplicating a
+    wikilink edge. This is the legacy graph enrichment unchanged;
+    only where the centroids come from changed (see
+    get_knowledge_graph).
+    """
+    reps = {pid: rep for pid, rep in reps.items() if any(rep)}
     ids = list(reps)
     if len(ids) < 2:
         return []
@@ -246,6 +246,28 @@ def _semantic_graph_edges(
         degree[src] = degree.get(src, 0) + 1
         degree[tgt] = degree.get(tgt, 0) + 1
     return edges
+
+
+def _semantic_graph_edges(
+    grouped: Dict[UUID, list[list[float]]],
+    seen: set[tuple[str, str]],
+) -> list[GraphEdge]:
+    """Build a sparse semantic graph with vectorised exact cosine scores.
+
+    Legacy entry point: centroids are the mean of up to six chunk
+    vectors per pad, computed in Python. Kept for the fallback path
+    where a chunk has no pgvector copy (wrong dimension at write
+    time), so that case keeps its exact historical behaviour.
+    """
+    reps: Dict[UUID, list[float]] = {}
+    for pid, vectors in grouped.items():
+        vectors = vectors[:6]
+        dim = min(len(v) for v in vectors)
+        rep = [sum(v[i] for v in vectors) / len(vectors) for i in range(dim)]
+        if any(rep):
+            reps[pid] = rep
+    return _semantic_edges_from_reps(reps, seen)
+
 
 # Request models
 class RenameRequest(BaseModel):
@@ -697,80 +719,113 @@ async def get_knowledge_graph(
     workspace_id: Optional[UUID] = None,
 ) -> GraphResponse:
     """Return graph nodes (pads) and edges (wikilinks) for the knowledge graph."""
-    import re as _re
-    from sqlalchemy import select as _sa_select
-
     from application.pads import PadQueryService
 
-    # Nodes: only the metadata columns — never pull the (potentially huge) JSONB
-    # canvas scene, which we don't need to draw a node. created_at feeds the
-    # graph's timeline scrubber (chantier #21) — cheap to include, no extra
-    # query needed.
+    # Nodes + wikilink targets from the small graph projection
+    # (metadata + materialized wikilinks column). This endpoint used
+    # to load the full ``data`` of every readable pad and regex-scan
+    # it (measured 2026-12-19 on the real library: 5,317 pads,
+    # 1.37 G content characters, ~6.4 s of detoast alone for 6
+    # wikilinks; the projection is ~11 ms of SQL). created_at feeds
+    # the graph's timeline scrubber (chantier #21).
     scope = await _workspace_scope(session, user.id, workspace_id)
-    accessible_stores = await PadQueryService(session).list_accessible_stores(
+    rows = await PadQueryService(session).list_accessible_graph_rows(
         user.id, workspace_id=scope
     )
-    node_rows = accessible_stores
 
     nodes: List[GraphNode] = [{
-        "id": str(r.id),
-        "label": r.display_name,
-        "type": r.pad_type or "canvas",
-        "is_scratch": bool(r.is_scratch),
-        "created_at": r.created_at.isoformat() if r.created_at else None,
-        "tags": list(r.tags or []),
-    } for r in node_rows]
+        "id": str(r["id"]),
+        "label": r["display_name"],
+        "type": r["pad_type"] or "canvas",
+        "is_scratch": bool(r["is_scratch"]),
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "tags": list(r["tags"] or []),
+    } for r in rows]
 
-    # Wikilinks may target any pad type, so the name→id map covers every node.
-    name_to_id = {(r.display_name or "").lower(): str(r.id) for r in node_rows}
+    # Wikilinks may target any pad type, so the name->id map covers
+    # every node. Duplicate names keep the legacy last-wins rule
+    # (rows are in created_at order).
+    name_to_id = {(r["display_name"] or "").lower(): str(r["id"]) for r in rows}
 
-    # Edges: only document pads carry wikilinks. Extract just the `content`
-    # string out of the JSONB (data->>'content') instead of the whole blob.
-    edge_rows = [
-        (store.id, (store.data or {}).get("content"))
-        for store in accessible_stores
-        if store.pad_type == "document" and isinstance(store.data, dict)
-    ]
-
-    wikilink_re = _re.compile(r"\[\[([^\]]+)\]\]")
     edges: List[GraphEdge] = []
     seen = set()
-
-    for pad_id, content in edge_rows:
-        if not content:
+    for r in rows:
+        if r["pad_type"] != "document":
             continue
-        src = str(pad_id)
-        for m in wikilink_re.finditer(content):
-            tgt = name_to_id.get(m.group(1).lower())
+        src = str(r["id"])
+        for target in r["wikilinks"]:
+            tgt = name_to_id.get(target.lower())
             if tgt and tgt != src and (src, tgt) not in seen:
                 seen.add((src, tgt))
                 edges.append({"from": src, "to": tgt})
 
-    # Imported libraries rarely contain hand-authored [[wikilinks]]. Enrich the
-    # graph with a few strong semantic neighbours from the existing RAG index.
-    grouped: Dict[UUID, list[list[float]]] = {}
+    # Imported libraries rarely contain hand-authored [[wikilinks]].
+    # Enrich the graph with a few strong semantic neighbours from the
+    # existing RAG index. A graph centroid uses at most six chunks
+    # per pad; that cap and the mean now happen in SQL over the
+    # pgvector column (avg(embedding_vec), binary transfer), where
+    # the legacy path shipped every chunk's JSONB vector to Python
+    # (measured 2026-12-19: 6,051 rows, 62 M JSON characters, ~2.1 s
+    # of detoast alone). Centroid values are the float32 pgvector
+    # copies of the same vectors, so scores can differ from the
+    # JSONB path by ~1e-7, far below the 3-decimal rounding and the
+    # 0.68 threshold granularity. If any chunk in scope has no
+    # pgvector copy (wrong dimension at write time), the exact
+    # legacy JSONB path runs instead.
+    indexed_nodes = 0
     try:
-        from database.models.embedding_model import PadEmbedding
-        # A graph centroid uses at most six chunks per pad. Do that cap in SQL
-        # so large PDFs don't ship hundreds of JSON vectors to Python merely
-        # to discard them a line later.
-        accessible_ids = [store.id for store in accessible_stores]
-        emb_stmt = _sa_select(
-            PadEmbedding.pad_id, PadEmbedding.embedding
-        ).where(
+        from pgvector.sqlalchemy import Vector
+
+        from database.models.embedding_model import EMBEDDING_DIM, PadEmbedding
+
+        accessible_ids = [r["id"] for r in rows]
+        anomaly_stmt = sa_select(sa_func.count()).where(
             PadEmbedding.pad_id.in_(accessible_ids),
             PadEmbedding.chunk_index < 6,
+            PadEmbedding.embedding_vec.is_(None),
         )
-        emb_rows = (await session.execute(emb_stmt)).all()
-        for row in emb_rows:
-            if isinstance(row.embedding, list) and row.embedding:
-                grouped.setdefault(row.pad_id, []).append(row.embedding)
-        edges.extend(await run_in_threadpool(_semantic_graph_edges, grouped, seen))
+        anomalies = (await session.execute(anomaly_stmt)).scalar_one()
+        if anomalies:
+            grouped: Dict[UUID, list[list[float]]] = {}
+            emb_stmt = sa_select(
+                PadEmbedding.pad_id, PadEmbedding.embedding
+            ).where(
+                PadEmbedding.pad_id.in_(accessible_ids),
+                PadEmbedding.chunk_index < 6,
+            )
+            for row in (await session.execute(emb_stmt)).all():
+                if isinstance(row.embedding, list) and row.embedding:
+                    grouped.setdefault(row.pad_id, []).append(row.embedding)
+            indexed_nodes = len(grouped)
+            edges.extend(await run_in_threadpool(_semantic_graph_edges, grouped, seen))
+        else:
+            centroid_stmt = (
+                sa_select(
+                    PadEmbedding.pad_id,
+                    type_coerce(
+                        sa_func.avg(PadEmbedding.embedding_vec),
+                        Vector(EMBEDDING_DIM),
+                    ).label("centroid"),
+                )
+                .where(
+                    PadEmbedding.pad_id.in_(accessible_ids),
+                    PadEmbedding.chunk_index < 6,
+                )
+                .group_by(PadEmbedding.pad_id)
+                .order_by(PadEmbedding.pad_id)
+            )
+            reps: Dict[UUID, list[float]] = {}
+            for row in (await session.execute(centroid_stmt)).all():
+                if row.centroid is not None:
+                    reps[row.pad_id] = list(row.centroid)
+            indexed_nodes = len(reps)
+            edges.extend(
+                await run_in_threadpool(_semantic_edges_from_reps, reps, seen)
+            )
     except Exception:
         log_best_effort_failure(logger, "semantic_graph_edges")
 
-    return {"nodes": nodes, "edges": edges, "indexed_nodes": len(grouped)}
-
+    return {"nodes": nodes, "edges": edges, "indexed_nodes": indexed_nodes}
 
 @pad_router.get("/previews")
 async def get_document_previews(
@@ -1239,37 +1294,72 @@ async def get_backlinks(
     session: AsyncSession = Depends(get_session)
 ) -> BacklinksResponse:
     """Return all pads that link to this pad via [[wikilinks]]."""
-    import re as _re
-    from database.models.pad_model import PadStore as _PadStore
-    from sqlalchemy import select as _sa_select
-
     from application.pads import PadQueryService
-    accessible_stores = await PadQueryService(session).list_accessible_stores(user.id)
-    target = next((store for store in accessible_stores if store.id == pad_id), None)
+
+    # Same small graph projection as /graph: metadata + materialized
+    # wikilink targets, never the full content of the library
+    # (measured 2026-12-19: ~6.4 s of detoast alone on the real
+    # 5,317-pad library, for a single pad's backlinks).
+    rows = await PadQueryService(session).list_accessible_graph_rows(user.id)
+    target = next((r for r in rows if r["id"] == pad_id), None)
     if not target:
         raise HTTPException(status_code=404, detail="Pad not found")
-    target_name = target.display_name.lower()
+    target_name = target["display_name"].lower()
 
-    stores = accessible_stores
-
-    pattern = _re.compile(r"\[\[" + _re.escape(target_name) + r"\]\]", _re.IGNORECASE)
+    pattern = re.compile(r"\[\[" + re.escape(target_name) + r"\]\]", re.IGNORECASE)
     backlinks: List[Backlink] = []
-    for s in stores:
-        if str(s.id) == str(pad_id):
+
+    if "[" in target_name or "]" in target_name:
+        # A bracket in the target name can match literally in
+        # content ([[a]b]]) while never appearing as a wikilink
+        # group (groups cannot contain ]), so the stored groups
+        # cannot decide this rare case (17 such names on the real
+        # library). Keep the exact legacy content scan for it,
+        # bounded to readable document pads.
+        from database.models.pad_model import PadStore as _PadStore
+
+        stmt = (
+            sa_select(
+                _PadStore.id, _PadStore.display_name, _PadStore.pad_type,
+                _PadStore.data,
+            )
+            .where(
+                PadQueryService.readable_filter(user.id),
+                _PadStore.pad_type == "document",
+            )
+            .order_by(_PadStore.created_at)
+        )
+        for pad_id_row, display_name, pad_type, data in (
+            await session.execute(stmt)
+        ).all():
+            if pad_id_row == pad_id:
+                continue
+            content = data.get("content", "") if isinstance(data, dict) else ""
+            if isinstance(content, str) and content and pattern.search(content):
+                backlinks.append({
+                    "id": str(pad_id_row),
+                    "display_name": display_name,
+                    "pad_type": pad_type or "canvas",
+                })
+        return {"backlinks": backlinks}
+
+    for r in rows:
+        if r["id"] == pad_id:
             continue
-        if (getattr(s, "pad_type", "canvas") or "canvas") != "document":
+        if (r["pad_type"] or "canvas") != "document":
             continue
-        data = s.data or {}
-        content = data.get("content", "") if isinstance(data, dict) else ""
-        if content and pattern.search(content):
+        # The legacy matcher stays the authority: run its exact
+        # pattern over each stored group, reconstructed as the
+        # [[...]] it came from. That preserves re.IGNORECASE folding
+        # exactly, including exotic cases lower() would miss.
+        if any(pattern.search(f"[[{group}]]") for group in r["wikilinks"]):
             backlinks.append({
-                "id": str(s.id),
-                "display_name": s.display_name,
-                "pad_type": getattr(s, "pad_type", "canvas") or "canvas",
+                "id": str(r["id"]),
+                "display_name": r["display_name"],
+                "pad_type": r["pad_type"] or "canvas",
             })
 
     return {"backlinks": backlinks}
-
 
 @pad_router.get("/{pad_id}/versions")
 async def list_versions(

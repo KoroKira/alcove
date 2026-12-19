@@ -118,6 +118,22 @@ class PadStore(Base, BaseModel):
     preview_computed = Column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
+    # Wikilink targets materialized (2026-12-19): the raw ``[[...]]``
+    # groups of a document pad's content, in content order, maintained
+    # by the pads_wikilinks_refresh trigger below on every insert /
+    # data update. Graph and backlinks used to load the full ``data``
+    # of every readable pad to regex-scan it (measured 2026-12-19 on
+    # the real library: 5,317 pads, 1.37 G content characters, ~6.4 s
+    # of detoast alone, for 6 wikilinks in total). Reading this small
+    # array replaces that scan; the Python matchers in the router stay
+    # the authority on the stored groups, so edges, order and
+    # backlinks are unchanged. wikilinks_computed=false means "not
+    # materialized yet" (pre-migration row, trigger-less bootstrap):
+    # readers extract from ``data`` for those rows only.
+    wikilinks = Column(ARRAY(Text), nullable=True, default=None)
+    wikilinks_computed = Column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     # Soft deletion preserves pad contents and history until the owner restores it.
     deleted_at = Column(DateTime(timezone=True), nullable=True, default=None)
     # Multi-workspace (#62 strict): the pad's single home, NOT NULL
@@ -316,6 +332,61 @@ _sa_event.listen(
         "CREATE TRIGGER pads_preview_refresh "
         "BEFORE INSERT OR UPDATE OF data, pad_type ON pad_ws.pads "
         "FOR EACH ROW EXECUTE FUNCTION pad_ws.pads_preview_refresh()"
+    ).execute_if(dialect="postgresql"),
+)
+
+# Wikilink materialization trigger (2026-12-19). The extraction is the
+# exact legacy graph regex \[\[([^\]]+)\]\] written in the
+# PostgreSQL ARE dialect ([^]] is the negated class containing ]),
+# groups kept raw and in content order: case folding, name resolution
+# and backlink matching stay in Python exactly as before. Only a
+# document pad whose data is an object with a string content carries
+# wikilinks; every other shape stores an empty array (the legacy code
+# crashed on a non-string content, it never produced edges for one).
+# Declared as after_create DDL so a fresh create_all bootstrap gets
+# the trigger; existing databases get it from migration
+# f87c0ffee010 (frozen copy there). PostgreSQL only: SQLite test
+# harnesses keep wikilinks_computed=false and readers fall back.
+_WIKILINKS_FUNCTION_SQL = r"""
+CREATE OR REPLACE FUNCTION pad_ws.pads_wikilinks_refresh() RETURNS trigger
+LANGUAGE plpgsql AS $func$
+BEGIN
+    IF NEW.pad_type = 'document'
+       AND jsonb_typeof(NEW.data) = 'object'
+       AND jsonb_typeof(NEW.data -> 'content') = 'string' THEN
+        SELECT coalesce(array_agg(m[1] ORDER BY ord), ARRAY[]::text[])
+          INTO NEW.wikilinks
+          FROM regexp_matches(NEW.data ->> 'content',
+                              '\[\[([^]]+)\]\]', 'g')
+               WITH ORDINALITY AS t(m, ord);
+    ELSE
+        NEW.wikilinks := ARRAY[]::text[];
+    END IF;
+    NEW.wikilinks_computed := true;
+    RETURN NEW;
+END;
+$func$
+"""
+
+_sa_event.listen(
+    PadStore.__table__,
+    "after_create",
+    _DDL(_WIKILINKS_FUNCTION_SQL).execute_if(dialect="postgresql"),
+)
+_sa_event.listen(
+    PadStore.__table__,
+    "after_create",
+    _DDL(
+        "DROP TRIGGER IF EXISTS pads_wikilinks_refresh ON pad_ws.pads"
+    ).execute_if(dialect="postgresql"),
+)
+_sa_event.listen(
+    PadStore.__table__,
+    "after_create",
+    _DDL(
+        "CREATE TRIGGER pads_wikilinks_refresh "
+        "BEFORE INSERT OR UPDATE OF data, pad_type ON pad_ws.pads "
+        "FOR EACH ROW EXECUTE FUNCTION pad_ws.pads_wikilinks_refresh()"
     ).execute_if(dialect="postgresql"),
 )
 

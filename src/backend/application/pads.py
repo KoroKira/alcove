@@ -1,5 +1,6 @@
 """Read-oriented pad use cases used by both legacy and versioned APIs."""
 
+import re
 from copy import deepcopy
 from typing import List, Optional, Tuple, Union
 from typing_extensions import TypedDict
@@ -285,6 +286,7 @@ class PadQueryService:
                 defer(PadStore.preview_prefix),
                 defer(PadStore.preview_image_md),
                 defer(PadStore.preview_image_html),
+                defer(PadStore.wikilinks),
             )
         stmt = stmt.order_by(PadStore.created_at)
         return list((await self.session.execute(stmt)).scalars().all())
@@ -363,6 +365,70 @@ class PadQueryService:
         )
         rows = (await self.session.execute(stmt)).mappings().all()
         return [dict(row) for row in rows]
+
+    async def list_accessible_graph_rows(
+        self,
+        user_id: Optional[UUID],
+        *,
+        workspace_id: Optional[UUID] = None,
+    ) -> List[dict]:
+        """Graph/backlinks projection: metadata + wikilink targets.
+
+        One small row per readable pad (id, display_name, pad_type,
+        is_scratch, created_at, tags, wikilinks), in the legacy
+        created_at order, through the same readable_filter boundary
+        as the pad list. The wikilink targets come from the column
+        materialized by the pads_wikilinks_refresh trigger
+        (migration f87c0ffee010); graph and backlinks used to load
+        the full ``data`` of every readable pad for this (measured
+        2026-12-19: 5,317 pads, 1.37 G content characters, ~6.4 s of
+        detoast alone, for 6 wikilinks; this projection is ~11 ms of
+        SQL at that scale).
+
+        Rows never materialized (wikilinks_computed=false:
+        pre-migration row, trigger-less bootstrap) fall back to the
+        exact legacy Python extraction, but only their own ``data``
+        is fetched, so results are identical either way.
+        """
+        stmt = (
+            select(
+                PadStore.id,
+                PadStore.display_name,
+                PadStore.pad_type,
+                PadStore.is_scratch,
+                PadStore.created_at,
+                PadStore.tags,
+                PadStore.wikilinks,
+                PadStore.wikilinks_computed,
+            )
+            .where(self.readable_filter(user_id, workspace_id))
+            .order_by(PadStore.created_at)
+        )
+        rows = [dict(row) for row in (await self.session.execute(stmt)).mappings().all()]
+        uncomputed = [
+            row for row in rows
+            if not row["wikilinks_computed"] and row["pad_type"] == "document"
+        ]
+        extracted: dict = {}
+        if uncomputed:
+            wikilink_re = re.compile(r"\[\[([^\]]+)\]\]")
+            data_rows = (await self.session.execute(
+                select(PadStore.id, PadStore.data).where(
+                    PadStore.id.in_([row["id"] for row in uncomputed])
+                )
+            )).all()
+            for pad_id, data in data_rows:
+                content = data.get("content") if isinstance(data, dict) else None
+                extracted[pad_id] = (
+                    wikilink_re.findall(content)
+                    if isinstance(content, str) else []
+                )
+        for row in rows:
+            if row.pop("wikilinks_computed"):
+                row["wikilinks"] = list(row["wikilinks"] or [])
+            else:
+                row["wikilinks"] = extracted.get(row["id"], [])
+        return rows
 
     async def get_pad(
         self, pad_id: UUID, user_id: UUID,
