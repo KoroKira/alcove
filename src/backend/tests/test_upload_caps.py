@@ -163,3 +163,70 @@ def test_middleware_with_real_fastapi_upload():
     )
     assert big.status_code == 413
     assert big.json() == {"detail": "Fichier trop volumineux"}
+
+
+# ── Lot E: coherent media default + concurrent-upload bound ─────────────────
+
+def test_media_default_cap_is_2gib_everywhere(monkeypatch):
+    from services.upload_cap import (
+        DEFAULT_MEDIA_MAX_MB,
+        ingest_upload_caps,
+        ingest_upload_concurrency,
+    )
+
+    monkeypatch.delenv("MEDIA_MAX_MB", raising=False)
+    assert DEFAULT_MEDIA_MAX_MB == 2048
+    caps = ingest_upload_caps()
+    assert caps["/api/ingest/media/transcribe"] == 2048 * 1024 * 1024 + 1024 * 1024
+    assert ingest_upload_concurrency()["/api/ingest/media/transcribe"] == 2
+
+
+def test_middleware_concurrent_uploads_429_before_spool():
+    import asyncio as _asyncio
+
+    started = []
+    release = {}
+
+    async def app(scope, receive, send):
+        started.append(scope["path"])
+        await release["event"].wait()
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    middleware = IngestUploadCapMiddleware(
+        app,
+        caps={"/api/ingest/media/transcribe": 10_000},
+        concurrency={"/api/ingest/media/transcribe": 1},
+    )
+
+    async def call():
+        sent = []
+
+        async def receive():
+            return {"type": "http.request", "body": b"x", "more_body": False}
+
+        async def send(message):
+            sent.append(message)
+
+        await middleware(
+            scope_for("/api/ingest/media/transcribe"), receive, send
+        )
+        return sent
+
+    async def scenario():
+        release["event"] = _asyncio.Event()
+        first = _asyncio.ensure_future(call())
+        await _asyncio.sleep(0.05)
+        assert len(started) == 1
+        # Second concurrent upload: refused up front, app never runs.
+        second = await call()
+        assert second[0]["status"] == 429
+        assert len(started) == 1
+        release["event"].set()
+        assert (await first)[0]["status"] == 200
+        # Slot freed: a later upload passes again.
+        third = await call()
+        assert third[0]["status"] == 200
+        assert len(started) == 2
+
+    _asyncio.run(scenario())

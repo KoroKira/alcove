@@ -358,3 +358,62 @@ def test_params_appended_to_query():
     assert opener.writers[0].written.startswith(
         b"GET /r/x/comments/1.json?raw_json=1 HTTP/1.1"
     )
+
+
+# ── Lot E: streaming to file ────────────────────────────────────────────────
+
+def test_get_public_url_to_file_streams_body():
+    import io
+
+    from services.public_http import get_public_url_to_file
+
+    body = b"episode-bytes" * 5000
+    resolver = make_resolver({"example.com": [PUBLIC_IP]})
+    opener = make_opener(
+        [http_response(body, headers={"Content-Type": "audio/mpeg"})],
+        chunk_size=1024,
+    )
+    writer = io.BytesIO()
+    status, headers, written = asyncio.run(get_public_url_to_file(
+        "https://example.com/ep.mp3", writer,
+        _resolver=resolver, _opener=opener, max_bytes=1024 * 1024,
+    ))
+    assert status == 200
+    assert headers["content-type"] == "audio/mpeg"
+    assert written == len(body)
+    assert writer.getvalue() == body
+
+
+def test_get_public_url_to_file_error_status_writes_nothing():
+    import io
+
+    from services.public_http import get_public_url_to_file
+
+    resolver = make_resolver({"example.com": [PUBLIC_IP]})
+    opener = make_opener([http_response(b"not found", status=404)])
+    writer = io.BytesIO()
+    status, _headers, written = asyncio.run(get_public_url_to_file(
+        "https://example.com/ep.mp3", writer,
+        _resolver=resolver, _opener=opener, max_bytes=1024,
+    ))
+    assert status == 404
+    assert written == 0
+    assert writer.getvalue() == b""
+
+
+def test_get_public_url_to_file_cap_aborts():
+    import io
+
+    from services.public_http import get_public_url_to_file
+
+    resolver = make_resolver({"example.com": [PUBLIC_IP]})
+    opener = make_opener([http_response(b"x" * 100_000, chunked=True)],
+                         chunk_size=1024)
+    writer = io.BytesIO()
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(get_public_url_to_file(
+            "https://example.com/ep.mp3", writer,
+            _resolver=resolver, _opener=opener, max_bytes=10_000,
+        ))
+    assert exc.value.status_code == 413
+    assert len(writer.getvalue()) <= 10_000

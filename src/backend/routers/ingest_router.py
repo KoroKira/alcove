@@ -12,6 +12,8 @@ processing stays on Ollama (and, for Phase 2, a local Whisper model).
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import hashlib
 import io
 import json
 import logging
@@ -19,7 +21,9 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import uuid
+import zipfile
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from html import unescape as _html_unescape
@@ -36,7 +40,8 @@ from error_logging import log_best_effort_failure
 from routers.ai.clip import _MarkdownExtractor  # reuse the stdlib readability
 from config import SYNC_DIR
 from services.ai_admission import charge_user, inference_slot
-from services.public_http import get_public_url
+from services.public_http import get_public_url, get_public_url_to_file
+from services.upload_cap import DEFAULT_MEDIA_MAX_MB
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +49,149 @@ ingest_router = APIRouter(prefix="/api/ingest")
 
 _UA = "Mozilla/5.0 (alcove ingest)"
 _MAX_CHARS = 200_000
-_MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
+
+
+def _env_int(name: str, default: int, minimum: int = 1) -> int:
+    try:
+        return max(minimum, int(os.getenv(name, str(default))))
+    except ValueError:
+        return default
+
+
+def _env_float(name: str, default: float, minimum: float = 0.1) -> float:
+    try:
+        return max(minimum, float(os.getenv(name, str(default))))
+    except ValueError:
+        return default
+
+
+# ── Ingest bounds (lot E) ───────────────────────────────────────────────────
+# Every expensive ingest path is bounded in size, time and concurrency,
+# with the same numbers wherever the same resource is consumed:
+#   * document extraction (pypdf / markitdown): 2 at a time, page/char/
+#     zip-expansion caps inside the extractors, hard timeout outside;
+#   * downloads (audio URL, yt-dlp): 2 at a time, streamed to disk
+#     under a disk reservation taken *before* the first byte;
+#   * transcription: one Whisper at a time (existing lock), sources
+#     capped at 2 h, hard timeout, transcript capped;
+#   * media uploads: 2 GiB default everywhere (the value prod already
+#     ran), concurrent spool capped in services/upload_cap.py.
+_MAX_UPLOAD_BYTES = _env_int("MAX_UPLOAD_BYTES", 25 * 1024 * 1024)
+_PDF_MAX_PAGES = _env_int("INGEST_PDF_MAX_PAGES", 500)
+_EXTRACT_TIMEOUT = _env_float("INGEST_EXTRACT_TIMEOUT", 90)
+_COVER_RENDER_TIMEOUT = _env_float("INGEST_COVER_TIMEOUT", 30)
+_ZIP_MAX_ENTRIES = _env_int("INGEST_ZIP_MAX_ENTRIES", 2000)
+_ZIP_MAX_UNCOMPRESSED_BYTES = _env_int("INGEST_ZIP_MAX_UNCOMPRESSED_MB", 128) * 1024 * 1024
+_ZIP_MAX_RATIO = _env_int("INGEST_ZIP_MAX_RATIO", 100)
+_PDF_PERSIST_QUOTA_BYTES = _env_int("PDF_PERSIST_QUOTA_MB", 512) * 1024 * 1024
+_PDF_PERSIST_MAX_FILES = _env_int("PDF_PERSIST_MAX_FILES", 1000)
+_DISK_RESERVE_BYTES = _env_int("INGEST_DISK_RESERVE_MB", 512) * 1024 * 1024
+_MAX_MEDIA_BYTES = _env_int("MEDIA_MAX_MB", DEFAULT_MEDIA_MAX_MB) * 1024 * 1024
+_AUDIO_URL_MAX_BYTES = _env_int("AUDIO_URL_MAX_MB", 200) * 1024 * 1024
+_MAX_TRANSCRIBE_SECONDS = _env_int("WHISPER_MAX_DURATION_SECONDS", 2 * 3600)
+_WHISPER_TIMEOUT = _env_float("WHISPER_TIMEOUT_SECONDS", 1800)
+_MAX_TRANSCRIPT_CHARS = 400_000
+_YT_MAX_DURATION_SECONDS = _env_int("YTDLP_MAX_DURATION_SECONDS", 2 * 3600)
+_YT_MAX_FILESIZE_BYTES = _env_int("YTDLP_MAX_FILESIZE_MB", 200) * 1024 * 1024
+_YTDLP_SOCKET_TIMEOUT = _env_float("YTDLP_SOCKET_TIMEOUT", 30)
+_YT_INFO_TIMEOUT = _env_float("YTDLP_INFO_TIMEOUT", 60)
+_YT_DOWNLOAD_TIMEOUT = _env_float("YTDLP_DOWNLOAD_TIMEOUT", 600)
+
+# Two document extractions at once: each can pin a 25 MiB upload plus
+# its extracted text, and pypdf/markitdown are CPU-bound anyway.
+_extract_semaphore = asyncio.Semaphore(2)
+# Two outbound downloads at once (audio URL + yt-dlp share the pool):
+# each reserves its worst-case size on disk before fetching.
+_download_semaphore = asyncio.Semaphore(2)
+# Metadata extraction gets its own pool: a caption lookup should not
+# queue behind two 10-minute episode downloads.
+_yt_info_semaphore = asyncio.Semaphore(2)
+_DOWNLOAD_QUEUE_TIMEOUT = _env_float("INGEST_DOWNLOAD_QUEUE_TIMEOUT", 120)
+
+
+async def _run_bounded(
+    func, *args, semaphore, timeout: float, detail: str,
+    queue_timeout: Optional[float] = None,
+):
+    """Run a blocking function in the threadpool under a concurrency
+    semaphore (or lock), with separate queue and execution deadlines
+    (queue defaults to the execution timeout).
+
+    On timeout the caller gets a 504 immediately, but the slot is only
+    released when the thread actually finishes: releasing it early
+    would let a zombie extraction/download/transcription run alongside
+    its replacement and silently double the bound.
+    """
+    try:
+        await asyncio.wait_for(
+            semaphore.acquire(),
+            timeout if queue_timeout is None else queue_timeout,
+        )
+    except (asyncio.TimeoutError, TimeoutError):
+        raise HTTPException(504, detail)
+    task = asyncio.ensure_future(run_in_threadpool(func, *args))
+    try:
+        result = await asyncio.wait_for(asyncio.shield(task), timeout)
+    except (asyncio.TimeoutError, TimeoutError):
+        task.add_done_callback(lambda _t: semaphore.release())
+        raise HTTPException(504, detail)
+    except BaseException:
+        if task.done():
+            semaphore.release()
+        else:
+            task.add_done_callback(lambda _t: semaphore.release())
+        raise
+    semaphore.release()
+    return result
+
+
+@contextlib.asynccontextmanager
+async def _semaphore_slot(semaphore, timeout: float, detail: str):
+    """Acquire a semaphore with a queue deadline (async work variant
+    of _run_bounded, for fetches that are already async)."""
+    try:
+        await asyncio.wait_for(semaphore.acquire(), timeout)
+    except (asyncio.TimeoutError, TimeoutError):
+        raise HTTPException(429, detail)
+    try:
+        yield
+    finally:
+        semaphore.release()
+
+
+# Disk reservations: bytes promised to in-flight downloads/copies that
+# disk_usage cannot see yet. Checked and incremented synchronously
+# (under a lock, since yt-dlp downloads reserve from a worker thread),
+# so two concurrent fetches cannot both pass against the same free
+# space. The reservation covers the fetch/copy itself; once the file
+# exists, disk_usage accounts for it directly.
+_disk_lock = threading.Lock()
+_reserved_disk_bytes = 0
+
+
+@contextlib.contextmanager
+def _disk_reservation(needed_bytes: int, directory: Optional[str] = None):
+    """Reserve worst-case disk space before fetching/copying, or 507.
+
+    Requires free space for the whole worst case plus an operator
+    reserve, so an ingest can never be the thing that fills the disk
+    the database lives on.
+    """
+    global _reserved_disk_bytes
+    needed = max(0, int(needed_bytes))
+    with _disk_lock:
+        free = shutil.disk_usage(directory or tempfile.gettempdir()).free
+        if free - _reserved_disk_bytes < needed + _DISK_RESERVE_BYTES:
+            raise HTTPException(
+                507,
+                "Espace disque insuffisant pour cet import, réessaie plus tard",
+            )
+        _reserved_disk_bytes += needed
+    try:
+        yield
+    finally:
+        with _disk_lock:
+            _reserved_disk_bytes = max(0, _reserved_disk_bytes - needed)
 
 
 async def _read_upload_capped(file: UploadFile, max_bytes: int) -> bytes:
@@ -65,21 +212,67 @@ async def _read_upload_capped(file: UploadFile, max_bytes: int) -> bytes:
     return b"".join(chunks)
 
 
+_persist_lock = threading.Lock()
+
+
 def _persist_pdf(data: bytes, owner_id) -> Optional[str]:
-    """Keep uploaded PDFs so an ingested note can reopen its source later."""
+    """Keep uploaded PDFs so an ingested note can reopen its source later.
+
+    Content-addressed (sha256 file name): re-ingesting the same PDF is
+    a dedup hit, not a second copy. Per-user quota (bytes + file
+    count, legacy uuid-named files included in the accounting): past
+    it the PDF is simply not kept and the ingest still succeeds
+    without a stored source, rather than failing the user's import or
+    growing the disk without bound. Writes are atomic (temp + rename)
+    so a crash never leaves a truncated file under a hash name.
+    Blocking (directory scan + write): call me in a threadpool.
+    """
     if not SYNC_DIR:
         return None
-    token = f"{uuid.uuid4()}.pdf"
+    token = f"{hashlib.sha256(data).hexdigest()}.pdf"
     folder = os.path.join(SYNC_DIR, "_files", str(owner_id))
-    os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, token), "wb") as handle:
-        handle.write(data)
+    with _persist_lock:
+        os.makedirs(folder, exist_ok=True)
+        dest = os.path.join(folder, token)
+        if os.path.isfile(dest) and os.path.getsize(dest) == len(data):
+            return f"/api/ingest/pdf-file/{token}"
+        total = 0
+        count = 0
+        for name in os.listdir(folder):
+            if not name.endswith(".pdf"):
+                continue
+            try:
+                total += os.path.getsize(os.path.join(folder, name))
+            except OSError:
+                continue
+            count += 1
+        if (
+            count >= _PDF_PERSIST_MAX_FILES
+            or total + len(data) > _PDF_PERSIST_QUOTA_BYTES
+        ):
+            logger.warning(
+                "persisted-PDF quota reached (%d files, %d bytes); "
+                "source PDF not kept", count, total,
+            )
+            return None
+        tmp_path = os.path.join(folder, f".{token}.{uuid.uuid4()}.tmp")
+        try:
+            with open(tmp_path, "wb") as handle:
+                handle.write(data)
+            os.replace(tmp_path, dest)
+        except BaseException:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
     return f"/api/ingest/pdf-file/{token}"
 
 
 @ingest_router.get("/pdf-file/{token}")
 async def read_pdf_file(token: str, user: UserSession = Depends(require_auth)):
-    if not re.fullmatch(r"[0-9a-f-]{36}\.pdf", token) or not SYNC_DIR:
+    # sha256 names (current) and uuid names (pre-dedup files) only.
+    if not re.fullmatch(r"(?:[0-9a-f]{64}|[0-9a-f-]{36})\.pdf", token) or not SYNC_DIR:
         raise HTTPException(404, "PDF introuvable")
     path = os.path.join(SYNC_DIR, "_files", str(user.id), token)
     if not os.path.isfile(path):
@@ -327,25 +520,56 @@ async def ingest_suggestions(
 
 # ── PDF ─────────────────────────────────────────────────────────────────────
 
-def extract_pdf(data: bytes) -> tuple[str, str]:
-    """(title, text) from a PDF byte string. Empty text ⇒ likely scanned."""
+def extract_pdf(
+    data: bytes,
+    max_pages: Optional[int] = None,
+    max_chars: Optional[int] = None,
+) -> tuple[str, str]:
+    """(title, text) from a PDF byte string. Empty text ⇒ likely scanned.
+
+    Bounded: at most ``max_pages`` pages are read and at most
+    ``max_chars`` characters accumulated (a truncation marker says so
+    when either cap cuts the document), instead of extracting a
+    10,000-page PDF in full only for the caller to slice 200k chars.
+    """
     from pypdf import PdfReader
 
+    page_cap = _PDF_MAX_PAGES if max_pages is None else max_pages
+    char_cap = _MAX_CHARS if max_chars is None else max_chars
     reader = PdfReader(io.BytesIO(data))
     meta_title = ""
     try:
         meta_title = (reader.metadata.title or "") if reader.metadata else ""
     except Exception:
         meta_title = ""
-    parts = []
-    for page in reader.pages:
+    parts: list[str] = []
+    total_chars = 0
+    truncated = False
+    for index, page in enumerate(reader.pages):
+        if index >= page_cap:
+            truncated = True
+            break
         try:
-            t = page.extract_text() or ""
+            t = (page.extract_text() or "").strip()
         except Exception:
             t = ""
-        if t.strip():
-            parts.append(t.strip())
-    return meta_title, "\n\n".join(parts)
+        if not t:
+            continue
+        remaining = char_cap - total_chars
+        if remaining <= 0:
+            truncated = True
+            break
+        if len(t) > remaining:
+            t = t[:remaining]
+            truncated = True
+        parts.append(t)
+        total_chars += len(t) + 2
+        if truncated:
+            break
+    text = "\n\n".join(parts)
+    if truncated and text:
+        text += "\n\n*[contenu tronqué]*"
+    return meta_title[:500], text
 
 
 def render_pdf_cover(data: bytes, max_width: int = 640) -> Optional[str]:
@@ -355,28 +579,62 @@ def render_pdf_cover(data: bytes, max_width: int = 640) -> Optional[str]:
     much more identity signal than a generic PDF icon that the extra tens
     of KB in the DB row pays for itself immediately. Silent None on any
     failure : the frontend already handles a missing thumbnail cleanly.
+
+    The render itself is services.pad_cover.render_pdf_page_jpeg,
+    bounded in width, height *and* pixels: the previous inline render
+    scaled on width only, so a tall first page (poster, scan) could
+    rasterise to an arbitrarily tall bitmap — the same hole the
+    dashboard covers closed after the 2026-12-19 OOM.
     """
     try:
-        import pypdfium2 as pdfium
-        from PIL import Image
         import base64
-        pdf = pdfium.PdfDocument(data)
-        if len(pdf) == 0:
+
+        from services.pad_cover import render_pdf_page_jpeg
+
+        jpeg = render_pdf_page_jpeg(data, 0, max_width=max_width)
+        if not jpeg:
             return None
-        page = pdf[0]
-        # Scale so the wider dimension lands near max_width — pypdfium2 uses
-        # a "scale" multiplier over the base 72 DPI, so scale = target_px /
-        # (page_width_pt). One render, no PIL resample.
-        w_pt = page.get_width()
-        scale = max_width / max(w_pt, 1.0)
-        pil_img = page.render(scale=scale).to_pil().convert("RGB")
-        buf = io.BytesIO()
-        pil_img.save(buf, format="JPEG", quality=78, optimize=True)
-        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        b64 = base64.b64encode(jpeg).decode("ascii")
         return f"data:image/jpeg;base64,{b64}"
     except Exception:
         log_best_effort_failure(logger, "pdf_thumbnail")
         return None
+
+
+async def _render_cover_bounded(data: bytes) -> Optional[str]:
+    """Ingest cover render under the shared cover semaphore (dashboard
+    + ingest renders together capped at two) and a timeout. Best
+    effort: a slow/failed cover never fails the ingest."""
+    from services.pad_cover import cover_semaphore
+
+    try:
+        return await _run_bounded(
+            render_pdf_cover, data,
+            semaphore=cover_semaphore,
+            timeout=_COVER_RENDER_TIMEOUT,
+            queue_timeout=10,
+            detail="Rendu de couverture trop long",
+        )
+    except HTTPException:
+        log_best_effort_failure(logger, "pdf_thumbnail_timeout")
+        return None
+
+
+async def _extract_pdf_bounded(data: bytes) -> tuple[str, str]:
+    """extract_pdf under the extraction semaphore + timeout; an
+    unreadable PDF is a 422, not a 500."""
+    try:
+        return await _run_bounded(
+            extract_pdf, data,
+            semaphore=_extract_semaphore,
+            timeout=_EXTRACT_TIMEOUT,
+            queue_timeout=60,
+            detail="Extraction du PDF trop longue, réessaie avec un fichier plus petit",
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(422, f"PDF illisible : {e}")
 
 
 @ingest_router.post("/pdf")
@@ -387,10 +645,10 @@ async def ingest_pdf(
 ):
     src_url = None
     filename = "document.pdf"
+    uploaded = file is not None
     if file is not None:
         data = await _read_upload_capped(file, _MAX_UPLOAD_BYTES)
         filename = file.filename or filename
-        src_url = _persist_pdf(data, user.id)
     elif url:
         src_url = url.strip()
         if not src_url.startswith(("http://", "https://")):
@@ -412,13 +670,18 @@ async def ingest_pdf(
     else:
         raise HTTPException(400, "Fournir un fichier PDF ou une URL")
 
-    title, text = await run_in_threadpool(extract_pdf, data)
+    title, text = await _extract_pdf_bounded(data)
     if not text.strip():
         raise HTTPException(
             422,
             "Aucun texte extractible (PDF probablement scanné — l'OCR n'est pas géré ici).",
         )
-    cover = await run_in_threadpool(render_pdf_cover, data)
+    if uploaded:
+        # Persist only a PDF that actually ingested (a failed extraction
+        # used to leave an orphan copy eating the quota), off the event
+        # loop: dedup/quota scan + write are blocking I/O.
+        src_url = await run_in_threadpool(_persist_pdf, data, user.id)
+    cover = await _render_cover_bounded(data)
     meta: dict[str, Any] = {"source_url": src_url, "filename": filename}
     if cover:
         meta["thumbnail"] = cover
@@ -550,6 +813,22 @@ def segments_to_markdown(segments: list[dict], group_every_seconds: float = 30.0
     return "\n".join(out)
 
 
+def _cap_segments(segments: list[dict], max_chars: int = _MAX_CHARS) -> list[dict]:
+    """Bound a transcript segment list by cumulative text length.
+
+    The markdown body was already sliced, but the raw segment list in
+    metadata was not: a multi-hour caption track shipped unbounded.
+    """
+    out: list[dict] = []
+    total = 0
+    for seg in segments:
+        total += len(seg.get("text") or "")
+        if total > max_chars:
+            break
+        out.append(seg)
+    return out
+
+
 def _pick_caption_track(info: dict) -> Optional[list]:
     """Best available caption track (manual > auto; fr/en preferred)."""
     for source in ("subtitles", "automatic_captions"):
@@ -593,14 +872,42 @@ def _is_youtube_url(url: str) -> bool:
     )
 
 
+def _ytdlp_base_opts() -> dict:
+    """Bounds every yt-dlp call shares: one video (never a playlist a
+    watch URL happens to carry), a socket timeout so a stalled origin
+    cannot hold the worker forever, and bounded retries."""
+    return {
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+        "socket_timeout": _YTDLP_SOCKET_TIMEOUT,
+        "retries": 2,
+        "fragment_retries": 2,
+    }
+
+
+def _check_youtube_duration(info: dict) -> None:
+    """Reject live streams and videos past the transcription cap
+    *before* any audio byte is downloaded."""
+    if info.get("is_live"):
+        raise ValueError(
+            "Les directs YouTube ne sont pas transcrits (durée non bornée)."
+        )
+    duration = info.get("duration")
+    if duration and float(duration) > _YT_MAX_DURATION_SECONDS:
+        raise ValueError(
+            f"Vidéo trop longue ({int(float(duration) // 60)} min, "
+            f"max {_YT_MAX_DURATION_SECONDS // 60} min pour la transcription)."
+        )
+
+
 def _extract_youtube_info(url: str) -> dict:
     """Blocking yt-dlp metadata extraction (run me in a threadpool)."""
     import yt_dlp
 
     opts = {
+        **_ytdlp_base_opts(),
         "skip_download": True,
-        "quiet": True,
-        "no_warnings": True,
         "writesubtitles": True,
         "writeautomaticsub": True,
         "subtitleslangs": ["fr", "en"],
@@ -641,7 +948,15 @@ async def ingest_youtube(body: IngestUrlRequest, _: UserSession = Depends(requir
     if not _is_youtube_url(url):
         raise HTTPException(400, "URL YouTube attendue")
     try:
-        info = await run_in_threadpool(_extract_youtube_info, url)
+        info = await _run_bounded(
+            _extract_youtube_info, url,
+            semaphore=_yt_info_semaphore,
+            timeout=_YT_INFO_TIMEOUT,
+            queue_timeout=30,
+            detail="Lecture de la vidéo trop longue, réessaie",
+        )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(502, f"Impossible de lire la vidéo : {e}")
 
@@ -656,7 +971,7 @@ async def ingest_youtube(body: IngestUrlRequest, _: UserSession = Depends(requir
 
     # Chapters — preserve start_time so the UI can jump to them and the
     # report generator can anchor its structure on them.
-    raw_chapters = info.get("chapters") or []
+    raw_chapters = (info.get("chapters") or [])[:500]
     chapters: list[dict] = []
     for c in raw_chapters:
         t = (c.get("title") or "").strip()
@@ -678,7 +993,10 @@ async def ingest_youtube(body: IngestUrlRequest, _: UserSession = Depends(requir
         cap_url, ext = _caption_fmt_url(track)
         if cap_url:
             try:
-                r = await get_public_url(cap_url, timeout=20, headers={"User-Agent": _UA})
+                r = await get_public_url(
+                    cap_url, timeout=20, headers={"User-Agent": _UA},
+                    max_bytes=16 * 1024 * 1024,
+                )
                 r.raise_for_status()
                 if ext == "json3":
                     payload = r.json()
@@ -690,6 +1008,7 @@ async def ingest_youtube(body: IngestUrlRequest, _: UserSession = Depends(requir
             except Exception:
                 transcript = ""
                 transcript_segments = []
+    transcript_segments = _cap_segments(transcript_segments)
 
     # Assemble the Markdown body. Timestamped transcript ([MM:SS] anchors) so
     # the report generator has verifiable source moments and the UI can turn
@@ -761,20 +1080,88 @@ def _get_whisper():
 
 
 def _download_audio(url: str) -> str:
-    """Download bestaudio to a temp file, return its path (caller cleans up)."""
+    """Download bestaudio to a temp file, return its path (caller cleans up).
+
+    Bounded before the first byte: metadata first (live / > 2 h
+    rejected without downloading), disk reservation for the worst
+    case, and yt-dlp's own max_filesize so a format larger than the
+    cap is never fetched. A failed download removes its temp dir
+    (it used to leak).
+    """
     import yt_dlp
 
     tmpdir = tempfile.mkdtemp(prefix="alcove_yt_")
     opts = {
+        **_ytdlp_base_opts(),
         "format": "bestaudio/best",
         "outtmpl": os.path.join(tmpdir, "audio.%(ext)s"),
-        "quiet": True,
-        "no_warnings": True,
-        "noplaylist": True,
+        "max_filesize": _YT_MAX_FILESIZE_BYTES,
     }
-    with yt_dlp.YoutubeDL(opts) as ydl:
-        info = ydl.extract_info(url, download=True)
-        return ydl.prepare_filename(info)
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+            _check_youtube_duration(info)
+            with _disk_reservation(_YT_MAX_FILESIZE_BYTES, tmpdir):
+                info = ydl.extract_info(url, download=True)
+            path = ydl.prepare_filename(info)
+        if not os.path.isfile(path) or os.path.getsize(path) > _YT_MAX_FILESIZE_BYTES:
+            raise ValueError(
+                "Audio de la vidéo trop volumineux pour la transcription "
+                f"(max {_YT_MAX_FILESIZE_BYTES // (1024 * 1024)} Mio)."
+            )
+        return path
+    except BaseException:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+        raise
+
+
+async def _download_audio_bounded(url: str) -> str:
+    """_download_audio under the download semaphore + total timeout.
+    Duration/size rejections surface as 422, disk quota as 507."""
+    try:
+        return await _run_bounded(
+            _download_audio, url,
+            semaphore=_download_semaphore,
+            timeout=_YT_DOWNLOAD_TIMEOUT,
+            queue_timeout=_DOWNLOAD_QUEUE_TIMEOUT,
+            detail="Téléchargement de l'audio trop long, réessaie",
+        )
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+def _probe_media_duration(path: str) -> Optional[float]:
+    """Container duration in seconds via PyAV metadata, or None.
+
+    Cheap header read (no decode): faster-whisper decodes the whole
+    file to 16 kHz float32 before transcribing (~460 MB for 2 h), so
+    the duration cap has to bite before that decode, not after.
+    PyAV ships with faster-whisper; any probe failure returns None
+    and the post-decode info.duration check remains as backstop.
+    """
+    try:
+        import av
+
+        with av.open(path) as container:
+            if container.duration:
+                return container.duration / 1_000_000
+            for stream in container.streams:
+                if stream.duration and stream.time_base:
+                    return float(stream.duration * stream.time_base)
+    except Exception:
+        log_best_effort_failure(logger, "media_duration_probe")
+        return None
+    return None
+
+
+def _check_transcribe_duration(duration: Optional[float]) -> None:
+    if duration and duration > _MAX_TRANSCRIBE_SECONDS:
+        raise ValueError(
+            f"Audio trop long ({int(duration // 60)} min, "
+            f"max {_MAX_TRANSCRIBE_SECONDS // 60} min pour la transcription)."
+        )
 
 
 def _run_whisper(path: str, diarize: bool = False) -> dict:
@@ -791,14 +1178,26 @@ def _run_whisper(path: str, diarize: bool = False) -> dict:
     pyannote isn't installed / no HF_TOKEN — the transcript still comes back,
     just without speaker labels.
     """
+    _check_transcribe_duration(_probe_media_duration(path))
     pipeline = _get_whisper()
     # `faster_whisper.Segment` is a NamedTuple: (start, end, text, ...)
     segments_iter, info = pipeline.transcribe(path, vad_filter=True, batch_size=16)
-    segments = [
-        {"start": float(s.start or 0.0), "end": float(s.end or 0.0), "text": s.text.strip()}
-        for s in segments_iter
-        if (s.text or "").strip()
-    ]
+    # Backstop for containers whose header lied or was unreadable.
+    _check_transcribe_duration(getattr(info, "duration", None))
+    segments = []
+    total_chars = 0
+    for seg in segments_iter:
+        text = (seg.text or "").strip()
+        if not text:
+            continue
+        total_chars += len(text)
+        if total_chars > _MAX_TRANSCRIPT_CHARS:
+            # Stopping iteration also stops the remaining decode work.
+            logger.warning("transcript truncated at %d chars", _MAX_TRANSCRIPT_CHARS)
+            break
+        segments.append(
+            {"start": float(seg.start or 0.0), "end": float(seg.end or 0.0), "text": text}
+        )
 
     diarized = False
     speaker_count = 0
@@ -838,6 +1237,26 @@ def _whisper_transcribe(url: str, diarize: bool = False) -> dict:
         shutil.rmtree(os.path.dirname(path), ignore_errors=True)
 
 
+async def _transcribe_bounded(path: str, diarize: bool = False) -> dict:
+    """Whisper under the serializing lock and a hard timeout.
+
+    The lock is held until the worker thread actually ends (see
+    _run_bounded), so a timed-out transcription cannot overlap the
+    next one on CPU. Duration rejections surface as 422.
+    """
+    try:
+        return await _run_bounded(
+            _run_whisper, path, diarize,
+            semaphore=_whisper_lock,
+            timeout=_WHISPER_TIMEOUT,
+            detail="Transcription trop longue, abandonnée",
+        )
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
 class TranscribeRequest(IngestUrlRequest):
     diarize: bool = False
 
@@ -863,8 +1282,16 @@ async def youtube_transcribe(body: TranscribeRequest, user: UserSession = Depend
     try:
         await charge_user(user.id)
         async with inference_slot(user.id):
-            async with _whisper_lock:
-                result = await run_in_threadpool(_whisper_transcribe, url, body.diarize)
+            # Download (bounded, parallel pool) outside the Whisper
+            # lock: holding the serial compute lock across a network
+            # download used to block every other transcription.
+            path = await _download_audio_bounded(url)
+            try:
+                result = await _transcribe_bounded(path, body.diarize)
+            finally:
+                shutil.rmtree(os.path.dirname(path), ignore_errors=True)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(502, f"Transcription échouée : {e}")
     if not result.get("transcript"):
@@ -874,9 +1301,13 @@ async def youtube_transcribe(body: TranscribeRequest, user: UserSession = Depend
 
 # ── Local audio/video upload — Whisper transcription ────────────────────────
 
-# Upload cap: raw camera footage runs several GB/hour, so default generously
-# (streaming write means large caps don't cost RAM — see _save_upload_capped).
-_MAX_MEDIA_BYTES = int(os.getenv("MEDIA_MAX_MB", "20000")) * 1024 * 1024  # default 20 GB
+# Upload cap (_MAX_MEDIA_BYTES, defined with the lot-E bounds above):
+# 2 GiB by default everywhere — router, upload-cap middleware and the
+# prod compose file now agree. The old 20 GiB code default only ever
+# applied where no env was set, i.e. exactly where a safe default
+# matters, and a <= 2 h transcription source fits well under 2 GiB.
+# Operators with raw camera footage raise MEDIA_MAX_MB explicitly;
+# concurrent spool is capped in services/upload_cap.py either way.
 _MEDIA_EXTS = {
     ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".wma",
     ".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v",
@@ -885,19 +1316,30 @@ _MEDIA_EXTS = {
 
 async def _save_upload_capped(file: UploadFile, max_bytes: int) -> tuple[str, str]:
     """Stream the upload to a temp file, aborting early past max_bytes (no full
-    in-memory buffering — matters here since inputs can be multi-GB videos)."""
+    in-memory buffering — matters here since inputs can be multi-GB videos).
+
+    Starlette already spooled the multipart body to disk before this
+    endpoint ran, so this copy is a *second* on-disk copy: reserve
+    its size against free disk before writing (507 if it would not
+    fit with the operator reserve), and refuse an over-cap declared
+    size without reading a byte.
+    """
+    size = getattr(file, "size", None)
+    if size is not None and size > max_bytes:
+        raise HTTPException(413, f"Fichier trop volumineux (max {max_bytes // 1_000_000} Mo).")
     ext = os.path.splitext(file.filename or "media")[1].lower()
     tmpdir = tempfile.mkdtemp(prefix="alcove_media_")
     path = os.path.join(tmpdir, f"media{ext}")
     total = 0
     try:
-        with open(path, "wb") as out:
-            while chunk := await file.read(1024 * 1024):
-                total += len(chunk)
-                if total > max_bytes:
-                    raise HTTPException(413, f"Fichier trop volumineux (max {max_bytes // 1_000_000} Mo).")
-                out.write(chunk)
-    except Exception:
+        with _disk_reservation(size if size is not None else max_bytes, tmpdir):
+            with open(path, "wb") as out:
+                while chunk := await file.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise HTTPException(413, f"Fichier trop volumineux (max {max_bytes // 1_000_000} Mo).")
+                    out.write(chunk)
+    except BaseException:
         shutil.rmtree(tmpdir, ignore_errors=True)
         raise
     logger.info("media upload saved: filename=%r bytes_received=%d on_disk=%d", file.filename, total, os.path.getsize(path))
@@ -926,12 +1368,19 @@ async def media_transcribe(
                 file.filename, file.content_type, diarize)
     if ext not in _MEDIA_EXTS:
         raise HTTPException(415, f"Format non supporté : {ext or 'inconnu'}")
+    if file.size is not None and file.size > _MAX_MEDIA_BYTES:
+        raise HTTPException(
+            413, f"Fichier trop volumineux (max {_MAX_MEDIA_BYTES // 1_000_000} Mo)."
+        )
+    # Charge before the multi-GB copy: an over-quota user should not
+    # get the disk work first and the refusal after.
+    await charge_user(user.id)
     tmpdir, path = await _save_upload_capped(file, _MAX_MEDIA_BYTES)
     try:
-        await charge_user(user.id)
         async with inference_slot(user.id):
-            async with _whisper_lock:
-                result = await run_in_threadpool(_run_whisper, path, diarize)
+            result = await _transcribe_bounded(path, diarize)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(502, f"Transcription échouée : {e}")
     finally:
@@ -945,10 +1394,13 @@ async def media_transcribe(
 # A direct audio file URL (mp3/m4a/ogg/…) or a podcast RSS feed URL (the
 # latest episode's <enclosure> is taken). Episode URLs behind trackers often
 # carry no extension, so unknown URLs are fetched once and sniffed by
-# Content-Type. Every fetch goes through get_public_url (SSRF-pinned, size
-# capped) — never a raw httpx/yt-dlp download of a user-supplied URL.
-# Honest limits: one episode per feed (the latest), no Apple/Spotify page
-# scraping (those need their APIs), audio held in memory under the cap.
+# Content-Type. Every fetch goes through the SSRF-pinned public_http
+# helpers — never a raw httpx/yt-dlp download of a user-supplied URL.
+# The episode itself streams straight to a temp file under the
+# download semaphore and a disk reservation taken before the fetch
+# (it used to sit in RAM, up to the 200 MiB cap, per concurrent
+# request). Honest limits: one episode per feed (the latest), no
+# Apple/Spotify page scraping (those need their APIs).
 
 _AUDIO_URL_EXTS = {".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".flac"}
 _FEED_EXTS = {".rss", ".xml", ".atom"}
@@ -957,7 +1409,7 @@ _AUDIO_CT_EXT = {
     "audio/aac": ".aac", "audio/ogg": ".ogg", "audio/opus": ".opus",
     "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/flac": ".flac",
 }
-_AUDIO_URL_MAX_BYTES = int(os.getenv("AUDIO_URL_MAX_MB", "200")) * 1024 * 1024
+# _AUDIO_URL_MAX_BYTES is defined with the lot-E bounds at the top.
 _FEED_MAX_BYTES = 5 * 1024 * 1024
 
 
@@ -1041,40 +1493,98 @@ def parse_podcast_feed(xml_bytes: bytes) -> Optional[dict]:
     return None
 
 
+async def _stream_audio_to(url: str, path: str) -> tuple[dict, int]:
+    """Stream one audio URL to ``path``. Returns (headers, bytes)."""
+    with open(path, "wb") as handle:
+        status, headers, written = await get_public_url_to_file(
+            url, handle, timeout=300, headers={"User-Agent": _UA},
+            max_bytes=_AUDIO_URL_MAX_BYTES,
+        )
+    if status >= 400:
+        raise HTTPException(
+            502, f"Impossible de récupérer l'audio (HTTP {status})"
+        )
+    return headers, written
+
+
 async def _fetch_audio_source(url: str) -> dict:
-    """Resolve + download an audio/podcast URL → {data, ext, title, …}."""
+    """Resolve + download an audio/podcast URL to a temp file.
+
+    Returns metadata plus {tmpdir, path, size}; the caller owns the
+    temp dir and must remove it. Bounded by the shared download
+    semaphore (queue deadline included) and a worst-case disk
+    reservation taken before the first fetch, so concurrent episode
+    downloads cannot fill the disk or each pin 200 MiB of RAM.
+    """
     kind = classify_audio_url(url)
+    async with _semaphore_slot(
+        _download_semaphore, _DOWNLOAD_QUEUE_TIMEOUT,
+        "Trop de téléchargements simultanés, réessaie dans un instant",
+    ):
+        tmpdir = tempfile.mkdtemp(prefix="alcove_audio_")
+        try:
+            with _disk_reservation(_AUDIO_URL_MAX_BYTES, tmpdir):
+                return await _fetch_audio_source_inner(url, kind, tmpdir)
+        except BaseException:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+            raise
+
+
+async def _fetch_audio_source_inner(url: str, kind: Optional[str], tmpdir: str) -> dict:
+    raw_path = os.path.join(tmpdir, "audio.bin")
+
+    def finish(meta: dict, ext: str, size: int) -> dict:
+        ext = ext if ext in _AUDIO_URL_EXTS else ".mp3"
+        path = os.path.join(tmpdir, f"audio{ext}")
+        os.replace(raw_path, path)
+        return {**meta, "tmpdir": tmpdir, "path": path, "size": size, "ext": ext}
+
     if kind == "feed":
         resp = await get_public_url(url, timeout=30, max_bytes=_FEED_MAX_BYTES)
         feed = parse_podcast_feed(resp.content)
         if feed is None:
             raise HTTPException(422, "Flux podcast illisible ou sans épisode audio.")
-        audio = await get_public_url(feed["audio_url"], timeout=300, max_bytes=_AUDIO_URL_MAX_BYTES)
-        return {**feed, "feed_url": url, "source_url": feed["audio_url"],
-                "data": audio.content,
-                "ext": _url_ext(feed["audio_url"]) or _AUDIO_CT_EXT.get(
-                    (audio.headers.get("content-type") or "").split(";")[0].strip(), ".mp3")}
-    resp = await get_public_url(url, timeout=300, max_bytes=_AUDIO_URL_MAX_BYTES)
-    ctype = (resp.headers.get("content-type") or "").split(";")[0].strip().lower()
-    if kind is None and ("xml" in ctype or resp.content[:200].lstrip().startswith(b"<")):
-        feed = parse_podcast_feed(resp.content)
-        if feed is not None:
-            audio = await get_public_url(feed["audio_url"], timeout=300, max_bytes=_AUDIO_URL_MAX_BYTES)
-            return {**feed, "feed_url": url, "source_url": feed["audio_url"],
-                    "data": audio.content,
-                    "ext": _url_ext(feed["audio_url"]) or ".mp3"}
-    if kind is None and not (ctype.startswith("audio/") or ctype == "application/octet-stream"):
-        raise HTTPException(
-            415,
-            "URL ni audio direct ni flux podcast RSS. Colle le lien du fichier "
-            "audio (.mp3, .m4a…) ou du flux RSS du podcast.",
+        headers, written = await _stream_audio_to(feed["audio_url"], raw_path)
+        ctype = (headers.get("content-type") or "").split(";")[0].strip().lower()
+        return finish(
+            {**feed, "feed_url": url, "source_url": feed["audio_url"]},
+            _url_ext(feed["audio_url"]) or _AUDIO_CT_EXT.get(ctype, ".mp3"),
+            written,
         )
-    return {
-        "title": _title_from_audio_url(url), "author": "", "description": "",
-        "upload_date": "", "feed_url": None, "source_url": url,
-        "data": resp.content,
-        "ext": _url_ext(url) or _AUDIO_CT_EXT.get(ctype, ".mp3"),
-    }
+
+    headers, written = await _stream_audio_to(url, raw_path)
+    ctype = (headers.get("content-type") or "").split(";")[0].strip().lower()
+    if kind is None:
+        with open(raw_path, "rb") as handle:
+            head = handle.read(200)
+        if "xml" in ctype or head.lstrip().startswith(b"<"):
+            # Sniffed a feed: only parse it under the feed cap, never
+            # as a 200 MiB XML document.
+            feed = None
+            if written <= _FEED_MAX_BYTES:
+                with open(raw_path, "rb") as handle:
+                    feed = parse_podcast_feed(handle.read())
+            if feed is not None:
+                headers, written = await _stream_audio_to(feed["audio_url"], raw_path)
+                return finish(
+                    {**feed, "feed_url": url, "source_url": feed["audio_url"]},
+                    _url_ext(feed["audio_url"]) or ".mp3",
+                    written,
+                )
+        if not (ctype.startswith("audio/") or ctype == "application/octet-stream"):
+            raise HTTPException(
+                415,
+                "URL ni audio direct ni flux podcast RSS. Colle le lien du fichier "
+                "audio (.mp3, .m4a…) ou du flux RSS du podcast.",
+            )
+    return finish(
+        {
+            "title": _title_from_audio_url(url), "author": "", "description": "",
+            "upload_date": "", "feed_url": None, "source_url": url,
+        },
+        _url_ext(url) or _AUDIO_CT_EXT.get(ctype, ".mp3"),
+        written,
+    )
 
 
 class AudioIngestRequest(TranscribeRequest):
@@ -1096,23 +1606,18 @@ async def ingest_audio(body: AudioIngestRequest, user: UserSession = Depends(req
     if not url.startswith(("http://", "https://")):
         raise HTTPException(400, "URL http(s) attendue")
     source = await _fetch_audio_source(url)
-    if not source["data"]:
-        raise HTTPException(422, "Fichier audio vide")
-    tmpdir = tempfile.mkdtemp(prefix="alcove_audio_")
-    path = os.path.join(tmpdir, f"audio{source['ext'] if source['ext'] in _AUDIO_URL_EXTS else '.mp3'}")
     try:
-        with open(path, "wb") as fh:
-            fh.write(source["data"])
+        if not source["size"]:
+            raise HTTPException(422, "Fichier audio vide")
         await charge_user(user.id)
         async with inference_slot(user.id):
-            async with _whisper_lock:
-                result = await run_in_threadpool(_run_whisper, path, body.diarize)
+            result = await _transcribe_bounded(source["path"], body.diarize)
     except HTTPException:
         raise
     except Exception as e:
         raise HTTPException(502, f"Transcription échouée : {e}")
     finally:
-        shutil.rmtree(tmpdir, ignore_errors=True)
+        shutil.rmtree(source["tmpdir"], ignore_errors=True)
     segments = result.get("segments") or []
     if not result.get("transcript"):
         raise HTTPException(422, "Transcription vide")
@@ -1160,12 +1665,52 @@ _MARKITDOWN_EXT = {
 }
 
 
+# Office/ebook formats that are zip containers: the 25 MiB upload cap
+# says nothing about the expanded size markitdown will parse.
+_ZIP_CONTAINER_EXTS = {".docx", ".pptx", ".xlsx", ".epub"}
+
+
+def _check_zip_expansion(data: bytes, filename: str) -> None:
+    """Reject zip bombs before markitdown expands them.
+
+    Bounds entry count, total uncompressed size, and (for large
+    expansions) the compression ratio, from the central directory —
+    no entry is decompressed to decide. Raises RuntimeError (→ 422).
+    """
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in _ZIP_CONTAINER_EXTS:
+        return
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            infos = archive.infolist()
+    except zipfile.BadZipFile as e:
+        raise RuntimeError(f"Archive {ext} illisible : {e}") from e
+    if len(infos) > _ZIP_MAX_ENTRIES:
+        raise RuntimeError(
+            f"Archive trop complexe ({len(infos)} entrées, max {_ZIP_MAX_ENTRIES})."
+        )
+    uncompressed = sum(info.file_size for info in infos)
+    if uncompressed > _ZIP_MAX_UNCOMPRESSED_BYTES:
+        raise RuntimeError(
+            "Archive trop volumineuse une fois décompressée "
+            f"({uncompressed // (1024 * 1024)} Mio, "
+            f"max {_ZIP_MAX_UNCOMPRESSED_BYTES // (1024 * 1024)} Mio)."
+        )
+    ratio = uncompressed / max(1, len(data))
+    if uncompressed > 10 * 1024 * 1024 and ratio > _ZIP_MAX_RATIO:
+        raise RuntimeError(
+            f"Archive suspecte (ratio de compression {ratio:.0f}:1)."
+        )
+
+
 def _markitdown_convert(data: bytes, filename: str) -> tuple[str, str]:
     """Blocking: run markitdown on an in-memory file. Returns (title, markdown).
 
     Raises RuntimeError with a human message when the input can't be handled —
-    caller turns that into an HTTP 422.
+    caller turns that into an HTTP 422. Output is capped at _MAX_CHARS
+    here, not only sliced by the caller after the fact.
     """
+    _check_zip_expansion(data, filename)
     try:
         from markitdown import MarkItDown
     except ImportError as e:
@@ -1189,8 +1734,10 @@ def _markitdown_convert(data: bytes, filename: str) -> tuple[str, str]:
             os.unlink(tmp_path)
         except OSError:
             logger.debug("Could not unlink temp file %s", tmp_path, exc_info=True)
-    title = (getattr(result, "title", None) or "").strip() or filename
+    title = ((getattr(result, "title", None) or "").strip() or filename)[:500]
     text = (getattr(result, "text_content", None) or "").strip()
+    if len(text) > _MAX_CHARS:
+        text = text[:_MAX_CHARS] + "\n\n*[contenu tronqué]*"
     return title, text
 
 
@@ -1215,13 +1762,13 @@ async def ingest_file(
 
     if ext == ".pdf":
         # Delegate to the existing PDF extractor for consistent behavior.
-        title, text = await run_in_threadpool(extract_pdf, data)
+        title, text = await _extract_pdf_bounded(data)
         if not text.strip():
             raise HTTPException(
                 422,
                 "Aucun texte extractible du PDF (probablement scanné — OCR non géré).",
             )
-        stored_url = _persist_pdf(data, user.id)
+        stored_url = await run_in_threadpool(_persist_pdf, data, user.id)
         return {
             "title": title or filename,
             "markdown": text[:_MAX_CHARS],
@@ -1237,7 +1784,15 @@ async def ingest_file(
         )
 
     try:
-        title, text = await run_in_threadpool(_markitdown_convert, data, filename)
+        title, text = await _run_bounded(
+            _markitdown_convert, data, filename,
+            semaphore=_extract_semaphore,
+            timeout=_EXTRACT_TIMEOUT,
+            queue_timeout=60,
+            detail="Conversion du fichier trop longue, réessaie avec un fichier plus petit",
+        )
+    except HTTPException:
+        raise
     except RuntimeError as e:
         raise HTTPException(422, str(e))
 
