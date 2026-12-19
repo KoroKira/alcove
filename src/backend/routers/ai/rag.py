@@ -21,14 +21,19 @@ embedding into the app process (see the related-pads section). The
 old streaming index-all and rag-chat endpoints were deleted; the
 client orchestrates their loop now."""
 
+import base64
+import binascii
+import json
 import logging
 import math
+from datetime import datetime
 from uuid import UUID
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
+from sqlalchemy import and_ as sa_and, func as sa_func, or_ as sa_or
 from sqlalchemy import select as sa_select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -92,29 +97,139 @@ async def indexable_text(
     }
 
 
+# Indexable-list page bounds (2026-12-19 robustness lot). The
+# endpoint used to return every readable pad's extracted text in
+# one JSON body (1.39 GB on the real 5,320-pad library), loaded
+# whole into RAM on both sides. It now pages by cursor over
+# (created_at, id) -- the legacy listing order -- with a page
+# bounded by pad count AND extracted-text bytes (a page always
+# holds at least one pad, however large). The response keeps the
+# legacy {"pads": [...]} shape and adds "next_cursor" (null on
+# the last page) and "total" (readable pad count, for progress);
+# the frontend reindex loop follows next_cursor until null.
+INDEXABLE_PAGE_DEFAULT_LIMIT = 50
+INDEXABLE_PAGE_MAX_LIMIT = 200
+INDEXABLE_PAGE_MAX_TEXT_BYTES = 8 * 1024 * 1024
+_INDEXABLE_FETCH_BATCH = 5
+
+
+def _encode_indexable_cursor(created_at, pad_id) -> str:
+    raw = json.dumps(
+        [created_at.isoformat() if created_at else None, str(pad_id)]
+    ).encode()
+    return base64.urlsafe_b64encode(raw).decode()
+
+
+def _decode_indexable_cursor(cursor: str):
+    try:
+        created_raw, pad_raw = json.loads(
+            base64.urlsafe_b64decode(cursor.encode())
+        )
+        created_at = (
+            datetime.fromisoformat(created_raw) if created_raw else None
+        )
+        return created_at, UUID(pad_raw)
+    except (ValueError, TypeError, binascii.Error) as exc:
+        raise HTTPException(400, "invalid cursor") from exc
+
+
 @router.get("/rag/indexable-list")
 async def indexable_list(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
     workspace_id: Optional[UUID] = None,
+    cursor: Optional[str] = None,
+    limit: int = Query(
+        default=INDEXABLE_PAGE_DEFAULT_LIMIT,
+        ge=1,
+        le=INDEXABLE_PAGE_MAX_LIMIT,
+    ),
 ):
-    """List the caller's pads with their indexable text. Used by the
-    "Réindexer tout" button so the client can loop through everything without
-    N+1 round-trips against /rag/indexable-text/{id}."""
+    """One page of the caller's pads with their indexable text.
+
+    Used by the "Réindexer tout" button, which loops on
+    ``next_cursor`` until it is null, indexing each page before
+    fetching the next -- neither side ever holds the whole
+    library. Same readable boundary, order and per-pad shape as
+    the legacy unpaginated list.
+    """
     scope = await _workspace_scope(session, user.id, workspace_id)
-    pads = await PadQueryService(session).list_accessible_stores(
-        user.id, workspace_id=scope
-    )
-    return {
-        "pads": [
-            {
-                "pad_id": str(p.id),
-                "display_name": p.display_name,
-                "text": extract_text_from_pad(p),
-            }
-            for p in pads
+    readable = PadQueryService.readable_filter(user.id, scope)
+    total = (await session.execute(
+        sa_select(sa_func.count()).select_from(PadStore).where(readable)
+    )).scalar_one()
+
+    stmt = sa_select(PadStore.id, PadStore.created_at).where(readable)
+    if cursor:
+        cursor_created, cursor_id = _decode_indexable_cursor(cursor)
+        if cursor_created is None:
+            stmt = stmt.where(sa_and(
+                PadStore.created_at.is_(None), PadStore.id > cursor_id
+            ))
+        else:
+            # PostgreSQL sorts NULL created_at last, so null rows
+            # are still ahead of a non-null cursor.
+            stmt = stmt.where(sa_or(
+                PadStore.created_at > cursor_created,
+                sa_and(
+                    PadStore.created_at == cursor_created,
+                    PadStore.id > cursor_id,
+                ),
+                PadStore.created_at.is_(None),
+            ))
+    # One extra id tells whether another page exists, without
+    # fetching its text.
+    page_rows = (await session.execute(
+        stmt.order_by(PadStore.created_at, PadStore.id).limit(limit + 1)
+    )).all()
+    has_more = len(page_rows) > limit
+    page_rows = page_rows[:limit]
+
+    pads = []
+    text_bytes = 0
+    last_included = None
+    for start in range(0, len(page_rows), _INDEXABLE_FETCH_BATCH):
+        batch = page_rows[start:start + _INDEXABLE_FETCH_BATCH]
+        stores = (await session.execute(
+            sa_select(PadStore).where(
+                PadStore.id.in_([row.id for row in batch])
+            )
+        )).scalars().all()
+        by_id = {store.id: store for store in stores}
+        # Keep row/store pairs aligned even if a pad vanished
+        # between the id page and this fetch.
+        ordered = [
+            (row, by_id[row.id]) for row in batch if row.id in by_id
         ]
-    }
+
+        def extract(pairs=ordered):
+            return [
+                {
+                    "pad_id": str(store.id),
+                    "display_name": store.display_name,
+                    "text": extract_text_from_pad(store),
+                }
+                for _row, store in pairs
+            ]
+
+        entries = await run_in_threadpool(extract)
+        for (row, _store), entry in zip(ordered, entries):
+            pads.append(entry)
+            text_bytes += len(entry["text"].encode("utf-8"))
+            last_included = row
+            if text_bytes >= INDEXABLE_PAGE_MAX_TEXT_BYTES:
+                break
+        if text_bytes >= INDEXABLE_PAGE_MAX_TEXT_BYTES:
+            break
+
+    next_cursor = None
+    if last_included is not None and (
+        has_more or len(pads) < len(page_rows)
+    ):
+        next_cursor = _encode_indexable_cursor(
+            last_included.created_at, last_included.id
+        )
+    return {"pads": pads, "next_cursor": next_cursor, "total": total}
 
 
 # ── Embedding persistence (client → server) ────────────────────────────────
@@ -234,6 +349,8 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
     from application.pads import execute_rows_with_timeout as _rows_timeout
 
     def chunk_stmt(indexed):
+        from sqlalchemy import text as _sa_text
+
         stmt = (
             sa_select(PadEmbedding.pad_id, PadEmbedding.chunk_text,
                       PadStore.display_name)
@@ -242,9 +359,16 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
                    or_(*[PadEmbedding.chunk_text.op("~*")(p) for p in patterns]))
             .limit(500)
         )
+        # Deterministic LIMIT 500 truncation on both paths: heap
+        # (ctid) order, the order the legacy seq scan was assumed
+        # to feed. Without it a parallel seq scan / join reordering
+        # truncates a different 500 rows than the indexed path
+        # (observed in CI once the pads table grew). PostgreSQL
+        # only: ctid does not exist on SQLite harnesses.
+        bind = session.get_bind()
+        if bind is not None and bind.dialect.name == "postgresql":
+            stmt = stmt.order_by(_sa_text("pad_embeddings.ctid"))
         if indexed:
-            from sqlalchemy import text as _sa_text
-
             stmt = stmt.where(or_(*[
                 PadEmbedding.chunk_text_folded.like(
                     "%" + t.replace("\\", "\\\\")
@@ -253,7 +377,7 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
                     escape="\\",
                 )
                 for t in terms
-            ])).order_by(_sa_text("pad_embeddings.ctid"))
+            ]))
         return stmt
 
     indexable = all(

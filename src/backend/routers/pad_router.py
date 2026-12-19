@@ -1270,20 +1270,38 @@ async def pad_by_source(
     from services.provenance import canonical_url
 
     target = canonical_url(url)
-    stmt = sa_select(PadStore).where(
+    # Metadata projection only (2026-12-19 robustness lot): this
+    # used to load the full `data` of every sourced pad (4,906 on
+    # the real library) to compare URLs. Stream the five columns
+    # the answer needs and stop at the first canonical match, in
+    # the same unspecified row order as before.
+    stmt = sa_select(
+        PadStore.id,
+        PadStore.display_name,
+        PadStore.source_url,
+        PadStore.source_type,
+        PadStore.ingested_at,
+    ).where(
         PadStore.owner_id == user.id,
         PadStore.source_url.is_not(None),
         PadStore.deleted_at.is_(None),
     )
-    for pad in (await session.execute(stmt)).scalars().all():
-        if pad.source_url and canonical_url(pad.source_url) == target:
-            return {
-                "exists": True,
-                "pad_id": str(pad.id),
-                "display_name": pad.display_name,
-                "source_type": pad.source_type,
-                "ingested_at": pad.ingested_at.isoformat() if pad.ingested_at else None,
-            }
+    result = await session.stream(stmt.execution_options(yield_per=500))
+    try:
+        async for row in result:
+            if row.source_url and canonical_url(row.source_url) == target:
+                return {
+                    "exists": True,
+                    "pad_id": str(row.id),
+                    "display_name": row.display_name,
+                    "source_type": row.source_type,
+                    "ingested_at": (
+                        row.ingested_at.isoformat()
+                        if row.ingested_at else None
+                    ),
+                }
+    finally:
+        await result.close()
     return {"exists": False}
 
 
@@ -1588,33 +1606,96 @@ async def get_backlinks(
         # content ([[a]b]]) while never appearing as a wikilink
         # group (groups cannot contain ]), so the stored groups
         # cannot decide this rare case (17 such names on the real
-        # library). Keep the exact legacy content scan for it,
-        # bounded to readable document pads.
-        from database.models.pad_model import PadStore as _PadStore
+        # library). The exact legacy pattern stays the authority,
+        # but candidates are prefiltered in SQL on the materialized
+        # search_text (2026-12-19 robustness lot: this used to load
+        # the full `data` of every readable document pad) and
+        # verified in batches off the event loop.
+        from sqlalchemy import and_ as _and
 
-        stmt = (
-            sa_select(
-                _PadStore.id, _PadStore.display_name, _PadStore.pad_type,
-                _PadStore.data,
-            )
-            .where(
-                PadQueryService.readable_filter(user.id),
-                _PadStore.pad_type == "document",
-            )
-            .order_by(_PadStore.created_at)
-        )
-        for pad_id_row, display_name, pad_type, data in (
-            await session.execute(stmt)
-        ).all():
-            if pad_id_row == pad_id:
-                continue
-            content = data.get("content", "") if isinstance(data, dict) else ""
-            if isinstance(content, str) and content and pattern.search(content):
-                backlinks.append({
-                    "id": str(pad_id_row),
-                    "display_name": display_name,
-                    "pad_type": pad_type or "canvas",
-                })
+        from application.pads import search_text_expression
+        from database.models.pad_model import PadStore as _PadStore
+        from services.pad_search import like_pattern, unsafe_prefilter_fragments
+
+        service = PadQueryService(session)
+        literal = f"[[{target_name}]]"
+        fragments = unsafe_prefilter_fragments(literal)
+        # A literal with no trustworthy fragment (only separators
+        # and brackets, e.g. "[[ ]]") keeps a bounded streaming
+        # scan over readable document ids, batch by batch.
+        if fragments:
+            if await service._search_text_materialized():
+                search_column = _PadStore.search_text
+            else:
+                search_column = search_text_expression()
+            prefilter = _and(*[
+                search_column.like(like_pattern(fragment), escape="\\")
+                for fragment in fragments
+            ])
+            candidate_ids = list((await session.execute(
+                sa_select(_PadStore.id).where(
+                    PadQueryService.readable_filter(user.id),
+                    _PadStore.pad_type == "document",
+                    prefilter,
+                ).order_by(_PadStore.created_at, _PadStore.id)
+            )).scalars().all())
+            batches = [
+                candidate_ids[start:start + 20]
+                for start in range(0, len(candidate_ids), 20)
+            ]
+        else:
+            batches = None  # streamed below
+
+        async def verify_batch(batch_ids):
+            rows = (await session.execute(
+                sa_select(
+                    _PadStore.id, _PadStore.display_name,
+                    _PadStore.pad_type, _PadStore.data,
+                ).where(_PadStore.id.in_(batch_ids))
+            )).all()
+            by_id = {row.id: row for row in rows}
+
+            def scan():
+                found = []
+                for row_id in batch_ids:
+                    row = by_id.get(row_id)
+                    if row is None or row_id == pad_id:
+                        continue
+                    data = row.data
+                    content = (
+                        data.get("content", "")
+                        if isinstance(data, dict) else ""
+                    )
+                    if (
+                        isinstance(content, str) and content
+                        and pattern.search(content)
+                    ):
+                        found.append({
+                            "id": str(row_id),
+                            "display_name": row.display_name,
+                            "pad_type": row.pad_type or "canvas",
+                        })
+                return found
+
+            return await run_in_threadpool(scan)
+
+        if batches is not None:
+            for batch_ids in batches:
+                backlinks.extend(await verify_batch(batch_ids))
+        else:
+            offset = 0
+            while True:
+                batch_ids = list((await session.execute(
+                    sa_select(_PadStore.id).where(
+                        PadQueryService.readable_filter(user.id),
+                        _PadStore.pad_type == "document",
+                    ).order_by(_PadStore.created_at, _PadStore.id)
+                    .offset(offset).limit(20)
+                )).scalars().all())
+                if not batch_ids:
+                    break
+                offset += len(batch_ids)
+                backlinks.extend(await verify_batch(batch_ids))
         return {"backlinks": backlinks}
 
     for r in rows:

@@ -782,7 +782,10 @@ async def resolve_share_link(
     if len(pads) == 1:
         from domain.pad import Pad
 
-        domain_pad = await Pad.get_by_id(session, pads[0].id, fresh_store=pads[0])
+        # No fresh_store: a folder listing returns summary-only
+        # pads (data deferred), so the one pad whose content is
+        # shown is fetched whole here.
+        domain_pad = await Pad.get_by_id(session, pads[0].id)
         if domain_pad is not None:
             content = {
                 "pad_id": str(pads[0].id),

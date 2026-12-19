@@ -51,6 +51,7 @@ inline bound, and any three-way merge — conflicts are reported,
 never auto-resolved server-side.
 """
 
+import asyncio
 import base64
 import binascii
 import hashlib
@@ -347,34 +348,57 @@ def manifest_entry(pad: Any, markdown: str, path: Optional[str] = None) -> dict[
     }
 
 
+def _manifest_entry_for(pad: Any) -> Optional[dict[str, Any]]:
+    """One pad's manifest entry, or None when not syncable.
+
+    The Markdown is hashed and scanned for attachments here and
+    then dropped: callers keep only the small entry, never the
+    content (2026-12-19 robustness lot: the manifest used to hold
+    every document pad's Markdown in RAM at once).
+    """
+    markdown = markdown_of(pad)
+    if markdown is None:
+        return None
+    return manifest_entry(pad, markdown)
+
+
+def _sort_manifest_entries(
+    entries: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Sort entries by path and disambiguate path collisions.
+
+    Deterministic short pad-id suffix on the later entries, so a
+    plugin writing files by path never overwrites one pad with
+    another. ``pad_id`` remains the identity; ``path`` is a hint.
+    """
+    entries.sort(key=lambda entry: (entry["path"].lower(), entry["pad_id"]))
+    seen: set[str] = set()
+    for entry in entries:
+        path = entry["path"]
+        if path.lower() in seen:
+            stem = path[: -len(".md")]
+            path = f"{stem} ({entry['pad_id'][:8]}).md"
+            suffix = 2
+            while path.lower() in seen:
+                path = f"{stem} ({entry['pad_id'][:8]}-{suffix}).md"
+                suffix += 1
+            entry["path"] = path
+        seen.add(path.lower())
+    return entries
+
+
 def build_manifest(pads: Iterable[Any]) -> list[dict[str, Any]]:
     """Manifest entries for syncable pads, sorted by path.
 
-    Path collisions (two pads, same folder + name) are disambiguated
-    deterministically with a short pad-id suffix on the later entries,
-    so a plugin writing files by path never overwrites one pad with
-    another. ``pad_id`` remains the identity; ``path`` is a hint.
+    Consumes ``pads`` one at a time; only the entries (hash, size,
+    attachment inventory) are retained, never the Markdown.
     """
     entries = []
-    seen: set[str] = set()
-    syncable = []
     for pad in pads:
-        markdown = markdown_of(pad)
-        if markdown is not None:
-            syncable.append((pad, markdown))
-    syncable.sort(key=lambda item: (vault_path(item[0]).lower(), str(item[0].id)))
-    for pad, markdown in syncable:
-        path = vault_path(pad)
-        if path.lower() in seen:
-            stem = path[: -len(".md")]
-            path = f"{stem} ({str(pad.id)[:8]}).md"
-            suffix = 2
-            while path.lower() in seen:
-                path = f"{stem} ({str(pad.id)[:8]}-{suffix}).md"
-                suffix += 1
-        seen.add(path.lower())
-        entries.append(manifest_entry(pad, markdown, path=path))
-    return entries
+        entry = _manifest_entry_for(pad)
+        if entry is not None:
+            entries.append(entry)
+    return _sort_manifest_entries(entries)
 
 
 class ObsidianSyncService:
@@ -397,8 +421,44 @@ class ObsidianSyncService:
             )
             .order_by(PadStore.created_at)
         )
-        pads = list((await self.session.execute(stmt)).scalars().all())
-        entries = build_manifest(pads)
+        # Stream in batches (2026-12-19 robustness lot): hashing +
+        # attachment scanning a whole library's Markdown used to
+        # load every document pad's `data` at once and run on the
+        # event loop. Now at most one batch of pads is resident,
+        # its entries are computed off the event loop, and only
+        # the small entries accumulate.
+        entries: list[dict[str, Any]] = []
+        batch: list[Any] = []
+
+        async def flush(batch_pads: list[Any]) -> None:
+            def build() -> list[dict[str, Any]]:
+                built = []
+                for pad in batch_pads:
+                    entry = _manifest_entry_for(pad)
+                    if entry is not None:
+                        built.append(entry)
+                return built
+
+            entries.extend(await asyncio.to_thread(build))
+
+        result = await self.session.stream(
+            stmt.execution_options(yield_per=50)
+        )
+        try:
+            async for pad in result.scalars():
+                batch.append(pad)
+                if len(batch) >= 20:
+                    await flush(batch)
+                    batch = []
+                    # Detach the flushed batch so the session
+                    # identity map does not retain every pad's
+                    # data for the whole manifest.
+                    self.session.expunge_all()
+            if batch:
+                await flush(batch)
+        finally:
+            await result.close()
+        entries = _sort_manifest_entries(entries)
         return {
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "count": len(entries),

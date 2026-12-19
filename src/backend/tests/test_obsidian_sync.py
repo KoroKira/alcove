@@ -57,14 +57,40 @@ class FakeResult:
         return self._rows[0] if self._rows else None
 
 
+class FakeStream:
+    """Async-iterable stand-in for session.stream() (manifest)."""
+
+    def __init__(self, rows):
+        self._rows = rows
+
+    def scalars(self):
+        return self
+
+    async def close(self):
+        pass
+
+    def __aiter__(self):
+        async def gen():
+            for row in self._rows:
+                yield row
+
+        return gen()
+
+
 class FakeSession:
-    """Returns queued row lists, one per execute() call."""
+    """Returns queued row lists, one per execute()/stream() call."""
 
     def __init__(self, *results):
         self._results = list(results)
 
     async def execute(self, _stmt):
         return FakeResult(self._results.pop(0))
+
+    async def stream(self, _stmt):
+        return FakeStream(self._results.pop(0))
+
+    def expunge_all(self):
+        pass
 
 
 class FakeWrites:
