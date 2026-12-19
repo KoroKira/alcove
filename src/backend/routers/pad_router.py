@@ -114,10 +114,20 @@ class GraphNode(TypedDict):
     tags: List[str]
 
 
+class GraphConcept(TypedDict):
+    label: str
+    kind: str  # "content" -- term literally present in member bodies
+    count: int
+    member_ids: List[str]
+
+
 class GraphResponse(TypedDict, total=False):
     nodes: List[GraphNode]
     edges: List[GraphEdge]
     indexed_nodes: int
+    concepts: List[GraphConcept]
+    truncated: bool
+    limit: int
 
 
 class ActivityResponse(TypedDict):
@@ -1028,7 +1038,35 @@ async def get_knowledge_graph(
     except Exception:
         log_best_effort_failure(logger, "semantic_graph_edges")
 
+    # Shared content concepts (#341): aggregate the materialised
+    # per-pad candidate terms (services.content_terms) over the
+    # already-capped node set. Bounded by construction (<= 18
+    # concepts, <= 80 member ids each, exact counts), no content
+    # scan, no invented label: a concept exists only if at least
+    # three pads in scope literally contain the word. Labels the
+    # client will already draw from tags/title terms are excluded
+    # server-side only for exact tag matches; the client dedupes
+    # the rest when merging concept sources.
+    concepts = []
+    try:
+        from services.content_terms import aggregate_content_concepts
+
+        tag_labels = {
+            str(tag).lstrip("#")
+            for r in rows for tag in (r.get("tags") or [])
+        }
+        concepts = aggregate_content_concepts(
+            [
+                {"id": r["id"], "content_terms": r.get("content_terms")}
+                for r in rows
+            ],
+            exclude_labels=tag_labels,
+        )
+    except Exception:
+        log_best_effort_failure(logger, "content_concepts")
+
     return {"nodes": nodes, "edges": edges, "indexed_nodes": indexed_nodes,
+            "concepts": concepts,
             "truncated": truncated, "limit": limit}
 
 @pad_router.get("/previews")

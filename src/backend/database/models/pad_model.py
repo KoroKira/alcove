@@ -177,6 +177,22 @@ class PadStore(Base, BaseModel):
     wikilinks_computed = Column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
+    # Content terms materialized (2026-12-20, Gitea #341): the top
+    # salient terms of the pad body (services.content_terms, <= 16
+    # folded candidate terms), maintained by the debounced indexing
+    # pass that already chunks the text for the RAG index -- never by
+    # a graph-open scan (5,320 pads / 1.37 G content characters).
+    # The graph aggregates these small arrays into shared concept
+    # pills ("fromage" linking the recipes whose bodies contain the
+    # word); every label literally occurs in its member pads.
+    # content_terms_computed=false means "not extracted yet"
+    # (pre-migration row): the bounded startup backfill fills it in,
+    # and the graph simply has no content concept for that pad until
+    # then -- no legacy content scan fallback, by design.
+    content_terms = Column(ARRAY(Text), nullable=True, default=None)
+    content_terms_computed = Column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     # Search text materialized (2026-12-19, common-word lot): the
     # exact expression application.pads.search_text_expression()
     # builds per query -- lower(document content), lower(data::text)

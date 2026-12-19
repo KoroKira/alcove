@@ -105,6 +105,14 @@ async def index_pad(pad_id: UUID, session_factory: Any = None) -> str:
         if pad is None or pad.deleted_at is not None:
             return "skipped"
         text = extract_text_from_pad(SimpleNamespace(pad_type=pad.pad_type, data=pad.data))
+        # Content terms for graph concepts (#341): extracted in the
+        # same debounced pass, purely locally, and persisted even if
+        # Ollama is unavailable below -- concepts must not depend on
+        # the embedding service being up.
+        from services.content_terms import extract_content_terms
+
+        pad.content_terms = extract_content_terms(text)
+        pad.content_terms_computed = True
         chunks = chunk_text(text)[:_max_chunks()]
         if not chunks:
             await PadEmbedding.delete_for_pad(session, pad_id)
@@ -116,7 +124,10 @@ async def index_pad(pad_id: UUID, session_factory: Any = None) -> str:
             for chunk in chunks:
                 vector = await embed(chunk, client)
                 if vector is None:
-                    return "unavailable"   # keep whatever index already exists
+                    # Keep whatever embedding index already exists,
+                    # but the content terms above are still valid.
+                    await session.commit()
+                    return "unavailable"
                 vectors.append(vector)
         await PadEmbedding.upsert_chunks(
             session, pad_id, [(i, c, v) for i, (c, v) in enumerate(zip(chunks, vectors))],
@@ -222,9 +233,68 @@ async def backfill_unindexed(
     return counts
 
 
+CONTENT_TERMS_BACKFILL_LIMIT = 200  # pads per start; resumable via the flag
+
+
+async def backfill_content_terms(
+    session_factory: Any = None,
+    limit: int = CONTENT_TERMS_BACKFILL_LIMIT,
+) -> dict:
+    """Fill ``content_terms`` for pads that predate #341, bounded.
+
+    One batch per call (startup schedules one batch; the operator
+    script loops it). Resumable by construction: only rows with
+    ``content_terms_computed=false`` are touched, each batch commits,
+    and a crash simply redoes the uncommitted batch. Never modifies
+    pad content, never scans at graph-open time. Extraction itself
+    is capped per pad (services.content_terms.MAX_SCAN_CHARS).
+    """
+    from sqlalchemy import select
+    from database.database import async_session
+    from database.models import PadStore
+    from services.content_terms import extract_content_terms
+    from services.rag_indexer import extract_text_from_pad
+
+    factory = session_factory or async_session
+    async with factory() as session:
+        pad_ids = (await session.execute(
+            select(PadStore.id)
+            .where(
+                PadStore.deleted_at.is_(None),
+                PadStore.content_terms_computed.is_(False),
+            )
+            .order_by(PadStore.updated_at.desc())
+            .limit(max(1, limit))
+        )).scalars().all()
+        done = 0
+        for pad_id in pad_ids:
+            pad = await session.get(PadStore, pad_id)
+            if pad is None or pad.deleted_at is not None:
+                continue
+            try:
+                text = extract_text_from_pad(
+                    SimpleNamespace(pad_type=pad.pad_type, data=pad.data)
+                )
+                pad.content_terms = extract_content_terms(text)
+            except Exception:
+                # One corrupt pad must not poison every future batch:
+                # mark it computed with no terms and move on.
+                logger.warning(
+                    "Content terms extraction failed for pad %s",
+                    pad_id, exc_info=True,
+                )
+                pad.content_terms = []
+            pad.content_terms_computed = True
+            done += 1
+        await session.commit()
+    if done:
+        logger.info("Content terms backfill: %d pads", done)
+    return {"computed": done, "batch_limit": limit}
+
+
 def schedule_backfill() -> None:
     """Start the backfill in the background at application start-up."""
-    if not (ENABLED and BACKFILL_ENABLED):
+    if not BACKFILL_ENABLED:
         return
     try:
         loop = asyncio.get_running_loop()
@@ -233,6 +303,14 @@ def schedule_backfill() -> None:
 
     async def _run() -> None:
         await asyncio.sleep(15)   # let the app become healthy first
+        try:
+            # Content terms first: local CPU only, no Ollama, and the
+            # graph concepts appear even if embeddings are down.
+            await backfill_content_terms()
+        except Exception:
+            logger.warning("Content terms backfill aborted", exc_info=True)
+        if not ENABLED:
+            return
         try:
             await backfill_unindexed()
         except Exception:

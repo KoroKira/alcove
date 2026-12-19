@@ -1228,7 +1228,9 @@
     "conceptTerm": "Concept · shared term",
     "conceptMembers": "{{count}} notes carry this subject. Tap a name to centre it.",
     "clusterKind": "Theme",
-    "clusterMembers": "{{count}} notes in this theme. Zoom in to read titles, tap a note for its neighbours."
+    "clusterMembers": "{{count}} notes in this theme. Zoom in to read titles, tap a note for its neighbours.",
+    "conceptContent": "Concept · content term",
+    "conceptContentWhy": "{{count}} notes contain “{{label}}” in their text: that shared word is what links them. Tap a name to centre it."
   },
   "onboarding": {
     "stepLabel": "Step {{current}} of {{total}}",

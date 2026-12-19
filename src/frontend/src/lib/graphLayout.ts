@@ -5,12 +5,12 @@
 // label drawn, whatever the zoom. This module replaces physics with a
 // one-shot O(n + e) layout that can be unit-tested and benchmarked:
 //
-//   1. Concept nodes from evidence already in the payload: tags shared
-//      by >= 3 pads and title terms shared by >= 4 pads (generic tags /
-//      stopwords excluded, hard caps). No content scan, no invented
-//      labels: a concept only exists if pads literally carry the word.
-//      Semantic concepts from content are a separate, server-side
-//      chantier (see Gitea issue), not guessed here.
+//   1. Concept nodes from proven evidence only: tags shared by
+//      >= 3 pads, title terms shared by >= 4 pads, and content terms
+//      aggregated server-side from the materialised per-pad candidate
+//      terms (#341, services/content_terms.py). No content scan here,
+//      no invented labels: a concept only exists if pads literally
+//      carry the word in their tag, title or body.
 //   2. Communities by bounded label propagation over wikilink +
 //      semantic edges (deterministic order, <= 15 passes). Oversized
 //      communities are re-split on strong edges, then chunked, so no
@@ -63,10 +63,17 @@ export interface GraphCluster {
   memberIds: string[];
 }
 
+export interface GraphServerConcept {
+  label: string;
+  kind: 'content';
+  count: number;
+  member_ids: string[];
+}
+
 export interface GraphConcept {
   id: string;
   label: string;
-  kind: 'tag' | 'term';
+  kind: 'tag' | 'term' | 'content';
   count: number;
   x: number;
   y: number;
@@ -84,8 +91,9 @@ export interface GraphLayout {
 }
 
 export const MAX_CONCEPTS = 48;
-export const MAX_TAG_CONCEPTS = 32;
-export const MAX_TERM_CONCEPTS = 10;
+export const MAX_TAG_CONCEPTS = 24;
+export const MAX_CONTENT_CONCEPTS = 18;
+export const MAX_TERM_CONCEPTS = 6;
 export const CONCEPT_MEMBERS_CAP = 400;
 export const CLUSTER_MAX = 280;
 export const UNLINKED_CHUNK = 350;
@@ -147,11 +155,16 @@ export function titleTerms(label: string): string[] {
 
 interface ConceptDraft {
   label: string;
-  kind: 'tag' | 'term';
+  kind: 'tag' | 'term' | 'content';
   members: string[];
+  /** Exact membership when `members` is capped (server concepts). */
+  exactCount?: number;
 }
 
-function extractConcepts(nodes: GraphInputNode[]): ConceptDraft[] {
+function extractConcepts(
+  nodes: GraphInputNode[],
+  serverConcepts: GraphServerConcept[] = [],
+): ConceptDraft[] {
   const n = nodes.length;
   const tagMembers = new Map<string, { label: string; members: string[] }>();
   const termMembers = new Map<string, string[]>();
@@ -187,7 +200,33 @@ function extractConcepts(nodes: GraphInputNode[]): ConceptDraft[] {
     .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
     .slice(0, MAX_TERM_CONCEPTS)
     .map(([term, members]) => ({ label: term, kind: 'term' as const, members }));
-  return [...tags, ...terms].slice(0, MAX_CONCEPTS);
+  // Content concepts (#341): aggregated server-side from materialised
+  // body terms. Dedupe against tag/title labels so one word never
+  // draws two pills; member ids are validated against the node set
+  // (a truncated graph must not invent members) and the exact count
+  // is kept for the pill/focus even when members are capped.
+  const nodeIds = new Set(nodes.map(n => n.id));
+  const knownKeys = new Set([
+    ...tagKeys,
+    ...terms.map(t => normalizeWord(t.label)),
+  ]);
+  const content: ConceptDraft[] = [];
+  for (const concept of serverConcepts) {
+    const key = normalizeWord(concept.label || '');
+    if (!key || knownKeys.has(key) || GENERIC_WORDS.has(key)) continue;
+    const members = [...new Set(concept.member_ids || [])]
+      .filter(id => nodeIds.has(id));
+    if (members.length < 3) continue;
+    knownKeys.add(key);
+    content.push({
+      label: concept.label,
+      kind: 'content',
+      members,
+      exactCount: Math.max(concept.count || 0, members.length),
+    });
+    if (content.length >= MAX_CONTENT_CONCEPTS) break;
+  }
+  return [...tags, ...content, ...terms].slice(0, MAX_CONCEPTS);
 }
 
 type WeightedAdjacency = Map<string, { id: string; w: number }[]>;
@@ -245,6 +284,7 @@ const CLUSTER_HUES = [248, 272, 228, 292, 210, 262, 238, 305, 198, 282, 220, 255
 export function buildGraphLayout(
   inputNodes: GraphInputNode[],
   inputEdges: GraphInputEdge[],
+  serverConcepts: GraphServerConcept[] = [],
 ): GraphLayout {
   const nodesById = new Map<string, GraphInputNode>();
   for (const node of inputNodes) if (!nodesById.has(node.id)) nodesById.set(node.id, node);
@@ -272,7 +312,7 @@ export function buildGraphLayout(
     nodes.map(n => [n.id, [...(adjacencySets.get(n.id) || [])].sort()]),
   );
 
-  const conceptDrafts = extractConcepts(nodes);
+  const conceptDrafts = extractConcepts(nodes, serverConcepts);
   const conceptByMember = new Map<string, ConceptDraft[]>();
   for (const draft of conceptDrafts) {
     for (const memberId of draft.members) {
@@ -282,13 +322,14 @@ export function buildGraphLayout(
     }
   }
 
-  // Tag affinity: pads sharing a subject tag vote for the same
-  // community even when no semantic edge links them directly (degree
+  // Subject affinity: pads sharing a subject tag or a content
+  // concept vote for the same community even when no semantic edge
+  // links them directly (degree
   // is capped at 3 server-side, so pure edge propagation fragments a
   // theme into dozens of micro-discs). Virtual edges only steer the
   // propagation; displayed degree/adjacency stay the real edges.
   for (const draft of conceptDrafts) {
-    if (draft.kind !== 'tag' || draft.members.length > 600) continue;
+    if (draft.kind === 'term' || draft.members.length > 600) continue;
     const representative = [...draft.members].sort(
       (a, b) => (degree.get(b) || 0) - (degree.get(a) || 0) || (a < b ? -1 : 1),
     )[0];
@@ -299,11 +340,11 @@ export function buildGraphLayout(
       weighted.get(representative)?.push({ id: memberId, w: 0.55 });
     }
   }
-  // Isolated pads with a shared tag join propagation through affinity;
-  // truly isolated pads stay in the unlinked grouping below.
+  // Isolated pads with a shared subject join propagation through
+  // affinity; truly isolated pads stay in the unlinked grouping.
   const affinityIds = new Set<string>();
   for (const draft of conceptDrafts) {
-    if (draft.kind === 'tag') for (const id of draft.members) affinityIds.add(id);
+    if (draft.kind !== 'term') for (const id of draft.members) affinityIds.add(id);
   }
 
   // ── Communities ──────────────────────────────────────────────────────
@@ -363,7 +404,7 @@ export function buildGraphLayout(
         const counts = new Map<string, number>();
         for (const memberId of draft.memberIds) {
           for (const concept of conceptByMember.get(memberId) || []) {
-            if (concept.kind === 'tag') counts.set(concept.label, (counts.get(concept.label) || 0) + 1);
+            if (concept.kind !== 'term') counts.set(concept.label, (counts.get(concept.label) || 0) + 1);
           }
         }
         for (const [label, count] of counts) {
@@ -400,7 +441,7 @@ export function buildGraphLayout(
   const isolatedByTag = new Map<string, string[]>();
   const trulyUnlinked: string[] = [];
   for (const id of isolatedIds) {
-    const tagConcept = (conceptByMember.get(id) || []).find(c => c.kind === 'tag');
+    const tagConcept = (conceptByMember.get(id) || []).find(c => c.kind !== 'term');
     if (tagConcept) {
       let list = isolatedByTag.get(tagConcept.label);
       if (!list) { list = []; isolatedByTag.set(tagConcept.label, list); }
@@ -434,7 +475,9 @@ export function buildGraphLayout(
       const coverage = inside / draft.memberIds.length;
       if (inside >= 3 && coverage > bestCoverage) { best = concept; bestCoverage = coverage; }
     }
-    if (best && bestCoverage >= 0.2) return { label: best.label, kind: best.kind };
+    if (best && bestCoverage >= 0.2) {
+      return { label: best.label, kind: best.kind === 'tag' ? 'tag' : 'term' };
+    }
     // Distinctive title term inside the cluster (not necessarily a
     // global concept): most frequent term, ties broken alphabetically.
     const termCounts = new Map<string, number>();
@@ -563,7 +606,7 @@ export function buildGraphLayout(
       id: `concept-${draft.kind}-${i}`,
       label: draft.label,
       kind: draft.kind,
-      count: draft.members.length,
+      count: draft.exactCount ?? draft.members.length,
       x: counted ? sx / counted : 0,
       y: counted ? sy / counted : 0,
       memberIds: draft.members.slice(0, CONCEPT_MEMBERS_CAP),

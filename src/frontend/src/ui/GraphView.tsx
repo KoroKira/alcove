@@ -7,7 +7,7 @@ import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
 import { withWorkspaceScope } from '../lib/workspaceScope';
 import {
   buildGraphLayout, clampScale,
-  type GraphCluster, type GraphConcept, type GraphLayout, type PlacedNode,
+  type GraphCluster, type GraphConcept, type GraphLayout, type GraphServerConcept, type PlacedNode,
 } from '../lib/graphLayout';
 import './GraphView.scss';
 
@@ -488,6 +488,18 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         ctx.roundRect(px - w / 2, py - h / 2, w, h, 11);
         ctx.fillStyle = active ? accent : BRAND_VIOLET;
         ctx.fill();
+        if (concept.kind === 'content') {
+          // Content concepts (#341) carry a dashed inner ring: same
+          // brand violet, provenance visible without opening focus.
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(px - w / 2 + 2.5, py - h / 2 + 2.5, w - 5, h - 5, 9);
+          ctx.stroke();
+          ctx.restore();
+        }
         ctx.fillStyle = '#ffffff';
         ctx.fillText(label, px, py + 0.5);
         ctx.globalAlpha = 1;
@@ -555,11 +567,11 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     let cancelled = false;
     api.get<{
       nodes: PlacedNode[]; edges: GraphEdge[]; indexed_nodes?: number;
-      truncated?: boolean; limit?: number;
+      truncated?: boolean; limit?: number; concepts?: GraphServerConcept[];
     }>(withWorkspaceScope('/api/pad/graph', workspaceScope))
-      .then(({ nodes, edges, truncated }) => {
+      .then(({ nodes, edges, truncated, concepts }) => {
         if (cancelled) return;
-        const layout = buildGraphLayout(nodes, edges);
+        const layout = buildGraphLayout(nodes, edges, concepts || []);
         layoutRef.current = layout;
         edgesRef.current = edges;
         setGraphStats({
@@ -1113,11 +1125,20 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
             {focusedConcept && (
               <>
                 <div className="graph-focus__kind">
-                  {focusedConcept.kind === 'tag' ? t('graph.conceptTag') : t('graph.conceptTerm')}
+                  {focusedConcept.kind === 'tag'
+                    ? t('graph.conceptTag')
+                    : focusedConcept.kind === 'content'
+                      ? t('graph.conceptContent')
+                      : t('graph.conceptTerm')}
                 </div>
                 <h3>{focusedConcept.label}</h3>
                 <p className="graph-focus__empty">
-                  {t('graph.conceptMembers', { count: focusedConcept.count })}
+                  {focusedConcept.kind === 'content'
+                    ? t('graph.conceptContentWhy', {
+                        label: focusedConcept.label,
+                        count: focusedConcept.count,
+                      })
+                    : t('graph.conceptMembers', { count: focusedConcept.count })}
                 </p>
                 <ul className="graph-focus__list">
                   {conceptMembers.map(node => (

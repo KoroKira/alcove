@@ -567,6 +567,7 @@ class PadQueryService:
                 PadStore.tags,
                 PadStore.wikilinks,
                 PadStore.wikilinks_computed,
+                PadStore.content_terms,
             )
             .where(self.readable_filter(user_id, workspace_id))
             .order_by(PadStore.created_at, PadStore.id)
