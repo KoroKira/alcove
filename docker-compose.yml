@@ -43,6 +43,12 @@ services:
     image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
     container_name: keycloak
     command: start
+    volumes:
+      # Alcove login theme (direction C). Read-only bind mount from the
+      # release checkout; Keycloak caches themes at startup, so a theme
+      # change needs a Keycloak restart. Realm side: loginTheme=alcove in
+      # deploy/keycloak/alcove-realm.json (harden-keycloak-realm.sh).
+      - ./deploy/keycloak/themes/alcove:/opt/keycloak/themes/alcove:ro
     environment:
       KC_HOSTNAME: localhost
       KC_HOSTNAME_PORT: ${KEYCLOAK_PORT}

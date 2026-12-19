@@ -1,0 +1,60 @@
+# Alcove Keycloak login theme
+
+Direction C, "outil sobre clair" (validated 2026-12-19): light flat surface,
+matte violet `#534AB7`, discreet arch, top bar like the app, left-aligned
+form. No gradient, no glow, no SaaS decoration.
+
+## What is in here
+
+- `login/theme.properties` — parent `keycloak.v2`, light mode only.
+- `login/resources/css/alcove.css` — the whole visual layer. No FreeMarker
+  template is copied, so login, password reset, invitation password choice,
+  OTP, TOTP enrolment and error/info pages keep the upstream Keycloak markup
+  and behaviour. Per-page subtitles key off `body[data-page-id]`.
+- `login/messages/messages_fr.properties` — wording overrides ("tu", plain
+  tool language) on top of the upstream French bundle.
+- `login/resources/img/arch.svg` — same geometry as
+  `src/frontend/public/favicon.svg`; `favicon.ico` embeds the existing
+  frontend PNG favicon.
+
+The realm side lives in `deploy/keycloak/alcove-realm.json`: `displayName`,
+`loginTheme=alcove`, French-only locale (`internationalizationEnabled`,
+`supportedLocales=["fr"]`, `defaultLocale="fr"`). French-only is deliberate:
+the login surface is French, deterministically, whatever the browser sends.
+Reset e-mails follow the realm locale, so they are French too.
+`resetPasswordAllowed` is not managed here: it is enabled with SMTP by
+`scripts/install.sh`, and must stay off where no SMTP is configured.
+
+## Deploying
+
+1. Ship the release as usual. Both `docker-compose.codicam.yml` (production
+   and client installs, which layer `docker-compose.install.yml` on top) and
+   `docker-compose.yml` (full local stack) bind-mount this directory
+   read-only at `/opt/keycloak/themes/alcove`.
+2. Recreate/restart the Keycloak container so it picks up the mount.
+   Keycloak caches themes at startup: editing CSS in place on a running
+   container has no effect until restart. Expect the login page to be
+   unavailable for the duration of the restart (tens of seconds); existing
+   sessions live in the Keycloak database and survive it.
+3. Only then apply the realm settings:
+   `ALCOVE_ENV_FILE=/srv/alcove/.env scripts/harden-keycloak-realm.sh`
+   (dry run, check the diff) then the same with `--apply`.
+   Order matters for cleanliness, not safety: if `loginTheme=alcove` is set
+   before the theme is mounted, Keycloak logs a warning and falls back to
+   the default theme; it does not break login.
+4. Verify: open the login page (French, violet, top bar), sign in, request a
+   password reset, and check the reset e-mail arrives in French.
+
+## Rollback
+
+Set `loginTheme` back to the default (remove it from the realm, or apply the
+previous `alcove-realm.json`) and, if needed, drop the compose volume and
+restart Keycloak. No data migration is involved.
+
+## Maintenance
+
+On a Keycloak upgrade, re-check the `pf-v5-*` class names and the
+`data-page-id` values used in `alcove.css`, and the message keys in
+`messages_fr.properties`, against the new `keycloak.v2` theme. The guard
+test `src/backend/tests/test_keycloak_login_theme.py` pins the wiring
+(theme files, realm settings, compose mounts, no gradient/glow).

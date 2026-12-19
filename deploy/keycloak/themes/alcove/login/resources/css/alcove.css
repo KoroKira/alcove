@@ -1,0 +1,472 @@
+/*
+ * Alcove login theme, direction C "outil sobre clair" (2026-12-19).
+ * Light flat surface, matte violet #534AB7, discreet arch, left-aligned
+ * form, top bar like the app. No gradient, no glow, no SaaS decoration.
+ * Overrides only: upstream keycloak.v2 markup and behaviour are untouched.
+ */
+
+:root {
+  --alcove-violet: #534ab7;
+  --alcove-violet-hover: #463e9e;
+  --alcove-violet-soft: #efedf7;
+  --alcove-ink: #1d1b2e;
+  --alcove-muted: #57536e;
+  --alcove-border: #d9d4ea;
+  --alcove-border-strong: #b9b2d4;
+  --alcove-page: #f1eff7;
+  --alcove-card: #ffffff;
+  --alcove-error: #b42318;
+  --alcove-error-bg: #fef3f2;
+  --alcove-success: #067647;
+  --alcove-success-bg: #ecfdf3;
+  --alcove-warning: #b54708;
+  --alcove-warning-bg: #fffaeb;
+  --keycloak-card-top-color: transparent;
+  color-scheme: light;
+}
+
+html,
+body {
+  background: var(--alcove-page);
+  color: var(--alcove-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Kill the upstream dark geometric background image. */
+.login-pf body,
+body#keycloak-bg {
+  background: var(--alcove-page);
+  background-image: none;
+  height: auto;
+  min-height: 100vh;
+}
+
+/* ---------- Layout: top bar + one left-aligned card ---------- */
+
+.pf-v5-c-login {
+  display: block;
+  min-height: 100vh;
+  padding: 0;
+}
+
+.pf-v5-c-login__container {
+  display: block;
+  max-width: none;
+  padding: 104px 16px 48px;
+}
+
+/* Realm header becomes the app-like top bar. */
+#kc-header {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 56px;
+  margin: 0;
+  padding: 0 24px;
+  background: var(--alcove-card);
+  border-bottom: 1px solid var(--alcove-border);
+}
+
+#kc-header-wrapper {
+  display: flex;
+  align-self: center;
+  height: auto;
+  margin: 0;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-align: left;
+  text-transform: none;
+  color: var(--alcove-ink) !important;
+  white-space: nowrap;
+}
+
+#kc-header-wrapper::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  flex: none;
+  background: url("../img/arch.svg") no-repeat center / contain;
+}
+
+#kc-header::after {
+  content: "Instance personnelle · invitation uniquement";
+  font-size: 13px;
+  color: var(--alcove-muted);
+  white-space: nowrap;
+}
+
+.pf-v5-c-login__main {
+  width: min(520px, 100%);
+  margin: 0 auto;
+  background: var(--alcove-card);
+  border: 1px solid var(--alcove-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(29, 27, 46, 0.06);
+  overflow: hidden;
+}
+
+.pf-v5-c-login__main-header {
+  display: block;
+  border-top: none;
+  padding: 32px 36px 0;
+  text-align: left;
+}
+
+#kc-page-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--alcove-ink);
+  text-align: left;
+}
+
+/* One plain subtitle per page (body carries data-page-id="login-<page>").
+   Text lives here because no template is copied; locale is forced to fr. */
+.pf-v5-c-login__main-header::after {
+  display: block;
+  margin-top: 8px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--alcove-muted);
+}
+
+body[data-page-id="login-login"] .pf-v5-c-login__main-header::after {
+  content: "Utilise l'identifiant de ton compte Alcove. La session reste sur cet appareil.";
+}
+
+body[data-page-id="login-login-reset-password"] .pf-v5-c-login__main-header::after {
+  content: "Entre ton identifiant ou ton e-mail : tu recevras un lien pour choisir un nouveau mot de passe.";
+}
+
+body[data-page-id="login-login-update-password"] .pf-v5-c-login__main-header::after {
+  content: "Choisis un nouveau mot de passe pour ton compte Alcove.";
+}
+
+body[data-page-id="login-login-otp"] .pf-v5-c-login__main-header::after {
+  content: "Entre le code à 6 chiffres de ton application d'authentification.";
+}
+
+body[data-page-id="login-login-config-totp"] .pf-v5-c-login__main-header::after {
+  content: "Associe ton application d'authentification à ton compte Alcove.";
+}
+
+.pf-v5-c-login__main-body {
+  padding: 24px 36px 8px;
+}
+
+.pf-v5-c-login__main-footer {
+  padding: 0 36px;
+}
+
+/* Card footer line, like the validated board. */
+.pf-v5-c-login__main::after {
+  content: "Alcove — auto-hébergé · Français";
+  display: block;
+  margin-top: 24px;
+  padding: 16px 36px;
+  border-top: 1px solid var(--alcove-border);
+  background: var(--alcove-violet-soft);
+  font-size: 13px;
+  color: var(--alcove-muted);
+}
+
+/* ---------- Form ---------- */
+
+.pf-v5-c-form {
+  gap: 18px;
+}
+
+.pf-v5-c-form__label,
+.pf-v5-c-form__label-text {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--alcove-ink);
+}
+
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: var(--alcove-card);
+  --pf-v5-c-form-control--before--BorderColor: transparent;
+  --pf-v5-c-form-control--after--BorderColor: transparent;
+  --pf-v5-c-form-control--hover--after--BorderColor: transparent;
+  --pf-v5-c-form-control--focus-within--after--BorderColor: transparent;
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 12px;
+  background: var(--alcove-card);
+  border: 1px solid var(--alcove-border-strong);
+  border-radius: 8px;
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+  display: none;
+}
+
+.pf-v5-c-form-control:focus-within {
+  border-color: var(--alcove-violet);
+  box-shadow: 0 0 0 3px rgba(83, 74, 183, 0.28);
+}
+
+.pf-v5-c-form-control.pf-m-error {
+  border-color: var(--alcove-error);
+}
+
+.pf-v5-c-form-control > input,
+.pf-v5-c-form-control > select,
+.pf-v5-c-form-control > textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  /* 16px keeps iPhone Safari from auto-zooming on focus. */
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--alcove-ink);
+  background: transparent;
+  border: none;
+  outline: none;
+  box-shadow: none;
+}
+
+.pf-v5-c-form-control > input::placeholder {
+  color: var(--alcove-muted);
+}
+
+/* Password visibility toggle joins the input border. */
+.pf-v5-c-input-group {
+  display: flex;
+}
+
+.pf-v5-c-input-group__item.pf-m-fill .pf-v5-c-form-control {
+  border-radius: 8px 0 0 8px;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+  height: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  background: var(--alcove-card);
+  border: 1px solid var(--alcove-border-strong);
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+  color: var(--alcove-muted);
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control:hover {
+  color: var(--alcove-violet);
+  background: var(--alcove-violet-soft);
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible {
+  outline: 3px solid rgba(83, 74, 183, 0.45);
+  outline-offset: 2px;
+}
+
+/* "Mot de passe oublié ?" sits under the primary button, as on the board.
+   display:contents lifts the helper row out of the password group so flex
+   order can place it after the actions; the group div has no semantics. */
+#kc-form-login {
+  display: flex;
+  flex-direction: column;
+}
+
+#kc-form-login .pf-v5-c-form__group {
+  display: contents;
+}
+
+#kc-form-login .pf-v5-c-form__actions {
+  order: 10;
+}
+
+#kc-form-login .pf-v5-c-form__helper-text {
+  order: 11;
+  margin-top: -6px;
+}
+
+.pf-v5-c-helper-text__item-text,
+.pf-v5-c-form__helper-text {
+  font-size: 14px;
+  color: var(--alcove-muted);
+}
+
+.pf-v5-c-helper-text__item-text.pf-m-error,
+.kc-feedback-text.pf-m-error {
+  color: var(--alcove-error);
+}
+
+/* ---------- Buttons and links ---------- */
+
+.pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--alcove-violet);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--alcove-violet-hover);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--alcove-violet-hover);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--alcove-violet-hover);
+  min-height: 48px;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pf-v5-c-button.pf-m-secondary,
+.pf-v5-c-button.pf-m-tertiary {
+  --pf-v5-c-button--m-secondary--Color: var(--alcove-violet);
+  --pf-v5-c-button--m-secondary--after--BorderColor: var(--alcove-border-strong);
+  --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--alcove-violet);
+  min-height: 44px;
+  border-radius: 8px;
+  color: var(--alcove-violet);
+}
+
+.pf-v5-c-button:focus-visible,
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid rgba(83, 74, 183, 0.45);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--alcove-violet);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--alcove-violet-hover);
+}
+
+.pf-v5-c-check__input {
+  accent-color: var(--alcove-violet);
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- Alerts: flat tint, readable text ---------- */
+
+.pf-v5-c-alert {
+  border: 1px solid var(--alcove-border);
+  border-left: 3px solid var(--alcove-muted);
+  border-radius: 8px;
+  background: var(--alcove-violet-soft);
+  color: var(--alcove-ink);
+  box-shadow: none;
+}
+
+.pf-v5-c-alert.pf-m-danger {
+  border-left-color: var(--alcove-error);
+  background: var(--alcove-error-bg);
+}
+
+.pf-v5-c-alert.pf-m-success {
+  border-left-color: var(--alcove-success);
+  background: var(--alcove-success-bg);
+}
+
+.pf-v5-c-alert.pf-m-warning {
+  border-left-color: var(--alcove-warning);
+  background: var(--alcove-warning-bg);
+}
+
+.pf-v5-c-alert__title {
+  color: var(--alcove-ink);
+  font-size: 14.5px;
+}
+
+/* ---------- OTP / TOTP enrolment / authenticator choice ---------- */
+
+#otp,
+input[name="otp"] {
+  letter-spacing: 0.18em;
+  font-variant-numeric: tabular-nums;
+}
+
+.kc-qr-code img {
+  border: 1px solid var(--alcove-border);
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.select-auth-box-parent,
+.pf-v5-c-tile {
+  border: 1px solid var(--alcove-border);
+  border-radius: 8px;
+  background: var(--alcove-card);
+}
+
+.select-auth-box-parent:hover,
+.pf-v5-c-tile:hover {
+  border-color: var(--alcove-violet);
+  background: var(--alcove-violet-soft);
+}
+
+.pf-v5-c-login__main-footer-band {
+  border-top: 1px solid var(--alcove-border);
+  padding: 16px 0 0;
+  font-size: 14px;
+  color: var(--alcove-muted);
+}
+
+#kc-info-wrapper,
+#kc-registration {
+  font-size: 14px;
+  color: var(--alcove-muted);
+}
+
+/* Attempted-username row (OTP step) stays plain. */
+#kc-attempted-username {
+  font-weight: 600;
+  color: var(--alcove-ink);
+}
+
+/* ---------- Small screens (iPhone) ---------- */
+
+@media (max-width: 560px) {
+  .pf-v5-c-login__container {
+    padding: 80px 12px 32px;
+  }
+
+  #kc-header {
+    padding: 0 16px;
+  }
+
+  #kc-header::after {
+    content: "Invitation uniquement";
+    font-size: 12.5px;
+  }
+
+  .pf-v5-c-login__main-header {
+    padding: 24px 20px 0;
+  }
+
+  #kc-page-title {
+    font-size: 23px;
+  }
+
+  .pf-v5-c-login__main-body {
+    padding: 20px 20px 4px;
+  }
+
+  .pf-v5-c-login__main-footer {
+    padding: 0 20px;
+  }
+
+  .pf-v5-c-login__main::after {
+    padding: 14px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
