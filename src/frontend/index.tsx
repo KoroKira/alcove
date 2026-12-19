@@ -10,7 +10,7 @@ import "./index.scss";
 import App from "./src/App";
 import AuthGate from "./src/AuthGate";
 import ErrorBoundary from './src/ui/ErrorBoundary';
-import i18n from './src/i18n';
+import i18n, { ensureInitialLanguage } from './src/i18n';
 import { installVisualViewportVars } from './src/lib/visualViewport';
 import { installPreloadErrorRecovery } from './src/lib/staleBundleRecovery';
 
@@ -57,6 +57,9 @@ async function initApp() {
   const isDesignPlayground =
     import.meta.env.DEV && window.location.pathname === "/dev/design";
   if (!isDesignPlayground) await purgeStaleServiceWorkers();
+  // Only the active locale chunk ships at boot (lazy locales lot);
+  // await it so the first paint never flashes translation keys.
+  await ensureInitialLanguage();
   const rootElement = document.getElementById("root")!;
   const root = createRoot(rootElement);
   // Internal design-system playground: dev server only, never in prod builds.

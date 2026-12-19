@@ -2,6 +2,7 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import {
   OFFLINE_ASSET_CACHE,
@@ -82,6 +83,55 @@ function excalidrawFonts(): Plugin {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         fs.createReadStream(file).pipe(res);
       });
+    },
+  };
+}
+
+/**
+ * Precompress text assets at build time (perf lot 2026-12-19).
+ * Self-hosted instances have no Cloudflare edge to gzip for them;
+ * the backend serves these .gz siblings as content-encoding variants
+ * (FrontendStaticFiles in src/backend/main.py, keep the extension
+ * list in sync with services/compression.py). Level 9 once at build
+ * beats level 6 per request, and mtime 0 keeps builds reproducible.
+ */
+function precompressAssets(): Plugin {
+  const COMPRESSIBLE = new Set([
+    '.js', '.mjs', '.css', '.html', '.svg', '.json', '.webmanifest', '.txt',
+  ]);
+  let outDir = path.resolve(HERE, 'dist');
+  return {
+    name: 'alcove-precompress',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      let count = 0;
+      let rawBytes = 0;
+      let gzBytes = 0;
+      const walk = (dir: string) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            walk(full);
+            continue;
+          }
+          if (!COMPRESSIBLE.has(path.extname(entry.name).toLowerCase())) continue;
+          const raw = fs.readFileSync(full);
+          if (raw.length < 1024) continue;
+          const gz = zlib.gzipSync(raw, { level: 9, mtime: 0 });
+          if (gz.length >= raw.length) continue;
+          fs.writeFileSync(`${full}.gz`, gz);
+          count += 1;
+          rawBytes += raw.length;
+          gzBytes += gz.length;
+        }
+      };
+      walk(outDir);
+      console.log(
+        `[alcove-precompress] ${count} files, ` +
+        `${(rawBytes / 1048576).toFixed(1)} MiB -> ${(gzBytes / 1048576).toFixed(1)} MiB gzip`,
+      );
     },
   };
 }
@@ -174,6 +224,7 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       excalidrawFonts(),
+      precompressAssets(),
       VitePWA({
         // Keep the registration URL stable: an old worker may serve an old
         // index.html, which cannot discover a differently named new worker.

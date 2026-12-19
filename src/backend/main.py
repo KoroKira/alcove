@@ -29,6 +29,7 @@ from services.http_security import SecurityHeadersMiddleware
 from services.rate_limit import RateLimitMiddleware, parse_trusted_proxies
 from services.access_log import AccessLogMiddleware
 from services.upload_cap import RequestBodyCapMiddleware
+from services.compression import ApiGzipMiddleware, COMPRESSIBLE_EXTENSIONS, accepts_gzip
 from dependencies import UserSession, optional_auth
 from routers.auth_router import auth_router
 from routers.users_router import users_router
@@ -200,14 +201,79 @@ def frontend_cache_control(path: str) -> str:
     return SHELL_CACHE_CONTROL
 
 
+def _RequestHeaders(scope):
+    from starlette.datastructures import Headers
+
+    return Headers(scope=scope)
+
+
 class FrontendStaticFiles(StaticFiles):
-    """StaticFiles that stamps the frontend cache policy above."""
+    """StaticFiles that stamps the frontend cache policy above.
+
+    Serves the build-time precompressed ``.gz`` sibling when the
+    client accepts gzip (perf lot 2026-12-19): self-hosted instances
+    have no Cloudflare edge to compress for them, and precompression
+    costs no per-request CPU. Range requests and clients without
+    gzip keep the identity file; the variant carries its own
+    ETag/Last-Modified (from the .gz stat) plus Vary, so conditional
+    requests never mix encodings.
+    """
 
     def file_response(self, full_path, stat_result, scope, status_code=200):
+        import mimetypes
+
+        headers = scope.get("headers", [])
+        has_range = any(k.lower() == b"range" for k, _ in headers)
+        ext = os.path.splitext(str(full_path))[1].lower()
+        if (
+            status_code == 200
+            and not has_range
+            and ext in COMPRESSIBLE_EXTENSIONS
+            and accepts_gzip(headers)
+        ):
+            gz_path = f"{full_path}.gz"
+            try:
+                gz_stat = os.stat(gz_path)
+            except OSError:
+                gz_stat = None
+            if gz_stat is not None:
+                media_type = {
+                    ".js": "application/javascript",
+                    ".mjs": "application/javascript",
+                    ".css": "text/css",
+                    ".html": "text/html",
+                    ".svg": "image/svg+xml",
+                    ".json": "application/json",
+                    ".webmanifest": "application/manifest+json",
+                    ".txt": "text/plain",
+                }.get(ext) or mimetypes.guess_type(str(full_path))[0]
+                response = FileResponse(
+                    gz_path,
+                    status_code=status_code,
+                    stat_result=gz_stat,
+                    media_type=media_type or "application/octet-stream",
+                )
+                if self.is_not_modified(response.headers, _RequestHeaders(scope)):
+                    from starlette.responses import NotModifiedResponse
+
+                    not_modified = NotModifiedResponse(response.headers)
+                    not_modified.headers["Cache-Control"] = frontend_cache_control(
+                        scope.get("path", str(full_path))
+                    )
+                    not_modified.headers["Content-Encoding"] = "gzip"
+                    not_modified.headers["Vary"] = "Accept-Encoding"
+                    return not_modified
+                response.headers["Cache-Control"] = frontend_cache_control(
+                    scope.get("path", str(full_path))
+                )
+                response.headers["Content-Encoding"] = "gzip"
+                response.headers["Vary"] = "Accept-Encoding"
+                return response
         response = super().file_response(full_path, stat_result, scope, status_code)
         response.headers["Cache-Control"] = frontend_cache_control(
             scope.get("path", str(full_path))
         )
+        response.headers["Vary"] = "Accept-Encoding"
         return response
 
 
@@ -328,6 +394,11 @@ app.add_middleware(
     frontend_url=FRONTEND_URL,
     posthog_host=POSTHOG_HOST,
 )
+
+# Origin gzip for API JSON (perf lot 2026-12-19): the edge does this
+# on the hosted instance, self-hosted installs get it here. Static
+# files use build-time .gz variants instead (FrontendStaticFiles).
+app.add_middleware(ApiGzipMiddleware)
 
 # Structured access log, outermost so rate-limit/security rejections
 # are logged too: route template/status/duration only, no

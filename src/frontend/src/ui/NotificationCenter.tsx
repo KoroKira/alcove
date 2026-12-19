@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AtSign, Bell, Bot, CheckCheck, Gauge, MessageSquare, Settings2, Share2, UserPlus, X } from 'lucide-react';
 import { apiRequest } from '../api/client';
+import { sharedGet } from '../lib/sharedRequest';
 import './NotificationCenter.scss';
 
 /**
@@ -81,7 +82,7 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({ onOpenPad, vari
 
   const refresh = useCallback(async () => {
     try {
-      const data = await apiRequest<{ notifications: AlcoveNotification[]; unread_count: number }>(
+      const data = await sharedGet<{ notifications: AlcoveNotification[]; unread_count: number }>(
         '/api/notifications?limit=50',
       );
       setItems(data.notifications);

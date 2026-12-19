@@ -1,28 +1,16 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import Editor, { loader } from '@monaco-editor/react';
-// Bundle only Monaco's core editor API (+ markdown highlighting) instead of the
-// full package (all 60+ languages OOMs the build). This local instance is shared
-// with monaco-vim and works offline (PWA), and stays in the lazy DocumentPad chunk.
-import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import 'monaco-editor/esm/vs/basic-languages/monaco.contribution'; // syntax highlighting (incl. markdown)
-// Ctrl+M (Ctrl+Shift+M on macOS) toggles "Tab moves focus" — the
-// keyboard exit from the editor (issue #33). editor.api alone does
-// not register this action, so the shortcut was dead.
-import 'monaco-editor/esm/vs/editor/contrib/toggleTabFocusMode/browser/toggleTabFocusMode';
-import { initVimMode } from 'monaco-vim';
+// Monaco (2.76 MB raw) is a separate lazy chunk behind
+// MonacoEditorPane (perf lot 2026-12-19): preview-only reading never
+// downloads the editor, and its hash stays stable across
+// DocumentPad changes. Only types are imported here.
+import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+import { lazyWithRetry } from '../lib/lazyWithRetry';
 
-// Markdown/LaTeX need no language worker; stub it to silence the worker error.
-(self as typeof self & { MonacoEnvironment?: monaco.Environment }).MonacoEnvironment = {
-  // No-op worker stub: only the methods Monaco calls on it are provided.
-  getWorker: () => ({ postMessage() {}, terminate() {}, addEventListener() {}, removeEventListener() {} }) as unknown as Worker,
-};
-loader.config({ monaco });
+const Editor = lazyWithRetry(() => import('./MonacoEditorPane'), 'MonacoEditorPane');
 import { marked } from 'marked';
 import { sanitizeMarkdownHtml } from '../lib/markdownSanitize';
 import { editorFontSize } from '../lib/visualViewport';
-import katex from 'katex';
-import mermaid from 'mermaid';
 import { Link, History, Bookmark, Download, FileText, List, Maximize2, Minimize2, BookOpen, Save, Play, Globe, Terminal, ExternalLink, MessageSquare, MoreHorizontal } from 'lucide-react';
 import { useRelatedPads } from '../hooks/useRelatedPads';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
@@ -70,7 +58,6 @@ import {
   type LocalDocumentDraft,
 } from '../lib/documentDraft';
 import HistoryPanel from './HistoryPanel';
-import 'katex/dist/katex.min.css';
 import './DocumentPad.scss';
 import { Tab } from '../hooks/usePadTabs';
 
@@ -181,6 +168,42 @@ function extractToc(md: string): TocItem[] {
   return items;
 }
 
+
+// KaTeX is lazy (perf lot 2026-12-19): it is ~76 KB gzip + CSS and
+// most documents contain no math, so it loads only when the content
+// actually has $...$ / $$...$$ (effect in the component flips
+// mathReady, which re-renders the preview). Until then math shows as
+// escaped raw TeX, never as unescaped HTML.
+type KatexModule = typeof import('katex').default;
+let katexModule: KatexModule | null = null;
+let katexPromise: Promise<KatexModule> | null = null;
+function loadKatex(): Promise<KatexModule> {
+  if (katexModule) return Promise.resolve(katexModule);
+  if (!katexPromise) {
+    katexPromise = Promise.all([
+      import('katex'),
+      import('katex/dist/katex.min.css'),
+    ]).then(([mod]) => {
+      katexModule = mod.default;
+      return katexModule;
+    }).catch((error) => {
+      katexPromise = null;
+      throw error;
+    });
+  }
+  return katexPromise;
+}
+function renderMath(tex: string, displayMode: boolean, raw: string): string {
+  const cls = displayMode ? 'katex-block' : 'katex-inline';
+  if (!katexModule) return `<span class="${cls} katex-pending">${escapeHtmlText(raw)}</span>`;
+  const tag = displayMode ? 'div' : 'span';
+  try {
+    return `<${tag} class="${cls}">${katexModule.renderToString(tex.trim(), { displayMode, throwOnError: false })}</${tag}>`;
+  } catch {
+    return `<${tag} class="katex-error">${escapeHtmlText(raw)}</${tag}>`;
+  }
+}
+
 // Render markdown + KaTeX math (no transclusion / callouts — for transcluded content)
 const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLabels?: CalloutLabels): string => {
   if (!text) return '';
@@ -189,14 +212,12 @@ const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLa
   const mathBlocks: string[] = [];
   p = p.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => {
     const id = mathBlocks.length;
-    try { mathBlocks.push(`<div class="katex-block">${katex.renderToString(m.trim(), { displayMode: true, throwOnError: false })}</div>`); }
-    catch { mathBlocks.push(`<div class="katex-error">$$${m}$$</div>`); }
+    mathBlocks.push(renderMath(m, true, `$$${m}$$`));
     return `MB_${id}_`;
   });
   p = p.replace(/\$([^$\n]{1,200}?)\$/g, (_, m) => {
     const id = mathBlocks.length;
-    try { mathBlocks.push(`<span class="katex-inline">${katex.renderToString(m.trim(), { throwOnError: false })}</span>`); }
-    catch { mathBlocks.push(`<span class="katex-error">$${m}$</span>`); }
+    mathBlocks.push(renderMath(m, false, `$${m}$`));
     return `MI_${id}_`;
   });
   p = p.replace(/\[\[([^\]]+)\]\]/g, (_, name) => {
@@ -258,16 +279,14 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
   const mathBlocks: string[] = [];
   processed = processed.replace(/\$\$([\s\S]+?)\$\$/g, (_, math) => {
     const id = mathBlocks.length;
-    try { mathBlocks.push(`<div class="katex-block">${katex.renderToString(math.trim(), { displayMode: true, throwOnError: false })}</div>`); }
-    catch { mathBlocks.push(`<div class="katex-error">$$${math}$$</div>`); }
+    mathBlocks.push(renderMath(math, true, `$$${math}$$`));
     return `MATH_BLOCK_${id}_END`;
   });
 
   // === Inline math $...$ ===
   processed = processed.replace(/\$([^$\n]{1,200}?)\$/g, (_, math) => {
     const id = mathBlocks.length;
-    try { mathBlocks.push(`<span class="katex-inline">${katex.renderToString(math.trim(), { throwOnError: false })}</span>`); }
-    catch { mathBlocks.push(`<span class="katex-error">$${math}$</span>`); }
+    mathBlocks.push(renderMath(math, false, `$${math}$`));
     return `MATH_INLINE_${id}_END`;
   });
 
@@ -380,6 +399,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const isLatex = format === 'latex';
   const { t, i18n } = useTranslation();
   const [content, setContent] = useState('');
+  const [mathReady, setMathReady] = useState(() => katexModule !== null);
   // Phone audit (#117): split view halves an already narrow screen into two
   // unreadable columns, so narrow viewports start in preview (reading) and
   // the user can switch to edit/split explicitly.
@@ -527,9 +547,18 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   useEffect(() => {
     const editor = monacoRef.current;
     if (!editor || isLatex || !vimMode || !vimStatusRef.current) return;
-    let vim: ReturnType<typeof initVimMode> | null = null;
-    try { vim = initVimMode(editor, vimStatusRef.current); } catch { /* noop */ }
-    return () => { try { vim?.dispose(); } catch { /* noop */ } };
+    let vim: { dispose: () => void } | null = null;
+    let cancelled = false;
+    import('monaco-vim')
+      .then(({ initVimMode }) => {
+        if (cancelled || !vimStatusRef.current) return;
+        try { vim = initVimMode(editor, vimStatusRef.current); } catch { /* noop */ }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      try { vim?.dispose(); } catch { /* noop */ }
+    };
   }, [vimMode, editorNonce, isLatex]);
 
   const toggleVim = () => setVimMode(v => {
@@ -1000,7 +1029,22 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   // Strip the video meta comment before render so its JSON payload never
   // shows up in the preview (browsers hide HTML comments, but marked can
   // occasionally break them across paragraphs during transclusion).
-  const renderedHtml = renderContent(
+  // Lazy KaTeX: fetch it only when this document (or a transclusion
+  // target already loaded) contains math, then re-render the preview.
+  useEffect(() => {
+    const hasMath = content.includes('$')
+      || Object.values(transcluded).some(text => text.includes('$'));
+    if (mathReady || !hasMath) return;
+    let cancelled = false;
+    loadKatex()
+      .then(() => { if (!cancelled) setMathReady(true); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [content, transcluded, mathReady]);
+
+  // Memoized: renderContent runs marked + sanitization over the whole
+  // document; unrelated state changes must not redo it.
+  const renderedHtml = useMemo(() => renderContent(
     videoMeta ? stripVideoMeta(content) : content,
     tabs, transcluded, sourceFolder,
     {
@@ -1008,7 +1052,10 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       WARNING: t('documentPad.calloutWarning'), IMPORTANT: t('documentPad.calloutImportant'),
       CAUTION: t('documentPad.calloutCaution'),
     },
-  );
+    // mathReady: re-render once KaTeX lands (renderContent reads the
+    // module cache filled by loadKatex).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [content, tabs, transcluded, sourceFolder, t, videoMeta, mathReady]);
   const monacoTheme = (theme === 'light' || !globalThemeDark) ? 'light' : 'vs-dark';
 
   // ── Anchor highlights: Monaco decorations (source) ─────────────────
@@ -1031,9 +1078,10 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         const startPos = model.getPositionAt(Math.min(range.start, model.getValueLength()));
         const endPos = model.getPositionAt(Math.min(range.end, model.getValueLength()));
         return {
-          range: new monaco.Range(
-            startPos.lineNumber, startPos.column, endPos.lineNumber, endPos.column,
-          ),
+          range: {
+            startLineNumber: startPos.lineNumber, startColumn: startPos.column,
+            endLineNumber: endPos.lineNumber, endColumn: endPos.column,
+          },
           options: {
             className: 'alcove-comment-anchor-editor',
             hoverMessage: {
@@ -1180,9 +1228,10 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       const range = found.resolution as { start: number; end: number };
       const startPos = model.getPositionAt(range.start);
       const endPos = model.getPositionAt(range.end);
-      const monacoRange = new monaco.Range(
-        startPos.lineNumber, startPos.column, endPos.lineNumber, endPos.column,
-      );
+      const monacoRange = {
+        startLineNumber: startPos.lineNumber, startColumn: startPos.column,
+        endLineNumber: endPos.lineNumber, endColumn: endPos.column,
+      };
       editor.revealRangeInCenter(monacoRange);
       editor.setSelection(monacoRange);
       editor.focus();
@@ -1262,8 +1311,13 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     if (!el) return;
     const placeholders = el.querySelectorAll<HTMLElement>('.mermaid-placeholder:not(.mermaid-rendered)');
     if (placeholders.length === 0) return;
-    mermaid.initialize({ startOnLoad: false, theme: theme === 'light' ? 'default' : 'dark', securityLevel: 'loose' });
-    placeholders.forEach(async (node, idx) => {
+    // Lazy mermaid (perf lot 2026-12-19): ~140 KB gzip core that only
+    // documents with ```mermaid fences need.
+    let cancelled = false;
+    void import('mermaid').then(({ default: mermaid }) => {
+      if (cancelled) return;
+      mermaid.initialize({ startOnLoad: false, theme: theme === 'light' ? 'default' : 'dark', securityLevel: 'loose' });
+      placeholders.forEach(async (node, idx) => {
       const encoded = node.getAttribute('data-diagram') || '';
       if (!encoded) return;
       try {
@@ -1275,7 +1329,9 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       } catch (e) {
         node.innerHTML = `<pre class="mermaid-error">${e instanceof Error ? e.message : e}</pre>`;
       }
-    });
+      });
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
   }, [renderedHtml, theme]);
 
   // Render habit tracker widgets after preview HTML changes
@@ -1811,6 +1867,7 @@ ${renderedHtml}
       <div className="document-pad__body" inert={versionRestoring} aria-busy={versionRestoring}>
         {(viewMode === 'edit' || viewMode === 'split') && (
           <div className="document-pad__editor">
+            <Suspense fallback={<div className="document-pad__editor-loading" aria-busy="true" />}>
             <Editor
               value={content}
               onChange={handleChange}
@@ -1904,6 +1961,7 @@ ${renderedHtml}
                 fontFamily: '"JetBrains Mono", "Fira Code", "Cascadia Code", monospace',
               }}
             />
+            </Suspense>
             <div
               ref={vimStatusRef}
               className="document-pad__vim-status"

@@ -46,7 +46,7 @@ import {
   Archive,
   Globe,
 } from 'lucide-react';
-import { LANGUAGES, normalizeLang, setLanguage, type LangCode } from '../i18n';
+import { LANGUAGES, normalizeLang, preloadLanguage, setLanguage, type LangCode } from '../i18n';
 import { useDueFlashcards } from '../hooks/useDueFlashcards';
 import type { BulkDeleteResult, Tab } from '../hooks/usePadTabs';
 import TabContextMenu from './TabContextMenu';
@@ -57,6 +57,7 @@ import NotificationCenter from './NotificationCenter';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
 import './PadSidebar.scss';
 import { pressable } from '../lib/a11y';
+import { prefetchPadEditor } from '../lib/prefetchPad';
 import { compareText, textList, textValue } from '../lib/textValue';
 import { Button, IconButton, Input, Dialog, EmptyState, Badge, useConfirm, useToast } from './primitives';
 
@@ -833,6 +834,8 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                 tabIndex={0}
                 aria-label={tab.title}
                 aria-current={selectedTabId === tab.id ? 'true' : undefined}
+                onPointerEnter={() => prefetchPadEditor(tab.padType)}
+                onFocus={() => prefetchPadEditor(tab.padType)}
                 onClick={e => handleItemClick(e, tab, flatIndex)}
                 onKeyDown={e => handleItemKeyDown(e, tab, flatIndex)}
                 onContextMenu={e => openContextMenu(e, tab)}
@@ -953,7 +956,9 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                   role="menuitemradio"
                   aria-checked={currentLanguage === code}
                   lang={code}
-                  onClick={() => { setLanguage(code); setLanguageOpen(false); setToolsOpen(false); }}
+                  onPointerEnter={() => preloadLanguage(code)}
+                  onFocus={() => preloadLanguage(code)}
+                  onClick={() => { void setLanguage(code); setLanguageOpen(false); setToolsOpen(false); }}
                 >
                   <span className="pad-sidebar__language-check" aria-hidden="true">
                     {currentLanguage === code && <Check size={14} />}

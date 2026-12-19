@@ -334,15 +334,26 @@ function AppInner() {
     : selectedTab?.title,
   );
   const isStructuredMode = isDocumentMode || isKanbanMode || isGanttMode || isLatexMode || isDatabaseMode;
+  // Structured pads mount lazily like the canvas (perf lot
+  // 2026-12-19): landing on the dashboard used to mount the selected
+  // document/kanban underneath it, downloading Monaco (703 KB gzip)
+  // before the user opened anything. The latch keeps the pad mounted
+  // once seen, so reopening the dashboard over an edit loses nothing.
+  const [structuredPadMounted, setStructuredPadMounted] = useState(false);
+  useEffect(() => {
+    if (isAuthenticated && !dashboardOpen && !onboardingOpen) {
+      setStructuredPadMounted(true);
+    }
+  }, [isAuthenticated, dashboardOpen, onboardingOpen]);
   const {
     data: kanbanData, setData: setKanbanData, error: kanbanLoadError, retry: retryKanbanLoad,
-  } = useStructuredPadData<KanbanData>(selectedTabId, isKanbanMode);
+  } = useStructuredPadData<KanbanData>(selectedTabId, isKanbanMode && structuredPadMounted);
   const {
     data: ganttData, setData: setGanttData, error: ganttLoadError, retry: retryGanttLoad,
-  } = useStructuredPadData<GanttData>(selectedTabId, isGanttMode);
+  } = useStructuredPadData<GanttData>(selectedTabId, isGanttMode && structuredPadMounted);
   const {
     data: databaseData, setData: setDatabaseData, error: databaseLoadError, retry: retryDatabaseLoad,
-  } = useStructuredPadData<DatabaseData>(selectedTabId, isDatabaseMode);
+  } = useStructuredPadData<DatabaseData>(selectedTabId, isDatabaseMode && structuredPadMounted);
   const firstDocTab = tabs.find(t => t.padType === 'document');
   const splitPanelDocId = splitDocId || firstDocTab?.id || null;
 
@@ -934,7 +945,7 @@ function AppInner() {
       )}
 
       {/* ── Document pad — slides right of sidebar ── */}
-      {isDocumentMode && (
+      {isDocumentMode && structuredPadMounted && (
         <div className="app-doc-wrap" style={{ left: focusMode ? 0 : sidebarWidth }}>
           <Suspense fallback={<PadLoading />}>
             <DocumentPad
@@ -977,7 +988,7 @@ function AppInner() {
       )}
 
       {/* ── Kanban pad ── */}
-      {isKanbanMode && selectedTabId && (
+      {isKanbanMode && structuredPadMounted && selectedTabId && (
         <div className="app-doc-wrap" style={{ left: sidebarWidth }}>
           {kanbanData && (
             <button
@@ -998,7 +1009,7 @@ function AppInner() {
       )}
 
       {/* ── Gantt pad ── */}
-      {isGanttMode && selectedTabId && (
+      {isGanttMode && structuredPadMounted && selectedTabId && (
         <div className="app-doc-wrap" style={{ left: sidebarWidth }}>
           {ganttData
             ? <Suspense fallback={<PadLoading />}><GanttPad padId={selectedTabId} data={ganttData} onDataChange={setGanttData} /></Suspense>
@@ -1008,7 +1019,7 @@ function AppInner() {
       )}
 
       {/* ── Database pad (Table + Board views) ── */}
-      {isDatabaseMode && selectedTabId && (
+      {isDatabaseMode && structuredPadMounted && selectedTabId && (
         <div className="app-doc-wrap" style={{ left: sidebarWidth }}>
           {databaseData
             ? <Suspense fallback={<PadLoading />}><DatabasePad padId={selectedTabId} data={databaseData} onDataChange={setDatabaseData} /></Suspense>
@@ -1018,7 +1029,7 @@ function AppInner() {
       )}
 
       {/* ── LaTeX pad (rendered as DocumentPad with latex format) ── */}
-      {isLatexMode && selectedTabId && (
+      {isLatexMode && structuredPadMounted && selectedTabId && (
         <div className="app-doc-wrap" style={{ left: sidebarWidth }}>
           <Suspense fallback={<PadLoading />}>
             <DocumentPad

@@ -249,6 +249,12 @@
     position: relative;
     min-height: 28px;
     transition: background 0.08s;
+    // A large library renders thousands of rows; let the browser
+    // skip layout/paint of the off-screen ones (perf lot
+    // 2026-12-19). contain-intrinsic-size keeps the scrollbar
+    // geometry stable at the row's real height.
+    content-visibility: auto;
+    contain-intrinsic-size: auto 28px;
 
     &:hover {
       background: rgba(255, 255, 255, 0.025);

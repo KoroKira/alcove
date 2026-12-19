@@ -3,6 +3,12 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
+import { ensureInitialLanguage } from '../i18n';
+
+// Lazy locales: production awaits the initial bundle before first
+// render (index.tsx); tests that call i18n.t directly need the same
+// guarantee, or they assert on raw keys.
+await ensureInitialLanguage();
 
 // Node versions with an experimental global localStorage can shadow JSDOM's
 // storage globals. Provide deterministic per-test storage in either runtime.

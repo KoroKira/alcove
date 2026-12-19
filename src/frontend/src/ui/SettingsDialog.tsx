@@ -130,7 +130,7 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
           id={languageId}
           className="settings-dialog__select"
           value={currentLanguage}
-          onChange={(event) => setLanguage(event.target.value as LangCode)}
+          onChange={(event) => { void setLanguage(event.target.value as LangCode); }}
         >
           {(Object.entries(LANGUAGES) as [LangCode, { label: string; shortCode: string }][]).map(([code, { label, shortCode }]) => (
             <option key={code} value={code} lang={code}>
