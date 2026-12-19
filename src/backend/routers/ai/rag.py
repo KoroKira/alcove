@@ -349,6 +349,8 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
     from application.pads import execute_rows_with_timeout as _rows_timeout
 
     def chunk_stmt(indexed):
+        from sqlalchemy import text as _sa_text
+
         stmt = (
             sa_select(PadEmbedding.pad_id, PadEmbedding.chunk_text,
                       PadStore.display_name)
@@ -357,9 +359,16 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
                    or_(*[PadEmbedding.chunk_text.op("~*")(p) for p in patterns]))
             .limit(500)
         )
+        # Deterministic LIMIT 500 truncation on both paths: heap
+        # (ctid) order, the order the legacy seq scan was assumed
+        # to feed. Without it a parallel seq scan / join reordering
+        # truncates a different 500 rows than the indexed path
+        # (observed in CI once the pads table grew). PostgreSQL
+        # only: ctid does not exist on SQLite harnesses.
+        bind = session.get_bind()
+        if bind is not None and bind.dialect.name == "postgresql":
+            stmt = stmt.order_by(_sa_text("pad_embeddings.ctid"))
         if indexed:
-            from sqlalchemy import text as _sa_text
-
             stmt = stmt.where(or_(*[
                 PadEmbedding.chunk_text_folded.like(
                     "%" + t.replace("\\", "\\\\")
@@ -368,7 +377,7 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
                     escape="\\",
                 )
                 for t in terms
-            ])).order_by(_sa_text("pad_embeddings.ctid"))
+            ]))
         return stmt
 
     indexable = all(
