@@ -14,10 +14,14 @@ For search:
   2. POSTs /rag/knn with the query vector.
   3. Server returns owner-scoped top-k chunks.
 
-`/related-pads` is unchanged — it never needed Ollama (pure cosine over
-existing embeddings). The old streaming index-all and rag-chat endpoints
-were deleted; the client orchestrates their loop now."""
+`/related-pads` never needed Ollama (pure cosine over existing
+embeddings); since the 2026-12-19 prod OOM it ranks through bounded
+pgvector KNN per target chunk instead of loading every chunk's JSONB
+embedding into the app process (see the related-pads section). The
+old streaming index-all and rag-chat endpoints were deleted; the
+client orchestrates their loop now."""
 
+import logging
 import math
 from uuid import UUID
 from typing import List, Optional
@@ -38,8 +42,11 @@ from application.workspaces import resolve_workspace_scope
 
 from config import RAG_PGVECTOR
 from database.models.embedding_model import valid_vector
+from error_logging import log_best_effort_failure
 from services.rag_indexer import extract_text_from_pad, rank_rows
 
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -340,11 +347,50 @@ async def knn(
     return {"results": results}
 
 
-# ── Related pads (unchanged — pure DB) ─────────────────────────────────────
+# ── Related pads (bounded pgvector KNN; streamed legacy fallback) ─────────
 #
 # "For this pad, which other pads are semantically closest?" — reuses stored
-# chunk embeddings, no Ollama call. Max-pool over (target_chunk × candidate_chunk)
-# pairs so a candidate scores its best matching chunk, not its average.
+# chunk embeddings, no Ollama call. Max-pool over (target_chunk ×
+# candidate_chunk) pairs so a candidate scores its best matching chunk,
+# not its average.
+#
+# Incident 2026-12-19 12:15 Paris: this endpoint OOM-killed the prod
+# container (cgroup 4 Gio, uvicorn anon-rss 4.12 Go, exit 137, 502s
+# until restart). It loaded *every* readable chunk's JSONB embedding
+# and chunk_text via PadEmbedding.get_all_for_owner (real library:
+# 33,969 chunks, 768 dims, ~26M floats, 82 Mo of text) and ranked in
+# pure Python. The ranking semantics are preserved, the memory shape
+# is not:
+#
+# * Primary path (RAG_PGVECTOR on, target has embedding_vec rows): one
+#   pgvector KNN per target chunk vector, each returning at most
+#   _RELATED_CANDIDATES_PER_VECTOR small (pad_id, display_name, score)
+#   rows — never chunk_text, never a candidate embedding. Best score
+#   per pad is fused in Python over those bounded rows, which is the
+#   same max-pool as before over the retrieved neighbourhood.
+# * Target side is bounded too: at most _RELATED_MAX_TARGET_VECTORS
+#   chunk vectors, evenly sampled by chunk_index in SQL when the pad
+#   has more (a match that only exists in an unsampled chunk of a
+#   >64-chunk pad can be missed — the documented price of the bound;
+#   index-chunks caps a pad at 512 chunks, typical pads have <10).
+# * Honest approximation limits of the primary path: HNSW is
+#   approximate, and a candidate pad whose every chunk ranks below
+#   the per-vector limit for every target vector is missed. The
+#   limit (>=200, 50x top_k) makes that a pad crowded out by
+#   hundreds of nearer chunks of other pads; candidate chunks with
+#   embedding_vec NULL (wrong dimension at write time) are skipped,
+#   exactly like the /rag/knn pgvector path.
+# * Fallback (flag off, no pgvector copy of the target, or KNN error):
+#   the legacy JSONB ranking, but streamed in bounded batches
+#   (PadEmbedding.stream_for_owner, no chunk_text) and ranked batch
+#   by batch in the threadpool. Exact max-pool, O(library) CPU,
+#   O(batch) memory — degraded latency, never an OOM.
+
+_RELATED_MAX_TARGET_VECTORS = 64
+_RELATED_MAX_TOP_K = 50
+_RELATED_CANDIDATES_PER_VECTOR_CAP = 1000
+_RELATED_FALLBACK_BATCH = 256
+
 
 class RelatedPadsRequest(BaseModel):
     pad_id: str
@@ -355,11 +401,58 @@ class RelatedPadsRequest(BaseModel):
     workspace_id: Optional[UUID] = None
 
 
+def _related_limits(top_k: int) -> tuple[int, int]:
+    """(effective top_k, per-target-vector KNN limit), both bounded.
+
+    top_k arrives unbounded from the client; clamping it (instead of
+    422-ing) keeps old clients working while capping every downstream
+    allocation. The per-vector limit is generous (50 candidate chunks
+    per requested neighbour, at least 200) so best-per-pad fusion has
+    room to survive one pad owning many near-duplicate chunks.
+    """
+    effective_top_k = min(max(top_k, 0), _RELATED_MAX_TOP_K)
+    per_vector = min(
+        max(effective_top_k * 50, 200),
+        _RELATED_CANDIDATES_PER_VECTOR_CAP,
+    )
+    return effective_top_k, per_vector
+
+
+def _merge_related_rows(
+    best: dict[UUID, tuple[float, str]], rows, target_pad_id: UUID
+) -> dict[UUID, tuple[float, str]]:
+    """Fuse bounded KNN rows into best-score-per-pad (max-pool).
+
+    Scores are floored at 0.0 to match _rank_related, whose
+    best_local starts at 0.0 (an all-negative candidate scored 0.0,
+    then fell under any positive min_score).
+    """
+    for row in rows:
+        if row.pad_id == target_pad_id:
+            continue
+        score = max(float(row.score), 0.0)
+        cur = best.get(row.pad_id)
+        if cur is None or score > cur[0]:
+            best[row.pad_id] = (score, row.display_name)
+    return best
+
+
+def _sorted_related(
+    best: dict[UUID, tuple[float, str]]
+) -> list[tuple[float, UUID, str]]:
+    return sorted(
+        [(sc, pid, name) for pid, (sc, name) in best.items()],
+        key=lambda x: x[0],
+        reverse=True,
+    )
+
+
 def _rank_related(
     target_vectors: list[list[float]],
     candidate_rows: list,
     target_pad_id: UUID,
 ) -> list[tuple[float, UUID, str]]:
+    """Exact max-pool cosine over one bounded batch of candidate rows."""
     tnorms = [math.sqrt(sum(x * x for x in v)) for v in target_vectors]
     best: dict[UUID, tuple[float, str]] = {}
     for row in candidate_rows:
@@ -379,11 +472,35 @@ def _rank_related(
         cur = best.get(row.pad_id)
         if cur is None or best_local > cur[0]:
             best[row.pad_id] = (best_local, row.display_name)
-    return sorted(
-        [(sc, pid, name) for pid, (sc, name) in best.items()],
-        key=lambda x: x[0],
-        reverse=True,
-    )
+    return _sorted_related(best)
+
+
+async def _related_fallback_streamed(
+    session, user_id, scope, target_vectors, target_pad_id
+) -> list[tuple[float, UUID, str]]:
+    """Exact legacy ranking over streamed batches (bounded memory)."""
+    best: dict[UUID, tuple[float, str]] = {}
+    batch: list = []
+
+    async def flush(rows):
+        if not rows:
+            return
+        for score, pid, name in await run_in_threadpool(
+            _rank_related, target_vectors, rows, target_pad_id
+        ):
+            cur = best.get(pid)
+            if cur is None or score > cur[0]:
+                best[pid] = (score, name)
+
+    async for row in PadEmbedding.stream_for_owner(
+        session, user_id, scope, batch_size=_RELATED_FALLBACK_BATCH
+    ):
+        batch.append(row)
+        if len(batch) >= _RELATED_FALLBACK_BATCH:
+            await flush(batch)
+            batch = []
+    await flush(batch)
+    return _sorted_related(best)
 
 
 @router.post("/related-pads")
@@ -400,24 +517,48 @@ async def related_pads(
     # Scope gate first: a non-member workspace is a 404 whatever the
     # target pad's indexing state is.
     scope = await _workspace_scope(session, user.id, body.workspace_id)
+    top_k, per_vector_limit = _related_limits(body.top_k)
 
-    target_rows = list((await session.execute(
-        sa_select(PadEmbedding.embedding)
-        .join(PadStore, PadStore.id == PadEmbedding.pad_id)
-        .where(
-            PadEmbedding.pad_id == pad_uuid,
-            PadQueryService.readable_filter(user.id),
-        )
-    )).all())
-    if not target_rows:
+    target_vectors, from_pgvector = await PadEmbedding.target_vectors(
+        session, pad_uuid, user.id,
+        limit=_RELATED_MAX_TARGET_VECTORS, prefer_vec=RAG_PGVECTOR,
+    )
+    if not target_vectors:
         return {"related": [], "reason": "not-indexed"}
+    # A zero vector has no cosine direction (pgvector would return
+    # NaN distances); _rank_related already skipped such targets.
+    target_vectors = [
+        v for v in target_vectors if any(x != 0 for x in v)
+    ]
+    if not target_vectors or top_k == 0:
+        return {"related": [], "min_score": body.min_score}
 
-    target_vectors = [r[0] for r in target_rows]
-    all_rows = await PadEmbedding.get_all_for_owner(session, user.id, scope)
-    if not all_rows:
-        return {"related": []}
-    scored = await run_in_threadpool(_rank_related, target_vectors, all_rows, pad_uuid)
-    top = [(s, pid, name) for s, pid, name in scored[:body.top_k] if s >= body.min_score]
+    scored: Optional[list[tuple[float, UUID, str]]] = None
+    if from_pgvector:
+        try:
+            best: dict[UUID, tuple[float, str]] = {}
+            for vector in target_vectors:
+                rows = await PadEmbedding.related_knn(
+                    session, user.id, vector, per_vector_limit,
+                    exclude_pad_id=pad_uuid, workspace_id=scope,
+                )
+                _merge_related_rows(best, rows, pad_uuid)
+            scored = _sorted_related(best)
+        except Exception:
+            # pgvector unavailable/broken at query time: degrade to
+            # the exact streamed ranking instead of 500-ing the
+            # panel. Rollback first — a failed statement poisons
+            # the transaction for the fallback queries.
+            log_best_effort_failure(
+                logger, "related_pads_pgvector", pad_id=pad_uuid
+            )
+            await session.rollback()
+            scored = None
+    if scored is None:
+        scored = await _related_fallback_streamed(
+            session, user.id, scope, target_vectors, pad_uuid
+        )
+    top = [(s, pid, name) for s, pid, name in scored[:top_k] if s >= body.min_score]
     # Provenance for the linked-context panel: where each neighbour came
     # from (youtube/audio/pdf/…) and who authored it, when known. Same
     # readable scope as the ranking itself — no new visibility.

@@ -305,3 +305,128 @@ async def test_cover_cache_invalidates_when_source_changes(
     )
     assert len(fetches) == 2
     assert fetches[1].endswith("/other.pdf")
+
+
+# --- memory bounds (2026-12-19 prod OOM contributor) -----------------------
+
+@pytest.mark.parametrize(
+    "page_width,page_height",
+    [
+        (595, 842),      # A4 portrait
+        (842, 595),      # A4 landscape
+        (200, 4000),     # tall poster/scan: height must cap the scale
+        (4000, 200),     # wide banner: width caps it
+        (10, 10),        # tiny page upscaled, still bounded
+        (10000, 10000),  # huge page: pixel cap binds
+        (1, 100000),     # degenerate sliver
+    ],
+)
+def test_render_scale_fits_width_height_and_pixel_bounds(
+    page_width, page_height
+):
+    from services.pad_cover import (
+        _MAX_COVER_HEIGHT,
+        _MAX_COVER_PIXELS,
+        _MAX_COVER_WIDTH,
+        _render_scale,
+    )
+
+    scale = _render_scale(page_width, page_height)
+    assert page_width * scale <= _MAX_COVER_WIDTH + 1e-9
+    assert page_height * scale <= _MAX_COVER_HEIGHT + 1e-9
+    assert (page_width * scale) * (page_height * scale) <= (
+        _MAX_COVER_PIXELS + 1e-6
+    )
+
+
+def _pdf_bytes_dims(width, height):
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (width, height), (40, 90, 160)).save(buf, format="PDF")
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize(
+    "width,height",
+    [(200, 4000), (4000, 200), (1200, 1200)],
+)
+def test_render_pdf_page_jpeg_output_is_bounded(width, height):
+    from PIL import Image
+
+    from services.pad_cover import (
+        _MAX_COVER_HEIGHT,
+        _MAX_COVER_PIXELS,
+        _MAX_COVER_WIDTH,
+        render_pdf_page_jpeg,
+    )
+
+    jpeg = render_pdf_page_jpeg(_pdf_bytes_dims(width, height), 0)
+    assert jpeg is not None and jpeg.startswith(b"\xff\xd8")
+    with Image.open(io.BytesIO(jpeg)) as img:
+        assert img.width <= _MAX_COVER_WIDTH
+        assert img.height <= _MAX_COVER_HEIGHT
+        assert img.width * img.height <= _MAX_COVER_PIXELS
+
+
+async def test_cover_fetch_and_render_share_one_concurrency_cap(monkeypatch):
+    """Fetch+render pipelines in flight never exceed the semaphore (2).
+
+    Before the fix the semaphore wrapped only the fetch, so renders
+    piled up in the threadpool each pinning a whole PDF. The counter
+    here spans fetch start -> render end: if render ran outside the
+    cap, later fetches would start while earlier renders still hold
+    their PDF and the peak would exceed 2.
+    """
+    import asyncio
+    import threading
+    import time
+
+    import services.pad_cover as pad_cover
+
+    monkeypatch.setattr(pad_cover, "_cover_semaphore", asyncio.Semaphore(2))
+    monkeypatch.setattr(pad_cover, "_pad_locks", {})
+    monkeypatch.setattr(pad_cover, "_negative_cache", {})
+
+    lock = threading.Lock()
+    active = 0
+    peak = 0
+
+    async def fake_fetch(source_url):
+        nonlocal active, peak
+        with lock:
+            active += 1
+            peak = max(peak, active)
+        await asyncio.sleep(0.02)
+        return b"%PDF-fake"
+
+    def fake_render(data, page):
+        nonlocal active
+        time.sleep(0.02)
+        with lock:
+            active -= 1
+        return b"\xff\xd8jpeg"
+
+    monkeypatch.setattr(pad_cover, "_fetch_source_pdf", fake_fetch)
+    monkeypatch.setattr(pad_cover, "render_pdf_page_jpeg", fake_render)
+
+    class FakeSession:
+        async def get(self, model, pad_id):
+            return None
+
+        def add(self, row):
+            pass
+
+        async def commit(self):
+            pass
+
+    results = await asyncio.gather(*[
+        pad_cover.get_or_create_cover(
+            FakeSession(), uuid4(),
+            "https://files.example.test/pdf/a/b.pdf",
+            ["../media/page0.jpg"],
+        )
+        for _ in range(6)
+    ])
+    assert results == [b"\xff\xd8jpeg"] * 6
+    assert peak <= 2

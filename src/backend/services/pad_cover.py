@@ -33,6 +33,13 @@ Safety shape:
   of (source_url, image ref) so editing either invalidates it.
   ``scripts/backfill-pad-covers.py`` can pre-warm the cache at an
   operator-chosen rate; without it covers fill in as cards are viewed.
+* The concurrency cap covers fetch *and* render together, and the
+  render is bounded in width, height and pixels. Before the
+  2026-12-19 prod OOM the semaphore wrapped only the fetch: renders
+  ran unbounded in the threadpool (~40 at once), each still holding
+  its whole PDF (up to the 80 Mio fetch cap), and the render scale
+  was bounded in width only, so a tall page (poster, scan, infographic)
+  could rasterise to an arbitrarily tall bitmap.
 """
 from __future__ import annotations
 
@@ -73,7 +80,13 @@ _MAX_PDF_BYTES = int(os.getenv("PAD_COVER_MAX_PDF_BYTES", str(80 * 1024 * 1024))
 _FETCH_TIMEOUT = float(os.getenv("PAD_COVER_FETCH_TIMEOUT", "60"))
 _NEGATIVE_TTL = 3600.0
 
-_fetch_semaphore = asyncio.Semaphore(2)
+# One semaphore for the whole fetch+render pipeline: the PDF bytes
+# are alive from the first fetched byte until the JPEG exists, so
+# capping only the fetch still let unbounded renders each pin a
+# whole PDF in RAM (2026-12-19 OOM contributor). Two concurrent
+# pipelines bound the worst case to 2 x (_MAX_PDF_BYTES + one
+# bounded bitmap + JPEG).
+_cover_semaphore = asyncio.Semaphore(2)
 _pad_locks: dict[UUID, asyncio.Lock] = {}
 _negative_cache: dict[tuple[UUID, str], float] = {}
 
@@ -129,10 +142,38 @@ def cover_fingerprint(source_url: str, candidates: Sequence[Optional[str]]) -> s
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
+# Render bounds: a dashboard card never needs more than this, and
+# the height/pixel caps are what stop a tall page from rasterising
+# to a multi-hundred-megapixel bitmap (width-only scaling did).
+_MAX_COVER_WIDTH = 640
+_MAX_COVER_HEIGHT = 1280
+_MAX_COVER_PIXELS = _MAX_COVER_WIDTH * _MAX_COVER_HEIGHT
+
+
+def _render_scale(
+    page_width: float,
+    page_height: float,
+    max_width: int = _MAX_COVER_WIDTH,
+    max_height: int = _MAX_COVER_HEIGHT,
+    max_pixels: int = _MAX_COVER_PIXELS,
+) -> float:
+    """Scale fitting a page inside width, height *and* pixel bounds."""
+    width = max(float(page_width), 1.0)
+    height = max(float(page_height), 1.0)
+    return min(
+        max_width / width,
+        max_height / height,
+        (max_pixels / (width * height)) ** 0.5,
+    )
+
+
 def render_pdf_page_jpeg(
-    data: bytes, page_index: int, max_width: int = 640
+    data: bytes,
+    page_index: int,
+    max_width: int = _MAX_COVER_WIDTH,
+    max_height: int = _MAX_COVER_HEIGHT,
 ) -> Optional[bytes]:
-    """Render one PDF page to JPEG bytes, ~640px wide.
+    """Render one PDF page to JPEG bytes, at most 640x1280 px.
 
     Page numbering is 0-based in the discovered corpus (``page0`` is
     the first page). A ref naming exactly ``len(pdf)`` is treated as
@@ -152,8 +193,14 @@ def render_pdf_page_jpeg(
             else:
                 return None
         page = pdf[page_index]
-        scale = max_width / max(page.get_width(), 1.0)
+        scale = _render_scale(
+            page.get_width(), page.get_height(), max_width, max_height
+        )
         pil_img = page.render(scale=scale).to_pil().convert("RGB")
+        # pdfium rounds the raster size up; never ship (or keep) a
+        # bitmap past the bounds even by a pixel.
+        if pil_img.width > max_width or pil_img.height > max_height:
+            pil_img.thumbnail((max_width, max_height))
         buf = io.BytesIO()
         pil_img.save(buf, format="JPEG", quality=78, optimize=True)
         return buf.getvalue()
@@ -217,11 +264,19 @@ async def get_or_create_cover(
         negative_until = _negative_cache.get((pad_id, fingerprint), 0.0)
         if negative_until > time.monotonic():
             return None
-        async with _fetch_semaphore:
+        # Fetch and render under the same semaphore, and drop the
+        # PDF bytes before releasing it: total concurrent pipelines
+        # (and therefore pinned PDFs/bitmaps) stay capped at 2.
+        async with _cover_semaphore:
             data = await _fetch_source_pdf(source_url)
-        jpeg = None
-        if data is not None:
-            jpeg = await run_in_threadpool(render_pdf_page_jpeg, data, page)
+            jpeg = None
+            if data is not None:
+                try:
+                    jpeg = await run_in_threadpool(
+                        render_pdf_page_jpeg, data, page
+                    )
+                finally:
+                    del data
         if jpeg is None:
             _negative_cache[(pad_id, fingerprint)] = (
                 time.monotonic() + _NEGATIVE_TTL
