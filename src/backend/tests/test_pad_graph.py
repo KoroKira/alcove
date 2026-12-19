@@ -4,6 +4,11 @@ Production returned 500 (NameError: PadQueryService is not defined):
 ``get_knowledge_graph`` used ``PadQueryService`` without importing it,
 unlike the neighbouring pad routes which import it locally. No test
 exercised the route, so the missing import only surfaced in prod.
+
+Since the 2026-12-19 wikilinks lot the route reads the small graph
+projection (metadata + materialized wikilink targets) instead of
+loading every pad's full ``data``; the mock below follows that
+query sequence: graph rows, semantic anomaly count, centroids.
 """
 
 from types import SimpleNamespace
@@ -20,30 +25,35 @@ from routers.pad_router import pad_router
 USER_ID = uuid4()
 
 
-def _store(display_name, data):
-    return SimpleNamespace(
-        id=uuid4(),
-        display_name=display_name,
-        pad_type="document",
-        is_scratch=False,
-        created_at=None,
-        tags=[],
-        data=data,
-    )
+def _row(display_name, wikilinks):
+    return {
+        "id": uuid4(),
+        "display_name": display_name,
+        "pad_type": "document",
+        "is_scratch": False,
+        "created_at": None,
+        "tags": [],
+        "wikilinks": wikilinks,
+        "wikilinks_computed": True,
+    }
 
 
 def test_knowledge_graph_returns_nodes_and_wikilink_edges():
-    source = _store("Alpha", {"content": "Voir [[Beta]] et [[Absent]]."})
-    target = _store("Beta", {"content": ""})
+    source = _row("Alpha", ["Beta", "Absent"])
+    target = _row("Beta", [])
 
-    # PadQueryService.list_accessible_stores: session.execute(...).scalars().all()
-    stores_result = MagicMock()
-    stores_result.scalars.return_value.all.return_value = [source, target]
-    # Semantic-edge enrichment: session.execute(...).all() -> no embeddings.
-    embeddings_result = MagicMock()
-    embeddings_result.all.return_value = []
+    rows_result = MagicMock()
+    rows_result.mappings.return_value.all.return_value = [source, target]
+    # Semantic enrichment: no chunk without a pgvector copy, then no
+    # centroids.
+    anomaly_result = MagicMock()
+    anomaly_result.scalar_one.return_value = 0
+    centroids_result = MagicMock()
+    centroids_result.all.return_value = []
     session = SimpleNamespace(
-        execute=AsyncMock(side_effect=[stores_result, embeddings_result])
+        execute=AsyncMock(
+            side_effect=[rows_result, anomaly_result, centroids_result]
+        )
     )
 
     app = FastAPI()
@@ -59,5 +69,9 @@ def test_knowledge_graph_returns_nodes_and_wikilink_edges():
     assert resp.status_code == 200, resp.text
     payload = resp.json()
     assert [node["label"] for node in payload["nodes"]] == ["Alpha", "Beta"]
-    assert payload["edges"] == [{"from": str(source.id), "to": str(target.id)}]
+    assert payload["edges"] == [{"from": str(source["id"]), "to": str(target["id"])}]
     assert payload["indexed_nodes"] == 0
+    # The graph projection must never select the content column.
+    graph_stmt = str(session.execute.call_args_list[0].args[0])
+    assert "pads.data" not in graph_stmt
+    assert "wikilinks" in graph_stmt
