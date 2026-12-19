@@ -277,7 +277,15 @@ class PadQueryService:
             # take seconds of detoast + transfer + JSON decoding for
             # a summary that discards it. Callers that read
             # `store.data` must keep the default.
-            stmt = stmt.options(defer(PadStore.data), defer(PadStore.whitelist))
+            stmt = stmt.options(
+                defer(PadStore.data),
+                defer(PadStore.whitelist),
+                # Materialized dashboard preview (2026-12-19): ~1.2 KB
+                # per pad, only the previews projection reads it.
+                defer(PadStore.preview_prefix),
+                defer(PadStore.preview_image_md),
+                defer(PadStore.preview_image_html),
+            )
         stmt = stmt.order_by(PadStore.created_at)
         return list((await self.session.execute(stmt)).scalars().all())
 
@@ -287,20 +295,36 @@ class PadQueryService:
         *,
         workspace_id: Optional[UUID] = None,
     ) -> List[dict]:
-        """Dashboard preview projection, computed in PostgreSQL.
+        """Dashboard preview projection, materialized on write.
 
         Returns one small row per readable pad: id, type, the first
         1,200 characters of document content, the first markdown /
         HTML image URL in the full content (dashboard cover), and
         the structured `data` only for non-document pads (kanban /
-        gantt / canvas summaries). The previous implementation
-        loaded every pad's full `data` into Python (1.39 GB of text
-        on the real library, 2026-12-18) to keep 1,200 characters
-        and one image URL per pad. The content text is materialized
-        once in the inner query so the three extractions share a
-        single detoast.
+        gantt / canvas summaries).
+
+        The excerpt and cover candidates are read from the
+        preview_* columns maintained by the pads_preview_refresh
+        trigger (migration f86c0ffee009), which applies the exact
+        expressions this query used to run over every pad on every
+        dashboard open. Measured 2026-12-19 on the real library
+        (5,320 pads, 1.37 G characters): the in-query projection
+        cost ~12.5 s cold (3.4 s detoast + content extraction,
+        the rest two regex scans); bounding the regex to a 64 KB
+        prefix still cost ~6.5 s and lost 295 covers, an 8 KB
+        prefix ~4.3 s and lost 2,719. Materializing on write keeps
+        every cover, however deep in the content, and makes this
+        read a plain small-column scan.
+
+        Rows whose preview was never materialized
+        (preview_computed=false: pre-migration row, trigger-less
+        bootstrap) fall back to the legacy extraction inline, so
+        results are identical either way. PostgreSQL CASE is lazy,
+        so computed rows never detoast `data` here; the structured
+        branch likewise only loads `data` for non-document pads.
         """
         content = func.coalesce(PadStore.data.op("->>")("content"), "")
+        computed = PadStore.preview_computed.is_(True)
         structured = case(
             (
                 or_(PadStore.pad_type.is_(None), PadStore.pad_type != "document"),
@@ -308,31 +332,35 @@ class PadQueryService:
             ),
             else_=None,
         )
-        inner = (
+        # PostgreSQL ARE regex dialect: \y is the word boundary
+        # (\b would be a backspace), (?i) is case-insensitive. These
+        # fallback expressions must stay byte-identical to the
+        # trigger's (database/models/pad_model.py).
+        stmt = (
             select(
-                PadStore.id.label("id"),
-                PadStore.pad_type.label("pad_type"),
-                PadStore.created_at.label("created_at"),
-                content.label("content"),
+                PadStore.id,
+                PadStore.pad_type,
+                case(
+                    (computed, PadStore.preview_prefix),
+                    else_=func.left(func.ltrim(content, " \t\n\r"), 1200),
+                ).label("content_prefix"),
+                case(
+                    (computed, PadStore.preview_image_md),
+                    else_=func.substring(
+                        content, r"!\[[^\]]*\]\(\s*<?([^)>\s]+)"
+                    ),
+                ).label("markdown_image"),
+                case(
+                    (computed, PadStore.preview_image_html),
+                    else_=func.substring(
+                        content, r"(?i)<img\y[^>]*\ysrc=[\"']([^\"']+)"
+                    ),
+                ).label("html_image"),
                 structured.label("structured_data"),
             )
             .where(self.readable_filter(user_id, workspace_id))
-            .subquery()
+            .order_by(PadStore.created_at)
         )
-        # PostgreSQL ARE regex dialect: \y is the word boundary
-        # (\b would be a backspace), (?i) is case-insensitive.
-        stmt = select(
-            inner.c.id,
-            inner.c.pad_type,
-            func.left(func.ltrim(inner.c.content, " \t\n\r"), 1200).label("content_prefix"),
-            func.substring(
-                inner.c.content, r"!\[[^\]]*\]\(\s*<?([^)>\s]+)"
-            ).label("markdown_image"),
-            func.substring(
-                inner.c.content, r"(?i)<img\y[^>]*\ysrc=[\"']([^\"']+)"
-            ).label("html_image"),
-            inner.c.structured_data,
-        ).order_by(inner.c.created_at)
         rows = (await self.session.execute(stmt)).mappings().all()
         return [dict(row) for row in rows]
 
