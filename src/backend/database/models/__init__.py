@@ -23,6 +23,7 @@ from .webhook_model import WebhookStore, WebhookDeliveryStore
 from .pad_comment_model import PadCommentStore
 from .workspace_model import WORKSPACE_ROLES, WorkspaceMemberStore, WorkspaceStore
 from .agent_proposal_model import AgentWriteProposalStore
+from .pad_cover_model import PadCoverStore
 
 __all__ = [
     'Base',
@@ -48,6 +49,7 @@ __all__ = [
     'WebhookStore',
     'WebhookDeliveryStore',
     'PadCommentStore',
+    'PadCoverStore',
     'WORKSPACE_ROLES',
     'WorkspaceMemberStore',
     'WorkspaceStore',
