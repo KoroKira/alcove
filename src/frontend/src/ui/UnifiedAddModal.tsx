@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  X, Link2, FileText, Presentation, KanbanSquare, GanttChartSquare,
+  X, Link2, FileText, PenLine, LayoutTemplate, KanbanSquare, GanttChartSquare,
   Sigma, Table2, CalendarDays, StickyNote, Import, Mic, Bookmark, MousePointerClick,
 } from 'lucide-react';
 import './UnifiedAddModal.scss';
@@ -35,6 +35,8 @@ interface Props {
   onCreateLatex: () => void;
   onCreateDatabase: () => void;
   onCreateDaily: () => void;
+  /** Secondary path: template gallery. Never required to start. */
+  onShowTemplates?: () => void;
 }
 
 interface Tile {
@@ -49,7 +51,7 @@ interface Tile {
 export default function UnifiedAddModal({
   onClose, onIngest, onImportObsidian, onImportRecall, onImportBookmarks, onShowBookmarklet, onQuickCapture,
   onCreateCanvas, onCreateDocument, onCreateKanban, onCreateGantt,
-  onCreateLatex, onCreateDatabase, onCreateDaily,
+  onCreateLatex, onCreateDatabase, onCreateDaily, onShowTemplates,
 }: Props) {
   const { t } = useTranslation();
   const closeAfter = (fn: () => void) => () => { fn(); onClose(); };
@@ -105,21 +107,23 @@ export default function UnifiedAddModal({
     },
   ];
 
+  // Creation first, drawing page first of all: the obvious gesture is
+  // a blank page ready to draw on, templates stay a secondary tile.
   const createTiles: Tile[] = [
+    {
+      key: 'canvas',
+      icon: <PenLine size={20} />,
+      title: t('create.blankDrawing'),
+      hint: t('create.blankDrawingHint'),
+      onClick: closeAfter(onCreateCanvas),
+      accent: 'create',
+    },
     {
       key: 'document',
       icon: <FileText size={20} />,
       title: t('command.typeDocument'),
       hint: t('add.documentHint'),
       onClick: closeAfter(onCreateDocument),
-      accent: 'create',
-    },
-    {
-      key: 'canvas',
-      icon: <Presentation size={20} />,
-      title: t('command.typeCanvas'),
-      hint: t('add.canvasHint'),
-      onClick: closeAfter(onCreateCanvas),
       accent: 'create',
     },
     {
@@ -162,6 +166,14 @@ export default function UnifiedAddModal({
       onClick: closeAfter(onCreateDaily),
       accent: 'create',
     },
+    ...(onShowTemplates ? [{
+      key: 'templates',
+      icon: <LayoutTemplate size={20} />,
+      title: t('create.fromTemplate'),
+      hint: t('create.fromTemplateHint'),
+      onClick: closeAfter(onShowTemplates),
+      accent: 'create' as const,
+    }] : []),
   ];
 
   // Focus le premier bouton pour la nav clavier
@@ -176,7 +188,7 @@ export default function UnifiedAddModal({
   const renderTile = (tile: Tile, idx: number, section: 'ingest' | 'create') => (
     <button
       key={tile.key}
-      ref={section === 'ingest' && idx === 0 ? firstTileRef : undefined}
+      ref={section === 'create' && idx === 0 ? firstTileRef : undefined}
       className={`unified-add__tile unified-add__tile--${tile.accent}`}
       onClick={tile.onClick}
       type="button"
@@ -207,19 +219,19 @@ export default function UnifiedAddModal({
 
         <section className="unified-add__section">
           <div className="unified-add__section-label">
-            <Mic size={12} /> {t('add.ingest')} <span className="unified-add__section-hint">{t('add.ingestHint')}</span>
+            <FileText size={12} /> {t('add.create')} <span className="unified-add__section-hint">{t('add.createHint')}</span>
           </div>
-          <div className="unified-add__grid unified-add__grid--ingest">
-            {ingestTiles.map((tile, i) => renderTile(tile, i, 'ingest'))}
+          <div className="unified-add__grid unified-add__grid--create">
+            {createTiles.map((tile, i) => renderTile(tile, i, 'create'))}
           </div>
         </section>
 
         <section className="unified-add__section">
           <div className="unified-add__section-label">
-            <FileText size={12} /> {t('add.create')} <span className="unified-add__section-hint">{t('add.createHint')}</span>
+            <Mic size={12} /> {t('add.ingest')} <span className="unified-add__section-hint">{t('add.ingestHint')}</span>
           </div>
-          <div className="unified-add__grid unified-add__grid--create">
-            {createTiles.map((tile, i) => renderTile(tile, i, 'create'))}
+          <div className="unified-add__grid unified-add__grid--ingest">
+            {ingestTiles.map((tile, i) => renderTile(tile, i, 'ingest'))}
           </div>
         </section>
       </div>

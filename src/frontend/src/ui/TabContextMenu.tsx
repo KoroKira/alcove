@@ -67,6 +67,8 @@ interface TabContextMenuProps {
   // menu resolves it through my-role for non-owners; tests and callers
   // that already know the role can pass it directly.
   canShare?: boolean;
+  /** Creation escape hatch: blank drawing page, no template. */
+  onNewDrawing?: () => void;
 }
 
 // my-role answers cached briefly per pad: opening the menu twice in a
@@ -385,6 +387,7 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
   onLeaveSharedPad,
   onToggleReadLater,
   canShare: canShareProp,
+  onNewDrawing,
 }) => {
   const { t } = useTranslation();
   const confirm = useConfirm();
@@ -446,6 +449,11 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
 
   // Define menu items
   const menuItemsResult: ContextMenuItems = [];
+
+  if (onNewDrawing) {
+    menuItemsResult.push({ name: 'newDrawing', label: t('create.blankDrawing') });
+    menuItemsResult.push(CONTEXT_MENU_SEPARATOR);
+  }
 
   if (isOwner) {
     menuItemsResult.push({
@@ -579,6 +587,7 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
       left={x}
       onClose={handleClose}
       interceptActions={{
+        ...(onNewDrawing ? { newDrawing: () => { onClose(); onNewDrawing(); } } : {}),
         rename: () => { setEditValue(padName); setEditMode('rename'); },
         editTags: () => { setEditValue((currentTags || []).join(', ')); setEditMode('tags'); },
         sharePad: () => { setShareOpen(true); },

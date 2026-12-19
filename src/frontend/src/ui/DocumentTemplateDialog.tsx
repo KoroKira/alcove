@@ -1,18 +1,20 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Trash2 } from 'lucide-react';
+import { PenLine, Trash2 } from 'lucide-react';
 import { DOCUMENT_TEMPLATES, type DocumentTemplate } from '../constants/documentTemplates';
 import { loadUserTemplates, deleteUserTemplate, type UserDocTemplate } from '../constants/userTemplates';
 import { MarkdownTemplatePreview } from './TemplatePreview';
 import './DocumentTemplateDialog.scss';
 
 interface Props {
+  /** Escape hatch from the template choice: blank drawing page. */
+  onBlankDrawing?: () => void;
   onSelect: (template: DocumentTemplate) => void;
   onSelectUser?: (template: UserDocTemplate) => void;
   onClose: () => void;
 }
 
-const DocumentTemplateDialog: React.FC<Props> = ({ onSelect, onSelectUser, onClose }) => {
+const DocumentTemplateDialog: React.FC<Props> = ({ onBlankDrawing, onSelect, onSelectUser, onClose }) => {
   const { t } = useTranslation();
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -24,7 +26,7 @@ const DocumentTemplateDialog: React.FC<Props> = ({ onSelect, onSelectUser, onClo
   useEffect(() => {
     const previouslyFocused = document.activeElement;
     const node = dialogRef.current;
-    node?.querySelector<HTMLElement>('button:not([disabled])')?.focus();
+    (node?.querySelector<HTMLElement>('[data-autofocus]') ?? node?.querySelector<HTMLElement>('button:not([disabled])'))?.focus();
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { onClose(); return; }
       if (e.key !== 'Tab' || !node) return;
@@ -82,10 +84,20 @@ const DocumentTemplateDialog: React.FC<Props> = ({ onSelect, onSelectUser, onClo
           <p className="doc-tmpl__subtitle">{t('templates.subtitle')}</p>
         </div>
 
-        {/* Built-in templates */}
+        {onBlankDrawing && (
+          <button type="button" className="doc-tmpl__drawing" onClick={onBlankDrawing}>
+            <PenLine size={18} aria-hidden="true" />
+            <span>
+              <strong>{t('create.blankDrawing')}</strong>
+              <small>{t('create.blankDrawingHint')} · ⌘⇧D</small>
+            </span>
+          </button>
+        )}
+
+        {/* Built-in templates: secondary, never imposed */}
         <div className="doc-tmpl__grid">
           {DOCUMENT_TEMPLATES.map(tmpl => (
-            <button key={tmpl.id} className="doc-tmpl__card" onClick={() => onSelect(tmpl)}>
+            <button key={tmpl.id} className="doc-tmpl__card" {...(tmpl.id === 'blank' ? { 'data-autofocus': true } : {})} onClick={() => onSelect(tmpl)}>
               <MarkdownTemplatePreview content={tmpl.content()} />
               <span className="doc-tmpl__card-title">{t(tmpl.titleKey)}</span>
               <span className="doc-tmpl__card-desc">{t(tmpl.descKey)}</span>

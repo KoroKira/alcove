@@ -31,7 +31,7 @@
     "trashOnlyRestore": "Pad en la papelera",
     "trashRetention": "Los pads permanecen en la papelera hasta que los restaures o los elimines definitivamente.",
     "newNote": "Nueva nota (Cmd+N)",
-    "newCanvas": "Nuevo canvas",
+    "newCanvas": "Página de dibujo en blanco",
     "dailyNote": "Nota diaria (Cmd+T)",
     "graph": "Gráfico de conocimiento",
     "templates": "Plantillas de canvas",
@@ -133,9 +133,9 @@
     "showMore": "Mostrar más ({{count}} restantes)",
     "recentPads": "Pads recientes",
     "templates": "Plantillas",
-    "newCanvas": "Nuevo canvas",
+    "newCanvas": "Página de dibujo en blanco",
     "newDocument": "Nuevo documento",
-    "newFromTemplate": "Nuevo canvas desde plantilla",
+    "newFromTemplate": "Plantillas (opcional) — o empieza con una página en blanco",
     "typeCanvas": "Canvas",
     "typeDocument": "Documento",
     "heatmapTitle": "Actividad de los últimos 6 meses",
@@ -245,7 +245,7 @@
     "nameLatex": "Nuevo LaTeX",
     "nameDatabase": "Nueva base de datos",
     "newNote": "Nueva nota",
-    "newCanvas": "Nuevo canvas",
+    "newCanvas": "Página de dibujo en blanco",
     "dailyNote": "Nota diaria",
     "graph": "Gráfico",
     "dashboard": "Panel",
@@ -376,11 +376,12 @@
     "newNote": "Nueva nota",
     "useTemplate": "Elegir plantilla",
     "renameNew": "Nombre del nuevo canvas",
-    "renameHint": "Intro para confirmar · Esc para conservar el nombre y dibujar"
+    "renameHint": "Intro para confirmar · Esc para conservar el nombre y dibujar",
+    "drawNow": "Dibujar"
   },
   "templates": {
     "title": "Nuevo documento",
-    "subtitle": "Elige una plantilla",
+    "subtitle": "Página de dibujo, documento vacío o una plantilla",
     "blank": "Documento en blanco",
     "blank_desc": "Página en blanco",
     "meeting": "Reunión",
@@ -401,8 +402,8 @@
     "gallerySearch": "Buscar plantillas…",
     "galleryFilterLabel": "Categoría de plantillas",
     "galleryNoResults": "Ninguna plantilla encontrada",
-    "canvas_blank": "En blanco",
-    "canvas_blank_desc": "Canvas vacío, listo para tus ideas",
+    "canvas_blank": "Página de dibujo en blanco",
+    "canvas_blank_desc": "Lista para dibujar, sin plantilla",
     "canvas_meeting": "Reunión",
     "canvas_meeting_desc": "Orden del día, notas, acciones",
     "canvas_brainstorm": "Lluvia de ideas",
@@ -1054,7 +1055,8 @@
     "linkGraph": "Grafo de enlaces",
     "presentationNav": "Presentación: navegación",
     "closeHint": "para cerrar",
-    "workspaceSwitcher": "Cambiar de espacio de trabajo"
+    "workspaceSwitcher": "Cambiar de espacio de trabajo",
+    "newDrawing": "Página de dibujo en blanco"
   },
   "mcpConnections": {
     "title": "Conectar un asistente a Alcove",
@@ -1129,7 +1131,8 @@
     "account": "Cuenta",
     "settings": "Ajustes",
     "loggingOut": "Cerrando sesión…",
-    "logout": "Cerrar sesión"
+    "logout": "Cerrar sesión",
+    "newDrawing": "Página de dibujo en blanco"
   },
   "database": {
     "networkError": "Error de red",
@@ -1509,7 +1512,7 @@
     "bookmarklet": "Bookmarklet «Guardar»",
     "bookmarkletHint": "Un clic desde cualquier sitio para enviarlo a Alcove",
     "documentHint": "Markdown · wikilinks · KaTeX · Mermaid",
-    "canvasHint": "Pizarra de Excalidraw",
+    "canvasHint": "Lista para dibujar, sin plantilla",
     "kanbanHint": "Por hacer · En curso · Terminado",
     "ganttHint": "Diagrama de proyecto interactivo",
     "database": "Base de datos",
@@ -2405,5 +2408,11 @@
     "openPad": "Abrir el pad",
     "revoked": "revocada",
     "chainHint": "Cada entrada está encadenada por huella SHA-256 a la anterior: una exportación guardada fuera de Alcove permite detectar cualquier modificación o supresión posterior del registro."
+  },
+  "create": {
+    "blankDrawing": "Página de dibujo en blanco",
+    "blankDrawingHint": "Lista para dibujar, sin plantilla",
+    "fromTemplate": "Partir de una plantilla",
+    "fromTemplateHint": "Opcional: canvas, documento o pad inicial"
   }
 }

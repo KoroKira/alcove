@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import { importWithRetry, lazyWithRetry } from './lib/lazyWithRetry';
-import { FilePlus2, LayoutTemplate, MessageSquare, Play } from 'lucide-react';
+import { FilePlus2, LayoutTemplate, MessageSquare, PenLine, Play } from 'lucide-react';
 import type { CanvasTemplate } from './constants/templates';
 import type { StarterTemplate } from './ui/TemplateGallery';
 import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
@@ -449,6 +449,20 @@ function AppInner() {
     return excalidrawAPI.onChange(sync);
   }, [excalidrawAPI]);
 
+  // A freshly created blank drawing page opens ready to draw: the
+  // pencil (freedraw) tool is preselected instead of selection, so
+  // the first gesture on the page is a stroke, not a hunt for a tool.
+  useEffect(() => {
+    if (!excalidrawAPI || !renameNewCanvas || renameNewCanvas.id !== selectedTabId) return;
+    // The pad scene load (updateScene with the stored appState) lands
+    // after creation and resets the tool to selection, so re-apply
+    // over the load window while the rename card is up.
+    const apply = () => excalidrawAPI.setActiveTool({ type: 'freedraw' });
+    apply();
+    const timers = [400, 1200].map(ms => setTimeout(apply, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [excalidrawAPI, renameNewCanvas, selectedTabId]);
+
   // Canvas consultation on a phone (issue #117): a canvas composed on
   // desktop opens wherever the last session left the viewport, often on
   // empty grid with the content off-screen. On phone widths, fit the
@@ -659,6 +673,7 @@ function AppInner() {
 
   useKeyboardShortcuts({
     onNewPad: () => { if (isAuthenticated) setDocTemplateOpen(true); },
+    onNewDrawing: () => { if (isAuthenticated) { closeGlobalViews(); void createBlankCanvas(); } },
     onSearch: () => { if (isAuthenticated) setCommandPaletteOpen(v => !v); },
     onDashboard: () => { if (isAuthenticated) setDashboardOpen(v => !v); },
     onToggleGrid: handleToggleGrid,
@@ -880,6 +895,7 @@ function AppInner() {
             canvasColors={canvasColors(selectedTab?.theme)}
             onOpenDashboard={() => setDashboardOpen(true)}
             onNewDocument={() => createNewDocumentAsync()}
+            onNewCanvas={() => { void createBlankCanvas(); }}
             onCommandPalette={() => setCommandPaletteOpen(true)}
             onDailyNote={() => createDailyNote()}
             onGraph={() => setGraphOpen(true)}
@@ -927,6 +943,7 @@ function AppInner() {
               </div>
             )}
             <div className="canvas-empty__actions">
+              <button onClick={() => { setRenameNewCanvas(null); excalidrawAPI.setActiveTool({ type: 'freedraw' }); }}><PenLine size={15} />{t('canvas.drawNow')}</button>
               <button onClick={() => { setDocTemplateOpen(true); }}><FilePlus2 size={15} />{t('canvas.newNote')}</button>
               <button onClick={() => { setDashboardInitialView('templates'); setDashboardOpen(true); }}><LayoutTemplate size={15} />{t('canvas.useTemplate')}</button>
             </div>
@@ -1175,6 +1192,7 @@ function AppInner() {
       {/* ── Document template picker ── */}
       {docTemplateOpen && (
         <Suspense fallback={null}><DocumentTemplateDialog
+          onBlankDrawing={() => { setDocTemplateOpen(false); void createBlankCanvas(); }}
           onSelect={handleNewNoteFromTemplate}
           onSelectUser={handleSelectUserTemplate}
           onClose={() => setDocTemplateOpen(false)}
@@ -1212,6 +1230,7 @@ function AppInner() {
           selectedTabId={selectedTabId ?? ''}
           onSelectPad={(padId) => { selectTab(padId); setDashboardOpen(false); requestPadFocus(padId); }}
           onUnifiedAdd={() => setUnifiedAddOpen(true)}
+          onNewCanvas={() => { void createBlankCanvas(); }}
           onCreateFromTemplate={handleCreateFromTemplate}
           onCreateDocumentTemplate={handleNewNoteFromTemplate}
           onCreateUserTemplate={handleSelectUserTemplate}
@@ -1237,6 +1256,7 @@ function AppInner() {
           onCreateLatex={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createNewLatex(); }}
           onCreateDatabase={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createNewDatabase(); }}
           onCreateDaily={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createDailyNote(); }}
+          onShowTemplates={() => { setUnifiedAddOpen(false); setDashboardInitialView('templates'); setDashboardOpen(true); }}
         /></Suspense>
       )}
 

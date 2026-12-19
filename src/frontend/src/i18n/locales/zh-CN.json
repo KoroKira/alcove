@@ -172,7 +172,8 @@
     "presentation": "演示模式",
     "useTemplate": "选择模板",
     "renameNew": "新画布名称",
-    "renameHint": "按回车确认 · 按 Esc 保留名称并开始绘制"
+    "renameHint": "按回车确认 · 按 Esc 保留名称并开始绘制",
+    "drawNow": "开始绘图"
   },
   "command": {
     "dailyNote": "每日笔记",
@@ -191,7 +192,7 @@
     "nameGantt": "新建甘特图",
     "nameLatex": "新建 LaTeX",
     "nameDatabase": "新建数据库",
-    "newCanvas": "新建画布",
+    "newCanvas": "空白绘图页",
     "newNote": "新建笔记",
     "placeholder": "搜索或运行命令…",
     "resultsCount": "{{count}} 个结果",
@@ -254,9 +255,9 @@
     "heatmapEdits": "次编辑",
     "heatmapTitle": "过去 6 个月的活动",
     "moreTypes": "更多…",
-    "newCanvas": "新建画布",
+    "newCanvas": "空白绘图页",
     "newDocument": "新建文档",
-    "newFromTemplate": "从模板新建画布",
+    "newFromTemplate": "模板（可选）— 或从空白页开始",
     "pads": "Pads",
     "recentPads": "最近的 pad",
     "sort": {
@@ -463,7 +464,7 @@
     "graph": "知识图谱",
     "home": "主页 (Cmd+⇧H)",
     "importObsidian": "从 Obsidian 导入",
-    "newCanvas": "新建画布",
+    "newCanvas": "空白绘图页",
     "newNote": "新建笔记 (Cmd+N)",
     "noFiles": "没有文件",
     "options": "选项",
@@ -542,7 +543,7 @@
     "retro_desc": "做得好的 / 待改进的",
     "spec": "规格说明",
     "spec_desc": "背景、需求、标准",
-    "subtitle": "选择模板",
+    "subtitle": "绘图页、空白文档，或选择一个模板",
     "title": "新建文档",
     "galleryAll": "全部",
     "galleryCanvas": "画布",
@@ -552,8 +553,8 @@
     "gallerySearch": "搜索模板…",
     "galleryFilterLabel": "模板类别",
     "galleryNoResults": "未找到模板",
-    "canvas_blank": "空白",
-    "canvas_blank_desc": "空白画布，准备迎接你的想法",
+    "canvas_blank": "空白绘图页",
+    "canvas_blank_desc": "无需模板，立即绘图",
     "canvas_meeting": "会议",
     "canvas_meeting_desc": "议程、笔记、行动项",
     "canvas_brainstorm": "头脑风暴",
@@ -1054,7 +1055,8 @@
     "linkGraph": "链接图谱",
     "presentationNav": "演示 — 导航",
     "closeHint": "关闭",
-    "workspaceSwitcher": "切换工作区"
+    "workspaceSwitcher": "切换工作区",
+    "newDrawing": "空白绘图页"
   },
   "mcpConnections": {
     "title": "将助手连接到 Alcove",
@@ -1129,7 +1131,8 @@
     "account": "账户",
     "settings": "设置",
     "loggingOut": "正在退出…",
-    "logout": "退出登录"
+    "logout": "退出登录",
+    "newDrawing": "空白绘图页"
   },
   "database": {
     "networkError": "网络错误",
@@ -1509,7 +1512,7 @@
     "bookmarklet": "“保存”书签小工具",
     "bookmarkletHint": "在任意网站上一键发送到 Alcove",
     "documentHint": "Markdown · 双链 · KaTeX · Mermaid",
-    "canvasHint": "Excalidraw 白板",
+    "canvasHint": "无需模板，立即绘图",
     "kanbanHint": "待办 · 进行中 · 已完成",
     "ganttHint": "交互式项目图",
     "database": "数据库",
@@ -2405,5 +2408,11 @@
     "openPad": "打开 pad",
     "revoked": "已撤销",
     "chainHint": "每条记录都通过 SHA-256 哈希与上一条链接：将导出保存在 Alcove 之外，可检测日志日后被修改或删除。"
+  },
+  "create": {
+    "blankDrawing": "空白绘图页",
+    "blankDrawingHint": "无需模板，立即绘图",
+    "fromTemplate": "从模板开始",
+    "fromTemplateHint": "可选：画布、文档或入门 pad"
   }
 }
