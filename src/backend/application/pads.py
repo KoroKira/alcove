@@ -39,7 +39,15 @@ from services.pad_search import like_pattern, match_pad, prefilter_safe
 # median for 'projet', ~0.39 s for 'document'), so the worst
 # case stays that
 # scan plus verification, never the legacy JSONB recheck.
-SEARCH_PROBE_TIMEOUT_MS = 100
+# Post-deploy prod aggregates (2026-12-19) showed the probe itself
+# beats the dense scan on common words (recheck detoasts only
+# trigram candidates, strpos scans every non-matching pad):
+# projet probe ~0.48-0.53 s vs dense ~1.1-1.2 s, document
+# probe ~0.81 s vs dense ~0.9-1.0 s, ubiquitous les/tion
+# probe ~0.46-0.51 s. Timeout sits above those probe times so
+# common words complete on the probe path; denser rechecks still
+# fall back to the bounded dense scan.
+SEARCH_PROBE_TIMEOUT_MS = 850
 SEARCH_PARALLEL_WORKERS = 6
 
 
