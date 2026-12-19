@@ -201,12 +201,61 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
                 "match": "lexical",
             }
 
-    chunk_rows = (await session.execute(
-        sa_select(PadEmbedding.pad_id, PadEmbedding.chunk_text, PadStore.display_name)
-        .join(PadStore, PadStore.id == PadEmbedding.pad_id)
-        .where(readable, or_(*[PadEmbedding.chunk_text.op("~*")(p) for p in patterns]))
-        .limit(500)
-    )).all()
+    # Chunk half: the accent regex over every chunk was a sequential
+    # detoast+regex scan per question (33,969 chunks / 85 M chars on
+    # the real library, ~0.35 s one term, ~0.55-0.7 s multi-term,
+    # measured 2026-12-19). Prefilter on the materialized folded
+    # chunk text (lower(unaccent(chunk_text)), trigram-indexed)
+    # with one LIKE per term, keep the accent regex as the exact
+    # recheck, and order by ctid: the legacy plan is a seq scan in
+    # heap order, so the LIMIT 500 truncation keeps the same rows.
+    # The folded LIKE is a superset of the regex only for plain
+    # ASCII terms of 3+ chars (trigrams need 3; unaccent folds a
+    # few characters, e.g. ß -> ss, that Python fold() keeps), so
+    # anything else keeps the legacy scan, as does any
+    # unmaterialized row (chunk_text_folded IS NULL, checked through
+    # its partial index) and a prefilter that times out (dense
+    # trigram candidates; worst case stays the legacy cost plus the
+    # bounded attempt).
+    from application.pads import execute_rows_with_timeout as _rows_timeout
+
+    def chunk_stmt(indexed):
+        stmt = (
+            sa_select(PadEmbedding.pad_id, PadEmbedding.chunk_text,
+                      PadStore.display_name)
+            .join(PadStore, PadStore.id == PadEmbedding.pad_id)
+            .where(readable,
+                   or_(*[PadEmbedding.chunk_text.op("~*")(p) for p in patterns]))
+            .limit(500)
+        )
+        if indexed:
+            from sqlalchemy import text as _sa_text
+
+            stmt = stmt.where(or_(*[
+                PadEmbedding.chunk_text_folded.like(
+                    "%" + t.replace("\\", "\\\\")
+                           .replace("%", "\\%")
+                           .replace("_", "\\_") + "%",
+                    escape="\\",
+                )
+                for t in terms
+            ])).order_by(_sa_text("pad_embeddings.ctid"))
+        return stmt
+
+    indexable = all(
+        len(t) >= 3 and t.isascii() for t in terms
+    )
+    chunk_rows = None
+    if indexable:
+        unmaterialized = (await session.execute(
+            sa_select(PadEmbedding.pad_id)
+            .where(PadEmbedding.chunk_text_folded.is_(None))
+            .limit(1)
+        )).first()
+        if unmaterialized is None:
+            chunk_rows = await _rows_timeout(session, chunk_stmt(True), 250)
+    if chunk_rows is None:
+        chunk_rows = (await session.execute(chunk_stmt(False))).all()
     for row in chunk_rows:
         consider(row.pad_id, row.display_name, row.chunk_text, row.display_name)
 

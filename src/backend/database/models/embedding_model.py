@@ -33,6 +33,23 @@ class PadEmbedding(Base, BaseModel):
     __tablename__ = "pad_embeddings"
     __table_args__ = (
         Index("ix_pad_embeddings_pad_id", "pad_id"),
+        # Lexical RAG prefilter (2026-12-19): pg_trgm GIN on the
+        # materialized folded chunk text (see chunk_text_folded).
+        # Declared here so a fresh create_all bootstrap gets it; the
+        # migration builds it CONCURRENTLY on existing databases.
+        Index(
+            "ix_pad_embeddings_chunk_folded_trgm",
+            "chunk_text_folded",
+            postgresql_using="gin",
+            postgresql_ops={"chunk_text_folded": "gin_trgm_ops"},
+        ),
+        # Reader guard: any unmaterialized row forces the legacy
+        # regex scan, so the check must stay index-only and instant.
+        Index(
+            "ix_pad_embeddings_chunk_folded_null",
+            "pad_id",
+            postgresql_where=sa_text("chunk_text_folded IS NULL"),
+        ),
         Index(
             "ix_pad_embeddings_embedding_vec_hnsw",
             "embedding_vec",
@@ -50,6 +67,16 @@ class PadEmbedding(Base, BaseModel):
     )
     chunk_index = Column(Integer, nullable=False, default=0)
     chunk_text = Column(Text, nullable=False)
+    # lower(unaccent(chunk_text)), maintained by the
+    # pad_embeddings_chunk_folded_refresh trigger (after_create DDL
+    # below; migration f88c0ffee011 on existing databases). The
+    # lexical half of /rag/knn used to regex-scan every chunk per
+    # question (33,969 chunks / 85 M chars on the real library,
+    # ~0.35-0.7 s measured 2026-12-19); it now prefilters on this
+    # column through the trigram index and keeps the accent regex
+    # as the exact recheck. NULL = not materialized (pre-backfill
+    # or SQLite harness): readers fall back to the legacy scan.
+    chunk_text_folded = Column(Text, nullable=True)
     embedding = Column(JSONB, nullable=False)
     embedding_vec = Column(Vector(EMBEDDING_DIM), nullable=True)
     embedding_model = Column(String(100), nullable=False, default=EMBEDDING_MODEL, server_default=sa_text("'nomic-embed-text'"))
@@ -147,3 +174,67 @@ class PadEmbedding(Base, BaseModel):
                 workspace_id=workspace_id,
             )
         )).all()
+
+
+# Folded-chunk materialization trigger (2026-12-19). fold_chunk_text
+# is lower(unaccent(...)) wrapped IMMUTABLE so it can back the
+# trigger and the backfill; unaccent is a trusted extension, created
+# here for fresh bootstraps and by migration f88c0ffee011 (frozen
+# copy there) on existing databases. PostgreSQL only: SQLite test
+# harnesses keep chunk_text_folded NULL and readers fall back to the
+# legacy regex scan.
+from sqlalchemy import DDL as _DDL
+from sqlalchemy import event as _sa_event
+
+_FOLD_FUNCTION_SQL = """
+CREATE OR REPLACE FUNCTION pad_ws.fold_chunk_text(t text) RETURNS text
+LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT AS $func$
+    SELECT lower(public.unaccent('public.unaccent', t))
+$func$
+"""
+
+_FOLD_TRIGGER_FUNCTION_SQL = """
+CREATE OR REPLACE FUNCTION pad_ws.pad_embeddings_chunk_folded_refresh()
+RETURNS trigger
+LANGUAGE plpgsql AS $func$
+BEGIN
+    NEW.chunk_text_folded := pad_ws.fold_chunk_text(NEW.chunk_text);
+    RETURN NEW;
+END;
+$func$
+"""
+
+_sa_event.listen(
+    PadEmbedding.__table__,
+    "after_create",
+    _DDL("CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA public")
+    .execute_if(dialect="postgresql"),
+)
+_sa_event.listen(
+    PadEmbedding.__table__,
+    "after_create",
+    _DDL(_FOLD_FUNCTION_SQL).execute_if(dialect="postgresql"),
+)
+_sa_event.listen(
+    PadEmbedding.__table__,
+    "after_create",
+    _DDL(_FOLD_TRIGGER_FUNCTION_SQL).execute_if(dialect="postgresql"),
+)
+_sa_event.listen(
+    PadEmbedding.__table__,
+    "after_create",
+    _DDL(
+        "DROP TRIGGER IF EXISTS pad_embeddings_chunk_folded_refresh "
+        "ON pad_ws.pad_embeddings"
+    ).execute_if(dialect="postgresql"),
+)
+_sa_event.listen(
+    PadEmbedding.__table__,
+    "after_create",
+    _DDL(
+        "CREATE TRIGGER pad_embeddings_chunk_folded_refresh "
+        "BEFORE INSERT OR UPDATE OF chunk_text ON pad_ws.pad_embeddings "
+        "FOR EACH ROW EXECUTE FUNCTION "
+        "pad_ws.pad_embeddings_chunk_folded_refresh()"
+    ).execute_if(dialect="postgresql"),
+)

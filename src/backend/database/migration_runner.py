@@ -147,6 +147,10 @@ async def run_startup_migrations(engine: AsyncEngine) -> str:
             # pg_trgm backs the pads search indexes declared in the ORM
             # metadata; a fresh create_all bootstrap needs it first.
             await conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
+            # unaccent backs pad_ws.fold_chunk_text (folded RAG chunks).
+            await conn.execute(text(
+                "CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA public"
+            ))
             await conn.commit()
 
             def _has_pads(sync_conn) -> bool:

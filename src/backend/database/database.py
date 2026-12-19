@@ -88,6 +88,9 @@ async def init_db() -> None:
             from sqlalchemy import text as _text
             await conn.execute(_text("CREATE EXTENSION IF NOT EXISTS vector"))
             await conn.execute(_text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
+            await conn.execute(_text(
+                "CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA public"
+            ))
             fresh = await conn.run_sync(_needs_bootstrap)
             if fresh:
                 logger.info("Fresh database detected — bootstrapping schema from ORM metadata")
