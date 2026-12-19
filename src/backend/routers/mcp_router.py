@@ -1176,8 +1176,34 @@ def _search_filters(args: SearchPadsArgs) -> List[Any]:
 
 async def _search_candidates(
     user_id: UUID, session: AsyncSession, filters: List[Any], with_vectors: bool,
+    terms: Optional[Dict[str, Any]] = None,
 ):
-    """Every readable pad matching the filters, with its indexed chunks."""
+    """Every readable pad matching the filters, plus the chunks ranking needs.
+
+    Returns (candidates, has_index). Pad metadata for every readable pad
+    is always loaded (title/tag/folder scoring, IDF denominator, result
+    order). Chunk text is not: score_lexical only ever reads chunks that
+    contain a query term as a whole word, so on PostgreSQL those are
+    prefiltered in SQL on the materialized folded chunk text
+    (lower(unaccent(chunk_text)), trigram-indexed, migration
+    f88c0ffee011) and the unchanged Python whole-word check stays
+    authoritative on the returned subset. The prefilter is a superset
+    of the legacy match for every term: a chunk whose lower() contains
+    a term form whole-word has a folded text containing
+    fold_chunk_text(form) (unaccent/lower are per-character, so they
+    preserve substrings), which is exactly the LIKE pattern, computed
+    by PostgreSQL itself so characters Python fold() and unaccent
+    treat differently (œ, ß, …) cannot slip through. Rows come back
+    in ctid (heap) order, the order the legacy seq scan fed
+    score_lexical, so best-chunk ties break the same way.
+
+    Legacy full chunk load remains the fallback when the semantic half
+    needs the JSONB vectors in Python (pgvector off/unavailable), when
+    any chunk is unmaterialized (chunk_text_folded IS NULL, checked
+    through its partial index), on non-PostgreSQL harnesses, and when
+    the bounded prefilter attempt times out (dense trigram candidate
+    set; worst case stays the legacy cost plus the bounded attempt).
+    """
     from application.pads import PadQueryService
     from services.hybrid_search import PadCandidate
 
@@ -1189,17 +1215,82 @@ async def _search_candidates(
         row.id: PadCandidate(pad_id=row.id, title=row.display_name or "", folder=row.folder, tags=row.tags or ())
         for row in pads
     }
-    columns = [PadEmbedding.pad_id, PadEmbedding.chunk_text]
+
+    async def load_all_chunks():
+        columns = [PadEmbedding.pad_id, PadEmbedding.chunk_text]
+        if with_vectors:
+            columns.append(PadEmbedding.embedding)
+        rows = (await session.execute(
+            sa_select(*columns).join(PadStore, PadStore.id == PadEmbedding.pad_id).where(*readable)
+        )).all()
+        for row in rows:
+            cand = by_id.get(row.pad_id)
+            if cand is not None:
+                cand.chunks.append((row.chunk_text, row.embedding if with_vectors else None))
+        return any(c.chunks for c in by_id.values())
+
     if with_vectors:
-        columns.append(PadEmbedding.embedding)
-    chunks = (await session.execute(
-        sa_select(*columns).join(PadStore, PadStore.id == PadEmbedding.pad_id).where(*readable)
-    )).all()
-    for row in chunks:
+        return list(by_id.values()), await load_all_chunks()
+
+    # has_index without dragging chunk text along: any indexed chunk
+    # on a readable, filter-matching pad (the legacy any(c.chunks)).
+    has_index = (await session.execute(
+        sa_select(PadEmbedding.pad_id)
+        .join(PadStore, PadStore.id == PadEmbedding.pad_id)
+        .where(*readable)
+        .limit(1)
+    )).first() is not None
+    if not terms:
+        # No lexical terms: score_lexical is a no-op and the semantic
+        # half (pgvector) brings its own best chunk, so no chunk text
+        # is needed at all.
+        return list(by_id.values()), has_index
+
+    bind = session.bind
+    if bind is None or bind.dialect.name != "postgresql":
+        return list(by_id.values()), await load_all_chunks()
+    unmaterialized = (await session.execute(
+        sa_select(PadEmbedding.pad_id)
+        .where(PadEmbedding.chunk_text_folded.is_(None))
+        .limit(1)
+    )).first()
+    if unmaterialized is not None:
+        return list(by_id.values()), await load_all_chunks()
+
+    from sqlalchemy import or_, text as sa_text
+    from application.pads import execute_rows_with_timeout
+
+    forms = list(dict.fromkeys(form for spellings in terms.values() for form in spellings))
+    folded = (await session.execute(
+        sa_text("SELECT " + ", ".join(
+            f"pad_ws.fold_chunk_text(:f{i})" for i in range(len(forms))
+        )),
+        {f"f{i}": form for i, form in enumerate(forms)},
+    )).one()
+    if not all(folded):
+        # A form folding to nothing cannot prefilter its matches.
+        return list(by_id.values()), await load_all_chunks()
+    patterns = [
+        "%" + value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        for value in dict.fromkeys(folded)
+    ]
+    stmt = (
+        sa_select(PadEmbedding.pad_id, PadEmbedding.chunk_text)
+        .join(PadStore, PadStore.id == PadEmbedding.pad_id)
+        .where(*readable, or_(*[
+            PadEmbedding.chunk_text_folded.like(pattern, escape="\\")
+            for pattern in patterns
+        ]))
+        .order_by(sa_text("pad_embeddings.ctid"))
+    )
+    rows = await execute_rows_with_timeout(session, stmt, 1500)
+    if rows is None:
+        return list(by_id.values()), await load_all_chunks()
+    for row in rows:
         cand = by_id.get(row.pad_id)
         if cand is not None:
-            cand.chunks.append((row.chunk_text, row.embedding if with_vectors else None))
-    return list(by_id.values())
+            cand.chunks.append((row.chunk_text, None))
+    return list(by_id.values()), has_index
 
 
 def _rank_candidates(query: str, emb: Optional[List[float]], candidates, top_k: int,
@@ -1281,12 +1372,16 @@ async def _tool_search_pads(
     from config import RAG_PGVECTOR
     from database.models.embedding_model import valid_vector
     use_pgvector = bool(emb) and RAG_PGVECTOR and valid_vector(emb)
-    candidates = await _search_candidates(
-        user_id, session, filters, with_vectors=bool(emb) and not use_pgvector
+    from services.hybrid_search import query_terms
+    candidates, has_index = await _search_candidates(
+        user_id, session, filters,
+        with_vectors=bool(emb) and not use_pgvector,
+        terms=query_terms(query),
     )
     if use_pgvector:
         # Semantic half from pgvector (best chunk per pad); lexical + fuse
-        # below are unchanged, chunk_texts already loaded without vectors.
+        # below are unchanged, and only term-matching chunk_texts were
+        # loaded for the lexical half (see _search_candidates).
         by_id = {c.pad_id: c for c in candidates}
         for row in await PadEmbedding.semantic_top_chunks(
             session, user_id, emb, filters, limit=200, workspace_id=scope
@@ -1295,7 +1390,6 @@ async def _tool_search_pads(
             if cand is not None and float(row.score) > cand.semantic:
                 cand.semantic = float(row.score)
                 cand.best_chunk = row.chunk_text
-    has_index = any(c.chunks for c in candidates)
     # Exact words must also reach fresh/stale pads whose chunks do not
     # reflect the live text yet; this runs before ranking so a weak
     # semantic hit can no longer crowd out an exact fresh match.
