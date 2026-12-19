@@ -27,6 +27,7 @@ from cache import RedisClient
 from services.host_guard import DevHostGuard, build_allowed_hosts
 from services.http_security import SecurityHeadersMiddleware
 from services.rate_limit import RateLimitMiddleware, parse_trusted_proxies
+from services.access_log import AccessLogMiddleware
 from services.upload_cap import IngestUploadCapMiddleware
 from dependencies import UserSession, optional_auth
 from routers.auth_router import auth_router
@@ -324,6 +325,11 @@ app.add_middleware(
     frontend_url=FRONTEND_URL,
     posthog_host=POSTHOG_HOST,
 )
+
+# Structured access log, outermost so rate-limit/security rejections
+# are logged too: route template/status/duration only, no
+# query/headers/body, so the next memory spike names its route.
+app.add_middleware(AccessLogMiddleware)
 
 if not PAD_DEV_MODE or HAS_STATIC_BUILD:
     app.mount("/assets", FrontendStaticFiles(directory=ASSETS_DIR), name="assets")

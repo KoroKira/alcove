@@ -5,7 +5,7 @@ from datetime import datetime
 
 from sqlalchemy import Column, ForeignKey, Index, String, UUID as SQLUUID, Boolean, select, update, delete, func, ARRAY, and_, or_, text
 from sqlalchemy.dialects.postgresql import JSONB, array
-from sqlalchemy.orm import relationship, Mapped
+from sqlalchemy.orm import relationship, Mapped, raiseload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from domain.folder_names import normalize_folder_names
@@ -90,11 +90,22 @@ class UserStore(Base, BaseModel):
     )
     
     # Relationships
+    # NEVER eager-load this collection (OOM 2026-12-19): lazy="selectin"
+    # made every UserStore load (users/me, workspaces, pad/new, login,
+    # export...) drag the owner's whole library, `data` included
+    # (5,323 pads / 1.33 GiB of text for the real account); three
+    # concurrent requests OOM-killed the backend. lazy="raise" turns
+    # any accidental `.pads` access into a loud error instead of a
+    # silent full-library load: query PadStore explicitly, projecting
+    # only the columns needed (see get_open_pads). passive_deletes
+    # lets the pads.owner_id ON DELETE CASCADE do the work when a user
+    # row is deleted, without loading the collection first.
     pads: Mapped[List["PadStore"]] = relationship(
-        "PadStore", 
-        back_populates="owner", 
+        "PadStore",
+        back_populates="owner",
         cascade="all, delete-orphan",
-        lazy="selectin"
+        passive_deletes=True,
+        lazy="raise",
     )
 
     def __repr__(self) -> str:
@@ -136,28 +147,28 @@ class UserStore(Base, BaseModel):
     @classmethod
     async def get_by_id(cls, session: AsyncSession, user_id: UUID) -> Optional['UserStore']:
         """Get a user by ID"""
-        stmt = select(cls).where(cls.id == user_id)
+        stmt = select(cls).where(cls.id == user_id).options(raiseload(cls.pads))
         result = await session.execute(stmt)
         return result.scalars().first()
 
     @classmethod
     async def get_by_username(cls, session: AsyncSession, username: str) -> Optional['UserStore']:
         """Get a user by username"""
-        stmt = select(cls).where(cls.username == username)
+        stmt = select(cls).where(cls.username == username).options(raiseload(cls.pads))
         result = await session.execute(stmt)
         return result.scalars().first()
 
     @classmethod
     async def get_by_email(cls, session: AsyncSession, email: str) -> Optional['UserStore']:
         """Get a user by email"""
-        stmt = select(cls).where(cls.email == email)
+        stmt = select(cls).where(cls.email == email).options(raiseload(cls.pads))
         result = await session.execute(stmt)
         return result.scalars().first()
 
     @classmethod
     async def get_all(cls, session: AsyncSession) -> List['UserStore']:
-        """Get all users"""
-        stmt = select(cls)
+        """Get all users (metadata only; pads are never loaded)"""
+        stmt = select(cls).options(raiseload(cls.pads))
         result = await session.execute(stmt)
         return result.scalars().all()
 
@@ -166,17 +177,41 @@ class UserStore(Base, BaseModel):
         """Get all pad IDs that the user has access to (both open pads and owned pads)"""
         from .pad_model import PadStore  # Import here to avoid circular imports
         
-        # Get the user to access their open_pads
-        user = await cls.get_by_id(session, user_id)
-        if not user:
+        # Ids only, never entities: this used to iterate ``user.pads``,
+        # which (via the old selectin relationship) loaded every owned
+        # pad's full ``data`` just to collect ids (OOM 2026-12-19).
+        open_pads = (
+            await session.execute(
+                select(cls.open_pads).where(cls.id == user_id)
+            )
+        ).scalar_one_or_none()
+        if open_pads is None and not (
+            await session.execute(select(cls.id).where(cls.id == user_id))
+        ).scalar_one_or_none():
             return []
-            
-        # Get both open_pads and owned pad IDs
-        open_pad_ids = user.open_pads or []
-        owned_pad_ids = [pad.id for pad in user.pads]
-        
+
+        owned_pad_ids = list(
+            (
+                await session.execute(
+                    select(PadStore.id).where(PadStore.owner_id == user_id)
+                )
+            ).scalars().all()
+        )
+
+        if isinstance(open_pads, str):
+            # Legacy rows can carry the JSON text form; normalize to
+            # UUIDs so the IN list below binds identically.
+            import json as _json
+
+            try:
+                open_pads = [UUID(str(v)) for v in _json.loads(open_pads)]
+            except (ValueError, TypeError):
+                open_pads = []
+
         # Combine and deduplicate pad IDs
-        all_pad_ids = list(set(open_pad_ids + owned_pad_ids))
+        all_pad_ids = list(set((open_pads or []) + owned_pad_ids))
+        if not all_pad_ids:
+            return []
         
         stmt = select(
             PadStore.id,
