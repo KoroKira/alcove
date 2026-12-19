@@ -7,7 +7,7 @@ from uuid import UUID
 
 from datetime import datetime, timezone
 
-from sqlalchemy import and_, case, exists, func, or_, select
+from sqlalchemy import String, and_, case, cast, exists, func, or_, select, text, tuple_
 from sqlalchemy.orm import defer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,7 +20,7 @@ from domain.pad import Pad, PadSummaryDict
 from domain.pad_schema import PadContent, note_legacy_deviation
 from domain.user import User
 from domain.folder_names import normalize_folder_names
-from services.pad_search import match_pad
+from services.pad_search import like_pattern, match_pad, prefilter_safe
 
 
 class MeDict(TypedDict):
@@ -106,6 +106,83 @@ def pad_content(pad: Pad, user_id: UUID) -> PadContent:
     app_state = raw.get("appState", {})
     raw["appState"] = app_state.get(str(user_id), {}) if isinstance(app_state, dict) else {}
     return raw
+
+
+def search_text_expression():
+    """The text the trigram index is built on, as a SQL expression.
+
+    Documents (the overwhelming majority, and all the huge pads) index
+    their extracted content only; other pad types index the raw JSON
+    text. Either way it is a superset of the extracted text match_pad
+    verifies, for prefilter-safe queries. Indexing content instead of
+    data::text also makes the bitmap recheck cheaper (fixture: a
+    common-trigram term rechecking ~5,000 candidates took 8.1 s on
+    content vs ~10.5 s on data::text and 27 s through unaccent()).
+    """
+    return case(
+        (PadStore.pad_type == "document",
+         func.lower(func.coalesce(PadStore.data.op("->>")("content"), ""))),
+        else_=func.lower(cast(PadStore.data, String)),
+    )
+
+
+async def execute_rows_with_timeout(session, stmt, timeout_ms):
+    """Execute ``stmt`` returning .all() rows, or None on timeout.
+
+    Trigram candidate sets can explode for terms whose trigrams are
+    ubiquitous in French text (real library: 'referentiel' has 4,536
+    trigram candidates among 5,320 pads, 'kubernetes' has 27), and the
+    bitmap recheck then detoasts thousands of huge pads. Callers bound
+    the indexed attempt and fall back to a path whose worst case is
+    the legacy scan cost.
+    """
+    from sqlalchemy.exc import DBAPIError
+
+    try:
+        async with session.begin_nested():
+            await session.execute(
+                text(f"SET LOCAL statement_timeout = '{int(timeout_ms)}ms'")
+            )
+            rows = (await session.execute(stmt)).all()
+            await session.execute(text("SET LOCAL statement_timeout = '0'"))
+        return rows
+    except DBAPIError as exc:
+        code = getattr(exc.orig, "pgcode", None) or getattr(
+            exc.orig, "sqlstate", None)
+        if code != "57014":
+            raise
+        return None
+
+
+def live_data_text_condition(terms, *, fallback=False):
+    """SQL prefilter: pads whose raw data may contain any query term.
+
+    Accent-insensitive superset of the exact-word check callers run in
+    Python afterwards (services.hybrid_search.matched_terms). Built on
+    the trigram-indexed search-text expression: LIKE variants of the
+    cheapest term window when bounded, accent regex otherwise. The
+    previous form, cast(data, String) ~* regex, could not use the
+    index and detoasted the whole library per query; it remains the
+    ``fallback`` form for when the indexed attempt times out (variant
+    rechecks recompute lower() per pattern, which explodes when the
+    candidate set is huge).
+    """
+    from services.hybrid_search import accent_like_patterns, accent_regex
+
+    if fallback:
+        data_text = cast(PadStore.data, String)
+        return or_(*[data_text.op("~*")(accent_regex(t)) for t in terms])
+    data_text = search_text_expression()
+    conditions = []
+    for term in terms:
+        patterns = accent_like_patterns(term)
+        if patterns is None:
+            conditions.append(data_text.op("~*")(accent_regex(term)))
+        else:
+            conditions.extend(
+                data_text.like(pattern, escape="\\") for pattern in patterns
+            )
+    return or_(*conditions)
 
 
 class PadQueryService:
@@ -394,6 +471,15 @@ class PadQueryService:
             "pads": await self.list_pads(user_id, workspace_id),
         }
 
+    # Candidate ceiling for the sparse search path: at or below it the
+    # trigram bitmap scan rechecks few enough heap tuples (measured on a
+    # 5,320-pad / 1.3 GB fixture: ~35 ms for a rare term, ~0.56 s for
+    # 313 matches) and only candidate `data` is transferred. Above it
+    # the term is dense and the ordered path below wins (a bitmap
+    # recheck of every match measured 10.3 s for a term in every pad,
+    # vs 0.12 s scanning in created_at order until `limit` matches).
+    _SEARCH_PROBE_LIMIT = 200
+
     async def search(
         self,
         user_id: UUID,
@@ -401,13 +487,104 @@ class PadQueryService:
         limit: int = 50,
         workspace_id: Optional[UUID] = None,
     ) -> List[SearchResultDict]:
+        """Substring search, results identical to the legacy full scan.
+
+        Ordering (created_at, then id for ties), the `limit` cut and
+        match_pad() verification are unchanged. What changed
+        (2026-12-19): for prefilter-safe queries PostgreSQL first
+        narrows the readable pads with the pg_trgm indexes on
+        lower(data::text) / lower(display_name), so a query no longer
+        loads the whole library into Python (6.9-8.5 s on the real
+        5,320-pad library). Unsafe queries (see
+        services.pad_search.prefilter_safe) keep the legacy scan.
+        """
         query = query.strip().lower()
         if len(query) < 2:
             return []
+        if not prefilter_safe(query):
+            stores = await self.list_accessible_stores(
+                user_id, workspace_id=workspace_id
+            )
+            return self._verify_search_candidates(stores, query, limit)
 
-        stores = await self.list_accessible_stores(
-            user_id, workspace_id=workspace_id
+        pattern = like_pattern(query)
+        readable = self.readable_filter(user_id, workspace_id)
+        like = or_(
+            search_text_expression().like(pattern, escape="\\"),
+            func.lower(PadStore.display_name).like(pattern, escape="\\"),
         )
+        # Probe unordered with a LIMIT: the bitmap scan stops rechecking
+        # heap tuples once the probe is full, so a dense term costs a
+        # bounded probe instead of a full recheck. A term whose
+        # trigrams are ubiquitous but which itself is rare can still
+        # force a recheck of thousands of huge heap tuples (measured
+        # on the fixture: a common-trigram term rechecked ~5,000 pads);
+        # bound the probe with a statement timeout and fall back to the
+        # dense ordered path, whose worst case is the legacy scan cost.
+        probe_ids = await self._probe_search_candidates(readable, like)
+        if probe_ids is None:
+            return await self._search_dense(readable, like, query, limit)
+        if len(probe_ids) <= self._SEARCH_PROBE_LIMIT:
+            if not probe_ids:
+                return []
+            stores = list((await self.session.execute(
+                select(PadStore).where(readable, PadStore.id.in_(probe_ids))
+                .order_by(PadStore.created_at, PadStore.id)
+            )).scalars().all())
+            return self._verify_search_candidates(stores, query, limit)
+        return await self._search_dense(readable, like, query, limit)
+
+    async def _probe_search_candidates(self, readable, like):
+        """Candidate ids from the trigram index, or None on timeout."""
+        rows = await execute_rows_with_timeout(
+            self.session,
+            select(PadStore.id).where(readable, like)
+            .limit(self._SEARCH_PROBE_LIMIT + 1),
+            timeout_ms=1500,
+        )
+        return None if rows is None else [row[0] for row in rows]
+
+    async def _search_dense(self, readable, like, query, limit):
+        """Dense-term path: scan in result order, stop at `limit` hits.
+
+        Keyset batches over (created_at, id); planner hints keep the
+        scan on the created_at index instead of a bitmap recheck of
+        every match in the library. Worst case (matches that all fail
+        verification, e.g. the query only hits JSON keys) degrades to
+        the legacy full-scan cost, never worse asymptotically.
+        """
+        results: List[SearchResultDict] = []
+        cursor = None
+        # SET LOCAL is transaction-scoped; the session transaction is
+        # the caller's and these hints only affect this search.
+        await self.session.execute(text("SET LOCAL enable_bitmapscan = off"))
+        await self.session.execute(text("SET LOCAL enable_seqscan = off"))
+        try:
+            while len(results) < limit:
+                stmt = (
+                    select(PadStore)
+                    .where(readable, like)
+                    .order_by(PadStore.created_at, PadStore.id)
+                    .limit(max(limit, 50))
+                )
+                if cursor is not None:
+                    stmt = stmt.where(
+                        tuple_(PadStore.created_at, PadStore.id) > cursor
+                    )
+                batch = list((await self.session.execute(stmt)).scalars().all())
+                if not batch:
+                    break
+                cursor = (batch[-1].created_at, batch[-1].id)
+                results.extend(self._verify_search_candidates(
+                    batch, query, limit - len(results)
+                ))
+        finally:
+            await self.session.execute(text("SET LOCAL enable_bitmapscan = on"))
+            await self.session.execute(text("SET LOCAL enable_seqscan = on"))
+        return results
+
+    @staticmethod
+    def _verify_search_candidates(stores, query, limit):
         results = []
         for store in stores:
             pad_type = getattr(store, "pad_type", "canvas") or "canvas"

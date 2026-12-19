@@ -1220,24 +1220,34 @@ async def _augment_live_text(session: AsyncSession, candidates, query: str) -> N
     audit 2026-12-17). Prefilter in SQL on the raw data, verify on the
     extracted text, newest pads first, bounded.
     """
-    from sqlalchemy import String, cast, or_
     from types import SimpleNamespace
-    from services.hybrid_search import accent_regex, excerpt_around, matched_terms, query_terms
+    from application.pads import (
+        execute_rows_with_timeout,
+        live_data_text_condition,
+    )
+    from services.hybrid_search import excerpt_around, matched_terms, query_terms
 
     terms = query_terms(query)
     if not terms or not candidates:
         return
-    patterns = [accent_regex(t) for t in terms]
-    data_text = cast(PadStore.data, String)
-    rows = (await session.execute(
-        sa_select(PadStore.id, PadStore.pad_type, PadStore.data)
-        .where(
-            PadStore.id.in_([c.pad_id for c in candidates]),
-            or_(*[data_text.op("~*")(p) for p in patterns]),
+
+    def stmt(fallback):
+        return (
+            sa_select(PadStore.id, PadStore.pad_type, PadStore.data)
+            .where(
+                PadStore.id.in_([c.pad_id for c in candidates]),
+                live_data_text_condition(terms, fallback=fallback),
+            )
+            .order_by(PadStore.updated_at.desc())
+            .limit(50)
         )
-        .order_by(PadStore.updated_at.desc())
-        .limit(50)
-    )).all()
+
+    # Indexed attempt bounded: variant rechecks explode when the
+    # trigram candidate set is huge; the legacy regex scan is the
+    # fallback, so the worst case stays the pre-index cost.
+    rows = await execute_rows_with_timeout(session, stmt(False), 1500)
+    if rows is None:
+        rows = (await session.execute(stmt(True))).all()
     by_id = {c.pad_id: c for c in candidates}
     for row in rows:
         cand = by_id.get(row.id)

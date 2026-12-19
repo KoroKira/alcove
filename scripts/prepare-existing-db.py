@@ -29,6 +29,8 @@ async def prepare() -> None:
     async with engine.begin() as connection:
         await connection.execute(CreateSchema("pad_ws", if_not_exists=True))
         await connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        # Search indexes declared in the ORM metadata need pg_trgm.
+        await connection.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
         await connection.run_sync(Base.metadata.create_all)
         for table in ("idempotency_records", "audit_events", "api_tokens", "pad_members", "mcp_api_keys", "review_events", "flashcards"):
             await connection.execute(text(f"DROP TABLE IF EXISTS pad_ws.{table} CASCADE"))
