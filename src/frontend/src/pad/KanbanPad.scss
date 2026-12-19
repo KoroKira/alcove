@@ -220,6 +220,9 @@
 
 /* ── Card (compact) ── */
 .kanban__card {
+  // Never shrink below content: in a full column the flex container
+  // otherwise compresses cards and they overlap each other (mobile).
+  flex-shrink: 0;
   // Surface token (not --ap-bg3, a mid-grey slab in the dark brand theme)
   // with primary text: AA in both brand themes, discreet violet border.
   background: var(--ap-bg1);
@@ -843,4 +846,160 @@
       outline-offset: -2px;
     }
   }
+}
+
+/* ── Save state + undo bar ── */
+.kanban { position: relative; }
+.kanban__status-row {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  height: 22px;
+  justify-content: flex-end;
+  padding: 0 var(--ap-space-5);
+}
+.kanban__save-state {
+  color: var(--ap-text2);
+  font-size: var(--ap-text-xs);
+}
+.kanban__undo {
+  align-items: center;
+  background: var(--ap-bg1);
+  border: 1px solid color-mix(in srgb, var(--ap-accent) 45%, transparent);
+  border-left: 3px solid var(--ap-accent);
+  border-radius: var(--ap-radius-md);
+  bottom: calc(16px + var(--ap-bottom-nav-h, 0px));
+  box-shadow: var(--ap-shadow-md);
+  color: var(--ap-text0);
+  display: flex;
+  font-size: var(--ap-text-sm);
+  gap: var(--ap-space-3);
+  left: 50%;
+  max-width: calc(100vw - 24px);
+  padding: var(--ap-space-2) var(--ap-space-3);
+  position: absolute;
+  transform: translateX(-50%);
+  z-index: var(--ap-z-dropdown);
+}
+
+/* ── Inline card composer ── */
+.kanban__composer {
+  background: var(--ap-bg1);
+  border: 1px solid color-mix(in srgb, var(--ap-accent) 55%, transparent);
+  border-radius: var(--ap-radius-md);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--ap-space-2);
+  margin-top: var(--ap-space-2);
+  padding: var(--ap-space-2);
+}
+.kanban__composer-title {
+  background: var(--ap-bg0);
+  border: 1px solid var(--ap-bg3);
+  border-radius: var(--ap-radius-sm);
+  color: var(--ap-text0);
+  font-family: inherit;
+  font-size: var(--ap-text-sm);
+  line-height: 1.4;
+  outline: none;
+  padding: var(--ap-space-2);
+  resize: vertical;
+  width: 100%;
+  box-sizing: border-box;
+  &:focus { border-color: var(--ap-accent); }
+  &::placeholder { color: var(--ap-text2); }
+}
+.kanban__composer-desc {
+  background: var(--ap-bg0);
+  border: 1px solid var(--ap-bg3);
+  border-radius: var(--ap-radius-sm);
+  box-sizing: border-box;
+  color: var(--ap-text0);
+  font-family: inherit;
+  font-size: var(--ap-text-sm);
+  outline: none;
+  padding: var(--ap-space-2);
+  resize: vertical;
+  width: 100%;
+  &:focus { border-color: var(--ap-accent); }
+  &::placeholder { color: var(--ap-text2); }
+}
+.kanban__composer-details { display: flex; flex-direction: column; gap: var(--ap-space-2); }
+.kanban__composer-detail-row { align-items: center; display: flex; gap: var(--ap-space-2); }
+.kanban__composer-detail-label { color: var(--ap-text2); font-size: var(--ap-text-xs); min-width: 64px; }
+.kanban__composer-actions { align-items: center; display: flex; flex-wrap: wrap; gap: var(--ap-space-1); }
+.kanban__composer-hint { color: var(--ap-text2); font-size: var(--ap-text-xs); margin: 0; }
+.kanban__composer-error { color: var(--ap-red); font-size: var(--ap-text-xs); margin: 0; }
+.kanban__col-add { color: var(--ap-text2); &:hover { color: var(--ap-accent); } }
+
+/* New card feedback + drop insertion indicator (matte violet, no glow) */
+.kanban__card--new {
+  border-color: var(--ap-accent);
+  background: color-mix(in srgb, var(--ap-accent) 8%, var(--ap-bg1));
+}
+.kanban__card--drop-before { box-shadow: 0 -3px 0 0 var(--ap-accent); }
+.kanban__card--drop-after { box-shadow: 0 3px 0 0 var(--ap-accent); }
+.kanban__drop-line {
+  background: var(--ap-accent);
+  border-radius: 2px;
+  height: 3px;
+}
+
+/* ── Card modal fixes ── */
+.card-modal__backdrop {
+  /* Above the sidebar and the mobile bottom bar, like every other modal. */
+  z-index: var(--ap-z-modal, 9998);
+  padding: 12px;
+  box-sizing: border-box;
+}
+.card-modal {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 24px);
+  width: min(480px, calc(100vw - 24px));
+}
+.card-modal__header-title {
+  color: var(--ap-text2);
+  font-size: var(--ap-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.card-modal__hint { color: var(--ap-text2); font-size: var(--ap-text-xs); margin: -6px 0 var(--ap-space-2); }
+.card-modal__error { color: var(--ap-red); font-size: var(--ap-text-xs); margin: -6px 0 var(--ap-space-2); }
+.card-modal__abandon {
+  align-items: center;
+  background: color-mix(in srgb, var(--ap-accent) 10%, var(--ap-bg1));
+  border: 1px solid color-mix(in srgb, var(--ap-accent) 45%, transparent);
+  border-radius: var(--ap-radius-md);
+  color: var(--ap-text0);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--ap-text-sm);
+  gap: var(--ap-space-2);
+  justify-content: space-between;
+  margin-bottom: var(--ap-space-3);
+  padding: var(--ap-space-2) var(--ap-space-3);
+}
+.card-modal__abandon-actions { display: flex; gap: var(--ap-space-2); }
+.card-modal__labels-edit { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; }
+.card-modal__labels-preview { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-modal__footer {
+  background: var(--ap-bg2);
+  bottom: -18px;
+  flex-wrap: wrap;
+  gap: var(--ap-space-2);
+  padding-bottom: 18px;
+  position: sticky;
+  z-index: 2;
+}
+.card-modal__footer-actions { align-items: center; display: flex; flex-wrap: wrap; gap: var(--ap-space-2); }
+
+@media (max-width: 768px) {
+  .kanban__composer-actions .ap-btn { min-height: 44px; }
+  .kanban__col-add { height: 44px; width: 44px; }
+  .card-modal { padding: 14px; }
+  .card-modal__footer { bottom: -14px; padding-bottom: 14px; }
+  .card-modal__footer-actions .ap-btn { min-height: 44px; }
+  .kanban__undo { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); width: max-content; }
 }

@@ -104,7 +104,12 @@ describe('guided empty states', () => {
     );
     expect(screen.getByText('kanban.noCards')).toBeInTheDocument();
     expect(screen.getByText('kanban.emptyColumnDescription')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /kanban\.addCard/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^kanban\.addCardToColumn:/ }));
+    // Creation is an inline composer now: nothing exists until a title
+    // is validated with Enter.
+    const title = screen.getByRole('textbox', { name: 'kanban.cardTitle' });
+    fireEvent.change(title, { target: { value: 'Première carte' } });
+    fireEvent.keyDown(title, { key: 'Enter' });
     expect(screen.queryByText('kanban.noCards')).not.toBeInTheDocument();
     await expectDebouncedSave('kanban-col-empty');
   });
@@ -140,7 +145,7 @@ describe('kanban palette + empty column density (anti-slop lot 5)', () => {
         onDataChange={vi.fn()}
       />,
     );
-    expect(screen.getByRole('button', { name: /kanban\.addCard/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^kanban\.addCardToColumn:/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^kanban\.add$/ })).not.toBeInTheDocument();
   });
 });

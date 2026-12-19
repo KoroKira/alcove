@@ -568,7 +568,7 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
           body: JSON.stringify({ data: d, expected_updated_at: expectedUpdatedAt }),
         });
         if (res.status === 409 && padIdRef.current === savePadId && allowMetadataRetry.current) {
-          res = await retryStructuredSaveAfterMetadataChange(savePadId, persistedData.current, d) ?? res;
+          res = await retryStructuredSaveAfterMetadataChange(savePadId, persistedData.current, d, apiFetch) ?? res;
         }
         if (res.status === 409) {
           if (padIdRef.current === savePadId) setConflict(true);

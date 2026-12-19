@@ -104,7 +104,7 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
           body: JSON.stringify({ data: payload, expected_updated_at: expectedUpdatedAt }),
         });
         if (res.status === 409 && padIdRef.current === savePadId && allowMetadataRetry.current) {
-          res = await retryStructuredSaveAfterMetadataChange(savePadId, persistedData.current, payload) ?? res;
+          res = await retryStructuredSaveAfterMetadataChange(savePadId, persistedData.current, payload, apiFetch) ?? res;
         }
         if (res.status === 409) {
           if (padIdRef.current === savePadId) setConflict(true);

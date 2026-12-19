@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Plus, X, GripVertical, Trash2, Bookmark, ChevronDown, ChevronUp,
@@ -9,7 +10,7 @@ import type { FieldDef, FieldValue, FieldType, Attachment, Priority } from './fi
 import { uid, PRIORITY_COLORS } from './fieldTypes';
 import { snapshotDomPad } from '../lib/thumbnailSnapshot';
 import { enqueueSerializedSave } from '../lib/saveQueue';
-import { retryStructuredSaveAfterMetadataChange } from '../lib/metadataConflict';
+import { retryStructuredSaveAfterMetadataChange, structuredBodiesEqual } from '../lib/metadataConflict';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { advanceStructuredPadDraftVersion, clearStructuredPadDraft, fetchAndSnapshotStructuredPadVersion, hasStructuredPadDraft, isStructuredPadDraftStale, readStructuredPadDraftRecord, removeStructuredPadDraft, UNKNOWN_STRUCTURED_DRAFT_BASELINE, writeStructuredPadDraft } from '../lib/structuredPadDraft';
 import { Badge, Button, EmptyState, IconButton, Input } from '../ui/primitives';
@@ -105,6 +106,20 @@ function isOverdue(d: string) {
   return d && new Date(d + 'T00:00:00') < new Date();
 }
 
+/** Labels are typed as free text ("atelier, urgent") everywhere they can
+ * be edited; parsing is shared so creation and edition agree. */
+export function parseLabels(raw: string): string[] {
+  const seen = new Set<string>();
+  const labels: string[] = [];
+  for (const part of raw.split(/[,;]/)) {
+    const label = part.trim();
+    if (!label || seen.has(label.toLowerCase())) continue;
+    seen.add(label.toLowerCase());
+    labels.push(label);
+  }
+  return labels;
+}
+
 /* ─── Card modal ─── */
 
 interface CardModalProps {
@@ -157,6 +172,12 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
     target?.focus();
   }, [opener, card.id]);
   const [draft, setDraft] = useState<KanbanCard>({ ...card });
+  const [labelsText, setLabelsText] = useState((card.labels ?? []).join(', '));
+  const [selectedColumnId, setSelectedColumnId] = useState(currentColumnId);
+  const [titleError, setTitleError] = useState(false);
+  // Closing with unsaved edits asks first instead of silently saving
+  // (Escape used to save) or silently discarding: the user picks.
+  const [confirmAbandon, setConfirmAbandon] = useState(false);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const title = titleRef.current;
@@ -182,10 +203,42 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
       }
       return next;
     });
-  const handleSave = () => { onSave(draft); onClose(); };
+
+  const buildCard = (): KanbanCard | null => {
+    const title = draft.title.trim();
+    if (!title) {
+      setTitleError(true);
+      titleRef.current?.focus();
+      return null;
+    }
+    const labels = parseLabels(labelsText);
+    const next: KanbanCard = { ...draft, title };
+    if (labels.length) next.labels = labels; else delete next.labels;
+    if (next.desc !== undefined && !next.desc.trim()) delete next.desc;
+    return next;
+  };
+
+  const dirty = JSON.stringify({ ...draft, labels: parseLabels(labelsText) })
+    !== JSON.stringify({ ...card, labels: card.labels ?? [] })
+    || selectedColumnId !== currentColumnId;
+
+  const handleSave = useCallback(() => {
+    const next = buildCard();
+    if (!next) return;
+    if (selectedColumnId !== currentColumnId) onMoveColumn(next, selectedColumnId);
+    else onSave(next);
+    onClose();
+    // buildCard reads the current draft/labels state on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, labelsText, selectedColumnId, currentColumnId, onMoveColumn, onSave, onClose]);
+
+  const requestClose = useCallback(() => {
+    if (dirty) setConfirmAbandon(true);
+    else onClose();
+  }, [dirty, onClose]);
 
   const handleBackdrop = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) handleSave();
+    if (e.target === e.currentTarget) requestClose();
   };
 
   useEffect(() => {
@@ -195,7 +248,8 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
         // ran after the dashboard's Escape handler, closing both.
         e.preventDefault();
         e.stopPropagation();
-        handleSave();
+        if (confirmAbandon) setConfirmAbandon(false);
+        else requestClose();
         return;
       }
       if (e.key !== 'Tab') return;
@@ -220,7 +274,7 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
     };
     window.addEventListener('keydown', h, true);
     return () => window.removeEventListener('keydown', h, true);
-  }, [draft]);
+  }, [requestClose, confirmAbandon]);
 
   const commitNewField = () => {
     if (!newFieldName.trim()) return;
@@ -236,7 +290,11 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
 
   const overdue = draft.dueDate && isOverdue(draft.dueDate);
 
-  return (
+  // Portal to <body>: rendered inline, the fixed backdrop was clipped to
+  // the main pane (an ancestor transform), so the sidebar and the mobile
+  // bottom bar stayed clickable above the "modal" and clicks there left
+  // it open with no explanation.
+  return createPortal(
     <div className="card-modal__backdrop" onClick={handleBackdrop}>
       <div
         className="card-modal"
@@ -246,51 +304,91 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
         aria-label={draft.title.trim() ? t('kanban.editCard', { title: draft.title }) : t('kanban.newCard')}
         onClick={e => e.stopPropagation()}
       >
-        {/* Header: priority + close */}
+        {/* Header: what this is + close (close asks when dirty) */}
         <div className="card-modal__header">
-          <select
-            className="card-modal__priority-sel"
-            aria-label={t('kanban.cardPriority')}
-            value={draft.priority ?? 'none'}
-            onChange={e => upd({ priority: e.target.value as Priority })}
-            style={{ borderLeftColor: PRIORITY_COLORS[draft.priority ?? 'none'] }}
-          >
-            {PRIORITIES.map(p => <option key={p} value={p}>{priorityLabels[p]}</option>)}
-          </select>
-          <IconButton className="card-modal__close" label={t('kanban.saveAndCloseCard')} size="sm" onClick={handleSave}><X size={15} /></IconButton>
+          <span className="card-modal__header-title">{t('kanban.editCardTitle')}</span>
+          <IconButton className="card-modal__close" label={t('kanban.closeCard')} size="sm" onClick={requestClose}><X size={15} /></IconButton>
         </div>
+
+        {confirmAbandon && (
+          <div className="card-modal__abandon" role="alert">
+            <span>{t('kanban.abandonConfirm')}</span>
+            <span className="card-modal__abandon-actions">
+              <Button size="sm" onClick={() => setConfirmAbandon(false)}>{t('kanban.keepEditing')}</Button>
+              <Button variant="danger" size="sm" onClick={onClose}>{t('kanban.discardChanges')}</Button>
+            </span>
+          </div>
+        )}
 
         {/* Title */}
         <textarea
           ref={titleRef}
           className="card-modal__title"
           aria-label={t('kanban.cardTitle')}
+          aria-invalid={titleError || undefined}
           value={draft.title}
-          onChange={e => upd({ title: e.target.value })}
+          onChange={e => { upd({ title: e.target.value }); setTitleError(false); }}
           onKeyDown={e => {
-            // Enter validates and closes (Shift+Enter keeps the newline
-            // for multi-line titles). Without this, Enter after typing a
-            // new card's title just added a line and the save/conflict
-            // flow surprised the user on close.
+            // Enter saves and closes (Shift+Enter keeps the newline for
+            // multi-line titles).
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               handleSave();
             }
           }}
-          placeholder={t('kanban.cardTitle')}
+          placeholder={t('kanban.cardTitlePlaceholder')}
           rows={2}
         />
+        {titleError
+          ? <p className="card-modal__error" role="alert">{t('kanban.titleRequired')}</p>
+          : <p className="card-modal__hint">{t('kanban.titleHint')}</p>}
 
         <div className="card-modal__prop-row">
           <label className="card-modal__prop-label" htmlFor="kanban-card-column">{t('kanban.column')}</label>
           <select
             id="kanban-card-column"
             className="card-modal__column-select"
-            value={currentColumnId}
-            onChange={e => onMoveColumn(draft, e.target.value)}
+            value={selectedColumnId}
+            onChange={e => setSelectedColumnId(e.target.value)}
           >
             {columns.map(column => <option key={column.id} value={column.id}>{column.title}</option>)}
           </select>
+        </div>
+
+        <div className="card-modal__prop-row">
+          <label className="card-modal__prop-label" htmlFor="kanban-card-priority">{t('kanban.priority')}</label>
+          <select
+            id="kanban-card-priority"
+            className="card-modal__column-select"
+            aria-label={t('kanban.cardPriority')}
+            value={draft.priority ?? 'none'}
+            onChange={e => upd({ priority: e.target.value as Priority })}
+            style={{ borderLeft: `3px solid ${PRIORITY_COLORS[draft.priority ?? 'none']}` }}
+          >
+            {PRIORITIES.map(p => <option key={p} value={p}>{priorityLabels[p]}</option>)}
+          </select>
+        </div>
+
+        {/* Labels: displayed on cards since forever, editable nowhere
+            until now. Free text, comma-separated, chips preview below. */}
+        <div className="card-modal__prop-row card-modal__prop-row--labels">
+          <label className="card-modal__prop-label" htmlFor="kanban-card-labels">{t('kanban.labels')}</label>
+          <div className="card-modal__labels-edit">
+            <Input
+              id="kanban-card-labels"
+              aria-label={t('kanban.cardLabels')}
+              placeholder={t('kanban.labelsPlaceholder')}
+              value={labelsText}
+              onChange={e => setLabelsText(e.target.value)}
+            />
+            {parseLabels(labelsText).length > 0 && (
+              <div className="card-modal__labels-preview">
+                {parseLabels(labelsText).map(label => (
+                  <span key={label} className="kanban__card-label">{label}</span>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Color strip */}
@@ -361,7 +459,7 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
                 placeholder={t('kanban.propertyName')}
                 value={newFieldName}
                 onChange={e => setNewFieldName(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') commitNewField(); if (e.key === 'Escape') setAddingField(false); }}
+                onKeyDown={e => { if (e.key === 'Enter') commitNewField(); if (e.key === 'Escape') { e.stopPropagation(); setAddingField(false); } }}
               />
               <select aria-label={t('kanban.propertyType')} value={newFieldType} onChange={e => setNewFieldType(e.target.value as FieldType)} className="card-modal__field-type">
                 {(Object.keys(fieldTypeLabels) as FieldType[]).map(ft => (
@@ -397,7 +495,8 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
           />
         </div>
 
-        {/* Footer */}
+        {/* Footer: the two obvious exits. Saving used to be a secret
+            handshake (X / Escape / click outside all saved silently). */}
         <div className="card-modal__footer">
           <div className="card-modal__footer-left">
             {showSaveTpl ? (
@@ -406,12 +505,12 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
                   autoFocus aria-label={t('kanban.templateName')} placeholder={t('kanban.templateName')} value={saveTplName}
                   onChange={e => setSaveTplName(e.target.value)}
                   onKeyDown={e => {
-                    if (e.key === 'Enter' && saveTplName.trim()) { onSaveAsTemplate(saveTplName.trim(), draft); setSaveTplName(''); setShowSaveTpl(false); }
-                    if (e.key === 'Escape') setShowSaveTpl(false);
+                    if (e.key === 'Enter' && saveTplName.trim()) { const built = buildCard(); if (built) { onSaveAsTemplate(saveTplName.trim(), built); setSaveTplName(''); setShowSaveTpl(false); } }
+                    if (e.key === 'Escape') { e.stopPropagation(); setShowSaveTpl(false); }
                   }}
                 />
                 <Button size="sm"
-                  onClick={() => { if (saveTplName.trim()) { onSaveAsTemplate(saveTplName.trim(), draft); setSaveTplName(''); setShowSaveTpl(false); } }}>
+                  onClick={() => { if (saveTplName.trim()) { const built = buildCard(); if (built) { onSaveAsTemplate(saveTplName.trim(), built); setSaveTplName(''); setShowSaveTpl(false); } } }}>
                   {t('kanban.save')}
                 </Button>
               </div>
@@ -421,19 +520,25 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
               </Button>
             )}
           </div>
-          <Button variant="danger" size="sm" onClick={() => { onDelete(); onClose(); }}>
-            <Trash2 size={12} /> {t('kanban.delete')}
-          </Button>
+          <div className="card-modal__footer-actions">
+            <Button variant="danger" size="sm" onClick={() => { onDelete(); onClose(); }}>
+              <Trash2 size={12} /> {t('kanban.delete')}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={requestClose}>{t('kanban.cancel')}</Button>
+            <Button size="sm" onClick={handleSave}>{t('kanban.saveCard')}</Button>
+          </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
+
 
 /* ─── Card component (compact view) ─── */
 
 function Card({
-  card, colId, columns, index, count, onEdit, onDelete, onMoveToColumn, onReorder, onDragStart, onDragEnd, schema,
+  card, colId, columns, index, count, onEdit, onDelete, onMoveToColumn, onReorder, onDragStart, onDragEnd, onDragOverCard, dropIndicator, highlighted, schema,
 }: {
   card: KanbanCard;
   colId: string;
@@ -446,6 +551,9 @@ function Card({
   onReorder: (card: KanbanCard, direction: -1 | 1) => void;
   onDragStart: (cardId: string, fromColId: string) => void;
   onDragEnd: () => void;
+  onDragOverCard: (index: number, position: 'before' | 'after') => void;
+  dropIndicator: 'before' | 'after' | null;
+  highlighted: boolean;
   schema: FieldDef[];
 }) {
   const { t, i18n } = useTranslation();
@@ -487,7 +595,7 @@ function Card({
 
   return (
     <div
-      className="kanban__card"
+      className={`kanban__card${dropIndicator ? ` kanban__card--drop-${dropIndicator}` : ''}${highlighted ? ' kanban__card--new' : ''}`}
       role="group"
       aria-label={t('kanban.cardLabel', { title: card.title || t('kanban.untitled') })}
       style={{
@@ -496,6 +604,15 @@ function Card({
       draggable
       onDragStart={e => { e.stopPropagation(); onDragStart(card.id, colId); }}
       onDragEnd={onDragEnd}
+      onDragOver={e => {
+        // Insertion point follows the pointer half, so a card can be
+        // dropped between two others (and reordered in its own column),
+        // not only appended at the end of another column.
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = e.currentTarget.getBoundingClientRect();
+        onDragOverCard(index, e.clientY < rect.top + rect.height / 2 ? 'before' : 'after');
+      }}
     >
       <div className="kanban__card-top">
         <GripVertical size={12} className="kanban__card-grip" onClick={e => e.stopPropagation()} />
@@ -625,12 +742,140 @@ function Card({
   );
 }
 
+/* ─── Card composer (inline creation) ─── */
+
+export interface ComposerDraft {
+  title: string;
+  desc: string;
+  priority: Priority;
+  labels: string;
+  detailsOpen: boolean;
+}
+
+export const emptyComposerDraft = (): ComposerDraft => ({
+  title: '', desc: '', priority: 'none', labels: '', detailsOpen: false,
+});
+
+/**
+ * Creating a card used to insert a "Nouvelle carte" into the board (and
+ * save it) before the user typed anything, then open the full edit
+ * modal: Escape, a double-click or walking away all left junk cards
+ * behind, and chaining several cards meant reopening the modal each
+ * time. The composer creates nothing until a title is validated;
+ * Enter creates and stays open, focused, for the next card.
+ */
+function CardComposer({
+  columnTitle, draft, onDraftChange, onCreate, onClose,
+}: {
+  columnTitle: string;
+  draft: ComposerDraft;
+  onDraftChange: (draft: ComposerDraft) => void;
+  onCreate: (draft: ComposerDraft, openAfter: boolean) => boolean;
+  onClose: (keepDraft: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  const [titleError, setTitleError] = useState(false);
+  useEffect(() => { titleRef.current?.focus(); }, []);
+
+  const priorityLabels: Record<Priority, string> = {
+    none: t('kanban.priorityNone'), low: t('kanban.priorityLow'), medium: t('kanban.priorityMedium'),
+    high: t('kanban.priorityHigh'), urgent: t('kanban.priorityUrgent'),
+  };
+
+  const create = (openAfter: boolean) => {
+    if (!draft.title.trim()) {
+      setTitleError(true);
+      titleRef.current?.focus();
+      return;
+    }
+    if (onCreate(draft, openAfter)) {
+      setTitleError(false);
+      if (!openAfter) titleRef.current?.focus();
+    }
+  };
+
+  return (
+    <div className="kanban__composer" role="group" aria-label={t('kanban.addCardToColumn', { column: columnTitle })}>
+      <textarea
+        ref={titleRef}
+        className="kanban__composer-title"
+        aria-label={t('kanban.cardTitle')}
+        aria-invalid={titleError || undefined}
+        placeholder={t('kanban.composerPlaceholder')}
+        value={draft.title}
+        rows={2}
+        onChange={e => { onDraftChange({ ...draft, title: e.target.value }); setTitleError(false); }}
+        onKeyDown={e => {
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            create(false);
+          } else if (e.key === 'Escape') {
+            // Close without losing the text: the draft is kept per
+            // column and restored on reopen (the add button says so).
+            e.preventDefault();
+            e.stopPropagation();
+            onClose(true);
+          }
+        }}
+      />
+      {titleError && <p className="kanban__composer-error" role="alert">{t('kanban.titleRequired')}</p>}
+      {draft.detailsOpen && (
+        <div className="kanban__composer-details">
+          <textarea
+            className="kanban__composer-desc"
+            aria-label={t('kanban.cardDescription')}
+            placeholder={t('kanban.addDescriptionPlaceholder')}
+            value={draft.desc}
+            rows={2}
+            onChange={e => onDraftChange({ ...draft, desc: e.target.value })}
+          />
+          <div className="kanban__composer-detail-row">
+            <label className="kanban__composer-detail-label" htmlFor={`composer-priority-${columnTitle}`}>{t('kanban.priority')}</label>
+            <select
+              id={`composer-priority-${columnTitle}`}
+              className="card-modal__column-select"
+              aria-label={t('kanban.cardPriority')}
+              value={draft.priority}
+              onChange={e => onDraftChange({ ...draft, priority: e.target.value as Priority })}
+            >
+              {PRIORITIES.map(p => <option key={p} value={p}>{priorityLabels[p]}</option>)}
+            </select>
+          </div>
+          <Input
+            aria-label={t('kanban.cardLabels')}
+            placeholder={t('kanban.labelsPlaceholder')}
+            value={draft.labels}
+            onChange={e => onDraftChange({ ...draft, labels: e.target.value })}
+          />
+        </div>
+      )}
+      <div className="kanban__composer-actions">
+        <Button size="sm" onClick={() => create(false)}>{t('kanban.createCard')}</Button>
+        <Button
+          variant="ghost" size="sm" aria-expanded={draft.detailsOpen}
+          onClick={() => onDraftChange({ ...draft, detailsOpen: !draft.detailsOpen })}
+        >
+          {t('kanban.details')}
+        </Button>
+        {draft.detailsOpen && (
+          <Button variant="ghost" size="sm" onClick={() => create(true)}>{t('kanban.createAndOpen')}</Button>
+        )}
+        <Button variant="ghost" size="sm" onClick={() => onClose(false)}>{t('kanban.cancel')}</Button>
+      </div>
+      <p className="kanban__composer-hint">{t('kanban.composerHint')}</p>
+    </div>
+  );
+}
+
 /* ─── Column component ─── */
 
 function Column({
-  col, columns, schema, templates, onUpdate, onDelete, onAddCard, onAddFromTemplate,
-  onUpdateCard, onDeleteCard, onMoveCard, onReorderCard,
-  onDragStart, onDragEnd, onDrop,
+  col, columns, schema, templates, autoEditTitle, composerDraft, hasSavedDraft, dropIndex,
+  highlightedCardId, onUpdate, onDelete, onOpenComposer, onComposerDraftChange,
+  onCreateCard, onCloseComposer, onAddFromTemplate,
+  onDeleteCard, onMoveCard, onReorderCard,
+  onDragStart, onDragEnd, onDrop, onDragOverCard,
   dragOver, onDragOver, onDragLeave,
   onOpenCard,
 }: {
@@ -638,17 +883,25 @@ function Column({
   columns: { id: string; title: string }[];
   schema: FieldDef[];
   templates: KanbanCardTemplate[];
+  autoEditTitle: boolean;
+  composerDraft: ComposerDraft | null;
+  hasSavedDraft: boolean;
+  dropIndex: number | null;
+  highlightedCardId: string | null;
   onUpdate: (c: KanbanColumn) => void;
   onDelete: () => void;
-  onAddCard: () => void;
+  onOpenComposer: () => void;
+  onComposerDraftChange: (draft: ComposerDraft) => void;
+  onCreateCard: (draft: ComposerDraft, openAfter: boolean) => boolean;
+  onCloseComposer: (keepDraft: boolean) => void;
   onAddFromTemplate: (tpl: KanbanCardTemplate) => void;
-  onUpdateCard: (card: KanbanCard) => void;
   onDeleteCard: (cardId: string) => void;
   onMoveCard: (card: KanbanCard, toColId: string) => void;
   onReorderCard: (card: KanbanCard, direction: -1 | 1) => void;
   onDragStart: (cardId: string, fromColId: string) => void;
   onDragEnd: () => void;
   onDrop: (toColId: string) => void;
+  onDragOverCard: (colId: string, index: number, position: 'before' | 'after') => void;
   dragOver: boolean;
   onDragOver: (colId: string) => void;
   onDragLeave: () => void;
@@ -658,6 +911,22 @@ function Column({
   const [editTitle, setEditTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(col.title);
   const [showTplMenu, setShowTplMenu] = useState(false);
+  const cardsRef = useRef<HTMLDivElement>(null);
+  const composerOpen = composerDraft !== null;
+
+  // A just-created column opens straight into renaming, title selected:
+  // "Nouvelle colonne" used to sit there until someone guessed the
+  // title was clickable.
+  useEffect(() => {
+    if (autoEditTitle) { setTitleDraft(col.title); setEditTitle(true); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoEditTitle]);
+
+  // Keep the composer (and the card just created above it) in view in a
+  // full column instead of leaving the user staring at old cards.
+  useEffect(() => {
+    if (composerOpen && typeof cardsRef.current?.scrollTo === 'function') cardsRef.current.scrollTo({ top: cardsRef.current.scrollHeight });
+  }, [composerOpen, col.cards.length]);
 
   const commitTitle = () => {
     if (titleDraft.trim()) onUpdate({ ...col, title: titleDraft.trim() });
@@ -680,6 +949,7 @@ function Column({
             aria-label={t('kanban.columnName', { title: col.title })}
             className="kanban__col-title kanban__inline-input"
             value={titleDraft}
+            onFocus={e => e.target.select()}
             onChange={e => setTitleDraft(e.target.value)}
             onBlur={commitTitle}
             onKeyDown={e => { if (e.key === 'Enter') commitTitle(); if (e.key === 'Escape') { setTitleDraft(col.title); setEditTitle(false); } }}
@@ -691,22 +961,33 @@ function Column({
             type="button"
             className="kanban__col-title kanban__col-title-button"
             aria-label={t('kanban.renameColumn', { title: col.title })}
-            onClick={() => setEditTitle(true)}
+            onClick={() => { setTitleDraft(col.title); setEditTitle(true); }}
           >{col.title}</button>
         )}
         <Badge className="kanban__col-count">{col.cards.length}</Badge>
+        {/* Same gesture at the top of the column: reachable by keyboard
+            without tabbing through every card, visible in a full column. */}
+        {col.cards.length > 0 && (
+        <IconButton
+          className="kanban__col-add" size="sm"
+          label={t('kanban.newCardInColumn', { column: col.title })}
+          onClick={onOpenComposer}
+        >
+          <Plus size={14} />
+        </IconButton>
+        )}
         <IconButton className="kanban__col-del" size="sm" label={t('kanban.deleteColumn', { title: col.title })} onClick={onDelete} title={t('kanban.delete')}>
           <Trash2 size={12} />
         </IconButton>
       </div>
 
-      <div className="kanban__cards">
-        {col.cards.length === 0 && (
+      <div className="kanban__cards" ref={cardsRef}>
+        {col.cards.length === 0 && !composerOpen && (
           <EmptyState
             title={t('kanban.noCards')}
             description={t('kanban.emptyColumnDescription')}
             action={(
-              <Button variant="ghost" size="sm" onClick={onAddCard}>
+              <Button variant="ghost" size="sm" aria-label={t('kanban.addCardToColumn', { column: col.title })} onClick={onOpenComposer}>
                 <Plus size={13} /> {t('kanban.addCard')}
               </Button>
             )}
@@ -721,57 +1002,70 @@ function Column({
             count={col.cards.length}
             schema={schema}
             columns={columns}
+            highlighted={card.id === highlightedCardId}
+            dropIndicator={dropIndex === index ? 'before' : dropIndex === index + 1 && index === col.cards.length - 1 ? 'after' : null}
             onEdit={() => onOpenCard(card)}
             onDelete={() => onDeleteCard(card.id)}
             onMoveToColumn={onMoveCard}
             onReorder={onReorderCard}
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
+            onDragOverCard={(i, position) => onDragOverCard(col.id, i, position)}
           />
         ))}
+        {dropIndex !== null && col.cards.length === 0 && <div className="kanban__drop-line" aria-hidden />}
       </div>
 
-      {(col.cards.length > 0 || templates.length > 0) && (
-      <div className="kanban__add-row">
-        <Button variant="ghost" size="sm" className="kanban__add-card" onClick={onAddCard}>
-          <Plus size={13} /> {t('kanban.add')}
-        </Button>
-        {templates.length > 0 && (
-          <div className="kanban__tpl-wrap">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="kanban__tpl-btn"
-              type="button"
-              aria-label={t('kanban.templatesForColumn', { title: col.title })}
-              aria-expanded={showTplMenu}
-              onClick={() => setShowTplMenu(v => !v)}
-              title={t('kanban.fromTemplate')}
-            >
-              <Bookmark size={12} /> <ChevronDown size={10} />
-            </Button>
-            {showTplMenu && (
-              <div className="kanban__tpl-menu">
-                {templates.map(tpl => (
-                  <Button
-                    key={tpl.id}
-                    variant="ghost"
-                    size="sm"
-                    className="kanban__tpl-item"
-                    onClick={() => { onAddFromTemplate(tpl); setShowTplMenu(false); }}
-                  >
-                    {tpl.name}
-                  </Button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      {composerOpen ? (
+        <CardComposer
+          columnTitle={col.title}
+          draft={composerDraft}
+          onDraftChange={onComposerDraftChange}
+          onCreate={onCreateCard}
+          onClose={onCloseComposer}
+        />
+      ) : (col.cards.length > 0 || templates.length > 0) && (
+        <div className="kanban__add-row">
+          <Button variant="ghost" size="sm" className="kanban__add-card" aria-label={t('kanban.addCardToColumn', { column: col.title })} onClick={onOpenComposer}>
+            <Plus size={13} /> {t('kanban.addCard')}{hasSavedDraft ? ` · ${t('kanban.draftKeptShort')}` : ''}
+          </Button>
+          {templates.length > 0 && (
+            <div className="kanban__tpl-wrap">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="kanban__tpl-btn"
+                type="button"
+                aria-label={t('kanban.templatesForColumn', { title: col.title })}
+                aria-expanded={showTplMenu}
+                onClick={() => setShowTplMenu(v => !v)}
+                title={t('kanban.fromTemplate')}
+              >
+                <Bookmark size={12} /> <ChevronDown size={10} />
+              </Button>
+              {showTplMenu && (
+                <div className="kanban__tpl-menu">
+                  {templates.map(tpl => (
+                    <Button
+                      key={tpl.id}
+                      variant="ghost"
+                      size="sm"
+                      className="kanban__tpl-item"
+                      onClick={() => { onAddFromTemplate(tpl); setShowTplMenu(false); }}
+                    >
+                      {tpl.name}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       )}
     </section>
   );
 }
+
 
 /* ─── Main KanbanPad ─── */
 
@@ -779,19 +1073,44 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
   const { t } = useTranslation();
   const padIdRef = useRef(padId);
   padIdRef.current = padId;
-  const [initialDraft] = useState(() => readStructuredPadDraftRecord<KanbanData>(padId));
+  const [initialDraft] = useState(() => {
+    const draft = readStructuredPadDraftRecord<KanbanData>(padId);
+    // A draft identical to the server body is our own save that landed
+    // before the tab closed: not a conflict, not even a banner.
+    if (draft && structuredBodiesEqual(draft.data, data)) {
+      removeStructuredPadDraft(padId);
+      return null;
+    }
+    return draft;
+  });
   const initialData = initialDraft?.data ?? data;
   const [columns, setColumns] = useState<KanbanColumn[]>(initialData.columns ?? []);
   const [schema, setSchema] = useState<FieldDef[]>(initialData.fieldSchema ?? []);
   const [templates, setTemplates] = useState<KanbanCardTemplate[]>(initialData.cardTemplates ?? []);
   const [openCard, setOpenCard] = useState<KanbanCard | null>(null);
-  const [openCardIsNew, setOpenCardIsNew] = useState(false);
   const [openCardColId, setOpenCardColId] = useState<string | null>(null);
   const [dragCard, setDragCard] = useState<{ cardId: string; fromColId: string } | null>(null);
   // Screen-reader announcement for card moves (drag & drop and the modal's
   // column picker are otherwise silent, and the modal closing drops focus).
   const [moveAnnouncement, setMoveAnnouncement] = useState('');
   const [dragOverColId, setDragOverColId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ colId: string; index: number } | null>(null);
+  // Inline card creation: one composer open at a time, drafts kept per
+  // column so closing it (Escape) never loses typed text.
+  const [composerColId, setComposerColId] = useState<string | null>(null);
+  const [composerDrafts, setComposerDrafts] = useState<Record<string, ComposerDraft>>({});
+  const [highlightedCardId, setHighlightedCardId] = useState<string | null>(null);
+  const [newColumnId, setNewColumnId] = useState<string | null>(null);
+  // Deletion is immediate but reversible for a few seconds (undo bar),
+  // instead of the previous silent, definitive delete.
+  const [undo, setUndo] = useState<{ message: string; restore: () => void } | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Visible save feedback: pending (debounce) -> saving -> saved.
+  const [saveState, setSaveState] = useState<'idle' | 'pending' | 'saving' | 'saved'>('idle');
+  const saveStateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSaveRef = useRef(false);
+  const columnsRef = useRef(columns);
+  columnsRef.current = columns;
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const baselineUnknown = Boolean(initialDraft && (!initialDraft.baselineKnown || !initialDraft.expectedUpdatedAt));
@@ -802,14 +1121,23 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
   const allowMetadataRetry = useRef(!initialDraft);
   const [conflict, setConflict] = useState(initialConflict);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [draftRestored, setDraftRestored] = useState(() => hasStructuredPadDraft(padId));
+  const [draftRestored, setDraftRestored] = useState(() => Boolean(initialDraft));
   const [draftBaselineUnknown, setDraftBaselineUnknown] = useState(baselineUnknown);
   const [draftAvailable, setDraftAvailable] = useState(true);
   const boardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    const draft = readStructuredPadDraftRecord<KanbanData>(padId);
+    let draft = readStructuredPadDraftRecord<KanbanData>(padId);
+    if (draft && structuredBodiesEqual(draft.data, data)) {
+      removeStructuredPadDraft(padId);
+      draft = null;
+    }
+    setComposerColId(null);
+    setComposerDrafts({});
+    setUndo(null);
+    setSaveState('idle');
+    pendingSaveRef.current = false;
     persistedData.current = data;
     allowMetadataRetry.current = !draft;
     const restored = draft?.data ?? data;
@@ -821,7 +1149,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
     lastUpdatedAt.current = draft ? (draft.baselineKnown ? draft.expectedUpdatedAt : UNKNOWN_STRUCTURED_DRAFT_BASELINE) : (data.updated_at ?? null);
     setConflict(Boolean(draft && isStructuredPadDraftStale(draft, data.updated_at ?? null)));
     setSaveError(null);
-    setDraftRestored(hasStructuredPadDraft(padId));
+    setDraftRestored(Boolean(draft));
     setDraftBaselineUnknown(isBaselineUnknown);
   }, [padId]);
 
@@ -831,9 +1159,12 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
     const d: KanbanData = { columns: cols, fieldSchema: sc, cardTemplates: tpls };
     setDraftAvailable(writeStructuredPadDraft(padId, d, lastUpdatedAt.current, !baselineUnknownRef.current));
     setSaveError(null);
+    pendingSaveRef.current = true;
+    setSaveState('pending');
     saveTimer.current = setTimeout(() => {
       void enqueueSerializedSave(saveQueue, async () => {
       if (padIdRef.current !== savePadId) return;
+      setSaveState('saving');
       const expectedUpdatedAt = lastUpdatedAt.current;
       onDataChange(d);
       try {
@@ -843,10 +1174,10 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
           body: JSON.stringify({ data: d, expected_updated_at: expectedUpdatedAt }),
         });
         if (res.status === 409 && padIdRef.current === savePadId && allowMetadataRetry.current) {
-          res = await retryStructuredSaveAfterMetadataChange(savePadId, persistedData.current, d) ?? res;
+          res = await retryStructuredSaveAfterMetadataChange(savePadId, persistedData.current, d, apiFetch) ?? res;
         }
         if (res.status === 409) {
-          if (padIdRef.current === savePadId) setConflict(true);
+          if (padIdRef.current === savePadId) { setConflict(true); setSaveState('idle'); }
           return;
         }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -862,6 +1193,10 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
           allowMetadataRetry.current = true;
           setConflict(false);
           setSaveError(null);
+          pendingSaveRef.current = false;
+          setSaveState('saved');
+          if (saveStateTimer.current) clearTimeout(saveStateTimer.current);
+          saveStateTimer.current = setTimeout(() => setSaveState('idle'), 2500);
           setDraftRestored(false);
           baselineUnknownRef.current = false;
           setDraftBaselineUnknown(false);
@@ -870,13 +1205,51 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
           if (boardRef.current) void snapshotDomPad(savePadId, boardRef.current);
         }
       } catch (e) {
-        if (padIdRef.current === savePadId) setSaveError(e instanceof Error ? e.message : t('kanban.networkError'));
+        if (padIdRef.current === savePadId) {
+          setSaveError(e instanceof Error ? e.message : t('kanban.networkError'));
+          setSaveState('idle');
+        }
       }
       });
     }, SAVE_DEBOUNCE);
   }, [padId, onDataChange, t]);
 
   useRetryOnReconnect(Boolean(saveError) && !conflict, () => save(columns, schema, templates));
+
+  // Coming back to the tab (or the app) re-reads the board when nothing
+  // local is in flight: a card added on the phone shows up here instead
+  // of turning the next local edit into a "modified on another device"
+  // conflict. Any pending save, draft or open editor skips the refresh.
+  useEffect(() => {
+    const refresh = async () => {
+      if (document.hidden || pendingSaveRef.current || conflict) return;
+      if (hasStructuredPadDraft(padId)) return;
+      try {
+        const res = await apiFetch(`/api/pad/${padId}`);
+        if (!res.ok || padIdRef.current !== padId) return;
+        const latest = await res.json() as KanbanData;
+        if (!latest.updated_at || latest.updated_at === lastUpdatedAt.current) return;
+        if (pendingSaveRef.current || hasStructuredPadDraft(padId)) return;
+        lastUpdatedAt.current = latest.updated_at;
+        persistedData.current = latest;
+        allowMetadataRetry.current = true;
+        setColumns(latest.columns ?? []);
+        setSchema(latest.fieldSchema ?? []);
+        setTemplates(latest.cardTemplates ?? []);
+        onDataChange(latest);
+        setMoveAnnouncement(t('kanban.boardUpdated'));
+      } catch {
+        // Offline or transient: the next save/conflict flow still applies.
+      }
+    };
+    const onVisible = () => { if (!document.hidden) void refresh(); };
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [padId, conflict, onDataChange, t]);
 
   const discardDraftAndLoadServer = () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -906,25 +1279,94 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
   const updateSchema = (sc: FieldDef[]) => { setSchema(sc); save(columns, sc, templates); };
   const updateTemplates = (tpls: KanbanCardTemplate[]) => { setTemplates(tpls); save(columns, schema, tpls); };
 
+  const showUndo = (message: string, restore: () => void) => {
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    setUndo({ message, restore });
+    undoTimer.current = setTimeout(() => setUndo(null), 9000);
+  };
+
   const addColumn = () => {
     const col: KanbanColumn = { id: uid(), title: t('kanban.newColumn'), cards: [] };
+    setNewColumnId(col.id);
     update([...columns, col]);
   };
 
   const updateColumn = (col: KanbanColumn) => update(columns.map(c => c.id === col.id ? col : c));
-  const deleteColumn = (colId: string) => update(columns.filter(c => c.id !== colId));
 
-  const addCard = (colId: string) => {
-    const card: KanbanCard = { id: uid(), title: t('kanban.newCard'), priority: 'none', fields: [], attachments: [] };
+  const deleteColumn = (colId: string) => {
+    const index = columns.findIndex(c => c.id === colId);
+    const removed = columns[index];
+    if (!removed) return;
+    update(columns.filter(c => c.id !== colId));
+    if (composerColId === colId) setComposerColId(null);
+    showUndo(t('kanban.columnDeleted', { title: removed.title }), () => {
+      const current = columnsRef.current;
+      if (current.some(c => c.id === removed.id)) return;
+      const next = [...current];
+      next.splice(Math.min(index, next.length), 0, removed);
+      update(next);
+    });
+  };
+
+  const openComposer = (colId: string) => {
+    setComposerDrafts(drafts => (drafts[colId] ? drafts : { ...drafts, [colId]: emptyComposerDraft() }));
+    setComposerColId(colId);
+  };
+
+  const closeComposer = (colId: string, keepDraft: boolean) => {
+    if (!keepDraft) {
+      setComposerDrafts(drafts => {
+        const next = { ...drafts };
+        delete next[colId];
+        return next;
+      });
+    }
+    setComposerColId(current => (current === colId ? null : current));
+  };
+
+  /**
+   * The only place a card is born: a validated title from the composer.
+   * Nothing is inserted (or saved) before that, so abandoning creation
+   * leaves no "Nouvelle carte" behind. Returns false when the title is
+   * empty so the composer can flag it.
+   */
+  const createCard = (colId: string, draft: ComposerDraft, openAfter: boolean): boolean => {
+    const title = draft.title.trim();
+    if (!title) return false;
+    const labels = parseLabels(draft.labels);
+    const card: KanbanCard = {
+      id: uid(),
+      title,
+      ...(draft.desc.trim() ? { desc: draft.desc.trim() } : {}),
+      ...(draft.priority !== 'none' ? { priority: draft.priority } : {}),
+      ...(labels.length ? { labels } : {}),
+      fields: [],
+      attachments: [],
+    };
     update(columns.map(c => c.id === colId ? { ...c, cards: [...c.cards, card] } : c));
-    setOpenCard(card);
-    setOpenCardIsNew(true);
-    setOpenCardColId(colId);
+    const column = columns.find(c => c.id === colId);
+    setMoveAnnouncement(t('kanban.cardAdded', { title, column: column?.title ?? '' }));
+    setHighlightedCardId(card.id);
+    setTimeout(() => setHighlightedCardId(current => (current === card.id ? null : current)), 2500);
+    // Reset the composer for the next card, keeping the details section
+    // open if it was: chaining is the whole point.
+    setComposerDrafts(drafts => ({
+      ...drafts,
+      [colId]: { ...emptyComposerDraft(), detailsOpen: draft.detailsOpen },
+    }));
+    if (openAfter) {
+      setComposerColId(null);
+      setOpenCard(card);
+        setOpenCardColId(colId);
+    }
+    return true;
   };
 
   const addFromTemplate = (colId: string, tpl: KanbanCardTemplate) => {
     const card: KanbanCard = { ...tpl.card, id: uid() };
     update(columns.map(c => c.id === colId ? { ...c, cards: [...c.cards, card] } : c));
+    setHighlightedCardId(card.id);
+    setTimeout(() => setHighlightedCardId(current => (current === card.id ? null : current)), 2500);
   };
 
   const updateCard = (colId: string, updated: KanbanCard) => {
@@ -936,7 +1378,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
   };
 
   const moveCardToColumn = (fromColId: string, card: KanbanCard, toColId: string) => {
-    if (fromColId === toColId) return;
+    if (fromColId === toColId) { updateCard(fromColId, card); return; }
     const next = columns.map(col => {
       if (col.id === fromColId) return { ...col, cards: col.cards.filter(item => item.id !== card.id) };
       if (col.id === toColId) return { ...col, cards: [...col.cards, card] };
@@ -946,7 +1388,6 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
     const target = columns.find(col => col.id === toColId);
     setMoveAnnouncement(t('kanban.cardMoved', { title: card.title || t('kanban.untitled'), column: target?.title ?? '' }));
     setOpenCard(null);
-    setOpenCardIsNew(false);
     setOpenCardColId(null);
   };
 
@@ -971,26 +1412,57 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
   };
 
   const deleteCard = (colId: string, cardId: string) => {
+    const column = columns.find(c => c.id === colId);
+    const index = column?.cards.findIndex(k => k.id === cardId) ?? -1;
+    const removed = index >= 0 ? column!.cards[index] : undefined;
+    if (!removed) return;
     update(columns.map(c => c.id === colId ? { ...c, cards: c.cards.filter(k => k.id !== cardId) } : c));
+    showUndo(t('kanban.cardDeleted', { title: removed.title || t('kanban.untitled') }), () => {
+      const current = columnsRef.current;
+      if (current.some(c => c.cards.some(k => k.id === removed.id))) return;
+      update(current.map(c => {
+        if (c.id !== colId) return c;
+        const cards = [...c.cards];
+        cards.splice(Math.min(index, cards.length), 0, removed);
+        return { ...c, cards };
+      }));
+    });
   };
 
+  /**
+   * Drop at the insertion point the indicator showed — including inside
+   * the source column, which used to be a no-op (dragging a card up or
+   * down its own column did nothing at all).
+   */
   const handleDrop = (toColId: string) => {
     if (!dragCard) return;
     const { cardId, fromColId } = dragCard;
-    if (fromColId === toColId) { setDragCard(null); setDragOverColId(null); return; }
-    let moved: KanbanCard | undefined;
-    const next = columns
-      .map(c => {
-        if (c.id === fromColId) { moved = c.cards.find(k => k.id === cardId); return { ...c, cards: c.cards.filter(k => k.id !== cardId) }; }
-        return c;
-      })
-      .map(c => c.id === toColId && moved ? { ...c, cards: [...c.cards, moved!] } : c);
-    setDragCard(null); setDragOverColId(null);
+    const targetIndex = dropTarget?.colId === toColId ? dropTarget.index : null;
+    setDragCard(null); setDragOverColId(null); setDropTarget(null);
+    const source = columns.find(c => c.id === fromColId);
+    const moved = source?.cards.find(k => k.id === cardId);
+    if (!source || !moved) return;
+    const fromIndex = source.cards.findIndex(k => k.id === cardId);
+    let insertAt = targetIndex ?? (columns.find(c => c.id === toColId)?.cards.length ?? 0);
+    if (fromColId === toColId && insertAt > fromIndex) insertAt -= 1;
+    if (fromColId === toColId && insertAt === fromIndex) return;
+    const next = columns.map(col => {
+      const without = col.id === fromColId ? col.cards.filter(k => k.id !== cardId) : col.cards;
+      if (col.id !== toColId) return { ...col, cards: without };
+      const cards = [...without];
+      cards.splice(Math.max(0, Math.min(insertAt, cards.length)), 0, moved);
+      return { ...col, cards };
+    });
     update(next);
-    if (moved) {
-      const target = columns.find(c => c.id === toColId);
-      setMoveAnnouncement(t('kanban.cardMoved', { title: moved.title || t('kanban.untitled'), column: target?.title ?? '' }));
-    }
+    const target = columns.find(c => c.id === toColId);
+    setMoveAnnouncement(fromColId === toColId
+      ? t('kanban.cardReordered', {
+          title: moved.title || t('kanban.untitled'),
+          position: insertAt + 1,
+          total: source.cards.length,
+          column: source.title,
+        })
+      : t('kanban.cardMoved', { title: moved.title || t('kanban.untitled'), column: target?.title ?? '' }));
   };
 
   const saveAsTemplate = (name: string, card: KanbanCard) => {
@@ -1005,12 +1477,34 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
       {conflict && (
         <div role="alert" style={{ background: 'var(--ap-yellow)', color: '#000', padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>
           {draftBaselineUnknown ? t('kanban.draftNoBaseline') : t('kanban.boardModifiedElsewhere')}
+          {' '}{t('kanban.conflictChoiceHint')}
           {' '}<Button variant="danger" size="sm" onClick={overwriteServerWithDraft}>{t('kanban.overwriteServerWithDraft')}</Button>
           <Button variant="ghost" size="sm" onClick={discardDraftAndLoadServer}>{t('kanban.discardDraftLoadServer')}</Button>
         </div>
       )}
       {draftRestored && !conflict && <div role="status" style={{ padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>{t('kanban.draftRecovered')} <Button size="sm" onClick={() => save(columns, schema, templates)}>{t('kanban.saveNow')}</Button></div>}
       {saveError && <div role="alert" style={{ padding: 'var(--ap-space-2) var(--ap-space-3)', fontSize: 'var(--ap-text-sm)', textAlign: 'center' }}>{t('kanban.saveFailed', { error: saveError })} {draftAvailable ? t('kanban.draftKeptOnDevice') : t('kanban.localCopyFailed')} <Button size="sm" onClick={() => save(columns, schema, templates)}>{t('kanban.retry')}</Button></div>}
+      <div className="kanban__status-row" aria-hidden={saveState === 'idle'}>
+        {saveState !== 'idle' && (
+          <span className="kanban__save-state">
+            {saveState === 'saved' ? t('kanban.saved') : t('kanban.saving')}
+          </span>
+        )}
+      </div>
+      {undo && (
+        <div className="kanban__undo" role="status">
+          <span>{undo.message}</span>
+          <Button
+            size="sm"
+            onClick={() => { undo.restore(); setUndo(null); if (undoTimer.current) clearTimeout(undoTimer.current); }}
+          >
+            {t('kanban.undo')}
+          </Button>
+          <IconButton label={t('kanban.dismissUndo')} size="sm" onClick={() => setUndo(null)}>
+            <X size={13} />
+          </IconButton>
+        </div>
+      )}
       <div className="kanban__main">
         {/* Board */}
         <div className="kanban__board">
@@ -1021,21 +1515,35 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
               columns={columns}
               schema={schema}
               templates={templates}
+              autoEditTitle={col.id === newColumnId}
+              composerDraft={composerColId === col.id ? (composerDrafts[col.id] ?? emptyComposerDraft()) : null}
+              hasSavedDraft={composerColId !== col.id && Boolean(composerDrafts[col.id]?.title.trim())}
+              dropIndex={dropTarget?.colId === col.id ? dropTarget.index : null}
+              highlightedCardId={highlightedCardId}
               onUpdate={updateColumn}
               onDelete={() => deleteColumn(col.id)}
-              onAddCard={() => addCard(col.id)}
+              onOpenComposer={() => openComposer(col.id)}
+              onComposerDraftChange={draft => setComposerDrafts(drafts => ({ ...drafts, [col.id]: draft }))}
+              onCreateCard={(draft, openAfter) => createCard(col.id, draft, openAfter)}
+              onCloseComposer={keepDraft => closeComposer(col.id, keepDraft)}
               onAddFromTemplate={tpl => addFromTemplate(col.id, tpl)}
-              onUpdateCard={card => updateCard(col.id, card)}
               onDeleteCard={cardId => deleteCard(col.id, cardId)}
               onMoveCard={(card, toColId) => moveCardToColumn(col.id, card, toColId)}
               onReorderCard={(card, direction) => reorderCard(col.id, card, direction)}
               onDragStart={(cardId, fromColId) => setDragCard({ cardId, fromColId })}
-              onDragEnd={() => { setDragCard(null); setDragOverColId(null); }}
+              onDragEnd={() => { setDragCard(null); setDragOverColId(null); setDropTarget(null); }}
               onDrop={handleDrop}
+              onDragOverCard={(colId, index, position) => {
+                setDragOverColId(colId);
+                setDropTarget({ colId, index: position === 'before' ? index : index + 1 });
+              }}
               dragOver={dragOverColId === col.id}
-              onDragOver={setDragOverColId}
-              onDragLeave={() => setDragOverColId(null)}
-              onOpenCard={card => { setOpenCard(card); setOpenCardIsNew(false); setOpenCardColId(col.id); }}
+              onDragOver={colId => {
+                setDragOverColId(colId);
+                setDropTarget(current => (current?.colId === colId ? current : null));
+              }}
+              onDragLeave={() => { setDragOverColId(null); setDropTarget(null); }}
+              onOpenCard={card => { setOpenCard(card); setOpenCardColId(col.id); }}
             />
           ))}
 
@@ -1069,11 +1577,10 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
           templates={templates}
           onSave={updated => updateCard(openCardColId, updated)}
           onMoveColumn={(updated, toColId) => moveCardToColumn(openCardColId, updated, toColId)}
-          onDelete={() => { deleteCard(openCardColId, openCard.id); setOpenCard(null); setOpenCardIsNew(false); setOpenCardColId(null); }}
+          onDelete={() => { deleteCard(openCardColId, openCard.id); setOpenCard(null); setOpenCardColId(null); }}
           onSaveAsTemplate={saveAsTemplate}
           onSchemaChange={updateSchema}
-          onClose={() => { setOpenCard(null); setOpenCardIsNew(false); setOpenCardColId(null); }}
-          selectTitleOnOpen={openCardIsNew}
+          onClose={() => { setOpenCard(null); setOpenCardColId(null); }}
         />
       )}
     </div>

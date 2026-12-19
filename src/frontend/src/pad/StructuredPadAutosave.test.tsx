@@ -157,14 +157,16 @@ describe('KanbanPad mobile card movement', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'kanban.editCard:Préparer la démo' }));
     expect(screen.getByRole('dialog', { name: 'kanban.editCard:Préparer la démo' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'kanban.saveAndCloseCard' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'kanban.saveCard' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'kanban.colorLabel:kanban.colorViolet' })).toHaveAttribute('aria-pressed', 'false');
     const dialog = screen.getByRole('dialog', { name: 'kanban.editCard:Préparer la démo' });
-    const lastAction = within(dialog).getByRole('button', { name: 'kanban.delete' });
+    const lastAction = within(dialog).getByRole('button', { name: 'kanban.saveCard' });
     lastAction.focus();
     fireEvent.keyDown(lastAction, { key: 'Tab' });
-    expect(dialog.querySelector('select')).toHaveFocus();
+    expect(dialog.querySelector('button')).toHaveFocus();
     fireEvent.change(screen.getByRole('combobox', { name: 'kanban.column' }), { target: { value: 'done' } });
+    // The move is staged until Enregistrer, like every other edit.
+    fireEvent.click(screen.getByRole('button', { name: 'kanban.saveCard' }));
 
     expect(screen.queryByRole('combobox', { name: 'kanban.column' })).not.toBeInTheDocument();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
@@ -200,14 +202,14 @@ describe('GanttPad keyboard access', () => {
 
 describe.each([
   { name: 'database', Component: DatabasePad, data: firstPad, trigger: 'database.newRow' },
-  { name: 'kanban', Component: KanbanPad, data: { columns: [{ id: 'todo', title: 'Todo', cards: [] }], fieldSchema: [], updated_at: 'version-a' }, trigger: 'kanban.addCard' },
+  { name: 'kanban', Component: KanbanPad, data: { columns: [{ id: 'todo', title: 'Todo', cards: [] }], fieldSchema: [], updated_at: 'version-a' }, trigger: 'kanban.addCardToColumn:Todo' },
   { name: 'gantt', Component: GanttPad, data: { tasks: [], fieldSchema: [], updated_at: 'version-a' }, trigger: 'gantt.task' },
 ])('$name metadata changes', ({ Component, data, trigger }) => {
   it('saves the edit after a metadata-only rename', async () => {
     const { updated_at: _version, ...serverData } = data;
     let writes = 0;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === '/api/pad/metadata-pad' && !init) {
+      if (url === '/api/pad/metadata-pad' && init?.method !== 'PUT') {
         // Real API shape: body at the top level + updated_at + the
         // server-stamped schema_version (pad_content / stamp_schema_version).
         return { ok: true, status: 200, json: async () => ({ ...serverData, schema_version: 1, updated_at: 'version-b' }) } as Response;
@@ -224,6 +226,11 @@ describe.each([
     const Pad = Component as unknown as StructuredPadComponent;
     render(<Pad padId="metadata-pad" data={data} onDataChange={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${trigger}$`) }));
+    if (trigger.startsWith('kanban.addCard')) {
+      const title = screen.getByRole('textbox', { name: 'kanban.cardTitle' });
+      fireEvent.change(title, { target: { value: 'Carte métadonnée' } });
+      fireEvent.keyDown(title, { key: 'Enter' });
+    }
     await waitFor(() => expect(writes).toBe(2), { timeout: 2000 });
     const attempts = fetchMock.mock.calls.filter(([url, init]) => url === '/api/pad/metadata-pad/data' && init?.method === 'PUT');
     expect(attempts.map(([, init]) => JSON.parse(String(init?.body)).expected_updated_at)).toEqual(['version-a', 'version-b']);
@@ -238,7 +245,7 @@ describe.each([
     first: { columns: [{ id: 'todo', title: 'Todo', cards: [] }], fieldSchema: [] },
     second: { columns: [{ id: 'doing', title: 'Second pad', cards: [] }], fieldSchema: [] },
     Component: KanbanPad,
-    trigger: 'kanban.addCard',
+    trigger: 'kanban.addCardToColumn:Todo',
   },
   {
     name: 'GanttPad',
@@ -248,7 +255,7 @@ describe.each([
     Component: GanttPad,
     trigger: 'gantt.task',
   },
-])('$name autosave', ({ url, first, second, Component, trigger }) => {
+])('$name autosave', ({ name, url, first, second, Component, trigger }) => {
   it('ignores a stale save conflict after switching to another pad', async () => {
     const pending = deferred<Response>();
     const fetchMock = vi.fn(() => pending.promise);
@@ -258,6 +265,11 @@ describe.each([
 
     const { rerender } = render(<Pad padId="pad-a" data={first} onDataChange={onDataChange} />);
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${trigger}$`) }));
+    if (trigger.startsWith('kanban.addCard')) {
+      const title = screen.getByRole('textbox', { name: 'kanban.cardTitle' });
+      fireEvent.change(title, { target: { value: 'Carte en vol' } });
+      fireEvent.keyDown(title, { key: 'Enter' });
+    }
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'PUT' })), { timeout: 2000 });
 
     rerender(<Pad padId="pad-b" data={second} onDataChange={onDataChange} />);
@@ -276,7 +288,12 @@ describe.each([
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ id: 'snapshot-1' }) } as Response)
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ updated_at: 'server-v3' }) } as Response);
     vi.stubGlobal('fetch', fetchMock);
-    writeStructuredPadDraft('pad-conflict', first, 'old-server-version');
+    // The stale draft must differ from the server body: an identical
+    // draft is our own landed save and no longer counts as a conflict.
+    const staleDraft = name === 'KanbanPad'
+      ? { ...first, columns: [{ id: 'todo', title: 'Todo', cards: [{ id: 'draft-card', title: 'Brouillon' }] }] }
+      : { ...first, tasks: [{ id: 'draft-task', name: 'Brouillon', start: '2026-01-01', end: '2026-01-02', progress: 0 }] };
+    writeStructuredPadDraft('pad-conflict', staleDraft, 'old-server-version');
     const Pad = Component as unknown as StructuredPadComponent;
     render(<Pad padId="pad-conflict" data={{ ...first, updated_at: 'server-v2' }} onDataChange={vi.fn()} />);
 

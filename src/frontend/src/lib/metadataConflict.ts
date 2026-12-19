@@ -1,6 +1,16 @@
 /** A metadata edit advances a pad's timestamp without changing its body.
- * Retry once only when the current server body still matches the body we last
- * saved or loaded. A real concurrent edit keeps the normal conflict flow. */
+ * Retry only when the current server body still matches the body we last
+ * saved or loaded. A real concurrent edit keeps the normal conflict flow.
+ *
+ * Two extra cases used to surface as a fake "modified on another device"
+ * conflict and are handled here:
+ * - our own save actually landed but its response was lost (or a second
+ *   save raced it): the server body already equals the draft, so the
+ *   write is done — report success with the server version instead of
+ *   asking the user to choose between two identical boards;
+ * - another metadata bump (rename, tags, thumbnail) lands between the
+ *   re-read and the retry PUT: the retry 409s again even though the body
+ *   never changed. Re-read and retry a bounded number of times. */
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -33,24 +43,47 @@ function canonical(value: unknown): string {
   return JSON.stringify(value) ?? 'undefined';
 }
 
+/** True when two structured pad bodies are the same document, ignoring
+ * server-owned keys and JSONB key order. Used to recognise a local draft
+ * that is already exactly what the server holds (no conflict, no banner). */
+export function structuredBodiesEqual(a: unknown, b: unknown): boolean {
+  return canonical(withoutServerKeys(a)) === canonical(withoutServerKeys(b));
+}
+
+export type StructuredSaveRequest = (path: string, init?: RequestInit) => Promise<Response>;
+
 export async function retryStructuredSaveAfterMetadataChange(
   padId: string,
   persistedData: unknown,
   draftData: unknown,
-  request: typeof fetch = fetch,
+  request: StructuredSaveRequest = fetch,
 ): Promise<Response | null> {
-  const latestResponse = await request(`/api/pad/${padId}`);
-  if (!latestResponse.ok) throw new Error(`Impossible de relire le pad (${latestResponse.status}).`);
-  const latest = await latestResponse.json();
-  if (typeof latest?.updated_at !== 'string' || !latest.updated_at) return null;
-  // GET /api/pad/:id returns the structured body at the top level
-  // (columns/tasks/rows/source + updated_at, see pad_content server-side);
-  // there is no `data` wrapper. Accept the wrapper too for safety.
-  const latestData = isRecord(latest?.data) ? latest.data : latest;
-  if (canonical(withoutServerKeys(latestData)) !== canonical(withoutServerKeys(persistedData))) return null;
-  return request(`/api/pad/${padId}/data`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ data: draftData, expected_updated_at: latest.updated_at }),
-  });
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const latestResponse = await request(`/api/pad/${padId}`);
+    if (!latestResponse.ok) throw new Error(`Impossible de relire le pad (${latestResponse.status}).`);
+    const latest = await latestResponse.json();
+    if (typeof latest?.updated_at !== 'string' || !latest.updated_at) return null;
+    // GET /api/pad/:id returns the structured body at the top level
+    // (columns/tasks/rows/source + updated_at, see pad_content server-side);
+    // there is no `data` wrapper. Accept the wrapper too for safety.
+    const latestData = isRecord(latest?.data) ? latest.data : latest;
+    if (structuredBodiesEqual(latestData, draftData)) {
+      // The draft is already the server body: nothing to write, and
+      // certainly no conflict to arbitrate.
+      return new Response(JSON.stringify({ updated_at: latest.updated_at }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (!structuredBodiesEqual(latestData, persistedData)) return null;
+    const response = await request(`/api/pad/${padId}/data`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data: draftData, expected_updated_at: latest.updated_at }),
+    });
+    if (response.status !== 409) return response;
+    // Another metadata-only bump landed between the re-read and this PUT:
+    // loop to re-read and re-check the body before giving up.
+  }
+  return null;
 }

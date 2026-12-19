@@ -53,7 +53,7 @@ describe('KanbanPad accessibility', () => {
     const cardButton = screen.getByRole('button', { name: 'kanban.editCard:Relire le plan' });
     await user.click(cardButton);
     await user.selectOptions(screen.getByLabelText('kanban.column'), 'done');
-    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'kanban.saveCard' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     // The move re-creates the card button in the target column: re-query it.
     expect(screen.getByRole('button', { name: 'kanban.editCard:Relire le plan' })).toHaveFocus();
@@ -65,6 +65,7 @@ describe('KanbanPad accessibility', () => {
     await user.click(screen.getByRole('button', { name: 'kanban.editCard:Relire le plan' }));
     const select = screen.getByLabelText('kanban.column');
     await user.selectOptions(select, 'done');
+    await user.click(screen.getByRole('button', { name: 'kanban.saveCard' }));
     expect(screen.getByRole('status')).toHaveTextContent('kanban.cardMoved:Relire le plan:Terminé');
   });
 });
@@ -194,27 +195,80 @@ describe('KanbanPad touch reorder', () => {
   });
 });
 
-// Card creation (launch audit 2026-12-17): "Ajouter une carte" opened the
-// editor prefilled with "Nouvelle carte" unselected, so typing prefixed
-// the title and Enter added a line instead of validating.
+// Card creation (Guilhem, 2026-12-19: "le parcours pour créer des cartes
+// c'est de la merde et buggé"): creation used to insert a saved
+// "Nouvelle carte" and open the full modal, so Escape / double-click /
+// walking away left junk cards and chaining was impossible. Now an
+// inline composer creates nothing until a title is validated, and
+// Enter creates and stays open for the next card.
 describe('KanbanPad card creation', () => {
-  it('selects the prefilled title so typing replaces it, and Enter validates', async () => {
+  it('creates nothing until a title is validated, then chains with Enter', async () => {
     const user = userEvent.setup();
     render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: 'kanban.addCard' }));
+    await user.click(screen.getByRole('button', { name: 'kanban.addCardToColumn:À faire' }));
     const title = screen.getByRole('textbox', { name: 'kanban.cardTitle' }) as HTMLTextAreaElement;
     expect(title).toHaveFocus();
-    expect(title.value).toBe('kanban.newCard');
-    expect(title.selectionStart).toBe(0);
-    expect(title.selectionEnd).toBe(title.value.length);
-
-    await user.keyboard('Préparer la démo');
-    expect(title.value).toBe('Préparer la démo');
-    await user.keyboard('{Enter}');
-
+    expect(title.value).toBe('');
+    // No junk card exists yet.
+    expect(screen.queryByRole('button', { name: 'kanban.editCard:kanban.newCard' })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.keyboard('Préparer la démo{Enter}');
     expect(screen.getByRole('button', { name: 'kanban.editCard:Préparer la démo' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /kanban\.newCard/ })).not.toBeInTheDocument();
+    // Composer stays open, empty and focused for the next card.
+    expect(title).toHaveFocus();
+    expect(title.value).toBe('');
+
+    await user.keyboard('Deuxième carte{Enter}');
+    expect(screen.getByRole('button', { name: 'kanban.editCard:Deuxième carte' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('textbox', { name: 'kanban.cardTitle' })).not.toBeInTheDocument();
+  });
+
+  it('Escape keeps the typed draft instead of creating or losing it', async () => {
+    const user = userEvent.setup();
+    render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'kanban.addCardToColumn:À faire' }));
+    await user.keyboard('Brouillon en cours{Escape}');
+    expect(screen.queryByRole('button', { name: 'kanban.editCard:Brouillon en cours' })).not.toBeInTheDocument();
+    // The add button says a draft is kept; reopening restores the text.
+    await user.click(screen.getByRole('button', { name: 'kanban.addCardToColumn:À faire' }));
+    expect(screen.getByRole('textbox', { name: 'kanban.cardTitle' })).toHaveValue('Brouillon en cours');
+    // Annuler discards it for good.
+    await user.click(screen.getByRole('button', { name: 'kanban.cancel' }));
+    await user.click(screen.getByRole('button', { name: 'kanban.addCardToColumn:À faire' }));
+    expect(screen.getByRole('textbox', { name: 'kanban.cardTitle' })).toHaveValue('');
+  });
+
+  it('refuses an empty title with a visible reason', async () => {
+    const user = userEvent.setup();
+    render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'kanban.addCardToColumn:À faire' }));
+    await user.keyboard('   {Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('kanban.titleRequired');
+    expect(screen.getByRole('textbox', { name: 'kanban.cardTitle' })).toBeInTheDocument();
+  });
+
+  it('sets description, priority and labels at creation via Détails', async () => {
+    const user = userEvent.setup();
+    const onDataChange = vi.fn();
+    render(<KanbanPad padId="p1" data={data} onDataChange={onDataChange} />);
+    await user.click(screen.getByRole('button', { name: 'kanban.addCardToColumn:À faire' }));
+    await user.keyboard('Carte détaillée');
+    await user.click(screen.getByRole('button', { name: 'kanban.details' }));
+    await user.type(screen.getByRole('textbox', { name: 'kanban.cardDescription' }), 'Une description');
+    await user.selectOptions(screen.getByLabelText('kanban.cardPriority'), 'high');
+    await user.type(screen.getByRole('textbox', { name: 'kanban.cardLabels' }), 'atelier, urgent, atelier');
+    await user.click(screen.getByRole('button', { name: 'kanban.createCard' }));
+    await user.keyboard('{Escape}');
+    expect(screen.getByText('Une description')).toBeInTheDocument();
+    expect(screen.getByText('kanban.priorityHigh')).toBeInTheDocument();
+    expect(screen.getByText('atelier')).toBeInTheDocument();
+    expect(screen.getByText('urgent')).toBeInTheDocument();
+    await waitFor(() => expect(onDataChange).toHaveBeenCalled(), { timeout: 3000 });
+    const saved = onDataChange.mock.calls.at(-1)![0] as KanbanData;
+    const card = saved.columns[0]!.cards.at(-1)!;
+    expect(card).toMatchObject({ title: 'Carte détaillée', desc: 'Une description', priority: 'high', labels: ['atelier', 'urgent'] });
   });
 
   it('keeps Shift+Enter as a newline in the title', async () => {
@@ -227,6 +281,101 @@ describe('KanbanPad card creation', () => {
     await user.keyboard('{End}{Shift>}{Enter}{/Shift}suite');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(title.value).toBe('Relire le plan\nsuite');
+  });
+});
+
+// Card edition: explicit Enregistrer/Annuler, labels editable, closing
+// with unsaved edits asks instead of silently saving (Escape saved) or
+// silently discarding.
+describe('KanbanPad card edition', () => {
+  it('edits labels and saves only on Enregistrer', async () => {
+    const user = userEvent.setup();
+    render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'kanban.editCard:Relire le plan' }));
+    await user.type(screen.getByRole('textbox', { name: 'kanban.cardLabels' }), 'atelier, urgent');
+    await user.click(screen.getByRole('button', { name: 'kanban.saveCard' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('atelier')).toBeInTheDocument();
+    expect(screen.getByText('urgent')).toBeInTheDocument();
+  });
+
+  it('asks before discarding unsaved edits on Escape, and keeps them on Continuer', async () => {
+    const user = userEvent.setup();
+    render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'kanban.editCard:Relire le plan' }));
+    await user.keyboard('{End} modifié');
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('kanban.abandonConfirm')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'kanban.keepEditing' }));
+    expect(screen.getByRole('textbox', { name: 'kanban.cardTitle' })).toHaveValue('Relire le plan modifié');
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'kanban.discardChanges' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'kanban.editCard:Relire le plan' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /modifié/ })).not.toBeInTheDocument();
+  });
+
+  it('refuses to save an empty title', async () => {
+    const user = userEvent.setup();
+    render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'kanban.editCard:Relire le plan' }));
+    const title = screen.getByRole('textbox', { name: 'kanban.cardTitle' });
+    await user.clear(title);
+    await user.click(screen.getByRole('button', { name: 'kanban.saveCard' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('kanban.titleRequired');
+  });
+});
+
+// Deletion used to be silent and definitive (one click on the card X,
+// one click on the column trash with all its cards). It is now
+// reversible from an undo bar.
+describe('KanbanPad deletion undo', () => {
+  it('deletes a card and restores it from the undo bar', async () => {
+    const user = userEvent.setup();
+    render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'kanban.deleteCard:Relire le plan' }));
+    expect(screen.queryByRole('button', { name: 'kanban.editCard:Relire le plan' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'kanban.undo' }));
+    expect(screen.getByRole('button', { name: 'kanban.editCard:Relire le plan' })).toBeInTheDocument();
+  });
+
+  it('deletes a column with its cards and restores both', async () => {
+    const user = userEvent.setup();
+    render(<KanbanPad padId="p1" data={data} onDataChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'kanban.deleteColumn:À faire' }));
+    expect(screen.queryByRole('region', { name: /kanban\.columnLabel:À faire/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'kanban.undo' }));
+    expect(screen.getByRole('region', { name: 'kanban.columnLabel:À faire:1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'kanban.editCard:Relire le plan' })).toBeInTheDocument();
+  });
+});
+
+// Dragging inside the same column used to be a no-op; the drop position
+// now follows the pointer.
+describe('KanbanPad drag position', () => {
+  it('reorders within the same column by dropping on another card', () => {
+    const board: KanbanData = {
+      columns: [{ id: 'todo', title: 'À faire', cards: [
+        { id: 'c1', title: 'Première' }, { id: 'c2', title: 'Deuxième' }, { id: 'c3', title: 'Troisième' },
+      ] }],
+      fieldSchema: [], cardTemplates: [],
+    };
+    render(<KanbanPad padId="p1" data={board} onDataChange={vi.fn()} />);
+    const first = screen.getByRole('group', { name: 'kanban.cardLabel:Première' });
+    const third = screen.getByRole('group', { name: 'kanban.cardLabel:Troisième' });
+    // jsdom has no layout: getBoundingClientRect is all zeros, so any
+    // clientY > 0 lands in the "after" half of the target card.
+    fireEvent.dragStart(first);
+    fireEvent.dragOver(third, { clientY: 10 });
+    fireEvent.drop(third);
+    const order = within(screen.getByRole('region', { name: 'kanban.columnLabel:À faire:3' }))
+      .getAllByRole('button', { name: /^kanban\.editCard:/ })
+      .map(b => b.getAttribute('aria-label'));
+    expect(order).toEqual([
+      'kanban.editCard:Deuxième', 'kanban.editCard:Troisième', 'kanban.editCard:Première',
+    ]);
   });
 });
 
