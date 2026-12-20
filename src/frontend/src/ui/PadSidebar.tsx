@@ -907,12 +907,17 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
               >
                 <FilePlus size={14} />
               </IconButton>
-              <IconButton size="sm" label={t('sidebar.newCanvas')}
+              {/* Labelled, not icon-only: from an open document this is
+                  the drawing entry point, and the 5-second test (#344)
+                  showed a bare 14px pencil at 62% opacity is not
+                  identifiable next to the new-note icon. */}
+              <button type="button" className="pad-sidebar__drawing-btn"
+                aria-label={t('sidebar.newCanvas')} title={t('sidebar.newCanvas')}
                 onClick={() => onNewCanvas()}
                 disabled={isCreatingPad}
               >
-                <PenLine size={14} />
-              </IconButton>
+                <PenLine size={14} /> {t('nav.drawShort')}
+              </button>
             </div>
           )}
         </div>
