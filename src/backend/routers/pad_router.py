@@ -570,8 +570,8 @@ async def create_new_pad(
         req = body or NewPadRequest()
         VALID_PAD_TYPES = ("canvas", "document", "kanban", "gantt", "latex", "database")
         pad_type = req.pad_type if req.pad_type in VALID_PAD_TYPES else "canvas"
-        default_names = {"canvas": "Nouveau canvas", "document": "Nouveau document", "kanban": "Nouveau kanban", "gantt": "Nouveau gantt", "latex": "Nouveau LaTeX", "database": "Nouvelle base de données"}
-        display_name = (req.display_name or "").strip() or default_names.get(pad_type, "Nouveau canvas")
+        default_names = {"canvas": "Page de dessin", "document": "Nouveau document", "kanban": "Nouveau kanban", "gantt": "Nouveau gantt", "latex": "Nouveau LaTeX", "database": "Nouvelle base de données"}
+        display_name = (req.display_name or "").strip() or default_names.get(pad_type, "Page de dessin")
 
         # The Obsidian importer sends an idempotency key because a network
         # timeout can happen after the database commit but before the browser

@@ -103,7 +103,7 @@ describe('usePadTabs pad creation', () => {
     // creation. The selection must stay on the new canvas instead of
     // bouncing back to tabs[0] (Scratch) on the post-create refetch.
     const scratchPad = { ...existingPad, id: 'pad-scratch', display_name: 'Scratch', is_scratch: true };
-    const canvasPad = { ...createdPad, id: 'pad-canvas', display_name: 'Nouveau canvas', pad_type: 'canvas' };
+    const canvasPad = { ...createdPad, id: 'pad-canvas', display_name: 'Drawing page', pad_type: 'canvas' };
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.startsWith('/api/users/me')) {
@@ -378,5 +378,58 @@ describe('usePadTabs honest failure feedback', () => {
     await waitFor(() => expect(toastText()).toContain('sidebar.padTagsFailed'));
     expect(document.querySelectorAll('.ap-toast')).toHaveLength(1);
     unmount(); queryClient.clear();
+  });
+});
+
+describe('usePadTabs folder creation (#346)', () => {
+  it('creates a drawing page born in the folder and its explicit workspace', async () => {
+    // A different workspace filter is active: the explicit folder
+    // home must win over the filter, never leak into another space.
+    localStorage.setItem('alcove-workspace-scope', 'ws-filter');
+    const created = {
+      ...createdPad, id: 'pad-drawing', display_name: 'Drawing page',
+      pad_type: 'canvas', folder: 'Projects', workspace_id: 'ws-home',
+    };
+    const serverPads: unknown[] = [existingPad];
+    const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith('/api/users/me')) {
+        return Promise.resolve(response({
+          pads: serverPads, folders: ['Projects'], last_selected_pad: 'pad-existing',
+        }));
+      }
+      if (url.startsWith('/api/pad/index')) {
+        return Promise.resolve(response({ items: serverPads, next_cursor: null, has_more: false }));
+      }
+      if (url === '/api/pad/new') return Promise.resolve(response(created));
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { queryClient, wrapper } = makeWrapper();
+    const { result, unmount } = renderHook(() => usePadTabs(true), { wrapper });
+    await waitFor(() => expect(result.current.tabs.map(tab => tab.id)).toEqual(['pad-existing']));
+
+    serverPads.push(created);
+    let tab: Awaited<ReturnType<typeof result.current.createCanvasInFolderAsync>> | undefined;
+    await act(async () => {
+      tab = await result.current.createCanvasInFolderAsync('Projects', 'ws-home');
+    });
+
+    const body = JSON.parse(String(
+      fetchMock.mock.calls.find(([url]) => String(url) === '/api/pad/new')?.[1]?.body,
+    ));
+    expect(body).toEqual({
+      pad_type: 'canvas',
+      display_name: 'Drawing page',
+      folder: 'Projects',
+      workspace_id: 'ws-home',
+    });
+    expect(tab).toMatchObject({ id: 'pad-drawing', folder: 'Projects', workspaceId: 'ws-home' });
+    await waitFor(() => expect(result.current.selectedTabId).toBe('pad-drawing'));
+    expect(result.current.tabs.find(t => t.id === 'pad-drawing'))
+      .toMatchObject({ folder: 'Projects', workspaceId: 'ws-home' });
+
+    unmount();
+    queryClient.clear();
   });
 });

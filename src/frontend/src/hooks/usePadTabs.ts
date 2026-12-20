@@ -158,10 +158,12 @@ interface NewPadApiResponse {
     created_at: string;
     updated_at: string;
     pad_type?: string;
+    folder?: string | null;
+    workspace_id?: string | null;
 }
 
 type PadType = 'canvas' | 'document' | 'kanban' | 'gantt' | 'latex' | 'database';
-/** Default name in the UI language (« Nouveau canvas » in French),
+/** Default name in the UI language (« Page de dessin » in French, #345),
     resolved at creation time so a language switch applies at once. */
 const padDefaultName = (padType: PadType): string => i18n.t({
     canvas: 'command.nameCanvas', document: 'command.nameDocument',
@@ -169,17 +171,36 @@ const padDefaultName = (padType: PadType): string => i18n.t({
     latex: 'command.nameLatex', database: 'command.nameDatabase',
 }[padType]);
 
-type CreatePadVars = PadType | { padType: PadType; displayName?: string; data?: Record<string, unknown> };
+type CreatePadVars = PadType | {
+    padType: PadType;
+    displayName?: string;
+    data?: Record<string, unknown>;
+    /** #346: born filed in this folder, in the same round trip. */
+    folder?: string;
+    /** #346: explicit home workspace. undefined = current filter
+        scope; null = send nothing (backend active/default). */
+    workspaceId?: string | null | undefined;
+};
 
-const normalizeCreateVars = (vars: CreatePadVars | void): { padType: PadType; displayName?: string; data?: Record<string, unknown> } =>
+const normalizeCreateVars = (vars: CreatePadVars | void): Exclude<CreatePadVars, PadType> =>
     typeof vars === 'object' && vars !== null ? vars : { padType: vars || 'canvas' };
 
-const createNewPad = async (padType: PadType = 'canvas', displayName?: string, data?: Record<string, unknown>): Promise<Tab> => {
+const createNewPad = async (
+    padType: PadType = 'canvas',
+    displayName?: string,
+    data?: Record<string, unknown>,
+    folder?: string,
+    workspaceIdOverride?: string | null,
+): Promise<Tab> => {
     // #62 strict: a pad has exactly one home. When a workspace is
     // selected in the switcher, the new pad is created there;
     // "Tous" sends nothing and the backend uses the active/default
-    // workspace. Never a shared pad.
-    const workspaceId = getWorkspaceScope();
+    // workspace. Never a shared pad. #346 folder creation passes an
+    // explicit workspace (the folder's own home) so a pad filed
+    // "here" never lands in another space than the one on screen.
+    const workspaceId = workspaceIdOverride !== undefined
+        ? workspaceIdOverride
+        : getWorkspaceScope();
     const response = await apiFetch('/api/pad/new', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -190,6 +211,7 @@ const createNewPad = async (padType: PadType = 'canvas', displayName?: string, d
             // request: the pad is born with its content, so nothing
             // is applied over the user's first strokes afterwards.
             ...(data ? { data } : {}),
+            ...(folder ? { folder } : {}),
             ...(workspaceId ? { workspace_id: workspaceId } : {}),
         }),
     });
@@ -197,6 +219,8 @@ const createNewPad = async (padType: PadType = 'canvas', displayName?: string, d
         throw await padApiError(response, 'Failed to create new pad');
     }
     const newPadResponse: NewPadApiResponse = await response.json();
+    const bornFolder = newPadResponse.folder || folder;
+    const bornWorkspaceId = newPadResponse.workspace_id || workspaceId;
     return {
         id: newPadResponse.id,
         title: newPadResponse.display_name,
@@ -205,6 +229,8 @@ const createNewPad = async (padType: PadType = 'canvas', displayName?: string, d
         createdAt: newPadResponse.created_at,
         updatedAt: newPadResponse.updated_at,
         padType: (newPadResponse.pad_type as 'canvas' | 'document' | 'kanban' | 'gantt' | 'latex' | 'database') || padType,
+        ...(bornFolder ? { folder: bornFolder } : {}),
+        ...(bornWorkspaceId ? { workspaceId: bornWorkspaceId } : {}),
     };
 };
 
@@ -264,11 +290,11 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
 
     const createPadMutation = useMutation<Tab, Error, CreatePadVars | void, { previousTabsResponse?: PadResponse, tempTabId?: string, previousSelectedTabId: string }>({
         mutationFn: (vars) => {
-            const { padType, displayName, data } = normalizeCreateVars(vars);
-            return createNewPad(padType, displayName, data);
+            const { padType, displayName, data, folder, workspaceId } = normalizeCreateVars(vars);
+            return createNewPad(padType, displayName, data, folder, workspaceId);
         },
         onMutate: async (vars) => {
-            const { padType, displayName } = normalizeCreateVars(vars);
+            const { padType, displayName, folder, workspaceId } = normalizeCreateVars(vars);
             await queryClient.cancelQueries({ queryKey: ['padTabs'] });
             const previousTabsResponse = queryClient.getQueryData<PadResponse>(['padTabs']);
             const previousSelectedTabId = selectedTabIdRef.current;
@@ -282,6 +308,8 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
                 createdAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString(),
                 padType,
+                ...(folder ? { folder } : {}),
+                ...(workspaceId ? { workspaceId } : {}),
             };
 
             queryClient.setQueryData<PadResponse>(['padTabs'], (old) => {
@@ -801,6 +829,14 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         // (atomic server-side), never applied after a delay.
         createCanvasFromTemplateAsync: (displayName: string, data: Record<string, unknown>) =>
             createPadMutation.mutateAsync({ padType: 'canvas', displayName, data }),
+        // #346: create directly inside a folder ("ici"), filed at
+        // birth in the folder's home workspace -- never create at
+        // the root then move, so no window shows it unfiled or in
+        // the wrong space.
+        createCanvasInFolderAsync: (folder: string, workspaceId?: string | null) =>
+            createPadMutation.mutateAsync({ padType: 'canvas', folder, workspaceId }),
+        createDocumentInFolderAsync: (folder: string, workspaceId?: string | null) =>
+            createPadMutation.mutateAsync({ padType: 'document', folder, workspaceId }),
         createNewKanban: () => createPadMutation.mutateAsync('kanban'),
         createNewDatabase: () => createPadMutation.mutateAsync('database'),
         createNewGantt: () => createPadMutation.mutateAsync('gantt'),

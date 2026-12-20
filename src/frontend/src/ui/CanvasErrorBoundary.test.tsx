@@ -35,7 +35,7 @@ describe('CanvasErrorBoundary', () => {
     expect(onOpenLibrary).toHaveBeenCalledOnce();
 
     shouldThrow = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Réessayer le canevas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer la page de dessin' }));
     expect(screen.getByText('Canvas restored')).toBeInTheDocument();
   });
 });

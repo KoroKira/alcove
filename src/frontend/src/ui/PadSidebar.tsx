@@ -100,6 +100,11 @@ interface PadSidebarProps {
   onSelectPad: (id: string, tab?: Tab) => void;
   onNewNote: () => Promise<Tab | null | undefined>;
   onNewCanvas: () => Promise<Tab | null | undefined>;
+  /** #346: create directly inside a folder, in its home workspace
+      (workspaceId undefined = backend active/default, only when the
+      folder gives no home away). */
+  onNewCanvasInFolder?: ((folder: string, workspaceId?: string | null) => Promise<Tab | null | undefined>) | undefined;
+  onNewDocumentInFolder?: ((folder: string, workspaceId?: string | null) => Promise<Tab | null | undefined>) | undefined;
   onNewKanban?: (() => void) | undefined;
   onNewGantt?: (() => void) | undefined;
   onNewDatabase?: (() => void) | undefined;
@@ -167,6 +172,8 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   onSelectPad,
   onNewNote,
   onNewCanvas,
+  onNewCanvasInFolder,
+  onNewDocumentInFolder,
   onRename,
   onDelete,
   onDeleteBulk,
@@ -299,6 +306,12 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     const [owner] = owners;
     return owner && owner !== currentUserId ? owner : undefined;
   }, [shareFolder, tabs, libraryPage.items, currentUserId]);
+  // #346: folder creation menu ("Page de dessin vierge ici" /
+  // "Nouveau document ici"), opened by right-click on the folder
+  // header or its + button (the touch path on phones).
+  const [folderMenu, setFolderMenu] = useState<{ visible: boolean; x: number; y: number; folder: string }>({
+    visible: false, x: 0, y: 0, folder: '',
+  });
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({
     visible: false, x: 0, y: 0, padId: '', padName: '',
   });
@@ -668,6 +681,66 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     }
   };
 
+  // #346 workspace rule, explicit, never silent magic:
+  // - a workspace filter is active: the folder on screen is that
+  //   space's folder, the new pad is born in that space;
+  // - "Tous": the folder's known own pads give its home -- exactly
+  //   one distinct workspace means create there, several means we
+  //   refuse and say to pick a workspace first (a folder name can
+  //   exist in several spaces), none known (empty folder) falls
+  //   back to the same active/default workspace as root creation.
+  const resolveFolderWorkspace = useCallback((folder: string): { ok: true; workspaceId?: string } | { ok: false } => {
+    if (workspaceScope) return { ok: true, workspaceId: workspaceScope };
+    const known = [
+      ...tabs,
+      ...(libraryPage.items ?? []),
+      ...Object.values(folderExtras).flat(),
+    ].filter(tab => tab.folder === folder
+      && (!currentUserId || tab.ownerId === currentUserId)
+      && tab.workspaceId);
+    const homes = new Set(known.map(tab => tab.workspaceId));
+    if (homes.size > 1) return { ok: false };
+    const [home] = [...homes];
+    return home ? { ok: true, workspaceId: home } : { ok: true };
+  }, [workspaceScope, tabs, libraryPage.items, folderExtras, currentUserId]);
+
+  const createInFolder = useCallback((kind: 'canvas' | 'document', folder: string, workspaceId?: string) => {
+    const create = kind === 'canvas' ? onNewCanvasInFolder : onNewDocumentInFolder;
+    if (!create) return;
+    // Filed at birth, so it is visible in the folder at once:
+    // unfold the folder rather than hiding the new pad inside it.
+    setCollapsedFolders(prev => {
+      if (!prev.has(folder)) return prev;
+      const next = new Set(prev);
+      next.delete(folder);
+      try { localStorage.setItem('alcove-collapsed-folders', JSON.stringify([...next])); } catch { /* private mode */ }
+      return next;
+    });
+    void create(folder, workspaceId);
+  }, [onNewCanvasInFolder, onNewDocumentInFolder]);
+
+  const createHere = useCallback((kind: 'canvas' | 'document', folder: string) => {
+    const resolved = resolveFolderWorkspace(folder);
+    if (!resolved.ok) {
+      toast({ message: t('sidebar.folderMultiWorkspace', { folder }), tone: 'error' });
+      return;
+    }
+    createInFolder(kind, folder, resolved.workspaceId);
+  }, [resolveFolderWorkspace, createInFolder, toast, t]);
+
+  const openFolderMenu = (e: React.MouseEvent, folder: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setFolderMenu({ visible: true, x: e.clientX, y: e.clientY, folder });
+  };
+
+  const openFolderMenuFromBtn = (e: React.MouseEvent, folder: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setFolderMenu({ visible: true, x: rect.right - 220, y: rect.bottom + 4, folder });
+  };
+
   const openContextMenu = (e: React.MouseEvent, tab: Tab) => {
     e.preventDefault();
     e.stopPropagation();
@@ -933,8 +1006,14 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                   </div>
                 );
               }
+              const canCreateHere = isAuthenticated && isOwnFolder(row.folder)
+                && Boolean(onNewCanvasInFolder && onNewDocumentInFolder);
               return (
-                <div key={`folder-${row.folder}`} className="pad-sidebar__folder-header">
+                <div
+                  key={`folder-${row.folder}`}
+                  className="pad-sidebar__folder-header"
+                  {...(canCreateHere ? { onContextMenu: (e: React.MouseEvent) => openFolderMenu(e, row.folder) } : {})}
+                >
                   <button
                     className="pad-sidebar__folder-toggle"
                     onClick={() => toggleFolder(row.folder)}
@@ -946,6 +1025,18 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                     <span className="pad-sidebar__folder-name">{row.folder}</span>
                     <Badge>{row.count}</Badge>
                   </button>
+                  {canCreateHere && (
+                    <IconButton
+                      size="sm"
+                      label={t('sidebar.createInFolder', { folder: row.folder })}
+                      onClick={e => openFolderMenuFromBtn(e, row.folder)}
+                      disabled={isCreatingPad}
+                      aria-haspopup="menu"
+                      aria-expanded={folderMenu.visible && folderMenu.folder === row.folder}
+                    >
+                      <Plus size={12} />
+                    </IconButton>
+                  )}
                   <IconButton
                     size="sm"
                     label={t('sidebar.shareFolder', { folder: row.folder })}
@@ -1230,6 +1321,48 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         />
       )}
 
+      {/* #346 folder creation menu */}
+      {folderMenu.visible && (
+        <>
+          <div
+            className="pad-sidebar__folder-menu-backdrop"
+            onClick={() => setFolderMenu(prev => ({ ...prev, visible: false }))}
+            aria-hidden="true"
+          />
+          <div
+            className="pad-sidebar__folder-menu"
+            role="menu"
+            aria-label={t('sidebar.createInFolder', { folder: folderMenu.folder })}
+            style={{
+              left: Math.max(8, Math.min(folderMenu.x, window.innerWidth - 228)),
+              top: Math.max(8, Math.min(folderMenu.y, window.innerHeight - 120)),
+            }}
+            onContextMenu={e => e.preventDefault()}
+            onKeyDown={e => { if (e.key === 'Escape') setFolderMenu(prev => ({ ...prev, visible: false })); }}
+          >
+            <button
+              type="button"
+              role="menuitem"
+              autoFocus
+              disabled={isCreatingPad}
+              onClick={() => { const f = folderMenu.folder; setFolderMenu(prev => ({ ...prev, visible: false })); createHere('canvas', f); }}
+            >
+              <PenLine size={14} />
+              <span>{t('sidebar.newDrawingHere')}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={isCreatingPad}
+              onClick={() => { const f = folderMenu.folder; setFolderMenu(prev => ({ ...prev, visible: false })); createHere('document', f); }}
+            >
+              <FileText size={14} />
+              <span>{t('sidebar.newDocumentHere')}</span>
+            </button>
+          </div>
+        </>
+      )}
+
       {/* Context menu */}
       {contextMenu.visible && ctxTab && (
         <TabContextMenu
@@ -1257,6 +1390,15 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           {...(ctxTab.folder !== undefined ? { currentFolder: ctxTab.folder } : {})}
           {...(onUpdateTags ? { onToggleReadLater: (padId: string, tags: string[]) => onUpdateTags({ padId, tags }) } : {})}
           onNewDrawing={() => { void onNewCanvas(); }}
+          {...(ctxTab.folder && ctxTab.ownerId === currentUserId && onNewCanvasInFolder && onNewDocumentInFolder
+            ? {
+                // #346 filed-pad variant: same folder, and the
+                // pad's own home workspace -- unambiguous even
+                // when the folder name spans several spaces.
+                onNewDrawingInFolder: () => createInFolder('canvas', ctxTab.folder as string, ctxTab.workspaceId ?? workspaceScope ?? undefined),
+                onNewDocumentInFolder: () => createInFolder('document', ctxTab.folder as string, ctxTab.workspaceId ?? workspaceScope ?? undefined),
+              }
+            : {})}
           onClose={closeContextMenu}
         />
       )}

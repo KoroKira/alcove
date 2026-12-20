@@ -124,7 +124,7 @@ aperçu.
 | Raccourci | Action |
 |---|---|
 | `Cmd/Ctrl + K` | Palette de commandes |
-| `Cmd/Ctrl + N` | Nouveau canvas |
+| `Cmd/Ctrl + N` | Page de dessin vierge |
 | `Cmd/Ctrl + Shift + F` | Recherche globale |
 | `Cmd/Ctrl + D` | Dashboard |
 | `Cmd/Ctrl + G` | Graphe de connaissances |

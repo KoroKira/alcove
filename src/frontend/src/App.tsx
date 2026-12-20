@@ -151,6 +151,8 @@ function AppInner() {
     createDocumentWithTitleAsync,
     createCanvasWithTitleAsync,
     createCanvasFromTemplateAsync,
+    createCanvasInFolderAsync,
+    createDocumentInFolderAsync,
     createNewKanban,
     createNewDatabase,
     createNewGantt,
@@ -533,6 +535,24 @@ function AppInner() {
     return tab;
   };
 
+  // #346: "Page de dessin vierge ici" / "Nouveau document ici"
+  // from a folder (or a filed pad): born in that folder and its
+  // home workspace, opened at once, rename preselected for the
+  // drawing page exactly like the root gesture.
+  const createBlankCanvasInFolder = async (folder: string, workspaceId?: string | null) => {
+    setDashboardOpen(false);
+    closeDrawerOnMobile();
+    const tab = await createCanvasInFolderAsync(folder, workspaceId);
+    if (tab) setRenameNewCanvas({ id: tab.id, value: tab.title });
+    return tab;
+  };
+
+  const createDocumentInFolder = async (folder: string, workspaceId?: string | null) => {
+    setDashboardOpen(false);
+    closeDrawerOnMobile();
+    return createDocumentInFolderAsync(folder, workspaceId);
+  };
+
   const handleCreateFromTemplate = async (template: CanvasTemplate) => {
     setDashboardOpen(false);
     if (template.id === 'blank' || !template.elements.length) {
@@ -851,6 +871,8 @@ function AppInner() {
         onSelectPad={(id, tab) => { selectTab(id, tab); closeGlobalViews(); closeDrawerOnMobile(); requestPadFocus(id); }}
         onNewNote={() => { setDocTemplateOpen(true); return Promise.resolve(null); }}
         onNewCanvas={createBlankCanvas}
+        onNewCanvasInFolder={createBlankCanvasInFolder}
+        onNewDocumentInFolder={createDocumentInFolder}
         onNewKanban={() => createNewKanban()}
         onNewGantt={() => createNewGantt()}
         onNewDatabase={() => createNewDatabase()}
