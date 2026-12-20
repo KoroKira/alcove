@@ -251,11 +251,14 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             return;
         }
 
-        // Only set a tab if we don't have a valid selection
-        if (data.tabs.length > 0 && (!selectedTabId || !data.tabs.some(tab => tab.id === selectedTabId))) {
+        // Only set a tab if we don't have a selection yet. Since the
+        // paginated boot, data.tabs is one index page (scratch first),
+        // not the whole library: a selected pad absent from this page
+        // is not an invalid selection — yanking it to tabs[0] sent a
+        // just-created canvas back to the Scratch document (#348).
+        // Deletion/leave mutations move the selection themselves.
+        if (!selectedTabId && data.tabs.length > 0) {
             updateSelectedTabId(data.tabs[0]?.id ?? '');
-        } else if (data.tabs.length === 0) {
-            updateSelectedTabId('');
         }
     }, [data, isLoading]);
 
@@ -327,8 +330,12 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             }
         },
         onSettled: () => {
-            queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+            // Clear the shared first-page cache BEFORE invalidating:
+            // the refetch reads fetchPadPage through that cache, and
+            // a stale page (without the new pad) used to win the race
+            // and bounce the selection back to Scratch (#348).
             notifyLibraryChanged();
+            queryClient.invalidateQueries({ queryKey: ['padTabs'] });
         },
     });
 

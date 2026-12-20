@@ -98,6 +98,41 @@ describe('usePadTabs pad creation', () => {
     queryClient.clear();
   });
 
+  it('keeps the created canvas selected when the refetched index page is stale (#348)', async () => {
+    // Paginated boot: the index page is scratch-first and can lag a
+    // creation. The selection must stay on the new canvas instead of
+    // bouncing back to tabs[0] (Scratch) on the post-create refetch.
+    const scratchPad = { ...existingPad, id: 'pad-scratch', display_name: 'Scratch', is_scratch: true };
+    const canvasPad = { ...createdPad, id: 'pad-canvas', display_name: 'Nouveau canvas', pad_type: 'canvas' };
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith('/api/users/me')) {
+        return Promise.resolve(response({
+          pads: [scratchPad], folders: [], last_selected_pad: 'pad-scratch',
+        }));
+      }
+      if (url.startsWith('/api/pad/index')) {
+        // Stale page: the created canvas never appears here.
+        return Promise.resolve(response({ items: [scratchPad], next_cursor: null, has_more: false }));
+      }
+      if (url === '/api/pad/new') return Promise.resolve(response(canvasPad));
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { queryClient, wrapper } = makeWrapper();
+    const { result, unmount } = renderHook(() => usePadTabs(true), { wrapper });
+
+    await waitFor(() => expect(result.current.selectedTabId).toBe('pad-scratch'));
+    await act(async () => { await result.current.createNewPadAsync(); });
+    await waitFor(() => expect(result.current.selectedTabId).toBe('pad-canvas'));
+    // Let the onSettled refetch land with its stale page.
+    await act(async () => { await new Promise(r => setTimeout(r, 50)); });
+    expect(result.current.selectedTabId).toBe('pad-canvas');
+
+    unmount();
+    queryClient.clear();
+  });
+
   it('removes the optimistic pad and restores selection when creation fails', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
