@@ -88,12 +88,17 @@ function excalidrawFonts(): Plugin {
 }
 
 /**
- * Precompress text assets at build time (perf lot 2026-12-19).
- * Self-hosted instances have no Cloudflare edge to gzip for them;
- * the backend serves these .gz siblings as content-encoding variants
- * (FrontendStaticFiles in src/backend/main.py, keep the extension
- * list in sync with services/compression.py). Level 9 once at build
- * beats level 6 per request, and mtime 0 keeps builds reproducible.
+ * Precompress text assets at build time (perf lots 2026-12-19/20).
+ * Self-hosted instances have no Cloudflare edge to compress for
+ * them; the backend serves these .br/.gz siblings as
+ * content-encoding variants (FrontendStaticFiles in
+ * src/backend/main.py, keep the extension list in sync with
+ * services/compression.py). Gzip level 9 / brotli quality 11 once
+ * at build beats any per-request compression, and mtime 0 keeps
+ * builds reproducible. Measured 2026-12-20 on the prod build:
+ * shell 224 675 B gzip -> 194 247 B brotli (-13.5 %), Monaco chunk
+ * -21 %. A .br sibling is written only when it beats the .gz one,
+ * so the server preferring brotli never serves a larger body.
  */
 function precompressAssets(): Plugin {
   const COMPRESSIBLE = new Set([
@@ -107,8 +112,11 @@ function precompressAssets(): Plugin {
     },
     closeBundle() {
       let count = 0;
+      let brCount = 0;
       let rawBytes = 0;
       let gzBytes = 0;
+      let brBytes = 0;
+      let bestBytes = 0;
       const walk = (dir: string) => {
         for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
           const full = path.join(dir, entry.name);
@@ -120,17 +128,33 @@ function precompressAssets(): Plugin {
           const raw = fs.readFileSync(full);
           if (raw.length < 1024) continue;
           const gz = zlib.gzipSync(raw, { level: 9, mtime: 0 });
-          if (gz.length >= raw.length) continue;
-          fs.writeFileSync(`${full}.gz`, gz);
+          const br = zlib.brotliCompressSync(raw, {
+            params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 },
+          });
+          const gzWins = gz.length < raw.length;
+          // .br only when it strictly beats both raw and the .gz
+          // sibling: server preference is brotli first, so emitting
+          // a larger .br would make some clients download more.
+          const brWins = br.length < raw.length
+            && (!gzWins || br.length < gz.length);
+          if (!gzWins && !brWins) continue;
+          if (gzWins) fs.writeFileSync(`${full}.gz`, gz);
+          if (brWins) fs.writeFileSync(`${full}.br`, br);
           count += 1;
+          if (brWins) brCount += 1;
           rawBytes += raw.length;
-          gzBytes += gz.length;
+          gzBytes += gzWins ? gz.length : raw.length;
+          brBytes += brWins ? br.length : 0;
+          bestBytes += brWins ? br.length : gz.length;
         }
       };
       walk(outDir);
       console.log(
-        `[alcove-precompress] ${count} files, ` +
-        `${(rawBytes / 1048576).toFixed(1)} MiB -> ${(gzBytes / 1048576).toFixed(1)} MiB gzip`,
+        `[alcove-precompress] ${count} files (${brCount} brotli), ` +
+        `${(rawBytes / 1048576).toFixed(1)} MiB -> ` +
+        `${(gzBytes / 1048576).toFixed(1)} MiB gzip / ` +
+        `${(bestBytes / 1048576).toFixed(1)} MiB best-variant ` +
+        `(${(brBytes / 1048576).toFixed(1)} MiB of .br siblings)`,
       );
     },
   };

@@ -60,6 +60,19 @@ bytes a CDN would deliver.
 | `DocumentPad` (preview path, no editor) | 76 KiB | 25 KiB |
 | Whole `dist/` (incl. `.gz` siblings + Excalidraw fonts) | ~38 MiB | n/a |
 
+Brotli variants (2026-12-20): the build now also emits `.br`
+siblings (quality 11, only when smaller than the `.gz` one) and the
+origin serves the best variant the client accepts, `index.html`
+included. Measured on the production build's own files
+(`b653eef`): shell + fr locale + `index.html` 224 675 B gzip ->
+194 247 B brotli (-13.5 %, -30 428 B on every cold load without a
+compressing edge), Monaco `editor.api` 702 900 B -> 553 505 B
+(-21 %, -149 395 B the first time a document is edited),
+`DocumentPad` -11 %, `CanvasView` -11 %. Behind Cloudflare the edge
+already brotlis, so the hosted gain is mostly the self-hosted
+install model; the cost is build time (quality 11 once) and the
+`.br` siblings' disk in the image. API JSON stays gzip.
+
 Before this lot (prod `beb3af3`, measured 2026-12-19): initial wire
 343 184 B with all five locales inside a 686 KiB `index`, precache
 1 095 KiB, `DocumentPad` 588 KiB raw carrying KaTeX, Mermaid and

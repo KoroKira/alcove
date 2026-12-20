@@ -29,7 +29,11 @@ from services.http_security import SecurityHeadersMiddleware
 from services.rate_limit import RateLimitMiddleware, parse_trusted_proxies
 from services.access_log import AccessLogMiddleware
 from services.upload_cap import RequestBodyCapMiddleware
-from services.compression import ApiGzipMiddleware, COMPRESSIBLE_EXTENSIONS, accepts_gzip
+from services.compression import (
+    ApiGzipMiddleware,
+    COMPRESSIBLE_EXTENSIONS,
+    preferred_static_encodings,
+)
 from dependencies import UserSession, optional_auth
 from routers.auth_router import auth_router
 from routers.users_router import users_router
@@ -210,13 +214,15 @@ def _RequestHeaders(scope):
 class FrontendStaticFiles(StaticFiles):
     """StaticFiles that stamps the frontend cache policy above.
 
-    Serves the build-time precompressed ``.gz`` sibling when the
-    client accepts gzip (perf lot 2026-12-19): self-hosted instances
-    have no Cloudflare edge to compress for them, and precompression
-    costs no per-request CPU. Range requests and clients without
-    gzip keep the identity file; the variant carries its own
-    ETag/Last-Modified (from the .gz stat) plus Vary, so conditional
-    requests never mix encodings.
+    Serves the build-time precompressed sibling the client accepts
+    best (``.br`` before ``.gz``, perf lots 2026-12-19/20):
+    self-hosted instances have no Cloudflare edge to compress for
+    them, and precompression costs no per-request CPU. The build
+    only emits a ``.br`` sibling when it beats the ``.gz`` one.
+    Range requests and clients accepting neither keep the identity
+    file; the variant carries its own ETag/Last-Modified (from the
+    variant stat) plus Vary, so conditional requests never mix
+    encodings.
     """
 
     def file_response(self, full_path, stat_result, scope, status_code=200):
@@ -225,18 +231,19 @@ class FrontendStaticFiles(StaticFiles):
         headers = scope.get("headers", [])
         has_range = any(k.lower() == b"range" for k, _ in headers)
         ext = os.path.splitext(str(full_path))[1].lower()
-        if (
-            status_code == 200
-            and not has_range
-            and ext in COMPRESSIBLE_EXTENSIONS
-            and accepts_gzip(headers)
-        ):
-            gz_path = f"{full_path}.gz"
-            try:
-                gz_stat = os.stat(gz_path)
-            except OSError:
-                gz_stat = None
-            if gz_stat is not None:
+        if status_code == 200 and not has_range and ext in COMPRESSIBLE_EXTENSIONS:
+            variant = None
+            for encoding in preferred_static_encodings(headers):
+                suffix = ".br" if encoding == b"br" else ".gz"
+                variant_path = f"{full_path}{suffix}"
+                try:
+                    variant_stat = os.stat(variant_path)
+                except OSError:
+                    continue
+                variant = (encoding.decode("ascii"), variant_path, variant_stat)
+                break
+            if variant is not None:
+                encoding_name, variant_path, variant_stat = variant
                 media_type = {
                     ".js": "application/javascript",
                     ".mjs": "application/javascript",
@@ -248,16 +255,16 @@ class FrontendStaticFiles(StaticFiles):
                     ".txt": "text/plain",
                 }.get(ext) or mimetypes.guess_type(str(full_path))[0]
                 response = FileResponse(
-                    gz_path,
+                    variant_path,
                     status_code=status_code,
-                    stat_result=gz_stat,
+                    stat_result=variant_stat,
                     media_type=media_type or "application/octet-stream",
                 )
                 if self.is_not_modified(response.headers, _RequestHeaders(scope)):
                     # NotModifiedResponse lives in starlette.staticfiles,
                     # not starlette.responses: importing it from the
                     # latter raised ImportError on every conditional
-                    # gzip revalidation, answering 500 instead of 304.
+                    # variant revalidation, answering 500 instead of 304.
                     # The service-worker precache revalidates the shell
                     # assets exactly this way, so its install failed
                     # and phones kept the previous build (2026-12-20).
@@ -267,13 +274,13 @@ class FrontendStaticFiles(StaticFiles):
                     not_modified.headers["Cache-Control"] = frontend_cache_control(
                         scope.get("path", str(full_path))
                     )
-                    not_modified.headers["Content-Encoding"] = "gzip"
+                    not_modified.headers["Content-Encoding"] = encoding_name
                     not_modified.headers["Vary"] = "Accept-Encoding"
                     return not_modified
                 response.headers["Cache-Control"] = frontend_cache_control(
                     scope.get("path", str(full_path))
                 )
-                response.headers["Content-Encoding"] = "gzip"
+                response.headers["Content-Encoding"] = encoding_name
                 response.headers["Vary"] = "Accept-Encoding"
                 return response
         response = super().file_response(full_path, stat_result, scope, status_code)
@@ -453,9 +460,33 @@ async def serve_index_html(
             logger.error("Vite proxy error for %s: %s", url, e)
             return Response(content=f"Dev server unreachable: {e}", status_code=502)
     else:
+        # Serve the precompressed shell variant the client accepts
+        # best (.br before .gz, perf lot 2026-12-20): index.html was
+        # the one shell file still shipped raw on every navigation
+        # (1 829 B raw vs 682 B brotli measured on the prod build).
+        # Cache-Control stays no-cache and the pending-pad cookie is
+        # set on the variant response exactly as on the identity one.
+        index_path = os.path.join(STATIC_DIR, "index.html")
+        headers = request.headers.raw if request is not None else []
+        for encoding in preferred_static_encodings(headers):
+            suffix = ".br" if encoding == b"br" else ".gz"
+            variant_path = f"{index_path}{suffix}"
+            if os.path.isfile(variant_path):
+                return _set_pending_pad(FileResponse(
+                    variant_path,
+                    media_type="text/html",
+                    headers={
+                        "Cache-Control": SHELL_CACHE_CONTROL,
+                        "Content-Encoding": encoding.decode("ascii"),
+                        "Vary": "Accept-Encoding",
+                    },
+                ))
         return _set_pending_pad(FileResponse(
-            os.path.join(STATIC_DIR, "index.html"),
-            headers={"Cache-Control": SHELL_CACHE_CONTROL},
+            index_path,
+            headers={
+                "Cache-Control": SHELL_CACHE_CONTROL,
+                "Vary": "Accept-Encoding",
+            },
         ))
 
 
