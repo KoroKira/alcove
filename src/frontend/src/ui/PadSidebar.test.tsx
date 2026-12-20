@@ -109,7 +109,7 @@ describe('PadSidebar', () => {
 
     const user = userEvent.setup();
     await user.click(screen.getByText('Note B'));
-    expect(onSelectPad).toHaveBeenCalledWith('pad-2');
+    expect(onSelectPad).toHaveBeenCalledWith('pad-2', expect.objectContaining({ id: 'pad-2' }));
   });
 
   it('lets keyboard users open a pad and its actions menu', async () => {
@@ -128,10 +128,10 @@ describe('PadSidebar', () => {
 
     row.focus();
     await user.keyboard('{Enter}');
-    expect(onSelectPad).toHaveBeenLastCalledWith('pad-2');
+    expect(onSelectPad).toHaveBeenLastCalledWith('pad-2', expect.objectContaining({ id: 'pad-2' }));
     onSelectPad.mockClear();
     await user.keyboard(' ');
-    expect(onSelectPad).toHaveBeenCalledWith('pad-2');
+    expect(onSelectPad).toHaveBeenCalledWith('pad-2', expect.objectContaining({ id: 'pad-2' }));
 
     expect(document.querySelector('.context-menu')).toBeNull();
     fireEvent.keyDown(row, { key: 'ContextMenu' });

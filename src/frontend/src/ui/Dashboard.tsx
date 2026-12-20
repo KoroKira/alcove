@@ -17,7 +17,6 @@ import {
   contentHitsByPad,
   highlightParts,
   matchesTextQuery,
-  titleMatchesQuery,
   type ContentHit,
 } from '../lib/dashboardSearch';
 import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
@@ -26,10 +25,15 @@ import MorningDigest from './MorningDigest';
 import { compareText, textList } from '../lib/textValue';
 import { prefetchPadEditor } from '../lib/prefetchPad';
 import ProvenanceLine, { hasProvenance } from './ProvenanceLine';
+import { fetchPadPage, overlayKnownTabs } from '../lib/padLibrary';
+import { useLibrarySummary, usePadLibraryPage } from '../hooks/usePadLibrary';
 
 interface Props {
   initialView?: 'pads' | 'templates' | 'favorites';
   leftOffset?: number;
+  /** Shell-known tabs (first page + selected/scratch): optimistic
+   *  overlay and offline fallback only. The grid itself pages the
+   *  library server-side (boot paginé 2026-12-20). */
   tabs: Tab[];
   /** Pad list still loading: show skeletons, never "no results". */
   isLoadingTabs?: boolean;
@@ -38,7 +42,7 @@ interface Props {
   onShowAllWorkspaces?: () => void;
   folders?: string[];
   selectedTabId: string;
-  onSelectPad: (padId: string) => void;
+  onSelectPad: (padId: string, tab?: Tab) => void;
   /** Ouvre la modale unifiée d'ajout (Ingérer / Créer). Remplace les
    *  anciens boutons Nouveau canvas / Nouveau document. */
   onUnifiedAdd: () => void;
@@ -201,8 +205,6 @@ const Dashboard: React.FC<Props> = ({
   const [contentImages, setContentImages] = useState<Record<string, string>>({});
   const [emptyPadIds, setEmptyPadIds] = useState<Set<string>>(new Set());
   const [previewsLoading, setPreviewsLoading] = useState(true);
-  const [visibleCount, setVisibleCount] = useState(150);
-  useEffect(() => { setVisibleCount(150); }, [query, activeTag, typeFilter, folderFilter, statusFilter, sortKey]);
   const searchRef = useRef<HTMLInputElement>(null);
   // Toggle Text ⇄ AI dans la barre de recherche — le geste Recall qui
   // bascule la même input entre plein-texte (titres + contenu) et sémantique
@@ -321,55 +323,124 @@ const Dashboard: React.FC<Props> = ({
   }, [onClose]);
 
 
-  const sorted = [...tabs].sort((a, b) => {
-    if (sortKey === 'name') return compareText(a.title, b.title);
-    if (sortKey === 'type') return compareText(a.padType || 'canvas', b.padType || 'canvas');
-    if (sortKey === 'created') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-  });
+  // ── Server-paginated library (boot paginé 2026-12-20) ──
+  // Sort, type/folder/tag/status filters and the title search are
+  // evaluated in SQL over keyset pages of 150; the whole library
+  // never reaches the browser. Text search merges the title page
+  // with summaries for the full-text hit ids (title matches lead,
+  // as before); AI search pages exactly its hit ids. Counters,
+  // tag chips and the folder list come from the aggregated
+  // library summary. The shell-known tabs overlay the page so an
+  // optimistic rename/tag/folder move shows before the refetch,
+  // and are the offline fallback while no page has landed.
+  const summary = useLibrarySummary(workspaceScope, activeView === 'pads');
+  const filterParams = {
+    workspaceId: workspaceScope,
+    folder: folderFilter === 'all' ? null : folderFilter,
+    padType: typeFilter === 'all' ? null : typeFilter,
+    tag: activeTag,
+    status: statusFilter === 'all' ? null : statusFilter,
+    sort: sortKey,
+  } as const;
+  const aiIds = searchMode === 'ai' && aiHits ? [...aiHits] : null;
+  const page = usePadLibraryPage(
+    aiIds
+      ? { ...filterParams, ids: aiIds, limit: 150, withTotal: true }
+      : {
+          ...filterParams,
+          titleQuery: searchMode === 'text' && query.trim() ? query.trim() : null,
+          limit: 150,
+          withTotal: true,
+        },
+    activeView === 'pads',
+  );
+  // Full-text hit summaries, with the same SQL filters, merged
+  // after the title matches below.
+  const [contentTabs, setContentTabs] = useState<Tab[]>([]);
+  const contentHitIds = contentHits ? [...contentHits.keys()] : [];
+  const contentKey = contentHitIds.join(',');
+  const filterKey = JSON.stringify(filterParams);
+  useEffect(() => {
+    if (!contentKey) {
+      setContentTabs([]);
+      return;
+    }
+    let cancelled = false;
+    fetchPadPage({
+      ...JSON.parse(filterKey),
+      ids: contentKey.split(','),
+      limit: 200,
+    })
+      .then(result => { if (!cancelled) setContentTabs(result.items); })
+      .catch(() => { if (!cancelled) setContentTabs([]); });
+    return () => { cancelled = true; };
+  }, [contentKey, filterKey]);
 
-  const filtered = sorted.filter(t => {
-    // AI mode : le filter passe uniquement par l'ID renvoyé par le RAG.
-    // Si aiHits est null (chargement en cours ou moins de 3 caractères)
-    // on tombe sur le comportement text pour ne pas afficher un vide
-    // trompeur pendant le debounce.
-    const matchesQuery = !query.trim()
-      ? true
-      : searchMode === 'ai' && aiHits
-        ? aiHits.has(t.id)
-        : matchesTextQuery(t, query, contentHits);
-    const matchesTag = !activeTag || (t.tags || []).includes(activeTag);
-    const matchesType = typeFilter === 'all' || (t.padType || 'canvas') === typeFilter;
-    const matchesFolder = folderFilter === 'all' || (folderFilter === '__none' ? !t.folder : t.folder === folderFilter);
-    const matchesStatus = statusFilter === 'all'
-      || (statusFilter === 'empty' && emptyPadIds.has(t.id))
-      || (statusFilter === 'ready' && !emptyPadIds.has(t.id))
-      || (statusFilter === 'saved' && (t.tags || []).includes('read-later'));
-    return matchesQuery && matchesTag && matchesType && matchesFolder && matchesStatus;
-  });
-
+  const fallbackTabs = workspaceScope
+    ? tabs.filter(tab => !tab.workspaceId || tab.workspaceId === workspaceScope)
+    : tabs;
+  const pageItems = page.items ? overlayKnownTabs(page.items, tabs) : null;
+  const matchesClientFilters = (tab: Tab) =>
+    (typeFilter === 'all' || (tab.padType || 'canvas') === typeFilter)
+    && (folderFilter === 'all' || (folderFilter === '__none' ? !tab.folder : tab.folder === folderFilter))
+    && (!activeTag || (tab.tags || []).includes(activeTag))
+    && (statusFilter !== 'saved' || (tab.tags || []).includes('read-later'));
+  const filtered = pageItems
+    ? pageItems.filter(matchesClientFilters)
+    : fallbackTabs.filter(tab =>
+        matchesClientFilters(tab)
+        && (!query.trim()
+          || (searchMode === 'ai' && aiHits
+            ? aiHits.has(tab.id)
+            : matchesTextQuery(tab, query, contentHits))));
   // While text-searching, title matches lead (they are the obvious
   // hits); content-only hits follow in the chosen sort order.
-  const ranked = searchMode === 'text' && query.trim()
+  const ranked = searchMode === 'text' && query.trim() && pageItems
     ? [
-        ...filtered.filter(tab => titleMatchesQuery(tab.title, query)),
-        ...filtered.filter(tab => !titleMatchesQuery(tab.title, query)),
+        ...filtered,
+        ...overlayKnownTabs(contentTabs, tabs).filter(
+          tab => !filtered.some(shown => shown.id === tab.id),
+        ),
       ]
     : filtered;
+  const resultTotal = pageItems
+    ? Math.max(page.total ?? ranked.length, ranked.length)
+    : ranked.length;
 
-  const tagList = allTags(tabs);
-  const folderList = Array.from(new Set([...folders, ...(tabs.map(t => t.folder).filter(Boolean) as string[])])).sort();
-  const resumeTabs = [...tabs]
-    .filter(t => !emptyPadIds.has(t.id))
-    .sort((a, b) => {
-      const aSaved = (a.tags || []).includes('read-later') ? 1 : 0;
-      const bSaved = (b.tags || []).includes('read-later') ? 1 : 0;
-      return bSaved - aSaved || new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-    })
-    .slice(0, 3);
+  const tagList = summary
+    ? summary.tags.map(entry => entry.tag).filter(tag => tag !== 'read-later').sort(compareText)
+    : allTags(tabs);
+  const folderList = Array.from(new Set([
+    ...folders,
+    ...(summary
+      ? summary.folders.map(entry => entry.folder).filter(Boolean) as string[]
+      : tabs.map(tab => tab.folder).filter(Boolean) as string[]),
+  ])).sort();
+  // Resume row: saved-and-ready first, then recent ready, three
+  // cards -- two bounded server pages instead of a library scan.
+  const resumeVisible = !query && typeFilter === 'all' && folderFilter === 'all'
+    && statusFilter === 'all' && !activeTag;
+  const resumeSaved = usePadLibraryPage(
+    { workspaceId: workspaceScope, tag: 'read-later', status: 'ready', sort: 'updated', limit: 3 },
+    activeView === 'pads' && resumeVisible,
+  );
+  const resumeRecent = usePadLibraryPage(
+    { workspaceId: workspaceScope, status: 'ready', sort: 'updated', limit: 3 },
+    activeView === 'pads' && resumeVisible,
+  );
+  const resumeTabs = (() => {
+    const merged: Tab[] = [];
+    for (const tab of overlayKnownTabs(
+      [...(resumeSaved.items ?? []), ...(resumeRecent.items ?? [])], tabs,
+    )) {
+      if (!merged.some(shown => shown.id === tab.id)) merged.push(tab);
+      if (merged.length >= 3) break;
+    }
+    return merged;
+  })();
 
-  const handleSelect = (id: string) => {
-    onSelectPad(id);
+  const handleSelect = (id: string, tab?: Tab) => {
+    onSelectPad(id, tab);
     onClose();
   };
 
@@ -398,57 +469,52 @@ const Dashboard: React.FC<Props> = ({
    *  actif). Retourne un tableau d'entrées [dateISO, tabs[]] ordonnées par
    *  date décroissante — la même que la sort actuelle. Skipé pour les tris
    *  name/type (le grouping par date n'a alors aucun sens). */
-  const visibleRanked = ranked.slice(0, visibleCount);
+  // Offline fallback (no server page yet): known tabs are bounded
+  // by the shell, but still render one page at a time.
+  const [fallbackVisible, setFallbackVisible] = useState(150);
+  useEffect(() => { setFallbackVisible(150); }, [filterKey]);
+  const visibleRanked = pageItems ? ranked : ranked.slice(0, fallbackVisible);
 
-  // Bounded previews (2026-12-19): fetch excerpts/covers/summaries
-  // only for the cards actually rendered (visible page + resume row),
-  // not the whole library — the unbounded response shipped ~6 Mio of
-  // excerpts for 5,320 pads to draw the first 150 cards. "Afficher
-  // plus", filters, sort and search change the rendered set, which
-  // refetches exactly the missing ids; already-fetched cards are
-  // kept. The empty/ready filter and the resume row need the global
-  // empty list, so the first request of an epoch (workspace or pad
-  // count change, the old refetch triggers) also asks for
-  // include_empty=1: a bare id list, no excerpt. Search itself never
-  // read previews (server full-text + titles), so nothing else moves.
-  const resumeVisible = !query && typeFilter === 'all' && folderFilter === 'all'
-    && statusFilter === 'all' && !activeTag;
+  // Bounded previews (2026-12-19, boot paginé 2026-12-20): fetch
+  // excerpts/covers/summaries only for the cards actually rendered
+  // (loaded page + resume row), never the whole library. The
+  // empty/ready filter and resume row are server-side now, so the
+  // global empty_all id list (O(empty pads) at every boot) is gone;
+  // ``empty`` here only marks the requested cards.
   const desiredPreviewIds = Array.from(new Set([
     ...visibleRanked.map(tab => tab.id),
     ...(resumeVisible ? resumeTabs.map(tab => tab.id) : []),
   ]));
   const desiredPreviewKey = desiredPreviewIds.join(',');
-  const previewsEpoch = `${workspaceScope ?? ''}|${tabs.length}`;
+  const previewsEpoch = `${workspaceScope ?? ''}`;
   const fetchedPreviewsRef = useRef<{ epoch: string; ids: Set<string>; emptyLoaded: boolean }>(
     { epoch: '', ids: new Set(), emptyLoaded: false },
   );
   useEffect(() => {
-    // Wait for the pad list: firing with an empty desired set first
-    // (include_empty only) then again with the real cards doubled
-    // the previews request on every cold dashboard load.
-    if (activeView !== 'pads' || isLoadingTabs) return;
+    if (activeView !== 'pads' || (isLoadingTabs && !pageItems)) return;
     if (fetchedPreviewsRef.current.epoch !== previewsEpoch) {
       fetchedPreviewsRef.current = { epoch: previewsEpoch, ids: new Set(), emptyLoaded: false };
     }
     const fetched = fetchedPreviewsRef.current;
     const missing = desiredPreviewIds.filter(id => !fetched.ids.has(id));
-    const needEmpty = !fetched.emptyLoaded;
-    if (missing.length === 0 && !needEmpty) return;
+    if (missing.length === 0) return;
     // Mark in flight so a re-render never duplicates the request;
     // unmarked on failure so the next rendered-set change retries.
     missing.forEach(id => fetched.ids.add(id));
-    if (needEmpty) fetched.emptyLoaded = true;
     const chunks: string[][] = [];
     for (let i = 0; i < missing.length; i += PREVIEWS_PAGE_IDS) {
       chunks.push(missing.slice(i, i + PREVIEWS_PAGE_IDS));
     }
     if (chunks.length === 0) chunks.push([]);
-    let cancelled = false;
+    // No cancellation on desired-set change: pages/resume landing
+    // in sequence widen the set while earlier chunks are in
+    // flight, and cancelling them (ids already marked fetched)
+    // left most cards without previews. Merges are idempotent;
+    // the epoch check below drops stale-workspace results.
     (async () => {
       try {
         await Promise.all(chunks.map(async (chunk, index) => {
           const params = new URLSearchParams({ ids: chunk.join(',') });
-          if (needEmpty && index === 0) params.set('include_empty', '1');
           const response = await apiFetch(
             withWorkspaceScope(`/api/pad/previews?${params.toString()}`, workspaceScope),
             { credentials: 'include' },
@@ -457,7 +523,7 @@ const Dashboard: React.FC<Props> = ({
           const data = await response.json();
           // A workspace/count change superseded this epoch meanwhile:
           // its own effect refetches, stale merges must not pollute.
-          if (cancelled || fetchedPreviewsRef.current.epoch !== previewsEpoch) return;
+          if (fetchedPreviewsRef.current.epoch !== previewsEpoch) return;
           const nextPreviews: Record<string, string> = {};
           Object.entries(data.previews || {}).forEach(([id, value]) => {
             nextPreviews[id] = cleanCardPreview(value);
@@ -466,7 +532,6 @@ const Dashboard: React.FC<Props> = ({
           setSummaries(prev => ({ ...prev, ...(data.summaries || {}) }));
           setContentImages(prev => ({ ...prev, ...(data.images || {}) }));
           setEmptyPadIds(prev => {
-            if (Array.isArray(data.empty_all)) return new Set<string>(data.empty_all);
             const next = new Set(prev);
             chunk.forEach(id => next.delete(id));
             (data.empty || []).forEach((id: string) => next.add(id));
@@ -476,18 +541,20 @@ const Dashboard: React.FC<Props> = ({
       } catch {
         if (fetchedPreviewsRef.current.epoch === previewsEpoch) {
           missing.forEach(id => fetched.ids.delete(id));
-          if (needEmpty) fetched.emptyLoaded = false;
         }
         // Offline, previews are simply absent (never cached): the offline
         // banner already says so, an error toast on top is just noise.
-        if (!cancelled && navigator.onLine) toast({ message: t('dashboard.previewsError'), tone: 'error' });
+        if (navigator.onLine) toast({ message: t('dashboard.previewsError'), tone: 'error' });
       } finally {
-        if (!cancelled) setPreviewsLoading(false);
+        setPreviewsLoading(false);
       }
     })();
-    return () => { cancelled = true; };
   // desiredPreviewIds is captured through its key; t/toast are stable
   // enough for an error path, as in the former whole-library effect.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // pageItems is a fresh array per render (overlay); the desired
+  // ids key is the real trigger -- depending on pageItems here
+  // cancelled the in-flight previews fetch on every render.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [desiredPreviewKey, previewsEpoch, activeView, isLoadingTabs]);
   const groupedByDate = (): [string, Tab[]][] => {
@@ -640,7 +707,7 @@ const Dashboard: React.FC<Props> = ({
           className="dashboard__card-open"
           aria-label={t('dashboard.openPad', { title: tab.title })}
           aria-current={selectedTabId === tab.id ? 'true' : undefined}
-          onClick={() => handleSelect(tab.id)}
+          onClick={() => handleSelect(tab.id, tab)}
         />
         <div className={`dashboard__card-thumb ${coverUrl ? 'dashboard__card-thumb--cover' : 'dashboard__card-thumb--mini'}`} aria-hidden="true">
           {coverUrl ? (
@@ -886,7 +953,7 @@ const Dashboard: React.FC<Props> = ({
             )}
             </div>
             <div className="visually-hidden" role="status">
-              {t('dashboard.resultsCount', { count: filtered.length })}
+              {t('dashboard.resultsCount', { count: resultTotal })}
             </div>
             <div className="dashboard__library">
               {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && !activeTag && (
@@ -902,13 +969,13 @@ const Dashboard: React.FC<Props> = ({
                   <div className="dashboard__grid dashboard__grid--resume">{resumeTabs.map(tab => renderCard(tab))}</div>
                 </section>
               )}
-              {isLoadingTabs && filtered.length === 0 && (
+              {(isLoadingTabs || page.isLoading) && filtered.length === 0 && (
                 <div className="dashboard__grid" aria-busy="true">
                   {[0, 1, 2, 3, 4, 5].map(i => <Skeleton key={i} height={168} />)}
                 </div>
               )}
-              {!isLoadingTabs && filtered.length === 0 && (
-                workspaceFiltered && !query && tabs.length === 0 ? (
+              {!isLoadingTabs && !page.isLoading && filtered.length === 0 && (
+                workspaceFiltered && !query && (summary?.total ?? resultTotal) === 0 ? (
                   <EmptyState
                     icon={<Layers size={20} />}
                     title={t('workspaces.emptyTitle')}
@@ -949,10 +1016,10 @@ const Dashboard: React.FC<Props> = ({
                   {visibleRanked.map(tab => renderCard(tab))}
                 </div>
               )}
-              {ranked.length > visibleCount && (
+              {(page.hasMore || (!pageItems && ranked.length > visibleRanked.length)) && (
                 <div className="dashboard__show-more">
-                  <Button variant="ghost" size="sm" onClick={() => setVisibleCount(c => c + 300)}>
-                    {t('dashboard.showMore', { count: ranked.length - visibleCount })}
+                  <Button variant="ghost" size="sm" onClick={() => { if (pageItems) void page.loadMore(); else setFallbackVisible(count => count + 150); }} disabled={page.isLoadingMore}>
+                    {t('dashboard.showMore', { count: Math.max(0, resultTotal - visibleRanked.length) })}
                   </Button>
                 </div>
               )}

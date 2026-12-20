@@ -3,7 +3,8 @@ import { useState, useEffect, useRef } from 'react';
 import { capture } from "../lib/posthog";
 import { apiFetch } from '../api/client';
 import { getWorkspaceScope } from '../lib/workspaceScope';
-import { textList, textValue } from '../lib/textValue';
+import { textList } from '../lib/textValue';
+import { fetchPadPage, notifyLibraryChanged, tabFromSummary } from '../lib/padLibrary';
 import { useToast } from '../ui/primitives';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
@@ -103,10 +104,20 @@ interface UserResponse {
 }
 
 const fetchUserPads = async (): Promise<PadResponse> => {
-    // Keep the historical endpoint here for now: it consumes the
-    // pending_pad_id cookie and opens a shared pad as a deliberate side
-    // effect. The v1 /me contract stays read-only for external clients.
-    const response = await apiFetch('/api/users/me');
+    // Paginated boot (2026-12-20): the shell no longer receives
+    // the whole library. /users/me?slim=1 returns identity,
+    // folders and only the scratch + last-selected pads (it still
+    // consumes the pending_pad_id cookie, opening a shared pad as
+    // a deliberate side effect); the known-tabs list is the first
+    // sidebar-ordered index page (scratch first, then recency,
+    // <=200 summaries). Dashboard, sidebar and Cmd+K page the
+    // library themselves through lib/padLibrary, sharing this
+    // first page through its cache. The v1 /me contract stays
+    // read-only for external clients.
+    const [response, firstPage] = await Promise.all([
+        apiFetch('/api/users/me?slim=1'),
+        fetchPadPage({ sort: 'sidebar', limit: 200 }).catch(() => null),
+    ]);
     if (!response.ok) {
         let errorMessage = 'Failed to fetch user pads.';
         try {
@@ -118,34 +129,13 @@ const fetchUserPads = async (): Promise<PadResponse> => {
         throw new Error(errorMessage);
     }
     const userData: UserResponse = await response.json();
+    const slimTabs = (userData.pads ?? []).map(tabFromSummary);
+    const pageTabs = firstPage?.items ?? [];
+    const seen = new Set(pageTabs.map(tab => tab.id));
+    // Scratch + last-selected must be known to the shell even when
+    // they fall outside the recent page (editor mode/title/theme).
+    const tabs = [...pageTabs, ...slimTabs.filter(tab => !seen.has(tab.id))];
 
-    // Transform pads into tabs format
-    const rawTabs: Tab[] = userData.pads.map(pad => ({
-        id: pad.id,
-        title: textValue(pad.display_name, 'Sans titre'),
-        ownerId: pad.owner_id,
-        sharingPolicy: pad.sharing_policy as SharingPolicy,
-        createdAt: pad.created_at,
-        updatedAt: pad.updated_at,
-        // omitted = no per-pad override, follow the app-wide theme
-        ...(pad.theme ? { theme: pad.theme as 'light' | 'dark' } : {}),
-        isScratch: !!pad.is_scratch,
-        padType: (pad.pad_type as 'canvas' | 'document' | 'kanban' | 'gantt' | 'latex' | 'database') || 'canvas',
-        tags: textList(pad.tags),
-        ...(textValue(pad.folder) ? { folder: textValue(pad.folder) } : {}),
-        ...(pad.thumbnail_url ? { thumbnailUrl: pad.thumbnail_url } : {}),
-        ...(pad.source_url ? { sourceUrl: pad.source_url } : {}),
-        ...(pad.source_type ? { sourceType: pad.source_type } : {}),
-        ...(pad.source_author ? { sourceAuthor: pad.source_author } : {}),
-        ...(pad.source_transform ? { sourceTransform: pad.source_transform } : {}),
-        ...(pad.ingested_at ? { ingestedAt: pad.ingested_at } : {}),
-        ...(pad.created_via ? { createdVia: pad.created_via } : {}),
-    }));
-    const scratchTabs = rawTabs.filter(t => t.isScratch);
-    const otherTabs = rawTabs.filter(t => !t.isScratch);
-    const tabs = [...scratchTabs, ...otherTabs];
-
-    // Use last_selected_pad if it exists and is in the current tabs, otherwise use first tab
     let activeTabId = '';
     if (userData.last_selected_pad && tabs.some(tab => tab.id === userData.last_selected_pad)) {
         activeTabId = userData.last_selected_pad;
@@ -338,6 +328,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         },
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+            notifyLibraryChanged();
         },
     });
 
@@ -382,6 +373,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         },
         onSettled: (data, error, variables, context) => {
             queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+            notifyLibraryChanged();
         },
     });
 
@@ -436,6 +428,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         },
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+            notifyLibraryChanged();
         },
     });
 
@@ -501,6 +494,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         },
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+            notifyLibraryChanged();
         },
     });
 
@@ -560,10 +554,29 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         },
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+            notifyLibraryChanged();
         },
     });
 
-    const selectTab = async (tabId: string) => {
+    const selectTab = async (tabId: string, knownTab?: Tab) => {
+        // A pad picked from a dashboard/sidebar/Cmd+K page may not
+        // be in the shell's known-tabs page yet: merge its summary
+        // first so the editor knows its type/title/theme at once.
+        // Callers that only have an id (search hits, digest) get
+        // the same merge from one bounded ids page.
+        const current = queryClient.getQueryData<PadResponse>(['padTabs']);
+        if (tabId && !current?.tabs.some(tab => tab.id === tabId)) {
+            const tab = knownTab ?? await fetchPadPage({ ids: [tabId], limit: 1 })
+                .then(page => page.items[0])
+                .catch(() => undefined);
+            if (tab) {
+                queryClient.setQueryData<PadResponse>(['padTabs'], (old) => {
+                    if (!old) return { tabs: [tab], activeTabId: tab.id, folders: [] };
+                    if (old.tabs.some(t => t.id === tab.id)) return old;
+                    return { ...old, tabs: [...old.tabs, tab] };
+                });
+            }
+        }
         updateSelectedTabId(tabId);
     };
 
@@ -599,6 +612,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         },
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+            notifyLibraryChanged();
         },
     });
 
@@ -628,7 +642,8 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
                 queryClient.setQueryData<PadResponse>(['padTabs'], context.previousTabsResponse);
             }
         },
-        onSettled: () => { queryClient.invalidateQueries({ queryKey: ['padTabs'] }); },
+        onSettled: () => { queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+            notifyLibraryChanged(); },
     });
 
     const updateFolderAPI = async ({ padId, folder }: { padId: string; folder: string | null }): Promise<void> => {
@@ -661,7 +676,8 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
                 queryClient.setQueryData<PadResponse>(['padTabs'], context.previousTabsResponse);
             }
         },
-        onSettled: () => { queryClient.invalidateQueries({ queryKey: ['padTabs'] }); },
+        onSettled: () => { queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+            notifyLibraryChanged(); },
     });
 
     const createFolderMutation = useMutation<{ folders: string[] }, Error, string>({
@@ -675,6 +691,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         },
         onSuccess: ({ folders }) => {
             queryClient.setQueryData<PadResponse>(['padTabs'], old => old ? { ...old, folders } : old);
+            notifyLibraryChanged();
         },
     });
 
@@ -703,6 +720,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         queryClient.setQueryData<PadResponse>(['padTabs'],
             old => old ? { ...old, folders } : old);
         queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+            notifyLibraryChanged();
     };
     const renameFolderMutation = useMutation({
         mutationFn: (body: { folder: string; name: string }) =>
@@ -750,6 +768,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         });
         updateSelectedTabId(dailyTab.id);
         queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+            notifyLibraryChanged();
     };
 
     return {

@@ -701,33 +701,85 @@ async def list_pad_index(
     workspace_id: Optional[UUID] = None,
     folder: Optional[str] = None,
     pad_type: Optional[str] = None,
+    tag: Optional[str] = None,
+    status: Optional[str] = None,
+    title_query: Optional[str] = None,
+    title_exact: Optional[str] = None,
+    ids: Optional[str] = None,
+    sort: str = "updated",
     cursor: Optional[str] = None,
     limit: int = 100,
+    with_total: bool = False,
 ):
-    """Bounded keyset page of pad metadata (scale lot 2026-12-19).
+    """Bounded keyset page of pad summaries (boot paginé 2026-12-20).
 
-    Replacement primitive for the whole-library /users/me list:
-    at most 200 minimal rows per call, opaque cursor, SQL filters.
+    The dashboard, sidebar and Cmd+K page through this instead of
+    receiving the whole library from /users/me at boot: at most
+    200 summaries per call, opaque cursor, dashboard sorts and
+    filters (folder incl. ``__none``, type, tag, saved/empty/
+    ready, title substring/exact, explicit ids) evaluated in SQL.
+    ``with_total=1`` adds the filtered total (one aggregate).
     """
-    from datetime import datetime as _dt
-
     from application.pads import PadQueryService
 
+    if sort not in ("updated", "created", "name", "type", "sidebar"):
+        raise HTTPException(400, "Invalid sort")
+    if status is not None and status not in ("saved", "empty", "ready"):
+        raise HTTPException(400, "Invalid status")
+    pad_ids = None
+    if ids is not None:
+        pad_ids = []
+        for raw in ids.split(","):
+            raw = raw.strip()
+            if not raw:
+                continue
+            try:
+                pad_ids.append(UUID(raw))
+            except ValueError:
+                raise HTTPException(422, "Invalid pad id") from None
+        if len(pad_ids) > 200:
+            raise HTTPException(422, "Too many pad ids (max 200)")
     scope = await _workspace_scope(session, user.id, workspace_id)
     parsed = None
     if cursor:
         try:
-            ts, _, pid = cursor.partition("|")
-            parsed = (_dt.fromisoformat(ts), UUID(pid))
-        except (ValueError, TypeError):
+            parsed = PadQueryService.decode_cursor(sort, cursor)
+        except (ValueError, TypeError, KeyError, IndexError):
             raise HTTPException(400, "Invalid cursor") from None
     return await PadQueryService(session).list_pads_page(
         user.id,
         workspace_id=scope,
         folder=folder,
         pad_type=pad_type,
+        tag=tag,
+        status=status,
+        title_query=title_query,
+        title_exact=title_exact,
+        pad_ids=pad_ids,
+        sort=sort,
         cursor=parsed,
         limit=limit,
+        with_total=with_total,
+    )
+
+
+@pad_router.get("/library-summary")
+async def get_library_summary(
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
+):
+    """Dashboard/sidebar counters aggregated in SQL (boot paginé).
+
+    Total, per-folder and per-tag counts (capped, with truncated
+    flags) and the saved count -- O(distinct folders/tags), so
+    the chrome never needs the whole library to count it.
+    """
+    from application.pads import PadQueryService
+
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    return await PadQueryService(session).library_summary(
+        user.id, workspace_id=scope
     )
 
 

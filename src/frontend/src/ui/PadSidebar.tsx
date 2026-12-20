@@ -60,6 +60,9 @@ import { pressable } from '../lib/a11y';
 import { prefetchPadEditor } from '../lib/prefetchPad';
 import { compareText, textList, textValue } from '../lib/textValue';
 import { Button, IconButton, Input, Dialog, EmptyState, Badge, useConfirm, useToast } from './primitives';
+import { fetchPadPage, overlayKnownTabs } from '../lib/padLibrary';
+import { useLibrarySummary, usePadLibraryPage } from '../hooks/usePadLibrary';
+import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
 
 export type NavDestination = 'home' | 'search' | 'chat' | 'graph' | 'review' | 'favorites' | 'trash' | null;
 
@@ -94,7 +97,7 @@ interface PadSidebarProps {
   isAuthenticated: boolean;
   isCreatingPad: boolean;
   currentUserId?: string | undefined;
-  onSelectPad: (id: string) => void;
+  onSelectPad: (id: string, tab?: Tab) => void;
   onNewNote: () => Promise<Tab | null | undefined>;
   onNewCanvas: () => Promise<Tab | null | undefined>;
   onNewKanban?: (() => void) | undefined;
@@ -206,6 +209,72 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   const [folderBusy, setFolderBusy] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [activeTag, setActiveTag] = useState<string | null>(null);
+  // Server-paginated library (boot paginé 2026-12-20): the file
+  // list is one sidebar-ordered cursor page (scratch first, then
+  // recency -- the same first page the shell already fetched, so
+  // this is a cache hit at boot), counters/tags come from the
+  // aggregated summary, and a folder/root "show more" pages that
+  // folder server-side. The whole library never reaches the
+  // browser; shell-known tabs overlay the page (optimistic edits,
+  // selected pad) and are the offline fallback.
+  const workspaceScope = useWorkspaceScope();
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  useEffect(() => {
+    const handle = setTimeout(() => setDebouncedQuery(query.trim()), 200);
+    return () => clearTimeout(handle);
+  }, [query]);
+  const summary = useLibrarySummary(workspaceScope, isAuthenticated && !collapsed);
+  const libraryPage = usePadLibraryPage(
+    {
+      workspaceId: workspaceScope,
+      titleQuery: debouncedQuery || null,
+      tag: activeTag,
+      sort: 'sidebar',
+      limit: 200,
+    },
+    isAuthenticated && !collapsed,
+  );
+  const readLaterPage = usePadLibraryPage(
+    { workspaceId: workspaceScope, tag: 'read-later', sort: 'updated', limit: 50 },
+    isAuthenticated && !collapsed,
+  );
+  // Extra rows loaded by expanding one folder (or the root).
+  const [folderExtras, setFolderExtras] = useState<Record<string, Tab[]>>({});
+  const [folderCursors, setFolderCursors] = useState<Record<string, string | null>>({});
+  const [folderLoading, setFolderLoading] = useState<string | null>(null);
+  useEffect(() => {
+    // A new filter/workspace invalidates expanded folder pages.
+    setFolderExtras({});
+    setFolderCursors({});
+  }, [workspaceScope, debouncedQuery, activeTag]);
+  const loadFolderMore = useCallback(async (folder: string | null) => {
+    const key = folder ?? '__none';
+    if (folderLoading) return;
+    setFolderLoading(key);
+    try {
+      const result = await fetchPadPage({
+        workspaceId: workspaceScope,
+        folder: folder ?? '__none',
+        titleQuery: debouncedQuery || null,
+        tag: activeTag,
+        sort: 'sidebar',
+        cursor: folderCursors[key] ?? null,
+        limit: 200,
+      });
+      setFolderExtras(prev => {
+        const seen = new Set((prev[key] ?? []).map(tab => tab.id));
+        return {
+          ...prev,
+          [key]: [...(prev[key] ?? []), ...result.items.filter(tab => !seen.has(tab.id))],
+        };
+      });
+      setFolderCursors(prev => ({ ...prev, [key]: result.nextCursor }));
+    } catch {
+      // Keep what is shown; the button stays for a retry.
+    } finally {
+      setFolderLoading(null);
+    }
+  }, [workspaceScope, debouncedQuery, activeTag, folderCursors, folderLoading]);
   const [tagsExpanded, setTagsExpanded] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
@@ -223,12 +292,13 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   const shareFolderOwnerId = useMemo(() => {
     if (!shareFolder) return undefined;
     const owners = new Set(
-      tabs.filter(tab => tab.folder === shareFolder).map(tab => tab.ownerId),
+      [...tabs, ...(libraryPage.items ?? [])]
+        .filter(tab => tab.folder === shareFolder).map(tab => tab.ownerId),
     );
     if (owners.size !== 1) return undefined;
     const [owner] = owners;
     return owner && owner !== currentUserId ? owner : undefined;
-  }, [shareFolder, tabs, currentUserId]);
+  }, [shareFolder, tabs, libraryPage.items, currentUserId]);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({
     visible: false, x: 0, y: 0, padId: '', padName: '',
   });
@@ -258,28 +328,53 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   }, [selectedIds.size, clearSelection]);
 
   const allTags = useMemo(
-    () => Array.from(new Set(tabs.flatMap(t => t.tags || []).filter(tag => tag !== 'read-later'))).sort(),
-    [tabs],
+    () => summary
+      ? summary.tags.map(entry => entry.tag).filter(tag => tag !== 'read-later').sort()
+      : Array.from(new Set(tabs.flatMap(t => t.tags || []).filter(tag => tag !== 'read-later'))).sort(),
+    [summary, tabs],
   );
   const visibleTags = tagsExpanded ? allTags : allTags.slice(0, 8);
-  // Pad count per tag, shown on the chip so the filter's weight is readable
-  // at a glance (tool density, not decoration).
   const tagCounts = useMemo(() => {
     const counts = new Map<string, number>();
+    if (summary) {
+      for (const entry of summary.tags) {
+        if (entry.tag !== 'read-later') counts.set(entry.tag, entry.count);
+      }
+      return counts;
+    }
     for (const tab of tabs) {
       for (const tag of tab.tags || []) {
         if (tag !== 'read-later') counts.set(tag, (counts.get(tag) ?? 0) + 1);
       }
     }
     return counts;
-  }, [tabs]);
+  }, [summary, tabs]);
 
   const readLaterTabs = useMemo(
-    () => tabs.filter(t => (t.tags || []).includes('read-later')),
-    [tabs],
+    () => overlayKnownTabs(
+      readLaterPage.items ?? tabs.filter(t => (t.tags || []).includes('read-later')),
+      tabs,
+    ),
+    [readLaterPage.items, tabs],
   );
 
   const sortedFiltered = useMemo(() => {
+    const extras = Object.values(folderExtras).flat();
+    if (libraryPage.items) {
+      const seen = new Set(libraryPage.items.map(tab => tab.id));
+      const merged = [
+        ...libraryPage.items,
+        ...extras.filter(tab => !seen.has(tab.id)),
+      ];
+      // The selected pad is always visible, even when it falls
+      // outside the loaded page (deep link, old pad).
+      const selected = tabs.find(tab => tab.id === selectedTabId);
+      if (selected && !merged.some(tab => tab.id === selected.id)
+          && !debouncedQuery && !activeTag) {
+        merged.push(selected);
+      }
+      return overlayKnownTabs(merged, tabs);
+    }
     const q = query.toLowerCase().trim();
     return [...tabs]
       .filter(t => {
@@ -292,7 +387,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         if (!a.isScratch && b.isScratch) return 1;
         return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
       });
-  }, [tabs, query, activeTag]);
+  }, [libraryPage.items, folderExtras, tabs, selectedTabId, debouncedQuery, activeTag, query]);
 
   // ── Folder grouping ──
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(() => {
@@ -317,14 +412,30 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     // Legacy folder objects ({id, name, ...}) must never reach the
     // sort: textList extracts names and drops null/number junk.
     const s = new Set<string>(textList(folders));
+    if (summary && !debouncedQuery && !activeTag) {
+      summary.folders.forEach(entry => { if (entry.folder) s.add(entry.folder); });
+    }
     sortedFiltered.forEach(tb => { const f = textValue(tb.folder); if (f) s.add(f); });
     return Array.from(s).sort(compareText);
-  }, [sortedFiltered, folders]);
+  }, [sortedFiltered, folders, summary, debouncedQuery, activeTag]);
 
   const knownFolders = useMemo(
-    () => textList([...textList(folders), ...tabs.map(tb => tb.folder)]).sort(compareText),
-    [tabs, folders],
+    () => textList([
+      ...textList(folders),
+      ...(summary ? summary.folders.map(entry => entry.folder) : []),
+      ...tabs.map(tb => tb.folder),
+    ]).sort(compareText),
+    [tabs, folders, summary],
   );
+  const folderCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (summary && !debouncedQuery && !activeTag) {
+      for (const entry of summary.folders) {
+        counts.set(entry.folder ?? '__none', entry.count);
+      }
+    }
+    return counts;
+  }, [summary, debouncedQuery, activeTag]);
 
   const submitFolder = async () => {
     const name = newFolderName.trim();
@@ -346,9 +457,9 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   // theirs, and the server would (rightly) not find it under our name.
   const isOwnFolder = useCallback((folder: string) =>
     folders.includes(folder)
-    || (!!currentUserId && tabs.some(
+    || (!!currentUserId && [...tabs, ...(libraryPage.items ?? [])].some(
       tab => tab.folder === folder && tab.ownerId === currentUserId)),
-  [folders, tabs, currentUserId]);
+  [folders, tabs, libraryPage.items, currentUserId]);
 
   const submitRenameFolder = async (folder: string) => {
     const name = renameFolderValue.trim();
@@ -424,25 +535,30 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       + Math.max(0, rootRowLimit - 200);
     for (const f of folderNames) {
       const inFolder = byFolder.get(f) ?? [];
-      r.push({ kind: 'header', folder: f, count: inFolder.length });
+      const total = folderCounts.get(f) ?? inFolder.length;
+      r.push({ kind: 'header', folder: f, count: total });
       if (!collapsedFolders.has(f)) {
         const limit = Math.min(folderRowLimits[f] ?? 200, Math.max(rowBudget, 0));
-        for (const tab of inFolder.slice(0, limit)) {
+        const shown = inFolder.slice(0, limit);
+        rowBudget -= shown.length;
+        for (const tab of shown) {
           r.push({ kind: 'pad', tab, flatIndex: flat++ });
         }
-        if (inFolder.length > limit) {
-          r.push({ kind: 'more', folder: f, remaining: inFolder.length - limit });
+        if (total > shown.length) {
+          r.push({ kind: 'more', folder: f, remaining: total - shown.length });
         }
       }
     }
-    for (const tab of root.slice(0, rootRowLimit)) {
+    const rootShown = root.slice(0, Math.min(rootRowLimit, Math.max(rowBudget, 0)));
+    for (const tab of rootShown) {
       r.push({ kind: 'pad', tab, flatIndex: flat++ });
     }
-    if (root.length > rootRowLimit) {
-      r.push({ kind: 'more', folder: null, remaining: root.length - rootRowLimit });
+    const rootTotal = folderCounts.get('__none') ?? root.length;
+    if (rootTotal > rootShown.length) {
+      r.push({ kind: 'more', folder: null, remaining: rootTotal - rootShown.length });
     }
     return r;
-  }, [folderNames, sortedFiltered, collapsedFolders, folderRowLimits, rootRowLimit, selectedTabId]);
+  }, [folderNames, sortedFiltered, collapsedFolders, folderRowLimits, rootRowLimit, selectedTabId, folderCounts]);
 
   const flatVisibleIds = useMemo(
     () => rows.flatMap(row => (row.kind === 'pad' ? [row.tab.id] : [])),
@@ -470,7 +586,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     } else if (bulkEditor === 'tags' && onUpdateTags) {
       const newTags = value.split(',').map(tag => tag.trim()).filter(Boolean);
       if (newTags.length === 0) return;
-      tabs.filter(tab => editorTargetIds.includes(tab.id)).forEach(tab => {
+      sortedFiltered.filter(tab => editorTargetIds.includes(tab.id)).forEach(tab => {
         const tags = Array.from(new Set([...(tab.tags || []), ...newTags]));
         onUpdateTags({ padId: tab.id, tags });
       });
@@ -515,7 +631,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
     }
     clearSelection();
     lastClickedRef.current = tab.id;
-    onSelectPad(tab.id);
+    onSelectPad(tab.id, tab);
   };
 
   const bulkDelete = () => setBulkDeleteOpen(true);
@@ -580,7 +696,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   };
 
   const closeContextMenu = () => setContextMenu(prev => ({ ...prev, visible: false }));
-  const ctxTab = tabs.find(t => t.id === contextMenu.padId);
+  const ctxTab = sortedFiltered.find(t => t.id === contextMenu.padId) ?? tabs.find(t => t.id === contextMenu.padId);
 
   const destinations: { id: Exclude<NavDestination, null>; label: string; icon: React.ReactNode; onClick: () => void; badge?: number }[] = nav ? [
     { id: 'home', label: t('nav.home'), icon: <Home size={19} />, onClick: nav.onHome },
@@ -787,7 +903,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
 
         <div className="pad-sidebar__list">
           {sortedFiltered.length === 0 && (
-            workspaceFiltered && !query && tabs.length === 0 ? (
+            workspaceFiltered && !query && (summary?.total ?? tabs.length) === 0 ? (
               <EmptyState
                 icon={<FileText size={20} />}
                 title={t('workspaces.emptyTitle')}
@@ -873,6 +989,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                     } else {
                       setRootRowLimit(v => v + 500);
                     }
+                    void loadFolderMore(row.folder);
                   }}
                 >
                   <span className="pad-sidebar__item-title">
@@ -939,8 +1056,8 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
               <div
                 key={tab.id}
                 className={`pad-sidebar__item${selectedTabId === tab.id ? ' pad-sidebar__item--active' : ''}`}
-                onClick={() => onSelectPad(tab.id)}
-                {...pressable(() => onSelectPad(tab.id))}
+                onClick={() => onSelectPad(tab.id, tab)}
+                {...pressable(() => onSelectPad(tab.id, tab))}
                 aria-label={tab.title}
                 aria-current={selectedTabId === tab.id ? 'true' : undefined}
                 onContextMenu={e => openContextMenu(e, tab)}

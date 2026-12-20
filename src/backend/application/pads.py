@@ -10,7 +10,8 @@ from uuid import UUID
 
 from datetime import datetime, timezone
 
-from sqlalchemy import tuple_, String, and_, any_, case, cast, exists, func, or_, select, text
+from sqlalchemy import String, and_, case, cast, exists, func, not_, or_, select, text, tuple_, union
+from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.orm import defer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -269,6 +270,21 @@ def live_data_text_condition(terms, *, fallback=False):
                 data_text.like(pattern, escape="\\") for pattern in patterns
             )
     return or_(*conditions)
+
+
+
+class _DescendingStr(str):
+    """String key that sorts descending inside an ascending tuple."""
+
+    __slots__ = ()
+
+    def __lt__(self, other):
+        return str(self) > str(other)
+
+    def __eq__(self, other):
+        return str(self) == str(other)
+
+    __hash__ = str.__hash__
 
 
 class PadQueryService:
@@ -642,75 +658,220 @@ class PadQueryService:
         return [pad_summary(store) for store in stores]
 
 
-    async def list_pads_page(
-        self,
-        user_id: UUID,
-        *,
-        workspace_id: Optional[UUID] = None,
-        folder: Optional[str] = None,
-        pad_type: Optional[str] = None,
-        cursor: Optional[tuple] = None,
-        limit: int = 100,
-    ) -> dict:
-        """One bounded page of pad metadata, keyset-paginated.
+    # ── Bounded library pages (boot paginé, 2026-12-20) ──────────
+    # The dashboard, sidebar and Cmd+K no longer receive the whole
+    # library at boot: they page through list_pads_page and read
+    # counters from library_summary. Every response below is
+    # O(page) or O(distinct folders/tags, capped), never O(pads).
 
-        Scale lot 2026-12-19: /users/me returns every pad summary
-        (53.6 MB / 6 s measured at 100k pads), so the client state
-        is O(library). This is the replacement primitive: at most
-        ``limit`` minimal rows (id, title, type, folder, tags,
-        updated_at), ordered (updated_at DESC, id DESC), with an
-        opaque next cursor and no total count (counting is itself
-        O(library) without a maintained aggregate).
+    @staticmethod
+    def _empty_pad_condition():
+        """SQL form of "dashboard card is empty".
 
-        The readable OR (owner / public / member / folder grant /
-        legacy whitelist) defeats the ordered composite index --
-        PostgreSQL seq-scans and sorts the whole library (313 ms
-        measured at 100k pads, linear). Each grant branch therefore
-        runs as its own index-ordered query bounded to limit+1
-        rows, and the at most 5*(limit+1) rows merge in Python.
-        The owned branch (the common case) is a pure index probe:
-        0.17 ms at 100k pads.
+        Must agree with the previews router: a document whose
+        materialized excerpt is whitespace-only, a non-document
+        whose structured summary (services.pad_preview) is None.
+        Documents read the materialized preview_prefix (legacy
+        rows fall back to the content expression, as previews do);
+        structured types probe ``data`` with jsonpath existence,
+        which never detoasts document bodies. Unknown types are
+        empty, exactly as build_pad_summary returns None for them.
         """
-        limit = max(1, min(limit, 200))
+        whitespace_only = (
+            "^[\\s\\u001c-\\u001f\\u0085\\u00a0\\u1680"
+            "\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
+        )
+        content = func.coalesce(PadStore.data.op("->>")("content"), "")
+        prefix = case(
+            (PadStore.preview_computed.is_(True), PadStore.preview_prefix),
+            else_=func.left(func.ltrim(content, " \t\n\r"), 1200),
+        )
+        doc_empty = func.coalesce(prefix, "").op("~")(whitespace_only)
+
+        def jsonpath_exists(path: str):
+            return PadStore.data.op("@?")(cast(path, JSONPATH))
+
+        latex_source = func.coalesce(
+            PadStore.data.op("->>")("source"),
+            PadStore.data.op("->>")("content"),
+            "",
+        )
+        latex_body = func.regexp_replace(
+            latex_source, r"(?m)^[[:space:]]*\\documentclass.*$", ""
+        )
+        return case(
+            (PadStore.pad_type == "document", doc_empty),
+            (PadStore.pad_type == "kanban",
+             not_(jsonpath_exists("$.columns[*].cards[*]"))),
+            (PadStore.pad_type == "gantt",
+             not_(jsonpath_exists(r'$.tasks[*] ? (@.name like_regex "\\S")'))),
+            (PadStore.pad_type == "latex", not_(latex_body.op("~")(r"\S"))),
+            (PadStore.pad_type == "database",
+             not_(jsonpath_exists("$.rows[*]"))),
+            (or_(PadStore.pad_type.is_(None), PadStore.pad_type == "canvas"),
+             not_(jsonpath_exists(
+                 '$.elements[*] ? (@.type() == "object" && '
+                 '(!exists(@.isDeleted) || @.isDeleted != true))'
+             ))),
+            else_=True,
+        )
+
+    @staticmethod
+    def _page_sort(sort: str):
+        """(key expressions, directions) for a library page sort.
+
+        Directions are "asc"/"desc" per key; the last key is always
+        the pad id so the order is total and keyset paging is exact.
+        """
+        name = func.lower(func.coalesce(PadStore.display_name, ""))
+        sorts = {
+            "updated": ([PadStore.updated_at, PadStore.id], ["desc", "desc"]),
+            "created": ([PadStore.created_at, PadStore.id], ["desc", "desc"]),
+            "name": ([name, PadStore.id], ["asc", "asc"]),
+            "type": (
+                [func.coalesce(PadStore.pad_type, "canvas"), PadStore.updated_at, PadStore.id],
+                ["asc", "desc", "desc"],
+            ),
+            # Sidebar order: the scratch pad floats first, then recency.
+            "sidebar": (
+                [case((PadStore.is_scratch.is_(True), 1), else_=0), PadStore.updated_at, PadStore.id],
+                ["desc", "desc", "desc"],
+            ),
+        }
+        if sort not in sorts:
+            raise ValueError(f"Unknown pad page sort: {sort}")
+        return sorts[sort]
+
+    @staticmethod
+    def _keyset_condition(keys, directions, values):
+        """Rows strictly after the cursor row, lexicographically."""
+        clauses = []
+        for i, (key, direction, value) in enumerate(
+            zip(keys, directions, values)
+        ):
+            equals = [keys[j] == values[j] for j in range(i)]
+            after = key > value if direction == "asc" else key < value
+            clauses.append(and_(*equals, after) if equals else after)
+        return or_(*clauses)
+
+    @staticmethod
+    def _cursor_values(sort: str, row) -> list:
+        if sort == "updated":
+            return [row.updated_at, row.id]
+        if sort == "created":
+            return [row.created_at, row.id]
+        if sort == "name":
+            return [(row.display_name or "").lower(), row.id]
+        if sort == "type":
+            return [row.pad_type or "canvas", row.updated_at, row.id]
+        return [1 if row.is_scratch else 0, row.updated_at, row.id]
+
+    @staticmethod
+    def _encode_cursor(sort: str, values: list) -> str:
+        import base64
+        import json as _json
+
+        def encode(value):
+            if isinstance(value, datetime):
+                return value.isoformat()
+            return str(value)
+
+        payload = _json.dumps(
+            {"s": sort, "v": [encode(v) for v in values]},
+            separators=(",", ":"),
+        ).encode()
+        return base64.urlsafe_b64encode(payload).decode().rstrip("=")
+
+    @staticmethod
+    def decode_cursor(sort: str, cursor: str) -> list:
+        """Parse an opaque page cursor (legacy ``ts|id`` accepted)."""
+        import base64
+        import json as _json
+
+        if "|" in cursor and sort in ("updated", "created"):
+            ts, _, pid = cursor.partition("|")
+            return [datetime.fromisoformat(ts), UUID(pid)]
+        padded = cursor + "=" * (-len(cursor) % 4)
+        payload = _json.loads(base64.urlsafe_b64decode(padded.encode()))
+        if payload.get("s") != sort:
+            raise ValueError("Cursor does not match the requested sort")
+        raw = payload["v"]
+        if sort in ("updated", "created"):
+            return [datetime.fromisoformat(raw[0]), UUID(raw[1])]
+        if sort == "name":
+            return [str(raw[0]), UUID(raw[1])]
+        if sort == "type":
+            return [str(raw[0]), datetime.fromisoformat(raw[1]), UUID(raw[2])]
+        return [1 if raw[0] in (True, "True", "true", 1, "1") else 0, datetime.fromisoformat(raw[1]), UUID(raw[2])]
+
+    def _page_filters(
+        self,
+        *,
+        workspace_id=None,
+        folder=None,
+        pad_type=None,
+        tag=None,
+        status=None,
+        title_query=None,
+        title_exact=None,
+        pad_ids=None,
+    ) -> list:
+        conditions = []
+        if workspace_id is not None:
+            conditions.append(PadStore.workspace_id == workspace_id)
+        if folder == "__none":
+            conditions.append(or_(
+                PadStore.folder.is_(None), PadStore.folder == "",
+            ))
+        elif folder is not None:
+            conditions.append(PadStore.folder == folder)
+        if pad_type is not None:
+            conditions.append(PadStore.pad_type == pad_type)
+        if tag is not None:
+            conditions.append(PadStore.tags.any(tag))
+        if status == "saved":
+            conditions.append(PadStore.tags.any("read-later"))
+        elif status == "empty":
+            conditions.append(self._empty_pad_condition())
+        elif status == "ready":
+            conditions.append(not_(self._empty_pad_condition()))
+        elif status is not None:
+            raise ValueError(f"Unknown pad page status: {status}")
+        if title_query:
+            escaped = (
+                title_query.strip().lower()
+                .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            )
+            if escaped:
+                conditions.append(
+                    func.lower(PadStore.display_name).like(
+                        f"%{escaped}%", escape="\\"
+                    )
+                )
+        if title_exact is not None:
+            conditions.append(
+                func.lower(func.trim(PadStore.display_name))
+                == title_exact.strip().lower()
+            )
+        if pad_ids is not None:
+            conditions.append(PadStore.id.in_(pad_ids))
+        return conditions
+
+    @staticmethod
+    def _readable_branch_specs(user_id: UUID) -> list:
+        """Grant branches of the readable boundary, one per grant kind.
+
+        Each branch is index-ordered on its own; the OR of them is
+        not (seq-scan + sort at 100k pads). Page queries merge the
+        branches in Python, aggregate queries UNION their ids.
+        """
         now = datetime.now(timezone.utc)
         not_expired = lambda column: or_(column.is_(None), column > now)  # noqa: E731
-
-        def branch(condition, join=None):
-            stmt = (
-                select(
-                    PadStore.id,
-                    PadStore.display_name,
-                    PadStore.pad_type,
-                    PadStore.folder,
-                    PadStore.tags,
-                    PadStore.is_scratch,
-                    PadStore.workspace_id,
-                    PadStore.updated_at,
-                    PadStore.created_at,
-                )
-                .where(PadStore.deleted_at.is_(None), condition)
-                .order_by(PadStore.updated_at.desc(), PadStore.id.desc())
-                .limit(limit + 1)
-            )
-            if join is not None:
-                stmt = stmt.join(join[0], join[1])
-            if workspace_id is not None:
-                stmt = stmt.where(PadStore.workspace_id == workspace_id)
-            if folder is not None:
-                stmt = stmt.where(PadStore.folder == folder)
-            if pad_type is not None:
-                stmt = stmt.where(PadStore.pad_type == pad_type)
-            if cursor is not None:
-                stmt = stmt.where(
-                    tuple_(PadStore.updated_at, PadStore.id) < tuple_(*cursor)
-                )
-            return stmt
-
         any_members = exists().where(PadMemberStore.pad_id == PadStore.id)
-        branches = [
-            branch(PadStore.owner_id == user_id),
-            branch(PadStore.sharing_policy == "public"),
-            branch(
+        return [
+            (PadStore.owner_id == user_id, None),
+            (PadStore.sharing_policy == "public", None),
+            (
                 and_(
                     PadMemberStore.user_id == user_id,
                     PadMemberStore.role.in_(
@@ -718,14 +879,14 @@ class PadQueryService:
                     ),
                     not_expired(PadMemberStore.expires_at),
                 ),
-                join=(PadMemberStore, PadMemberStore.pad_id == PadStore.id),
+                (PadMemberStore, PadMemberStore.pad_id == PadStore.id),
             ),
-            branch(
+            (
                 and_(
                     FolderMemberStore.user_id == user_id,
                     not_expired(FolderMemberStore.expires_at),
                 ),
-                join=(
+                (
                     FolderMemberStore,
                     and_(
                         FolderMemberStore.owner_id == PadStore.owner_id,
@@ -733,42 +894,261 @@ class PadQueryService:
                     ),
                 ),
             ),
-            branch(and_(
+            (and_(
                 ~any_members,
                 PadStore.sharing_policy == "whitelist",
                 PadStore.whitelist.any(user_id),
-            )),
+            ), None),
         ]
-        by_id: dict = {}
-        for stmt in branches:
-            for row in (await self.session.execute(stmt)).all():
-                by_id[row.id] = row
-        rows = sorted(
-            by_id.values(),
-            key=lambda r: (r.updated_at, str(r.id)),
-            reverse=True,
+
+    def _readable_ids_union(self, user_id: UUID, filters: list):
+        """Distinct readable pad ids as a UNION of the grant branches.
+
+        The readable OR with EXISTS subplans costs ~240 ms for a
+        plain COUNT at 100k pads; the branch UNION is index-only
+        per branch (~50 ms, mostly the owner's own index scan).
+        """
+        selects = []
+        for condition, join in self._readable_branch_specs(user_id):
+            stmt = select(PadStore.id).where(
+                PadStore.deleted_at.is_(None), condition, *filters
+            )
+            if join is not None:
+                stmt = stmt.join(join[0], join[1])
+            selects.append(stmt)
+        return union(*selects).subquery()
+
+    async def list_pads_page(
+        self,
+        user_id: UUID,
+        *,
+        workspace_id: Optional[UUID] = None,
+        folder: Optional[str] = None,
+        pad_type: Optional[str] = None,
+        tag: Optional[str] = None,
+        status: Optional[str] = None,
+        title_query: Optional[str] = None,
+        title_exact: Optional[str] = None,
+        pad_ids: Optional[List[UUID]] = None,
+        sort: str = "updated",
+        cursor: Optional[list] = None,
+        limit: int = 100,
+        with_total: bool = False,
+    ) -> dict:
+        """One bounded page of pad summaries, keyset-paginated.
+
+        Replacement for the whole-library /users/me transfer at
+        boot (54.7 MB / 6.3 s measured on a 100,054-pad fixture,
+        2026-12-20): at most ``limit`` (<=200) full summaries, an
+        opaque next cursor, and -- only when ``with_total`` -- the
+        filtered total from one aggregate query. Sorts and filters
+        are the dashboard/sidebar ones (updated/created/name/type,
+        folder incl. ``__none``, type, tag, saved/empty/ready,
+        title substring/exact, explicit ids), all evaluated in SQL
+        so no screen needs the library in memory to filter it.
+
+        The readable OR (owner / public / member / folder grant /
+        legacy whitelist) defeats the ordered composite index, so
+        each grant branch runs as its own index-ordered query and
+        the bounded rows merge in Python (scale lot 2026-12-19).
+        A pad reachable through several branches is deduplicated;
+        when duplicates eat the limit+1 probe row, the branch
+        window doubles and refetches instead of reporting a false
+        ``has_more=False``.
+        """
+        limit = max(1, min(limit, 200))
+        keys, directions = self._page_sort(sort)
+        filters = self._page_filters(
+            workspace_id=workspace_id, folder=folder, pad_type=pad_type,
+            tag=tag, status=status, title_query=title_query,
+            title_exact=title_exact, pad_ids=pad_ids,
         )
-        has_more = len(rows) > limit
-        rows = rows[:limit]
+        def branch(condition, window, join=None):
+            stmt = (
+                select(
+                    PadStore.id,
+                    PadStore.owner_id,
+                    PadStore.display_name,
+                    PadStore.created_at,
+                    PadStore.updated_at,
+                    PadStore.sharing_policy,
+                    PadStore.theme,
+                    PadStore.is_scratch,
+                    PadStore.pad_type,
+                    PadStore.tags,
+                    PadStore.folder,
+                    PadStore.thumbnail_url,
+                    PadStore.source_url,
+                    PadStore.source_type,
+                    PadStore.source_author,
+                    PadStore.source_transform,
+                    PadStore.ingested_at,
+                    PadStore.created_via,
+                    PadStore.workspace_id,
+                )
+                .where(PadStore.deleted_at.is_(None), condition, *filters)
+                .order_by(*[
+                    key.asc() if direction == "asc" else key.desc()
+                    for key, direction in zip(keys, directions)
+                ])
+                .limit(window)
+            )
+            if join is not None:
+                stmt = stmt.join(join[0], join[1])
+            if cursor is not None:
+                stmt = stmt.where(
+                    self._keyset_condition(keys, directions, cursor)
+                )
+            return stmt
+
+        branch_specs = self._readable_branch_specs(user_id)
+
+        def row_key(row):
+            values = self._cursor_values(sort, row)
+            # Python-side merge order must match the SQL order:
+            # normalize each key so a single ascending tuple sort
+            # reproduces the mixed directions.
+            normalized = []
+            for value, direction in zip(values, directions):
+                if isinstance(value, datetime):
+                    stamp = value.timestamp()
+                    normalized.append(-stamp if direction == "desc" else stamp)
+                elif isinstance(value, bool):
+                    normalized.append(0 if value else 1)
+                elif isinstance(value, UUID):
+                    normalized.append(
+                        _DescendingStr(str(value))
+                        if direction == "desc" else str(value)
+                    )
+                else:
+                    normalized.append(
+                        _DescendingStr(str(value))
+                        if direction == "desc" else str(value)
+                    )
+            return tuple(normalized)
+
+        window = limit + 1
+        while True:
+            by_id: dict = {}
+            branch_full = False
+            for condition, join in branch_specs:
+                rows = (
+                    await self.session.execute(branch(condition, window, join))
+                ).all()
+                if len(rows) >= window:
+                    branch_full = True
+                for row in rows:
+                    by_id[row.id] = row
+            merged = sorted(by_id.values(), key=row_key)
+            # Enough distinct rows to decide has_more, or every
+            # branch is exhausted: done. Otherwise duplicates ate
+            # the probe row -- widen the window and refetch.
+            if len(merged) > limit or not branch_full or window >= 6400:
+                break
+            window *= 2
+
+        has_more = len(merged) > limit
+        page = merged[:limit]
+        # Null provenance/theme fields are omitted, not shipped as
+        # explicit nulls on every row: at 200 rows they were ~40%
+        # of the page. The frontend mapping treats absent as none,
+        # exactly as it treated null.
         items = [
-            {
-                "id": str(r.id),
-                "display_name": r.display_name,
-                "pad_type": r.pad_type,
-                "folder": r.folder,
-                "tags": list(r.tags or []),
-                "is_scratch": bool(r.is_scratch),
-                "workspace_id": str(r.workspace_id) if r.workspace_id else None,
-                "updated_at": r.updated_at.isoformat() if r.updated_at else None,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
-            }
-            for r in rows
+            {k: v for k, v in serialize_pad(row).items() if v is not None}
+            for row in page
         ]
         next_cursor = None
-        if has_more and rows:
-            last = rows[-1]
-            next_cursor = f"{last.updated_at.isoformat()}|{last.id}"
-        return {"items": items, "next_cursor": next_cursor, "has_more": has_more}
+        if has_more and page:
+            next_cursor = self._encode_cursor(
+                sort, self._cursor_values(sort, page[-1])
+            )
+        result = {"items": items, "next_cursor": next_cursor, "has_more": has_more}
+        if with_total:
+            total_stmt = select(func.count()).select_from(
+                self._readable_ids_union(user_id, filters)
+            )
+            result["total"] = int(
+                (await self.session.execute(total_stmt)).scalar_one()
+            )
+        return result
+
+    async def library_summary(
+        self,
+        user_id: UUID,
+        *,
+        workspace_id: Optional[UUID] = None,
+        cap: int = 1000,
+    ) -> dict:
+        """Counters for the dashboard/sidebar chrome, aggregated in SQL.
+
+        Total, per-folder counts (``folder: null`` is the root),
+        per-tag counts and the saved (read-later) count, over the
+        exact readable boundary. Folder/tag lists are capped at
+        ``cap`` entries with an honest ``truncated`` flag: the
+        response is O(distinct folders/tags), never O(pads), so
+        boot stays bounded however large the library grows.
+        """
+        cap = max(1, min(cap, 1000))
+        readable_ids = self._readable_ids_union(
+            user_id,
+            [PadStore.workspace_id == workspace_id]
+            if workspace_id is not None else [],
+        )
+        # Only the aggregated columns: selecting the entity would
+        # drag ``data`` through the subquery for a counter.
+        base = select(PadStore.id, PadStore.folder, PadStore.tags).join(
+            readable_ids, readable_ids.c.id == PadStore.id
+        ).subquery()
+
+        totals = (await self.session.execute(
+            select(
+                func.count().label("total"),
+                func.count().filter(
+                    base.c.tags.any("read-later")
+                ).label("saved"),
+            ).select_from(base)
+        )).one()
+
+        folder_rows = (await self.session.execute(
+            select(
+                case(
+                    (or_(base.c.folder.is_(None), base.c.folder == ""), None),
+                    else_=base.c.folder,
+                ).label("folder"),
+                func.count().label("count"),
+            )
+            .select_from(base)
+            .group_by("folder")
+            .order_by(func.lower(case(
+                (or_(base.c.folder.is_(None), base.c.folder == ""), None),
+                else_=base.c.folder,
+            )).asc().nulls_last())
+            .limit(cap + 1)
+        )).all()
+
+        tag_value = func.unnest(base.c.tags).label("tag")
+        tag_rows = (await self.session.execute(
+            select(tag_value, func.count().label("count"))
+            .select_from(base)
+            .group_by("tag")
+            .order_by(func.count().desc(), func.lower(tag_value).asc())
+            .limit(cap + 1)
+        )).all()
+
+        return {
+            "total": int(totals.total),
+            "saved_count": int(totals.saved),
+            "folders": [
+                {"folder": row.folder, "count": int(row.count)}
+                for row in folder_rows[:cap]
+            ],
+            "folders_truncated": len(folder_rows) > cap,
+            "tags": [
+                {"tag": row.tag, "count": int(row.count)}
+                for row in tag_rows[:cap]
+            ],
+            "tags_truncated": len(tag_rows) > cap,
+        }
 
     async def list_capture_destinations(
         self, principal: Principal, *, limit: int = 100

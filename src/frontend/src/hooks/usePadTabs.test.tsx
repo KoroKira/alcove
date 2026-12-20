@@ -52,12 +52,15 @@ describe('usePadTabs pad creation', () => {
     const serverPads = [existingPad];
     const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
       const url = String(input);
-      if (url === '/api/users/me') {
+      if (url.startsWith('/api/users/me')) {
         return Promise.resolve(response({
           pads: serverPads,
           folders: ['Projects'],
           last_selected_pad: 'pad-existing',
         }));
+      }
+      if (url.startsWith('/api/pad/index')) {
+        return Promise.resolve(response({ items: serverPads, next_cursor: null, has_more: false }));
       }
       if (url === '/api/pad/new') return create.promise;
       throw new Error(`Unexpected request: ${url}`);
@@ -98,8 +101,11 @@ describe('usePadTabs pad creation', () => {
   it('removes the optimistic pad and restores selection when creation fails', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url === '/api/users/me') {
+      if (url.startsWith('/api/users/me')) {
         return response({ pads: [existingPad], folders: ['Projects'], last_selected_pad: 'pad-existing' });
+      }
+      if (url.startsWith('/api/pad/index')) {
+        return Promise.resolve(response({ items: [existingPad], next_cursor: null, has_more: false }));
       }
       if (url === '/api/pad/new') return response({ detail: 'Creation failed' }, 503);
       throw new Error(`Unexpected request: ${url}`);
@@ -135,8 +141,11 @@ describe('usePadTabs pad creation', () => {
     const serverPads = [existingPad];
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url === '/api/users/me') {
+      if (url.startsWith('/api/users/me')) {
         return response({ pads: serverPads, folders: ['Projects', 'Journal'], last_selected_pad: 'pad-existing' });
+      }
+      if (url.startsWith('/api/pad/index')) {
+        return Promise.resolve(response({ items: serverPads, next_cursor: null, has_more: false }));
       }
       if (url === '/api/pad/daily') return response(dailyPad);
       throw new Error(`Unexpected request: ${url}`);
@@ -161,8 +170,11 @@ describe('usePadTabs pad creation', () => {
     localStorage.setItem('alcove-workspace-scope', 'ws-42');
     const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
       const url = String(input);
-      if (url === '/api/users/me') {
+      if (url.startsWith('/api/users/me')) {
         return Promise.resolve(response({ pads: [existingPad], folders: [], last_selected_pad: 'pad-existing' }));
+      }
+      if (url.startsWith('/api/pad/index')) {
+        return Promise.resolve(response({ items: [existingPad], next_cursor: null, has_more: false }));
       }
       if (url === '/api/pad/new') return Promise.resolve(response(createdPad));
       throw new Error(`Unexpected request: ${url}`);
@@ -183,8 +195,11 @@ describe('usePadTabs pad creation', () => {
     const titledPad = { ...createdPad, display_name: 'Idée marmotte' };
     const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
       const url = String(input);
-      if (url === '/api/users/me') {
+      if (url.startsWith('/api/users/me')) {
         return Promise.resolve(response({ pads: [existingPad], folders: [], last_selected_pad: 'pad-existing' }));
+      }
+      if (url.startsWith('/api/pad/index')) {
+        return Promise.resolve(response({ items: [existingPad], next_cursor: null, has_more: false }));
       }
       if (url === '/api/pad/new') return Promise.resolve(response(titledPad));
       throw new Error(`Unexpected request: ${url}`);
@@ -211,8 +226,14 @@ describe('usePadTabs honest failure feedback', () => {
     const serverPads = [{ ...existingPad }];
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url === '/api/users/me') {
+      if (url.startsWith('/api/users/me')) {
         return response({ pads: serverPads, folders: [], last_selected_pad: 'pad-existing' });
+      }
+      if (url.startsWith('/api/pad/index')) {
+        return response({ items: serverPads, next_cursor: null, has_more: false });
+      }
+      if (url.startsWith('/api/pad/index')) {
+        return Promise.resolve(response({ items: serverPads, next_cursor: null, has_more: false }));
       }
       const forced = fail(url, init);
       if (forced) return forced;
@@ -255,7 +276,7 @@ describe('usePadTabs honest failure feedback', () => {
     ['theme', 'sidebar.padThemeFailed', (r: ReturnType<typeof usePadTabs>) => r.updateTheme({ padId: 'pad-existing', theme: 'dark' })],
   ])('announces a failed %s instead of rolling back silently', async (_name, key, run) => {
     const { result, unmount, queryClient } = await setup(url =>
-      url === '/api/users/me' ? null : response({}, 500));
+      url.startsWith('/api/users/me') ? null : response({}, 500));
     act(() => run(result.current));
     await waitFor(() => expect(toastText()).toContain(key));
     expect(toastText()).toContain('HTTP 500');

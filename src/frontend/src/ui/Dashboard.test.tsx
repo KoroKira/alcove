@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Dashboard from './Dashboard';
+import { clearPadLibraryCache } from '../lib/padLibrary';
 import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
 
 vi.mock('react-i18next', () => ({
@@ -59,8 +60,94 @@ const previewsPayload = {
   },
 };
 
+
+// Boot paginé (2026-12-20): the dashboard reads server pages +
+// library-summary; this mock serves them from the rendered tabs,
+// applying the same filters the SQL would.
+let currentTabs: Tab[] = [];
+let mockEmptyIds: string[] = [];
+function summaryOf(t: Tab) {
+  return {
+    id: t.id, display_name: t.title, owner_id: t.ownerId,
+    sharing_policy: t.sharingPolicy, pad_type: t.padType,
+    created_at: t.createdAt, updated_at: t.updatedAt,
+    folder: t.folder ?? null, tags: t.tags ?? [],
+    is_scratch: t.isScratch ?? false, theme: t.theme ?? null,
+    source_url: t.sourceUrl ?? null, source_type: t.sourceType ?? null,
+    source_author: t.sourceAuthor ?? null,
+    source_transform: t.sourceTransform ?? null,
+    ingested_at: t.ingestedAt ?? null,
+  };
+}
+function libraryPayload(url: string) {
+  const params = new URLSearchParams(url.split('?')[1] || '');
+  if (url.includes('/library-summary')) {
+    const folders = new Map<string | null, number>();
+    const tags = new Map<string, number>();
+    currentTabs.forEach(t => {
+      folders.set(t.folder ?? null, (folders.get(t.folder ?? null) ?? 0) + 1);
+      (t.tags ?? []).forEach(tag => tags.set(tag, (tags.get(tag) ?? 0) + 1));
+    });
+    return {
+      total: currentTabs.length,
+      saved_count: currentTabs.filter(t => t.tags?.includes('read-later')).length,
+      folders: [...folders].map(([folder, count]) => ({ folder, count })),
+      folders_truncated: false,
+      tags: [...tags].map(([tag, count]) => ({ tag, count })),
+      tags_truncated: false,
+    };
+  }
+  let rows = [...currentTabs];
+  const ids = params.get('ids');
+  if (ids) rows = rows.filter(t => ids.split(',').includes(t.id));
+  const titleQuery = params.get('title_query');
+  if (titleQuery) rows = rows.filter(t => t.title.toLowerCase().includes(titleQuery.toLowerCase()));
+  const tag = params.get('tag');
+  if (tag) rows = rows.filter(t => t.tags?.includes(tag));
+  const status = params.get('status');
+  if (status === 'saved') rows = rows.filter(t => t.tags?.includes('read-later'));
+  if (status === 'empty') rows = rows.filter(t => mockEmptyIds.includes(t.id));
+  if (status === 'ready') rows = rows.filter(t => !mockEmptyIds.includes(t.id));
+  const folder = params.get('folder');
+  if (folder === '__none') rows = rows.filter(t => !t.folder);
+  else if (folder) rows = rows.filter(t => t.folder === folder);
+  const padType = params.get('pad_type');
+  if (padType) rows = rows.filter(t => t.padType === padType);
+  const sort = params.get('sort') || 'updated';
+  rows.sort((a, b) =>
+    sort === 'name' ? a.title.localeCompare(b.title)
+    : sort === 'created' ? b.createdAt.localeCompare(a.createdAt)
+    : sort === 'type' ? String(a.padType).localeCompare(String(b.padType)) || b.updatedAt.localeCompare(a.updatedAt)
+    : b.updatedAt.localeCompare(a.updatedAt));
+  const limit = Number(params.get('limit') || 100);
+  const offset = Number(params.get('cursor') || 0);
+  const page = rows.slice(offset, offset + limit);
+  return {
+    items: page.map(summaryOf),
+    next_cursor: offset + limit < rows.length ? String(offset + limit) : null,
+    has_more: offset + limit < rows.length,
+    ...(params.get('with_total') === '1' ? { total: rows.length } : {}),
+  };
+}
+function mockDashboardApi() {
+  currentTabs = [];
+  mockEmptyIds = previewsPayload.empty;
+  clearPadLibraryCache();
+  apiFetch.mockReset();
+  apiFetch.mockImplementation((url: string) =>
+    Promise.resolve({
+      ok: true,
+      json: async () => (url.includes('/previews') ? previewsPayload
+        : url.includes('/pad/index') || url.includes('/library-summary') ? libraryPayload(url)
+        : { counts: {} }),
+    }),
+  );
+}
+
 const onNewCanvas = vi.fn();
 function renderDashboard(tabs: Tab[]) {
+  currentTabs = tabs;
+  clearPadLibraryCache();
   return render(
     <Dashboard
       tabs={tabs}
@@ -75,13 +162,7 @@ function renderDashboard(tabs: Tab[]) {
 
 describe('Dashboard card mini-previews (anti-slop)', () => {
   beforeEach(() => {
-    apiFetch.mockReset();
-    apiFetch.mockImplementation((url: string) =>
-      Promise.resolve({
-        ok: true,
-        json: async () => (url.includes('/previews') ? previewsPayload : { counts: {} }),
-      }),
-    );
+    mockDashboardApi();
   });
 
   it('offers the blank drawing page as a header gesture, no template imposed', async () => {
@@ -134,10 +215,7 @@ describe('Dashboard card mini-previews (anti-slop)', () => {
 // announced, and no interactive element nested inside the card button.
 describe("Dashboard accessibility", () => {
   beforeEach(() => {
-    apiFetch.mockReset();
-    apiFetch.mockImplementation((url: string) =>
-      Promise.resolve({ ok: true, json: async () => (url.includes("/previews") ? previewsPayload : { counts: {} }) }),
-    );
+    mockDashboardApi();
   });
 
   it("exposes a labelled region, an h1 and a labelled search field", () => {
@@ -161,13 +239,7 @@ describe("Dashboard accessibility", () => {
 
 describe('Dashboard workspace empty state (#62)', () => {
   beforeEach(() => {
-    apiFetch.mockReset();
-    apiFetch.mockImplementation((url: string) =>
-      Promise.resolve({
-        ok: true,
-        json: async () => (url.includes('/previews') ? previewsPayload : { counts: {} }),
-      }),
-    );
+    mockDashboardApi();
     localStorage.clear();
   });
 
@@ -202,13 +274,7 @@ describe('Dashboard workspace empty state (#62)', () => {
 describe('Dashboard full-text search', () => {
   beforeEach(() => {
     localStorage.clear();
-    apiFetch.mockReset();
-    apiFetch.mockImplementation((url: string) =>
-      Promise.resolve({
-        ok: true,
-        json: async () => (url.includes('/previews') ? previewsPayload : { counts: {} }),
-      }),
-    );
+    mockDashboardApi();
     apiSearch.mockReset();
   });
 
@@ -269,13 +335,7 @@ describe('Dashboard full-text search', () => {
 
 describe('Dashboard first load (2026-12-18 reload regression)', () => {
   beforeEach(() => {
-    apiFetch.mockReset();
-    apiFetch.mockImplementation((url: string) =>
-      Promise.resolve({
-        ok: true,
-        json: async () => (url.includes('/previews') ? previewsPayload : { counts: {} }),
-      }),
-    );
+    mockDashboardApi();
   });
 
   it('shows skeletons while pads load, never "no results"', () => {
@@ -316,10 +376,15 @@ describe('Dashboard bounded previews', () => {
 
   function mockBoundedPreviews(emptyAll: string[] = []) {
     previewUrls.length = 0;
+    mockEmptyIds = emptyAll;
     apiFetch.mockReset();
     apiFetch.mockImplementation((url: string) => {
       if (!url.includes('/previews')) {
-        return Promise.resolve({ ok: true, json: async () => ({ counts: {} }) });
+        return Promise.resolve({
+          ok: true,
+          json: async () => (url.includes('/pad/index') || url.includes('/library-summary')
+            ? libraryPayload(url) : { counts: {} }),
+        });
       }
       previewUrls.push(url);
       const params = new URLSearchParams(url.split('?')[1] || '');
@@ -365,7 +430,7 @@ describe('Dashboard bounded previews', () => {
     expect(previewUrls).toHaveLength(1);
     expect(requestedIds(previewUrls[0]!)).toHaveLength(150);
     expect(requestedIds(previewUrls[0]!)).not.toContain('pad-159');
-    expect(previewUrls[0]!).toContain('include_empty=1');
+    expect(previewUrls[0]!).not.toContain('include_empty');
 
     fireEvent.click(screen.getByText('dashboard.showMore:10'));
     await waitFor(() => expect(screen.getAllByText('Extrait pad-159').length).toBeGreaterThan(0));
@@ -399,7 +464,7 @@ describe('Dashboard bounded previews', () => {
     expect(requestedIds(last)).toEqual(['kanban-rare']);
   });
 
-  it('drives the empty status filter from empty_all', async () => {
+  it('drives the empty status filter from the server page', async () => {
     mockBoundedPreviews(['empty-1']);
     renderDashboard([
       tab({ id: 'doc-1', title: 'Pleine', padType: 'document' }),
@@ -412,7 +477,8 @@ describe('Dashboard bounded previews', () => {
     fireEvent.click(screen.getByRole('option', { name: 'dashboard.filterStatusEmpty' }));
     await waitFor(() => expect(screen.queryByText('Pleine')).toBeNull());
     expect(screen.getAllByText('Vide').length).toBeGreaterThan(0);
-    // Both cards were already fetched: filtering refetches nothing.
-    expect(previewUrls).toHaveLength(1);
+    // The empty filter is a server page now; previews stay bounded
+    // to rendered cards and never ask for the global empty list.
+    expect(previewUrls.every(u => !u.includes('include_empty'))).toBe(true);
   });
 });
