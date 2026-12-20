@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import TabContextMenu from './TabContextMenu';
 import { ToastProvider } from './primitives';
@@ -64,5 +64,29 @@ describe('TabContextMenu share entry (#63)', () => {
     // Leave entry renders immediately; share must never appear.
     expect(await screen.findByText('contextMenu.leave')).toBeInTheDocument();
     expect(screen.queryByText('contextMenu.share')).toBeNull();
+  });
+});
+
+describe('TabContextMenu create in folder (#346)', () => {
+  it('offers drawing/document in the pad folder instead of the root gesture', () => {
+    const onNewDrawing = vi.fn();
+    const onNewDrawingInFolder = vi.fn();
+    const onNewDocumentInFolder = vi.fn();
+    setup({
+      currentFolder: 'Maker',
+      onNewDrawing,
+      onNewDrawingInFolder,
+      onNewDocumentInFolder,
+    });
+    expect(screen.queryByText('create.blankDrawing')).toBeNull();
+    fireEvent.click(screen.getByText(/contextMenu\.newDrawingInFolder/));
+    expect(onNewDrawingInFolder).toHaveBeenCalledTimes(1);
+    expect(onNewDrawing).not.toHaveBeenCalled();
+  });
+
+  it('keeps the root blank drawing entry for unfiled pads', () => {
+    setup({ onNewDrawing: vi.fn() });
+    expect(screen.getByText('create.blankDrawing')).toBeInTheDocument();
+    expect(screen.queryByText(/contextMenu\.newDrawingInFolder/)).toBeNull();
   });
 });

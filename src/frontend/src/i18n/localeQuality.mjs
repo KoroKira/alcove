@@ -8,7 +8,7 @@
  *   - broken braces, replacement chars, TODO markers, "..." for "…"
  *   - punctuation and spacing rules per locale (es inverted marks,
  *     zh full-width punctuation and mainland quotes, fr space before :;!?)
- *   - product terms drifting (Alcove, pad/Pads, Canvas/Kanban/Gantt/LaTeX)
+ *   - product terms drifting (Alcove, pad/Pads, drawing page/Kanban/Gantt/LaTeX)
  *   - strings left identical to English outside the reviewed allowlist
  *   - aberrant length ratios and dropped sentences (truncated translations)
  *   - plural _one/_other pairs collapsing where the locale distinguishes them
@@ -16,8 +16,11 @@
  * Glossary (see docs/i18n-glossary.md for the full table):
  *   Alcove stays "Alcove" everywhere; the generic noun is lowercase "pad"
  *   (plural "pads", group label "Pads") in fr/en/es/zh-CN, "Pad/Pads" in de.
- *   Type names Canvas/Kanban/Gantt/LaTeX stay in fr/en/de/es; zh-CN uses
- *   画布/看板/甘特图/LaTeX. es: tarjetas (flashcards), espacio de trabajo
+ *   The canvas pad type is user-facing "drawing page" (#345:
+ *   Page de dessin / Drawing page / Zeichenseite / Página de
+ *   dibujo / 绘图页); "canvas" stays only the technical
+ *   pad_type/API/MCP identifier. Kanban/Gantt/LaTeX stay in
+ *   fr/en/de/es; zh-CN uses 看板/甘特图/LaTeX. es: tarjetas (flashcards), espacio de trabajo
  *   (workspace), etiquetas (tags). zh-CN: 闪卡, 工作区, 标签, 草稿 (scratch).
  *
  * Run it standalone:  node scripts/check-i18n-quality.mjs
@@ -43,7 +46,7 @@ export const IDENTICAL_TO_EN_ALLOWLIST = {
   'Markdown · wikilinks · KaTeX · Mermaid': ['fr', 'es'],
   'Transcription (Whisper)': ['fr'], 'Knowledge Hub (⌘D)': ['fr', 'de'],
   // Product type names / group labels kept across locales (glossary)
-  Canvas: ['fr', 'de', 'es'], Kanban: ['fr', 'de', 'es'],
+  Kanban: ['fr', 'de', 'es'],
   Gantt: ['fr', 'de', 'es'], Pads: '*',
   '{{count}} pad': ['fr', 'es'], '{{count}} pads': ['fr', 'es'],
   '{{count}} pad(s)': ['fr', 'es'],
@@ -97,12 +100,12 @@ export const SENTENCE_MERGE_ALLOWLIST = new Set([
 
 /** Pad type labels pinned by the glossary, per locale. */
 export const TYPE_LABELS = {
-  'templates.padType_canvas': { fr: 'Canvas', en: 'Canvas', de: 'Canvas', es: 'Canvas', 'zh-CN': '画布' },
+  'templates.padType_canvas': { fr: 'Page de dessin', en: 'Drawing page', de: 'Zeichenseite', es: 'Página de dibujo', 'zh-CN': '绘图页' },
   'templates.padType_kanban': { fr: 'Kanban', en: 'Kanban', de: 'Kanban', es: 'Kanban', 'zh-CN': '看板' },
   'templates.padType_gantt': { fr: 'Gantt', en: 'Gantt', de: 'Gantt', es: 'Gantt', 'zh-CN': '甘特图' },
   'templates.padType_latex': { fr: 'LaTeX', en: 'LaTeX', de: 'LaTeX', es: 'LaTeX', 'zh-CN': 'LaTeX' },
-  'dashboard.typeCanvas': { fr: 'Canvas', en: 'Canvas', de: 'Canvas', es: 'Canvas', 'zh-CN': '画布' },
-  'shortcuts.canvas': { fr: 'Canvas', en: 'Canvas', de: 'Canvas', es: 'Canvas', 'zh-CN': '画布' },
+  'dashboard.typeCanvas': { fr: 'Page de dessin', en: 'Drawing page', de: 'Zeichenseite', es: 'Página de dibujo', 'zh-CN': '绘图页' },
+  'shortcuts.canvas': { fr: 'Page de dessin', en: 'Drawing page', de: 'Zeichenseite', es: 'Página de dibujo', 'zh-CN': '绘图页' },
   'dashboard.pads': { fr: 'Pads', en: 'Pads', de: 'Pads', es: 'Pads', 'zh-CN': 'Pads' },
   'command.groupPads': { fr: 'Pads', en: 'Pads', de: 'Pads', es: 'Pads', 'zh-CN': 'Pads' },
 };

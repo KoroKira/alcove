@@ -693,6 +693,44 @@
   flex-shrink: 0;
 }
 
+/* #346 folder creation menu: matte surface, violet only on hover. */
+.pad-sidebar__folder-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--ap-z-overlay) - 1);
+}
+.pad-sidebar__folder-menu {
+  position: fixed;
+  z-index: var(--ap-z-overlay);
+  min-width: 220px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--ap-bg1);
+  border: 1px solid var(--ap-bg3);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ap-text0);
+    font-family: inherit;
+    font-size: var(--ap-text-sm, 13px);
+    text-align: left;
+    cursor: pointer;
+    &:hover:not(:disabled), &:focus-visible {
+      background: color-mix(in srgb, var(--ap-accent) 12%, transparent);
+      outline: none;
+    }
+    &:disabled { opacity: 0.55; cursor: default; }
+    svg { color: var(--ap-accent); flex-shrink: 0; }
+  }
+}
+
 /* Pads inside a folder are indented under their header. */
 .pad-sidebar__item--in-folder { padding-left: 24px; }
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PadSidebar from './PadSidebar';
@@ -531,5 +531,94 @@ describe('PadSidebar folder rename/delete', () => {
     expect(screen.queryByRole('button', { name: 'sidebar.deleteFolderNamed' })).toBeNull();
     // Sharing management stays available for that folder.
     expect(screen.getByRole('button', { name: 'sidebar.shareFolder' })).toBeInTheDocument();
+  });
+});
+
+describe('PadSidebar create in folder (#346)', () => {
+  function renderSidebar(overrides: Partial<React.ComponentProps<typeof PadSidebar>> = {}) {
+    return render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <PadSidebar {...baseProps(overrides)} />
+        </ConfirmProvider>
+      </ToastProvider>,
+    );
+  }
+
+  afterEach(() => localStorage.removeItem('alcove-workspace-scope'));
+
+  it('creates a drawing page and a document in the folder home workspace', async () => {
+    const onNewCanvasInFolder = vi.fn(async () => null);
+    const onNewDocumentInFolder = vi.fn(async () => null);
+    renderSidebar({
+      tabs: [tab({ folder: 'Maker', workspaceId: 'ws-home' })],
+      folders: ['Maker'],
+      onNewCanvasInFolder,
+      onNewDocumentInFolder,
+    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'sidebar.createInFolder' }));
+    await user.click(screen.getByRole('menuitem', { name: /sidebar\.newDrawingHere/ }));
+    expect(onNewCanvasInFolder).toHaveBeenCalledWith('Maker', 'ws-home');
+
+    await user.click(screen.getByRole('button', { name: 'sidebar.createInFolder' }));
+    await user.click(screen.getByRole('menuitem', { name: /sidebar\.newDocumentHere/ }));
+    expect(onNewDocumentInFolder).toHaveBeenCalledWith('Maker', 'ws-home');
+  });
+
+  it('opens the same menu on folder right-click', async () => {
+    const onNewCanvasInFolder = vi.fn(async () => null);
+    renderSidebar({
+      tabs: [tab({ folder: 'Maker', workspaceId: 'ws-home' })],
+      folders: ['Maker'],
+      onNewCanvasInFolder,
+      onNewDocumentInFolder: vi.fn(async () => null),
+    });
+    fireEvent.contextMenu(document.querySelector('.pad-sidebar__folder-header') as Element);
+    expect(screen.getByRole('menuitem', { name: /sidebar\.newDrawingHere/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /sidebar\.newDocumentHere/ })).toBeInTheDocument();
+  });
+
+  it('uses the active workspace filter as the folder home', async () => {
+    localStorage.setItem('alcove-workspace-scope', 'ws-filter');
+    const onNewCanvasInFolder = vi.fn(async () => null);
+    renderSidebar({
+      tabs: [tab({ folder: 'Maker', workspaceId: 'ws-other' })],
+      folders: ['Maker'],
+      onNewCanvasInFolder,
+      onNewDocumentInFolder: vi.fn(async () => null),
+    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'sidebar.createInFolder' }));
+    await user.click(screen.getByRole('menuitem', { name: /sidebar\.newDrawingHere/ }));
+    expect(onNewCanvasInFolder).toHaveBeenCalledWith('Maker', 'ws-filter');
+  });
+
+  it('refuses explicitly when the folder spans several workspaces in Tous', async () => {
+    const onNewCanvasInFolder = vi.fn(async () => null);
+    renderSidebar({
+      tabs: [
+        tab({ id: 'pad-1', folder: 'Maker', workspaceId: 'ws-1' }),
+        tab({ id: 'pad-2', title: 'Autre', folder: 'Maker', workspaceId: 'ws-2' }),
+      ],
+      folders: ['Maker'],
+      onNewCanvasInFolder,
+      onNewDocumentInFolder: vi.fn(async () => null),
+    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'sidebar.createInFolder' }));
+    await user.click(screen.getByRole('menuitem', { name: /sidebar\.newDrawingHere/ }));
+    expect(onNewCanvasInFolder).not.toHaveBeenCalled();
+    expect(await screen.findByText(/sidebar\.folderMultiWorkspace/)).toBeInTheDocument();
+  });
+
+  it('offers no creation in a folder that only holds shared pads', () => {
+    renderSidebar({
+      tabs: [tab({ folder: 'Partagé', ownerId: 'user-2', workspaceId: 'ws-2' })],
+      folders: [],
+      onNewCanvasInFolder: vi.fn(async () => null),
+      onNewDocumentInFolder: vi.fn(async () => null),
+    });
+    expect(screen.queryByRole('button', { name: 'sidebar.createInFolder' })).toBeNull();
   });
 });

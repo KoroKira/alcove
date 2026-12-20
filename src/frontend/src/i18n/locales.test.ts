@@ -51,3 +51,36 @@ describe('anti-slop: no colour emoji in UI strings', () => {
     });
   }
 });
+
+describe('drawing vocabulary (#345)', () => {
+  // Every user-facing string says "drawing page" in its language;
+  // "canvas" survives only as the technical pad_type/API/MCP
+  // identifier, never as a UI word.
+  const drawingWord: Record<string, RegExp> = {
+    fr: /dessin/i,
+    en: /drawing/i,
+    de: /zeichen/i,
+    es: /dibujo/i,
+    'zh-CN': /绘图/,
+  };
+  const creationKeys = [
+    'sidebar.newCanvas', 'dashboard.newCanvas', 'command.newCanvas',
+    'command.nameCanvas', 'command.createCanvasNamed',
+    'dashboard.typeCanvas', 'command.typeCanvas',
+    'templates.galleryCanvas', 'templates.padType_canvas',
+    'sidebar.newDrawingHere', 'create.blankDrawing',
+  ];
+
+  for (const [code, tree] of Object.entries(locales)) {
+    it(`${code} creation surfaces say drawing, never canvas`, () => {
+      const flat = flatten(tree as Tree);
+      for (const key of creationKeys) {
+        expect(flat[key], `${code}:${key}`).toMatch(drawingWord[code] as RegExp);
+      }
+      for (const [key, value] of Object.entries(flat)) {
+        expect(value, `${code}:${key} = ${value}`)
+          .not.toMatch(/canvas|画布|leinwand|lienzo|canevas/i);
+      }
+    });
+  }
+});

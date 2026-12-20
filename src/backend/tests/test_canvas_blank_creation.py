@@ -67,7 +67,7 @@ async def test_legacy_endpoint_creates_blank_canvas_with_french_name(
         NewPadRequest(pad_type="canvas"), owner, integration_session, None
     )
     stored = await PadStore.get_by_id(integration_session, UUID(created["id"]))
-    assert stored.display_name == "Nouveau canvas"
+    assert stored.display_name == "Page de dessin"
     assert stored.data["elements"] == []
     assert stored.data["files"] == {}
     assert stored.data["appState"] == {str(owner.id): {}}

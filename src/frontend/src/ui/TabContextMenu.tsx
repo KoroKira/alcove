@@ -69,6 +69,11 @@ interface TabContextMenuProps {
   canShare?: boolean;
   /** Creation escape hatch: blank drawing page, no template. */
   onNewDrawing?: () => void;
+  /** #346: same gesture filed in this pad's folder (own pads only;
+      the caller resolves folder + home workspace). When present
+      they replace the root-level drawing entry: "ici" is explicit. */
+  onNewDrawingInFolder?: () => void;
+  onNewDocumentInFolder?: () => void;
 }
 
 // my-role answers cached briefly per pad: opening the menu twice in a
@@ -388,6 +393,8 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
   onToggleReadLater,
   canShare: canShareProp,
   onNewDrawing,
+  onNewDrawingInFolder,
+  onNewDocumentInFolder,
 }) => {
   const { t } = useTranslation();
   const confirm = useConfirm();
@@ -450,7 +457,19 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
   // Define menu items
   const menuItemsResult: ContextMenuItems = [];
 
-  if (onNewDrawing) {
+  if (onNewDrawingInFolder && currentFolder) {
+    menuItemsResult.push({
+      name: 'newDrawingInFolder',
+      label: t('contextMenu.newDrawingInFolder', { folder: currentFolder }),
+    });
+    if (onNewDocumentInFolder) {
+      menuItemsResult.push({
+        name: 'newDocumentInFolder',
+        label: t('contextMenu.newDocumentInFolder', { folder: currentFolder }),
+      });
+    }
+    menuItemsResult.push(CONTEXT_MENU_SEPARATOR);
+  } else if (onNewDrawing) {
     menuItemsResult.push({ name: 'newDrawing', label: t('create.blankDrawing') });
     menuItemsResult.push(CONTEXT_MENU_SEPARATOR);
   }
@@ -588,6 +607,8 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
       onClose={handleClose}
       interceptActions={{
         ...(onNewDrawing ? { newDrawing: () => { onClose(); onNewDrawing(); } } : {}),
+        ...(onNewDrawingInFolder ? { newDrawingInFolder: () => { onClose(); onNewDrawingInFolder(); } } : {}),
+        ...(onNewDocumentInFolder ? { newDocumentInFolder: () => { onClose(); onNewDocumentInFolder(); } } : {}),
         rename: () => { setEditValue(padName); setEditMode('rename'); },
         editTags: () => { setEditValue((currentTags || []).join(', ')); setEditMode('tags'); },
         sharePad: () => { setShareOpen(true); },
