@@ -34,9 +34,9 @@ const GanttPad = lazyWithRetry(() => import('./pad/GanttPad'), 'GanttPad');
 import type { GanttData } from './pad/GanttPad';
 const DatabasePad = lazyWithRetry(() => import('./pad/DatabasePad'), 'DatabasePad');
 import type { DatabaseData } from './pad/DatabasePad';
-import { apiFetch, apiV1 } from './api/client';
+import { apiFetch } from './api/client';
 import { useWorkspaceScope } from './hooks/useWorkspaceScope';
-import { filterByWorkspaceIds, setWorkspaceScope } from './lib/workspaceScope';
+import { setWorkspaceScope } from './lib/workspaceScope';
 import type { TextAnchor } from './lib/commentAnchors';
 import { isCommentsToggleVisible } from './lib/commentsToggleVisibility';
 import { shouldMountOnboarding } from './lib/onboardingGate';
@@ -171,37 +171,15 @@ function AppInner() {
     refetchTabs,
   } = usePadTabs(isAuthenticated);
 
-  // Workspace filter (#62 UI lot): null = Tous, the pad lists below get
-  // the exact legacy `tabs`. When a workspace is selected, the scoped
-  // backend read (GET /api/v1/pads?workspace_id=, readable boundary
-  // included) decides which pad ids belong to the view; the main
-  // /api/users/me list itself stays unscoped and open/selected pads
-  // are never closed or hidden from the editor by the filter.
+  // Workspace filter (#62, boot paginé 2026-12-20): null = Tous.
+  // The dashboard, sidebar and Cmd+K scope their own server pages
+  // by workspace_id; the shell-known tabs stay unscoped so the
+  // open/selected pad is never closed or hidden by the filter.
+  // The former scoped read (GET /api/v1/pads?workspace_id=) shipped
+  // every pad id of the workspace at boot -- O(library) again.
   const workspaceScope = useWorkspaceScope();
-  const [scopedPadIds, setScopedPadIds] = useState<ReadonlySet<string> | null>(null);
-  useEffect(() => {
-    if (!workspaceScope || !isAuthenticated) {
-      setScopedPadIds(null);
-      return;
-    }
-    let cancelled = false;
-    apiV1.listPads(workspaceScope)
-      .then(pads => {
-        if (!cancelled) setScopedPadIds(new Set(pads.map(pad => pad.id)));
-      })
-      .catch(() => {
-        // 404 = workspace deleted or membership revoked: fall back to
-        // Tous rather than an empty library. Other errors do the same
-        // (filter is a view, never a lock-out).
-        if (!cancelled) {
-          setScopedPadIds(null);
-          setWorkspaceScope(null);
-        }
-      });
-    return () => { cancelled = true; };
-  }, [workspaceScope, isAuthenticated, tabs.length]);
-  const visibleTabs = filterByWorkspaceIds(tabs, workspaceScope ? scopedPadIds : null);
-  const workspaceFiltered = Boolean(workspaceScope && scopedPadIds);
+  const visibleTabs = tabs;
+  const workspaceFiltered = Boolean(workspaceScope);
 
   const [excalidrawAPI, excalidrawRefCallback] = useCallbackRefState<ExcalidrawImperativeAPI>();
   const [trashOpen, setTrashOpen] = useState(false);
@@ -772,8 +750,8 @@ function AppInner() {
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [selectedTabId, tabs]);
 
-  const selectPadAndCloseGlobalViews = (id: string) => {
-    selectTab(id);
+  const selectPadAndCloseGlobalViews = (id: string, tab?: (typeof tabs)[number]) => {
+    selectTab(id, tab);
     closeGlobalViews();
     requestPadFocus(id);
   };
@@ -835,7 +813,7 @@ function AppInner() {
         isAuthenticated={isAuthenticated ?? false}
         isCreatingPad={isCreatingPad}
         {...(user?.id !== undefined ? { currentUserId: user.id } : {})}
-        onSelectPad={(id) => { selectTab(id); closeGlobalViews(); closeDrawerOnMobile(); requestPadFocus(id); }}
+        onSelectPad={(id, tab) => { selectTab(id, tab); closeGlobalViews(); closeDrawerOnMobile(); requestPadFocus(id); }}
         onNewNote={() => { setDocTemplateOpen(true); return Promise.resolve(null); }}
         onNewCanvas={createBlankCanvas}
         onNewKanban={() => createNewKanban()}
@@ -1228,7 +1206,7 @@ function AppInner() {
           onShowAllWorkspaces={() => setWorkspaceScope(null)}
           folders={folders}
           selectedTabId={selectedTabId ?? ''}
-          onSelectPad={(padId) => { selectTab(padId); setDashboardOpen(false); requestPadFocus(padId); }}
+          onSelectPad={(padId, tab) => { selectTab(padId, tab); setDashboardOpen(false); requestPadFocus(padId); }}
           onUnifiedAdd={() => setUnifiedAddOpen(true)}
           onNewCanvas={() => { void createBlankCanvas(); }}
           onCreateFromTemplate={handleCreateFromTemplate}

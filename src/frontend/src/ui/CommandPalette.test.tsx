@@ -125,7 +125,7 @@ describe('CommandPalette listbox semantics', () => {
     fireEvent.change(input, { target: { value: 'sprint' } });
     expect(screen.getAllByRole('group').length).toBeGreaterThan(0);
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(onSelectPad).toHaveBeenCalledWith('p-kan');
+    expect(onSelectPad).toHaveBeenCalledWith('p-kan', expect.objectContaining({ id: 'p-kan' }));
     expect(onClose).toHaveBeenCalled();
   });
 });

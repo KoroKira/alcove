@@ -42,8 +42,19 @@ async def get_user_info(
     response: Response,
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
+    slim: bool = False,
 ):
-    """Get the current user's information and their pads"""
+    """Get the current user's information and their pads.
+
+    ``?slim=1`` is the paginated-boot form (2026-12-20): identity,
+    folders and only the pads the shell itself needs before any
+    page loads -- the scratch pad and the last selected pad (the
+    pending-pad cookie above has already folded a shared pad into
+    the latter). The library itself pages through GET /pad/index
+    with counters from GET /pad/library-summary, so boot transfer
+    no longer grows with the library (54.7 MB at 100k pads before).
+    The default form is unchanged for existing clients.
+    """
     
     # Get the user from database to access last_selected_pad
     user_obj = await User.get_by_id(session, user.id)
@@ -92,8 +103,30 @@ async def get_user_info(
         "roles": user.roles
     }
     
-    # Get user's pad metadata
-    pads = await User.get_open_pads(session, user.id)
+    if slim:
+        from sqlalchemy import select as _select
+        from application.pads import PadQueryService
+
+        wanted = []
+        if user_obj and user_obj.last_selected_pad:
+            wanted.append(user_obj.last_selected_pad)
+        scratch_ids = list((await session.execute(
+            _select(PadStore.id).where(
+                PadStore.owner_id == user.id,
+                PadStore.is_scratch.is_(True),
+                PadStore.deleted_at.is_(None),
+            ).limit(5)
+        )).scalars().all())
+        for pad_id in scratch_ids:
+            if pad_id not in wanted:
+                wanted.append(pad_id)
+        page = await PadQueryService(session).list_pads_page(
+            user.id, pad_ids=wanted, limit=max(1, len(wanted)),
+        ) if wanted else {"items": []}
+        pads = page["items"]
+    else:
+        # Get user's pad metadata
+        pads = await User.get_open_pads(session, user.id)
     
     user_data = {
         **token_data,

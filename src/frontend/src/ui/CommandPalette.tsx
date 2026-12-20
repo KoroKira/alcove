@@ -9,6 +9,7 @@ import { fuzzyFilter, fuzzyScore } from '../lib/fuzzy';
 import { cleanSnippet } from '../lib/plainText';
 import { apiV1, type ApiSearchResult } from '../api/client';
 import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
+import { fetchPadPage } from '../lib/padLibrary';
 import { Kbd } from './primitives';
 import './CommandPalette.scss';
 
@@ -24,7 +25,7 @@ interface Command {
 
 interface Props {
   tabs: Tab[];
-  onSelectPad: (id: string) => void;
+  onSelectPad: (id: string, tab?: Tab) => void;
   onClose: () => void;
   onNewCanvas: () => void;
   onNewDocument: () => void;
@@ -111,6 +112,42 @@ const CommandPalette: React.FC<Props> = ({
     return () => clearTimeout(timer);
   }, [query, workspaceScope]);
 
+  // Title candidates from the server (boot paginé 2026-12-20):
+  // the palette no longer holds the whole library to fuzzy-rank,
+  // so a bounded title-substring page (<=50) plus the shell-known
+  // tabs feed the same fuzzy ranking. Exact-title existence (the
+  // create-from-search gate) is one bounded server check, not a
+  // scan of every title in memory.
+  const [titleCandidates, setTitleCandidates] = useState<Tab[] | null>(null);
+  const [exactTitleFor, setExactTitleFor] = useState<string | null>(null);
+  const titleRequestRef = useRef(0);
+  useEffect(() => {
+    const q = query.trim();
+    const requestId = ++titleRequestRef.current;
+    if (!q) {
+      setTitleCandidates(null);
+      setExactTitleFor(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetchPadPage({ workspaceId: workspaceScope, titleQuery: q, sort: 'updated', limit: 50 })
+        .then(page => {
+          if (requestId === titleRequestRef.current) setTitleCandidates(page.items);
+        })
+        .catch(() => {
+          if (requestId === titleRequestRef.current) setTitleCandidates(null);
+        });
+      fetchPadPage({ workspaceId: workspaceScope, titleExact: q, limit: 1 })
+        .then(page => {
+          if (requestId === titleRequestRef.current && page.items.length > 0) {
+            setExactTitleFor(q.toLowerCase());
+          }
+        })
+        .catch(() => { /* create gate falls back to known tabs */ });
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [query, workspaceScope]);
+
   const wrap = (fn: () => void) => () => { fn(); onClose(); };
 
   const commands: Command[] = [
@@ -159,8 +196,11 @@ const CommandPalette: React.FC<Props> = ({
   // Pads: fuzzy-rank by title when searching; otherwise show the most recently
   // updated first (a proper "jump to what I was working on" switcher). Scratch
   // pad always floats to the top of the recency list.
+  const candidateTabs = titleCandidates
+    ? [...titleCandidates, ...tabs.filter(tab => !titleCandidates.some(c => c.id === tab.id))]
+    : tabs;
   const matchedPads = q
-    ? fuzzyFilter(tabs, q, t => t.title).map(r => r.item).slice(0, 12)
+    ? fuzzyFilter(candidateTabs, q, t => t.title).map(r => r.item).slice(0, 12)
     : [...tabs]
         .sort((a, b) => {
           if (a.isScratch !== b.isScratch) return a.isScratch ? -1 : 1;
@@ -188,7 +228,8 @@ const CommandPalette: React.FC<Props> = ({
   // none), unless a pad already carries exactly that title. The title
   // is capped at the API's 100-char display-name limit.
   const createTitle = q.slice(0, 100).trimEnd();
-  const hasExactTitle = tabs.some(tab => tab.title.trim().toLowerCase() === q.toLowerCase());
+  const hasExactTitle = exactTitleFor === q.toLowerCase()
+    || candidateTabs.some(tab => tab.title.trim().toLowerCase() === q.toLowerCase());
   const createItems: Item[] = createTitle && !hasExactTitle
     ? [
         ...(onCreatePadWithTitle ? [{ kind: 'create' as const, padType: 'document' as const }] : []),
@@ -249,7 +290,7 @@ const CommandPalette: React.FC<Props> = ({
         else onCreatePadWithTitle?.(createTitle);
         onClose();
       }
-      else if (item.kind === 'pad') { onSelectPad(item.tab.id); onClose(); }
+      else if (item.kind === 'pad') { onSelectPad(item.tab.id, item.tab); onClose(); }
       else { onSelectPad(item.result.pad_id); onClose(); }
     }
   };
@@ -403,7 +444,7 @@ const CommandPalette: React.FC<Props> = ({
                   const tab = item.tab;
                   const meta = padTypeMeta(tab.padType);
                   return (
-                    <button key={tab.id} {...common} onClick={() => { onSelectPad(tab.id); onClose(); }}>
+                    <button key={tab.id} {...common} onClick={() => { onSelectPad(tab.id, tab); onClose(); }}>
                       <span className="command-palette__item-icon">{meta.icon}</span>
                       <span className="command-palette__item-label">{tab.title}</span>
                       <span className="command-palette__item-meta">
