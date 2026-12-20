@@ -21,7 +21,7 @@ an audit trail, and deliberately **no delete tool**.
 [Quick start](#quick-start) ·
 [Agents & MCP](#agents-first-native-mcp) · [Comparison](#how-it-compares) ·
 [Keyboard shortcuts](docs/SHORTCUTS.md) ·
-[Setup guide](SETUP.md) · [API](docs/API.md) · [Benchmark](docs/BENCHMARK.md) ·
+[Setup guide](SETUP.md) · [API](docs/API.md) ([OpenAPI](docs/openapi.v1.json)) · [Benchmark](docs/BENCHMARK.md) ·
 [Community themes](docs/THEMES.md) · [Français](README.fr.md)
 
 <picture>
