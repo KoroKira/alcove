@@ -55,6 +55,7 @@ const AccountDialog = lazyWithRetry(() => import('./ui/AccountDialog'), 'Account
 const SettingsDialog = lazyWithRetry(() => import('./ui/SettingsDialog'), 'SettingsDialog');
 const GraphView = lazyWithRetry(() => import('./ui/GraphView'), 'GraphView');
 import PadSidebar from './ui/PadSidebar';
+import MobilePadTitle from './ui/MobilePadTitle';
 import { ConfirmProvider, ToastProvider } from './ui/primitives';
 const TrashDialog = lazyWithRetry(() => import('./ui/TrashDialog'), 'TrashDialog');
 const PomodoroTimer = lazyWithRetry(() => import('./ui/PomodoroTimer'), 'PomodoroTimer');
@@ -312,6 +313,17 @@ function AppInner() {
     : selectedTab?.title,
   );
   const isStructuredMode = isDocumentMode || isKanbanMode || isGanttMode || isLatexMode || isDatabaseMode;
+  // Phone title bar (issue #117): with the sidebar drawer closed, an
+  // open structured pad showed no title at all on mobile. Rendered as
+  // the first row of each structured pad wrap; tapping it opens the
+  // file drawer to switch pads. Desktop keeps the sidebar context.
+  const mobilePadTitle = isMobile && selectedTab && !dashboardOpen ? (
+    <MobilePadTitle
+      title={selectedTab.title}
+      padType={selectedTab.padType ?? ''}
+      onOpenFiles={() => setSidebarCollapsed(false)}
+    />
+  ) : null;
   // Structured pads mount lazily like the canvas (perf lot
   // 2026-12-19): landing on the dashboard used to mount the selected
   // document/kanban underneath it, downloading Monaco (703 KB gzip)
@@ -964,7 +976,7 @@ function AppInner() {
 
       {/* ── Document pad — slides right of sidebar ── */}
       {isDocumentMode && structuredPadMounted && (
-        <div className="app-doc-wrap" style={{ left: focusMode ? 0 : sidebarWidth }}>
+        <div className="app-doc-wrap" style={{ left: focusMode ? 0 : sidebarWidth }}>{mobilePadTitle}
           <Suspense fallback={<PadLoading />}>
             <DocumentPad
               padId={selectedTabId}
@@ -1007,7 +1019,7 @@ function AppInner() {
 
       {/* ── Kanban pad ── */}
       {isKanbanMode && structuredPadMounted && selectedTabId && (
-        <div className="app-doc-wrap" style={{ left: sidebarWidth }}>
+        <div className="app-doc-wrap" style={{ left: sidebarWidth }}>{mobilePadTitle}
           {kanbanData && (
             <button
               type="button"
@@ -1028,7 +1040,7 @@ function AppInner() {
 
       {/* ── Gantt pad ── */}
       {isGanttMode && structuredPadMounted && selectedTabId && (
-        <div className="app-doc-wrap" style={{ left: sidebarWidth }}>
+        <div className="app-doc-wrap" style={{ left: sidebarWidth }}>{mobilePadTitle}
           {ganttData
             ? <Suspense fallback={<PadLoading />}><GanttPad padId={selectedTabId} data={ganttData} onDataChange={setGanttData} /></Suspense>
             : ganttLoadError ? <PadLoadError message={ganttLoadError} onRetry={retryGanttLoad} /> : <PadLoading />
@@ -1038,7 +1050,7 @@ function AppInner() {
 
       {/* ── Database pad (Table + Board views) ── */}
       {isDatabaseMode && structuredPadMounted && selectedTabId && (
-        <div className="app-doc-wrap" style={{ left: sidebarWidth }}>
+        <div className="app-doc-wrap" style={{ left: sidebarWidth }}>{mobilePadTitle}
           {databaseData
             ? <Suspense fallback={<PadLoading />}><DatabasePad padId={selectedTabId} data={databaseData} onDataChange={setDatabaseData} /></Suspense>
             : databaseLoadError ? <PadLoadError message={databaseLoadError} onRetry={retryDatabaseLoad} /> : <PadLoading />
@@ -1048,7 +1060,7 @@ function AppInner() {
 
       {/* ── LaTeX pad (rendered as DocumentPad with latex format) ── */}
       {isLatexMode && structuredPadMounted && selectedTabId && (
-        <div className="app-doc-wrap" style={{ left: sidebarWidth }}>
+        <div className="app-doc-wrap" style={{ left: sidebarWidth }}>{mobilePadTitle}
           <Suspense fallback={<PadLoading />}>
             <DocumentPad
               padId={selectedTabId}
