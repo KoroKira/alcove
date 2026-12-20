@@ -13,6 +13,7 @@ import ErrorBoundary from './src/ui/ErrorBoundary';
 import i18n, { ensureInitialLanguage } from './src/i18n';
 import { installVisualViewportVars } from './src/lib/visualViewport';
 import { installPreloadErrorRecovery } from './src/lib/staleBundleRecovery';
+import { installServiceWorkerAutoUpdate } from './src/lib/serviceWorkerUpdate';
 
 const queryClient = new QueryClient();
 
@@ -25,6 +26,12 @@ installVisualViewportVars();
 // loads with "Unable to preload CSS/JS ...". Recover with one
 // guarded automatic reload instead of the raw crash screen.
 installPreloadErrorRecovery();
+
+// Complete the autoUpdate contract the inline registration snippet
+// leaves unfinished: reload once when a new worker takes over, and
+// check for updates when a resumed PWA returns to the foreground.
+// Production only: dev purges service workers instead (below).
+if (!import.meta.env.DEV) installServiceWorkerAutoUpdate();
 
 // In dev, a service worker registered by a past *production* build persists on
 // this origin and will keep serving stale precached JS/CSS — which silently
