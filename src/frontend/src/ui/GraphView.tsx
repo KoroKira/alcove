@@ -6,16 +6,17 @@ import { api, apiV1 } from '../api/client';
 import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
 import { withWorkspaceScope } from '../lib/workspaceScope';
 import {
-  buildGraphLayout, clampScale,
+  buildGraphLayout, clampScale, nodeRadius,
   type GraphCluster, type GraphConcept, type GraphLayout, type GraphServerConcept, type PlacedNode,
 } from '../lib/graphLayout';
 import './GraphView.scss';
 
-// Readable graph (2026-12-19): deterministic clustered layout instead of
-// the random-seed force hairball. See lib/graphLayout.ts for the layout
-// itself; this component owns rendering (LOD labels, culling, focus),
-// gestures (pan / pinch / wheel / buttons, very wide zoom-out) and the
-// existing controls (search, timeline, colour groups).
+// Obsidian-like graph (2026-12-20): bounded deterministic force layout
+// (lib/graphLayout.ts), thin edges always visible, node size by degree,
+// hub/concept/theme labels from the opening fit with collision control,
+// orphans on the periphery (toggleable), free zoom-out. This component
+// owns rendering, gestures (pan / pinch / wheel / buttons / node drag
+// with the mouse) and the existing controls (search, timeline, groups).
 //
 // 3D was evaluated and rejected for this surface: at 5k+ pads it adds
 // occlusion and label projection problems, loses spatial memory on
@@ -32,7 +33,7 @@ interface Props {
 }
 
 const BRAND_VIOLET = '#534AB7';
-const MAX_LABELS_PER_FRAME = 140;
+const MAX_LABELS_PER_FRAME = 90;
 
 function themeVar(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
@@ -66,7 +67,8 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
   const fitScaleRef = useRef(0.3);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const gestureRef = useRef<{
-    mode: 'pan' | 'pinch';
+    mode: 'pan' | 'pinch' | 'node';
+    nodeId?: string | undefined;
     startX: number; startY: number; panX: number; panY: number;
     pinchDist: number; pinchScale: number; midX: number; midY: number;
     moved: boolean;
@@ -309,8 +311,13 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     const nodeColor = (n: PlacedNode): string => {
       const painted = groupColor(n);
       if (painted) return painted;
-      const hue = clusterById.get(n.clusterId)?.hue ?? 248;
-      return `hsl(${hue} 36% 54%)`;
+      const cluster = clusterById.get(n.clusterId);
+      // Colour is information: only real themes (>= 30 pads) carry a
+      // hue; hundreds of micro-communities in full colour is noise.
+      if (!cluster || cluster.count < 30 || cluster.labelKind === 'unlinked') {
+        return n.degree === 0 ? 'hsl(248 14% 52%)' : 'hsl(248 22% 64%)';
+      }
+      return `hsl(${cluster.hue} 38% 56%)`;
     };
 
     // Focus neighbourhood: pads kept at full strength, everything else
@@ -340,22 +347,20 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       (focusPadIds.size > 0 && focusPadIds.has(id)) || hoverPadIds.has(id);
     const anyEmphasis = focusPadIds.size > 0 || hoverPadIds.size > 0;
 
-    // Cluster discs + names (the map legend at wide zoom).
-    if (showClustersRef.current) {
-      for (const cluster of layout.clusters) {
-        const px = sx(cluster.cx);
-        const py = sy(cluster.cy);
-        const pr = cluster.radius * scale;
-        if (!inView(px, py, pr)) continue;
-        const isFocus = focusCluster?.id === cluster.id;
-        ctx.beginPath();
-        ctx.arc(px, py, Math.max(6, pr), 0, Math.PI * 2);
-        ctx.fillStyle = `hsla(${cluster.hue} 38% 52% / ${isFocus ? 0.13 : 0.05})`;
-        ctx.fill();
-        ctx.strokeStyle = `hsla(${cluster.hue} 38% 52% / ${isFocus ? 0.55 : 0.22})`;
-        ctx.lineWidth = isFocus ? 1.6 : 1;
-        ctx.stroke();
-      }
+    // No cluster discs (they read as a rectangle of bubbles on
+    // iPhone): themes are colour + name. Only a focused cluster
+    // gets a soft halo so its extent is visible on demand.
+    if (showClustersRef.current && focusCluster) {
+      const px = sx(focusCluster.cx);
+      const py = sy(focusCluster.cy);
+      const pr = Math.max(24, focusCluster.radius * scale);
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${focusCluster.hue} 38% 52% / 0.10)`;
+      ctx.fill();
+      ctx.strokeStyle = `hsla(${focusCluster.hue} 38% 52% / 0.5)`;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
     }
 
     // Edges. Semantic edges disappear at very wide zoom (the discs carry
@@ -369,7 +374,6 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         (hovered === a.id || hovered === b.id ||
           (currentFocus?.kind === 'pad' && (currentFocus.id === a.id || currentFocus.id === b.id)));
       if (edge.kind === 'semantic' && !showSemantic && !incident) continue;
-      if (edge.kind === 'semantic' && scale < 0.07 && !incident) continue;
       const ax = sx(a.x); const ay = sy(a.y); const bx = sx(b.x); const by = sy(b.y);
       if (!inView(ax, ay, 80) && !inView(bx, by, 80)) continue;
       ctx.beginPath();
@@ -384,14 +388,16 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         ctx.globalAlpha = 1;
         ctx.lineWidth = 1;
       } else if (edge.kind === 'wikilink') {
-        ctx.strokeStyle = `rgba(${textRgb},0.34)`;
-        ctx.globalAlpha = 1;
-        ctx.lineWidth = 1.1;
-      } else {
-        const alpha = 0.10 + 0.14 * Math.min(1, scale);
-        ctx.strokeStyle = `rgba(${textRgb},${alpha.toFixed(3)})`;
+        ctx.strokeStyle = `rgba(${textRgb},0.42)`;
         ctx.globalAlpha = 1;
         ctx.lineWidth = 1;
+      } else {
+        // Thin but always there, even at the opening fit: the web of
+        // links IS the Obsidian look Guilhem asked for.
+        const alpha = 0.23 + 0.13 * Math.min(1, scale);
+        ctx.strokeStyle = `rgba(${textRgb},${alpha.toFixed(3)})`;
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 0.8;
       }
       ctx.stroke();
       ctx.globalAlpha = 1;
@@ -432,8 +438,10 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       let alpha = 1;
       if (!matched) alpha = 0.14;
       else if (anyEmphasis && !isEmphasised) alpha = 0.22;
-      const baseR = Math.max(2.4, Math.min(6.5, 2.4 + Math.sqrt(n.degree) * 0.95));
-      const r = baseR * Math.max(0.42, Math.min(1.3, scale / 0.5)) * (hovered === n.id ? 1.5 : 1);
+      if (n.degree === 0) alpha = Math.min(alpha, 0.62);
+      const r = nodeRadius(n.degree)
+        * Math.max(0.62, Math.min(1.12, scale / 0.3))
+        * (hovered === n.id ? 1.45 : 1);
       ctx.globalAlpha = alpha;
       ctx.beginPath();
       ctx.arc(px, py, r, 0, Math.PI * 2);
@@ -454,18 +462,47 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       if (hovered === n.id || (currentFocus?.kind === 'pad' && currentFocus.id === n.id)) priority = 100;
       else if (search && matched) priority = 80 + n.degree;
       else if (isEmphasised && anyEmphasis) priority = 60 + n.degree;
-      else if (scale >= 1.6) priority = 20 + n.degree;
-      else if (scale >= 0.9 && n.degree >= 3) priority = 15 + n.degree;
-      else if (scale >= 0.45 && n.degree >= 6) priority = 10 + n.degree;
+      else if (scale >= 1.4) priority = 20 + n.degree;
+      else if (scale >= 0.7 && n.degree >= 3) priority = 15 + n.degree;
+      else if (scale >= 0.32 && n.degree >= 5) priority = 10 + n.degree;
+      else if (n.degree >= 7) priority = 8 + n.degree; // hubs named from the opening fit
       if (priority >= 0 && matched) labelCandidates.push({ n, px, py, priority });
     }
 
-    // Concept nodes: matte violet pills, label always (they are the
-    // shared subjects the user asked to see), sized by membership.
+    // Overlay labels (concepts, then themes, then hubs) share one
+    // collision set of screen rectangles: nothing overlaps, the
+    // biggest subjects win, budgets grow with zoom but never hit 0
+    // at the opening fit (the iPhone capture showed one label total).
+    const overlayRects: { x: number; y: number; w: number; h: number }[] = [];
+    const overlayFree = (x: number, y: number, w: number, h: number): boolean => {
+      for (const r of overlayRects) {
+        if (Math.abs(r.x - x) * 2 < r.w + w + 6 && Math.abs(r.y - y) * 2 < r.h + h + 4) return false;
+      }
+      overlayRects.push({ x, y, w, h });
+      return true;
+    };
+    // Pill placement with small deterministic nudges: big-theme
+    // centroids pile up near the centre, a pure reject loses most
+    // labels on iPhone (3 pills drawn for a budget of 7).
+    const overlayPlace = (x: number, y: number, w: number, h: number) => {
+      const offsets: [number, number][] = [
+        [0, 0], [0, -30], [0, 30], [-84, 0], [84, 0],
+        [-84, -30], [84, -30], [-84, 30], [84, 30], [0, -60], [0, 60],
+      ];
+      for (const [dx, dy] of offsets) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx - w / 2 < 4 || nx + w / 2 > width - 4 || ny < 14 || ny > height - 14) continue;
+        if (overlayFree(nx, ny, w, h)) return { x: nx, y: ny };
+      }
+      return null;
+    };
     if (showConceptsRef.current) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const conceptBudget = scale < fitScaleRef.current * 0.45 || (width < 640 && scale < 0.35) ? 0 : scale < 0.5 ? 10 : scale < 1.1 ? 24 : layout.concepts.length;
+      const conceptBudget = scale < fitScaleRef.current * 0.35 ? 3 : width < 640
+        ? (scale < 0.5 ? 7 : 14)
+        : (scale < 0.5 ? 16 : 26);
       const clusterNames = new Set(
         layout.clusters.map(c => (c.label || '').replace(/ \(\d+\)$/, '').toLowerCase()),
       );
@@ -483,9 +520,13 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         const label = `${concept.label} · ${concept.count}`;
         const w = ctx.measureText(label).width + 18;
         const h = 22;
+        const placed = active ? { x: px, y: py } : overlayPlace(px, py, w, h);
+        if (!placed) continue;
+        const pillX = placed.x;
+        const pillY = placed.y;
         ctx.globalAlpha = anyEmphasis && !active && focusConcept ? 0.35 : 1;
         ctx.beginPath();
-        ctx.roundRect(px - w / 2, py - h / 2, w, h, 11);
+        ctx.roundRect(pillX - w / 2, pillY - h / 2, w, h, 11);
         ctx.fillStyle = active ? accent : BRAND_VIOLET;
         ctx.fill();
         if (concept.kind === 'content') {
@@ -496,12 +537,12 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
           ctx.strokeStyle = 'rgba(255,255,255,0.85)';
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.roundRect(px - w / 2 + 2.5, py - h / 2 + 2.5, w - 5, h - 5, 9);
+          ctx.roundRect(pillX - w / 2 + 2.5, pillY - h / 2 + 2.5, w - 5, h - 5, 9);
           ctx.stroke();
           ctx.restore();
         }
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(label, px, py + 0.5);
+        ctx.fillText(label, pillX, pillY + 0.5);
         ctx.globalAlpha = 1;
       }
     }
@@ -511,21 +552,36 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     if (showClustersRef.current) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      const conceptNames = new Set(layout.concepts.map(c => c.label.toLowerCase()));
+      let unlinkedNamed = false;
       const named = [...layout.clusters]
+        .filter(c => c.count >= 12 || c.labelKind === 'unlinked')
         .sort((a, b) => b.count - a.count)
-        .slice(0, width < 640 ? 8 : 60);
+        .slice(0, width < 640 ? 26 : 70);
+      let clusterLabelsDrawn = 0;
+      const clusterBudget = width < 640 ? (scale < 0.5 ? 5 : 10) : (scale < 0.5 ? 12 : 26);
       for (const cluster of named) {
+        if (clusterLabelsDrawn >= clusterBudget) break;
+        if (!cluster.label) {
+          if (unlinkedNamed) continue;
+          unlinkedNamed = true;
+        } else if (conceptNames.has(cluster.label.replace(/ \(\d+\)$/, '').toLowerCase())) {
+          continue; // concept pill already says it
+        }
         const px = sx(cluster.cx);
-        const pr = cluster.radius * scale;
-        if (pr < (width < 640 ? 17 : 34)) continue;
-        const py = sy(cluster.cy) - pr + 14;
+        const py = sy(cluster.cy);
         if (!inView(px, py, 80)) continue;
         const name = cluster.label ?? t('graph.unlinked');
         ctx.font = `600 ${width < 640 ? 10.5 : 12}px system-ui, sans-serif`;
         const label = width < 640 ? name : `${name} · ${cluster.count}`;
         const w = ctx.measureText(label).width + 16;
+        const placedLabel = overlayPlace(px, py, w, 22);
+        if (!placedLabel) continue;
+        clusterLabelsDrawn++;
+        const labelX = placedLabel.x;
+        const labelY = placedLabel.y;
         ctx.beginPath();
-        ctx.roundRect(px - w / 2, py - 11, w, 22, 11);
+        ctx.roundRect(labelX - w / 2, labelY - 11, w, 22, 11);
         ctx.fillStyle = bg0;
         ctx.globalAlpha = 0.82;
         ctx.fill();
@@ -534,7 +590,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.fillStyle = text0;
-        ctx.fillText(label, px, py + 0.5);
+        ctx.fillText(label, labelX, labelY + 0.5);
       }
     }
 
@@ -546,15 +602,21 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     let drawn = 0;
     for (const candidate of labelCandidates) {
       if (drawn >= MAX_LABELS_PER_FRAME) break;
-      const cellX = Math.floor(candidate.px / 96);
-      const cellY = Math.floor(candidate.py / 20);
+      const cellX = Math.floor(candidate.px / 124);
+      const cellY = Math.floor(candidate.py / 23);
       const key = `${cellX},${cellY}`;
       if (candidate.priority < 60 && occupied.has(key)) continue;
+      if (candidate.priority < 60 && !overlayFree(candidate.px, candidate.py + 12, 84, 16)) continue;
       occupied.add(key);
       const { n, px, py } = candidate;
       ctx.font = `${candidate.priority >= 60 ? '600 ' : ''}11px system-ui, sans-serif`;
       ctx.fillStyle = candidate.priority >= 60 ? text0 : text2;
       const label = n.label.length > 26 ? `${n.label.slice(0, 24)}…` : n.label;
+      ctx.strokeStyle = bg0;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.75;
+      ctx.strokeText(label, px, py + 7);
+      ctx.globalAlpha = 1;
       ctx.fillText(label, px, py + 7);
       drawn++;
     }
@@ -639,11 +701,12 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       if (dist < bestDist) { best = n; bestDist = dist; }
     }
     if (best) return { kind: 'pad', id: best.id };
-    if (showClustersRef.current && scale < fitScaleRef.current * 2.2) {
+    if (showClustersRef.current) {
       for (const cluster of layout.clusters) {
+        if (cluster.count < 12 && cluster.labelKind !== 'unlinked') continue;
         const px = cluster.cx * scale + tx;
         const py = cluster.cy * scale + ty;
-        if (Math.hypot(px - cx, py - cy) < cluster.radius * scale) {
+        if (Math.abs(px - cx) < 64 && Math.abs(py - cy) < 16) {
           return { kind: 'cluster', id: cluster.id };
         }
       }
@@ -670,8 +733,15 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         moved: true,
       };
     } else {
+      // Mouse drag on a pad pulls the pad (Obsidian feel); touch
+      // always pans, so navigating the dense map stays predictable.
+      const rect = canvas.getBoundingClientRect();
+      const hit = e.pointerType === 'mouse'
+        ? hitTest(e.clientX - rect.left, e.clientY - rect.top) : null;
       gestureRef.current = {
-        mode: 'pan', startX: e.clientX, startY: e.clientY,
+        mode: hit?.kind === 'pad' ? 'node' : 'pan',
+        nodeId: hit?.kind === 'pad' ? hit.id : undefined,
+        startX: e.clientX, startY: e.clientY,
         panX: t.x, panY: t.y, pinchDist: 1, pinchScale: t.scale,
         midX: e.clientX, midY: e.clientY, moved: false,
       };
@@ -699,6 +769,20 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       transform.y = midY - (startMidY - gesture.panY) * (newScale / gesture.pinchScale);
       transform.scale = newScale;
       requestDraw();
+      return;
+    }
+    if (gesture?.mode === 'node' && gesture.nodeId && pointersRef.current.size === 1) {
+      const dx = e.clientX - gesture.startX;
+      const dy = e.clientY - gesture.startY;
+      if (Math.abs(dx) + Math.abs(dy) > 4) gesture.moved = true;
+      if (gesture.moved) {
+        const node = layoutRef.current?.byId.get(gesture.nodeId);
+        if (node) {
+          node.x = (e.clientX - rect.left - transform.x) / transform.scale;
+          node.y = (e.clientY - rect.top - transform.y) / transform.scale;
+          requestDraw();
+        }
+      }
       return;
     }
     if (gesture?.mode === 'pan' && pointersRef.current.size === 1) {
@@ -749,17 +833,17 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     pointersRef.current.delete(e.pointerId);
     if (pointersRef.current.size > 0) return;
     gestureRef.current = null;
-    if (!canvas || !gesture || gesture.moved || gesture.mode !== 'pan') return;
+    if (!canvas || !gesture || gesture.moved || gesture.mode === 'pinch') return;
     const rect = canvas.getBoundingClientRect();
     const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
     if (hit?.kind === 'cluster') {
       const cluster = layoutRef.current?.clusters.find(c => c.id === hit.id);
       setFocus(hit);
       if (cluster) {
-        const targetScale = clampScale(Math.min(
+        const targetScale = clampScale(Math.min(1.1, Math.min(
           canvas.clientWidth / (cluster.radius * 2.3),
           canvas.clientHeight / (cluster.radius * 2.3),
-        ));
+        )));
         transformRef.current.scale = Math.max(transformRef.current.scale, targetScale);
         centerOn(cluster.cx, cluster.cy);
       }

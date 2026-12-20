@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildGraphLayout, clampScale, CLUSTER_MAX, MAX_CONCEPTS, MAX_SCALE, MIN_SCALE,
+  buildGraphLayout, clampScale, nodeRadius, CLUSTER_MAX, MAX_CONCEPTS, MAX_SCALE, MIN_SCALE,
   type GraphInputEdge, type GraphInputNode,
 } from './graphLayout';
 
@@ -179,11 +179,62 @@ describe('buildGraphLayout', () => {
     )?.labelKind).not.toBe('unlinked');
   });
 
+  it('puts truly unlinked pads on the periphery, not in the core', () => {
+    const nodes: GraphInputNode[] = [];
+    const edges: GraphInputEdge[] = [];
+    for (let i = 0; i < 400; i++) {
+      nodes.push(node(`c${i}`, `Coeur ${i}`, [`theme-${i % 8}`]));
+      if (i > 0) edges.push({ from: `c${i - 1}`, to: `c${i}`, kind: 'semantic', score: 0.85 });
+    }
+    for (let i = 0; i < 120; i++) nodes.push(node(`o${i}`, `Orphelin ${i}`));
+    const layout = buildGraphLayout(nodes, edges);
+    const radius = (id: string) => {
+      const n = layout.byId.get(id);
+      return Math.hypot(n?.x || 0, n?.y || 0);
+    };
+    const coreRadii = Array.from({ length: 400 }, (_, i) => radius(`c${i}`)).sort((a, b) => a - b);
+    const orphanRadii = Array.from({ length: 120 }, (_, i) => radius(`o${i}`));
+    // Every orphan sits outside the core's median radius.
+    expect(Math.min(...orphanRadii)).toBeGreaterThan(coreRadii[200] as number);
+  });
+
+  it('is organic, not a shelf-packed rectangle', () => {
+    const { nodes, edges } = cuisineFixture();
+    const many: GraphInputNode[] = [];
+    const manyEdges: GraphInputEdge[] = [];
+    for (let i = 0; i < 900; i++) {
+      many.push(node(`m${i}`, `Sujet ${i % 30} note ${i}`, [`sujet-${i % 30}`]));
+      if (i >= 30) manyEdges.push({ from: `m${i - 30}`, to: `m${i}`, kind: 'semantic', score: 0.85 });
+    }
+    void nodes; void edges;
+    const layout = buildGraphLayout(many, manyEdges);
+    // Cluster centres must not share shelf rows: distinct y values.
+    const ys = new Set(layout.clusters.map(c => Math.round(c.cy / 10)));
+    expect(ys.size).toBeGreaterThan(layout.clusters.length / 3);
+    // Linked pads land closer than random pairs (springs did work).
+    const dist = (a: string, b: string) => {
+      const na = layout.byId.get(a); const nb = layout.byId.get(b);
+      return Math.hypot((na?.x || 0) - (nb?.x || 0), (na?.y || 0) - (nb?.y || 0));
+    };
+    const linked = manyEdges.slice(0, 60).map(e => dist(e.from, e.to));
+    const random = Array.from({ length: 60 }, (_, i) => dist(`m${i}`, `m${899 - i}`));
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    expect(mean(linked)).toBeLessThan(mean(random));
+  });
+
   it('handles empty and single-pad graphs', () => {
     expect(buildGraphLayout([], []).nodes).toHaveLength(0);
     const single = buildGraphLayout([node('a', 'Solo')], []);
     expect(single.nodes).toHaveLength(1);
     expect(single.clusters).toHaveLength(1);
+  });
+});
+
+describe('nodeRadius', () => {
+  it('grows with degree and stays capped', () => {
+    expect(nodeRadius(0)).toBeLessThan(nodeRadius(4));
+    expect(nodeRadius(4)).toBeLessThan(nodeRadius(16));
+    expect(nodeRadius(10000)).toBeLessThanOrEqual(7.5);
   });
 });
 

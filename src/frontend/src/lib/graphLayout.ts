@@ -1,9 +1,13 @@
-// Deterministic, bounded layout for the knowledge graph (2026-12-19).
+// Deterministic, bounded layout for the knowledge graph (2026-12-20).
 //
-// The previous view seeded every pad at random inside a small box and ran
-// a 5 s force simulation: at 5,320 pads that is a hairball with every
-// label drawn, whatever the zoom. This module replaces physics with a
-// one-shot O(n + e) layout that can be unit-tested and benchmarked:
+// Obsidian-like organic map, not an atlas of discs: communities seed a
+// golden-angle spiral, then a capped force relaxation (grid repulsion,
+// edge + concept springs, weak gravity/cohesion) lets clusters emerge
+// from the links themselves. The shelf-packed discs shipped 2026-12-19
+// read on iPhone as a rectangle of dots with a single "unlinked" label
+// at 5,320 pads / 935 micro-communities, so discs are gone: clusters
+// now only carry colour + a name at their centroid. Same input, same
+// picture (no randomness), work bounded by iteration + degree caps.
 //
 //   1. Concept nodes from proven evidence only: tags shared by
 //      >= 3 pads, title terms shared by >= 4 pads, and content terms
@@ -97,12 +101,17 @@ export const MAX_TERM_CONCEPTS = 6;
 export const CONCEPT_MEMBERS_CAP = 400;
 export const CLUSTER_MAX = 280;
 export const UNLINKED_CHUNK = 350;
-export const NODE_SPACING = 26;
+export const NODE_SPACING = 15;
 export const MIN_SCALE = 0.02;
 export const MAX_SCALE = 8;
 
 export function clampScale(scale: number): number {
   return Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+}
+
+/** Screen radius of a pad: hubs visibly bigger, hard-capped (Obsidian). */
+export function nodeRadius(degree: number): number {
+  return Math.max(1.7, Math.min(7.5, 1.7 + Math.sqrt(Math.max(0, degree)) * 1.05));
 }
 
 // Tags/terms that describe the container, not a subject. A concept node
@@ -503,82 +512,237 @@ export function buildGraphLayout(
     return { label: hubLabel.length > 28 ? `${hubLabel.slice(0, 27)}…` : hubLabel, kind: 'hub' };
   };
 
-  // ── Packing cluster discs ────────────────────────────────────────────
-  const sized = drafts
-    .map(draft => ({
-      draft,
-      radius: NODE_SPACING * Math.sqrt(Math.max(1, draft.memberIds.length)) + 34,
-    }))
-    .sort((a, b) => b.radius - a.radius || b.draft.memberIds.length - a.draft.memberIds.length);
+  // ── Organic force layout (Obsidian-like, bounded) ────────────────────
+  // Core = pads with a real edge or a shared subject; truly unlinked
+  // pads go to a peripheral annulus instead of polluting the centre.
+  const coreDrafts = drafts.filter(d => !d.unlinked);
+  const orphanDrafts = drafts.filter(d => d.unlinked);
+  const sized = [...coreDrafts, ...orphanDrafts]
+    .map(draft => ({ draft }))
+    .sort((a, b) =>
+      Number(a.draft.unlinked) - Number(b.draft.unlinked) ||
+      b.draft.memberIds.length - a.draft.memberIds.length);
 
   const GOLDEN = Math.PI * (3 - Math.sqrt(5));
-  // Shelf packing: largest discs first, left to right in rows whose
-  // width targets a roughly square atlas. O(clusters), deterministic,
-  // no overlap search — the spiral+collision version cost seconds at
-  // 500 discs for a prettier outline nobody reads.
-  const totalDiscArea = sized.reduce((sum, d) => sum + Math.PI * (d.radius + 14) ** 2, 0);
-  const rowWidth = Math.max(900, Math.sqrt(totalDiscArea) * 1.5);
-  const discCenters: { cx: number; cy: number; radius: number }[] = [];
+  const coreIds: string[] = [];
+  const clusterIndexOf = new Map<string, number>();
+  sized.forEach(({ draft }, rank) => {
+    if (draft.unlinked) return;
+    for (const id of draft.memberIds) { coreIds.push(id); clusterIndexOf.set(id, rank); }
+  });
+  const coreIndex = new Map<string, number>(coreIds.map((id, i) => [id, i]));
+  const nCore = coreIds.length;
+  const px = new Float64Array(nCore);
+  const py = new Float64Array(nCore);
+
+  // Seed: community centres on a golden spiral (largest near centre),
+  // members by phyllotaxis inside. Organic outline from the start,
+  // and the relaxation below only has to untangle, not to invent.
   {
-    let x = 0;
-    let y = 0;
-    let rowHeight = 0;
-    for (const { radius } of sized) {
-      const diameter = radius * 2 + 28;
-      if (x > 0 && x + diameter > rowWidth) {
-        x = 0;
-        y += rowHeight;
-        rowHeight = 0;
-      }
-      discCenters.push({ cx: x + radius + 14, cy: y + radius + 14, radius });
-      x += diameter;
-      rowHeight = Math.max(rowHeight, diameter);
+    let cumulative = 0;
+    let rank = 0;
+    for (const { draft } of sized) {
+      if (draft.unlinked) continue;
+      // Deterministic radial jitter: a perfect spiral reads as a
+      // target, real libraries have an irregular outline.
+      const jitter = 0.86 + ((Math.sin(rank * 127.1) * 43758.5453) % 1 + 1) % 1 * 0.3;
+      const centreR = NODE_SPACING * 1.72 * Math.sqrt(cumulative + draft.memberIds.length / 2) * jitter;
+      const centreA = rank * GOLDEN;
+      const cx = Math.cos(centreA) * centreR;
+      const cy = Math.sin(centreA) * centreR;
+      const ordered = [...draft.memberIds].sort(
+        (a, b) => (degree.get(b) || 0) - (degree.get(a) || 0) || (a < b ? -1 : 1),
+      );
+      ordered.forEach((id, i) => {
+        const idx = coreIndex.get(id) as number;
+        const angle = i * GOLDEN;
+        const dist = NODE_SPACING * Math.sqrt(i + 0.5);
+        px[idx] = cx + Math.cos(angle) * dist;
+        py[idx] = cy + Math.sin(angle) * dist;
+      });
+      cumulative += draft.memberIds.length;
+      rank++;
     }
-    const offsetX = rowWidth / 2;
-    const offsetY = (y + rowHeight) / 2;
-    for (const disc of discCenters) { disc.cx -= offsetX; disc.cy -= offsetY; }
   }
-  const placedDiscs = discCenters;
+
+  // Springs: real edges + capped concept affinity (member -> the
+  // concept's most-connected member, long rest length, weak pull).
+  interface Spring { a: number; b: number; rest: number; k: number }
+  const springs: Spring[] = [];
+  for (const edge of inputEdges) {
+    const a = coreIndex.get(edge.from);
+    const b = coreIndex.get(edge.to);
+    if (a === undefined || b === undefined || a === b) continue;
+    springs.push(edge.kind === 'wikilink'
+      ? { a, b, rest: 42, k: 0.11 }
+      : { a, b, rest: 56, k: 0.085 });
+  }
+  for (const draft of conceptDrafts) {
+    if (draft.kind === 'term' || draft.members.length > 600) continue;
+    const members = draft.members.filter(id => coreIndex.has(id));
+    if (members.length < 3) continue;
+    const representative = [...members].sort(
+      (a, b) => (degree.get(b) || 0) - (degree.get(a) || 0) || (a < b ? -1 : 1),
+    )[0] as string;
+    const repIdx = coreIndex.get(representative) as number;
+    for (const memberId of members.slice(0, CONCEPT_MEMBERS_CAP)) {
+      if (memberId === representative) continue;
+      springs.push({ a: coreIndex.get(memberId) as number, b: repIdx, rest: 150, k: 0.004 });
+    }
+  }
+
+  // Capped relaxation. Repulsion through a spatial grid (cutoff =
+  // cell size), velocity damping, cooling alpha. Deterministic order
+  // everywhere: same library, same map, spatial memory survives.
+  if (nCore > 1) {
+    const iterations = nCore <= 800 ? 150 : nCore <= 3000 ? 105 : 72;
+    const vx = new Float64Array(nCore);
+    const vy = new Float64Array(nCore);
+    const CELL = 56;
+    const REPULSION = 1600;
+    // Cluster centroids for weak cohesion, refreshed periodically.
+    const centroidX = new Float64Array(sized.length);
+    const centroidY = new Float64Array(sized.length);
+    const refreshCentroids = () => {
+      const counts = new Float64Array(sized.length);
+      centroidX.fill(0); centroidY.fill(0);
+      for (let i = 0; i < nCore; i++) {
+        const rank = clusterIndexOf.get(coreIds[i] as string) as number;
+        centroidX[rank] = (centroidX[rank] as number) + (px[i] as number);
+        centroidY[rank] = (centroidY[rank] as number) + (py[i] as number);
+        counts[rank] = (counts[rank] as number) + 1;
+      }
+      for (let r = 0; r < sized.length; r++) {
+        if (counts[r]) { centroidX[r] = (centroidX[r] as number) / (counts[r] as number); centroidY[r] = (centroidY[r] as number) / (counts[r] as number); }
+      }
+    };
+    refreshCentroids();
+    for (let iter = 0; iter < iterations; iter++) {
+      const alpha = 1 - (iter / iterations) * 0.92;
+      if (iter > 0 && iter % 25 === 0) refreshCentroids();
+      const grid = new Map<number, number[]>();
+      for (let i = 0; i < nCore; i++) {
+        const key = (Math.floor((px[i] as number) / CELL) + 512) * 1024 + Math.floor((py[i] as number) / CELL) + 512;
+        const cell = grid.get(key);
+        if (cell) cell.push(i); else grid.set(key, [i]);
+      }
+      for (let i = 0; i < nCore; i++) {
+        const gx = Math.floor((px[i] as number) / CELL);
+        const gy = Math.floor((py[i] as number) / CELL);
+        let fx = 0;
+        let fy = 0;
+        for (let cx = gx - 1; cx <= gx + 1; cx++) {
+          for (let cy = gy - 1; cy <= gy + 1; cy++) {
+            const cell = grid.get((cx + 512) * 1024 + cy + 512);
+            if (!cell) continue;
+            for (const j of cell) {
+              if (j <= i) continue;
+              let dx = (px[i] as number) - (px[j] as number);
+              let dy = (py[i] as number) - (py[j] as number);
+              let d2 = dx * dx + dy * dy;
+              if (d2 > CELL * CELL) continue;
+              if (d2 < 0.01) { dx = (i % 7) - 3 || 1; dy = (j % 5) - 2 || 1; d2 = dx * dx + dy * dy; }
+              const d = Math.sqrt(d2);
+              const f = (REPULSION * (1 / Math.max(d, 5) - 1 / CELL)) / d;
+              fx += dx * f; fy += dy * f;
+              vx[j] = (vx[j] as number) - dx * f * alpha;
+              vy[j] = (vy[j] as number) - dy * f * alpha;
+            }
+          }
+        }
+        vx[i] = (vx[i] as number) + fx * alpha;
+        vy[i] = (vy[i] as number) + fy * alpha;
+      }
+      for (const spring of springs) {
+        const dx = (px[spring.b] as number) - (px[spring.a] as number);
+        const dy = (py[spring.b] as number) - (py[spring.a] as number);
+        const d = Math.max(1, Math.hypot(dx, dy));
+        const f = ((d - spring.rest) * spring.k * alpha) / d;
+        vx[spring.a] = (vx[spring.a] as number) + dx * f;
+        vy[spring.a] = (vy[spring.a] as number) + dy * f;
+        vx[spring.b] = (vx[spring.b] as number) - dx * f;
+        vy[spring.b] = (vy[spring.b] as number) - dy * f;
+      }
+      const maxStep = 26 * alpha + 2;
+      for (let i = 0; i < nCore; i++) {
+        const rank = clusterIndexOf.get(coreIds[i] as string) as number;
+        // Weak gravity + community cohesion: shape, not cages.
+        vx[i] = ((vx[i] as number) - (px[i] as number) * 0.0012 * alpha
+          + ((centroidX[rank] as number) - (px[i] as number)) * 0.0006 * alpha) * 0.82;
+        vy[i] = ((vy[i] as number) - (py[i] as number) * 0.0012 * alpha
+          + ((centroidY[rank] as number) - (py[i] as number)) * 0.0006 * alpha) * 0.82;
+        const step = Math.hypot(vx[i] as number, vy[i] as number);
+        if (step > maxStep) {
+          vx[i] = (vx[i] as number) * (maxStep / step);
+          vy[i] = (vy[i] as number) * (maxStep / step);
+        }
+        px[i] = (px[i] as number) + (vx[i] as number);
+        py[i] = (py[i] as number) + (vy[i] as number);
+      }
+    }
+  }
+
+  // Orphans: peripheral annulus, uniform density, golden angle.
+  const orphanIds = orphanDrafts.flatMap(d => d.memberIds);
+  // Annulus hugs the real core (97th percentile radius), no empty moat.
+  const coreRadii = Array.from({ length: nCore }, (_, i) =>
+    Math.hypot(px[i] as number, py[i] as number)).sort((a, b) => a - b);
+  const coreRadius = Math.max(160,
+    coreRadii[Math.floor(coreRadii.length * 0.97)] || NODE_SPACING * Math.sqrt(Math.max(1, nCore)));
+  const orphanPos = new Map<string, { x: number; y: number }>();
+  [...orphanIds].sort().forEach((id, i) => {
+    const angle = i * GOLDEN;
+    const wobble = 1 + 0.07 * Math.sin(angle * 3 + 1.7) + 0.045 * Math.sin(angle * 7 + 0.4);
+    const r = Math.sqrt((coreRadius + 34) ** 2 + i * 300) * wobble;
+    orphanPos.set(id, { x: Math.cos(angle) * r, y: Math.sin(angle) * r });
+  });
 
   const clusters: GraphCluster[] = [];
   const placedNodes: PlacedNode[] = [];
-  sized.forEach(({ draft, radius }, rank) => {
-    const disc = placedDiscs[rank] as { cx: number; cy: number; radius: number };
-    const cx = disc.cx;
-    const cy = disc.cy;
-
+  sized.forEach(({ draft }, rank) => {
     const { label, kind } = nameCluster(draft);
     const clusterId = `cluster-${rank}`;
+    let sx = 0;
+    let sy = 0;
+    const members: PlacedNode[] = [];
+    for (const id of draft.memberIds) {
+      const node = nodesById.get(id) as GraphInputNode;
+      const idx = coreIndex.get(id);
+      const pos = idx !== undefined
+        ? { x: px[idx] as number, y: py[idx] as number }
+        : orphanPos.get(id) || { x: 0, y: 0 };
+      const placed: PlacedNode = {
+        ...node, tags: node.tags || [], x: pos.x, y: pos.y,
+        degree: degree.get(id) || 0, clusterId,
+      };
+      members.push(placed);
+      placedNodes.push(placed);
+      sx += pos.x; sy += pos.y;
+    }
+    const count = Math.max(1, draft.memberIds.length);
+    let cx = sx / count;
+    let cy = sy / count;
+    if (draft.unlinked && !draft.forcedLabel) {
+      // Annulus members surround the core: their centroid is the
+      // centre, useless as a label anchor. Park it at the top.
+      cx = 0; cy = -(coreRadius + 30);
+    }
+    const distances = members
+      .map(m => Math.hypot(m.x - cx, m.y - cy))
+      .sort((a, b) => a - b);
+    const radius = draft.unlinked
+      ? 70
+      : Math.max(34, (distances[Math.floor(distances.length * 0.85)] || 34) + 26);
     clusters.push({
-      id: clusterId,
-      label,
-      labelKind: kind,
-      count: draft.memberIds.length,
-      cx, cy, radius,
+      id: clusterId, label, labelKind: kind,
+      count: draft.memberIds.length, cx, cy, radius,
       hue: CLUSTER_HUES[rank % CLUSTER_HUES.length] as number,
       memberIds: draft.memberIds,
     });
-
-    const ordered = [...draft.memberIds].sort(
-      (a, b) => (degree.get(b) || 0) - (degree.get(a) || 0) || (a < b ? -1 : 1),
-    );
-    ordered.forEach((id, i) => {
-      const node = nodesById.get(id) as GraphInputNode;
-      const angle = i * GOLDEN;
-      const dist = NODE_SPACING * Math.sqrt(i + 0.5);
-      placedNodes.push({
-        ...node,
-        tags: node.tags || [],
-        x: cx + Math.cos(angle) * dist,
-        y: cy + Math.sin(angle) * dist,
-        degree: degree.get(id) || 0,
-        clusterId,
-      });
-    });
   });
 
-  // Oversized themes split into several discs with the same name;
-  // suffix repeats so the atlas does not show three identical pills.
+  // Oversized themes split into several clusters with the same name;
+  // suffix repeats so the map does not show three identical pills.
   {
     const seen = new Map<string, number>();
     for (const cluster of clusters) {
@@ -614,12 +778,12 @@ export function buildGraphLayout(
   });
 
   let bounds = { minX: -400, minY: -300, maxX: 400, maxY: 300 };
-  if (placedDiscs.length) {
+  if (placedNodes.length) {
     bounds = {
-      minX: Math.min(...placedDiscs.map(d => d.cx - d.radius)),
-      minY: Math.min(...placedDiscs.map(d => d.cy - d.radius)),
-      maxX: Math.max(...placedDiscs.map(d => d.cx + d.radius)),
-      maxY: Math.max(...placedDiscs.map(d => d.cy + d.radius)),
+      minX: Math.min(...placedNodes.map(n => n.x)) - 60,
+      minY: Math.min(...placedNodes.map(n => n.y)) - 60,
+      maxX: Math.max(...placedNodes.map(n => n.x)) + 60,
+      maxY: Math.max(...placedNodes.map(n => n.y)) + 60,
     };
   }
 
