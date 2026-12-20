@@ -16,6 +16,7 @@ function props(overrides: Partial<React.ComponentProps<typeof MobileBottomNav>> 
     onHome: vi.fn(),
     onSearch: vi.fn(),
     onAdd: vi.fn(),
+    onDraw: vi.fn(),
     onReview: vi.fn(),
     onFiles: vi.fn(),
     ...overrides,
@@ -23,7 +24,7 @@ function props(overrides: Partial<React.ComponentProps<typeof MobileBottomNav>> 
 }
 
 describe('MobileBottomNav (issue #117)', () => {
-  it('renders the five thumb destinations and routes clicks', async () => {
+  it('renders the six thumb destinations and routes clicks', async () => {
     const p = props();
     render(<MobileBottomNav {...p} />);
     expect(screen.getByRole('navigation', { name: 'nav.main' })).toBeInTheDocument();
@@ -35,10 +36,18 @@ describe('MobileBottomNav (issue #117)', () => {
     expect(p.onSearch).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: 'nav.add' }));
     expect(p.onAdd).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'create.blankDrawing' }));
+    expect(p.onDraw).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('nav.drawShort')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /nav\.review/ }));
     expect(p.onReview).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: /sidebar\.files/ }));
     expect(p.onFiles).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables the draw shortcut while a pad is being created', () => {
+    render(<MobileBottomNav {...props({ drawDisabled: true })} />);
+    expect(screen.getByRole('button', { name: 'create.blankDrawing' })).toBeDisabled();
   });
 
   it('marks the active destination and shows the review badge', () => {

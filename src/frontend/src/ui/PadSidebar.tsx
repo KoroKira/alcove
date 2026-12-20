@@ -762,6 +762,8 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           onHome={nav.onHome}
           onSearch={nav.onSearch}
           onAdd={nav.onAdd}
+          onDraw={() => { void onNewCanvas(); }}
+          drawDisabled={isCreatingPad || !isAuthenticated}
           onReview={nav.onReview}
           onFiles={onToggleCollapse}
         />
