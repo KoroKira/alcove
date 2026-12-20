@@ -40,6 +40,7 @@ import { setWorkspaceScope } from './lib/workspaceScope';
 import type { TextAnchor } from './lib/commentAnchors';
 import { isCommentsToggleVisible } from './lib/commentsToggleVisibility';
 import { shouldMountOnboarding } from './lib/onboardingGate';
+import { abandonCreationFlow, beginCreationFlow, cancelCreationFlow, completeCreationFlow, recordCreation } from './lib/creationFunnel';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
@@ -705,20 +706,20 @@ function AppInner() {
   };
 
   useKeyboardShortcuts({
-    onNewPad: () => { if (isAuthenticated) setDocTemplateOpen(true); },
-    onNewDrawing: () => { if (isAuthenticated) { closeGlobalViews(); void createBlankCanvas(); } },
-    onSearch: () => { if (isAuthenticated) setCommandPaletteOpen(v => !v); },
+    onNewPad: () => { if (isAuthenticated) { beginCreationFlow('keyboard'); setDocTemplateOpen(true); } },
+    onNewDrawing: () => { if (isAuthenticated) { recordCreation('keyboard', 'drawing'); closeGlobalViews(); void createBlankCanvas(); } },
+    onSearch: () => { if (isAuthenticated) { if (!commandPaletteOpen) beginCreationFlow('command-palette'); else abandonCreationFlow(); setCommandPaletteOpen(v => !v); } },
     onDashboard: () => { if (isAuthenticated) setDashboardOpen(v => !v); },
     onToggleGrid: handleToggleGrid,
-    onCommandPalette: () => { if (isAuthenticated) setCommandPaletteOpen(v => !v); },
-    onDailyNote: () => { if (isAuthenticated) createDailyNote(); },
+    onCommandPalette: () => { if (isAuthenticated) { if (!commandPaletteOpen) beginCreationFlow('command-palette'); else abandonCreationFlow(); setCommandPaletteOpen(v => !v); } },
+    onDailyNote: () => { if (isAuthenticated) { recordCreation('keyboard', 'daily'); createDailyNote(); } },
     onGraph: () => { if (isAuthenticated) setGraphOpen(v => !v); },
     onToggleSidebar: () => setSidebarCollapsed(v => !v),
     onFocusMode: () => { if (isDocumentMode) setFocusMode(v => !v); },
     onQuickCapture: () => { if (isAuthenticated) setQuickCaptureOpen(true); },
     onShortcuts: () => setShortcutOpen(v => !v),
     onHome: () => { if (isAuthenticated) { setDashboardInitialView('pads'); setDashboardOpen(v => !v); } },
-    onUnifiedAdd: () => { if (isAuthenticated) setUnifiedAddOpen(v => !v); },
+    onUnifiedAdd: () => { if (isAuthenticated) { if (!unifiedAddOpen) beginCreationFlow('add-modal'); else abandonCreationFlow(); setUnifiedAddOpen(v => !v); } },
     onChat: () => { if (isAuthenticated) setChatViewOpen(v => !v); },
     onWorkspaceSwitcher: () => { if (isAuthenticated) window.dispatchEvent(new CustomEvent('alcove:workspace-switcher')); },
   });
@@ -850,7 +851,7 @@ function AppInner() {
         nav={{
           active: dashboardOpen ? (dashboardInitialView === 'favorites' ? 'favorites' : 'home') : trashOpen ? 'trash' : graphOpen ? 'graph' : chatViewOpen ? 'chat' : reviewDashboardOpen ? 'review' : commandPaletteOpen ? 'search' : null,
           onHome: () => { closeGlobalViews(); setDashboardInitialView('pads'); setDashboardOpen(true); closeDrawerOnMobile(); },
-          onSearch: () => { setCommandPaletteOpen(true); closeDrawerOnMobile(); },
+          onSearch: () => { beginCreationFlow('command-palette'); setCommandPaletteOpen(true); closeDrawerOnMobile(); },
           onChat: () => { closeGlobalViews(); setChatViewOpen(true); closeDrawerOnMobile(); },
           onGraph: () => { closeGlobalViews(); setGraphOpen(true); closeDrawerOnMobile(); },
           onReview: () => { closeGlobalViews(); setReviewDashboardOpen(true); closeDrawerOnMobile(); },
@@ -931,7 +932,7 @@ function AppInner() {
             onOpenDashboard={() => setDashboardOpen(true)}
             onNewDocument={() => createNewDocumentAsync()}
             onNewCanvas={() => { void createBlankCanvas(); }}
-            onCommandPalette={() => setCommandPaletteOpen(true)}
+            onCommandPalette={() => { beginCreationFlow('command-palette'); setCommandPaletteOpen(true); }}
             onDailyNote={() => createDailyNote()}
             onGraph={() => setGraphOpen(true)}
             onChat={() => setChatViewOpen(true)}
@@ -979,7 +980,7 @@ function AppInner() {
             )}
             <div className="canvas-empty__actions">
               <button onClick={() => { setRenameNewCanvas(null); excalidrawAPI.setActiveTool({ type: 'freedraw', locked: true }); }}><PenLine size={15} />{t('canvas.drawNow')}</button>
-              <button onClick={() => { setDocTemplateOpen(true); }}><FilePlus2 size={15} />{t('canvas.newNote')}</button>
+              <button onClick={() => { beginCreationFlow('template-dialog'); setDocTemplateOpen(true); }}><FilePlus2 size={15} />{t('canvas.newNote')}</button>
               <button onClick={() => { setDashboardInitialView('templates'); setDashboardOpen(true); }}><LayoutTemplate size={15} />{t('canvas.useTemplate')}</button>
             </div>
           </div>
@@ -1227,10 +1228,10 @@ function AppInner() {
       {/* ── Document template picker ── */}
       {docTemplateOpen && (
         <Suspense fallback={null}><DocumentTemplateDialog
-          onBlankDrawing={() => { setDocTemplateOpen(false); void createBlankCanvas(); }}
-          onSelect={handleNewNoteFromTemplate}
-          onSelectUser={handleSelectUserTemplate}
-          onClose={() => setDocTemplateOpen(false)}
+          onBlankDrawing={() => { completeCreationFlow('drawing', 'template-dialog'); setDocTemplateOpen(false); void createBlankCanvas(); }}
+          onSelect={(template) => { completeCreationFlow('document', 'template-dialog'); handleNewNoteFromTemplate(template); }}
+          onSelectUser={(tpl) => { completeCreationFlow('document', 'template-dialog'); handleSelectUserTemplate(tpl); }}
+          onClose={() => { abandonCreationFlow(); setDocTemplateOpen(false); }}
         /></Suspense>
       )}
 
@@ -1264,12 +1265,12 @@ function AppInner() {
           folders={folders}
           selectedTabId={selectedTabId ?? ''}
           onSelectPad={(padId, tab) => { selectTab(padId, tab); setDashboardOpen(false); requestPadFocus(padId); }}
-          onUnifiedAdd={() => setUnifiedAddOpen(true)}
-          onNewCanvas={() => { void createBlankCanvas(); }}
-          onCreateFromTemplate={handleCreateFromTemplate}
-          onCreateDocumentTemplate={handleNewNoteFromTemplate}
-          onCreateUserTemplate={handleSelectUserTemplate}
-          onCloneStarterTemplate={handleCloneStarterTemplate}
+          onUnifiedAdd={() => { beginCreationFlow('add-modal'); setUnifiedAddOpen(true); }}
+          onNewCanvas={() => { recordCreation('dashboard', 'drawing'); void createBlankCanvas(); }}
+          onCreateFromTemplate={(template) => { recordCreation('dashboard', 'template'); return handleCreateFromTemplate(template); }}
+          onCreateDocumentTemplate={(template) => { recordCreation('dashboard', 'document'); handleNewNoteFromTemplate(template); }}
+          onCreateUserTemplate={(tpl) => { recordCreation('dashboard', 'document'); handleSelectUserTemplate(tpl); }}
+          onCloneStarterTemplate={(template) => { recordCreation('dashboard', 'template'); return handleCloneStarterTemplate(template); }}
           onStartReview={() => { setDashboardOpen(false); setFlashcardStudioOpen(true); }}
           onClose={() => setDashboardOpen(false)}
         />
@@ -1277,52 +1278,52 @@ function AppInner() {
 
       {unifiedAddOpen && isAuthenticated && (
         <Suspense fallback={null}><UnifiedAddModal
-          onClose={() => setUnifiedAddOpen(false)}
-          onIngest={() => { setUnifiedAddOpen(false); setAddLinkOpen(true); }}
-          onImportObsidian={() => { setUnifiedAddOpen(false); setObsidianImportOpen(true); }}
-          onImportRecall={() => { setUnifiedAddOpen(false); setRecallImportOpen(true); }}
-          onImportBookmarks={() => { setUnifiedAddOpen(false); setBookmarksImportOpen(true); }}
-          onShowBookmarklet={() => { setUnifiedAddOpen(false); setBookmarkletDialogOpen(true); }}
-          onQuickCapture={() => { setUnifiedAddOpen(false); setQuickCaptureOpen(true); }}
-          onCreateCanvas={() => { setUnifiedAddOpen(false); setDashboardOpen(false); void createBlankCanvas(); }}
-          onCreateDocument={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createNewDocumentAsync(); }}
-          onCreateKanban={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createNewKanban(); }}
-          onCreateGantt={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createNewGantt(); }}
-          onCreateLatex={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createNewLatex(); }}
-          onCreateDatabase={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createNewDatabase(); }}
-          onCreateDaily={() => { setUnifiedAddOpen(false); setDashboardOpen(false); createDailyNote(); }}
-          onShowTemplates={() => { setUnifiedAddOpen(false); setDashboardInitialView('templates'); setDashboardOpen(true); }}
+          onClose={() => { abandonCreationFlow(); setUnifiedAddOpen(false); }}
+          onIngest={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setAddLinkOpen(true); }}
+          onImportObsidian={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setObsidianImportOpen(true); }}
+          onImportRecall={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setRecallImportOpen(true); }}
+          onImportBookmarks={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setBookmarksImportOpen(true); }}
+          onShowBookmarklet={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setBookmarkletDialogOpen(true); }}
+          onQuickCapture={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setQuickCaptureOpen(true); }}
+          onCreateCanvas={() => { completeCreationFlow('drawing', 'add-modal'); setUnifiedAddOpen(false); setDashboardOpen(false); void createBlankCanvas(); }}
+          onCreateDocument={() => { completeCreationFlow('document', 'add-modal'); setUnifiedAddOpen(false); setDashboardOpen(false); createNewDocumentAsync(); }}
+          onCreateKanban={() => { completeCreationFlow('kanban', 'add-modal'); setUnifiedAddOpen(false); setDashboardOpen(false); createNewKanban(); }}
+          onCreateGantt={() => { completeCreationFlow('gantt', 'add-modal'); setUnifiedAddOpen(false); setDashboardOpen(false); createNewGantt(); }}
+          onCreateLatex={() => { completeCreationFlow('latex', 'add-modal'); setUnifiedAddOpen(false); setDashboardOpen(false); createNewLatex(); }}
+          onCreateDatabase={() => { completeCreationFlow('database', 'add-modal'); setUnifiedAddOpen(false); setDashboardOpen(false); createNewDatabase(); }}
+          onCreateDaily={() => { completeCreationFlow('daily', 'add-modal'); setUnifiedAddOpen(false); setDashboardOpen(false); createDailyNote(); }}
+          onShowTemplates={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setDashboardInitialView('templates'); setDashboardOpen(true); }}
         /></Suspense>
       )}
 
       {commandPaletteOpen && isAuthenticated && (
         <Suspense fallback={null}><CommandPalette
           tabs={visibleTabs}
-          onSelectPad={selectPadAndCloseGlobalViews}
-          onClose={() => setCommandPaletteOpen(false)}
-          onNewCanvas={() => { closeGlobalViews(); void createBlankCanvas(); }}
-          onNewDocument={() => { closeGlobalViews(); createNewDocumentAsync(); }}
-          onCreatePadWithTitle={(title) => { closeGlobalViews(); createDocumentWithTitleAsync(title); }}
-          onCreateCanvasWithTitle={(title) => { closeGlobalViews(); createCanvasWithTitleAsync(title); }}
-          onNewKanban={() => { closeGlobalViews(); createNewKanban(); }}
-          onNewGantt={() => { closeGlobalViews(); createNewGantt(); }}
-          onNewDatabase={() => { closeGlobalViews(); createNewDatabase(); }}
-          onDailyNote={() => { closeGlobalViews(); createDailyNote(); }}
-          onGraph={() => { closeGlobalViews(); setGraphOpen(true); }}
-          onDashboard={() => { closeGlobalViews(); setDashboardOpen(true); }}
+          onSelectPad={(id, tab) => { cancelCreationFlow(); selectPadAndCloseGlobalViews(id, tab); }}
+          onClose={() => { abandonCreationFlow(); setCommandPaletteOpen(false); }}
+          onNewCanvas={() => { completeCreationFlow('drawing', 'command-palette'); closeGlobalViews(); void createBlankCanvas(); }}
+          onNewDocument={() => { completeCreationFlow('document', 'command-palette'); closeGlobalViews(); createNewDocumentAsync(); }}
+          onCreatePadWithTitle={(title) => { completeCreationFlow('document', 'command-palette'); closeGlobalViews(); createDocumentWithTitleAsync(title); }}
+          onCreateCanvasWithTitle={(title) => { completeCreationFlow('drawing', 'command-palette'); closeGlobalViews(); createCanvasWithTitleAsync(title); }}
+          onNewKanban={() => { completeCreationFlow('kanban', 'command-palette'); closeGlobalViews(); createNewKanban(); }}
+          onNewGantt={() => { completeCreationFlow('gantt', 'command-palette'); closeGlobalViews(); createNewGantt(); }}
+          onNewDatabase={() => { completeCreationFlow('database', 'command-palette'); closeGlobalViews(); createNewDatabase(); }}
+          onDailyNote={() => { completeCreationFlow('daily', 'command-palette'); closeGlobalViews(); createDailyNote(); }}
+          onGraph={() => { cancelCreationFlow(); closeGlobalViews(); setGraphOpen(true); }}
+          onDashboard={() => { cancelCreationFlow(); closeGlobalViews(); setDashboardOpen(true); }}
           {...(canManageAccount ? {
-            onAccount: () => setAccountOpen(true),
-            onSettings: () => setSettingsOpen(true),
-            onExportZip: exportAllZip,
+            onAccount: () => { cancelCreationFlow(); setAccountOpen(true); },
+            onSettings: () => { cancelCreationFlow(); setSettingsOpen(true); },
+            onExportZip: () => { cancelCreationFlow(); exportAllZip(); },
           } : {})}
-          onToggleGrid={handleToggleGrid}
-          onQuickCapture={() => { setCommandPaletteOpen(false); setQuickCaptureOpen(true); }}
-          onImportObsidian={() => { setCommandPaletteOpen(false); setObsidianImportOpen(true); }}
-          onAddFromLink={() => { setCommandPaletteOpen(false); setAddLinkOpen(true); }}
-          onSmartResearch={() => { setCommandPaletteOpen(false); setSmartResearchOpen(true); }}
-          onFlashcardStudio={() => { setCommandPaletteOpen(false); setFlashcardStudioOpen(true); }}
-          onOpenGuide={() => { setCommandPaletteOpen(false); seedWelcomeGuide({ open: true }); }}
-          onShortcuts={() => setShortcutOpen(true)}
+          onToggleGrid={() => { cancelCreationFlow(); handleToggleGrid(); }}
+          onQuickCapture={() => { cancelCreationFlow(); setCommandPaletteOpen(false); setQuickCaptureOpen(true); }}
+          onImportObsidian={() => { cancelCreationFlow(); setCommandPaletteOpen(false); setObsidianImportOpen(true); }}
+          onAddFromLink={() => { cancelCreationFlow(); setCommandPaletteOpen(false); setAddLinkOpen(true); }}
+          onSmartResearch={() => { cancelCreationFlow(); setCommandPaletteOpen(false); setSmartResearchOpen(true); }}
+          onFlashcardStudio={() => { cancelCreationFlow(); setCommandPaletteOpen(false); setFlashcardStudioOpen(true); }}
+          onOpenGuide={() => { cancelCreationFlow(); setCommandPaletteOpen(false); seedWelcomeGuide({ open: true }); }}
+          onShortcuts={() => { cancelCreationFlow(); setShortcutOpen(true); }}
         /></Suspense>
       )}
 

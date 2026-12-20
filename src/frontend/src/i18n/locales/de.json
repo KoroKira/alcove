@@ -233,8 +233,8 @@
   },
   "command": {
     "placeholder": "Suchen oder Befehl ausführen…",
-"placeholderShort": "Suchen oder Befehl…",
-"typeCanvas": "Zeichenseite",
+    "placeholderShort": "Suchen oder Befehl…",
+    "typeCanvas": "Zeichenseite",
     "typeDocument": "Dokument",
     "typeKanban": "Kanban",
     "typeGantt": "Gantt",
@@ -1724,7 +1724,38 @@
     "about": "Über Alcove",
     "version": "Alcove, Version {{version}}",
     "build": "Build {{build}}",
-    "supportHint": "Stabiler Kanal: getaggte Releases. Supportfenster und Sicherheitshinweise: siehe support.json und docs/VERSIONS_SUPPORT.md im Repository. Sicherheitsfixes werden im Sicherheitsjournal des Repositorys angekündigt; es gibt keine 24/7-Bereitschaft."
+    "supportHint": "Stabiler Kanal: getaggte Releases. Supportfenster und Sicherheitshinweise: siehe support.json und docs/VERSIONS_SUPPORT.md im Repository. Sicherheitsfixes werden im Sicherheitsjournal des Repositorys angekündigt; es gibt keine 24/7-Bereitschaft.",
+    "funnel": {
+      "title": "Erstellungsgesten (lokale Messung)",
+      "hint": "Zählen Sie nur auf diesem Gerät, über welchen Einstiegspunkt Sie Seiten und Dokumente erstellen. Alles bleibt auf diesem Gerät: Nichts wird gesendet, weder an den Server noch an Dritte. Kein Titel, kein Inhalt und keine Kennung wird aufgezeichnet, nur Zähler.",
+      "enable": "Lokale Messung der Erstellungsgesten aktivieren",
+      "since": "Lokale Zähler seit {{day}}.",
+      "entry": "Einstiegspunkt",
+      "creations": "Erstellungen",
+      "abandoned": "Abgebrochen",
+      "averageDuration": "Durchschnittliche Zeit bis zur Erstellung",
+      "empty": "Noch keine lokalen Zähler.",
+      "clear": "Lokale Zähler löschen",
+      "entries": {
+        "dashboard": "Dashboard",
+        "add-modal": "Hinzufügen-Dialog",
+        "command-palette": "Befehlspalette (Cmd+K)",
+        "template-dialog": "Vorlagenauswahl (Cmd+N)",
+        "sidebar": "Seitenleiste / Zeichnen",
+        "mobile": "Mobile Leiste",
+        "keyboard": "Tastaturkürzel"
+      },
+      "types": {
+        "drawing": "Zeichenseite",
+        "document": "Dokument",
+        "kanban": "Kanban",
+        "gantt": "Gantt",
+        "latex": "LaTeX",
+        "database": "Datenbank",
+        "daily": "Tagesnotiz",
+        "template": "Vorlage"
+      }
+    }
   },
   "apiTokens": {
     "title": "API-Tokens",

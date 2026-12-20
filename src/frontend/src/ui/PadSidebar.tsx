@@ -57,6 +57,7 @@ import NotificationCenter from './NotificationCenter';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
 import './PadSidebar.scss';
 import { pressable } from '../lib/a11y';
+import { beginCreationFlow, recordCreation } from '../lib/creationFunnel';
 import { prefetchPadEditor } from '../lib/prefetchPad';
 import { compareText, textList, textValue } from '../lib/textValue';
 import { Button, IconButton, Input, Dialog, EmptyState, Badge, useConfirm, useToast } from './primitives';
@@ -716,6 +717,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       try { localStorage.setItem('alcove-collapsed-folders', JSON.stringify([...next])); } catch { /* private mode */ }
       return next;
     });
+    recordCreation('sidebar', kind === 'canvas' ? 'drawing' : 'document');
     void create(folder, workspaceId);
   }, [onNewCanvasInFolder, onNewDocumentInFolder]);
 
@@ -791,10 +793,10 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         <div className="pad-sidebar__brand" title="Alcove"><AlcoveArch size={24} /></div>
         {isAuthenticated && <WorkspaceSwitcher collapsed />}
         {nav && (
-          <button className="pad-sidebar__add" onClick={nav.onAdd} title={t('nav.add')} aria-label={t('nav.add')} data-focus-return="add"><Plus size={21} /></button>
+          <button className="pad-sidebar__add" onClick={() => { beginCreationFlow('add-modal'); nav.onAdd(); }} title={t('nav.add')} aria-label={t('nav.add')} data-focus-return="add"><Plus size={21} /></button>
         )}
         {isAuthenticated && (
-          <IconButton label={t('create.blankDrawing')} className="pad-sidebar__nav-icon pad-sidebar__drawing" onClick={() => onNewCanvas()} disabled={isCreatingPad}>
+          <IconButton label={t('create.blankDrawing')} className="pad-sidebar__nav-icon pad-sidebar__drawing" onClick={() => { recordCreation('sidebar', 'drawing'); void onNewCanvas(); }} disabled={isCreatingPad}>
             <PenLine size={19} /><span className="pad-sidebar__nav-tip">{t('create.blankDrawing')}</span>
           </IconButton>
         )}
@@ -858,7 +860,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         <span className="pad-sidebar__wordmark">Alcove</span>
         {isAuthenticated && <NotificationCenter onOpenPad={onSelectPad} />}
         {nav && (
-          <button className="pad-sidebar__add pad-sidebar__add--sm" onClick={nav.onAdd} title={t('nav.add')} aria-label={t('nav.add')} data-focus-return="add"><Plus size={17} /></button>
+          <button className="pad-sidebar__add pad-sidebar__add--sm" onClick={() => { beginCreationFlow('add-modal'); nav.onAdd(); }} title={t('nav.add')} aria-label={t('nav.add')} data-focus-return="add"><Plus size={17} /></button>
         )}
         <IconButton size="sm" label={t('sidebar.toggleClose')}
           onClick={onToggleCollapse}
@@ -902,7 +904,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
             <div className="pad-sidebar__section-actions">
               {onCreateFolder && <IconButton size="sm" label={t('sidebar.newFolder')} onClick={() => setNewFolderOpen(v => !v)}><FolderPlus size={14} /></IconButton>}
               <IconButton size="sm" label={t('sidebar.newNote')}
-                onClick={() => onNewNote()}
+                onClick={() => { beginCreationFlow('template-dialog'); void onNewNote(); }}
                 disabled={isCreatingPad}
               >
                 <FilePlus size={14} />
@@ -913,7 +915,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                   identifiable next to the new-note icon. */}
               <button type="button" className="pad-sidebar__drawing-btn"
                 aria-label={t('sidebar.newCanvas')} title={t('sidebar.newCanvas')}
-                onClick={() => onNewCanvas()}
+                onClick={() => { recordCreation('sidebar', 'drawing'); void onNewCanvas(); }}
                 disabled={isCreatingPad}
               >
                 <PenLine size={14} /> {t('nav.drawShort')}
@@ -1394,7 +1396,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           {...(onUpdateFolder ? { onMoveToFolder: (padId: string) => openFolderEditor([padId]) } : {})}
           {...(ctxTab.folder !== undefined ? { currentFolder: ctxTab.folder } : {})}
           {...(onUpdateTags ? { onToggleReadLater: (padId: string, tags: string[]) => onUpdateTags({ padId, tags }) } : {})}
-          onNewDrawing={() => { void onNewCanvas(); }}
+          onNewDrawing={() => { recordCreation('sidebar', 'drawing'); void onNewCanvas(); }}
           {...(ctxTab.folder && ctxTab.ownerId === currentUserId && onNewCanvasInFolder && onNewDocumentInFolder
             ? {
                 // #346 filed-pad variant: same folder, and the

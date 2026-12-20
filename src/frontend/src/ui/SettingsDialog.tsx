@@ -10,6 +10,7 @@ import RestoreArchive from "./RestoreArchive";
 import AccountErasure from "./AccountErasure";
 import AboutAlcove from "./AboutAlcove";
 import ThemeImportPanel from "./ThemeImportPanel";
+import CreationFunnelPanel from "./CreationFunnelPanel";
 import { Button } from "./primitives";
 import { applyTheme, getTheme, loadSavedTheme, type Theme } from "../themes";
 import { downloadTheme } from "../themes/community";
@@ -159,6 +160,9 @@ const SettingsDialog: React.FC<SettingsDialogProps> = ({
             {t('themePicker.resetBrand')}
           </Button>
         </div>
+      </div>
+      <div className="settings-dialog__section">
+        <CreationFunnelPanel />
       </div>
       <div className="settings-dialog__section">
         <AgentApprovals />

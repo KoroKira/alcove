@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { FolderOpen, GraduationCap, Home, PenLine, Plus, Search } from 'lucide-react';
 import type { NavDestination } from './PadSidebar';
+import { beginCreationFlow, recordCreation } from '../lib/creationFunnel';
 import './MobileBottomNav.scss';
 
 /**
@@ -75,7 +76,7 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       <button
         type="button"
         className="mobile-bottom-nav__add"
-        onClick={onAdd}
+        onClick={() => { beginCreationFlow('mobile'); onAdd(); }}
         aria-label={t('nav.add')}
         data-focus-return="add"
       >
@@ -85,7 +86,7 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       <button
         type="button"
         className="mobile-bottom-nav__item mobile-bottom-nav__draw"
-        onClick={onDraw}
+        onClick={() => { recordCreation('mobile', 'drawing'); onDraw(); }}
         disabled={drawDisabled}
         aria-label={t('create.blankDrawing')}
       >
