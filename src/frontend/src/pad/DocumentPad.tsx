@@ -21,6 +21,11 @@ import { readVideoMeta, stripVideoMeta, parseTimestamp, replaceReportBody } from
 import { createManualSnapshot } from '../lib/manualSnapshot';
 import { downloadMarkdown, escapeHtmlText } from '../lib/exportUtils';
 import { previewDelayMs } from '../lib/previewDelay';
+import {
+  calloutPlaceholderEntries,
+  mathPlaceholderEntries,
+  restorePlaceholders,
+} from '../lib/previewPlaceholders';
 import { reloadRestoredDocument } from '../lib/restoredDocument';
 import VideoEmbed, { VideoEmbedHandle } from '../ui/VideoEmbed';
 import ListenButton from '../ui/ListenButton';
@@ -141,14 +146,6 @@ function extractCallouts(text: string, store: string[], labels: CalloutLabels = 
   });
 }
 
-function restoreCallouts(html: string, store: string[]): string {
-  store.forEach((block, id) => {
-    html = html.replace(`<p>CALLOUT_BLOCK_${id}_END</p>`, block);
-    html = html.replace(`CALLOUT_BLOCK_${id}_END`, block);
-  });
-  return html;
-}
-
 function addHeadingIds(html: string): string {
   return html.replace(/<h([2-4])>([\s\S]*?)<\/h\1>/g, (_, level, content) => {
     const text = content.replace(/<[^>]+>/g, '');
@@ -214,12 +211,12 @@ const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLa
   p = p.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => {
     const id = mathBlocks.length;
     mathBlocks.push(renderMath(m, true, `$$${m}$$`));
-    return `MB_${id}_`;
+    return `MATH_BLOCK_${id}_END`;
   });
   p = p.replace(/\$([^$\n]{1,200}?)\$/g, (_, m) => {
     const id = mathBlocks.length;
     mathBlocks.push(renderMath(m, false, `$${m}$`));
-    return `MI_${id}_`;
+    return `MATH_INLINE_${id}_END`;
   });
   p = p.replace(/\[\[([^\]]+)\]\]/g, (_, name) => {
     const target = resolveWikiLink(name, tabs, sourceFolder);
@@ -229,8 +226,8 @@ const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLa
       : `<span class="wikilink wikilink--missing">${label}</span>`;
   });
   let html = sanitizeMarkdownHtml(marked.parse(p, { async: false }) as string, { ADD_ATTR: ['data-pad-id', 'class', 'id'] });
-  mathBlocks.forEach((mh, id) => { html = html.replace(`MB_${id}_`, mh).replace(`MI_${id}_`, mh); });
-  html = restoreCallouts(html, callouts);
+  html = restorePlaceholders(html, mathPlaceholderEntries(mathBlocks));
+  html = restorePlaceholders(html, calloutPlaceholderEntries(callouts));
   return html;
 };
 
@@ -326,10 +323,10 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
     FORCE_BODY: false,
   });
 
-  // Restore math
-  mathBlocks.forEach((mh, id) => {
-    html = html.replace(`MATH_BLOCK_${id}_END`, mh).replace(`MATH_INLINE_${id}_END`, mh);
-  });
+  // Restore math in one pass (see lib/previewPlaceholders: the old
+  // per-item full-string replaces were O(items x html) and dominated
+  // the cost of opening a large document).
+  html = restorePlaceholders(html, mathPlaceholderEntries(mathBlocks));
 
   // Restore transclusions
   Object.entries(transcluded).forEach(([padId, transcludedContent]) => {
@@ -341,35 +338,28 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
     html = html.replace(new RegExp(`<TRANSCLUSION_${padId}_START>[\\s\\S]*?</TRANSCLUSION_${padId}_END>`, 'g'), block);
   });
 
-  // Restore callouts
-  html = restoreCallouts(html, callouts);
-
-  // Restore mermaid placeholders as render targets
+  // Restore callouts, mermaid placeholders, flashcard decks and
+  // habit items in one pass (same single-pass restore as math above).
+  const blockEntries = calloutPlaceholderEntries(callouts);
   mermaidDiagrams.forEach((diagram, id) => {
     const encoded = btoa(unescape(encodeURIComponent(diagram)));
-    html = html.replace(
-      new RegExp(`<p>\\s*MERMAID_PLACEHOLDER_${id}\\s*</p>`),
+    blockEntries.set(
+      `MERMAID_PLACEHOLDER_${id}`,
       `<div class="mermaid-placeholder" data-diagram="${encoded}"></div>`,
     );
   });
-
-  // Restore flashcard decks
   flashDecks.forEach((pairs, id) => {
     const encoded = encodeURIComponent(JSON.stringify(pairs));
-    html = html.replace(
-      new RegExp(`<p>\\s*FLASHDECK_${id}_END\\s*</p>`),
-      `<div class="flashdeck" data-deck="${encoded}"></div>`,
-    );
+    blockEntries.set(`FLASHDECK_${id}_END`, `<div class="flashdeck" data-deck="${encoded}"></div>`);
   });
-
-  // Restore habit tracker items
   habitItems.forEach(({ name, done }, id) => {
     const encoded = encodeURIComponent(name);
-    html = html.replace(
-      new RegExp(`<p>\\s*HABIT_ITEM_${id}_END\\s*</p>`),
+    blockEntries.set(
+      `HABIT_ITEM_${id}_END`,
       `<div class="habit-item" data-habit="${encoded}" data-done="${done ? '1' : '0'}"></div>`,
     );
   });
+  html = restorePlaceholders(html, blockEntries);
 
   return html;
 };
