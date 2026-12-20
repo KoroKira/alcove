@@ -36,6 +36,8 @@ Security Advisories; there is no backport promise and no 24/7 on-call.
 Check your version in Settings → About. Running a version past its
 `support_until` date is running unsupported.
 
+For external reviewers, see [docs/SECURITY_AUDIT_CHECKLIST.md](docs/SECURITY_AUDIT_CHECKLIST.md) for the threat model, OWASP ASVS code mapping, and CI scanning verification.
+
 ## Scope & deployment model
 
 Alcove is **self-managed open source** (MIT): you install and operate it on
