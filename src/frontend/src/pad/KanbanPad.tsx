@@ -537,25 +537,27 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
 
 /* ─── Card component (compact view) ─── */
 
-function Card({
-  card, colId, columns, index, count, onEdit, onDelete, onMoveToColumn, onReorder, onDragStart, onDragEnd, onDragOverCard, dropIndicator, highlighted, schema,
-}: {
+interface CardProps {
   card: KanbanCard;
   colId: string;
   columns: { id: string; title: string }[];
   index: number;
   count: number;
-  onEdit: () => void;
-  onDelete: () => void;
-  onMoveToColumn: (card: KanbanCard, toColId: string) => void;
-  onReorder: (card: KanbanCard, direction: -1 | 1) => void;
+  onEdit: (colId: string, card: KanbanCard) => void;
+  onDelete: (colId: string, cardId: string) => void;
+  onMoveToColumn: (colId: string, card: KanbanCard, toColId: string) => void;
+  onReorder: (colId: string, card: KanbanCard, direction: -1 | 1) => void;
   onDragStart: (cardId: string, fromColId: string) => void;
   onDragEnd: () => void;
-  onDragOverCard: (index: number, position: 'before' | 'after') => void;
+  onDragOverCard: (colId: string, index: number, position: 'before' | 'after') => void;
   dropIndicator: 'before' | 'after' | null;
   highlighted: boolean;
   schema: FieldDef[];
-}) {
+}
+
+function CardView({
+  card, colId, columns, index, count, onEdit, onDelete, onMoveToColumn, onReorder, onDragStart, onDragEnd, onDragOverCard, dropIndicator, highlighted, schema,
+}: CardProps) {
   const { t, i18n } = useTranslation();
   // Touch move (issue #117): HTML5 drag-and-drop never fires from a finger,
   // so coarse pointers get an explicit "move to…" menu on the card itself
@@ -571,7 +573,7 @@ function Card({
   // the button becomes disabled and focus would drop to <body>: hand
   // it back to the "move" button then.
   const chooseReorder = (direction: -1 | 1) => {
-    onReorder(card, direction);
+    onReorder(colId, card, direction);
     requestAnimationFrame(() => {
       const active = document.activeElement as HTMLButtonElement | null;
       if (!active || active === document.body || active.disabled) moveButtonRef.current?.focus();
@@ -579,7 +581,7 @@ function Card({
   };
   const chooseMoveTarget = (toColId: string) => {
     setMoveOpen(false);
-    onMoveToColumn(card, toColId);
+    onMoveToColumn(colId, card, toColId);
     // The card is re-created in the target column; keep focus on it
     // instead of dropping to <body> (same journey as the dialog move).
     requestAnimationFrame(() => {
@@ -611,7 +613,7 @@ function Card({
         e.preventDefault();
         e.stopPropagation();
         const rect = e.currentTarget.getBoundingClientRect();
-        onDragOverCard(index, e.clientY < rect.top + rect.height / 2 ? 'before' : 'after');
+        onDragOverCard(colId, index, e.clientY < rect.top + rect.height / 2 ? 'before' : 'after');
       }}
     >
       <div className="kanban__card-top">
@@ -621,13 +623,13 @@ function Card({
           className="kanban__card-title kanban__card-title-button"
           data-kanban-card-button={card.id}
           aria-label={t('kanban.editCard', { title: card.title || t('kanban.untitled') })}
-          onClick={onEdit}
+          onClick={() => onEdit(colId, card)}
         >{card.title || t('kanban.untitled')}</button>
         <IconButton
           className="kanban__card-del"
           size="sm"
           label={t('kanban.deleteCard', { title: card.title || t('kanban.untitled') })}
-          onClick={e => { e.stopPropagation(); onDelete(); }}
+          onClick={e => { e.stopPropagation(); onDelete(colId, card.id); }}
           title={t('kanban.delete')}
         >
           <X size={11} />
@@ -741,6 +743,24 @@ function Card({
     </div>
   );
 }
+
+// A board re-renders on every drag-over tick and every composer
+// keystroke; without memo each of those re-rendered every card
+// (measured ~44 ms per render batch on a 500-card board, fluidity
+// lot 2026-12-20). Callbacks are board-level stable functions that
+// read current state through refs, and `columns` is compared by
+// id/title because the board passes the full columns array whose
+// identity changes whenever any card moves.
+const Card = React.memo(CardView, (prev, next) =>
+  prev.card === next.card
+  && prev.colId === next.colId
+  && prev.index === next.index
+  && prev.count === next.count
+  && prev.dropIndicator === next.dropIndicator
+  && prev.highlighted === next.highlighted
+  && prev.schema === next.schema
+  && prev.columns.length === next.columns.length
+  && prev.columns.every((c, i) => c.id === next.columns[i]?.id && c.title === next.columns[i]?.title));
 
 /* ─── Card composer (inline creation) ─── */
 
@@ -895,9 +915,9 @@ function Column({
   onCreateCard: (draft: ComposerDraft, openAfter: boolean) => boolean;
   onCloseComposer: (keepDraft: boolean) => void;
   onAddFromTemplate: (tpl: KanbanCardTemplate) => void;
-  onDeleteCard: (cardId: string) => void;
-  onMoveCard: (card: KanbanCard, toColId: string) => void;
-  onReorderCard: (card: KanbanCard, direction: -1 | 1) => void;
+  onDeleteCard: (colId: string, cardId: string) => void;
+  onMoveCard: (colId: string, card: KanbanCard, toColId: string) => void;
+  onReorderCard: (colId: string, card: KanbanCard, direction: -1 | 1) => void;
   onDragStart: (cardId: string, fromColId: string) => void;
   onDragEnd: () => void;
   onDrop: (toColId: string) => void;
@@ -905,7 +925,7 @@ function Column({
   dragOver: boolean;
   onDragOver: (colId: string) => void;
   onDragLeave: () => void;
-  onOpenCard: (card: KanbanCard) => void;
+  onOpenCard: (colId: string, card: KanbanCard) => void;
 }) {
   const { t } = useTranslation();
   const [editTitle, setEditTitle] = useState(false);
@@ -1004,13 +1024,13 @@ function Column({
             columns={columns}
             highlighted={card.id === highlightedCardId}
             dropIndicator={dropIndex === index ? 'before' : dropIndex === index + 1 && index === col.cards.length - 1 ? 'after' : null}
-            onEdit={() => onOpenCard(card)}
-            onDelete={() => onDeleteCard(card.id)}
+            onEdit={onOpenCard}
+            onDelete={onDeleteCard}
             onMoveToColumn={onMoveCard}
             onReorder={onReorderCard}
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
-            onDragOverCard={(i, position) => onDragOverCard(col.id, i, position)}
+            onDragOverCard={onDragOverCard}
           />
         ))}
         {dropIndex !== null && col.cards.length === 0 && <div className="kanban__drop-line" aria-hidden />}
@@ -1111,6 +1131,10 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
   const pendingSaveRef = useRef(false);
   const columnsRef = useRef(columns);
   columnsRef.current = columns;
+  const schemaRef = useRef(schema);
+  schemaRef.current = schema;
+  const templatesRef = useRef(templates);
+  templatesRef.current = templates;
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const baselineUnknown = Boolean(initialDraft && (!initialDraft.baselineKnown || !initialDraft.expectedUpdatedAt));
@@ -1276,14 +1300,22 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
     setColumns(cols); save(cols, sc, tpls);
   };
 
+  // Ref-reading twin of update() for the stable card callbacks below:
+  // memoized cards keep the callback identity they first received, so
+  // it must never close over a stale columns/schema/templates.
+  const updateStable = useCallback((cols: KanbanColumn[]) => {
+    setColumns(cols);
+    save(cols, schemaRef.current, templatesRef.current);
+  }, [save]);
+
   const updateSchema = (sc: FieldDef[]) => { setSchema(sc); save(columns, sc, templates); };
   const updateTemplates = (tpls: KanbanCardTemplate[]) => { setTemplates(tpls); save(columns, schema, tpls); };
 
-  const showUndo = (message: string, restore: () => void) => {
+  const showUndo = useCallback((message: string, restore: () => void) => {
     if (undoTimer.current) clearTimeout(undoTimer.current);
     setUndo({ message, restore });
     undoTimer.current = setTimeout(() => setUndo(null), 9000);
-  };
+  }, []);
 
   const addColumn = () => {
     const col: KanbanColumn = { id: uid(), title: t('kanban.newColumn'), cards: [] };
@@ -1369,65 +1401,68 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
     setTimeout(() => setHighlightedCardId(current => (current === card.id ? null : current)), 2500);
   };
 
-  const updateCard = (colId: string, updated: KanbanCard) => {
-    const next = columns.map(c =>
+  const updateCard = useCallback((colId: string, updated: KanbanCard) => {
+    const next = columnsRef.current.map(c =>
       c.id === colId ? { ...c, cards: c.cards.map(k => k.id === updated.id ? updated : k) } : c
     );
     setOpenCard(updated);
-    update(next);
-  };
+    updateStable(next);
+  }, [updateStable]);
 
-  const moveCardToColumn = (fromColId: string, card: KanbanCard, toColId: string) => {
+  const moveCardToColumn = useCallback((fromColId: string, card: KanbanCard, toColId: string) => {
     if (fromColId === toColId) { updateCard(fromColId, card); return; }
-    const next = columns.map(col => {
+    const current = columnsRef.current;
+    const next = current.map(col => {
       if (col.id === fromColId) return { ...col, cards: col.cards.filter(item => item.id !== card.id) };
       if (col.id === toColId) return { ...col, cards: [...col.cards, card] };
       return col;
     });
-    update(next);
-    const target = columns.find(col => col.id === toColId);
+    updateStable(next);
+    const target = current.find(col => col.id === toColId);
     setMoveAnnouncement(t('kanban.cardMoved', { title: card.title || t('kanban.untitled'), column: target?.title ?? '' }));
     setOpenCard(null);
     setOpenCardColId(null);
-  };
+  }, [t, updateCard, updateStable]);
 
   // Reorder within a column: card order IS the cards array order, the
   // same state the drag-and-drop move persists through update()/save().
   // Swapping neighbours leaves every other card's position untouched.
-  const reorderCard = (colId: string, card: KanbanCard, direction: -1 | 1) => {
-    const col = columns.find(c => c.id === colId);
+  const reorderCard = useCallback((colId: string, card: KanbanCard, direction: -1 | 1) => {
+    const current = columnsRef.current;
+    const col = current.find(c => c.id === colId);
     if (!col) return;
     const index = col.cards.findIndex(k => k.id === card.id);
     const target = index + direction;
     if (index < 0 || target < 0 || target >= col.cards.length) return;
     const cards = [...col.cards];
     [cards[index], cards[target]] = [cards[target]!, cards[index]!];
-    update(columns.map(c => c.id === colId ? { ...c, cards } : c));
+    updateStable(current.map(c => c.id === colId ? { ...c, cards } : c));
     setMoveAnnouncement(t('kanban.cardReordered', {
       title: card.title || t('kanban.untitled'),
       position: target + 1,
       total: col.cards.length,
       column: col.title,
     }));
-  };
+  }, [t, updateStable]);
 
-  const deleteCard = (colId: string, cardId: string) => {
-    const column = columns.find(c => c.id === colId);
+  const deleteCard = useCallback((colId: string, cardId: string) => {
+    const current = columnsRef.current;
+    const column = current.find(c => c.id === colId);
     const index = column?.cards.findIndex(k => k.id === cardId) ?? -1;
     const removed = index >= 0 ? column!.cards[index] : undefined;
     if (!removed) return;
-    update(columns.map(c => c.id === colId ? { ...c, cards: c.cards.filter(k => k.id !== cardId) } : c));
+    updateStable(current.map(c => c.id === colId ? { ...c, cards: c.cards.filter(k => k.id !== cardId) } : c));
     showUndo(t('kanban.cardDeleted', { title: removed.title || t('kanban.untitled') }), () => {
-      const current = columnsRef.current;
-      if (current.some(c => c.cards.some(k => k.id === removed.id))) return;
-      update(current.map(c => {
+      const latest = columnsRef.current;
+      if (latest.some(c => c.cards.some(k => k.id === removed.id))) return;
+      updateStable(latest.map(c => {
         if (c.id !== colId) return c;
         const cards = [...c.cards];
         cards.splice(Math.min(index, cards.length), 0, removed);
         return { ...c, cards };
       }));
     });
-  };
+  }, [t, showUndo, updateStable]);
 
   /**
    * Drop at the insertion point the indicator showed — including inside
@@ -1464,6 +1499,34 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
         })
       : t('kanban.cardMoved', { title: moved.title || t('kanban.untitled'), column: target?.title ?? '' }));
   };
+
+  const openCardById = useCallback((colId: string, card: KanbanCard) => {
+    setOpenCard(card);
+    setOpenCardColId(colId);
+  }, []);
+  const dragStartCard = useCallback((cardId: string, fromColId: string) => {
+    setDragCard({ cardId, fromColId });
+  }, []);
+  const dragEndCard = useCallback(() => {
+    setDragCard(null); setDragOverColId(null); setDropTarget(null);
+  }, []);
+  // dragover fires continuously while the pointer moves; only a real
+  // target change may re-render the board (fluidity lot 2026-12-20).
+  const dragOverCard = useCallback((colId: string, index: number, position: 'before' | 'after') => {
+    const targetIndex = position === 'before' ? index : index + 1;
+    setDragOverColId(current => (current === colId ? current : colId));
+    setDropTarget(current =>
+      current?.colId === colId && current.index === targetIndex
+        ? current
+        : { colId, index: targetIndex });
+  }, []);
+  const dragOverColumn = useCallback((colId: string) => {
+    setDragOverColId(current => (current === colId ? current : colId));
+    setDropTarget(current => (current?.colId === colId ? current : null));
+  }, []);
+  const dragLeaveColumn = useCallback(() => {
+    setDragOverColId(null); setDropTarget(null);
+  }, []);
 
   const saveAsTemplate = (name: string, card: KanbanCard) => {
     const { id, ...rest } = card;
@@ -1527,23 +1590,17 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
               onCreateCard={(draft, openAfter) => createCard(col.id, draft, openAfter)}
               onCloseComposer={keepDraft => closeComposer(col.id, keepDraft)}
               onAddFromTemplate={tpl => addFromTemplate(col.id, tpl)}
-              onDeleteCard={cardId => deleteCard(col.id, cardId)}
-              onMoveCard={(card, toColId) => moveCardToColumn(col.id, card, toColId)}
-              onReorderCard={(card, direction) => reorderCard(col.id, card, direction)}
-              onDragStart={(cardId, fromColId) => setDragCard({ cardId, fromColId })}
-              onDragEnd={() => { setDragCard(null); setDragOverColId(null); setDropTarget(null); }}
+              onDeleteCard={deleteCard}
+              onMoveCard={moveCardToColumn}
+              onReorderCard={reorderCard}
+              onDragStart={dragStartCard}
+              onDragEnd={dragEndCard}
               onDrop={handleDrop}
-              onDragOverCard={(colId, index, position) => {
-                setDragOverColId(colId);
-                setDropTarget({ colId, index: position === 'before' ? index : index + 1 });
-              }}
+              onDragOverCard={dragOverCard}
               dragOver={dragOverColId === col.id}
-              onDragOver={colId => {
-                setDragOverColId(colId);
-                setDropTarget(current => (current?.colId === colId ? current : null));
-              }}
-              onDragLeave={() => { setDragOverColId(null); setDropTarget(null); }}
-              onOpenCard={card => { setOpenCard(card); setOpenCardColId(col.id); }}
+              onDragOver={dragOverColumn}
+              onDragLeave={dragLeaveColumn}
+              onOpenCard={openCardById}
             />
           ))}
 

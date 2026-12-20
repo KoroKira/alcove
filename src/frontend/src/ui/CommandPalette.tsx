@@ -108,7 +108,11 @@ const CommandPalette: React.FC<Props> = ({
         .finally(() => {
           if (requestId === requestIdRef.current) setSearching(false);
         });
-    }, 250);
+    // 130 ms: the backend answers in ~10 ms on a 600-pad library and
+    // stays bounded at scale, so the old 250 ms debounce was most of
+    // the perceived search latency (fluidity lot 2026-12-20). The
+    // request-id guard above drops stale responses either way.
+    }, 130);
     return () => clearTimeout(timer);
   }, [query, workspaceScope]);
 

@@ -20,6 +20,7 @@ import { saveDocumentAfterConflict } from '../lib/conflictSave';
 import { readVideoMeta, stripVideoMeta, parseTimestamp, replaceReportBody } from '../lib/videoMeta';
 import { createManualSnapshot } from '../lib/manualSnapshot';
 import { downloadMarkdown, escapeHtmlText } from '../lib/exportUtils';
+import { previewDelayMs } from '../lib/previewDelay';
 import { reloadRestoredDocument } from '../lib/restoredDocument';
 import VideoEmbed, { VideoEmbedHandle } from '../ui/VideoEmbed';
 import ListenButton from '../ui/ListenButton';
@@ -399,6 +400,27 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const isLatex = format === 'latex';
   const { t, i18n } = useTranslation();
   const [content, setContent] = useState('');
+  // Preview rendering is O(document) (marked + DOMPurify + KaTeX +
+  // innerHTML layout): on a large note it must not run per keystroke
+  // or typing itself stalls (fluidity lot 2026-12-20, see
+  // lib/previewDelay). The editor and autosave always use the live
+  // `content`; only the preview and its derived scans (TOC, word
+  // count, transclusions) read this debounced copy. A load or pad
+  // switch changes the length by far more than a keystroke, so it
+  // syncs immediately and opening a pad never waits on the delay.
+  const [previewContent, setPreviewContent] = useState('');
+  useEffect(() => {
+    const delay = previewDelayMs(content.length);
+    if (delay === 0 || Math.abs(content.length - previewContent.length) > 4096) {
+      if (previewContent !== content) setPreviewContent(content);
+      return;
+    }
+    const timer = setTimeout(() => setPreviewContent(content), delay);
+    return () => clearTimeout(timer);
+    // previewContent is read for the jump check only; depending on it
+    // would reschedule the timer on every preview sync.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [content]);
   const [mathReady, setMathReady] = useState(() => katexModule !== null);
   // Phone audit (#117): split view halves an already narrow screen into two
   // unreadable columns, so narrow viewports start in preview (reading) and
@@ -567,18 +589,18 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     return next;
   });
 
-  const tocItems = useMemo(() => extractToc(content), [content]);
-  const wordCount = useMemo(() => content.trim().split(/\s+/).filter(Boolean).length, [content]);
+  const tocItems = useMemo(() => extractToc(previewContent), [previewContent]);
+  const wordCount = useMemo(() => previewContent.trim().split(/\s+/).filter(Boolean).length, [previewContent]);
   const readingTime = Math.ceil(wordCount / 200);
   const flashcardCount = useMemo(() => {
-    const m = content.match(/((?:^Q:[ \t]*[^\n]+\n^A:[ \t]*[^\n]+\n?)+)/gm);
+    const m = previewContent.match(/((?:^Q:[ \t]*[^\n]+\n^A:[ \t]*[^\n]+\n?)+)/gm);
     if (!m) return 0;
     return m.reduce((sum, block) => sum + [...block.matchAll(/^Q:/gm)].length, 0);
-  }, [content]);
+  }, [previewContent]);
 
   // Fetch transcluded pads referenced via ![[name]]
   useEffect(() => {
-    const targets = findTransclusionTargets(content, tabs, sourceFolder);
+    const targets = findTransclusionTargets(previewContent, tabs, sourceFolder);
     if (targets.length === 0) return;
     targets.forEach(target => {
       if (transcluded[target.id] !== undefined) return;
@@ -588,7 +610,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         .then(d => setTranscluded(prev => ({ ...prev, [target.id]: d.content || '' })))
         .catch(() => setTranscluded(prev => ({ ...prev, [target.id]: '' })));
     });
-  }, [content, tabs, sourceFolder]);
+  }, [previewContent, tabs, sourceFolder]);
 
   // Load pad content + backlinks
   useEffect(() => {
@@ -786,12 +808,25 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     () => scheduleSave(contentRef.current),
   );
 
+  // The parent mirrors the document text for AI actions; notifying it
+  // on every keystroke re-rendered the whole app shell (sidebar
+  // included) per character. AI context only needs the settled text,
+  // so edits notify after a short pause; load/restore paths still
+  // notify immediately through their own onContentChange calls.
+  const contentChangeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (contentChangeTimer.current) clearTimeout(contentChangeTimer.current);
+  }, []);
   const handleChange = (value: string | undefined) => {
     const text = value ?? '';
     contentRef.current = text;
     setContent(text);
     scheduleSave(text);
-    onContentChange?.(text);
+    if (contentChangeTimer.current) clearTimeout(contentChangeTimer.current);
+    const changePadId = padId;
+    contentChangeTimer.current = setTimeout(() => {
+      if (padIdRef.current === changePadId) onContentChange?.(contentRef.current);
+    }, 300);
   };
 
   const resolveSaveConflict = async () => {
@@ -1032,7 +1067,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   // Lazy KaTeX: fetch it only when this document (or a transclusion
   // target already loaded) contains math, then re-render the preview.
   useEffect(() => {
-    const hasMath = content.includes('$')
+    const hasMath = previewContent.includes('$')
       || Object.values(transcluded).some(text => text.includes('$'));
     if (mathReady || !hasMath) return;
     let cancelled = false;
@@ -1040,12 +1075,14 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       .then(() => { if (!cancelled) setMathReady(true); })
       .catch(() => undefined);
     return () => { cancelled = true; };
-  }, [content, transcluded, mathReady]);
+  }, [previewContent, transcluded, mathReady]);
 
   // Memoized: renderContent runs marked + sanitization over the whole
-  // document; unrelated state changes must not redo it.
-  const renderedHtml = useMemo(() => renderContent(
-    videoMeta ? stripVideoMeta(content) : content,
+  // document; unrelated state changes must not redo it. Edit-only mode
+  // shows no preview, so it computes nothing (exportPdf renders fresh
+  // on demand); split/preview render the debounced previewContent.
+  const renderedHtml = useMemo(() => viewMode === 'edit' ? '' : renderContent(
+    videoMeta ? stripVideoMeta(previewContent) : previewContent,
     tabs, transcluded, sourceFolder,
     {
       NOTE: t('documentPad.calloutNote'), TIP: t('documentPad.calloutTip'),
@@ -1055,7 +1092,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     // mathReady: re-render once KaTeX lands (renderContent reads the
     // module cache filled by loadKatex).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [content, tabs, transcluded, sourceFolder, t, videoMeta, mathReady]);
+  ), [previewContent, viewMode, tabs, transcluded, sourceFolder, t, videoMeta, mathReady]);
   const monacoTheme = (theme === 'light' || !globalThemeDark) ? 'light' : 'vs-dark';
 
   // ── Anchor highlights: Monaco decorations (source) ─────────────────
@@ -1476,6 +1513,18 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
 
   const exportPdf = () => {
     setExportError(null);
+    // Fresh render from the live text: the on-screen preview may be
+    // debounced behind the last keystrokes, or not computed at all
+    // in edit-only mode.
+    const exportHtml = renderContent(
+      videoMeta ? stripVideoMeta(contentRef.current) : contentRef.current,
+      tabs, transcluded, sourceFolder,
+      {
+        NOTE: t('documentPad.calloutNote'), TIP: t('documentPad.calloutTip'),
+        WARNING: t('documentPad.calloutWarning'), IMPORTANT: t('documentPad.calloutImportant'),
+        CAUTION: t('documentPad.calloutCaution'),
+      },
+    );
     const tab = tabs.find(tab => tab.id === padId);
     const title = tab?.title || 'Document';
     const safeTitle = escapeHtmlText(title);
@@ -1544,7 +1593,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   <div class="pdf-header__title">${safeTitle}</div>
   <div class="pdf-header__meta">${dateStr}</div>
 </div>
-${renderedHtml}
+${exportHtml}
 <script>window.onload = function() { window.print(); }<\/script>
 </body></html>`);
       win.document.close();

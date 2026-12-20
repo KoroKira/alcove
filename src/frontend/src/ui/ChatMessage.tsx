@@ -20,10 +20,10 @@ interface Props {
   onInsertContent?: (content: string) => void;
   /** Persist the human-review trace (#255); absent when the
    *  conversation is not saved yet. */
-  onMarkReviewed?: (reviewed: boolean) => void;
+  onMarkReviewed?: (index: number, reviewed: boolean) => void;
 }
 
-export default function ChatMessage({
+function ChatMessageView({
   msg, index, isLast, streaming, onFollowup, onAddToNotebook, onInsertContent, onMarkReviewed,
 }: Props) {
   const { t } = useTranslation();
@@ -100,7 +100,12 @@ export default function ChatMessage({
               : msg.content}
           </div>
           {citationWarning && <div className="ai-msg__citation-warning" role="note">{citationWarning}</div>}
-          <AiProvenanceLine msg={msg} {...(onMarkReviewed ? { onMarkReviewed } : {})} />
+          <AiProvenanceLine
+            msg={msg}
+            {...(onMarkReviewed
+              ? { onMarkReviewed: (reviewed: boolean) => onMarkReviewed(index, reviewed) }
+              : {})}
+          />
           {msg.role === 'assistant' && msg.sources && msg.sources.length > 0 && (
             <div className="ai-msg__sources ai-msg__sources--numbered">
               <div className="ai-msg__sources-label">
@@ -202,3 +207,10 @@ export default function ChatMessage({
     </div>
   );
 }
+
+// Settled messages must not re-render while the user types the next
+// question or the next answer streams (fluidity lot 2026-12-20).
+// Parents pass stable callbacks; msg identity only changes for the
+// message actually being streamed or edited.
+const ChatMessage = React.memo(ChatMessageView);
+export default ChatMessage;

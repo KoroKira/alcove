@@ -386,13 +386,42 @@ function decorateChatHtml(html: string, cite: ChatCiteHandlers | undefined, wrap
  * `form` (no credential-shaped UI inside a bubble); script/event-handler/
  * javascript: payloads are stripped by DOMPurify as everywhere else.
  */
+// Settled messages re-render on every keystroke in the chat input
+// and every streamed chunk of the next answer; without a cache each
+// of those re-ran marked + DOMPurify over the whole conversation
+// (measured ~43 ms per keystroke with 30 long messages, fluidity
+// lot 2026-12-20). The HTML depends only on the markdown, the table
+// wrapping, the known citation numbers and the UI language (chip
+// labels), so it is cacheable verbatim. Bounded LRU: streaming
+// intermediate versions evict themselves instead of growing forever.
+const chatHtmlCache = new Map<string, string>();
+const CHAT_HTML_CACHE_MAX = 128;
+
 function markdownToChatHtml(md: string, cite: ChatCiteHandlers | undefined, wrapTables: boolean): string {
+  const citeKey = cite
+    ? (cite.knownSources ? [...cite.knownSources].sort((a, b) => a - b).join(',') : 'all')
+    : 'nocite';
+  const key = `${i18n.language}|${wrapTables ? 'w' : 't'}|${citeKey}|${md}`;
+  const cached = chatHtmlCache.get(key);
+  if (cached !== undefined) {
+    chatHtmlCache.delete(key);
+    chatHtmlCache.set(key, cached);
+    return cached;
+  }
   const raw = marked.parse(md, { async: false, breaks: true, gfm: true }) as string;
   const clean = sanitizeMarkdownHtml(raw, {
     FORBID_ATTR: ['style', 'id'],
     FORBID_TAGS: ['form'],
   });
-  return decorateChatHtml(clean, cite, wrapTables);
+  const html = decorateChatHtml(clean, cite, wrapTables);
+  if (md.length <= 20_000) {
+    chatHtmlCache.set(key, html);
+    if (chatHtmlCache.size > CHAT_HTML_CACHE_MAX) {
+      const oldest = chatHtmlCache.keys().next().value;
+      if (oldest !== undefined) chatHtmlCache.delete(oldest);
+    }
+  }
+  return html;
 }
 
 function citeClickHandler(cite: ChatCiteHandlers | undefined) {

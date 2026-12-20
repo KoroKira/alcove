@@ -21,6 +21,7 @@ import { Message, newAiProvenance, serializeMessageForPersistence, aiProvenanceM
 import { markMessageReviewed } from '../lib/aiReview';
 import { compareText, textValue } from '../lib/textValue';
 import { getActivePersonaInstructions } from '../lib/personas';
+import { createChunkCoalescer } from '../lib/streamCoalesce';
 import ChatMessage from './ChatMessage';
 import { AiInteractionNotice } from './AiTransparency';
 import PromptExamples from './PromptExamples';
@@ -106,7 +107,16 @@ export default function ChatView({ onClose }: Props) {
   }, []);
 
   useEffect(() => { loadConversations(); }, [loadConversations]);
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
+  // Follow the stream only when the reader is already at the bottom:
+  // a smooth scrollIntoView per chunk fought anyone scrolling up to
+  // re-read an earlier answer (fluidity lot 2026-12-20).
+  useEffect(() => {
+    const el = bottomRef.current;
+    const scroller = el?.parentElement;
+    if (!el || !scroller) return;
+    const nearBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 240;
+    if (nearBottom) el.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
 
   // Persist the current thread once streaming settles (debounced), same
   // pattern as AIPanel's plain chat tab. Only role+content survive — see
@@ -191,14 +201,19 @@ export default function ChatView({ onClose }: Props) {
 
   // Traceable human review (#255): server stamps who/when on the
   // persisted message; local state mirrors the returned provenance.
-  const handleMarkReviewed = async (index: number, reviewed: boolean) => {
-    const msg = messages[index];
-    if (!activeConvId || !msg) return;
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  const activeConvIdRef = useRef(activeConvId);
+  activeConvIdRef.current = activeConvId;
+  const handleMarkReviewed = useCallback(async (index: number, reviewed: boolean) => {
+    const msg = messagesRef.current[index];
+    const convId = activeConvIdRef.current;
+    if (!convId || !msg) return;
     try {
-      const provenance = await markMessageReviewed(activeConvId, msg, index, reviewed);
+      const provenance = await markMessageReviewed(convId, msg, index, reviewed);
       setMessages(prev => prev.map((m, i) => (i === index ? { ...m, provenance } : m)));
     } catch { /* keep the unmarked state rather than faking a trace */ }
-  };
+  }, []);
 
   const patchLast = (patch: Partial<Message>) => {
     setMessages(prev => {
@@ -224,24 +239,27 @@ export default function ChatView({ onClose }: Props) {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
 
+    const coalescer = createChunkCoalescer((text) => {
+      setMessages(prev => {
+        const copy = [...prev];
+        const last = copy[copy.length - 1];
+        if (!last) return prev;
+        copy[copy.length - 1] = { ...last, content: last.content + text };
+        return copy;
+      });
+    });
     try {
       await agenticRagChat(model, q, {
         onSubqueries: (items) => patchLast({ subqueries: items }),
         onSteps: (items) => patchLast({ steps: items }),
         onSources: (items) => patchLast({ sources: items }),
-        onChunk: (chunk) => {
-          setMessages(prev => {
-            const copy = [...prev];
-            const last = copy[copy.length - 1];
-            if (!last) return prev;
-            copy[copy.length - 1] = { ...last, content: last.content + chunk };
-            return copy;
-          });
-        },
+        onChunk: (chunk) => coalescer.push(chunk),
         onFollowups: (items) => patchLast({ followups: items }),
       }, { lang, signal: ctrl.signal, personaInstructions: getActivePersonaInstructions() });
+      coalescer.flushNow();
       patchLast({ provenance: { ...provenance, generatedAt: new Date().toISOString() } });
     } catch (e) {
+      coalescer.flushNow();
       if ((e as Error)?.name !== 'AbortError') {
         patchLast({ content: (e as Error)?.message || t('ai.error'), provenance: undefined });
       }
@@ -251,11 +269,14 @@ export default function ChatView({ onClose }: Props) {
     }
   }, [query, streaming, model, lang, t]);
 
-  const handleFollowup = useCallback((q: string) => { send(q); }, [send]);
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  const handleFollowup = useCallback((q: string) => { void sendRef.current(q); }, []);
 
   const handleAddToNotebook = useCallback(async (msg: Message) => {
-    const idx = messages.indexOf(msg);
-    const prev = idx > 0 ? messages[idx - 1] : null;
+    const current = messagesRef.current;
+    const idx = current.indexOf(msg);
+    const prev = idx > 0 ? current[idx - 1] : null;
     const question = prev?.role === 'user' ? prev.content : '';
     const now = new Date().toISOString().slice(0, 10);
     const title = question ? question.slice(0, 60) + (question.length > 60 ? '…' : '') : t('ai.chatTitle', { date: now });
@@ -280,7 +301,7 @@ export default function ChatView({ onClose }: Props) {
       const data = await resp.json();
       if (data?.id) window.open(`/pad/${data.id}`, '_blank');
     } catch { /* noise not worth wiring a toast for this button */ }
-  }, [messages, t]);
+  }, [t]);
 
   const filteredConvs = historyFilter.trim()
     ? conversations.filter(c => c.title.toLowerCase().includes(historyFilter.toLowerCase()))
@@ -383,9 +404,7 @@ export default function ChatView({ onClose }: Props) {
               streaming={streaming}
               onFollowup={handleFollowup}
               onAddToNotebook={handleAddToNotebook}
-              {...(activeConvId
-                ? { onMarkReviewed: (reviewed: boolean) => handleMarkReviewed(i, reviewed) }
-                : {})}
+              {...(activeConvId ? { onMarkReviewed: handleMarkReviewed } : {})}
             />
           ))}
           <div ref={bottomRef} />

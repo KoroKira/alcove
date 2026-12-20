@@ -232,6 +232,12 @@
   border-radius: var(--ap-radius-md);
   cursor: pointer;
   padding: 9px 10px;
+  // A full column holds hundreds of cards; let the browser skip
+  // layout/paint of the off-screen ones (fluidity lot 2026-12-20).
+  // `auto` intrinsic size remembers each card's real height once
+  // rendered, so the scrollbar geometry stays stable.
+  content-visibility: auto;
+  contain-intrinsic-size: auto 92px;
   transition: border-color var(--ap-motion-fast);
 
   &:hover {
