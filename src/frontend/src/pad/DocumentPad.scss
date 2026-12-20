@@ -428,6 +428,19 @@
     line-height: 1.7;
     font-size: var(--ap-text-md);
 
+    // Opening a very large document used to lay out and paint the
+    // whole preview (15k+ DOM nodes, 140k px tall on a 245 Kio note)
+    // before the first frame. Skip off-screen blocks like the kanban
+    // cards and dashboard do; `auto` intrinsic size remembers each
+    // block's real height once rendered, so the scrollbar geometry
+    // stabilises. Headings stay always-rendered: they are cheap and
+    // are the TOC scroll targets. Find-in-page and anchor highlights
+    // still see the full DOM.
+    > *:not(h1):not(h2):not(h3):not(h4):not(h5):not(h6) {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 160px;
+    }
+
     // Markdown styles
     h1, h2, h3, h4, h5, h6 {
       color: var(--ap-text0);
