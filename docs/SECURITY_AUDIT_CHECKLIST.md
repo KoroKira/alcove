@@ -4,19 +4,22 @@ This document prepares Alcove for an external security review by summarizing the
 
 ## 1. Threat Model
 
+Alcove operates as a **multi-user, invitation-only** self-hosted workspace application, with an optional **read-only public demo** deployed on a separate stack.
+
 ### Assets
-- **User content**: Pads, canvases, workspaces, uploaded/ingested files, and LaTeX artifacts stored in PostgreSQL and local/sync directories.
-- **Credentials & tokens**: Keycloak/OIDC access & refresh tokens, Redis-backed sessions (`src/backend/domain/session.py`), and scoped MCP API keys (`src/backend/services/mcp_api_key_service.py`).
-- **Execution & AI resources**: Coder workspace sandboxes (`src/backend/coder.py`), LLM/AI endpoints gated by `src/backend/services/ai_admission.py`.
+- **User content**: Pads, canvases, workspaces, uploaded/ingested files, LaTeX artifacts, and backups stored in PostgreSQL and local/sync directories.
+- **Credentials & tokens**: Keycloak/OIDC access & refresh tokens, Redis-backed sessions (`src/backend/domain/session.py`), invitation tokens, and scoped MCP OAuth / API keys (`src/backend/services/mcp_api_key_service.py`).
+- **Execution & AI resources**: Coder workspace sandboxes (`src/backend/coder.py`), LaTeX compilation sandbox, and LLM/AI endpoints gated by `src/backend/services/ai_admission.py`.
 
 ### Trust Boundaries & Mitigations
 | Boundary | Threats | Current Controls |
 |---|---|---|
-| Browser / PWA -> FastAPI (`src/backend/main.py`) | CSRF, Host-header injection, CORS abuse | `CORSMiddleware` (`ALLOWED_ORIGINS`), `DevHostGuard` (`src/backend/services/host_guard.py`) |
-| Client -> Auth (`src/backend/routers/auth_router.py`, `dependencies.py`) | Token forgery, session hijacking, unauthenticated access | OIDC/Keycloak JWT verification, Redis session store (`domain/session.py`), `UserSession` dependency |
+| Public Demo / Browser -> FastAPI (`src/backend/main.py`) | CSRF, Host-header injection, CORS abuse, brute-force/DoS, demo write/escalation | Demo hardening (read-only isolation), security headers & rate limiting, `CORSMiddleware` (`ALLOWED_ORIGINS`), `DevHostGuard` (`src/backend/services/host_guard.py`) |
+| Client -> Auth & Invitations (`src/backend/routers/auth_router.py`, `dependencies.py`) | Token forgery, unauthorized sign-up, session hijacking | Invitation-only onboarding, OIDC/Keycloak JWT verification, Redis session store (`domain/session.py`), `UserSession` dependency |
 | User -> Pad / Workspace APIs (`routers/pad_router.py`, `workspace_router.py`, `ws_router.py`) | IDOR / broken object-level authorization | Centralized `authorize` / `authorize_read` checks (`src/backend/application/authorization.py`) |
-| MCP Client -> MCP Server (`routers/mcp_router.py`, `mcp_keys_router.py`) | Over-privileged or leaked API keys | Separate MCP API key lifecycle (`services/mcp_api_key_service.py`), isolated from OIDC login |
-| Logs & Observability (`logging_filters.py`, `error_logging.py`) | Secret leakage in access logs (query tokens) | `RedactAccessLogQuery` filter attached to `uvicorn.access` in `src/backend/main.py` |
+| Ingest / Uploads / LaTeX (`routers/ingest_router.py`, `routers/latex_router.py`) | SSRF, malicious uploads, LaTeX command/file injection | SSRF guards on URL ingest, upload validation/limits, isolated LaTeX sandboxing |
+| MCP Client -> MCP Server (`routers/mcp_router.py`, `mcp_keys_router.py`) | Over-privileged or leaked OAuth/API tokens | MCP OAuth & dedicated scoped API key lifecycle (`services/mcp_api_key_service.py`), isolated from OIDC login |
+| Logs, Backups & Observability (`logging_filters.py`, `error_logging.py`) | Secret leakage in access logs or unguarded backup data | `RedactAccessLogQuery` filter on `uvicorn.access` (`src/backend/main.py`), scoped backup handling |
 | Host / Network (`docker-compose*.yml`, `SECURITY.md`) | Exposed DB/Redis ports, unauthenticated `ttyd` | Loopback-only DB/Redis bindings, `TTYD_URL` disabled by default |
 
 ## 2. OWASP ASVS Checklist Mapped to Code
@@ -39,6 +42,6 @@ Verified in `.github/workflows/ci.yml`:
 - **Frontend dependencies**: `yarn audit --groups dependencies --level high` (runs in `src/frontend`).
 - **Secret scanning**: `gitleaks detect --source . --config .gitleaks.toml --redact --verbose` (runs in `secret-scan` job with `fetch-depth: 0` and pinned SHA-256 binary verification).
 
-## 4. Disclosure Process & SLA
+## 4. Disclosure Process & Response Targets
 
-Vulnerability reporting channels and response SLAs are defined in [SECURITY.md](../SECURITY.md).
+Vulnerability reporting channels and best-effort response targets (3 business days acknowledgement, 7 days triage, best-effort remediation with no contractual SLA) are defined in [SECURITY.md](../SECURITY.md).
