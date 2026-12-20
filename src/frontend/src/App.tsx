@@ -427,15 +427,38 @@ function AppInner() {
     return excalidrawAPI.onChange(sync);
   }, [excalidrawAPI]);
 
+  // Touch drawing stays drawing: on a coarse pointer (finger), picking
+  // the pencil locks it, so touch-drag draws stroke after stroke
+  // without re-activating the tool and a stray tap never drops into
+  // selection/pan. Selection and the hand tool remain one explicit
+  // toolbar tap away; unlocking via the padlock also lands on
+  // selection (fork behaviour), so this never fights the user.
+  // Desktop (fine pointer) keeps upstream tool behaviour untouched.
+  useEffect(() => {
+    if (!excalidrawAPI) return;
+    if (!window.matchMedia?.('(pointer: coarse)').matches) return;
+    return excalidrawAPI.onChange((_elements, appState) => {
+      const tool = appState?.activeTool as { type?: string; locked?: boolean } | undefined;
+      if (tool?.type === 'freedraw' && !tool.locked) {
+        excalidrawAPI.setActiveTool({ type: 'freedraw', locked: true });
+      }
+    });
+  }, [excalidrawAPI]);
+
   // A freshly created blank drawing page opens ready to draw: the
   // pencil (freedraw) tool is preselected instead of selection, so
   // the first gesture on the page is a stroke, not a hunt for a tool.
+  // Locked, so the pencil stays active stroke after stroke: without
+  // the lock, a tap that creates no element (or any finalised shape)
+  // drops back to selection and the next touch selects/pans instead
+  // of drawing. Panning stays available, but only by explicitly
+  // picking the hand tool (or unlocking via the toolbar padlock).
   useEffect(() => {
     if (!excalidrawAPI || !renameNewCanvas || renameNewCanvas.id !== selectedTabId) return;
     // The pad scene load (updateScene with the stored appState) lands
     // after creation and resets the tool to selection, so re-apply
     // over the load window while the rename card is up.
-    const apply = () => excalidrawAPI.setActiveTool({ type: 'freedraw' });
+    const apply = () => excalidrawAPI.setActiveTool({ type: 'freedraw', locked: true });
     apply();
     const timers = [400, 1200].map(ms => setTimeout(apply, ms));
     return () => timers.forEach(clearTimeout);
@@ -921,7 +944,7 @@ function AppInner() {
               </div>
             )}
             <div className="canvas-empty__actions">
-              <button onClick={() => { setRenameNewCanvas(null); excalidrawAPI.setActiveTool({ type: 'freedraw' }); }}><PenLine size={15} />{t('canvas.drawNow')}</button>
+              <button onClick={() => { setRenameNewCanvas(null); excalidrawAPI.setActiveTool({ type: 'freedraw', locked: true }); }}><PenLine size={15} />{t('canvas.drawNow')}</button>
               <button onClick={() => { setDocTemplateOpen(true); }}><FilePlus2 size={15} />{t('canvas.newNote')}</button>
               <button onClick={() => { setDashboardInitialView('templates'); setDashboardOpen(true); }}><LayoutTemplate size={15} />{t('canvas.useTemplate')}</button>
             </div>

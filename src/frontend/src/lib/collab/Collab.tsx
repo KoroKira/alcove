@@ -12,6 +12,7 @@ import isEqual from 'lodash.isequal';
 
 import Portal from './Portal';
 import { sceneBroadcastIntervalMs, TrailingThrottle } from './broadcastThrottle';
+import { pointerClientCoords } from './pointerEvent';
 import type { WebSocketMessage, ConnectionStatus } from './Portal';
 import type { UserInfo } from '../../hooks/useAuthStatus';
 import { debounce, type DebouncedFunction } from '../debounce';
@@ -347,14 +348,17 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   private addPointerEventListeners = () => {
     if (!this.props.excalidrawAPI) return;
     if (this.throttledOnPointerMove) document.addEventListener('pointermove', this.throttledOnPointerMove);
+    // The fork's two callbacks do NOT hand over the same event shape:
+    // onPointerDown gets React's synthetic event, onPointerUp gets the
+    // native PointerEvent (window listener). Reading `.nativeEvent` on
+    // the latter threw on every pointer-up, before the fork finalised
+    // the stroke, so touch drawing only worked every other gesture.
+    // pointerClientCoords accepts both shapes and never throws.
     this.unsubExcalidrawPointerDown = this.props.excalidrawAPI.onPointerDown(
-      // Excalidraw hands us a React SyntheticEvent; our handler wants the
-      // underlying native event. `nativeEvent` exists at runtime; TS just
-      // narrows the type wrong here.
-      (_activeTool, _pointerDownState, event) => this.handlePointerInteraction('down', (event as unknown as { nativeEvent: PointerEvent }).nativeEvent)
+      (_activeTool, _pointerDownState, event) => this.handlePointerInteraction('down', event)
     );
     this.unsubExcalidrawPointerUp = this.props.excalidrawAPI.onPointerUp(
-      (_activeTool, _pointerUpState, event) => this.handlePointerInteraction('up', (event as unknown as { nativeEvent: PointerEvent }).nativeEvent)
+      (_activeTool, _pointerUpState, event) => this.handlePointerInteraction('up', event)
     );
   };
 
@@ -366,11 +370,13 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     this.unsubExcalidrawPointerUp = null;
   };
 
-  private handlePointerInteraction = (button: 'down' | 'up', event: MouseEvent | PointerEvent) => {
+  private handlePointerInteraction = (button: 'down' | 'up', event: unknown) => {
     if (button === 'up') this.sceneBroadcastThrottle.flush();
     if (!this.props.excalidrawAPI || !this.portal.isOpen() || !this.props.isOnline) return;
+    const coords = pointerClientCoords(event);
+    if (!coords) return;
     const appState = this.props.excalidrawAPI.getAppState();
-    const sceneCoords = viewportCoordsToSceneCoords({ clientX: event.clientX, clientY: event.clientY }, appState);
+    const sceneCoords = viewportCoordsToSceneCoords(coords, appState);
     const currentTool = appState.activeTool.type;
     const displayTool: 'laser' | 'pointer' = currentTool === 'laser' ? 'laser' : 'pointer';
     const pointerData: PointerData = { x: sceneCoords.x, y: sceneCoords.y, tool: displayTool, button: button };
