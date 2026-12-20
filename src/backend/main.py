@@ -254,7 +254,14 @@ class FrontendStaticFiles(StaticFiles):
                     media_type=media_type or "application/octet-stream",
                 )
                 if self.is_not_modified(response.headers, _RequestHeaders(scope)):
-                    from starlette.responses import NotModifiedResponse
+                    # NotModifiedResponse lives in starlette.staticfiles,
+                    # not starlette.responses: importing it from the
+                    # latter raised ImportError on every conditional
+                    # gzip revalidation, answering 500 instead of 304.
+                    # The service-worker precache revalidates the shell
+                    # assets exactly this way, so its install failed
+                    # and phones kept the previous build (2026-12-20).
+                    from starlette.staticfiles import NotModifiedResponse
 
                     not_modified = NotModifiedResponse(response.headers)
                     not_modified.headers["Cache-Control"] = frontend_cache_control(

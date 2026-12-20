@@ -135,3 +135,41 @@ def test_static_without_gz_sibling_falls_back(tmp_path):
     assert response.status_code == 200
     assert response.headers.get("content-encoding") is None
     assert os.path.basename(str(assets)) == "assets"
+
+
+def test_static_gz_conditional_request_returns_304(tmp_path):
+    """Regression 2026-12-20: a conditional request for the .gz variant
+    (If-None-Match with the gzip ETag, exactly what the service-worker
+    precache sends when revalidating shell assets) answered 500
+    (ImportError: NotModifiedResponse does not live in
+    starlette.responses), so the new worker never installed and
+    installed PWAs kept running the previous build."""
+    from main import FrontendStaticFiles
+
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    js = assets / "index-AbCd1234.js"
+    payload = b"console.log('alcove');" * 200
+    js.write_bytes(payload)
+    (assets / "index-AbCd1234.js.gz").write_bytes(gzip.compress(payload, mtime=0))
+
+    app = FastAPI()
+    app.mount("/assets", FrontendStaticFiles(directory=str(assets)), name="assets")
+    client = TestClient(app, raise_server_exceptions=False)
+
+    first = client.get(
+        "/assets/index-AbCd1234.js", headers={"Accept-Encoding": "gzip"}
+    )
+    assert first.status_code == 200
+    etag = first.headers.get("etag")
+    assert etag
+
+    revalidated = client.get(
+        "/assets/index-AbCd1234.js",
+        headers={"Accept-Encoding": "gzip", "If-None-Match": etag},
+    )
+    assert revalidated.status_code == 304
+    assert revalidated.content == b""
+    assert revalidated.headers.get("content-encoding") == "gzip"
+    assert "immutable" in revalidated.headers.get("cache-control", "")
+    assert "accept-encoding" in revalidated.headers.get("vary", "").lower()
