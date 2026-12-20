@@ -1,0 +1,92 @@
+/* Funnel local opt-in (#344) : surfaces mates, accent violet Alcove
+   (#534AB7 / #AFA9EC via --ap-accent), zéro glow/gradient. */
+.creation-funnel {
+  &__toggle {
+    align-items: center;
+    color: var(--ap-text0);
+    cursor: pointer;
+    display: flex;
+    font-size: var(--ap-text-base);
+    gap: 10px;
+    min-height: 44px;
+
+    input {
+      height: 1px;
+      opacity: 0;
+      position: absolute;
+      width: 1px;
+    }
+  }
+
+  &__switch {
+    background: var(--ap-bg3);
+    border: 1px solid var(--ap-bg3);
+    border-radius: var(--ap-radius-xl);
+    flex: none;
+    height: 24px;
+    position: relative;
+    width: 44px;
+
+    &::after {
+      background: var(--ap-bg0);
+      border-radius: 50%;
+      content: "";
+      height: 18px;
+      left: 2px;
+      position: absolute;
+      top: 2px;
+      transition: transform 120ms ease;
+      width: 18px;
+    }
+  }
+
+  &__toggle input:checked + &__switch {
+    background: var(--ap-accent);
+    border-color: var(--ap-accent);
+
+    &::after {
+      transform: translateX(20px);
+    }
+  }
+
+  &__toggle input:focus-visible + &__switch {
+    outline: 2px solid color-mix(in srgb, var(--ap-accent) 55%, transparent);
+    outline-offset: 2px;
+  }
+
+  &__table {
+    border-collapse: collapse;
+    color: var(--ap-text1);
+    font-size: var(--ap-text-xs);
+    margin-top: 8px;
+    width: 100%;
+
+    th,
+    td {
+      border-top: 1px solid var(--ap-bg3);
+      padding: 6px 8px 6px 0;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    thead th {
+      border-top: 0;
+      color: var(--ap-text2);
+      font-weight: var(--ap-weight-semibold);
+    }
+
+    tbody th {
+      color: var(--ap-text0);
+      font-weight: var(--ap-weight-semibold);
+    }
+  }
+
+  &__breakdown {
+    color: var(--ap-text2);
+    display: block;
+  }
+
+  &__actions {
+    margin-top: 10px;
+  }
+}

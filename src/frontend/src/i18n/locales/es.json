@@ -233,8 +233,8 @@
   },
   "command": {
     "placeholder": "Buscar o ejecutar un comando…",
-"placeholderShort": "Buscar o comando…",
-"typeCanvas": "Página de dibujo",
+    "placeholderShort": "Buscar o comando…",
+    "typeCanvas": "Página de dibujo",
     "typeDocument": "Documento",
     "typeKanban": "Kanban",
     "typeGantt": "Gantt",
@@ -1724,7 +1724,38 @@
     "about": "Acerca de Alcove",
     "version": "Alcove, versión {{version}}",
     "build": "compilación {{build}}",
-    "supportHint": "Canal estable: versiones etiquetadas. Ventana de soporte y avisos de seguridad: ver support.json y docs/VERSIONS_SUPPORT.md en el repositorio. Las correcciones de seguridad se anuncian en el diario de seguridad del repositorio; no hay guardia 24/7."
+    "supportHint": "Canal estable: versiones etiquetadas. Ventana de soporte y avisos de seguridad: ver support.json y docs/VERSIONS_SUPPORT.md en el repositorio. Las correcciones de seguridad se anuncian en el diario de seguridad del repositorio; no hay guardia 24/7.",
+    "funnel": {
+      "title": "Gestos de creación (medición local)",
+      "hint": "Cuente, solo en este dispositivo, desde qué punto de entrada crea sus páginas y documentos. Todo permanece en este dispositivo: no se envía nada, ni al servidor ni a terceros. No se registra ningún título, contenido ni identificador, solo contadores.",
+      "enable": "Activar la medición local de los gestos de creación",
+      "since": "Contadores locales desde el {{day}}.",
+      "entry": "Punto de entrada",
+      "creations": "Creaciones",
+      "abandoned": "Abandonos",
+      "averageDuration": "Tiempo medio antes de crear",
+      "empty": "Aún no hay contadores locales.",
+      "clear": "Borrar los contadores locales",
+      "entries": {
+        "dashboard": "Panel",
+        "add-modal": "Ventana Añadir",
+        "command-palette": "Paleta de comandos (Cmd+K)",
+        "template-dialog": "Selector de plantillas (Cmd+N)",
+        "sidebar": "Barra lateral / Dibujar",
+        "mobile": "Barra móvil",
+        "keyboard": "Atajo de teclado"
+      },
+      "types": {
+        "drawing": "Página de dibujo",
+        "document": "Documento",
+        "kanban": "Kanban",
+        "gantt": "Gantt",
+        "latex": "LaTeX",
+        "database": "Base de datos",
+        "daily": "Nota del día",
+        "template": "Plantilla"
+      }
+    }
   },
   "apiTokens": {
     "title": "Tokens de API",

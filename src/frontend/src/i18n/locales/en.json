@@ -233,8 +233,8 @@
   },
   "command": {
     "placeholder": "Search or run a command…",
-"placeholderShort": "Search or command…",
-"typeCanvas": "Drawing page",
+    "placeholderShort": "Search or command…",
+    "typeCanvas": "Drawing page",
     "typeDocument": "Document",
     "typeKanban": "Kanban",
     "typeGantt": "Gantt",
@@ -1724,7 +1724,38 @@
     "about": "About Alcove",
     "version": "Alcove version {{version}}",
     "build": "build {{build}}",
-    "supportHint": "Stable channel: tagged releases. Support window and security notices: see support.json and docs/VERSIONS_SUPPORT.md in the repository. Security fixes are announced in the repository security journal; there is no 24/7 on-call."
+    "supportHint": "Stable channel: tagged releases. Support window and security notices: see support.json and docs/VERSIONS_SUPPORT.md in the repository. Security fixes are announced in the repository security journal; there is no 24/7 on-call.",
+    "funnel": {
+      "title": "Creation gestures (local measurement)",
+      "hint": "Count, on this device only, which entry point you use to create pages and documents. Everything stays on this device: nothing is sent, neither to the server nor to any third party. No title, no content and no identifier is recorded, only counters.",
+      "enable": "Enable local measurement of creation gestures",
+      "since": "Local counters since {{day}}.",
+      "entry": "Entry point",
+      "creations": "Creations",
+      "abandoned": "Abandoned",
+      "averageDuration": "Average time before creation",
+      "empty": "No local counters yet.",
+      "clear": "Erase local counters",
+      "entries": {
+        "dashboard": "Dashboard",
+        "add-modal": "Add dialog",
+        "command-palette": "Command palette (Cmd+K)",
+        "template-dialog": "Template picker (Cmd+N)",
+        "sidebar": "Sidebar / Draw",
+        "mobile": "Mobile bar",
+        "keyboard": "Keyboard shortcut"
+      },
+      "types": {
+        "drawing": "Drawing page",
+        "document": "Document",
+        "kanban": "Kanban",
+        "gantt": "Gantt",
+        "latex": "LaTeX",
+        "database": "Database",
+        "daily": "Daily note",
+        "template": "Template"
+      }
+    }
   },
   "apiTokens": {
     "title": "API tokens",

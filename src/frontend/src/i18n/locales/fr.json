@@ -233,8 +233,8 @@
   },
   "command": {
     "placeholder": "Rechercher ou lancer une commande…",
-"placeholderShort": "Rechercher, commande…",
-"typeCanvas": "Page de dessin",
+    "placeholderShort": "Rechercher, commande…",
+    "typeCanvas": "Page de dessin",
     "typeDocument": "Document",
     "typeKanban": "Kanban",
     "typeGantt": "Gantt",
@@ -1724,7 +1724,38 @@
     "about": "À propos d'Alcove",
     "version": "Alcove, version {{version}}",
     "build": "révision {{build}}",
-    "supportHint": "Canal stable : les versions étiquetées. Fenêtre de support et avis de sécurité : voir support.json et docs/VERSIONS_SUPPORT.md dans le dépôt. Correctifs de sécurité annoncés dans le journal de sécurité du dépôt, sans astreinte 24/7."
+    "supportHint": "Canal stable : les versions étiquetées. Fenêtre de support et avis de sécurité : voir support.json et docs/VERSIONS_SUPPORT.md dans le dépôt. Correctifs de sécurité annoncés dans le journal de sécurité du dépôt, sans astreinte 24/7.",
+    "funnel": {
+      "title": "Gestes de création (mesure locale)",
+      "hint": "Comptez, sur cet appareil seulement, par quel point d'entrée vous créez vos pages et documents. Tout reste sur cet appareil : rien n'est envoyé, ni au serveur ni à un tiers. Aucun titre, aucun contenu, aucun identifiant n'est enregistré, seulement des compteurs.",
+      "enable": "Activer la mesure locale des gestes de création",
+      "since": "Compteurs locaux depuis le {{day}}.",
+      "entry": "Point d'entrée",
+      "creations": "Créations",
+      "abandoned": "Abandons",
+      "averageDuration": "Durée moyenne avant création",
+      "empty": "Aucun compteur local pour le moment.",
+      "clear": "Effacer les compteurs locaux",
+      "entries": {
+        "dashboard": "Tableau de bord",
+        "add-modal": "Fenêtre Ajouter",
+        "command-palette": "Palette de commandes (Cmd+K)",
+        "template-dialog": "Choix de modèle (Cmd+N)",
+        "sidebar": "Barre latérale / Dessiner",
+        "mobile": "Barre mobile",
+        "keyboard": "Raccourci clavier"
+      },
+      "types": {
+        "drawing": "Page de dessin",
+        "document": "Document",
+        "kanban": "Kanban",
+        "gantt": "Gantt",
+        "latex": "LaTeX",
+        "database": "Base de données",
+        "daily": "Note du jour",
+        "template": "Modèle"
+      }
+    }
   },
   "apiTokens": {
     "title": "Tokens API",

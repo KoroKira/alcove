@@ -1724,7 +1724,38 @@
     "about": "关于 Alcove",
     "version": "Alcove 版本 {{version}}",
     "build": "构建 {{build}}",
-    "supportHint": "稳定渠道：带标签的发布版本。支持窗口与安全通知见仓库中的 support.json 和 docs/VERSIONS_SUPPORT.md。安全修复在仓库安全日志中公布；不提供 24/7 值班。"
+    "supportHint": "稳定渠道：带标签的发布版本。支持窗口与安全通知见仓库中的 support.json 和 docs/VERSIONS_SUPPORT.md。安全修复在仓库安全日志中公布；不提供 24/7 值班。",
+    "funnel": {
+      "title": "创建操作（本地统计）",
+      "hint": "仅在此设备上统计您通过哪个入口创建页面和文档。所有数据都保留在此设备上：不会发送给服务器或任何第三方。不记录标题、内容或标识符，只记录计数。",
+      "enable": "启用创建操作的本地统计",
+      "since": "本地计数自 {{day}} 起。",
+      "entry": "入口",
+      "creations": "创建",
+      "abandoned": "放弃",
+      "averageDuration": "创建前平均用时",
+      "empty": "暂无本地计数。",
+      "clear": "清除本地计数",
+      "entries": {
+        "dashboard": "仪表板",
+        "add-modal": "添加窗口",
+        "command-palette": "命令面板 (Cmd+K)",
+        "template-dialog": "模板选择 (Cmd+N)",
+        "sidebar": "侧边栏 / 绘图",
+        "mobile": "移动端栏",
+        "keyboard": "键盘快捷键"
+      },
+      "types": {
+        "drawing": "绘图页",
+        "document": "文档",
+        "kanban": "看板",
+        "gantt": "甘特图",
+        "latex": "LaTeX",
+        "database": "数据库",
+        "daily": "每日笔记",
+        "template": "模板"
+      }
+    }
   },
   "apiTokens": {
     "title": "API 令牌",
