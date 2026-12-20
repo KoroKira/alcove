@@ -222,14 +222,30 @@
     display: flex;
     align-items: center;
     gap: 1px;
-    // Hidden by default, shown on hover of section header
-    opacity: .62;
-    transition: opacity var(--ap-motion-fast);
+    // Icon actions dimmed by default, full on hover of the section
+    // header. Per-icon (not group) opacity so the labelled drawing
+    // button below stays fully readable (#344).
+    .ap-icon-btn { opacity: .62; transition: opacity var(--ap-motion-fast); }
   }
 
-  &__section:hover &__section-actions,
-  &__section--fill:hover &__section-actions {
+  &__section:hover &__section-actions .ap-icon-btn,
+  &__section--fill:hover &__section-actions .ap-icon-btn {
     opacity: 1;
+  }
+
+  // Drawing entry point in the Files header: labelled violet pill so
+  // it reads at a glance from an open document (#344). The section
+  // actions sit at 62% opacity; this one stays fully opaque.
+  &__drawing-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    margin-left: 4px; padding: 3px 8px;
+    border: 0; border-radius: var(--ap-radius-sm);
+    background: color-mix(in srgb, var(--ap-accent) 14%, transparent);
+    color: var(--ap-accent);
+    font-size: var(--ap-text-xs); font-weight: 600;
+    cursor: pointer; opacity: 1;
+    &:hover { background: color-mix(in srgb, var(--ap-accent) 22%, transparent); }
+    &:disabled { opacity: .5; cursor: default; }
   }
 
   // ── Pad list ──────────────────────────────────────────────────────────────

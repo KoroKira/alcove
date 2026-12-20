@@ -73,6 +73,17 @@ describe('PadSidebar', () => {
     expect(document.querySelector('.pad-sidebar')).toBeInTheDocument();
   });
 
+  it('shows a labelled drawing button in the Files header (#344)', async () => {
+    const onNewCanvas = vi.fn(async () => null);
+    render(<PadSidebar {...baseProps({ onNewCanvas })} />);
+    // Visible text, not icon-only: from an open document the drawing
+    // entry point must read at a glance (5-second test).
+    const btn = screen.getByRole('button', { name: 'sidebar.newCanvas' });
+    expect(btn).toHaveTextContent('nav.drawShort');
+    await userEvent.setup().click(btn);
+    expect(onNewCanvas).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the server due count as the review badge, not a localStorage count', async () => {
     localStorage.setItem('alcove-quiz-fsrs', JSON.stringify({
       stale: { due: 0, stability: 1, difficulty: 5, reps: 1, lapses: 0, state: 'review', lastReview: 0 },
