@@ -5,9 +5,14 @@ the edge, but self-hosted instances (the Europe-compliant install
 model) served everything raw: ~1.05 MB of shell JS/CSS and the full
 pad-metadata JSON for a large library. Two halves:
 
-- Static frontend files are precompressed at build time (``.gz``
-  siblings emitted by the Vite config) and served as variants by
-  ``FrontendStaticFiles`` in main.py — zero per-request CPU.
+- Static frontend files are precompressed at build time (``.br``
+  and ``.gz`` siblings emitted by the Vite config) and served as
+  variants by ``FrontendStaticFiles`` in main.py — zero per-request
+  CPU. Brotli quality 11 at build time measured 2026-12-20 on the
+  production shell: 224 675 B gzip -> 194 247 B brotli (-13.5 %),
+  Monaco chunk 702 900 B -> 553 505 B (-21 %); the ``.br`` sibling
+  is only emitted when it beats the ``.gz`` one, so preferring it
+  can never serve a larger body.
 - API JSON/text responses are gzipped here, on the fly, bounded:
   only ``/api/`` paths, only 200 responses with a compressible
   content type, never SSE/ndjson streams, never Range requests,
@@ -20,7 +25,7 @@ from __future__ import annotations
 import gzip
 
 # Extensions the build precompresses and the static server may serve
-# as a .gz variant. Keep in sync with precompressAssets() in
+# as a .br/.gz variant. Keep in sync with precompressAssets() in
 # src/frontend/vite.config.mts.
 COMPRESSIBLE_EXTENSIONS = frozenset(
     {".js", ".mjs", ".css", ".html", ".svg", ".json", ".webmanifest", ".txt"}
@@ -39,12 +44,75 @@ _MINIMUM_SIZE = 1024
 _MAX_BUFFERED_SIZE = 16 * 1024 * 1024
 
 
-def accepts_gzip(headers: list[tuple[bytes, bytes]]) -> bool:
+def _accept_encoding_qvalues(
+    headers: list[tuple[bytes, bytes]],
+) -> dict[bytes, float]:
+    """Parse Accept-Encoding into {token: qvalue} (RFC 9110 §12.5.3).
+
+    A missing qvalue means q=1; ``q=0`` means "not acceptable" and
+    must exclude the encoding (the previous token-only check served
+    gzip to clients that explicitly refused it). Malformed qvalues
+    are treated as q=0 for that token: never guess a client into an
+    encoding it did not clearly accept. Repeated tokens keep the
+    first occurrence, as do repeated headers (combined by proxies
+    into one, in practice).
+    """
+    qvalues: dict[bytes, float] = {}
     for name, value in headers:
-        if name.lower() == b"accept-encoding":
-            tokens = [t.strip().split(b";")[0] for t in value.lower().split(b",")]
-            return b"gzip" in tokens or b"*" in tokens
-    return False
+        if name.lower() != b"accept-encoding":
+            continue
+        for part in value.lower().split(b","):
+            pieces = [piece.strip() for piece in part.split(b";")]
+            token = pieces[0] if pieces else b""
+            if not token or token in qvalues:
+                continue
+            qvalue = 1.0
+            for param in pieces[1:]:
+                if param.startswith(b"q="):
+                    try:
+                        qvalue = float(param[2:])
+                    except ValueError:
+                        qvalue = 0.0
+                    qvalue = min(max(qvalue, 0.0), 1.0)
+            qvalues[token] = qvalue
+        break
+    return qvalues
+
+
+def accepts_encoding(headers: list[tuple[bytes, bytes]], encoding: bytes) -> bool:
+    """True when Accept-Encoding allows ``encoding`` (explicitly or via
+    a ``*`` wildcard with q>0; an explicit ``q=0`` wins over ``*``)."""
+    qvalues = _accept_encoding_qvalues(headers)
+    if encoding in qvalues:
+        return qvalues[encoding] > 0
+    return qvalues.get(b"*", 0.0) > 0
+
+
+def accepts_gzip(headers: list[tuple[bytes, bytes]]) -> bool:
+    return accepts_encoding(headers, b"gzip")
+
+
+# Precompressed static variants in server-preference order. The build
+# only emits a .br sibling when it is smaller than the .gz one, so
+# brotli first is always the smallest body the client accepts.
+STATIC_VARIANT_ENCODINGS = (b"br", b"gzip")
+
+
+def preferred_static_encodings(
+    headers: list[tuple[bytes, bytes]],
+) -> list[bytes]:
+    """Accepted static encodings, best first: higher qvalue wins,
+    server preference (br before gzip) breaks ties. Empty when the
+    client accepts neither (identity)."""
+    qvalues = _accept_encoding_qvalues(headers)
+    accepted = []
+    for encoding in STATIC_VARIANT_ENCODINGS:
+        qvalue = qvalues.get(encoding, qvalues.get(b"*", 0.0))
+        if qvalue > 0:
+            accepted.append((qvalue, encoding))
+    # Stable sort: equal qvalues keep STATIC_VARIANT_ENCODINGS order.
+    accepted.sort(key=lambda item: -item[0])
+    return [encoding for _qvalue, encoding in accepted]
 
 
 def _header(headers: list[tuple[bytes, bytes]], name: bytes) -> bytes | None:
