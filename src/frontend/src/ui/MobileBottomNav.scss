@@ -18,7 +18,7 @@
        on mobile), below the file drawer (1100) and modals. */
     z-index: 1050;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     align-items: stretch;
     background: var(--ap-sidebar-bg, var(--ap-bg0));
     border-top: 1px solid color-mix(in srgb, var(--ap-text0) 10%, transparent);
@@ -102,5 +102,16 @@
   }
   .mobile-bottom-nav__add:active .mobile-bottom-nav__add-mark {
     background: var(--ap-accent2, var(--ap-accent));
+  }
+
+  /* One-tap blank drawing page (issue #348): matte violet pencil so the
+     gesture reads as "draw" at a glance, no glow. Six targets at 360px
+     leave 60px each; the add mark shrinks to keep the row airy. */
+  .mobile-bottom-nav__draw { color: var(--ap-accent); }
+  .mobile-bottom-nav__draw:disabled { opacity: 0.45; cursor: default; }
+  .mobile-bottom-nav__add-mark { width: 40px; }
+
+  @media (max-width: 380px) {
+    .mobile-bottom-nav__label { font-size: 10.5px; letter-spacing: -0.01em; }
   }
 }
