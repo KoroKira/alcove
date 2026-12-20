@@ -20,6 +20,7 @@ import {
   type ContentHit,
 } from '../lib/dashboardSearch';
 import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
+import { useIsPhone } from '../hooks/useIsPhone';
 import { withWorkspaceScope } from '../lib/workspaceScope';
 import MorningDigest from './MorningDigest';
 import { compareText, textList } from '../lib/textValue';
@@ -213,6 +214,7 @@ const Dashboard: React.FC<Props> = ({
   const [searchMode, setSearchMode] = useState<'text' | 'ai'>(
     () => (localStorage.getItem('alcove-search-mode') as 'text' | 'ai') || 'text',
   );
+  const isPhone = useIsPhone();
   const [aiHits, setAiHits] = useState<Set<string> | null>(null);
   const [aiSearching, setAiSearching] = useState(false);
   useEffect(() => {
@@ -863,11 +865,15 @@ const Dashboard: React.FC<Props> = ({
             <div className="dashboard__controls">
               <div className="dashboard__search-wrap">
                 <Search size={14} className="dashboard__search-icon" />
+                {/* Phone (#117): short placeholder, the full one slid under
+                    the Texte/IA toggle at 360px; aria-label keeps it full. */}
                 <Input
                   ref={searchRef}
                   className="dashboard__search"
                   aria-label={searchMode === 'ai' ? t('search.aiPlaceholder') : t('search.placeholder')}
-                  placeholder={searchMode === 'ai' ? t('search.aiPlaceholder') : t('search.placeholder')}
+                  placeholder={searchMode === 'ai'
+                    ? t(isPhone ? 'search.aiPlaceholderShort' : 'search.aiPlaceholder')
+                    : t(isPhone ? 'search.placeholderShort' : 'search.placeholder')}
                   value={query}
                   onChange={e => setQuery(e.target.value)}
                 />

@@ -53,4 +53,19 @@ describe('UnifiedAddModal', () => {
     expect(onShowTemplates).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledOnce();
   });
+
+  it("shows a scroll hint while tiles sit below the fold, hides it at the bottom (#117)", () => {
+    renderModal();
+    const sheet = document.querySelector(".unified-add") as HTMLElement;
+    Object.defineProperties(sheet, {
+      scrollHeight: { value: 1200, configurable: true },
+      clientHeight: { value: 700, configurable: true },
+      scrollTop: { value: 0, writable: true, configurable: true },
+    });
+    fireEvent.scroll(sheet);
+    expect(document.querySelector(".unified-add__scroll-hint")).not.toBeNull();
+    Object.defineProperty(sheet, "scrollTop", { value: 500, configurable: true });
+    fireEvent.scroll(sheet);
+    expect(document.querySelector(".unified-add__scroll-hint")).toBeNull();
+  });
 });
