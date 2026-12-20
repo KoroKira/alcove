@@ -1,7 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  X, Link2, FileText, PenLine, LayoutTemplate, KanbanSquare, GanttChartSquare,
+  X, ChevronDown, Link2, FileText, PenLine, LayoutTemplate, KanbanSquare, GanttChartSquare,
   Sigma, Table2, CalendarDays, StickyNote, Import, Mic, Bookmark, MousePointerClick,
 } from 'lucide-react';
 import './UnifiedAddModal.scss';
@@ -176,6 +176,22 @@ export default function UnifiedAddModal({
     }] : []),
   ];
 
+  // Scroll affordance (#117): on a phone the lower tiles were cut off
+  // with nothing saying the sheet scrolls. Track whether more content
+  // sits below the fold; the fade + chevron disappear at the bottom.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [moreBelow, setMoreBelow] = useState(false);
+  useEffect(() => {
+    const el = sheetRef.current;
+    if (!el) return;
+    const update = () => setMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 8);
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
+    ro?.observe(el);
+    return () => { el.removeEventListener('scroll', update); ro?.disconnect(); };
+  }, []);
+
   // Focus le premier bouton pour la nav clavier
   const firstTileRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -209,7 +225,7 @@ export default function UnifiedAddModal({
       aria-modal="true"
       aria-labelledby="unified-add-title"
     >
-      <div className="unified-add">
+      <div className="unified-add" ref={sheetRef}>
         <header className="unified-add__header">
           <h2 id="unified-add-title" className="unified-add__title">{t('add.title')}</h2>
           <button className="unified-add__close" onClick={onClose} aria-label={t('common.close')}>
@@ -235,6 +251,11 @@ export default function UnifiedAddModal({
           </div>
         </section>
       </div>
+      {moreBelow && (
+        <div className="unified-add__scroll-hint" aria-hidden="true">
+          <ChevronDown size={18} />
+        </div>
+      )}
     </div>
   );
 }

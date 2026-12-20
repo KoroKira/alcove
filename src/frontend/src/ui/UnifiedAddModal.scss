@@ -168,6 +168,34 @@
 /* Phone (#117): two tile columns instead of one stacked column, and a
    card bounded by the viewport instead of the _responsive full-bleed
    sheet (100vh + padding overflowed). */
+/* Scroll affordance (#117): violet chevron pill while more
+   tiles sit below the fold. Matte, no glow; the chevron bobs once
+   gently and respects reduced motion. Pointer-transparent so tiles
+   under it stay tappable. */
+.unified-add__scroll-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ap-accent, #534ab7);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  animation: unified-add-hint-bob 1.6s ease-in-out infinite;
+}
+@keyframes unified-add-hint-bob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, 4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unified-add__scroll-hint { animation: none; }
+}
+
 @media (max-width: 768px) {
   .unified-add {
     width: calc(100vw - 24px);

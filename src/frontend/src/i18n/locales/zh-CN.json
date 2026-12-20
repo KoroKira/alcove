@@ -196,6 +196,7 @@
     "newCanvas": "空白绘图页",
     "newNote": "新建笔记",
     "placeholder": "搜索或运行命令…",
+    "placeholderShort": "搜索或命令…",
     "resultsCount": "{{count}} 个结果",
     "search": "搜索",
     "toggleGrid": "网格",
@@ -210,7 +211,9 @@
     "newDatabase": "新建数据库（表格 / 看板）",
     "quickCapture": "快速记录",
     "addFromLink": "从链接添加（网页 / PDF / YouTube / 音频 / 视频）",
+    "addFromLinkShort": "从链接添加",
     "smartResearch": "Smart Research（网络研究 → 带引用笔记）",
+    "smartResearchShort": "智能研究",
     "importObsidian": "从 Obsidian 导入",
     "flashcardStudio": "复习工作室（闪卡）",
     "openGuide": "打开 Alcove 指南",
@@ -433,6 +436,7 @@
   "search": {
     "ai": "AI",
     "aiPlaceholder": "语义搜索（理解含义）…",
+    "aiPlaceholderShort": "AI 搜索…",
     "aiTooltip": "语义搜索 — 理解含义，而不只是关键词。适合模糊或多语言查询。",
     "loading": "搜索中…",
     "matches": "{{count}} 个结果",
@@ -440,6 +444,7 @@
     "mode": "搜索模式",
     "noResults": "无结果",
     "placeholder": "在 pad 中搜索…",
+    "placeholderShort": "搜索…",
     "text": "文本",
     "textTooltip": "在笔记标题和内容中进行文本搜索。"
   },

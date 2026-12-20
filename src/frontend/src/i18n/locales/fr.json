@@ -212,7 +212,9 @@
   },
   "search": {
     "placeholder": "Rechercher dans les pads…",
+    "placeholderShort": "Rechercher…",
     "aiPlaceholder": "Recherche sémantique (comprend le sens)…",
+    "aiPlaceholderShort": "Recherche IA…",
     "loading": "Recherche…",
     "noResults": "Aucun résultat",
     "matches": "{{count}} résultat",
@@ -225,6 +227,7 @@
   },
   "command": {
     "placeholder": "Rechercher ou lancer une commande…",
+    "placeholderShort": "Rechercher, commande…",
     "typeCanvas": "Canvas",
     "typeDocument": "Document",
     "typeKanban": "Kanban",
@@ -257,7 +260,9 @@
     "newDatabase": "Nouvelle base de données (Table / Board)",
     "quickCapture": "Capture rapide",
     "addFromLink": "Ajouter depuis un lien (web / PDF / YouTube / audio / vidéo)",
+    "addFromLinkShort": "Ajouter depuis un lien",
     "smartResearch": "Smart Research (recherche web → note citée)",
+    "smartResearchShort": "Smart Research",
     "importObsidian": "Importer depuis Obsidian",
     "flashcardStudio": "Studio de révision (flashcards)",
     "openGuide": "Ouvrir le guide Alcove",

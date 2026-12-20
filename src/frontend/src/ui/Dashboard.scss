@@ -838,7 +838,9 @@
 
     /* Search + sort/filter row. */
     &__controls { align-items: stretch; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 12px 8px; }
-    &__search { min-height: 48px; padding-right: 112px; }
+    /* 132px = measured Texte/IA pill (~122px) + breathing room, so
+       neither the placeholder nor typed text passes under the toggle. */
+    &__search { min-height: 48px; padding-right: 132px; }
     &__search-mode { right: 4px; border-radius: 12px; }
     &__search-mode-btn { border-radius: 10px; padding-inline: 12px; min-width: 44px; min-height: 40px; }
     &__sort { padding-bottom: 0; gap: 6px; }

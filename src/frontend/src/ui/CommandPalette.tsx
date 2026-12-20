@@ -9,6 +9,7 @@ import { fuzzyFilter, fuzzyScore } from '../lib/fuzzy';
 import { cleanSnippet } from '../lib/plainText';
 import { apiV1, type ApiSearchResult } from '../api/client';
 import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
+import { useIsPhone } from '../hooks/useIsPhone';
 import { fetchPadPage } from '../lib/padLibrary';
 import { Kbd } from './primitives';
 import './CommandPalette.scss';
@@ -62,6 +63,7 @@ const CommandPalette: React.FC<Props> = ({
   onAccount, onSettings, onExportZip,
 }) => {
   const { t } = useTranslation();
+  const isPhone = useIsPhone();
   const workspaceScope = useWorkspaceScope();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -170,8 +172,8 @@ const CommandPalette: React.FC<Props> = ({
     ...(onSettings  ? [{ id: 'settings',   label: t('command.settings'),  icon: <Settings size={15} />, keywords: 'réglages reglages paramètres parametres settings einstellungen ajustes restauration restore wiederherstellung restauración api tokens invitations', action: wrap(onSettings) }] : []),
     ...(onExportZip ? [{ id: 'export-zip', label: t('command.exportAll'), icon: <Archive size={15} />,  keywords: 'export exporter zip archive sauvegarde backup télécharger download', action: wrap(onExportZip) }] : []),
     ...(onQuickCapture    ? [{ id: 'quick-capture', label: t('command.quickCapture'), icon: <Zap size={15} />, kbd: '⌘⇧N', action: wrap(onQuickCapture) }] : []),
-    ...(onAddFromLink     ? [{ id: 'add-from-link', label: t('command.addFromLink'), icon: <Link2 size={15} />, action: wrap(onAddFromLink) }] : []),
-    ...(onSmartResearch   ? [{ id: 'smart-research', label: t('command.smartResearch'), icon: <Telescope size={15} />, action: wrap(onSmartResearch) }] : []),
+    ...(onAddFromLink     ? [{ id: 'add-from-link', label: t(isPhone ? 'command.addFromLinkShort' : 'command.addFromLink'), icon: <Link2 size={15} />, action: wrap(onAddFromLink) }] : []),
+    ...(onSmartResearch   ? [{ id: 'smart-research', label: t(isPhone ? 'command.smartResearchShort' : 'command.smartResearch'), icon: <Telescope size={15} />, action: wrap(onSmartResearch) }] : []),
     ...(onImportObsidian  ? [{ id: 'import-obsidian', label: t('command.importObsidian'), icon: <Upload size={15} />, action: wrap(onImportObsidian) }] : []),
     ...(onFlashcardStudio ? [{ id: 'flashcard-studio', label: t('command.flashcardStudio'), icon: <BookOpen size={15} />, action: wrap(onFlashcardStudio) }] : []),
     ...(onOpenGuide       ? [{ id: 'open-guide', label: t('command.openGuide'), icon: <LifeBuoy size={15} />, action: wrap(onOpenGuide) }] : []),
@@ -344,7 +346,7 @@ const CommandPalette: React.FC<Props> = ({
             aria-autocomplete="list"
             aria-activedescendant={activeOptionId}
             aria-label={t('command.placeholder')}
-            placeholder={t('command.placeholder')}
+            placeholder={t(isPhone ? 'command.placeholderShort' : 'command.placeholder')}
             value={query}
             onChange={e => setQuery(e.target.value)}
           />

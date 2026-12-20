@@ -212,7 +212,9 @@
   },
   "search": {
     "placeholder": "Search in pads…",
+    "placeholderShort": "Search…",
     "aiPlaceholder": "Semantic search (understands meaning)…",
+    "aiPlaceholderShort": "AI search…",
     "loading": "Searching…",
     "noResults": "No results",
     "matches": "{{count}} result",
@@ -225,6 +227,7 @@
   },
   "command": {
     "placeholder": "Search or run a command…",
+    "placeholderShort": "Search or command…",
     "typeCanvas": "Canvas",
     "typeDocument": "Document",
     "typeKanban": "Kanban",
@@ -257,7 +260,9 @@
     "newDatabase": "New database (Table / Board)",
     "quickCapture": "Quick capture",
     "addFromLink": "Add from a link (web / PDF / YouTube / audio / video)",
+    "addFromLinkShort": "Add from a link",
     "smartResearch": "Smart Research (web research → cited note)",
+    "smartResearchShort": "Smart Research",
     "importObsidian": "Import from Obsidian",
     "flashcardStudio": "Review studio (flashcards)",
     "openGuide": "Open the Alcove guide",
