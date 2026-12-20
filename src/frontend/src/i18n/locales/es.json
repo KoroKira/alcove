@@ -1228,7 +1228,9 @@
     "conceptTerm": "Concepto · término compartido",
     "conceptMembers": "{{count}} notas llevan este tema. Toca un nombre para centrarlo.",
     "clusterKind": "Tema",
-    "clusterMembers": "{{count}} notas en este tema. Acerca para leer los títulos, toca una nota para ver sus vecinos."
+    "clusterMembers": "{{count}} notas en este tema. Acerca para leer los títulos, toca una nota para ver sus vecinos.",
+    "conceptContent": "Concepto · término del contenido",
+    "conceptContentWhy": "{{count}} notas contienen «{{label}}» en su texto: esa palabra compartida es lo que las une. Toca un nombre para centrarlo."
   },
   "onboarding": {
     "stepLabel": "Paso {{current}} de {{total}}",

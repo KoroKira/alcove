@@ -60,7 +60,7 @@ PAD_COLS = (
     "source_type VARCHAR, source_author VARCHAR, source_transform VARCHAR, "
     "ingested_at DATETIME, created_via VARCHAR(20), preview_prefix TEXT, "
     "preview_image_md TEXT, preview_image_html TEXT, preview_computed BOOLEAN, "
-    "wikilinks TEXT, wikilinks_computed BOOLEAN, search_text TEXT, "
+    "wikilinks TEXT, wikilinks_computed BOOLEAN, content_terms TEXT, content_terms_computed BOOLEAN, search_text TEXT, "
     "deleted_at DATETIME, workspace_id CHAR(32)"
 )
 

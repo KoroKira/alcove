@@ -134,6 +134,51 @@ describe('buildGraphLayout', () => {
     expect(elapsed).toBeLessThan(3000);
   });
 
+  it('merges server content concepts with provenance kind (#341)', () => {
+    // Same dishes, but no tag/title carries the shared subjects:
+    // the server aggregated them from pad bodies.
+    const nodes = [
+      node('tartiflette', 'Tartiflette savoyarde', ['cuisine']),
+      node('raclette', 'Raclette party', ['cuisine']),
+      node('fondue', 'Fondue moitié-moitié', ['cuisine']),
+      node('burger', 'Burger maison'),
+      node('salade', 'Salade César'),
+    ];
+    const layout = buildGraphLayout(nodes, [], [
+      {
+        label: 'fromage', kind: 'content', count: 5,
+        member_ids: ['tartiflette', 'raclette', 'fondue', 'burger', 'salade'],
+      },
+      {
+        label: 'viande', kind: 'content', count: 4,
+        member_ids: ['tartiflette', 'raclette', 'burger', 'salade', 'ghost'],
+      },
+      // Duplicate of a title term / too few real members: dropped.
+      { label: 'cuisine', kind: 'content', count: 3, member_ids: ['tartiflette', 'raclette', 'fondue'] },
+      { label: 'rare', kind: 'content', count: 9, member_ids: ['burger', 'ghost'] },
+    ]);
+    const fromage = layout.concepts.find(c => c.label === 'fromage');
+    expect(fromage?.kind).toBe('content');
+    expect(fromage?.count).toBe(5);
+    expect(fromage?.memberIds).toContain('tartiflette');
+    const viande = layout.concepts.find(c => c.label === 'viande');
+    expect(viande?.kind).toBe('content');
+    // Exact server count kept, unknown member id filtered out.
+    expect(viande?.count).toBe(4);
+    expect(viande?.memberIds).not.toContain('ghost');
+    expect(layout.concepts.map(c => c.label)).not.toContain('rare');
+    expect(layout.concepts.filter(c => c.label === 'cuisine')).toHaveLength(1);
+    expect(layout.concepts.find(c => c.label === 'cuisine')?.kind).toBe('tag');
+    expect(layout.concepts.length).toBeLessThanOrEqual(MAX_CONCEPTS);
+    // Content affinity: with no semantic edges at all, the dishes
+    // still land in one theme disc instead of the unlinked pile.
+    expect(layout.byId.get('tartiflette')?.clusterId)
+      .toBe(layout.byId.get('burger')?.clusterId);
+    expect(layout.clusters.find(
+      c => c.id === layout.byId.get('tartiflette')?.clusterId,
+    )?.labelKind).not.toBe('unlinked');
+  });
+
   it('handles empty and single-pad graphs', () => {
     expect(buildGraphLayout([], []).nodes).toHaveLength(0);
     const single = buildGraphLayout([node('a', 'Solo')], []);

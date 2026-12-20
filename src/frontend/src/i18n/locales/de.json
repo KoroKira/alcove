@@ -1228,7 +1228,9 @@
     "conceptTerm": "Konzept · gemeinsamer Begriff",
     "conceptMembers": "{{count}} Notizen tragen dieses Thema. Tippe auf einen Namen, um ihn zu zentrieren.",
     "clusterKind": "Thema",
-    "clusterMembers": "{{count}} Notizen in diesem Thema. Zoome, um Titel zu lesen, tippe auf eine Notiz für ihre Nachbarn."
+    "clusterMembers": "{{count}} Notizen in diesem Thema. Zoome, um Titel zu lesen, tippe auf eine Notiz für ihre Nachbarn.",
+    "conceptContent": "Konzept · Inhaltsterm",
+    "conceptContentWhy": "{{count}} Notizen enthalten „{{label}}“ in ihrem Text: Dieses gemeinsame Wort verbindet sie. Tippe auf einen Namen, um ihn zu zentrieren."
   },
   "onboarding": {
     "stepLabel": "Schritt {{current}} von {{total}}",

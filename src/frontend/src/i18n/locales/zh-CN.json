@@ -1228,7 +1228,9 @@
     "conceptTerm": "概念 · 共享词",
     "conceptMembers": "{{count}} 篇笔记带有此主题。点按名称可居中显示。",
     "clusterKind": "主题",
-    "clusterMembers": "此主题中有 {{count}} 篇笔记。放大可阅读标题，点按笔记可查看其邻居。"
+    "clusterMembers": "此主题中有 {{count}} 篇笔记。放大可阅读标题，点按笔记可查看其邻居。",
+    "conceptContent": "概念 · 内容词",
+    "conceptContentWhy": "{{count}} 篇笔记的正文中包含“{{label}}”：正是这个共同的词把它们连接起来。点按名称可居中显示。"
   },
   "onboarding": {
     "stepLabel": "第 {{current}} 步，共 {{total}} 步",
