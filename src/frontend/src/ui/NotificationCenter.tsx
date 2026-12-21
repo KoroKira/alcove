@@ -120,15 +120,22 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({ onOpenPad, vari
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      // Capture + stopPropagation : Echap ferme le panneau seul, pas
+      // la vue derriere (dashboard) ; focus rendu a la cloche.
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+        rootRef.current?.querySelector<HTMLElement>('button')?.focus();
+      }
     };
     const onClick = (event: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     };
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
     document.addEventListener('mousedown', onClick);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('mousedown', onClick);
     };
   }, [open]);
