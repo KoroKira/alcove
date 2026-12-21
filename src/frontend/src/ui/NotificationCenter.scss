@@ -142,7 +142,11 @@
     cursor: pointer;
 
     &:hover { background: var(--ap-bg2); }
-    &:focus-visible { outline: 2px solid #534ab7; outline-offset: -1px; }
+    &:focus-visible {
+      background: var(--ap-bg2);
+      outline: 2px solid #534ab7;
+      outline-offset: -1px;
+    }
 
     &--unread { color: var(--ap-text0); }
   }
