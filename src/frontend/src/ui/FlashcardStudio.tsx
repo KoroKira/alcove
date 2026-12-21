@@ -162,6 +162,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const clearDeletedCard = useCallback(() => {
     if (undoTimer.current) clearTimeout(undoTimer.current);
     undoTimer.current = null;
@@ -360,6 +361,50 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
     setQueueIdx(nextIdx);
     setFlipped(false);
   };
+
+  // Keyboard review loop (#33): Space/Enter reveals, 1-4 grades
+  // (Again/Hard/Good/Easy), so a whole session runs without the mouse.
+  // Digits match the physical key (Digit1..Digit4 / numpad) so AZERTY
+  // works unshifted, where the digit row types other characters.
+  // Typing fields keep their keys, and a focused control keeps its
+  // native Space/Enter activation (the card itself via pressable()).
+  useEffect(() => {
+    if (!currentCard || done || pending) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (!flipped) {
+        if (e.key !== ' ' && e.key !== 'Enter') return;
+        if (target?.closest('button, a, [role="button"]')) return;
+        e.preventDefault();
+        setFlipped(true);
+        return;
+      }
+      if (e.key === ' ' && !target?.closest('button, a, [role="button"]')) {
+        e.preventDefault(); // revealed: Space must not scroll the panel
+        return;
+      }
+      if (e.repeat) return;
+      const digit = /^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1]
+        ?? (/^[1-4]$/.test(e.key) ? e.key : null);
+      if (!digit) return;
+      e.preventDefault();
+      answer(Number(digit) as Rating);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // answer() reads queueIdx/cards/srsState: rebind when they change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentCard, done, pending, flipped, queueIdx, cards, srsState]);
+
+  // Land focus on the card when a session starts and on each next card,
+  // so Space/Enter/1-4 work immediately without hunting for the card.
+  useEffect(() => {
+    if (!currentCard || done || pending) return;
+    cardRef.current?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queueIdx, done, pending, cards.length]);
 
   // Traceable human review (#255): server stamps who/when.
   const toggleCardReviewed = async (card: Card) => {
@@ -684,8 +729,10 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
 
                 {/* Card */}
                 <div
+                  ref={cardRef}
                   className={`fc-studio__card${flipped ? ' fc-studio__card--flipped' : ''}`}
                   onClick={() => setFlipped(true)}
+                  aria-keyshortcuts="Space Enter"
                   {...pressable(() => setFlipped(true))}
                 >
                   <div className="fc-studio__card-inner">
@@ -712,17 +759,21 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
                 {/* Answer buttons — FSRS 4-rating scale */}
                 {flipped && (
                   <div className="fc-studio__btns">
-                    <button className="fc-studio__ans fc-studio__ans--ko" onClick={() => answer(1)}>
+                    <button className="fc-studio__ans fc-studio__ans--ko" onClick={() => answer(1)} aria-keyshortcuts="1">
                       <AlertCircle size={14} /> {t('flashcardStudio.ratingAgain')}
+                      <kbd className="fc-studio__ans-key" aria-hidden="true">1</kbd>
                     </button>
-                    <button className="fc-studio__ans fc-studio__ans--hard" onClick={() => answer(2)}>
+                    <button className="fc-studio__ans fc-studio__ans--hard" onClick={() => answer(2)} aria-keyshortcuts="2">
                       <Meh size={14} /> {t('flashcardStudio.ratingHard')}
+                      <kbd className="fc-studio__ans-key" aria-hidden="true">2</kbd>
                     </button>
-                    <button className="fc-studio__ans fc-studio__ans--ok" onClick={() => answer(3)}>
+                    <button className="fc-studio__ans fc-studio__ans--ok" onClick={() => answer(3)} aria-keyshortcuts="3">
                       <Check size={14} /> {t('flashcardStudio.ratingGood')}
+                      <kbd className="fc-studio__ans-key" aria-hidden="true">3</kbd>
                     </button>
-                    <button className="fc-studio__ans fc-studio__ans--ez" onClick={() => answer(4)}>
+                    <button className="fc-studio__ans fc-studio__ans--ez" onClick={() => answer(4)} aria-keyshortcuts="4">
                       <Zap size={14} /> {t('flashcardStudio.ratingEasy')}
+                      <kbd className="fc-studio__ans-key" aria-hidden="true">4</kbd>
                     </button>
                   </div>
                 )}

@@ -37,11 +37,13 @@
 | Shortcut | Action |
 | --- | --- |
 | ⌘ + ⇧ + F | Focus mode |
-| ⌘ + G | Canvas grid |
+| ⌘ + G | Drawing page grid |
 | Esc | Close / exit focus |
+| Space + Enter | Flashcards: reveal the answer |
+| 1 + 2 + 3 + 4 | Flashcards: grade (1 Again, 2 Hard, 3 Good, 4 Easy) |
 | Ctrl + M | Editor: Tab moves focus instead of indenting (toggle) |
 
-## Presentation (canvas)
+## Presentation (drawing page)
 
 | Shortcut | Action |
 | --- | --- |

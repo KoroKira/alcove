@@ -417,6 +417,24 @@
     &--ez   { background: rgba(var(--ap-yellow-rgb),0.15); border: 1px solid rgba(var(--ap-yellow-rgb),0.25); color: var(--ap-yellow); }
   }
 
+  // Visible 1-4 shortcut on each rating button (#33): matte violet
+  // tint, inherits the button text colour, no glow.
+  &__ans-key {
+    background: rgba(var(--ap-accent-rgb, 83, 74, 183), 0.12);
+    border: 1px solid rgba(var(--ap-accent-rgb, 83, 74, 183), 0.35);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    color: inherit;
+    font-family: var(--ap-font-mono, monospace);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    margin-left: 2px;
+    min-width: 18px;
+    padding: 0 5px;
+    text-align: center;
+  }
+
   // ── Done screen ────────────────────────────────────────────────────────────
   &__done {
     align-items: center;
