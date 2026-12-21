@@ -12,6 +12,7 @@ import { snapshotDomPad } from '../lib/thumbnailSnapshot';
 import { enqueueSerializedSave } from '../lib/saveQueue';
 import { retryStructuredSaveAfterMetadataChange, structuredBodiesEqual } from '../lib/metadataConflict';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
+import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
 import { advanceStructuredPadDraftVersion, clearStructuredPadDraft, fetchAndSnapshotStructuredPadVersion, hasStructuredPadDraft, isStructuredPadDraftStale, readStructuredPadDraftRecord, removeStructuredPadDraft, UNKNOWN_STRUCTURED_DRAFT_BASELINE, writeStructuredPadDraft } from '../lib/structuredPadDraft';
 import { Badge, Button, EmptyState, IconButton, Input } from '../ui/primitives';
 import './KanbanPad.scss';
@@ -566,6 +567,8 @@ function CardView({
   // never clip it on a phone.
   const [moveOpen, setMoveOpen] = useState(false);
   const moveButtonRef = useRef<HTMLButtonElement>(null);
+  const moveMenuRef = useRef<HTMLDivElement>(null);
+  useMenuKeyboard(moveMenuRef, moveOpen, () => setMoveOpen(false));
   const moveTargets = columns.filter(c => c.id !== colId);
   // Reorder within the column (issue #117): the menu stays open so
   // repeated taps walk the card up/down; the card keeps its React key,
@@ -698,12 +701,10 @@ function CardView({
           </button>
           {moveOpen && (
             <div
+              ref={moveMenuRef}
               className="kanban__card-move-menu"
-              role="group"
+              role="menu"
               aria-label={t('kanban.moveCard', { title: card.title || t('kanban.untitled') })}
-              onKeyDown={e => {
-                if (e.key === 'Escape') { e.stopPropagation(); setMoveOpen(false); moveButtonRef.current?.focus(); }
-              }}
             >
               {count > 1 && (
                 <>
@@ -931,6 +932,8 @@ function Column({
   const [editTitle, setEditTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(col.title);
   const [showTplMenu, setShowTplMenu] = useState(false);
+  const tplMenuRef = useRef<HTMLDivElement>(null);
+  useMenuKeyboard(tplMenuRef, showTplMenu, () => setShowTplMenu(false));
   const cardsRef = useRef<HTMLDivElement>(null);
   const composerOpen = composerDraft !== null;
 
@@ -1064,7 +1067,7 @@ function Column({
                 <Bookmark size={12} /> <ChevronDown size={10} />
               </Button>
               {showTplMenu && (
-                <div className="kanban__tpl-menu">
+                <div ref={tplMenuRef} className="kanban__tpl-menu" role="menu" aria-label={t('kanban.templatesForColumn', { title: col.title })}>
                   {templates.map(tpl => (
                     <Button
                       key={tpl.id}

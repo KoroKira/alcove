@@ -41,10 +41,11 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        // An open Select listbox inside the dialog is the topmost
-        // surface: Escape closes it alone, the dialog stays open.
+        // An open Select listbox or Menu panel inside the dialog is
+        // the topmost surface: Escape closes it alone, the dialog
+        // stays open.
         const target = event.target;
-        if (target instanceof Element && target.closest('.ap-select__listbox')) return;
+        if (target instanceof Element && target.closest('.ap-select__listbox, .ap-menu__panel')) return;
         // Topmost surface wins: don't let a view behind the dialog
         // (dashboard, pad) also react to the same Escape.
         event.preventDefault();

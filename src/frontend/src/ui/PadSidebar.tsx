@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import { LANGUAGES, normalizeLang, preloadLanguage, setLanguage, type LangCode } from '../i18n';
 import { useDueFlashcards } from '../hooks/useDueFlashcards';
+import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
 import type { BulkDeleteResult, Tab } from '../hooks/usePadTabs';
 import TabContextMenu from './TabContextMenu';
 import ShareDialog from './ShareDialog';
@@ -286,6 +287,8 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   const [tagsExpanded, setTagsExpanded] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
+  const toolsMenuRef = useRef<HTMLDivElement>(null);
+  useMenuKeyboard(toolsMenuRef, toolsOpen, () => { setToolsOpen(false); setLanguageOpen(false); });
   const currentLanguage = normalizeLang(i18n.language) ?? 'fr';
 
   // Flashcards due today: server count (fetchStats, the same source as
@@ -313,6 +316,8 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   const [folderMenu, setFolderMenu] = useState<{ visible: boolean; x: number; y: number; folder: string }>({
     visible: false, x: 0, y: 0, folder: '',
   });
+  const folderMenuRef = useRef<HTMLDivElement>(null);
+  useMenuKeyboard(folderMenuRef, folderMenu.visible, () => setFolderMenu(prev => ({ ...prev, visible: false })));
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({
     visible: false, x: 0, y: 0, padId: '', padName: '',
   });
@@ -1206,7 +1211,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       <div className="pad-sidebar__spacer" />
 
       {toolsOpen && (
-        <div className="pad-sidebar__tools" role="menu" aria-label={t('sidebar.tools')}>
+        <div ref={toolsMenuRef} className="pad-sidebar__tools" role="menu" aria-label={t('sidebar.tools')}>
           <div className="pad-sidebar__tools-title">{t('sidebar.tools')}</div>
           {nav?.onExportZip && <button role="menuitem" onClick={() => { nav.onExportZip?.(); setToolsOpen(false); }}><Archive size={15} />{t('mainMenu.exportAllZip')}</button>}
           {onTogglePomodoro && <button role="menuitem" onClick={() => { onTogglePomodoro(); setToolsOpen(false); }}><Timer size={15} />{t('sidebar.pomodoro')}</button>}
@@ -1337,6 +1342,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
             aria-hidden="true"
           />
           <div
+            ref={folderMenuRef}
             className="pad-sidebar__folder-menu"
             role="menu"
             aria-label={t('sidebar.createInFolder', { folder: folderMenu.folder })}
@@ -1345,12 +1351,10 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
               top: Math.max(8, Math.min(folderMenu.y, window.innerHeight - 120)),
             }}
             onContextMenu={e => e.preventDefault()}
-            onKeyDown={e => { if (e.key === 'Escape') setFolderMenu(prev => ({ ...prev, visible: false })); }}
           >
             <button
               type="button"
               role="menuitem"
-              autoFocus
               disabled={isCreatingPad}
               onClick={() => { const f = folderMenu.folder; setFolderMenu(prev => ({ ...prev, visible: false })); createHere('canvas', f); }}
             >

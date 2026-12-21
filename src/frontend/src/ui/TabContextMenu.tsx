@@ -5,6 +5,7 @@ import clsx from 'clsx';
 
 import './TabContextMenu.scss';
 import { apiFetch, apiV1 } from '../api/client';
+import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
 import { useConfirm, useToast } from './primitives';
 import ShareDialog from './ShareDialog';
 import type { ConfirmOptions } from './primitives';
@@ -157,6 +158,9 @@ const ContextMenu: React.FC<ContextMenuProps> = ({
   onClose,
   interceptActions,
 }) => {
+  const menuRef = useRef<HTMLUListElement>(null);
+  useMenuKeyboard(menuRef, true, onClose);
+
   // Filter items based on predicate
   const filteredItems = items.reduce((acc: ContextMenuItem[], item) => {
     if (
@@ -182,7 +186,9 @@ const ContextMenu: React.FC<ContextMenuProps> = ({
       viewportHeight={window.innerHeight}
     >
       <ul
+        ref={menuRef}
         className="context-menu"
+        role="menu"
         onContextMenu={(event) => event.preventDefault()}
       >
         {filteredItems.map((item, idx) => {
@@ -225,6 +231,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({
             >
               <button
                 type="button"
+                role="menuitem"
                 className={clsx("context-menu-item", {
                   dangerous: item.dangerous || actionName === "deleteSelectedElements",
                   checkmark: item.checked && item.checked({}),
@@ -433,6 +440,10 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
   const canShare = Boolean(isOwner) || (canShareProp ?? resolvedCanShare);
   const [editValue, setEditValue] = useState('');
   const editInputRef = useRef<HTMLInputElement>(null);
+  // Element focused when the menu opened (sidebar row / kebab): the
+  // inline rename/tags edit returns focus there on Escape instead of
+  // dropping it on <body>.
+  const openerRef = useRef<Element | null>(document.activeElement);
 
   useEffect(() => {
     if (editMode) editInputRef.current?.focus();
@@ -580,7 +591,7 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
             value={editValue}
             onChange={e => setEditValue(e.target.value)}
             placeholder={editMode === 'tags' ? t('contextMenu.tagsPrompt') : t('contextMenu.renamePrompt')}
-            onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}
+            onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); if (openerRef.current instanceof HTMLElement && openerRef.current.isConnected) openerRef.current.focus(); onClose(); } }}
           />
           <button type="submit">{t('contextMenu.confirm')}</button>
         </form>

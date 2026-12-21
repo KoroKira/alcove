@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { X, ChevronDown } from 'lucide-react';
 import type { Tab } from '../hooks/usePadTabs';
 import DocumentPad from '../pad/DocumentPad';
+import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
 import './SplitDocPanel.scss';
 
 interface Props {
@@ -16,6 +17,8 @@ const SplitDocPanel: React.FC<Props> = ({ tabs, docTabId, onChangeDoc, onClose }
   const { t } = useTranslation();
   const [width, setWidth] = useState(400);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  useMenuKeyboard(pickerRef, pickerOpen, () => setPickerOpen(false));
   const dragStartX = useRef<number | null>(null);
   const dragStartW = useRef<number>(400);
 
@@ -53,10 +56,12 @@ const SplitDocPanel: React.FC<Props> = ({ tabs, docTabId, onChangeDoc, onClose }
           <ChevronDown size={12} />
         </button>
         {pickerOpen && (
-          <div className="split-panel__picker">
+          <div ref={pickerRef} className="split-panel__picker" role="menu">
             {docTabs.map(t => (
               <button
                 key={t.id}
+                role="menuitemradio"
+                aria-checked={t.id === docTabId}
                 className={`split-panel__picker-item${t.id === docTabId ? ' split-panel__picker-item--active' : ''}`}
                 onClick={() => { onChangeDoc(t.id); setPickerOpen(false); }}
               >
