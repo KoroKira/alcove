@@ -65,6 +65,9 @@ export const SHORTCUTS: ShortcutDef[] = [
   // Flashcards review session (contextual, handled in ui/FlashcardStudio.tsx)
   { id: 'flashcard-flip', group: 'interface', keys: ['Space', 'Enter'], descKey: 'shortcuts.flashcardFlip' },
   { id: 'flashcard-grade', group: 'interface', keys: ['1', '2', '3', '4'], descKey: 'shortcuts.flashcardGrade' },
+  // Database grid (contextual, handled in pad/DatabasePad.tsx)
+  { id: 'database-nav', group: 'interface', keys: ['↑', '↓', '←', '→', 'Enter'], descKey: 'shortcuts.databaseNav' },
+  { id: 'database-escape', group: 'interface', keys: ['Esc'], descKey: 'shortcuts.databaseEscape' },
   // Contextual (Monaco): Ctrl+M, Ctrl+Shift+M on macOS.
   { id: 'editor-tab-focus', group: 'interface', keys: ['Ctrl', 'M'], descKey: 'shortcuts.editorTabFocus' },
   // Presentation (canvas frames, document slides, kanban columns)

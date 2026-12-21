@@ -44,6 +44,14 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
   const [draftBaselineUnknown, setDraftBaselineUnknown] = useState(baselineUnknown);
   const [draftAvailable, setDraftAvailable] = useState(true);
   const boardRef = useRef<HTMLDivElement | null>(null);
+  // Keyboard grid navigation (#33): one input per cell, so arrows/Enter
+  // move between cells instead of forcing a Tab through every delete
+  // button. Refs keyed by row/column id survive re-renders and row adds.
+  const cellRefs = useRef(new Map<string, HTMLInputElement>());
+  const headRefs = useRef(new Map<string, HTMLInputElement>());
+  // Value at focus time, so Escape can cancel the edit in progress
+  // (cells otherwise commit on every keystroke).
+  const editSnapshot = useRef<{ key: string; value: string } | null>(null);
   // Fresh-state access for async delete handlers: after the confirm dialog
   // resolves, `local` from the click-time closure may be stale.
   const localRef = useRef(local);
@@ -232,6 +240,85 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
   };
   const setGroupBy = (colId: string) => commit({ ...local, groupBy: colId });
 
+  /* ── keyboard grid navigation (#33) ──
+     ArrowUp/Down and Enter move between rows (single-line inputs: no
+     text is lost, the caret offset is preserved). ArrowLeft/Right only
+     leave the cell at the text edge, so cursor editing is untouched.
+     Escape cancels the edit in progress, then blurs on a second press. */
+  const focusGridInput = (el: HTMLInputElement | undefined, caret: number | 'start' | 'end') => {
+    if (!el) return false;
+    el.focus();
+    const pos = caret === 'start' ? 0 : caret === 'end' ? el.value.length : Math.min(caret, el.value.length);
+    try { el.setSelectionRange(pos, pos); } catch { /* non-text input */ }
+    return true;
+  };
+  const focusCellAt = (rowIdx: number, colIdx: number, caret: number | 'start' | 'end') => {
+    const row = local.rows[rowIdx];
+    const col = local.columns[colIdx];
+    if (!row || !col) return false;
+    return focusGridInput(cellRefs.current.get(`${row.id}:${col.id}`), caret);
+  };
+  const focusHeadAt = (colIdx: number, caret: number | 'start' | 'end') => {
+    const col = local.columns[colIdx];
+    if (!col) return false;
+    return focusGridInput(headRefs.current.get(col.id), caret);
+  };
+  const rememberEdit = (key: string, value: string) => {
+    if (editSnapshot.current?.key !== key) editSnapshot.current = { key, value };
+  };
+  const cancelEdit = (e: React.KeyboardEvent<HTMLInputElement>, key: string, restore: (v: string) => void) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const snap = editSnapshot.current;
+    if (snap && snap.key === key && snap.value !== e.currentTarget.value) {
+      restore(snap.value);
+    } else {
+      editSnapshot.current = null;
+      e.currentTarget.blur();
+    }
+  };
+  const onCellKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, rowIdx: number, colIdx: number) => {
+    if (e.nativeEvent.isComposing) return;
+    const input = e.currentTarget;
+    const caret = input.selectionStart ?? 0;
+    const noSelection = input.selectionStart === input.selectionEnd;
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Home') {
+      e.preventDefault(); focusCellAt(0, 0, 'start');
+    } else if ((e.metaKey || e.ctrlKey) && e.key === 'End') {
+      e.preventDefault(); focusCellAt(local.rows.length - 1, local.columns.length - 1, 'end');
+    } else if (e.key === 'ArrowDown' || (e.key === 'Enter' && !e.shiftKey)) {
+      if (rowIdx < local.rows.length - 1) { e.preventDefault(); focusCellAt(rowIdx + 1, colIdx, caret); }
+      else if (e.key === 'Enter') e.preventDefault();
+    } else if (e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey)) {
+      e.preventDefault();
+      if (rowIdx > 0) focusCellAt(rowIdx - 1, colIdx, caret);
+      else focusHeadAt(colIdx, caret);
+    } else if (e.key === 'ArrowRight' && noSelection && caret === input.value.length && colIdx < local.columns.length - 1) {
+      e.preventDefault(); focusCellAt(rowIdx, colIdx + 1, 'start');
+    } else if (e.key === 'ArrowLeft' && noSelection && caret === 0 && colIdx > 0) {
+      e.preventDefault(); focusCellAt(rowIdx, colIdx - 1, 'end');
+    } else if (e.key === 'Escape') {
+      const row = local.rows[rowIdx]; const col = local.columns[colIdx];
+      if (row && col) cancelEdit(e, `cell:${row.id}:${col.id}`, v => setCell(row.id, col.id, v));
+    }
+  };
+  const onHeadKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, colIdx: number) => {
+    if (e.nativeEvent.isComposing) return;
+    const input = e.currentTarget;
+    const caret = input.selectionStart ?? 0;
+    const noSelection = input.selectionStart === input.selectionEnd;
+    if (e.key === 'ArrowDown' || e.key === 'Enter') {
+      e.preventDefault(); focusCellAt(0, colIdx, caret);
+    } else if (e.key === 'ArrowRight' && noSelection && caret === input.value.length && colIdx < local.columns.length - 1) {
+      e.preventDefault(); focusHeadAt(colIdx + 1, 'start');
+    } else if (e.key === 'ArrowLeft' && noSelection && caret === 0 && colIdx > 0) {
+      e.preventDefault(); focusHeadAt(colIdx - 1, 'end');
+    } else if (e.key === 'Escape') {
+      const col = local.columns[colIdx];
+      if (col) cancelEdit(e, `head:${col.id}`, v => renameCol(col.id, v));
+    }
+  };
+
   const groupCol = local.groupBy && local.columns.find(c => c.id === local.groupBy)
     ? local.groupBy : local.columns[0]?.id;
 
@@ -283,6 +370,9 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
             </select>
           </label>
         )}
+        {view === 'table' && local.rows.length > 0 && (
+          <span className="dbpad__kbd-hint">{t('database.keyboardHint')}</span>
+        )}
         <div className="dbpad__spacer" />
         <Button size="sm" className="dbpad__add" onClick={addRow}><Plus size={13} /> {t('database.addRow')}</Button>
       </div>
@@ -293,14 +383,17 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
             <thead>
               <tr>
                 <th className="dbpad__th-num">#</th>
-                {local.columns.map(col => (
+                {local.columns.map((col, colIdx) => (
                   <th key={col.id}>
                     <div className="dbpad__col-head">
                       <Input
+                        ref={el => { if (el) headRefs.current.set(col.id, el); else headRefs.current.delete(col.id); }}
                         className="dbpad__col-name"
                         aria-label={t('database.columnName')}
                         value={col.name}
                         onChange={e => renameCol(col.id, e.target.value)}
+                        onFocus={e => rememberEdit(`head:${col.id}`, e.currentTarget.value)}
+                        onKeyDown={e => onHeadKeyDown(e, colIdx)}
                       />
                       {local.columns.length > 1 && (
                         <IconButton label={t('database.deleteColumn')} size="sm" className="dbpad__col-del" onClick={() => void deleteColumn(col.id)}>
@@ -324,13 +417,16 @@ export default function DatabasePad({ padId, data, onDataChange }: Props) {
                       <Trash2 size={12} />
                     </IconButton>
                   </td>
-                  {local.columns.map(col => (
+                  {local.columns.map((col, colIdx) => (
                     <td key={col.id}>
                       <Input
+                        ref={el => { const k = `${row.id}:${col.id}`; if (el) cellRefs.current.set(k, el); else cellRefs.current.delete(k); }}
                         className="dbpad__cell"
                         aria-label={t('database.cellLabel', { column: col.name, row: i + 1 })}
                         value={row.cells[col.id] ?? ''}
                         onChange={e => setCell(row.id, col.id, e.target.value)}
+                        onFocus={e => rememberEdit(`cell:${row.id}:${col.id}`, e.currentTarget.value)}
+                        onKeyDown={e => onCellKeyDown(e, i, colIdx)}
                       />
                     </td>
                   ))}
