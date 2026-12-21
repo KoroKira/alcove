@@ -9,7 +9,7 @@ fastapi==0.168.0
 # typing_extensions (pydantic rejects typing.TypedDict on Python < 3.12;
 # the production image runs 3.11). Do not rely on the transitive copy.
 typing_extensions==4.16.0
-uvicorn[standard]==0.56.0
+uvicorn[standard]==0.57.0
 httpx==0.29.0
 jinja2==3.1.6
 asyncpg==0.32.0
@@ -19,20 +19,20 @@ requests==2.34.2
 sqlalchemy==2.1.10
 alembic==1.20.1
 greenlet==3.5.6
-posthog==8.16.1
-redis==8.2.0
+posthog==8.17.1
+redis==8.2.1
 # Single PostgreSQL driver: asyncpg (SQLAlchemy async + Alembic async env).
 python-multipart==0.0.34
 websockets==17.4
 cryptography==51.0.1
 
 # Ingestion / RAG pipeline
-pypdf==7.3.1
+pypdf==7.4.0
 pypdfium2==5.15.2
 Pillow==13.0.0
-yt-dlp==2026.12.6
+yt-dlp==2026.12.12
 faster-whisper==1.2.1
-numpy==2.4.6
+numpy==2.5.5
 # Unified document → Markdown conversion (docx, pptx, xlsx, epub, html, csv, json).
 markitdown[docx,xlsx,pptx]==0.1.7
 
