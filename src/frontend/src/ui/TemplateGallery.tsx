@@ -101,6 +101,65 @@ const TemplateGallery: React.FC<Props> = ({
     [q, starters],
   );
 
+  /* ── keyboard grid navigation (#33) ──
+     Every card is a real button (Enter creates), but arrows were inert
+     and reaching the last template meant Tabbing through all of them.
+     Left/Right walk the cards in reading order across sections,
+     Up/Down jump to the nearest card in the row above/below (same
+     column when the grid allows), Home/End go to the ends. Focus
+     only; creation stays on Enter/Space. ArrowDown in the search
+     field enters the grid, ArrowUp from the first row returns. */
+  const galleryCards = (root: HTMLElement) =>
+    Array.from(root.querySelectorAll<HTMLButtonElement>('.tpl-gallery__card:not(:disabled)'));
+  const onGalleryKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const root = e.currentTarget;
+    const target = e.target as HTMLElement;
+    if (target.closest('.tpl-gallery__search')) {
+      if (e.key !== 'ArrowDown') return;
+      const first = galleryCards(root)[0];
+      if (first) { e.preventDefault(); first.focus(); }
+      return;
+    }
+    const card = target.closest<HTMLButtonElement>('.tpl-gallery__card');
+    if (!card) return;
+    if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const cards = galleryCards(root);
+    const at = cards.indexOf(card);
+    if (at < 0) return;
+    let next: HTMLButtonElement | undefined;
+    if (e.key === 'Home') next = cards[0];
+    else if (e.key === 'End') next = cards.at(-1);
+    else if (e.key === 'ArrowRight') next = cards[at + 1];
+    else if (e.key === 'ArrowLeft') next = cards[at - 1];
+    else {
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      const rect = card.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const rows = cards
+        .filter(c => c !== card)
+        .map(c => {
+          const r = c.getBoundingClientRect();
+          return { el: c, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })
+        .filter(c => (c.y - cy) * step > 10);
+      if (rows.length > 0) {
+        const nearestRowY = step > 0
+          ? Math.min(...rows.map(c => c.y))
+          : Math.max(...rows.map(c => c.y));
+        next = rows
+          .filter(c => Math.abs(c.y - nearestRowY) <= 10)
+          .sort((a, b) => Math.abs(a.x - cx) - Math.abs(b.x - cx))[0]?.el;
+      } else if (step < 0) {
+        const search = root.querySelector<HTMLInputElement>('.tpl-gallery__search input');
+        if (search) { e.preventDefault(); search.focus(); }
+        return;
+      }
+    }
+    if (next) { e.preventDefault(); next.focus(); }
+    else if (e.key === 'Home' || e.key === 'End') e.preventDefault();
+  };
+
   const sections: { id: Exclude<Category, 'all'>; labelKey: string; count: number; node: React.ReactNode }[] = [
     {
       id: 'starter', labelKey: 'templates.galleryStarter', count: starterList.length,
@@ -197,7 +256,7 @@ const TemplateGallery: React.FC<Props> = ({
   ];
 
   return (
-    <div className="tpl-gallery">
+    <div className="tpl-gallery" onKeyDown={onGalleryKeyDown}>
       <div className="tpl-gallery__toolbar">
         <div className="tpl-gallery__search">
           <Search size={14} aria-hidden="true" />
