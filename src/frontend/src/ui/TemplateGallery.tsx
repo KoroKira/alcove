@@ -5,6 +5,7 @@ import { CANVAS_TEMPLATES, type CanvasTemplate } from '../constants/templates';
 import { DOCUMENT_TEMPLATES, type DocumentTemplate } from '../constants/documentTemplates';
 import { loadUserTemplates, type UserDocTemplate } from '../constants/userTemplates';
 import { Badge, Button, EmptyState, Input } from './primitives';
+import { tabListKeyDown } from '../hooks/useTabListKeyboard';
 import { api } from '../api/client';
 import { CanvasTemplatePreview, MarkdownTemplatePreview } from './TemplatePreview';
 import './TemplateGallery.scss';
@@ -207,7 +208,7 @@ const TemplateGallery: React.FC<Props> = ({
             aria-label={t('templates.gallerySearch')}
           />
         </div>
-        <div className="tpl-gallery__filters" role="tablist" aria-label={t('templates.galleryFilterLabel')}>
+        <div className="tpl-gallery__filters" role="tablist" aria-label={t('templates.galleryFilterLabel')} onKeyDown={tabListKeyDown}>
           {categories.map(c => (
             <Button
               key={c.id}
@@ -215,6 +216,7 @@ const TemplateGallery: React.FC<Props> = ({
               size="sm"
               role="tab"
               aria-selected={category === c.id}
+              tabIndex={category === c.id ? 0 : -1}
               className={`tpl-gallery__chip ${category === c.id ? 'active' : ''}`}
               onClick={() => setCategory(c.id)}
             >
