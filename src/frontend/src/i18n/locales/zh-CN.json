@@ -1053,6 +1053,7 @@
     "flashcardGrade": "闪卡：评分（1 答错，2 困难，3 良好，4 简单）",
     "databaseNav": "数据库：在单元格之间移动",
     "databaseEscape": "数据库：取消单元格编辑",
+    "notificationsNav": "通知：在条目之间移动",
     "presentationNext": "下一张幻灯片",
     "presentationPrev": "上一张幻灯片",
     "presentationExit": "退出演示",

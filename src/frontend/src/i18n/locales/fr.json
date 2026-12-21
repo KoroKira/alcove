@@ -1053,6 +1053,7 @@
     "flashcardGrade": "Flashcards : noter (1 Raté, 2 Dur, 3 Bien, 4 Facile)",
     "databaseNav": "Base de données : naviguer entre les cellules",
     "databaseEscape": "Base de données : annuler la saisie de la cellule",
+    "notificationsNav": "Notifications : naviguer entre les éléments",
     "presentationNext": "Slide suivante",
     "presentationPrev": "Slide précédente",
     "presentationExit": "Quitter la présentation",

@@ -68,6 +68,8 @@ export const SHORTCUTS: ShortcutDef[] = [
   // Database grid (contextual, handled in pad/DatabasePad.tsx)
   { id: 'database-nav', group: 'interface', keys: ['↑', '↓', '←', '→', 'Enter'], descKey: 'shortcuts.databaseNav' },
   { id: 'database-escape', group: 'interface', keys: ['Esc'], descKey: 'shortcuts.databaseEscape' },
+  // Notifications panel (contextual, handled in ui/NotificationCenter.tsx)
+  { id: 'notifications-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.notificationsNav' },
   // Contextual (Monaco): Ctrl+M, Ctrl+Shift+M on macOS.
   { id: 'editor-tab-focus', group: 'interface', keys: ['Ctrl', 'M'], descKey: 'shortcuts.editorTabFocus' },
   // Presentation (canvas frames, document slides, kanban columns)

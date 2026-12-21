@@ -1053,6 +1053,7 @@
     "flashcardGrade": "Tarjetas: calificar (1 Fallada, 2 Difícil, 3 Bien, 4 Fácil)",
     "databaseNav": "Base de datos: moverse entre celdas",
     "databaseEscape": "Base de datos: cancelar la edición de la celda",
+    "notificationsNav": "Notificaciones: moverse entre elementos",
     "presentationNext": "Diapositiva siguiente",
     "presentationPrev": "Diapositiva anterior",
     "presentationExit": "Salir de la presentación",

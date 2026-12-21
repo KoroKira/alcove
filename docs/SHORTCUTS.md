@@ -43,6 +43,7 @@
 | 1 + 2 + 3 + 4 | Flashcards: grade (1 Again, 2 Hard, 3 Good, 4 Easy) |
 | ↑ + ↓ + ← + → + Enter | Database: move between cells |
 | Esc | Database: cancel the cell edit |
+| ↑ + ↓ + Home + End | Notifications: move between items |
 | Ctrl + M | Editor: Tab moves focus instead of indenting (toggle) |
 
 ## Presentation (drawing page)

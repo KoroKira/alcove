@@ -273,6 +273,31 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({ onOpenPad, vari
       : date.toLocaleString(i18n.language, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   };
 
+  /* ── keyboard list navigation (#33) ──
+     Every notification is a real button (Enter/Space opens it), but
+     arrows were inert and reaching the last of up to 50 items meant
+     Tabbing through all of them. Up/Down walk the list, Home/End go
+     to the ends, no wrap-around. Focus only; opening stays on
+     Enter/Space, and the header, preferences and mark-all controls
+     stay reachable with Tab as before. */
+  const onListKeyDown = (e: React.KeyboardEvent<HTMLUListElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const item = (e.target as HTMLElement).closest<HTMLButtonElement>('.notif-center__item');
+    if (!item) return;
+    const items = Array.from(
+      e.currentTarget.querySelectorAll<HTMLButtonElement>('.notif-center__item:not(:disabled)'),
+    );
+    const at = items.indexOf(item);
+    if (at < 0) return;
+    const next = e.key === 'Home'
+      ? items[0]
+      : e.key === 'End'
+        ? items.at(-1)
+        : items[at + (e.key === 'ArrowDown' ? 1 : -1)];
+    e.preventDefault();
+    next?.focus();
+  };
+
   return (
     <div className={`notif-center notif-center--${variant}`} ref={rootRef}>
       <button
@@ -348,7 +373,7 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({ onOpenPad, vari
             <p className="notif-center__empty">{t('notifications.empty')}</p>
           ) : (
             <>
-              <ul className="notif-center__list">
+              <ul className="notif-center__list" onKeyDown={onListKeyDown}>
                 {items.map(item => (
                   <li key={item.id}>
                     <button
