@@ -734,6 +734,25 @@ export default function GanttPad({ padId, data, onDataChange }: Props) {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
                   setSelectedId(task.id === selectedId ? null : task.id);
+                } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+                  // Walk the task list like the sidebar file list: the rows
+                  // were Tab stops with Enter/Space only and the arrows did
+                  // nothing, so reaching the 30th task meant 30 Tabs
+                  // (issue #33 audit 2026-12-21). Focus only, never
+                  // selection: Enter opens the detail.
+                  const list = event.currentTarget.closest('.gantt__labels');
+                  const rows = list
+                    ? Array.from(list.querySelectorAll<HTMLElement>('.gantt__row'))
+                    : [];
+                  const at = rows.indexOf(event.currentTarget);
+                  if (at === -1 || rows.length === 0) return;
+                  event.preventDefault();
+                  const next =
+                    event.key === 'Home' ? 0
+                    : event.key === 'End' ? rows.length - 1
+                    : event.key === 'ArrowDown' ? Math.min(at + 1, rows.length - 1)
+                    : Math.max(at - 1, 0);
+                  rows[next]?.focus();
                 }
               }}
             >
