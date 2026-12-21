@@ -1054,6 +1054,7 @@
     "databaseNav": "Database: move between cells",
     "databaseEscape": "Database: cancel the cell edit",
     "notificationsNav": "Notifications: move between items",
+    "commentsNav": "Comments: move between threads and replies",
     "presentationNext": "Next slide",
     "presentationPrev": "Previous slide",
     "presentationExit": "Exit presentation",
