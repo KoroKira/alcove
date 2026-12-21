@@ -134,13 +134,15 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
       setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { setOpen(false); buttonRef.current?.focus(); }
+      // Capture + stopPropagation : Échap ferme le menu seul, pas la
+      // vue derrière (dashboard).
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOpen(false); buttonRef.current?.focus(); }
     };
     document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
     };
   }, [open]);
 

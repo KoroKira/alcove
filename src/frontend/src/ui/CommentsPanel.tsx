@@ -217,13 +217,26 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  // Capture + stopPropagation : Échap ferme le panneau seul, pas la
+  // vue derrière (dashboard, mode focus). La liste de mentions
+  // ouverte dans le compositeur est la surface du dessus : Échap la
+  // referme d'abord, le panneau reste ouvert.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key !== 'Escape') return;
+      const target = event.target;
+      if (target instanceof Element
+        && target.closest('.comments-composer')
+        && document.querySelector('.comments-composer__mentions')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onCloseRef.current();
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, []);
 
   const mutate = useCallback(async (request: () => Promise<unknown>) => {
     try {

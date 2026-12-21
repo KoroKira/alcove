@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { useModalKeyboard } from '../hooks/useModalKeyboard';
 import { X, Check, Plus, Trash2, Download, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { BRAND_THEME_IDS, THEMES, applyTheme, getTheme, isBrandTheme, type Theme } from '../themes';
@@ -64,18 +65,17 @@ export default function ThemePicker({ currentThemeId, onClose, onSelect, onOpenB
     select(getTheme(current?.dark ? 'pad-dark' : 'pad-light'));
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  // Contrat modal partagé : Échap ferme cette surface seule (pas la
+  // vue derrière), Tab piégé, focus restauré à l'ouvreur.
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalKeyboard(panelRef, onClose);
 
   const brandThemes = BRAND_THEME_IDS.map(id => THEMES.find(th => th.id === id)).filter((th): th is Theme => Boolean(th));
   const communityThemes = THEMES.filter(th => !isBrandTheme(th));
 
   return (
     <div className="theme-picker__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="theme-picker" role="dialog" aria-modal="true" aria-label={t('sidebar.theme')}>
+      <div className="theme-picker" ref={panelRef} role="dialog" aria-modal="true" aria-label={t('sidebar.theme')}>
         <div className="theme-picker__header">
           <span className="theme-picker__title">{t('sidebar.theme')}</span>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>

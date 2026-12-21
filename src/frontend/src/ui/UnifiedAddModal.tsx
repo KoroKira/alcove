@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useModalKeyboard } from '../hooks/useModalKeyboard';
 import { useTranslation } from 'react-i18next';
 import {
   X, ChevronDown, Link2, FileText, PenLine, LayoutTemplate, KanbanSquare, GanttChartSquare,
@@ -192,14 +193,11 @@ export default function UnifiedAddModal({
     return () => { el.removeEventListener('scroll', update); ro?.disconnect(); };
   }, []);
 
-  // Focus le premier bouton pour la nav clavier
+  // Focus le premier bouton pour la nav clavier ; Échap ferme cette
+  // surface seule (pas le dashboard derrière), Tab reste piégé,
+  // le focus revient à l'ouvreur (contrat modal partagé).
   const firstTileRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    firstTileRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useModalKeyboard(sheetRef, onClose, firstTileRef);
 
   const renderTile = (tile: Tile, idx: number, section: 'ingest' | 'create') => (
     <button

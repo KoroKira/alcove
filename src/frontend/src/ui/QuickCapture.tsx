@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
+import { useModalKeyboard } from '../hooks/useModalKeyboard';
 import { useTranslation } from 'react-i18next';
 import { X, Zap } from 'lucide-react';
 import { api, ApiError } from '../api/client';
@@ -37,13 +38,10 @@ export default function QuickCapture({ scratchPadId, onClose, onScratchEnsured }
   // pad, so a retry after an error reuses it instead of re-ensuring.
   const [resolvedScratchId, setResolvedScratchId] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    textareaRef.current?.focus();
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [onClose]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // Contrat modal partagé : Échap ferme cette surface seule, Tab
+  // piégé, focus restauré à l'ouvreur.
+  useModalKeyboard(panelRef, onClose, textareaRef);
 
   const appendToScratch = async (padId: string, note: string) => {
     const stamp = new Date().toLocaleString(i18n.language, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -105,7 +103,7 @@ export default function QuickCapture({ scratchPadId, onClose, onScratchEnsured }
 
   return (
     <div className="qc__backdrop" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="qc__panel" role="dialog" aria-modal="true" aria-label={t('quickCapture.title')}>
+      <div className="qc__panel" ref={panelRef} role="dialog" aria-modal="true" aria-label={t('quickCapture.title')}>
         <div className="qc__header">
           <span className="qc__header-title"><Zap size={13} /> {t('quickCapture.title')}</span>
           <button className="qc__close" onClick={onClose} aria-label={t('common.close')}><X size={14} /></button>

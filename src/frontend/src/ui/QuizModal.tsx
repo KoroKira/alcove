@@ -6,7 +6,8 @@
  * a wrong answer resurfaces tomorrow, a kept correct one is scheduled
  * as Good. Discarding everything keeps the quiz a pure self-check.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useModalKeyboard } from '../hooks/useModalKeyboard';
 import { useTranslation } from 'react-i18next';
 import { X, Eye, Check, RotateCcw } from 'lucide-react';
 import type { QuizQuestion } from '../lib/aiPrompts';
@@ -47,11 +48,10 @@ export default function QuizModal({ questions, onClose, padId, padTitle, provena
     setIndex(i => i + 1);
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  // Contrat modal partagé : Échap ferme cette surface seule (pas la
+  // vue derrière), Tab piégé, focus restauré à l'ouvreur.
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalKeyboard(panelRef, onClose);
 
   const restart = () => {
     setIndex(0); setRevealed(false); setResults([]);
@@ -99,7 +99,7 @@ export default function QuizModal({ questions, onClose, padId, padTitle, provena
 
   return (
     <div className="quiz-modal-overlay" onClick={onClose}>
-      <div className="quiz-modal" role="dialog" aria-modal="true" aria-label={t('ai.quizTitle', { defaultValue: 'Test de compréhension' })} onClick={e => e.stopPropagation()}>
+      <div className="quiz-modal" ref={panelRef} role="dialog" aria-modal="true" aria-label={t('ai.quizTitle', { defaultValue: 'Test de compréhension' })} onClick={e => e.stopPropagation()}>
         <div className="quiz-modal__header">
           <div className="quiz-modal__title">
             {t('ai.quizTitle')}
