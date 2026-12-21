@@ -43,6 +43,12 @@
   }
 
   &__views { display: flex; gap: var(--ap-space-1); }
+  &__kbd-hint {
+    color: var(--ap-text2);
+    font-size: var(--ap-text-xs);
+    white-space: nowrap;
+    @media (max-width: 720px) { display: none; }
+  }
 
   &__view-btn.active { font-weight: var(--ap-weight-semibold); }
 
