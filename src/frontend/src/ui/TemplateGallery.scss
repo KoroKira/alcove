@@ -61,6 +61,11 @@
       background: rgba(var(--ap-accent-rgb), 0.06);
       border-color: var(--ap-accent);
     }
+
+    &:focus-visible {
+      background: rgba(var(--ap-accent-rgb), 0.06);
+      border-color: var(--ap-accent);
+    }
   }
 
   &__name { color: var(--ap-text0); font-size: var(--ap-text-sm); font-weight: 700; }
