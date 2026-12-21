@@ -116,7 +116,7 @@ export function Select({
     else if (event.key === 'ArrowUp') { event.preventDefault(); move(-1); }
     else if (event.key === 'Home') { event.preventDefault(); setActiveIndex(enabledIndexes[0]!); }
     else if (event.key === 'End') { event.preventDefault(); setActiveIndex(enabledIndexes[enabledIndexes.length - 1]!); }
-    else if (event.key === 'Escape') { event.preventDefault(); close(); }
+    else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
     else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(index); }
     else if (event.key === 'Tab') setOpen(false);
     else if (event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) typeahead(event.key);

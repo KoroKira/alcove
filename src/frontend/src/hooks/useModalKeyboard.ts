@@ -34,10 +34,11 @@ export function useModalKeyboard(
 
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        // An open Select listbox inside is the topmost surface:
-        // Escape closes it alone, the modal stays open (Dialog rule).
+        // An open Select listbox or Menu panel inside is the topmost
+        // surface: Escape closes it alone, the modal stays open
+        // (Dialog rule).
         const target = e.target;
-        if (target instanceof Element && target.closest('.ap-select__listbox')) return;
+        if (target instanceof Element && target.closest('.ap-select__listbox, .ap-menu__panel')) return;
         e.preventDefault();
         e.stopPropagation();
         onCloseRef.current();

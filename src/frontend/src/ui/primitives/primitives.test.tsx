@@ -161,6 +161,25 @@ describe('Dialog', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('lets Escape close an open Menu panel before the dialog', () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog open onClose={onClose} title="Titre">
+        <Menu
+          label="Actions"
+          ariaLabel="Actions du pad"
+          items={[{ id: 'rename', label: 'Renommer', onSelect: vi.fn() }]}
+        />
+      </Dialog>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Actions/ }));
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Renommer' }), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('renders nothing when closed', () => {
     render(
       <Dialog open={false} onClose={() => {}} title="Titre" />,
@@ -254,7 +273,15 @@ describe('Select', () => {
     fireEvent.click(screen.getByRole('button', { name: /Document/ }));
     fireEvent.keyDown(screen.getByRole('option', { name: 'Document' }), { key: 'c' });
     expect(screen.getByRole('option', { name: 'Canvas' })).toHaveFocus();
-    fireEvent.keyDown(screen.getByRole('option', { name: 'Canvas' }), { key: 'Escape' });
+    const behind = vi.fn();
+    document.addEventListener('keydown', behind);
+    try {
+      fireEvent.keyDown(screen.getByRole('option', { name: 'Canvas' }), { key: 'Escape' });
+      // The view behind (dashboard) must not also react to this Escape.
+      expect(behind).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', behind);
+    }
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
