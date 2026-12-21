@@ -70,6 +70,8 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'database-escape', group: 'interface', keys: ['Esc'], descKey: 'shortcuts.databaseEscape' },
   // Notifications panel (contextual, handled in ui/NotificationCenter.tsx)
   { id: 'notifications-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.notificationsNav' },
+  // Comments panel (contextual, handled in ui/CommentsPanel.tsx)
+  { id: 'comments-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.commentsNav' },
   // Contextual (Monaco): Ctrl+M, Ctrl+Shift+M on macOS.
   { id: 'editor-tab-focus', group: 'interface', keys: ['Ctrl', 'M'], descKey: 'shortcuts.editorTabFocus' },
   // Presentation (canvas frames, document slides, kanban columns)

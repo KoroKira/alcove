@@ -289,7 +289,9 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({
   };
 
   const renderComment = (comment: PadComment, isRoot: boolean) => (
-    <div className="comments-panel__comment">
+    // tabIndex -1: reachable with the arrow keys below, no extra Tab
+    // stop. Tab from a focused comment reaches its action buttons.
+    <div className="comments-panel__comment" tabIndex={-1}>
       <span className="comments-panel__avatar" aria-hidden="true">
         {(comment.author.name || comment.author.username || '?').slice(0, 1).toUpperCase()}
       </span>
@@ -405,6 +407,34 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({
     </div>
   );
 
+  /* ── keyboard navigation between comments (#33) ──
+     Every action was a Tab stop (reply/edit/delete/resolve per
+     comment, 30 stops for 9 comments) and arrows were inert.
+     Up/Down walk the comments in reading order, replies included,
+     Home/End go to the ends, no wrap-around. Focus only: Enter and
+     Space keep activating the focused button, and arrows inside a
+     composer (new comment, reply, edit, mentions) stay text editing. */
+  const onThreadsKeyDown = (e: React.KeyboardEvent<HTMLOListElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const target = e.target as HTMLElement;
+    if (target.closest('textarea, input, select, [contenteditable="true"], .comments-composer')) return;
+    const current = target.closest<HTMLElement>('.comments-panel__comment');
+    if (!current) return;
+    const comments = Array.from(
+      e.currentTarget.querySelectorAll<HTMLElement>('.comments-panel__comment'),
+    );
+    const at = comments.indexOf(current);
+    if (at < 0) return;
+    const next = e.key === 'Home'
+      ? comments[0]
+      : e.key === 'End'
+        ? comments.at(-1)
+        : comments[at + (e.key === 'ArrowDown' ? 1 : -1)];
+    e.preventDefault();
+    next?.focus();
+  };
+
   return (
     <section className="comments-panel" role="dialog" aria-label={t('comments.title')}>
       <header className="comments-panel__header">
@@ -439,7 +469,7 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({
             description={t('comments.emptyBody')}
           />
         ) : (
-          <ol className="comments-panel__threads">
+          <ol className="comments-panel__threads" onKeyDown={onThreadsKeyDown}>
             {visibleThreads.map(thread => (
               <li
                 key={thread.id}

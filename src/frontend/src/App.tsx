@@ -1200,7 +1200,14 @@ function AppInner() {
             key={selectedTabId}
             padId={selectedTabId}
             {...(selectedTab?.title !== undefined ? { padTitle: selectedTab.title } : {})}
-            onClose={() => setCommentsOpen(false)}
+            onClose={() => {
+              setCommentsOpen(false);
+              // Échap / fermeture : rendre le focus au bouton
+              // Commentaires plutôt que le perdre sur body (#33).
+              requestAnimationFrame(() => {
+                document.querySelector<HTMLElement>('.comments-toggle')?.focus();
+              });
+            }}
             pendingAnchor={
               pendingAnchor && pendingAnchor.padId === selectedTabId
                 ? pendingAnchor.anchor : null
