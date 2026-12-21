@@ -763,11 +763,38 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
 
   // Keyboard access to a pad row: Enter/Space opens it (Ctrl/Shift keep their
   // multi-select meaning), the Menu key or Shift+F10 opens its actions menu.
+  // Arrow keys walk the file list (folder headers included), Home/End
+  // jump to the ends: the items were Tab stops with Enter/Space and
+  // Shift+F10 only, so reaching the 30th pad meant 30 Tabs (issue
+  // #33 audit 2026-12-21). Focus only, never selection: Enter opens.
+  const focusListRow = (current: HTMLElement, key: string) => {
+    const list = current.closest('.pad-sidebar__list');
+    if (!list) return false;
+    const rows = Array.from(
+      list.querySelectorAll<HTMLElement>('.pad-sidebar__folder-toggle, .pad-sidebar__item'),
+    );
+    const at = rows.indexOf(current);
+    if (at === -1 || rows.length === 0) return false;
+    const next =
+      key === 'Home' ? 0
+      : key === 'End' ? rows.length - 1
+      : key === 'ArrowDown' ? Math.min(at + 1, rows.length - 1)
+      : Math.max(at - 1, 0);
+    rows[next]?.focus();
+    return true;
+  };
+  const handleListKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+    if (focusListRow(e.currentTarget, e.key)) e.preventDefault();
+  };
+
   const handleItemKeyDown = (e: React.KeyboardEvent<HTMLElement>, tab: Tab, index: number) => {
     if (e.target !== e.currentTarget) return;
     if (e.key === 'Enter' || e.key === ' ') {
       handleItemClick(e, tab, index);
       e.preventDefault();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+      handleListKeyDown(e);
     } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
       e.preventDefault();
       const rect = e.currentTarget.getBoundingClientRect();
@@ -1029,6 +1056,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                   <button
                     className="pad-sidebar__folder-toggle"
                     onClick={() => toggleFolder(row.folder)}
+                    onKeyDown={handleListKeyDown}
                     title={row.folder}
                     aria-expanded={!isCollapsed}
                   >
@@ -1085,6 +1113,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                   key={`more-${row.folder ?? 'root'}`}
                   type="button"
                   className="pad-sidebar__item pad-sidebar__item--more"
+                  onKeyDown={handleListKeyDown}
                   onClick={() => {
                     if (row.folder) {
                       setFolderRowLimits(prev => ({

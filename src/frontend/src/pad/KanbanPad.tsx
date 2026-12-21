@@ -625,8 +625,41 @@ function CardView({
           type="button"
           className="kanban__card-title kanban__card-title-button"
           data-kanban-card-button={card.id}
+          data-kanban-col={columns.findIndex(c => c.id === colId)}
+          data-kanban-index={index}
           aria-label={t('kanban.editCard', { title: card.title || t('kanban.untitled') })}
           onClick={() => onEdit(colId, card)}
+          onKeyDown={e => {
+            // Arrow keys walk the board from a card title (issue #33
+            // audit 2026-12-21): Up/Down within the column,
+            // Left/Right to the neighbouring column at the same
+            // height (clamped), Home/End to the column ends. Focus
+            // only; Enter still opens the card, the move menu and
+            // the dialog column picker stay the move paths.
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'ArrowLeft'
+              && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
+            const board = e.currentTarget.closest('.kanban__board');
+            if (!board) return;
+            const col = columns.findIndex(c => c.id === colId);
+            const cards = Array.from(board.querySelectorAll<HTMLElement>('[data-kanban-card-button]'))
+              .map(el => ({ el, col: Number(el.dataset.kanbanCol), idx: Number(el.dataset.kanbanIndex) }));
+            const inCol = (c: number) => cards.filter(k => k.col === c).sort((a, b) => a.idx - b.idx);
+            let target: HTMLElement | undefined;
+            if (e.key === 'Home') target = inCol(col)[0]?.el;
+            else if (e.key === 'End') target = inCol(col).at(-1)?.el;
+            else if (e.key === 'ArrowDown') target = inCol(col).find(k => k.idx > index)?.el;
+            else if (e.key === 'ArrowUp') target = inCol(col).filter(k => k.idx < index).at(-1)?.el;
+            else {
+              const step = e.key === 'ArrowRight' ? 1 : -1;
+              for (let c = col + step; c >= 0 && c < columns.length; c += step) {
+                const rows = inCol(c);
+                if (rows.length === 0) continue;
+                target = (rows.find(k => k.idx >= index) ?? rows.at(-1))?.el;
+                break;
+              }
+            }
+            if (target) { e.preventDefault(); target.focus(); }
+          }}
         >{card.title || t('kanban.untitled')}</button>
         <IconButton
           className="kanban__card-del"

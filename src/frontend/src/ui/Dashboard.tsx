@@ -21,6 +21,7 @@ import {
 } from '../lib/dashboardSearch';
 import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
 import { useIsPhone } from '../hooks/useIsPhone';
+import { tabListKeyDown } from '../hooks/useTabListKeyboard';
 import { withWorkspaceScope } from '../lib/workspaceScope';
 import MorningDigest from './MorningDigest';
 import { compareText, textList } from '../lib/textValue';
@@ -877,12 +878,13 @@ const Dashboard: React.FC<Props> = ({
                   value={query}
                   onChange={e => setQuery(e.target.value)}
                 />
-                <div className="dashboard__search-mode" role="tablist" aria-label={t('search.mode')}>
+                <div className="dashboard__search-mode" role="tablist" aria-label={t('search.mode')} onKeyDown={tabListKeyDown}>
                   <Button variant="ghost" size="sm"
                     className={`dashboard__search-mode-btn ${searchMode === 'text' ? 'active' : ''}`}
                     onClick={() => setSearchMode('text')}
                     role="tab"
                     aria-selected={searchMode === 'text'}
+                    tabIndex={searchMode === 'text' ? 0 : -1}
                     title={t('search.textTooltip')}
                   >{t('search.text')}{contentSearching ? '…' : ''}</Button>
                   <Button variant="ghost" size="sm"
@@ -890,6 +892,7 @@ const Dashboard: React.FC<Props> = ({
                     onClick={() => setSearchMode('ai')}
                     role="tab"
                     aria-selected={searchMode === 'ai'}
+                    tabIndex={searchMode === 'ai' ? 0 : -1}
                     title={t('search.aiTooltip')}
                   >{t('search.ai')}{aiSearching ? '…' : ''}</Button>
                 </div>
