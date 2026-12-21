@@ -235,7 +235,7 @@ describe('PadSidebar', () => {
     })} />);
 
     fireEvent.contextMenu(screen.getByText('Note A'), { clientX: 40, clientY: 80 });
-    await userEvent.setup().click(screen.getByRole('button', { name: 'contextMenu.moveToFolder' }));
+    await userEvent.setup().click(screen.getByRole('menuitem', { name: 'contextMenu.moveToFolder' }));
     fireEvent.change(screen.getByLabelText('sidebar.folderDestination'), {
       target: { value: 'Projects' },
     });
