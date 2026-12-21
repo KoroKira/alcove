@@ -462,6 +462,12 @@
     span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     small { color: var(--ap-text2); font-size: 11px; flex-shrink: 0; }
     &:hover { background: var(--ap-bg2); }
+    // Keyboard-highlighted result (aria-activedescendant): matte surface
+    // plus a discreet violet bar, same language as the sidebar selection.
+    &.graph-search-results__option--active {
+      background: var(--ap-bg2);
+      box-shadow: inset 2px 0 0 #534AB7;
+    }
   }
 }
 .graph-zoom {

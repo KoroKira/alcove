@@ -86,6 +86,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
   const [search, setSearch] = useState('');
   const searchRef = useRef('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchActiveIndex, setSearchActiveIndex] = useState(0);
   const [showUnconnected, setShowUnconnected] = useState(true);
   const showUnconnectedRef = useRef(true);
   const [showControls, setShowControls] = useState(false);
@@ -957,11 +958,35 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
               <input
                 placeholder={t('graph.searchPlaceholder')}
                 aria-label={t('graph.searchPlaceholder')}
+                role="combobox"
+                aria-expanded={searchOpen && searchResults.length > 0}
+                aria-controls={searchOpen && searchResults.length > 0 ? 'graph-search-listbox' : undefined}
+                aria-autocomplete="list"
+                aria-activedescendant={searchOpen && searchResults.length > 0
+                  ? `graph-search-option-${Math.min(searchActiveIndex, searchResults.length - 1)}`
+                  : undefined}
                 value={search}
-                onChange={e => { setSearch(e.target.value); setSearchOpen(true); }}
+                onChange={e => { setSearch(e.target.value); setSearchOpen(true); setSearchActiveIndex(0); }}
                 onFocus={() => setSearchOpen(true)}
                 onKeyDown={e => {
-                  if (e.key === 'Enter' && searchResults[0]) focusPad(searchResults[0].id);
+                  // Combobox keyboard pattern, aligned on CommandPalette:
+                  // arrows move the highlighted result while focus
+                  // stays in the input (aria-activedescendant), Enter opens
+                  // the highlighted pad, Escape closes the results only
+                  // (without clearing the graph focus behind).
+                  if (e.key === 'ArrowDown' && searchResults.length > 0) {
+                    e.preventDefault(); setSearchOpen(true);
+                    setSearchActiveIndex(i => Math.min(i + 1, searchResults.length - 1));
+                  } else if (e.key === 'ArrowUp' && searchResults.length > 0) {
+                    e.preventDefault(); setSearchOpen(true);
+                    setSearchActiveIndex(i => Math.max(i - 1, 0));
+                  } else if (e.key === 'Enter' && searchOpen && searchResults.length > 0) {
+                    e.preventDefault();
+                    const node = searchResults[Math.min(searchActiveIndex, searchResults.length - 1)];
+                    if (node) focusPad(node.id);
+                  } else if (e.key === 'Escape' && searchOpen) {
+                    e.preventDefault(); e.stopPropagation(); setSearchOpen(false);
+                  }
                 }}
               />
               {search && (
@@ -974,14 +999,29 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
                 </button>
               )}
             </div>
+            <div role="status" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>
+              {searchOpen && searchResults.length > 0 ? t('command.resultsCount', { count: searchResults.length }) : ''}
+            </div>
             {searchOpen && searchResults.length > 0 && (
-              <div className="graph-search-results" role="listbox">
-                {searchResults.map(node => (
-                  <button key={node.id} role="option" aria-selected="false" onClick={() => focusPad(node.id)}>
-                    <span>{node.label}</span>
-                    <small>{t(TYPE_LABEL_KEYS[node.type] || 'command.typeDocument')}</small>
-                  </button>
-                ))}
+              <div className="graph-search-results" role="listbox" id="graph-search-listbox" aria-label={t('graph.searchPlaceholder')}>
+                {searchResults.map((node, idx) => {
+                  const isActive = idx === Math.min(searchActiveIndex, searchResults.length - 1);
+                  return (
+                    <button
+                      key={node.id}
+                      id={`graph-search-option-${idx}`}
+                      role="option"
+                      tabIndex={-1}
+                      aria-selected={isActive}
+                      className={isActive ? 'graph-search-results__option--active' : undefined}
+                      onMouseEnter={() => setSearchActiveIndex(idx)}
+                      onClick={() => focusPad(node.id)}
+                    >
+                      <span>{node.label}</span>
+                      <small>{t(TYPE_LABEL_KEYS[node.type] || 'command.typeDocument')}</small>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
