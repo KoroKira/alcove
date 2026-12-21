@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import FlashcardStudio from './FlashcardStudio';
 import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
@@ -226,6 +226,77 @@ describe('FlashcardStudio', () => {
       const grade = calls.find(c => c.url.includes('/grade'));
       expect(grade).toBeTruthy();
       expect((grade!.body as { rating: number }).rating).toBe(3);
+    });
+  });
+
+  it('keyboard loop: Space reveals, 1-4 grades, hints shown on buttons (#33)', async () => {
+    const calls = mockApi({
+      decks: [{
+        padId: 'pad-1', padName: 'Doc A', cards: [
+          { q: 'Q1', a: 'A1' },
+          { q: 'Q2', a: 'A2' },
+        ],
+      }],
+    });
+    const user = userEvent.setup();
+    render(<FlashcardStudio tabs={[tab({ id: 'pad-1', title: 'Doc A' })]} onClose={noop} onSelectPad={noop} />);
+    await extractAndKeepAll(user);
+    const card = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('.fc-studio__card');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    // Focus lands on the card so the loop starts without a click.
+    await waitFor(() => expect(document.activeElement).toBe(card));
+    expect(card).toHaveAttribute('aria-keyshortcuts', 'Space Enter');
+
+    // A digit before revealing must not grade anything.
+    fireEvent.keyDown(window, { key: '3', code: 'Digit3' });
+    expect(screen.queryByRole('button', { name: /flashcardStudio.ratingAgain/ })).not.toBeInTheDocument();
+    expect(calls.some(c => c.url.includes('/grade'))).toBe(false);
+
+    // Space reveals; every rating button shows its digit.
+    await user.keyboard(' ');
+    await waitFor(() => expect(screen.getByRole('button', { name: /flashcardStudio.ratingAgain/ })).toBeInTheDocument());
+    for (const [name, digit] of [
+      [/flashcardStudio.ratingAgain/, '1'],
+      [/flashcardStudio.ratingHard/, '2'],
+      [/flashcardStudio.ratingGood/, '3'],
+      [/flashcardStudio.ratingEasy/, '4'],
+    ] as const) {
+      const btn = screen.getByRole('button', { name });
+      expect(btn).toHaveAttribute('aria-keyshortcuts', digit);
+      expect(btn.querySelector('kbd')?.textContent).toBe(digit);
+    }
+
+    // Typing guard: digits typed in the topic field do not grade.
+    const topic = document.querySelector<HTMLInputElement>('.fc-studio__topic-input')!;
+    topic.focus();
+    fireEvent.keyDown(topic, { key: '3', code: 'Digit3' });
+    expect(screen.getByText(/1 \/ 2/)).toBeInTheDocument();
+    expect(calls.some(c => c.url.includes('/grade'))).toBe(false);
+
+    // AZERTY physical Digit3 (unshifted key is a quote) grades Good.
+    fireEvent.keyDown(window, { key: '"', code: 'Digit3' });
+    await waitFor(() => expect(screen.getByText(/2 \/ 2/)).toBeInTheDocument());
+    await waitFor(() => {
+      const grade = calls.find(c => c.url.includes('/grade'));
+      expect(grade).toBeTruthy();
+      expect((grade!.body as { rating: number }).rating).toBe(3);
+    });
+
+    // Next card: focus is back on the card, Enter reveals, 1 grades Again
+    // and the session ends.
+    const card2 = document.querySelector<HTMLElement>('.fc-studio__card')!;
+    await waitFor(() => expect(document.activeElement).toBe(card2));
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('button', { name: /flashcardStudio.ratingAgain/ })).toBeInTheDocument());
+    fireEvent.keyDown(window, { key: '1', code: 'Digit1' });
+    await waitFor(() => expect(screen.getByText(/flashcardStudio.sessionDone/)).toBeInTheDocument());
+    await waitFor(() => {
+      const grades = calls.filter(c => c.url.includes('/grade'));
+      expect(grades).toHaveLength(2);
+      expect((grades[1]!.body as { rating: number }).rating).toBe(1);
     });
   });
 
