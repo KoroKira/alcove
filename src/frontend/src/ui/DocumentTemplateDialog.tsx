@@ -20,6 +20,15 @@ const DocumentTemplateDialog: React.FC<Props> = ({ onBlankDrawing, onSelect, onS
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [userTpls, setUserTpls] = useState<UserDocTemplate[]>(loadUserTemplates);
+  // Inline onClose callbacks change identity on every parent render;
+  // keeping the latest in a ref lets the effect below run once, so the
+  // keydown listener is never torn down and rebuilt while open. With
+  // [onClose] as a dependency, an Escape that closed the dashboard
+  // behind this dialog re-rendered the parent mid-dispatch, the
+  // cleanup removed this listener before its turn, and the dialog
+  // stayed open (the re-added listener never sees the current event).
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   // Modal keyboard contract (same as the Dialog primitive): focus moves
   // in on open, Tab cycles inside, Escape closes, focus is restored.
@@ -28,7 +37,14 @@ const DocumentTemplateDialog: React.FC<Props> = ({ onBlankDrawing, onSelect, onS
     const node = dialogRef.current;
     (node?.querySelector<HTMLElement>('[data-autofocus]') ?? node?.querySelector<HTMLElement>('button:not([disabled])'))?.focus();
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { onClose(); return; }
+      if (e.key === 'Escape') {
+        // Topmost surface wins: don't let a view behind the dialog
+        // (dashboard, pad) also react to the same Escape.
+        e.preventDefault();
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
       if (e.key !== 'Tab' || !node) return;
       const focusable = Array.from(node.querySelectorAll<HTMLElement>(
         'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -39,12 +55,14 @@ const DocumentTemplateDialog: React.FC<Props> = ({ onBlankDrawing, onSelect, onS
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
     };
-    document.addEventListener('keydown', handler);
+    // Capture phase, like the Dialog primitive: a bubble-phase
+    // listener can be pre-empted by handlers on views behind.
+    document.addEventListener('keydown', handler, true);
     return () => {
-      document.removeEventListener('keydown', handler);
+      document.removeEventListener('keydown', handler, true);
       if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
     };
-  }, [onClose]);
+  }, []);
 
   const handleDeleteUser = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
