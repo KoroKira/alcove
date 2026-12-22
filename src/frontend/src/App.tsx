@@ -41,6 +41,7 @@ import type { TextAnchor } from './lib/commentAnchors';
 import { isCommentsToggleVisible } from './lib/commentsToggleVisibility';
 import { shouldMountOnboarding } from './lib/onboardingGate';
 import { abandonCreationFlow, beginCreationFlow, cancelCreationFlow, completeCreationFlow, recordCreation } from './lib/creationFunnel';
+import { isCmdNDirectEnabled, runCmdN } from './lib/cmdNDirect';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
@@ -272,6 +273,9 @@ function AppInner() {
   // guided empty state (Enter validates, Esc keeps the default name
   // and hands the keyboard back to the canvas).
   const [renameNewCanvas, setRenameNewCanvas] = useState<{ id: string; value: string } | null>(null);
+  // Cmd+N direct (#347) : même carte de renommage présélectionnée que
+  // la page de dessin, pour le document vierge créé sans dialogue.
+  const [renameNewDocument, setRenameNewDocument] = useState<{ id: string; value: string } | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(shouldShowOnboarding);
   const [themePickerOpen, setThemePickerOpen] = useState(false);
   const [themeBuilderOpen, setThemeBuilderOpen] = useState(false);
@@ -706,7 +710,20 @@ function AppInner() {
   };
 
   useKeyboardShortcuts({
-    onNewPad: () => { if (isAuthenticated) { beginCreationFlow('keyboard'); setDocTemplateOpen(true); } },
+    onNewPad: () => {
+      if (!isAuthenticated) return;
+      runCmdN({
+        direct: isCmdNDirectEnabled(),
+        openTemplateDialog: () => { beginCreationFlow('keyboard'); setDocTemplateOpen(true); },
+        recordDirectCreation: () => recordCreation('keyboard', 'document'),
+        createBlankDocument: () => {
+          closeGlobalViews();
+          void createNewDocumentAsync().then(tab => {
+            if (tab) setRenameNewDocument({ id: tab.id, value: tab.title });
+          });
+        },
+      });
+    },
     onNewDrawing: () => { if (isAuthenticated) { recordCreation('keyboard', 'drawing'); closeGlobalViews(); void createBlankCanvas(); } },
     onSearch: () => { if (isAuthenticated) { if (!commandPaletteOpen) beginCreationFlow('command-palette'); else abandonCreationFlow(); setCommandPaletteOpen(v => !v); } },
     onDashboard: () => { if (isAuthenticated) setDashboardOpen(v => !v); },
@@ -1000,6 +1017,31 @@ function AppInner() {
       {/* ── Document pad — slides right of sidebar ── */}
       {isDocumentMode && structuredPadMounted && (
         <div className="app-doc-wrap" style={{ left: focusMode ? 0 : sidebarWidth }}>{mobilePadTitle}
+          {renameNewDocument && renameNewDocument.id === selectedTabId && (
+            <div className="doc-rename-new" data-testid="rename-new-document">
+              <input
+                autoFocus
+                value={renameNewDocument.value}
+                aria-label={t('create.renameNewDocument')}
+                maxLength={100}
+                onFocus={e => e.target.select()}
+                onChange={e => setRenameNewDocument({ id: renameNewDocument.id, value: e.target.value })}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const name = renameNewDocument.value.trim();
+                    if (name) renamePad({ padId: renameNewDocument.id, newName: name });
+                    setRenameNewDocument(null);
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setRenameNewDocument(null);
+                  }
+                }}
+              />
+              <span>{t('create.renameNewDocumentHint')}</span>
+            </div>
+          )}
           <Suspense fallback={<PadLoading />}>
             <DocumentPad
               padId={selectedTabId}

@@ -1041,7 +1041,7 @@
     "chat": "Full-screen AI assistant",
     "sidebar": "Show / hide sidebar",
     "help": "Help & shortcuts",
-    "newPad": "New document (templates)",
+    "newPad": "New document (templates, or blank directly if enabled in Settings)",
     "unifiedAdd": "Add: ingest or create",
     "quickCapture": "Quick capture → Scratch",
     "quickCaptureSave": "Save quick capture",
@@ -1733,6 +1733,12 @@
     "version": "Alcove version {{version}}",
     "build": "build {{build}}",
     "supportHint": "Stable channel: tagged releases. Support window and security notices: see support.json and docs/VERSIONS_SUPPORT.md in the repository. Security fixes are announced in the repository security journal; there is no 24/7 on-call.",
+    "cmdNDirect": {
+      "title": "Creation gestures",
+      "hint": "By default, Cmd+N (Ctrl+N outside macOS) opens the “New document” dialog: blank document or template. Turn this on to create directly, with no dialog. This setting stays on this device only.",
+      "enable": "Cmd+N creates a blank document directly",
+      "templatesHint": "Templates stay within reach: from the dashboard, “Add” then templates, or Cmd+K. Two gestures at most, in both modes."
+    },
     "funnel": {
       "title": "Creation gestures (local measurement)",
       "hint": "Count, on this device only, which entry point you use to create pages and documents. Everything stays on this device: nothing is sent, neither to the server nor to any third party. No title, no content and no identifier is recorded, only counters.",
@@ -2466,6 +2472,8 @@
     "blankDrawing": "Blank drawing page",
     "blankDrawingHint": "Ready to draw, no template",
     "fromTemplate": "Start from a template",
-    "fromTemplateHint": "Optional: drawing page, document or starter pad"
+    "fromTemplateHint": "Optional: drawing page, document or starter pad",
+    "renameNewDocument": "Name of the new document",
+    "renameNewDocumentHint": "Enter to confirm · Esc to keep this name and write"
   }
 }

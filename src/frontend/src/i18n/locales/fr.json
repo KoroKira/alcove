@@ -1041,7 +1041,7 @@
     "chat": "Assistant IA plein écran",
     "sidebar": "Afficher / masquer la sidebar",
     "help": "Aide & raccourcis",
-    "newPad": "Nouveau document (templates)",
+    "newPad": "Nouveau document (modèles, ou vierge direct si activé dans Paramètres)",
     "unifiedAdd": "Ajouter : ingérer ou créer",
     "quickCapture": "Capture rapide → Scratch",
     "quickCaptureSave": "Enregistrer la capture rapide",
@@ -1733,6 +1733,12 @@
     "version": "Alcove, version {{version}}",
     "build": "révision {{build}}",
     "supportHint": "Canal stable : les versions étiquetées. Fenêtre de support et avis de sécurité : voir support.json et docs/VERSIONS_SUPPORT.md dans le dépôt. Correctifs de sécurité annoncés dans le journal de sécurité du dépôt, sans astreinte 24/7.",
+    "cmdNDirect": {
+      "title": "Gestes de création",
+      "hint": "Par défaut, Cmd+N (Ctrl+N hors macOS) ouvre le dialogue « Nouveau document » : document vide ou modèle. Activez l'option pour créer directement, sans dialogue. Réglage conservé sur cet appareil seulement.",
+      "enable": "Cmd+N crée un document vierge directement",
+      "templatesHint": "Les modèles restent à portée : depuis le tableau de bord, « Ajouter » puis modèles, ou Cmd+K. Deux gestes au maximum, dans les deux modes."
+    },
     "funnel": {
       "title": "Gestes de création (mesure locale)",
       "hint": "Comptez, sur cet appareil seulement, par quel point d'entrée vous créez vos pages et documents. Tout reste sur cet appareil : rien n'est envoyé, ni au serveur ni à un tiers. Aucun titre, aucun contenu, aucun identifiant n'est enregistré, seulement des compteurs.",
@@ -2466,6 +2472,8 @@
     "blankDrawing": "Page de dessin vierge",
     "blankDrawingHint": "Prêt à dessiner, sans modèle",
     "fromTemplate": "Partir d'un modèle",
-    "fromTemplateHint": "Optionnel : page de dessin, document ou pad de démarrage"
+    "fromTemplateHint": "Optionnel : page de dessin, document ou pad de démarrage",
+    "renameNewDocument": "Nom du nouveau document",
+    "renameNewDocumentHint": "Entrée pour valider · Échap pour garder ce nom et écrire"
   }
 }
