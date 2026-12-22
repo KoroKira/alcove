@@ -52,6 +52,7 @@
 | ↑ + ↓ + Home + End | Agent approvals: move between proposals |
 | ↑ + ↓ + Home + End | Agent journal: move between entries |
 | ↑ + ↓ + Home + End | Invitations: move between requests and invites |
+| ← + → + ↑ + ↓ + Home + End | Themes: move between theme cards |
 | Ctrl + M | Editor: Tab moves focus instead of indenting (toggle) |
 
 ## Presentation (drawing page)

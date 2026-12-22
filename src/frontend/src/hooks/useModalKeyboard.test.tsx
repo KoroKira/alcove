@@ -22,7 +22,9 @@ function Modal({ panelRef, onClose }: {
   return (
     <div ref={panelRef} role="dialog" aria-modal="true">
       <button>first</button>
+      <button tabIndex={-1}>roving</button>
       <button>last</button>
+      <button tabIndex={-1}>roving-tail</button>
     </div>
   );
 }
@@ -57,5 +59,17 @@ describe('useModalKeyboard', () => {
     expect(screen.getByRole('button', { name: 'last' })).toHaveFocus();
     fireEvent.keyDown(document.activeElement ?? document, { key: 'Escape' });
     expect(opener).toHaveFocus();
+  });
+
+  it('tabindex=-1 (roving) buttons are not trap ends', () => {
+    render(<Harness onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'opener' }));
+    // 'last' is the final Tab stop even though a roving button follows
+    // it in the DOM: Tab wraps to 'first', Shift+Tab wraps back.
+    screen.getByRole('button', { name: 'last' }).focus();
+    fireEvent.keyDown(document.activeElement ?? document, { key: 'Tab' });
+    expect(screen.getByRole('button', { name: 'first' })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement ?? document, { key: 'Tab', shiftKey: true });
+    expect(screen.getByRole('button', { name: 'last' })).toHaveFocus();
   });
 });
