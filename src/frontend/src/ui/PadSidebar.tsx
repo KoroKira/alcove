@@ -834,7 +834,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
         )}
         <div className="pad-sidebar__nav-icons">
           {destinations.map(d => (
-            <IconButton key={d.id} label={d.badge ? t('nav.withBadge', { label: d.label, count: d.badge }) : d.label} className={`pad-sidebar__nav-icon${nav?.active === d.id ? ' pad-sidebar__nav-icon--active' : ''}`} onClick={d.onClick} aria-current={nav?.active === d.id ? 'page' : undefined}>
+            <IconButton key={d.id} label={d.badge ? t('nav.withBadge', { label: d.label, count: d.badge }) : d.label} className={`pad-sidebar__nav-icon${nav?.active === d.id ? ' pad-sidebar__nav-icon--active' : ''}`} onClick={d.onClick} aria-current={nav?.active === d.id ? 'page' : undefined} data-focus-return={d.id === 'home' ? 'home' : undefined}>
               {d.icon}
               {d.badge ? <span className="pad-sidebar__nav-badge">{d.badge > 99 ? '99+' : d.badge}</span> : null}
               <span className="pad-sidebar__nav-tip">{d.label}</span>
@@ -906,7 +906,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       {nav && (
         <nav className="pad-sidebar__nav" aria-label={t('nav.main')}>
           {destinations.map(d => (
-            <button key={d.id} className={`pad-sidebar__nav-item${nav.active === d.id ? ' pad-sidebar__nav-item--active' : ''}`} onClick={d.onClick} title={d.label} aria-current={nav.active === d.id ? 'page' : undefined}>
+            <button key={d.id} className={`pad-sidebar__nav-item${nav.active === d.id ? ' pad-sidebar__nav-item--active' : ''}`} onClick={d.onClick} title={d.label} aria-current={nav.active === d.id ? 'page' : undefined} data-focus-return={d.id === 'home' ? 'home' : undefined}>
               <span className="pad-sidebar__nav-item-icon">{d.icon}</span>
               <span className="pad-sidebar__nav-item-label">{d.label}</span>
               {d.badge ? <Badge tone="accent">{d.badge > 99 ? '99+' : d.badge}</Badge> : null}

@@ -208,6 +208,14 @@ const Dashboard: React.FC<Props> = ({
   const [emptyPadIds, setEmptyPadIds] = useState<Set<string>>(new Set());
   const [previewsLoading, setPreviewsLoading] = useState(true);
   const searchRef = useRef<HTMLInputElement>(null);
+  // Card grid keyboard navigation (issue #33): one card in the Tab
+  // order (the last focused one, else the selected pad's card, else
+  // the first), arrows walk the rendered cards. Keys are zone:id
+  // because the resume row can repeat a pad shown in the main grid.
+  const libraryRef = useRef<HTMLDivElement>(null);
+  const [rovingCardKey, setRovingCardKey] = useState<string | null>(null);
+  const lastCardFocusRef = useRef<{ key: string; index: number } | null>(null);
+  const focusInLibraryRef = useRef(false);
   // Toggle Text ⇄ AI dans la barre de recherche — le geste Recall qui
   // bascule la même input entre plein-texte (titres + contenu) et sémantique
   // (embedding + KNN sur le RAG). Persisté en localStorage pour rester
@@ -318,9 +326,20 @@ const Dashboard: React.FC<Props> = ({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialView]);
 
-  // Close on Escape
+  // Close on Escape. The dashboard unmounts, so hand focus to the
+  // visible Accueil nav button instead of dropping it on <body>
+  // (issue #33); sidebar rail, expanded sidebar and phone bottom
+  // bar each expose one, CSS hides the others.
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const homes = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-focus-return="home"]'),
+      );
+      const home = homes.find(el => el.getClientRects().length > 0) ?? homes[0];
+      onClose();
+      home?.focus();
+    };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
   }, [onClose]);
@@ -680,10 +699,130 @@ const Dashboard: React.FC<Props> = ({
     return key ? t(key, { count: summary.total }) : '';
   };
 
+  // Rendered cards in DOM order (resume row, then date sections or
+  // the flat search grid): the single source for roving tabindex,
+  // arrow targets and focus restore. Only rendered cards are
+  // reachable; the next server page joins once "show more" loads it.
+  const resumeRendered = resumeVisible && resumeTabs.length > 0;
+  const mainRenderedTabs = useDateGrouping
+    ? (filtered.length > 0 ? visibleRanked : [])
+    : visibleRanked;
+  const cardKeys = [
+    ...(resumeRendered ? resumeTabs.map(tab => `resume:${tab.id}`) : []),
+    ...mainRenderedTabs.map(tab => `main:${tab.id}`),
+  ];
+  const cardKeysKey = cardKeys.join('|');
+  const effectiveRovingKey = rovingCardKey && cardKeys.includes(rovingCardKey)
+    ? rovingCardKey
+    : cardKeys.find(key => key.endsWith(`:${selectedTabId}`)) ?? cardKeys[0] ?? null;
+
+  // Track whether focus lives in the library: if the focused card
+  // leaves the rendered set (tag filter from the resume row, search
+  // narrowing, page change) focus falls to <body> on unmount; land
+  // on the same pad's remaining card, else the card that took its
+  // place, else the search field when the grid empties. Focus that
+  // deliberately moved to the controls is never stolen back.
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      focusInLibraryRef.current = Boolean(
+        libraryRef.current?.contains(e.target as Node),
+      );
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, []);
+  useEffect(() => {
+    const last = lastCardFocusRef.current;
+    if (!last || !focusInLibraryRef.current) return;
+    if (cardKeys.includes(last.key)) return;
+    if (document.activeElement !== document.body) return;
+    if (cardKeys.length === 0) {
+      lastCardFocusRef.current = null;
+      searchRef.current?.focus();
+      return;
+    }
+    const padId = last.key.slice(last.key.indexOf(':') + 1);
+    const samePad = cardKeys.findIndex(key => key.endsWith(`:${padId}`));
+    const index = samePad >= 0 ? samePad : Math.min(last.index, cardKeys.length - 1);
+    const cards = libraryRef.current?.querySelectorAll<HTMLElement>('.dashboard__card-open');
+    setRovingCardKey(cardKeys[index]!);
+    cards?.[index]?.focus();
+  // cardKeys is captured through its joined key.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardKeysKey]);
+
+  const onLibraryFocusCapture = (e: React.FocusEvent) => {
+    const card = (e.target as HTMLElement).closest('.dashboard__card');
+    if (!card) return;
+    const cards = Array.from(
+      libraryRef.current?.querySelectorAll<HTMLElement>('.dashboard__card-open') ?? [],
+    );
+    const index = cards.findIndex(c => c.closest('.dashboard__card') === card);
+    if (index < 0 || !cardKeys[index]) return;
+    setRovingCardKey(cardKeys[index]!);
+    lastCardFocusRef.current = { key: cardKeys[index]!, index };
+  };
+
+  const onLibraryKeyDown = (e: React.KeyboardEvent) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const card = (e.target as HTMLElement).closest('.dashboard__card');
+    if (!card) return; // digest / show-more keep native arrows
+    const cards = Array.from(
+      libraryRef.current?.querySelectorAll<HTMLElement>('.dashboard__card-open') ?? [],
+    );
+    const index = cards.findIndex(c => c.closest('.dashboard__card') === card);
+    if (index < 0 || cards.length === 0) return;
+    let next = index;
+    if (e.key === 'ArrowLeft') next = index - 1;
+    else if (e.key === 'ArrowRight') next = index + 1;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = cards.length - 1;
+    else {
+      // Up/Down: nearest row in real layout geometry, closest column
+      // centre — resume row, date sections and the flat search grid
+      // stack with different column counts, so nothing is hard-coded.
+      // Degenerate geometry (jsdom) falls back to the grid's computed
+      // columns, one column in list layout.
+      const dir = e.key === 'ArrowDown' ? 1 : -1;
+      const rects = cards.map(c => c.getBoundingClientRect());
+      const cur = rects[index]!;
+      const curCx = cur.left + cur.width / 2;
+      const candidates = rects
+        .map((r, i) => ({ r, i }))
+        .filter(({ r }) => dir > 0 ? r.top > cur.top + 4 : r.top < cur.top - 4);
+      if (candidates.length > 0 && cur.height > 0) {
+        const rowTop = dir > 0
+          ? Math.min(...candidates.map(c => c.r.top))
+          : Math.max(...candidates.map(c => c.r.top));
+        const row = candidates.filter(c => Math.abs(c.r.top - rowTop) <= 8);
+        next = row.reduce((best, c) =>
+          Math.abs(c.r.left + c.r.width / 2 - curCx) < Math.abs(rects[best]!.left + rects[best]!.width / 2 - curCx) ? c.i : best,
+        row[0]!.i);
+      } else {
+        const grid = card.closest('.dashboard__grid');
+        const template = grid ? getComputedStyle(grid).gridTemplateColumns : '';
+        const repeat = /^repeat\((\d+),/.exec(template);
+        const cols = grid?.classList.contains('dashboard__grid--list')
+          ? 1
+          : repeat
+            ? Number(repeat[1])
+            : template.split(' ').filter(tok => /^-?[\d.]+(px|fr|%)$/.test(tok)).length;
+        next = index + dir * (cols > 0 ? cols : 1);
+      }
+    }
+    e.preventDefault();
+    if (next !== index && next >= 0 && next < cards.length) {
+      if (cardKeys[next]) setRovingCardKey(cardKeys[next]!);
+      cards[next]!.focus();
+      cards[next]!.scrollIntoView?.({ block: 'nearest' });
+    }
+  };
+
   /** Rendu d'une carte de pad, compacte : miniature du contenu réel
    *  (ou cover image quand le pad en a une), titre sans-serif, méta
    *  compteur + date. Le type reste en pastille mate coin haut-droit. */
-  const renderCard = (tab: Tab) => {
+  const renderCard = (tab: Tab, zone: 'resume' | 'main' = 'main') => {
     const typeLabel = (typeLabels as Record<string, string>)[tab.padType || 'canvas']
       || (tab.padType || 'canvas');
     let sourceHost = '';
@@ -708,6 +847,7 @@ const Dashboard: React.FC<Props> = ({
         <button
           type="button"
           className="dashboard__card-open"
+          tabIndex={`${zone}:${tab.id}` === effectiveRovingKey ? 0 : -1}
           aria-label={t('dashboard.openPad', { title: tab.title })}
           aria-current={selectedTabId === tab.id ? 'true' : undefined}
           onClick={() => handleSelect(tab.id, tab)}
@@ -788,6 +928,7 @@ const Dashboard: React.FC<Props> = ({
                   type="button"
                   key={tag}
                   className="dashboard__card-tag"
+                  tabIndex={`${zone}:${tab.id}` === effectiveRovingKey ? 0 : -1}
                   onClick={() => setActiveTag(t => t === tag ? null : tag)}
                   aria-pressed={activeTag === tag}
                   aria-label={t('dashboard.filterByTag', { tag })}
@@ -964,7 +1105,7 @@ const Dashboard: React.FC<Props> = ({
             <div className="visually-hidden" role="status">
               {t('dashboard.resultsCount', { count: resultTotal })}
             </div>
-            <div className="dashboard__library">
+            <div className="dashboard__library" ref={libraryRef} onKeyDown={onLibraryKeyDown} onFocusCapture={onLibraryFocusCapture}>
               {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && !activeTag && (
                 <MorningDigest
                   onSelectPad={handleSelect}
@@ -975,7 +1116,7 @@ const Dashboard: React.FC<Props> = ({
               {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && !activeTag && resumeTabs.length > 0 && (
                 <section className="dashboard__resume">
                   <div className="dashboard__resume-head"><span><Clock3 size={15} /> {t('dashboard.resumeTitle')}</span><small>{t('dashboard.resumeSubtitle')}</small></div>
-                  <div className="dashboard__grid dashboard__grid--resume">{resumeTabs.map(tab => renderCard(tab))}</div>
+                  <div className="dashboard__grid dashboard__grid--resume">{resumeTabs.map(tab => renderCard(tab, 'resume'))}</div>
                 </section>
               )}
               {(isLoadingTabs || page.isLoading) && filtered.length === 0 && (
