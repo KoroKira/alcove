@@ -176,6 +176,79 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
   const [deleting, setDeleting] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const installedRef = useRef<HTMLDivElement>(null);
+  // Row to focus once a deletion lands (#33): the deleted row unmounts
+  // with its button, so focus moves to the next row (the previous one
+  // when the last row goes) instead of being dropped on body. Keyed by
+  // name so a failed refresh never steals focus later.
+  const pendingFocusRef = useRef<{ index: number; name: string } | null>(null);
+
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    if (installedModels.some(m => m.name === pending.name)) return;
+    pendingFocusRef.current = null;
+    const rows = installedRef.current?.querySelectorAll<HTMLElement>('.model-mgr__installed-row');
+    if (rows && rows.length > 0) rows[Math.min(pending.index, rows.length - 1)]?.focus();
+  }, [installedModels]);
+
+  /* Keyboard navigation (#33): installed rows and catalog entries were
+     Tab-only (one action button per row) and arrows were inert. Up/Down
+     walk the rows, Home/End go to the ends, no wrap-around. Focus only:
+     Enter/Space keep activating the focused control, Tab from a focused
+     row reaches its action. */
+  const onListKeyDown = (selector: string) => (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    const current = target.closest<HTMLElement>(selector);
+    if (!current) return;
+    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(selector));
+    const at = rows.indexOf(current);
+    if (at < 0) return;
+    const next = event.key === 'Home'
+      ? rows[0]
+      : event.key === 'End'
+        ? rows.at(-1)
+        : rows[at + (event.key === 'ArrowDown' ? 1 : -1)];
+    event.preventDefault();
+    next?.focus();
+  };
+
+  /* Tabs follow the tablist convention: Left/Right/Home/End move and
+     activate, only the active tab is in the Tab order. Category chips
+     keep focus-only arrows (Enter/Space applies the filter). */
+  const onTabsKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('.model-mgr__tab'));
+    const at = tabs.indexOf(event.target as HTMLElement);
+    if (at < 0) return;
+    const next = event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? tabs.length - 1
+        : Math.min(tabs.length - 1, Math.max(0, at + (event.key === 'ArrowRight' ? 1 : -1)));
+    event.preventDefault();
+    setTab(next === 0 ? 'installed' : 'catalog');
+    tabs[next]?.focus();
+  };
+
+  const onFiltersKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const chips = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('.model-mgr__filter'));
+    const at = chips.indexOf(event.target as HTMLElement);
+    if (at < 0) return;
+    const next = event.key === 'Home'
+      ? chips[0]
+      : event.key === 'End'
+        ? chips.at(-1)
+        : chips[at + (event.key === 'ArrowRight' ? 1 : -1)];
+    event.preventDefault();
+    next?.focus();
+  };
 
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
@@ -203,6 +276,11 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
         setDeleteError(t('models.deleteRefused'));
         return;
       }
+      const at = installedModels.findIndex(m => m.name === name);
+      pendingFocusRef.current = {
+        index: at >= 0 && at < installedModels.length - 1 ? at : Math.max(0, at - 1),
+        name,
+      };
       onRefresh();
     } catch (e: unknown) {
       setDeleteError((e as Error).message ?? t('models.networkError'));
@@ -265,14 +343,20 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
   return (
     <div className="model-mgr">
       {/* Tab bar */}
-      <div className="model-mgr__tabs">
+      <div className="model-mgr__tabs" role="tablist" onKeyDown={onTabsKeyDown}>
         <button
+          role="tab"
+          aria-selected={tab === 'installed'}
+          tabIndex={tab === 'installed' ? 0 : -1}
           className={`model-mgr__tab${tab === 'installed' ? ' model-mgr__tab--active' : ''}`}
           onClick={() => setTab('installed')}
         >
           {t('models.installedTab', { count: installedModels.length })}
         </button>
         <button
+          role="tab"
+          aria-selected={tab === 'catalog'}
+          tabIndex={tab === 'catalog' ? 0 : -1}
           className={`model-mgr__tab${tab === 'catalog' ? ' model-mgr__tab--active' : ''}`}
           onClick={() => setTab('catalog')}
         >
@@ -282,7 +366,7 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
 
       {/* ── Installed tab ── */}
       {tab === 'installed' && (
-        <div className="model-mgr__installed">
+        <div className="model-mgr__installed" ref={installedRef} onKeyDown={onListKeyDown('.model-mgr__installed-row')}>
           {deleteError && (
             <div className="model-mgr__error">
               <XCircle size={12} /> {deleteError}
@@ -292,7 +376,10 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
             <div className="model-mgr__empty">{t('models.noneInstalled')}</div>
           ) : (
             installedModels.map(m => (
-              <div key={m.name} className="model-mgr__installed-row">
+              // tabIndex -1: reachable with the arrow keys above, no
+              // extra Tab stop. Tab from a focused row reaches its action.
+              <div key={m.name} className="model-mgr__installed-row" tabIndex={-1}
+                aria-label={`${m.name}, ${fmtBytes(m.size)}`}>
                 <div className="model-mgr__installed-info">
                   <span className="model-mgr__installed-name">{m.name}</span>
                   <span className="model-mgr__installed-size">{fmtBytes(m.size)}</span>
@@ -302,6 +389,7 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
                   onClick={() => handleDelete(m.name)}
                   disabled={deleting === m.name}
                   title={t('models.deleteTitle')}
+                  aria-label={`${t('models.deleteTitle')} : ${m.name}`}
                 >
                   {deleting === m.name
                     ? <Loader size={13} className="model-mgr__spin" />
@@ -318,10 +406,11 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
       {tab === 'catalog' && (
         <div className="model-mgr__catalog">
           {/* Category filters */}
-          <div className="model-mgr__filters">
+          <div className="model-mgr__filters" onKeyDown={onFiltersKeyDown}>
             {CATEGORIES.map(c => (
               <button
                 key={c.id}
+                aria-pressed={catFilter === c.id}
                 className={`model-mgr__filter${catFilter === c.id ? ' model-mgr__filter--active' : ''}`}
                 onClick={() => setCatFilter(c.id)}
               >
@@ -331,12 +420,14 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
           </div>
 
           {/* Model cards */}
-          <div className="model-mgr__entries">
+          <div className="model-mgr__entries" onKeyDown={onListKeyDown('.model-mgr__entry')}>
             {visibleCatalog.map(m => {
               const installed = installedNames.includes(m.id);
               const isPulling = pulling === m.id;
               return (
-                <div key={m.id} className={`model-mgr__entry${installed ? ' model-mgr__entry--installed' : ''}`}>
+                // tabIndex -1: arrow-key reachable, no extra Tab stop.
+                <div key={m.id} tabIndex={-1} aria-label={`${m.name} ${m.params}`}
+                  className={`model-mgr__entry${installed ? ' model-mgr__entry--installed' : ''}`}>
                   <div className="model-mgr__entry-top">
                     <div className="model-mgr__entry-title">
                       <span className="model-mgr__entry-name">{m.name}</span>
@@ -360,7 +451,12 @@ export default function ModelManager({ installedModels, onModelsChanged, onRefre
                     ) : (
                       <button
                         className="model-mgr__pull-btn"
-                        onClick={() => handlePull(m.id)}
+                        onClick={event => {
+                          // The button disables itself while pulling;
+                          // park focus on the entry so it is never lost.
+                          event.currentTarget.closest<HTMLElement>('.model-mgr__entry')?.focus();
+                          void handlePull(m.id);
+                        }}
                         disabled={pulling !== null}
                       >
                         {isPulling

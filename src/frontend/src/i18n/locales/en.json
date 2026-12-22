@@ -1063,6 +1063,7 @@
     "agentJournalNav": "Agent journal: move between entries",
     "invitationsNav": "Invitations: move between requests and invites",
     "themesNav": "Themes: move between theme cards",
+    "modelsNav": "AI models: move between installed models and the catalog",
     "presentationNext": "Next slide",
     "presentationPrev": "Previous slide",
     "presentationExit": "Exit presentation",
