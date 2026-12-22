@@ -60,7 +60,8 @@
     "**/terser": "^5.51.4",
     "**/glob": "^14.0.6",
     "**/vite": "^8.4.2",
-    "**/semver": "^6.3.2"
+    "**/semver": "^6.3.2",
+    "**/es-toolkit": "^1.53.1"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.1",
