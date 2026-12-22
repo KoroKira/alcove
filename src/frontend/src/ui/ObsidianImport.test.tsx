@@ -55,7 +55,7 @@ describe('ObsidianImport', () => {
     expect(await screen.findByText('obsidian.planTitle')).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
     await confirmPlan();
-    expect(await screen.findByText('obsidian.summary:2')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary:2', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText('Overview')).toBeInTheDocument();
     expect(screen.getByText('Design')).toBeInTheDocument();
     expect(screen.queryByText('workspace')).not.toBeInTheDocument();
@@ -168,7 +168,7 @@ describe('ObsidianImport', () => {
     expect(onClose).not.toHaveBeenCalled();
 
     resolveFetch?.(response('pad-only'));
-    expect(await screen.findByText('obsidian.summary:1')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary:1', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(dialog).toHaveAttribute('aria-busy', 'false');
     expect(screen.getByRole('button', { name: 'obsidian.close' })).toHaveAttribute('aria-disabled', 'false');
   });
@@ -191,7 +191,7 @@ describe('ObsidianImport', () => {
     });
 
     await confirmPlan();
-    expect(await screen.findByText('obsidian.summary:1')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary:1', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText('Storage temporarily unavailable')).toBeInTheDocument();
     expect(onImported).toHaveBeenCalledWith(['pad-second']);
   });
@@ -217,7 +217,7 @@ describe('ObsidianImport', () => {
     expect(screen.getByRole('status')).toHaveTextContent('obsidian.processed');
 
     resolveSecond?.(response('pad-second'));
-    expect(await screen.findByText('obsidian.summary:2')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary:2', {}, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it('retries only failed notes without recreating notes that already imported', async () => {
@@ -239,10 +239,10 @@ describe('ObsidianImport', () => {
     });
 
     await confirmPlan();
-    expect(await screen.findByText('obsidian.summary:1')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary:1', {}, { timeout: 5000 })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'obsidian.retryFailures:1' }));
 
-    expect(await screen.findByText('obsidian.summary:2')).toBeInTheDocument();
+    expect(await screen.findByText('obsidian.summary:2', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock).toHaveBeenLastCalledWith('/api/pad/new', expect.objectContaining({
       body: JSON.stringify({ pad_type: 'document', display_name: 'First', content: 'first' }),

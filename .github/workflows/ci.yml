@@ -431,8 +431,8 @@ jobs:
     # documented gate (we pull those, we do not build them).
     #
     # Plain `docker build`, no buildx and no type=gha cache: that cache
-    # is unreachable from the Gitea runner bridge and is what keeps
-    # docker-build.yml (GHCR) non-blocking. The runner talks to the
+    # is unreachable from the Gitea runner bridge. The GHCR workflow
+    # runs only on GitHub. The runner talks to the
     # host daemon (docker.sock, host networking, same as
     # database-integration), so the build reuses the host layer cache
     # and trivy reads the image back through the same socket.

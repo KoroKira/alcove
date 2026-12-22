@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { invalidateSharedGet } from '../lib/sharedRequest';
 import NotificationCenter from './NotificationCenter';
 
 const shareNotif = {
@@ -86,5 +87,30 @@ describe('NotificationCenter', () => {
       '/api/notifications/preferences',
       expect.objectContaining({ method: 'PUT' }),
     ));
+  });
+
+  it('skips polling while the tab is hidden and catches up on return', async () => {
+    const hidden = vi.spyOn(Document.prototype, 'hidden', 'get');
+    try {
+      vi.useFakeTimers();
+      const fetchMock = mockFetch();
+      invalidateSharedGet('/api/notifications?limit=50');
+      await act(async () => { render(<NotificationCenter />); });
+      const calls = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/notifications?')).length;
+      const before = calls();
+      hidden.mockReturnValue(true);
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+      expect(calls()).toBe(before);
+      hidden.mockReturnValue(false);
+      await act(async () => { fireEvent(document, new Event('visibilitychange')); });
+      expect(calls()).toBe(before + 1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(calls()).toBe(before + 2);
+    } finally {
+      cleanup();
+      invalidateSharedGet('/api/notifications?limit=50');
+      hidden.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });

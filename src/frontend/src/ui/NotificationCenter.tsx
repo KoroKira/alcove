@@ -95,8 +95,18 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({ onOpenPad, vari
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => { void refresh(); }, POLL_MS);
-    return () => window.clearInterval(timer);
+    // Polling is only a fallback for the WebSocket hint below: a hidden
+    // tab gains nothing from it (60 requests/hour for a badge nobody
+    // sees), so skip ticks while hidden and catch up once on return.
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, POLL_MS);
+    const onVisible = () => { if (!document.hidden) void refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [refresh]);
 
   useEffect(() => {
