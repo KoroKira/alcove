@@ -316,6 +316,12 @@
   to   { transform: rotate(360deg); }
 }
 
+.model-mgr__installed-row:focus-visible,
+.model-mgr__entry:focus-visible {
+  outline: 2px solid var(--ap-accent);
+  outline-offset: -2px;
+}
+
 .model-mgr__filter:focus-visible,
 .model-mgr__pull-btn:focus-visible,
 .model-mgr__delete-btn:focus-visible {

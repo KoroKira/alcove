@@ -88,6 +88,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'invitations-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.invitationsNav' },
   // Theme picker grid (contextual, handled in ui/ThemePicker.tsx)
   { id: 'themes-nav', group: 'interface', keys: ['←', '→', '↑', '↓', 'Home', 'End'], descKey: 'shortcuts.themesNav' },
+  { id: 'models-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.modelsNav' },
   // Contextual (Monaco): Ctrl+M, Ctrl+Shift+M on macOS.
   { id: 'editor-tab-focus', group: 'interface', keys: ['Ctrl', 'M'], descKey: 'shortcuts.editorTabFocus' },
   // Presentation (canvas frames, document slides, kanban columns)
