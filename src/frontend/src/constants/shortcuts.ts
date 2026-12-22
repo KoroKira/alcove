@@ -80,6 +80,12 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'api-tokens-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.apiTokensNav' },
   // Webhooks account section (contextual, handled in ui/Webhooks.tsx)
   { id: 'webhooks-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.webhooksNav' },
+  // Agent approvals settings (contextual, handled in ui/AgentApprovals.tsx)
+  { id: 'agent-approvals-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.agentApprovalsNav' },
+  // Agent journal settings (contextual, handled in ui/AgentJournal.tsx)
+  { id: 'agent-journal-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.agentJournalNav' },
+  // Invitations admin settings (contextual, handled in ui/InvitationsAdmin.tsx)
+  { id: 'invitations-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.invitationsNav' },
   // Contextual (Monaco): Ctrl+M, Ctrl+Shift+M on macOS.
   { id: 'editor-tab-focus', group: 'interface', keys: ['Ctrl', 'M'], descKey: 'shortcuts.editorTabFocus' },
   // Presentation (canvas frames, document slides, kanban columns)
