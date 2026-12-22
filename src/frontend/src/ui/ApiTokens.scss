@@ -72,6 +72,12 @@
     flex-direction: column;
     gap: var(--ap-space-2);
     align-items: flex-start;
+
+    /* Arrow-key focus (#33): matte surface + violet outline, no glow. */
+    &:focus-visible {
+      outline: 2px solid #534ab7;
+      outline-offset: -2px;
+    }
   }
 
   &__item-head {

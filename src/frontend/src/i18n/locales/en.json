@@ -1057,6 +1057,8 @@
     "commentsNav": "Comments: move between threads and replies",
     "trashNav": "Trash: move between deleted pads",
     "shareNav": "Share: move between people and guest links",
+    "apiTokensNav": "API tokens: move between your tokens",
+    "webhooksNav": "Webhooks: move between your webhooks",
     "presentationNext": "Next slide",
     "presentationPrev": "Previous slide",
     "presentationExit": "Exit presentation",

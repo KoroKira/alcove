@@ -47,6 +47,8 @@
 | ↑ + ↓ + Home + End | Comments: move between threads and replies |
 | ↑ + ↓ + Home + End | Trash: move between deleted pads |
 | ↑ + ↓ + Home + End | Share: move between people and guest links |
+| ↑ + ↓ + Home + End | API tokens: move between your tokens |
+| ↑ + ↓ + Home + End | Webhooks: move between your webhooks |
 | Ctrl + M | Editor: Tab moves focus instead of indenting (toggle) |
 
 ## Presentation (drawing page)
