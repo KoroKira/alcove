@@ -33,4 +33,15 @@
   &__secret { margin-top: 1rem; }
   &__url { color: var(--ap-text1, inherit); font-size: 0.9em; }
   &__deliveries { font-size: 0.9em; }
+  &__item {
+    border-radius: var(--ap-radius-sm);
+    margin-left: -0.5rem;
+    padding: 0.25rem 0.5rem;
+    /* Arrow-key focus (#33): matte surface + violet outline, no glow. */
+    &:focus-visible {
+      background: var(--ap-bg2);
+      outline: 2px solid #534ab7;
+      outline-offset: -2px;
+    }
+  }
 }

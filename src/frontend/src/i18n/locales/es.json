@@ -1057,6 +1057,8 @@
     "commentsNav": "Comentarios: moverse entre hilos y respuestas",
     "trashNav": "Papelera: moverse entre pads eliminados",
     "shareNav": "Compartir: moverse entre personas y enlaces de invitado",
+    "apiTokensNav": "Tokens API: moverse entre tus tokens",
+    "webhooksNav": "Webhooks: moverse entre tus webhooks",
     "presentationNext": "Diapositiva siguiente",
     "presentationPrev": "Diapositiva anterior",
     "presentationExit": "Salir de la presentación",

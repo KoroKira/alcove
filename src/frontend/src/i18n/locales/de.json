@@ -1057,6 +1057,8 @@
     "commentsNav": "Kommentare: zwischen Threads und Antworten bewegen",
     "trashNav": "Papierkorb: zwischen gelöschten Pads bewegen",
     "shareNav": "Teilen: zwischen Personen und Gastlinks bewegen",
+    "apiTokensNav": "API-Tokens: zwischen deinen Tokens bewegen",
+    "webhooksNav": "Webhooks: zwischen deinen Webhooks bewegen",
     "presentationNext": "Nächste Folie",
     "presentationPrev": "Vorherige Folie",
     "presentationExit": "Präsentation beenden",

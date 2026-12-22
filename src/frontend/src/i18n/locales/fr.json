@@ -1057,6 +1057,8 @@
     "commentsNav": "Commentaires : naviguer entre fils et réponses",
     "trashNav": "Corbeille : naviguer entre les pads supprimés",
     "shareNav": "Partage : naviguer entre les personnes et les liens invités",
+    "apiTokensNav": "Tokens API : naviguer entre tes tokens",
+    "webhooksNav": "Webhooks : naviguer entre tes webhooks",
     "presentationNext": "Slide suivante",
     "presentationPrev": "Slide précédente",
     "presentationExit": "Quitter la présentation",

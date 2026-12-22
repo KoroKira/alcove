@@ -1057,6 +1057,8 @@
     "commentsNav": "评论：在讨论串和回复之间移动",
     "trashNav": "回收站：在已删除的 pad 之间移动",
     "shareNav": "分享：在人员和访客链接之间移动",
+    "apiTokensNav": "API 令牌：在你的令牌之间移动",
+    "webhooksNav": "Webhooks：在你的 webhook 之间移动",
     "presentationNext": "下一张幻灯片",
     "presentationPrev": "上一张幻灯片",
     "presentationExit": "退出演示",

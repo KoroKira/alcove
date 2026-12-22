@@ -76,6 +76,10 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'trash-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.trashNav' },
   // Share dialog (contextual, handled in ui/ShareDialog.tsx)
   { id: 'share-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.shareNav' },
+  // API tokens settings (contextual, handled in ui/ApiTokens.tsx)
+  { id: 'api-tokens-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.apiTokensNav' },
+  // Webhooks account section (contextual, handled in ui/Webhooks.tsx)
+  { id: 'webhooks-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.webhooksNav' },
   // Contextual (Monaco): Ctrl+M, Ctrl+Shift+M on macOS.
   { id: 'editor-tab-focus', group: 'interface', keys: ['Ctrl', 'M'], descKey: 'shortcuts.editorTabFocus' },
   // Presentation (canvas frames, document slides, kanban columns)

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiV1, type ApiToken, type ApiTokenScope } from '../api/client';
 import { Badge, Button, Dialog, EmptyState, Input, Select, useConfirm, useToast } from './primitives';
@@ -43,6 +43,21 @@ export default function ApiTokens() {
   // The raw secret exists only here, between creation and dialog close.
   const [secret, setSecret] = useState('');
   const [secretVisible, setSecretVisible] = useState(false);
+  // Row to focus once a revocation lands (#33): the revoked row stays
+  // listed but loses its controls, so focus moves to the next row
+  // (the previous one when the last row is revoked) instead of being
+  // dropped on body. The state update unmounts the button, hence the
+  // pending ref + effect.
+  const pendingFocusRef = useRef<number | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (pending === null) return;
+    pendingFocusRef.current = null;
+    const rows = listRef.current?.querySelectorAll<HTMLElement>('.api-tokens__item');
+    if (rows && rows.length > 0) rows[Math.min(pending, rows.length - 1)]?.focus();
+  }, [tokens]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -136,6 +151,10 @@ export default function ApiTokens() {
     setBusy(true);
     try {
       await apiV1.revokeToken(token.id);
+      const at = tokens.findIndex(row => row.id === token.id);
+      pendingFocusRef.current = at >= 0 && at < tokens.length - 1
+        ? at + 1
+        : Math.max(0, at - 1);
       const now = new Date().toISOString();
       setTokens(previous => {
         // #275: delegates die with their mandant (cascade).
@@ -223,6 +242,33 @@ export default function ApiTokens() {
     const updated = await apiV1.updateTokenBudgets(token.id, values);
     setTokens(previous => previous.map(row => row.id === token.id ? updated : row));
     toast({ message: t('keyBudgets.saved'), tone: 'success' });
+  };
+
+  /* ── keyboard navigation between rows (#33) ──
+     Every row was Tab-only (several controls per row) and arrows
+     were inert. Up/Down walk the rows, Home/End go to the ends,
+     no wrap-around. Focus only: Enter/Space keep activating the
+     focused control, Tab from a focused row reaches its actions.
+     Arrows inside form fields and selects stay theirs. */
+  const onListKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('.ap-select, input, textarea, select, [contenteditable="true"]')) return;
+    const current = target.closest<HTMLElement>('.api-tokens__item');
+    if (!current) return;
+    const rows = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('.api-tokens__item'),
+    );
+    const at = rows.indexOf(current);
+    if (at < 0) return;
+    const next = event.key === 'Home'
+      ? rows[0]
+      : event.key === 'End'
+        ? rows.at(-1)
+        : rows[at + (event.key === 'ArrowDown' ? 1 : -1)];
+    event.preventDefault();
+    next?.focus();
   };
 
   const statusOf = (token: ApiToken): { label: string; tone: 'danger' | 'warning' | 'success' } => {
@@ -318,11 +364,13 @@ export default function ApiTokens() {
           {tokens.length === 0 ? (
             <EmptyState title={t('apiTokens.emptyTitle')} description={t('apiTokens.emptyDescription')} />
           ) : (
-            <ul className="api-tokens__list">
+            <ul ref={listRef} className="api-tokens__list" onKeyDown={onListKeyDown}>
               {tokens.map(token => {
                 const status = statusOf(token);
                 return (
-                  <li key={token.id} className="api-tokens__item"
+                  // tabIndex -1: reachable with the arrow keys above, no
+                  // extra Tab stop. Tab from a focused row reaches its actions.
+                  <li key={token.id} className="api-tokens__item" tabIndex={-1}
                     style={token.delegation_depth
                       ? { marginLeft: `${Math.min(token.delegation_depth, 3) * 1.25}rem` }
                       : undefined}>

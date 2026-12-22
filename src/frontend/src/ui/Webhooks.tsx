@@ -55,6 +55,30 @@ export default function Webhooks() {
   const [message, setMessage] = useState('');
   const secretRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  // Row to focus once a deleted webhook has left the list (#33): the
+  // row that takes its place, or the previous one when the last row
+  // goes, so focus is never dropped on body while rows remain.
+  const pendingFocusRef = useRef<number | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (pending === null) return;
+    pendingFocusRef.current = null;
+    const rows = listRef.current?.querySelectorAll<HTMLElement>('.webhooks__item');
+    if (rows && rows.length > 0) rows[Math.min(pending, rows.length - 1)]?.focus();
+  }, [hooks]);
+
+  // Showing/cancelling the inline delete confirmation unmounts the
+  // focused button: hand focus back to the row instead of body.
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const at = hooks.findIndex(row => row.id === confirmDelete);
+    const rows = listRef.current?.querySelectorAll<HTMLElement>('.webhooks__item');
+    if (at >= 0) rows?.[at]?.focus();
+    // Only when the confirmation opens, not on every hooks change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirmDelete]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -141,6 +165,7 @@ export default function Webhooks() {
         api.delete(`/api/webhooks/${encodeURIComponent(hook.id)}`),
         t('webhooks.deleteFailed'),
       );
+      pendingFocusRef.current = Math.max(0, hooks.findIndex(row => row.id === hook.id));
       setHooks(previous => previous.filter(row => row.id !== hook.id));
       setConfirmDelete(null);
       setMessage(t('webhooks.deletedMessage', { name: hook.name }));
@@ -197,6 +222,33 @@ export default function Webhooks() {
     } finally { setBusy(false); }
   };
 
+  /* ── keyboard navigation between rows (#33) ──
+     Every row was Tab-only (several controls per row) and arrows
+     were inert. Up/Down walk the rows, Home/End go to the ends,
+     no wrap-around. Focus only: Enter/Space keep activating the
+     focused control, Tab from a focused row reaches its actions.
+     Arrows inside form fields and selects stay theirs. */
+  const onListKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('.ap-select, input, textarea, select, [contenteditable="true"]')) return;
+    const current = target.closest<HTMLElement>('.webhooks__item');
+    if (!current) return;
+    const rows = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('.webhooks__item'),
+    );
+    const at = rows.indexOf(current);
+    if (at < 0) return;
+    const next = event.key === 'Home'
+      ? rows[0]
+      : event.key === 'End'
+        ? rows.at(-1)
+        : rows[at + (event.key === 'ArrowDown' ? 1 : -1)];
+    event.preventDefault();
+    next?.focus();
+  };
+
   return <section className="webhooks" aria-labelledby={`${id}-title`}>
     <h3 id={`${id}-title`}>{t('webhooks.title')}</h3>
     <p>{t('webhooks.intro')}</p>
@@ -243,7 +295,7 @@ export default function Webhooks() {
         </div>}
         <h4>{t('webhooks.yourWebhooks')}</h4>
         {hooks.length === 0 && <p>{t('webhooks.none')}</p>}
-        <ul>{hooks.map(hook => <li key={hook.id}>
+        <ul ref={listRef} className="webhooks__list" onKeyDown={onListKeyDown}>{hooks.map(hook => <li key={hook.id} className="webhooks__item" tabIndex={-1}>
           <strong>{hook.name}</strong>
           <span> {hook.active ? t('webhooks.active') : t('webhooks.inactive')}</span>
           <div className="webhooks__url">{hook.url}</div>
@@ -267,7 +319,14 @@ export default function Webhooks() {
                 <button type="button" disabled={busy} onClick={() => void remove(hook)}>
                   {t('webhooks.confirmDelete', { name: hook.name })}
                 </button>
-                <button type="button" disabled={busy} onClick={() => setConfirmDelete(null)}>
+                <button type="button" disabled={busy} onClick={() => {
+                  setConfirmDelete(null);
+                  // The cancel button unmounts: focus back to the row.
+                  const at = hooks.findIndex(row => row.id === hook.id);
+                  requestAnimationFrame(() => {
+                    listRef.current?.querySelectorAll<HTMLElement>('.webhooks__item')[at]?.focus();
+                  });
+                }}>
                   {t('sidebar.bulkCancel')}
                 </button>
               </>
