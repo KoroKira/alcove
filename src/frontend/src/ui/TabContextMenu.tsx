@@ -603,7 +603,16 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
     return (
       <ShareDialog
         open
-        onClose={onClose}
+        onClose={() => {
+          // The context-menu item that opened the dialog is already
+          // unmounted, so the Dialog primitive cannot restore focus
+          // to it (#33): hand focus back to the pad row/tab that
+          // opened the menu instead of dropping it on body.
+          if (openerRef.current instanceof HTMLElement && openerRef.current.isConnected) {
+            openerRef.current.focus();
+          }
+          onClose();
+        }}
         target={{ kind: 'pad', padId, padName }}
       />
     );

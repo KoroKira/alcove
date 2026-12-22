@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Copy, Link2, Trash2, UserPlus } from 'lucide-react';
 import {
@@ -53,6 +53,13 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
   const [linkExpiry, setLinkExpiry] = useState('');
   const [createdLink, setCreatedLink] = useState('');
   const [busy, setBusy] = useState(false);
+  // Row to focus once a revoked member/link has left its list (#33):
+  // the row that takes its place, or the previous one when the last
+  // row goes, so focus is never dropped on body while rows remain.
+  // Reloading unmounts the lists, hence the pending ref + effect.
+  const pendingFocusRef = useRef<{ list: 'members' | 'links'; index: number } | null>(null);
+  const membersListRef = useRef<HTMLUListElement>(null);
+  const linksListRef = useRef<HTMLUListElement>(null);
 
   const isPad = target.kind === 'pad';
 
@@ -84,6 +91,16 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetKey, t]);
+
+  useEffect(() => {
+    if (loading) return;
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    pendingFocusRef.current = null;
+    const list = pending.list === 'members' ? membersListRef.current : linksListRef.current;
+    const rows = list?.querySelectorAll<HTMLElement>('.share-dialog__row');
+    if (rows && rows.length > 0) rows[Math.min(pending.index, rows.length - 1)]?.focus();
+  }, [loading, members, links]);
 
   useEffect(() => {
     if (open) {
@@ -136,6 +153,10 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
   };
 
   const removeMember = async (member: ApiPadMember) => {
+    pendingFocusRef.current = {
+      list: 'members',
+      index: Math.max(0, members.findIndex(item => item.id === member.id && item.source === member.source)),
+    };
     setBusy(true);
     setError('');
     try {
@@ -172,6 +193,10 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
   };
 
   const revokeLink = async (link: ApiShareLink) => {
+    pendingFocusRef.current = {
+      list: 'links',
+      index: Math.max(0, links.findIndex(item => item.id === link.id)),
+    };
     setBusy(true);
     setError('');
     try {
@@ -193,6 +218,35 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
     }
   };
 
+  /* ── keyboard navigation between rows (#33) ──
+     Every person/link row was Tab-only (role select + revoke per
+     row) and arrows were inert outside the role select. Up/Down
+     walk the rows of each list, Home/End go to its ends, no
+     wrap-around. Focus only: Enter/Space keep activating the
+     focused control, Tab from a focused row reaches its role
+     select and revoke button. Arrows inside the role select
+     (custom listbox) and form fields stay theirs. */
+  const onListKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('.ap-select, input, textarea, [contenteditable="true"]')) return;
+    const current = target.closest<HTMLElement>('.share-dialog__row');
+    if (!current) return;
+    const rows = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('.share-dialog__row'),
+    );
+    const at = rows.indexOf(current);
+    if (at < 0) return;
+    const next = event.key === 'Home'
+      ? rows[0]
+      : event.key === 'End'
+        ? rows.at(-1)
+        : rows[at + (event.key === 'ArrowDown' ? 1 : -1)];
+    event.preventDefault();
+    next?.focus();
+  };
+
   const title = isPad
     ? t('share.titlePad', { name: target.padName })
     : t('share.titleFolder', { name: target.folder });
@@ -209,13 +263,16 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
             {members.length === 0 ? (
               <p className="share-dialog__muted">{t('share.noMembers')}</p>
             ) : (
-              <ul className="share-dialog__list">
+              <ul ref={membersListRef} className="share-dialog__list" onKeyDown={onListKeyDown}>
                 {members.map(member => {
                   const inherited = member.source === 'folder';
                   const isOwner = member.role === 'owner';
                   const label = member.name || member.username || member.email || member.user_id;
                   return (
-                    <li key={`${member.source}-${member.id}`} className="share-dialog__row">
+                    // tabIndex -1: reachable with the arrow keys above, no
+                    // extra Tab stop. Tab from a focused row reaches its
+                    // role select and revoke button.
+                    <li key={`${member.source}-${member.id}`} className="share-dialog__row" tabIndex={-1}>
                       <span className="share-dialog__identity">
                         <span className="share-dialog__name">{label}</span>
                         {member.email && member.email !== label && (
@@ -297,9 +354,9 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
             <h3 className="share-dialog__section">{t('share.guestLinks')}</h3>
             <p className="share-dialog__muted">{t('share.linkNote')}</p>
             {links.length > 0 && (
-              <ul className="share-dialog__list">
+              <ul ref={linksListRef} className="share-dialog__list" onKeyDown={onListKeyDown}>
                 {links.map(link => (
-                  <li key={link.id} className="share-dialog__row">
+                  <li key={link.id} className="share-dialog__row" tabIndex={-1}>
                     <span className="share-dialog__identity">
                       <Link2 size={14} />
                       <span>{t(`share.role.${link.role}`)}</span>

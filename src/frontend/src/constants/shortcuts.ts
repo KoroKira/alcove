@@ -74,6 +74,8 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'comments-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.commentsNav' },
   // Trash dialog (contextual, handled in ui/TrashDialog.tsx)
   { id: 'trash-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.trashNav' },
+  // Share dialog (contextual, handled in ui/ShareDialog.tsx)
+  { id: 'share-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.shareNav' },
   // Contextual (Monaco): Ctrl+M, Ctrl+Shift+M on macOS.
   { id: 'editor-tab-focus', group: 'interface', keys: ['Ctrl', 'M'], descKey: 'shortcuts.editorTabFocus' },
   // Presentation (canvas frames, document slides, kanban columns)

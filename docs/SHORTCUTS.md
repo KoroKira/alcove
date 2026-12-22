@@ -46,6 +46,7 @@
 | ↑ + ↓ + Home + End | Notifications: move between items |
 | ↑ + ↓ + Home + End | Comments: move between threads and replies |
 | ↑ + ↓ + Home + End | Trash: move between deleted pads |
+| ↑ + ↓ + Home + End | Share: move between people and guest links |
 | Ctrl + M | Editor: Tab moves focus instead of indenting (toggle) |
 
 ## Presentation (drawing page)
