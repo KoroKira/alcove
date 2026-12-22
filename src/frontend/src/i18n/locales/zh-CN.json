@@ -1064,6 +1064,7 @@
     "invitationsNav": "邀请：在请求和邀请之间移动",
     "themesNav": "主题：在主题卡片之间移动",
     "modelsNav": "AI 模型：在已安装模型与目录之间移动",
+    "dashboardNav": "资料库与搜索：在 pad 卡片之间移动",
     "presentationNext": "下一张幻灯片",
     "presentationPrev": "上一张幻灯片",
     "presentationExit": "退出演示",

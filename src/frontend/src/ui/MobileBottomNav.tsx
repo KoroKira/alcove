@@ -58,6 +58,7 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       className={`mobile-bottom-nav__item${active === id ? ' mobile-bottom-nav__item--active' : ''}`}
       onClick={onClick}
       aria-current={active === id ? 'page' : undefined}
+      data-focus-return={id === 'home' ? 'home' : undefined}
     >
       <span className="mobile-bottom-nav__icon">
         {icon}

@@ -54,6 +54,7 @@
 | ↑ + ↓ + Home + End | Invitations: move between requests and invites |
 | ← + → + ↑ + ↓ + Home + End | Themes: move between theme cards |
 | ↑ + ↓ + Home + End | AI models: move between installed models and the catalog |
+| ← + → + ↑ + ↓ + Home + End | Library and search: move between pad cards |
 | Ctrl + M | Editor: Tab moves focus instead of indenting (toggle) |
 
 ## Presentation (drawing page)

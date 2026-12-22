@@ -89,6 +89,8 @@ export const SHORTCUTS: ShortcutDef[] = [
   // Theme picker grid (contextual, handled in ui/ThemePicker.tsx)
   { id: 'themes-nav', group: 'interface', keys: ['←', '→', '↑', '↓', 'Home', 'End'], descKey: 'shortcuts.themesNav' },
   { id: 'models-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.modelsNav' },
+  // Dashboard / full-page search card grid (contextual, handled in ui/Dashboard.tsx)
+  { id: 'dashboard-nav', group: 'interface', keys: ['←', '→', '↑', '↓', 'Home', 'End'], descKey: 'shortcuts.dashboardNav' },
   // Contextual (Monaco): Ctrl+M, Ctrl+Shift+M on macOS.
   { id: 'editor-tab-focus', group: 'interface', keys: ['Ctrl', 'M'], descKey: 'shortcuts.editorTabFocus' },
   // Presentation (canvas frames, document slides, kanban columns)

@@ -769,6 +769,11 @@
       background: color-mix(in srgb, rgb(var(--card-tint)) 22%, transparent);
       border-color: color-mix(in srgb, rgb(var(--card-tint)) 50%, transparent);
     }
+    // Keyboard path (issue #33): same matte violet ring as the card.
+    &:focus-visible {
+      outline: 2px solid var(--ap-accent);
+      outline-offset: 1px;
+    }
   }
 }
 
@@ -932,9 +937,18 @@
   cursor: pointer;
   padding: 0;
   &:focus-visible {
+    // Inside the card: the card clips overflow, an outside ring
+    // would be invisible (keyboard path, issue #33).
     outline: 2px solid var(--ap-accent);
-    outline-offset: 2px;
+    outline-offset: -2px;
   }
+}
+/* The stretched button sits under the card content, so its own ring
+   is painted over; ring the card itself when the button is the
+   keyboard focus (issue #33). */
+.dashboard__card:has(> .dashboard__card-open:focus-visible) {
+  outline: 2px solid var(--ap-accent);
+  outline-offset: -2px;
 }
 .dashboard__card-thumb,
 .dashboard__card-body { pointer-events: none; position: relative; }
