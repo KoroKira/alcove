@@ -29,6 +29,11 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
   const [announcement, setAnnouncement] = useState('');
   const dialogRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  // Row index to focus once a restored/purged row has left the list
+  // (#33): the row that takes its place, or the previous one when the
+  // last row goes, so focus is never dropped on body or the close
+  // button while rows remain.
+  const pendingFocusRef = useRef<number | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -49,6 +54,17 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
+
+  useEffect(() => {
+    const at = pendingFocusRef.current;
+    if (at === null) return;
+    pendingFocusRef.current = null;
+    const rows = dialogRef.current?.querySelectorAll<HTMLElement>('.trash-dialog__item');
+    const target = rows && rows.length > 0 ? rows[Math.min(at, rows.length - 1)] : null;
+    // Empty trash: the guided empty state shows, focus the close
+    // button rather than losing it.
+    (target ?? closeRef.current)?.focus();
+  }, [pads]);
 
   useEffect(() => {
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -83,7 +99,7 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
     setAnnouncement('');
     try {
       await api.post(`/api/pad/${pad.id}/restore`);
-      closeRef.current?.focus();
+      pendingFocusRef.current = pads.findIndex(item => item.id === pad.id);
       setPads(current => current.filter(item => item.id !== pad.id));
       setAnnouncement(t('sidebar.trashRestored', { name: pad.display_name }));
       await queryClient.invalidateQueries({ queryKey: ['padTabs'] });
@@ -110,7 +126,7 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
     setAnnouncement('');
     try {
       await api.delete(`/api/pad/${pad.id}/permanent`);
-      closeRef.current?.focus();
+      pendingFocusRef.current = pads.findIndex(item => item.id === pad.id);
       setPads(current => current.filter(item => item.id !== pad.id));
       setAnnouncement(t('sidebar.trashPurged', { name: pad.display_name }));
       await queryClient.invalidateQueries({ queryKey: ['padTabs'] });
@@ -119,6 +135,32 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
     } finally {
       setPurgingId(null);
     }
+  };
+
+  /* ── keyboard navigation between rows (#33) ──
+     Every row was two Tab stops (Restore / Delete forever) and
+     arrows were inert. Up/Down walk the rows, Home/End go to the
+     ends, no wrap-around. Focus only: Enter and Space keep
+     activating the focused button, Tab from a focused row reaches
+     its two actions, Escape and the Tab trap above are unchanged. */
+  const onListKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement;
+    const current = target.closest<HTMLElement>('.trash-dialog__item');
+    if (!current) return;
+    const rows = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('.trash-dialog__item'),
+    );
+    const at = rows.indexOf(current);
+    if (at < 0) return;
+    const next = event.key === 'Home'
+      ? rows[0]
+      : event.key === 'End'
+        ? rows.at(-1)
+        : rows[at + (event.key === 'ArrowDown' ? 1 : -1)];
+    event.preventDefault();
+    next?.focus();
   };
 
   const date = (value: string | null) => {
@@ -156,9 +198,12 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
             <p className="trash-dialog__status">{t('sidebar.trashEmpty')}</p>
           ) : null}
           {!loading && pads.length > 0 ? (
-            <ul className="trash-dialog__list">
+            <ul className="trash-dialog__list" onKeyDown={onListKeyDown}>
               {pads.map(pad => (
-                <li className="trash-dialog__item" key={pad.id}>
+                // tabIndex -1: reachable with the arrow keys above, no
+                // extra Tab stop. Tab from a focused row reaches its
+                // Restore / Delete forever buttons.
+                <li className="trash-dialog__item" key={pad.id} tabIndex={-1}>
                   <div className="trash-dialog__item-copy">
                     <strong>{pad.display_name}</strong>
                     <span>{date(pad.deleted_at) ? t('sidebar.trashDeletedAt', { date: date(pad.deleted_at) }) : t('sidebar.trashOnlyRestore')}</span>

@@ -346,7 +346,13 @@ jobs:
       - name: Python dependencies
         run: |
           pip install pip-audit==2.10.1
-          pip-audit -r src/backend/requirements.lock
+          # CVE-2026-137940 (Pillow 13.0.0, ImageMath INT32_MIN / -1
+          # crash): advisory published 2026-12-22, fix named 13.1.0
+          # but not released on PyPI yet (milestone 2027-01-02), and
+          # Alcove never uses PIL.ImageMath. Remove this ignore and
+          # bump Pillow as soon as 13.1.0 ships; re-check by
+          # 2027-01-09 at the latest.
+          pip-audit -r src/backend/requirements.lock --ignore-vuln CVE-2026-137940
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"

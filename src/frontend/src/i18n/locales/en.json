@@ -1055,6 +1055,7 @@
     "databaseEscape": "Database: cancel the cell edit",
     "notificationsNav": "Notifications: move between items",
     "commentsNav": "Comments: move between threads and replies",
+    "trashNav": "Trash: move between deleted pads",
     "presentationNext": "Next slide",
     "presentationPrev": "Previous slide",
     "presentationExit": "Exit presentation",
