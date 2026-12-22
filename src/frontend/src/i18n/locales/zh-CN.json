@@ -1041,7 +1041,7 @@
     "chat": "全屏 AI 助手",
     "sidebar": "显示 / 隐藏侧边栏",
     "help": "帮助与快捷键",
-    "newPad": "新建文档（模板）",
+    "newPad": "新建文档（模板，或在设置中启用后直接创建空白文档）",
     "unifiedAdd": "添加：导入或创建",
     "quickCapture": "快速捕获 → 草稿",
     "quickCaptureSave": "保存快速捕获",
@@ -1733,6 +1733,12 @@
     "version": "Alcove 版本 {{version}}",
     "build": "构建 {{build}}",
     "supportHint": "稳定渠道：带标签的发布版本。支持窗口与安全通知见仓库中的 support.json 和 docs/VERSIONS_SUPPORT.md。安全修复在仓库安全日志中公布；不提供 24/7 值班。",
+    "cmdNDirect": {
+      "title": "创建操作",
+      "hint": "默认情况下，Cmd+N（macOS 以外为 Ctrl+N）会打开“新建文档”对话框：空白文档或模板。启用此选项可直接创建，不显示对话框。此设置仅保存在此设备上。",
+      "enable": "Cmd+N 直接创建空白文档",
+      "templatesHint": "模板仍然触手可及：在仪表板中点“添加”再选模板，或按 Cmd+K。两种模式下最多两个操作。"
+    },
     "funnel": {
       "title": "创建操作（本地统计）",
       "hint": "仅在此设备上统计您通过哪个入口创建页面和文档。所有数据都保留在此设备上：不会发送给服务器或任何第三方。不记录标题、内容或标识符，只记录计数。",
@@ -2466,6 +2472,8 @@
     "blankDrawing": "空白绘图页",
     "blankDrawingHint": "无需模板，立即绘图",
     "fromTemplate": "从模板开始",
-    "fromTemplateHint": "可选：绘图页、文档或入门 pad"
+    "fromTemplateHint": "可选：绘图页、文档或入门 pad",
+    "renameNewDocument": "新文档的名称",
+    "renameNewDocumentHint": "按 Enter 确认 · 按 Esc 保留此名称并开始写作"
   }
 }

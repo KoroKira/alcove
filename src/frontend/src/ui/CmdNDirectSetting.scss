@@ -1,0 +1,57 @@
+/* Cmd+N direct opt-in (#347) : surfaces mates, accent violet Alcove
+   (#534AB7 / #AFA9EC via --ap-accent), zéro glow/gradient.
+   Même motif d'interrupteur que le funnel local (#344). */
+.cmdn-direct {
+  &__toggle {
+    align-items: center;
+    color: var(--ap-text0);
+    cursor: pointer;
+    display: flex;
+    font-size: var(--ap-text-base);
+    gap: 10px;
+    min-height: 44px;
+
+    input {
+      height: 1px;
+      opacity: 0;
+      position: absolute;
+      width: 1px;
+    }
+  }
+
+  &__switch {
+    background: var(--ap-bg3);
+    border: 1px solid var(--ap-bg3);
+    border-radius: var(--ap-radius-xl);
+    flex: none;
+    height: 24px;
+    position: relative;
+    width: 44px;
+
+    &::after {
+      background: var(--ap-bg0);
+      border-radius: 50%;
+      content: "";
+      height: 18px;
+      left: 2px;
+      position: absolute;
+      top: 2px;
+      transition: transform 120ms ease;
+      width: 18px;
+    }
+  }
+
+  &__toggle input:checked + &__switch {
+    background: var(--ap-accent);
+    border-color: var(--ap-accent);
+
+    &::after {
+      transform: translateX(20px);
+    }
+  }
+
+  &__toggle input:focus-visible + &__switch {
+    outline: 2px solid color-mix(in srgb, var(--ap-accent) 55%, transparent);
+    outline-offset: 2px;
+  }
+}

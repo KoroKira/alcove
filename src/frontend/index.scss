@@ -313,3 +313,38 @@ body {
   &:hover { border-color: #534ab7; }
   &:focus-visible { outline: 2px solid #534ab7; outline-offset: 2px; }
 }
+
+/* Cmd+N direct (#347): rename card for the blank document created
+   without the template dialog. Same matte surface as the drawing
+   page rename, flat violet accent, no glow/gradient. */
+.doc-rename-new {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  width: min(92vw, 400px);
+  box-sizing: border-box;
+  padding: 14px;
+  border: 1px solid var(--ap-bg3);
+  border-radius: var(--ap-radius-lg, 12px);
+  background: var(--ap-bg1);
+  color: var(--ap-text0);
+  text-align: center;
+  input {
+    background: var(--ap-bg0);
+    border: 1px solid var(--ap-accent);
+    border-radius: 9px;
+    box-sizing: border-box;
+    color: var(--ap-text0);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    min-height: 44px;
+    padding: 8px 12px;
+    text-align: center;
+    width: 100%;
+    &:focus-visible { outline: 3px solid var(--ap-accent2); outline-offset: 2px; }
+  }
+  span { color: var(--ap-text2); display: block; font-size: 11px; margin-top: 6px; }
+}

@@ -1041,7 +1041,7 @@
     "chat": "Asistente IA a pantalla completa",
     "sidebar": "Mostrar / ocultar la barra lateral",
     "help": "Ayuda y atajos",
-    "newPad": "Nuevo documento (plantillas)",
+    "newPad": "Nuevo documento (plantillas, o vacío directo si se activa en Ajustes)",
     "unifiedAdd": "Añadir: importar o crear",
     "quickCapture": "Captura rápida → Scratch",
     "quickCaptureSave": "Guardar la captura rápida",
@@ -1733,6 +1733,12 @@
     "version": "Alcove, versión {{version}}",
     "build": "compilación {{build}}",
     "supportHint": "Canal estable: versiones etiquetadas. Ventana de soporte y avisos de seguridad: ver support.json y docs/VERSIONS_SUPPORT.md en el repositorio. Las correcciones de seguridad se anuncian en el diario de seguridad del repositorio; no hay guardia 24/7.",
+    "cmdNDirect": {
+      "title": "Gestos de creación",
+      "hint": "Por defecto, Cmd+N (Ctrl+N fuera de macOS) abre el diálogo «Nuevo documento»: documento vacío o plantilla. Active la opción para crear directamente, sin diálogo. Este ajuste se conserva solo en este dispositivo.",
+      "enable": "Cmd+N crea un documento vacío directamente",
+      "templatesHint": "Las plantillas siguen a mano: desde el panel, «Añadir» y luego plantillas, o Cmd+K. Dos gestos como máximo, en ambos modos."
+    },
     "funnel": {
       "title": "Gestos de creación (medición local)",
       "hint": "Cuente, solo en este dispositivo, desde qué punto de entrada crea sus páginas y documentos. Todo permanece en este dispositivo: no se envía nada, ni al servidor ni a terceros. No se registra ningún título, contenido ni identificador, solo contadores.",
@@ -2466,6 +2472,8 @@
     "blankDrawing": "Página de dibujo en blanco",
     "blankDrawingHint": "Lista para dibujar, sin plantilla",
     "fromTemplate": "Partir de una plantilla",
-    "fromTemplateHint": "Opcional: página de dibujo, documento o pad inicial"
+    "fromTemplateHint": "Opcional: página de dibujo, documento o pad inicial",
+    "renameNewDocument": "Nombre del nuevo documento",
+    "renameNewDocumentHint": "Enter para confirmar · Esc para conservar este nombre y escribir"
   }
 }
