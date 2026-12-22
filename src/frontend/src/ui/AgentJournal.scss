@@ -50,6 +50,12 @@
     padding: 0.5rem 0.75rem;
     line-height: 1.5;
     &:not(:last-child) { border-bottom: 1px solid var(--ap-bg3); }
+    /* Arrow-key focus (#33): matte surface + violet outline, no glow. */
+    &:focus-visible {
+      background: var(--ap-bg2);
+      outline: 2px solid #534ab7;
+      outline-offset: -2px;
+    }
     code { font-size: 0.85em; }
     time { color: var(--ap-text2, inherit); font-size: 0.9em; }
     a { color: var(--ap-accent); }

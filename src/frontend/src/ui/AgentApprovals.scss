@@ -53,6 +53,13 @@
     border-left: 3px solid var(--ap-accent);
     border-radius: var(--ap-radius-sm);
     padding: var(--ap-space-3);
+
+    /* Arrow-key focus (#33): matte surface + violet outline, no glow. */
+    &:focus-visible {
+      background: var(--ap-bg2);
+      outline: 2px solid #534ab7;
+      outline-offset: -2px;
+    }
   }
 
   &__head {

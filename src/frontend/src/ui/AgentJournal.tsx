@@ -128,6 +128,33 @@ export default function AgentJournal() {
     }
   };
 
+  /* ── keyboard navigation between rows (#33) ──
+     Every row was Tab-only and arrows were inert. Up/Down walk the
+     rows, Home/End go to the ends, no wrap-around. Focus only:
+     Enter/Space keep activating the focused control, Tab from a
+     focused row reaches its actions. Arrows inside form fields and
+     selects stay theirs. */
+  const onListKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('.ap-select, input, textarea, select, [contenteditable="true"]')) return;
+    const current = target.closest<HTMLElement>('.agent-journal__entry');
+    if (!current) return;
+    const rows = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('.agent-journal__entry'),
+    );
+    const at = rows.indexOf(current);
+    if (at < 0) return;
+    const next = event.key === 'Home'
+      ? rows[0]
+      : event.key === 'End'
+        ? rows.at(-1)
+        : rows[at + (event.key === 'ArrowDown' ? 1 : -1)];
+    event.preventDefault();
+    next?.focus();
+  };
+
   const resultLabel = (result: string) => {
     if (result === 'success') return t('agentJournal.resultSuccess');
     if (result === 'denied') return t('agentJournal.resultDenied');
@@ -187,9 +214,11 @@ export default function AgentJournal() {
       ) : entries.length === 0 ? (
         <p>{t('agentJournal.empty')}</p>
       ) : (
-        <ul className="agent-journal__list">
+        <ul className="agent-journal__list" onKeyDown={onListKeyDown}>
           {entries.map(entry => (
-            <li key={entry.id} className="agent-journal__entry">
+            // tabIndex -1: reachable with the arrow keys above, no
+            // extra Tab stop. Tab from a focused row reaches its link.
+            <li key={entry.id} className="agent-journal__entry" tabIndex={-1}>
               <span className={`agent-journal__result agent-journal__result--${entry.result}`}>
                 {resultLabel(entry.result)}
               </span>

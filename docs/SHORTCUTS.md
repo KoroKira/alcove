@@ -49,6 +49,9 @@
 | ↑ + ↓ + Home + End | Share: move between people and guest links |
 | ↑ + ↓ + Home + End | API tokens: move between your tokens |
 | ↑ + ↓ + Home + End | Webhooks: move between your webhooks |
+| ↑ + ↓ + Home + End | Agent approvals: move between proposals |
+| ↑ + ↓ + Home + End | Agent journal: move between entries |
+| ↑ + ↓ + Home + End | Invitations: move between requests and invites |
 | Ctrl + M | Editor: Tab moves focus instead of indenting (toggle) |
 
 ## Presentation (drawing page)
