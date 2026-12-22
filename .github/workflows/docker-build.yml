@@ -13,6 +13,9 @@ env:
 
 jobs:
   build-and-push:
+    # GHCR login and the gha cache require GitHub. On Gitea, ci.yml
+    # already builds and scans the production image on pushes and PRs.
+    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     permissions:
       contents: read
