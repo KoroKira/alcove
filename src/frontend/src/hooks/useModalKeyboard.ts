@@ -1,7 +1,10 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
+// tabindex="-1" elements (roving-tabindex cards/rows) are focusable
+// by script/arrows but NOT in the Tab order: counting them as trap
+// ends let Tab escape the modal to <body> (ThemePicker grid, #33).
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href]:not([tabindex="-1"]), button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([tabindex="-1"]), select:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Modal keyboard contract for hand-rolled aria-modal surfaces that do

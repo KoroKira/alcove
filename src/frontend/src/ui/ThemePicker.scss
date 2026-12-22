@@ -48,20 +48,37 @@
 
 }
 
+// Card = wrapper div; the apply button (.theme-picker__card-main) and
+// the export/delete buttons are siblings, never nested interactives
+// (issue #33). Visuals unchanged: border/hover/active live on main.
 .theme-picker__card {
+  display: flex;
+  position: relative;
+}
+
+.theme-picker__card-main {
   background: none;
   border: 2px solid transparent;
   border-radius: var(--ap-radius-lg);
   cursor: pointer;
   display: flex;
+  flex: 1;
   flex-direction: column;
+  font: inherit;
   gap: 0;
+  min-width: 0;
   overflow: hidden;
   padding: 0;
+  text-align: left;
   transition: border-color var(--ap-motion-fast);
 
   &:hover { border-color: rgba(var(--ap-accent-rgb), 0.45); }
-  &--active { border-color: var(--ap-accent, var(--ap-accent)) !important; }
+  &:focus-visible {
+    border-color: #534AB7;
+    outline: 2px solid #534AB7;
+    outline-offset: 1px;
+  }
+  .theme-picker__card--active & { border-color: var(--ap-accent, var(--ap-accent)) !important; }
 }
 
 .theme-picker__preview {
@@ -154,7 +171,7 @@
   top: 6px;
 
   .theme-picker__card:hover &,
-  .theme-picker__card:focus-visible & { opacity: 1; }
+  .theme-picker__card:focus-within & { opacity: 1; }
 }
 
 .theme-picker__action {
@@ -169,6 +186,7 @@
   padding: 4px;
 
   &:hover { color: var(--ap-text0); }
+  &:focus-visible { outline: 2px solid #534AB7; outline-offset: 1px; }
   &--delete:hover { color: var(--ap-red); }
 }
 

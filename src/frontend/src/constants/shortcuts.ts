@@ -86,6 +86,8 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'agent-journal-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.agentJournalNav' },
   // Invitations admin settings (contextual, handled in ui/InvitationsAdmin.tsx)
   { id: 'invitations-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.invitationsNav' },
+  // Theme picker grid (contextual, handled in ui/ThemePicker.tsx)
+  { id: 'themes-nav', group: 'interface', keys: ['←', '→', '↑', '↓', 'Home', 'End'], descKey: 'shortcuts.themesNav' },
   // Contextual (Monaco): Ctrl+M, Ctrl+Shift+M on macOS.
   { id: 'editor-tab-focus', group: 'interface', keys: ['Ctrl', 'M'], descKey: 'shortcuts.editorTabFocus' },
   // Presentation (canvas frames, document slides, kanban columns)
