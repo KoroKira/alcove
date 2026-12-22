@@ -1330,23 +1330,29 @@ async def list_trashed_pads(
 ) -> TrashResponse:
     """List only the authenticated owner's trashed pads, without their contents."""
     scope = await _workspace_scope(session, user.id, workspace_id)
-    stmt = (
-        sa_select(PadStore)
-        .where(PadStore.owner_id == user.id, PadStore.deleted_at.is_not(None))
-    )
+    # Metadata-only projection: the trash list never reads pad
+    # content, so it must not detoast `data` (the 575 MB column on
+    # the real library) for every trashed pad. Same rule as
+    # PadQueryService.list_accessible_stores(include_data=False).
+    stmt = sa_select(
+        PadStore.id,
+        PadStore.display_name,
+        PadStore.pad_type,
+        PadStore.deleted_at,
+    ).where(PadStore.owner_id == user.id, PadStore.deleted_at.is_not(None))
     if scope is not None:
         stmt = stmt.where(PadStore.workspace_id == scope)
     stmt = stmt.order_by(PadStore.deleted_at.desc())
-    stores = (await session.execute(stmt)).scalars().all()
+    rows = (await session.execute(stmt)).all()
     return {
         "pads": [
             {
-                "id": str(store.id),
-                "display_name": store.display_name,
-                "pad_type": store.pad_type,
-                "deleted_at": store.deleted_at.isoformat() if store.deleted_at else None,
+                "id": str(row.id),
+                "display_name": row.display_name,
+                "pad_type": row.pad_type,
+                "deleted_at": row.deleted_at.isoformat() if row.deleted_at else None,
             }
-            for store in stores
+            for row in rows
         ]
     }
 
