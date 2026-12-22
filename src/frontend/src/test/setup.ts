@@ -2,13 +2,20 @@
 
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { ensureInitialLanguage } from '../i18n';
 
 // Lazy locales: production awaits the initial bundle before first
 // render (index.tsx); tests that call i18n.t directly need the same
 // guarantee, or they assert on raw keys.
 await ensureInitialLanguage();
+
+// findBy/waitFor default to 1s, which flakes on the loaded single CI
+// runner (ObsidianImport summary, axe document pad, ShareDialog focus
+// all timed out on 2026-12-22 evening while passing in isolation).
+// Assertions still fail if the UI never settles; they just get a
+// realistic budget under load.
+configure({ asyncUtilTimeout: 5000 });
 
 // Node versions with an experimental global localStorage can shadow JSDOM's
 // storage globals. Provide deterministic per-test storage in either runtime.
