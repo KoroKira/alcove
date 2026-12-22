@@ -45,6 +45,7 @@
 | Esc | Database: cancel the cell edit |
 | ↑ + ↓ + Home + End | Notifications: move between items |
 | ↑ + ↓ + Home + End | Comments: move between threads and replies |
+| ↑ + ↓ + Home + End | Trash: move between deleted pads |
 | Ctrl + M | Editor: Tab moves focus instead of indenting (toggle) |
 
 ## Presentation (drawing page)

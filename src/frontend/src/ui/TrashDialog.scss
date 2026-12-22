@@ -172,10 +172,19 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 11px 0;
+    margin-inline: -8px;
+    padding: 11px 8px;
     border-bottom: 1px solid color-mix(in srgb, var(--ap-text0) 7%, transparent);
+    border-radius: var(--ap-radius-sm, 8px);
 
     &:last-child { border-bottom: 0; }
+
+    /* Arrow-key focus (#33): matte surface + violet outline, no glow. */
+    &:focus-visible {
+      background: var(--ap-bg2);
+      outline: 2px solid #534ab7;
+      outline-offset: -2px;
+    }
   }
 
   &__item-copy {
