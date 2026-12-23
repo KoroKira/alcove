@@ -4,11 +4,12 @@ import { isCmdNDirectEnabled, setCmdNDirectEnabled } from "../lib/cmdNDirect";
 import "./CmdNDirectSetting.scss";
 
 /**
- * Cmd+N direct en opt-in (#347) dans Paramètres, juste avant la
- * mesure locale des gestes de création : interrupteur désactivé par
+ * Cmd+N direct par défaut (#347) dans Paramètres, juste avant la
+ * mesure locale des gestes de création : interrupteur activé par
  * défaut. Activé, Cmd+N crée un document vierge immédiatement, sans
- * le dialogue « Nouveau document » ; les templates restent à portée
- * depuis le dashboard. Préférence locale à cet appareil.
+ * le dialogue « Nouveau document » ; désactivé, Cmd+N rouvre ce
+ * dialogue. Les templates restent à portée (bouton Nouvelle note,
+ * dashboard, Cmd+K). Préférence locale à cet appareil.
  */
 const CmdNDirectSetting: React.FC = () => {
   const { t } = useTranslation();

@@ -25,7 +25,7 @@
 
 | Shortcut | Action |
 | --- | --- |
-| ⌘ + N | New document (templates, or blank directly if enabled in Settings) |
+| ⌘ + N | New blank document directly (template dialog: New note button, or turn off in Settings > Creation gestures) |
 | ⌘ + ⇧ + D | Blank drawing page |
 | ⌘ + ⇧ + A | Add: ingest or create |
 | ⌘ + ⇧ + N | Quick capture → Scratch |

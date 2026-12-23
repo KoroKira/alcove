@@ -51,8 +51,10 @@ existent, et ils saturent au lieu de croître sans borne.
 ## Couverture et limites honnêtes
 
 Couverts : tableau de bord (dessin, modèles), fenêtre Ajouter,
-palette de commandes (Cmd+K), choix de modèle (Cmd+N, nouvelle note,
-page vide), barre latérale (bouton Dessiner, création dans un
+palette de commandes (Cmd+K), choix de modèle (dialogue Nouveau
+document : bouton Nouvelle note, page vide, ou Cmd+N si le direct
+par défaut est désactivé dans Paramètres), barre latérale (bouton
+Dessiner, création dans un
 dossier, menu contextuel), barre mobile (Dessiner, Ajouter),
 raccourcis dessin/note du jour. Non couverts notamment : créations
 depuis l'onboarding, le menu du canvas, les imports/captures, l'API
