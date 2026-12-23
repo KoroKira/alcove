@@ -1,0 +1,92 @@
+/* Workspace access overview (collaboration lot 1): matte rows inside
+   the workspace settings dialog, violet #534AB7 only on role marks.
+   No neon, glass, gradient or glow. */
+.ws-access {
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  &__subhead {
+    margin: 6px 0 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ap-text0);
+  }
+
+  &__pads {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__pad {
+    padding: 10px 12px;
+    border: 1px solid var(--ap-bg3);
+    border-radius: 8px;
+    background: var(--ap-bg1, transparent);
+  }
+
+  &__pad-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  &__pad-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ap-text0);
+    overflow-wrap: anywhere;
+  }
+
+  &__rows {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 5px 0;
+    font-size: 12.5px;
+    color: var(--ap-text1);
+
+    & + & {
+      border-top: 1px solid var(--ap-bg3);
+    }
+  }
+
+  &__who {
+    font-weight: 600;
+    color: var(--ap-text0);
+    overflow-wrap: anywhere;
+  }
+
+  &__role {
+    padding: 1px 7px;
+    border: 1px solid #534ab7;
+    border-radius: var(--ap-radius-lg);
+    font-size: 11px;
+    color: var(--ap-text0);
+    white-space: nowrap;
+  }
+
+  &__meta {
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--ap-text2, var(--ap-text1));
+  }
+}
