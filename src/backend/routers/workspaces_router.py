@@ -40,6 +40,7 @@ from database.models.workspace_model import (
     WorkspaceMemberStore,
     WorkspaceStore,
 )
+from application.access_overview import workspace_access_overview
 from application.principal import Principal
 from application.revocation import (
     preview_workspace_member_revocation,
@@ -414,6 +415,31 @@ async def remove_member(
         "workspace_member_removed",
         user_id=member_user_id, workspace_id=ws.id))
     return None
+
+
+@workspaces_router.get("/{workspace_id}/access")
+async def get_workspace_access(
+    workspace_id: UUID,
+    pads_limit: int = 100,
+    pads_offset: int = 0,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Who can access what in this workspace, read-only (lot 1).
+
+    Members only (non-member 404, existence never leaked). The
+    overview is scoped to the caller: only pads they may read, full
+    grantee detail only on pads they may share, active guest links on
+    those pads and on folders they manage, and workspace-bound agents
+    (all of them for a workspace admin/owner, their own otherwise).
+    No right is changed and no token material is returned. See
+    application.access_overview for the exact boundaries.
+    """
+    ws, member = await _member_or_404(session, workspace_id, user.id)
+    return await workspace_access_overview(
+        session, ws, member, user.id,
+        pads_limit=pads_limit, pads_offset=pads_offset,
+    )
 
 
 @workspaces_router.get("/{workspace_id}/pads")

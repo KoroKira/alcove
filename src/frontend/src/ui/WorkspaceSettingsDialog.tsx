@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Trash2, UserPlus } from "lucide-react";
 import { ApiError, apiRequest } from "../api/client";
 import { Button, Dialog, IconButton, Input, Select, useConfirm, useToast } from "./primitives";
+import WorkspaceAccessSection from "./WorkspaceAccessSection";
 import type { WorkspaceSummary } from "./WorkspaceSwitcher";
 import "./WorkspaceSettingsDialog.scss";
 
@@ -472,6 +473,8 @@ const WorkspaceSettingsDialog: React.FC<WorkspaceSettingsDialogProps> = ({
             </div>
           ) : null}
         </section>
+
+        <WorkspaceAccessSection workspaceId={workspace.id} />
       </div>
     </Dialog>
   );
