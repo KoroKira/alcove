@@ -4,11 +4,12 @@ import type { NonDeleted, ExcalidrawEmbeddableElement } from '@atyrode/excalidra
 import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
 import type * as Monaco from 'monaco-editor';
 import { ExcalidrawElementFactory } from '../../lib/elementFactory';
+import i18n from '../../i18n';
 import HtmlPreview from './HtmlPreview';
 import './HtmlEditor.scss';
 
 // Default HTML content for new HTML elements with API usage documentation as a comment
-export const defaultHtml = `<!-- 
+export const getDefaultHtml = () => `<!-- 
   HTML Preview with API Support
   
   You can make authenticated read-only API calls from your HTML using window.callApi()
@@ -25,7 +26,7 @@ export const defaultHtml = `<!--
   All API calls use the current viewer's authentication token (not the creator's),
   making it safe for multiplayer environments.
 -->
-<button style="padding: 8px; background: #5294f6; color: white; border: none; border-radius: 4px;">Example Button</button>`;
+<button style="padding: 8px; background: #5294f6; color: white; border: none; border-radius: 4px;">${i18n.t('editorUi.htmlExampleButton')}</button>`;
 
 
 // Hook to manage HTML editor state and functionality

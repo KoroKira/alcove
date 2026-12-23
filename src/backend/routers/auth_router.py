@@ -12,7 +12,12 @@ logger = logging.getLogger(__name__)
 from config import (FRONTEND_URL, STATIC_DIR, PAD_DEV_MODE, ALCOVE_DEMO_MODE)
 from dependencies import get_session_domain
 from dependencies import optional_auth, require_admin, UserSession
-from domain.session import Session, code_challenge_s256, generate_code_verifier
+from domain.session import (
+    SUPPORTED_UI_LOCALES,
+    Session,
+    code_challenge_s256,
+    generate_code_verifier,
+)
 from database.database import async_session
 from domain.user import User
 
@@ -52,8 +57,14 @@ async def login(
     request: Request,
     session_domain: Session = Depends(get_session_domain),
     kc_idp_hint: str = None,
-    popup: str = None
+    popup: str = None,
+    lang: str = None
 ):
+    # App UI language, propagated to Keycloak as ui_locales so the login
+    # page matches the app. Validated against the app locale set; absent
+    # or invalid keeps the previous behaviour (no ui_locales parameter,
+    # Keycloak falls back to the browser language / realm default fr).
+    ui_locales = lang if lang in SUPPORTED_UI_LOCALES else None
     if PAD_DEV_MODE:
         session_id = secrets.token_urlsafe(32)
         dev_session = {
@@ -96,7 +107,8 @@ async def login(
         raise HTTPException(status_code=500, detail="Could not start authentication")
 
     auth_url = session_domain.get_auth_url(
-        state_nonce, code_challenge_s256(code_verifier), oidc_nonce
+        state_nonce, code_challenge_s256(code_verifier), oidc_nonce,
+        ui_locales=ui_locales,
     )
 
     if kc_idp_hint:

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectLang, normalizeLang, resolveInitialLanguage } from './index';
+import { bcp47, detectLang, normalizeLang, resolveInitialLanguage } from './index';
 
 describe('default language detection', () => {
   it('follows the browser language', () => {
@@ -29,6 +29,15 @@ describe('default language detection', () => {
   it('keeps a saved language over browser detection', () => {
     expect(resolveInitialLanguage('es', ['fr-FR'])).toBe('es');
     expect(resolveInitialLanguage('fr-FR', ['en-US'])).toBe('fr');
+  });
+
+  it('maps every shipped language to its BCP-47 tag for third-party surfaces', () => {
+    expect(bcp47('fr')).toBe('fr-FR');
+    expect(bcp47('en')).toBe('en-US');
+    expect(bcp47('de')).toBe('de-DE');
+    expect(bcp47('es')).toBe('es-ES');
+    expect(bcp47('zh-CN')).toBe('zh-CN');
+    expect(bcp47(undefined)).toBe('fr-FR');
   });
 
   it('ignores an invalid saved value and detects from the browser', () => {

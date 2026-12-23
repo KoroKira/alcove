@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.responses import RedirectResponse
 
 from domain.session import Session, code_challenge_s256, generate_code_verifier
-from routers.auth_router import callback
+from routers.auth_router import callback, login
 
 OIDC_CONFIG = {
     "server_url": "https://auth.example.org",
@@ -119,3 +119,48 @@ def test_id_token_nonce_rejects_wrong_audience_issuer_and_azp():
             session.verify_id_token_nonce(_id_token(private_key, **overrides), "nonce-1")
             is False
         )
+
+
+def test_auth_url_ui_locales_only_for_supported_languages():
+    session = Session(redis_client=None, oidc_config=OIDC_CONFIG)
+    for lang in ("fr", "en", "es", "de", "zh-CN"):
+        url = session.get_auth_url("s", "c", "n", ui_locales=lang)
+        assert parse_qs(urlparse(url).query)["ui_locales"] == [lang]
+    # Absent or unsupported: URL exactly as before, no ui_locales at all.
+    for lang in (None, "", "it", "fr-FR", "es;evil", "FR"):
+        url = session.get_auth_url("s", "c", "n", ui_locales=lang)
+        assert "ui_locales" not in parse_qs(urlparse(url).query)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lang", ["fr", "en", "es", "de", "zh-CN"])
+async def test_login_lang_param_propagates_as_ui_locales(monkeypatch, lang):
+    import routers.auth_router as auth_router
+
+    monkeypatch.setattr(auth_router, "PAD_DEV_MODE", False)
+    session = Session(redis_client=None, oidc_config=OIDC_CONFIG)
+    session.set_oauth_state = AsyncMock(return_value=True)
+    response = await login(
+        request=SimpleNamespace(), session_domain=session, lang=lang
+    )
+    params = parse_qs(urlparse(response.headers["location"]).query)
+    assert params["ui_locales"] == [lang]
+    # PKCE/nonce contract unchanged by the language propagation.
+    assert params["code_challenge_method"] == ["S256"]
+    assert params["nonce"] and params["state"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lang", [None, "", "it", "fr-FR", "es&kc_idp_hint=x"])
+async def test_login_without_valid_lang_keeps_previous_url(monkeypatch, lang):
+    import routers.auth_router as auth_router
+
+    monkeypatch.setattr(auth_router, "PAD_DEV_MODE", False)
+    session = Session(redis_client=None, oidc_config=OIDC_CONFIG)
+    session.set_oauth_state = AsyncMock(return_value=True)
+    response = await login(
+        request=SimpleNamespace(), session_domain=session, lang=lang
+    )
+    params = parse_qs(urlparse(response.headers["location"]).query)
+    assert "ui_locales" not in params
+    assert "kc_idp_hint" not in params

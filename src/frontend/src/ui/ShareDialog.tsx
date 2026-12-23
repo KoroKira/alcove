@@ -40,7 +40,7 @@ function expiryToIso(date: string): string | null {
 }
 
 const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const [members, setMembers] = useState<ApiPadMember[]>([]);
   const [links, setLinks] = useState<ApiShareLink[]>([]);
@@ -282,7 +282,7 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
                         {member.expires_at && (
                           <span className="share-dialog__muted">
                             {t('share.expiresOn', {
-                              date: new Date(member.expires_at).toLocaleDateString(),
+                              date: new Date(member.expires_at).toLocaleDateString(i18n.language),
                             })}
                           </span>
                         )}
@@ -363,7 +363,7 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
                       {link.expires_at && (
                         <span className="share-dialog__muted">
                           {t('share.expiresOn', {
-                            date: new Date(link.expires_at).toLocaleDateString(),
+                            date: new Date(link.expires_at).toLocaleDateString(i18n.language),
                           })}
                         </span>
                       )}

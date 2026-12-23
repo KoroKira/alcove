@@ -68,6 +68,14 @@ from redis.asyncio import Redis as AsyncRedis
 
 logger = logging.getLogger(__name__)
 
+# App UI languages that may be propagated to Keycloak as the OIDC
+# ``ui_locales`` parameter. The realm itself only serves fr/en/es
+# (deploy/keycloak/alcove-realm.json); de/zh-CN are still propagated so
+# Keycloak can use them the day the realm gains them, and fall back to the
+# realm default (fr) until then. Anything outside this set is dropped:
+# an unvalidated value must never reach the authorization URL.
+SUPPORTED_UI_LOCALES = frozenset({"fr", "en", "es", "de", "zh-CN"})
+
 # JWKS clients are process-wide singletons keyed by certs URL. A Session
 # domain object is built per request, so an instance attribute meant a
 # fresh PyJWKClient (empty cache) on every authenticated request: the
@@ -224,7 +232,13 @@ class Session:
             logger.exception("Error consuming OIDC state")
         return None
 
-    def get_auth_url(self, state: str, code_challenge: str, nonce: str) -> str:
+    def get_auth_url(
+        self,
+        state: str,
+        code_challenge: str,
+        nonce: str,
+        ui_locales: Optional[str] = None,
+    ) -> str:
         """
         Generate the authentication URL for OIDC login.
 
@@ -233,6 +247,11 @@ class Session:
         the matching verifier/nonce stay server-side in the one-time state
         record, so an intercepted authorization code cannot be redeemed
         without them, even though this is a confidential client.
+
+        ``ui_locales`` carries the app UI language so the Keycloak login
+        page opens in the same language; only SUPPORTED_UI_LOCALES values
+        are emitted, anything else (including None) leaves the URL exactly
+        as before.
         """
         auth_url = f"{self.oidc_config['server_url']}/realms/{self.oidc_config['realm']}/protocol/openid-connect/auth"
         from urllib.parse import urlencode
@@ -246,6 +265,8 @@ class Session:
             'code_challenge': code_challenge,
             'code_challenge_method': 'S256',
         }
+        if ui_locales in SUPPORTED_UI_LOCALES:
+            params['ui_locales'] = ui_locales
         return f"{auth_url}?{urlencode(params)}"
 
     def verify_id_token_nonce(self, id_token: str, expected_nonce: str) -> bool:

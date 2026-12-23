@@ -363,7 +363,29 @@
     "backlinks": "Eingehende Links ({{count}})",
     "clipPrompt": "URL der zu speichernden Seite (Artikel, Dokument, GitHub-README…)",
     "clipTitle": "Webseite als Markdown speichern",
-    "clipFailed": "Seite konnte nicht gespeichert werden."
+    "clipFailed": "Seite konnte nicht gespeichert werden.",
+    "slashMermaid": "Mermaid-Diagramm",
+    "slashMermaidStart": "Start",
+    "slashMermaidEnd": "Ende",
+    "slashTable": "Tabelle",
+    "slashColumn": "Spalte {{n}}",
+    "slashFlashcard": "Q:/A:-Karte",
+    "slashQuestion": "Frage",
+    "slashAnswer": "Antwort",
+    "slashNote": "Notiz-Callout",
+    "slashTip": "Tipp-Callout",
+    "slashWarning": "Warnungs-Callout",
+    "slashCalloutText": "Text",
+    "slashCode": "Codeblock",
+    "slashTodo": "Kontrollkästchen",
+    "slashTodoItem": "Aufgabe",
+    "slashHeading": "Überschrift {{n}}",
+    "slashHeadingText": "Titel",
+    "slashWikilink": "Link zu einem Pad",
+    "slashWikilinkTarget": "pad-name",
+    "slashKatex": "Mathematische Formel",
+    "slashDivider": "Trennlinie",
+    "slashDate": "Heutiges Datum"
   },
   "pomodoro": {
     "work": "Fokus",
@@ -442,7 +464,28 @@
     "padType_gantt": "Gantt",
     "padType_database": "Datenbank",
     "padType_canvas": "Zeichenseite",
-    "padType_latex": "LaTeX"
+    "padType_latex": "LaTeX",
+    "meeting_content": "# Besprechung — {{date}}\n\n## Teilnehmer\n-\n\n## Tagesordnung\n1.\n2.\n3.\n\n## Notizen & Entscheidungen\n\n> [!NOTE]\n> Notizen hier ergänzen\n\n## Aktionen\n- [ ]\n",
+    "project_content": "# Projektname\n\n## Ziel\n> Was ist die Hauptaufgabe dieses Projekts?\n\n## Meilensteine\n| Schritt | Beschreibung | Frist | Status |\n|-------|-------------|----------|--------|\n| M1    |             |          |     |\n| M2    |             |          | ⏳     |\n\n## Risiken\n| Risiko | Wahrscheinlichkeit | Auswirkung | Gegenmaßnahme |\n|--------|-------------|--------|------------|\n|        | Mittel      | Hoch   |            |\n\n## Ressourcen\n-\n\n## Notizen\n",
+    "daily_content": "# Daily — {{date}}\n\n## Gestern\n-\n\n## Heute\n-\n\n## Blocker\n-\n",
+    "retro_content": "# Retrospektive — {{date}}\n\n## Was gut lief -\n\n## Was verbessert werden sollte -\n\n## Womit wir aufhören -\n\n## Aktionen für den nächsten Sprint\n- [ ]\n",
+    "spec_content": "# Spezifikation — [Titel]\n\n## Kontext\n> Warum ist dieses Projekt/Feature nötig?\n\n## Funktionale Anforderungen\n1.\n2.\n\n## Nicht-funktionale Anforderungen\n- Performance:\n- Sicherheit:\n- Skalierbarkeit:\n\n## Abnahmekriterien\n- [ ]\n- [ ]\n\n## Außerhalb des Umfangs\n-\n\n## Referenzen\n-\n",
+    "canvas_participants": "Teilnehmer",
+    "canvas_agenda": "Tagesordnung",
+    "canvas_notes": "Notizen",
+    "canvas_actions": "Aktionen",
+    "canvas_central_idea": "Zentrale Idee",
+    "canvas_branch": "Zweig {{n}}",
+    "canvas_todo": "Zu erledigen",
+    "canvas_doing": "In Arbeit",
+    "canvas_done": "Fertig",
+    "canvas_task": "Aufgabe {{n}}",
+    "canvas_frontend": "Frontend",
+    "canvas_api_gateway": "API / Gateway",
+    "canvas_backend": "Backend",
+    "canvas_db": "DB",
+    "canvas_cache": "Cache",
+    "canvas_auth": "Auth"
   },
   "auth": {
     "signIn": "Anmelden",
@@ -592,7 +635,9 @@
     "reviewMarkFailed": "Prüfvermerk konnte nicht gespeichert werden",
     "agentCreatedPad": "Von einem Agenten erstellt",
     "automaticSuggestion": "Automatischer Vorschlag, keine generative KI",
-    "suggestedByAi": "KI"
+    "suggestedByAi": "KI",
+    "modelsReadError": "KI-Modelle konnten nicht gelesen werden ({{status}})",
+    "noGenerationModel": "Kein Generierungsmodell installiert (nur ein Embedding-Modell)."
   },
   "offline": "Offline: Bereits geöffnete Pads bleiben lesbar, Änderungen werden erst nach der Wiederverbindung gespeichert.",
   "gantt": {
@@ -1295,7 +1340,9 @@
     "tipQuickCapture": "Schnellerfassung ins Scratch-Pad",
     "tipShortcuts": "Alle Tastenkürzel",
     "openGuide": "Erste-Schritte-Anleitung öffnen",
-    "exploreMyself": "Selbst erkunden"
+    "exploreMyself": "Selbst erkunden",
+    "guideTitle": "Alcove-Anleitung",
+    "guide_content": "# Willkommen bei Alcove\n\nDieses Pad ist deine **Starthilfe**. Es bleibt in deiner Liste — komm zurück, wann immer du willst.\nBearbeite es, mach es kaputt, probiere alles aus: dafür ist es da.\n\n> [!TIP]\n> Öffne die Befehlspalette mit **⌘K** (oder **Ctrl+K**), um alles zu erreichen,\n> und tippe **/** in einem Dokument, um einen Block einzufügen (Tabelle, Callout, Formel…).\n\n## In 30 Sekunden\n\n1. **⌘N** → neues Pad (Zeichenseite, Dokument, Kanban, Gantt…)\n2. Tippe in einem Dokument **/** für Blöcke, **[[** um ein anderes Pad zu verlinken\n3. **⌘K** öffnet die Palette, **⌘/** zeigt alle Shortcuts\n4. Die Schaltfläche **Assistant** oben rechts auf der Zeichenseite öffnet den KI-Assistenten (100 % lokal)\n\n---\n\n## Deine Ideen verknüpfen\n\nDas Herz von Alcove: deine Pads miteinander verbinden.\n\n- **Wikilink** — schreibe `[[pad-name]]`, um einen Link zu erstellen. Erscheint er in Rot,\n  existiert das Pad noch nicht — erstelle es und der Link wird aktiv.\n- **Transklusion** — schreibe `![[pad-name]]`, um den Inhalt eines anderen\n  Pads direkt hier **einzubetten** (es aktualisiert sich von selbst).\n- **Graph** — **⌘⇧G** zeigt die Karte all deiner Links.\n\nBeispiel für einen lebendigen Link (rot, solange das Pad nicht existiert): [[meine-ideen]]\n\n## Callouts\n\nHebe eine Information mit `> [!TYPE]` hervor. Typen: NOTE, TIP, WARNING, IMPORTANT, CAUTION.\n\n> [!NOTE]\n> Eine neutrale Notiz zur Einordnung.\n\n> [!WARNING]\n> Eine Warnung, damit du dich nicht vertust.\n\n## Aufgaben & Gewohnheiten\n\n- [ ] Eine Aufgabe zu erledigen\n- [x] Eine erledigte Aufgabe\n- [ ] Wasser trinken :: habit\n\n> Die Zeile `… :: habit` wird zu einem 7-Tage-Tracker (hake jeden Tag ab).\n\n## Flashcards (verteilte Wiederholung)\n\nSchreibe ein `Q:` / `A:`-Paar und Alcove macht daraus eine Karte zum Wiederholen (SM-2-Algorithmus,\nwie Anki). Das **Flashcard Studio** versammelt alle deine Karten.\n\nQ: Welcher Shortcut öffnet die Befehlspalette?\nA: ⌘K (oder Ctrl+K)\n\nQ: Wie verknüpft man zwei Pads?\nA: Mit einem Wikilink: [[pad-name]]\n\n## Mathematik\n\nInline-Formel mit `$…$`: $e^{i\\pi} + 1 = 0$\n\nBlockformel mit `$$…$$`:\n\n$$\n\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}\n$$\n\n## Tabellen & Diagramme\n\n| Feature | Shortcut |\n|---------|-----------|\n| Palette | ⌘K |\n| Suche | ⌘⇧F |\n| Graph | ⌘⇧G |\n\nMermaid-Diagramme (tippe `/mermaid`):\n\n```mermaid\nflowchart LR\n  Idee --> Notiz --> Projekt --> Fertig\n```\n\n---\n\n## Shortcuts zum Merken\n\n| Shortcut | Aktion |\n|-----------|--------|\n| ⌘K | Befehlspalette |\n| ⌘N | Neues Pad |\n| ⌘⇧F | Volltextsuche |\n| ⌘⇧G | Wissensgraph |\n| ⌘T | Daily Note von heute |\n| ⌘⇧N | Schnellerfassung → Scratch |\n| ⌘/ | Alle Shortcuts |\n\n## Weiter gehen\n\n- **Templates** — **⌘N** bietet Meeting, Projekt, Retro, Spec…\n- **Lokale KI** — Zusammenfassung, Tags, vorgeschlagene Links, RAG, Quiz, Auto-Flashcards (via Ollama)\n- **Obsidian-Import** — importiert Markdown-Notizen und ihre Ordner (Bilder und Anhänge nicht enthalten)\n- **Themes** — 14 Themes + ein Builder, um dein eigenes zu erstellen\n\n> [!IMPORTANT]\n> Deine Notizen und deine KI **verlassen nie deine Maschine**. Alles ist lokal.\n\nViel Erfolg in deinem Alcove"
   },
   "smartResearch": {
     "title": "Smart Research",
@@ -1676,7 +1723,17 @@
     "openHome": "Startseite öffnen",
     "appTitle": "Ein Fehler hat die Anzeige unterbrochen",
     "appBody": "Lade die Seite neu, um fortzufahren. Die letzten Änderungen wurden möglicherweise nicht gespeichert; prüfe ihren Stand nach dem Neuladen.",
-    "reloadPage": "Seite neu laden"
+    "reloadPage": "Seite neu laden",
+    "conflictReread": "Das Dokument konnte nicht erneut gelesen werden ({{status}}).",
+    "conflictNoDate": "Die Serverversion liefert kein Änderungsdatum.",
+    "conflictProtect": "Die Serverversion konnte nicht geschützt werden ({{status}}).",
+    "conflictChanged": "Das Dokument hat sich erneut geändert. Versuche es erneut, nachdem du die Serverversion erneut gelesen hast.",
+    "conflictSaveDraft": "Der Entwurf konnte nicht gespeichert werden ({{status}}).",
+    "serverVersionUnavailable": "Serverversion nicht verfügbar",
+    "restoreReload": "Wiederherstellung abgeschlossen, aber Neuladen fehlgeschlagen ({{status}}).",
+    "restoreIncomplete": "Wiederherstellung abgeschlossen, aber die Antwort ist unvollständig. Lade neu, bevor du das Dokument bearbeitest.",
+    "folderCreate": "Dieser Ordner konnte nicht erstellt werden",
+    "padsLoad": "Pads konnten nicht geladen werden."
   },
   "markdownViewer": {
     "placeholder": "Füge Markdown oder eine URL ein (GitHub, raw…)",
@@ -1963,7 +2020,21 @@
     "notConfigured": "Workspace nicht konfiguriert",
     "notConfiguredHint": "Die Workspace-Verwaltung ist auf dieser Instanz nicht konfiguriert.",
     "stopVm": "VM stoppen",
-    "startVm": "VM starten"
+    "startVm": "VM starten",
+    "msgLoading": "Workspace-Status wird geladen…",
+    "msgLoadError": "Fehler beim Laden des Workspace-Status. Bitte versuche es erneut.",
+    "msgPending": "Dein Workspace wartet…",
+    "msgStarting": "Dein Workspace startet…",
+    "msgStopping": "Dein Workspace stoppt…",
+    "msgStopped": "Dein Workspace ist gestoppt. Starte ihn erneut, um fortzufahren.",
+    "msgFailed": "Ein Workspace-Fehler ist aufgetreten. Prüfe die Logs oder versuche einen Neustart.",
+    "msgCanceling": "Dein Workspace wird abgebrochen…",
+    "msgCanceled": "Dein Workspace wurde abgebrochen.",
+    "msgDeleting": "Dein Workspace wird gelöscht…",
+    "msgDeleted": "Dein Workspace wurde gelöscht.",
+    "msgStatus": "Workspace-Status: {{state}}",
+    "startError": "Workspace konnte nicht gestartet werden.",
+    "stopError": "Workspace konnte nicht gestoppt werden."
   },
   "embed": {
     "htmlEditor": "HTML-Editor",
@@ -1987,7 +2058,8 @@
     "selectExample": "Beispiel auswählen…",
     "searchLanguage": "Sprache suchen",
     "toggleLanguageList": "Sprachliste ein-/ausblenden",
-    "noMatches": "Keine Treffer"
+    "noMatches": "Keine Treffer",
+    "htmlExampleButton": "Beispiel-Button"
   },
   "actionButton": {
     "terminal": "Terminal",

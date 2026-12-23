@@ -23,5 +23,15 @@
   "data": {
     "format": "markdown",
     "content": "# Cours — [intitulé] · {{today}}\n\n## Objectifs de la séance\n- [ ] Savoir définir :\n- [ ] Savoir appliquer :\n\n## Définitions\n| Terme | Définition en mes mots | Exemple |\n|-------|------------------------|---------|\n|       |                        |         |\n\n## Idées principales\n1. \n2. \n3. \n\n## Exemple travaillé\nRefaire l'exemple du cours sans regarder, puis comparer.\n\n## Exercices\n- [ ] Exercice 1 :\n- [ ] Exercice 2 :\n\n## Questions à poser\n- \n\n## À transformer en flashcards\n- Question / réponse :\n"
+  },
+  "data_i18n": {
+    "en": {
+      "format": "markdown",
+      "content": "# Course — [title] · {{today}}\n\n## Session goals\n- [ ] Be able to define:\n- [ ] Be able to apply:\n\n## Definitions\n| Term | Definition in my own words | Example |\n|-------|----------------------------|---------|\n|       |                            |         |\n\n## Main ideas\n1. \n2. \n3. \n\n## Worked example\nRedo the course example without looking, then compare.\n\n## Exercises\n- [ ] Exercise 1:\n- [ ] Exercise 2:\n\n## Questions to ask\n- \n\n## To turn into flashcards\n- Question / answer:\n"
+    },
+    "es": {
+      "format": "markdown",
+      "content": "# Clase — [título] · {{today}}\n\n## Objetivos de la sesión\n- [ ] Saber definir:\n- [ ] Saber aplicar:\n\n## Definiciones\n| Término | Definición con mis palabras | Ejemplo |\n|---------|-----------------------------|---------|\n|         |                             |         |\n\n## Ideas principales\n1. \n2. \n3. \n\n## Ejemplo resuelto\nRehacer el ejemplo de clase sin mirar y luego comparar.\n\n## Ejercicios\n- [ ] Ejercicio 1:\n- [ ] Ejercicio 2:\n\n## Preguntas para hacer\n- \n\n## Para convertir en flashcards\n- Pregunta / respuesta:\n"
+    }
   }
 }

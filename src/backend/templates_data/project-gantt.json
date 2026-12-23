@@ -90,5 +90,149 @@
         ]
       }
     ]
+  },
+  "data_i18n": {
+    "en": {
+      "tasks": [
+        {
+          "id": "task-cadrage",
+          "name": "Scoping and perimeter",
+          "start": "{{today}}",
+          "end": "{{today+7d}}",
+          "progress": 0,
+          "priority": "high",
+          "desc": "Goal, users and success criteria written down."
+        },
+        {
+          "id": "task-proto",
+          "name": "Prototype",
+          "start": "{{today+7d}}",
+          "end": "{{today+14d}}",
+          "progress": 0,
+          "priority": "high",
+          "dependencies": [
+            "task-cadrage"
+          ],
+          "desc": "Throwaway version that proves the idea."
+        },
+        {
+          "id": "task-retours",
+          "name": "User feedback",
+          "start": "{{today+14d}}",
+          "end": "{{today+21d}}",
+          "progress": 0,
+          "priority": "medium",
+          "dependencies": [
+            "task-proto"
+          ],
+          "desc": "5 real users, raw notes, no questionnaire."
+        },
+        {
+          "id": "task-v1",
+          "name": "Usable version 1",
+          "start": "{{today+21d}}",
+          "end": "{{today+35d}}",
+          "progress": 0,
+          "priority": "high",
+          "dependencies": [
+            "task-retours"
+          ]
+        },
+        {
+          "id": "task-doc",
+          "name": "Documentation and examples",
+          "start": "{{today+28d}}",
+          "end": "{{today+40d}}",
+          "progress": 0,
+          "priority": "low",
+          "dependencies": [
+            "task-v1"
+          ]
+        },
+        {
+          "id": "task-lancement",
+          "name": "Launch",
+          "start": "{{today+42d}}",
+          "end": "{{today+42d}}",
+          "progress": 0,
+          "milestone": true,
+          "priority": "high",
+          "dependencies": [
+            "task-doc"
+          ]
+        }
+      ]
+    },
+    "es": {
+      "tasks": [
+        {
+          "id": "task-cadrage",
+          "name": "Definición y alcance",
+          "start": "{{today}}",
+          "end": "{{today+7d}}",
+          "progress": 0,
+          "priority": "high",
+          "desc": "Objetivo, usuarios y criterios de éxito por escrito."
+        },
+        {
+          "id": "task-proto",
+          "name": "Prototipo",
+          "start": "{{today+7d}}",
+          "end": "{{today+14d}}",
+          "progress": 0,
+          "priority": "high",
+          "dependencies": [
+            "task-cadrage"
+          ],
+          "desc": "Versión desechable que demuestra la idea."
+        },
+        {
+          "id": "task-retours",
+          "name": "Comentarios de usuarios",
+          "start": "{{today+14d}}",
+          "end": "{{today+21d}}",
+          "progress": 0,
+          "priority": "medium",
+          "dependencies": [
+            "task-proto"
+          ],
+          "desc": "5 usuarios reales, notas en bruto, sin cuestionario."
+        },
+        {
+          "id": "task-v1",
+          "name": "Versión 1 utilizable",
+          "start": "{{today+21d}}",
+          "end": "{{today+35d}}",
+          "progress": 0,
+          "priority": "high",
+          "dependencies": [
+            "task-retours"
+          ]
+        },
+        {
+          "id": "task-doc",
+          "name": "Documentación y ejemplos",
+          "start": "{{today+28d}}",
+          "end": "{{today+40d}}",
+          "progress": 0,
+          "priority": "low",
+          "dependencies": [
+            "task-v1"
+          ]
+        },
+        {
+          "id": "task-lancement",
+          "name": "Lanzamiento",
+          "start": "{{today+42d}}",
+          "end": "{{today+42d}}",
+          "progress": 0,
+          "milestone": true,
+          "priority": "high",
+          "dependencies": [
+            "task-doc"
+          ]
+        }
+      ]
+    }
   }
 }

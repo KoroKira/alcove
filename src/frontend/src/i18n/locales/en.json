@@ -363,7 +363,29 @@
     "backlinks": "Backlinks ({{count}})",
     "clipPrompt": "URL of the page to clip (article, doc, GitHub README…)",
     "clipTitle": "Clip a web page as Markdown",
-    "clipFailed": "Could not clip this page."
+    "clipFailed": "Could not clip this page.",
+    "slashMermaid": "Mermaid diagram",
+    "slashMermaidStart": "Start",
+    "slashMermaidEnd": "End",
+    "slashTable": "Table",
+    "slashColumn": "Column {{n}}",
+    "slashFlashcard": "Q:/A: card",
+    "slashQuestion": "question",
+    "slashAnswer": "answer",
+    "slashNote": "Note callout",
+    "slashTip": "Tip callout",
+    "slashWarning": "Warning callout",
+    "slashCalloutText": "text",
+    "slashCode": "Code block",
+    "slashTodo": "Checkbox",
+    "slashTodoItem": "task",
+    "slashHeading": "Heading {{n}}",
+    "slashHeadingText": "Title",
+    "slashWikilink": "Link to a pad",
+    "slashWikilinkTarget": "pad-name",
+    "slashKatex": "Math formula",
+    "slashDivider": "Divider",
+    "slashDate": "Today's date"
   },
   "pomodoro": {
     "work": "Focus",
@@ -442,7 +464,28 @@
     "padType_gantt": "Gantt",
     "padType_database": "Database",
     "padType_canvas": "Drawing page",
-    "padType_latex": "LaTeX"
+    "padType_latex": "LaTeX",
+    "meeting_content": "# Meeting — {{date}}\n\n## Participants\n-\n\n## Agenda\n1.\n2.\n3.\n\n## Notes & decisions\n\n> [!NOTE]\n> Add your notes here\n\n## Actions\n- [ ]\n",
+    "project_content": "# Project name\n\n## Goal\n> What is this project's main mission?\n\n## Milestones\n| Step | Description | Deadline | Status |\n|-------|-------------|----------|--------|\n| M1    |             |          |     |\n| M2    |             |          | ⏳     |\n\n## Risks\n| Risk | Probability | Impact | Mitigation |\n|--------|-------------|--------|------------|\n|        | Medium      | High   |            |\n\n## Resources\n-\n\n## Notes\n",
+    "daily_content": "# Daily — {{date}}\n\n## Yesterday\n-\n\n## Today\n-\n\n## Blockers\n-\n",
+    "retro_content": "# Retrospective — {{date}}\n\n## What went well -\n\n## What to improve -\n\n## What to stop -\n\n## Actions for next sprint\n- [ ]\n",
+    "spec_content": "# Specification — [Title]\n\n## Context\n> Why is this project/feature needed?\n\n## Functional requirements\n1.\n2.\n\n## Non-functional requirements\n- Performance:\n- Security:\n- Scalability:\n\n## Acceptance criteria\n- [ ]\n- [ ]\n\n## Out of scope\n-\n\n## References\n-\n",
+    "canvas_participants": "Participants",
+    "canvas_agenda": "Agenda",
+    "canvas_notes": "Notes",
+    "canvas_actions": "Actions",
+    "canvas_central_idea": "Central idea",
+    "canvas_branch": "Branch {{n}}",
+    "canvas_todo": "To do",
+    "canvas_doing": "In progress",
+    "canvas_done": "Done",
+    "canvas_task": "Task {{n}}",
+    "canvas_frontend": "Frontend",
+    "canvas_api_gateway": "API / Gateway",
+    "canvas_backend": "Backend",
+    "canvas_db": "DB",
+    "canvas_cache": "Cache",
+    "canvas_auth": "Auth"
   },
   "auth": {
     "signIn": "Sign in",
@@ -592,7 +635,9 @@
     "reviewMarkFailed": "Could not save the review mark",
     "agentCreatedPad": "Created by an agent",
     "automaticSuggestion": "Automatic suggestion, no generative AI",
-    "suggestedByAi": "AI"
+    "suggestedByAi": "AI",
+    "modelsReadError": "Could not read the AI models ({{status}})",
+    "noGenerationModel": "No generation model is installed (only an embedding model)."
   },
   "offline": "Offline: previously opened pads stay readable, changes won't be saved until you're back online.",
   "gantt": {
@@ -1295,7 +1340,9 @@
     "tipQuickCapture": "Quick capture to the Scratch pad",
     "tipShortcuts": "All shortcuts",
     "openGuide": "Open the getting-started guide",
-    "exploreMyself": "Explore on my own"
+    "exploreMyself": "Explore on my own",
+    "guideTitle": "Alcove Guide",
+    "guide_content": "# Welcome to Alcove\n\nThis pad is your **getting-started guide**. It stays in your list — come back whenever you like.\nEdit it, break it, try everything: that is what it is for.\n\n> [!TIP]\n> Open the command palette with **⌘K** (or **Ctrl+K**) to reach everything,\n> and type **/** in a document to insert a block (table, callout, formula…).\n\n## In 30 seconds\n\n1. **⌘N** → new pad (drawing page, document, kanban, gantt…)\n2. In a document, type **/** for blocks, **[[** to link another pad\n3. **⌘K** opens the palette, **⌘/** shows every shortcut\n4. The **Assistant** button at the top right of the drawing page opens the AI assistant (100% local)\n\n---\n\n## Linking your ideas\n\nThe heart of Alcove: connecting your pads to each other.\n\n- **Wikilink** — write `[[pad-name]]` to create a link. If it shows in red,\n  the pad does not exist yet — create it and the link activates.\n- **Transclusion** — write `![[pad-name]]` to **embed** the content of another\n  pad right here (it updates by itself).\n- **Graph** — **⌘⇧G** shows the map of all your links.\n\nExample of a live link (red until the pad exists): [[my-ideas]]\n\n## Callouts\n\nHighlight a piece of info with `> [!TYPE]`. Types: NOTE, TIP, WARNING, IMPORTANT, CAUTION.\n\n> [!NOTE]\n> A neutral note for context.\n\n> [!WARNING]\n> A warning so you do not get it wrong.\n\n## Tasks & habit tracking\n\n- [ ] A task to do\n- [x] A finished task\n- [ ] Drink water :: habit\n\n> The `… :: habit` line becomes a 7-day tracker (tick it every day).\n\n## Flashcards (spaced repetition)\n\nWrite a `Q:` / `A:` pair and Alcove turns it into a card to review (SM-2 algorithm,\nlike Anki). The **Flashcard Studio** gathers all your cards.\n\nQ: Which shortcut opens the command palette?\nA: ⌘K (or Ctrl+K)\n\nQ: How do you link two pads?\nA: With a wikilink: [[pad-name]]\n\n## Maths\n\nInline formula with `$…$`: $e^{i\\pi} + 1 = 0$\n\nBlock formula with `$$…$$`:\n\n$$\n\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}\n$$\n\n## Tables & diagrams\n\n| Feature | Shortcut |\n|---------|-----------|\n| Palette | ⌘K |\n| Search | ⌘⇧F |\n| Graph | ⌘⇧G |\n\nMermaid diagrams (type `/mermaid`):\n\n```mermaid\nflowchart LR\n  Idea --> Note --> Project --> Done\n```\n\n---\n\n## Shortcuts to remember\n\n| Shortcut | Action |\n|-----------|--------|\n| ⌘K | Command palette |\n| ⌘N | New pad |\n| ⌘⇧F | Full-text search |\n| ⌘⇧G | Knowledge graph |\n| ⌘T | Today's daily note |\n| ⌘⇧N | Quick capture → Scratch |\n| ⌘/ | All shortcuts |\n\n## Going further\n\n- **Templates** — **⌘N** offers meeting, project, retro, spec…\n- **Local AI** — summary, tags, suggested links, RAG, quiz, auto flashcards (via Ollama)\n- **Obsidian import** — imports Markdown notes and their folders (images and attachments not included)\n- **Themes** — 14 themes + a builder to create your own\n\n> [!IMPORTANT]\n> Your notes and your AI **never leave your machine**. Everything is local.\n\nHappy work in your Alcove"
   },
   "smartResearch": {
     "title": "Smart Research",
@@ -1676,7 +1723,17 @@
     "openHome": "Open home",
     "appTitle": "An error interrupted the display",
     "appBody": "Reload the page to continue. Recent changes may not have been saved; check their state after reloading.",
-    "reloadPage": "Reload the page"
+    "reloadPage": "Reload the page",
+    "conflictReread": "Could not re-read the document ({{status}}).",
+    "conflictNoDate": "The server version provides no modification date.",
+    "conflictProtect": "Could not protect the server version ({{status}}).",
+    "conflictChanged": "The document changed again. Try again after re-reading the server version.",
+    "conflictSaveDraft": "Could not save the draft ({{status}}).",
+    "serverVersionUnavailable": "Server version unavailable",
+    "restoreReload": "Restore done, but reloading failed ({{status}}).",
+    "restoreIncomplete": "Restore done, but the response is incomplete. Reload before editing the document.",
+    "folderCreate": "Could not create this folder",
+    "padsLoad": "Failed to fetch user pads."
   },
   "markdownViewer": {
     "placeholder": "Paste markdown or a URL (GitHub, raw…)",
@@ -1963,7 +2020,21 @@
     "notConfigured": "Workspace not configured",
     "notConfiguredHint": "Workspace management is not configured on this instance.",
     "stopVm": "Stop VM",
-    "startVm": "Start VM"
+    "startVm": "Start VM",
+    "msgLoading": "Loading workspace status…",
+    "msgLoadError": "Error loading workspace status. Please try again.",
+    "msgPending": "Your workspace is pending…",
+    "msgStarting": "Your workspace is starting…",
+    "msgStopping": "Your workspace is stopping…",
+    "msgStopped": "Your workspace is stopped. Start it again to continue.",
+    "msgFailed": "A workspace error occurred. Please check logs or try restarting.",
+    "msgCanceling": "Your workspace is being canceled…",
+    "msgCanceled": "Your workspace has been canceled.",
+    "msgDeleting": "Your workspace is being deleted…",
+    "msgDeleted": "Your workspace has been deleted.",
+    "msgStatus": "Workspace status: {{state}}",
+    "startError": "Failed to start workspace.",
+    "stopError": "Failed to stop workspace."
   },
   "embed": {
     "htmlEditor": "HTML Editor",
@@ -1987,7 +2058,8 @@
     "selectExample": "Select an example…",
     "searchLanguage": "Search for a language",
     "toggleLanguageList": "Toggle language list",
-    "noMatches": "No matches found"
+    "noMatches": "No matches found",
+    "htmlExampleButton": "Example Button"
   },
   "actionButton": {
     "terminal": "Terminal",

@@ -9,6 +9,7 @@ const render = (ui: ReactElement) => rtlRender(
 );
 import userEvent from '@testing-library/user-event';
 import AIPanel from './AIPanel';
+import i18n from '../i18n';
 
 // AIPanel is 950 LOC and orchestrates 5 subsystems (chat / RAG / memory /
 // generation / Ollama admin). Deeply testing every one is a session on its
@@ -137,7 +138,10 @@ describe('AIPanel', () => {
     await user.click(screen.getByRole('button', { name: /ai\.ragIndexCurrent/ }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('ai.indexedPad');
-    expect(fetchMock).toHaveBeenCalledWith('/api/ai/rag/indexable-text/qa-pad', { credentials: 'include' });
+    expect(fetchMock).toHaveBeenCalledWith('/api/ai/rag/indexable-text/qa-pad', {
+      credentials: 'include',
+      headers: { 'Accept-Language': i18n.language },
+    });
     const indexCall = fetchMock.mock.calls.find(([input]) => String(input) === '/api/ai/rag/index-chunks');
     expect(indexCall).toBeDefined();
     expect(JSON.parse(String(indexCall?.[1]?.body))).toMatchObject({

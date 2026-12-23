@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SharingPolicy, usePadTabs } from './usePadTabs';
+import i18n from '../i18n';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -82,7 +83,7 @@ describe('usePadTabs pad creation', () => {
     expect(tempId).toMatch(/^temp-/);
     expect(result.current.folders).toEqual(['Projects']);
     expect(JSON.parse(String(fetchMock.mock.calls.find(([url]) => String(url) === '/api/pad/new')?.[1]?.body)))
-      .toEqual({ pad_type: 'document', display_name: 'New document' });
+      .toEqual({ pad_type: 'document', locale: i18n.language, display_name: 'New document' });
 
     serverPads.push(createdPad);
     await act(async () => {
@@ -220,7 +221,7 @@ describe('usePadTabs pad creation', () => {
     await waitFor(() => expect(result.current.tabs.map(tab => tab.id)).toEqual(['pad-existing']));
     await act(async () => { await result.current.createNewDocumentAsync(); });
     const body = JSON.parse(String(fetchMock.mock.calls.find(([url]) => String(url) === '/api/pad/new')?.[1]?.body));
-    expect(body).toEqual({ pad_type: 'document', display_name: 'New document', workspace_id: 'ws-42' });
+    expect(body).toEqual({ pad_type: 'document', locale: i18n.language, display_name: 'New document', workspace_id: 'ws-42' });
     unmount();
     queryClient.clear();
   });
@@ -245,7 +246,7 @@ describe('usePadTabs pad creation', () => {
     await waitFor(() => expect(result.current.tabs.map(tab => tab.id)).toEqual(['pad-existing']));
     await act(async () => { await result.current.createDocumentWithTitleAsync('Idée marmotte'); });
     const body = JSON.parse(String(fetchMock.mock.calls.find(([url]) => String(url) === '/api/pad/new')?.[1]?.body));
-    expect(body).toEqual({ pad_type: 'document', display_name: 'Idée marmotte', workspace_id: 'ws-42' });
+    expect(body).toEqual({ pad_type: 'document', locale: i18n.language, display_name: 'Idée marmotte', workspace_id: 'ws-42' });
     expect(result.current.selectedTabId).toBe('pad-created');
     expect(result.current.tabs.find(tab => tab.id === 'pad-created')?.title).toBe('Idée marmotte');
     unmount();
@@ -420,6 +421,7 @@ describe('usePadTabs folder creation (#346)', () => {
     ));
     expect(body).toEqual({
       pad_type: 'canvas',
+      locale: i18n.language,
       display_name: 'Drawing page',
       folder: 'Projects',
       workspace_id: 'ws-home',

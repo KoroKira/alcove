@@ -11,17 +11,25 @@ form. No gradient, no glow, no SaaS decoration.
   template is copied, so login, password reset, invitation password choice,
   OTP, TOTP enrolment and error/info pages keep the upstream Keycloak markup
   and behaviour. Per-page subtitles key off `body[data-page-id]`.
-- `login/messages/messages_fr.properties` — wording overrides ("tu", plain
-  tool language) on top of the upstream French bundle.
+- `login/messages/messages_fr.properties`, `messages_en.properties` and
+  `messages_es.properties` — wording overrides ("tu" in fr/es, plain tool
+  language) on top of the upstream bundles. The three files carry exactly
+  the same keys; the guard test pins that parity.
 - `login/resources/img/arch.svg` — same geometry as
   `src/frontend/public/favicon.svg`; `favicon.ico` embeds the existing
   frontend PNG favicon.
 
 The realm side lives in `deploy/keycloak/alcove-realm.json`: `displayName`,
-`loginTheme=alcove`, French-only locale (`internationalizationEnabled`,
-`supportedLocales=["fr"]`, `defaultLocale="fr"`). French-only is deliberate:
-the login surface is French, deterministically, whatever the browser sends.
-Reset e-mails follow the realm locale, so they are French too.
+`loginTheme=alcove`, locales fr/en/es (`internationalizationEnabled`,
+`supportedLocales=["fr","en","es"]`, `defaultLocale="fr"`). The app
+propagates its UI language to the login page as the OIDC `ui_locales`
+parameter (`/api/auth/login?lang=…`, validated server-side); without it,
+Keycloak falls back to the browser language, then to French. App languages
+de and zh-CN are propagated too, but they are not realm locales, so the
+login surface falls back to French for them. There is no Alcove e-mail
+theme: reset e-mails use the upstream templates, in the user's Keycloak
+`locale` attribute when one is set (invitation acceptance sets it from the
+invitee's language, fr/en/es only), otherwise in French.
 `resetPasswordAllowed` is not managed here: it is enabled with SMTP by
 `scripts/install.sh`, and must stay off where no SMTP is configured.
 
@@ -42,8 +50,11 @@ Reset e-mails follow the realm locale, so they are French too.
    Order matters for cleanliness, not safety: if `loginTheme=alcove` is set
    before the theme is mounted, Keycloak logs a warning and falls back to
    the default theme; it does not break login.
-4. Verify: open the login page (French, violet, top bar), sign in, request a
-   password reset, and check the reset e-mail arrives in French.
+4. Verify: open the login page (violet, top bar) in French, then through
+   the app with the UI language set to English and to Spanish
+   (`ui_locales=en` / `ui_locales=es` on the Keycloak URL), sign in, request
+   a password reset, and check the reset e-mail language matches the
+   account's `locale` attribute (French when unset).
 
 ## Rollback
 
@@ -55,6 +66,7 @@ restart Keycloak. No data migration is involved.
 
 On a Keycloak upgrade, re-check the `pf-v5-*` class names and the
 `data-page-id` values used in `alcove.css`, and the message keys in
-`messages_fr.properties`, against the new `keycloak.v2` theme. The guard
+`messages_fr.properties` / `messages_en.properties` /
+`messages_es.properties`, against the new `keycloak.v2` theme. The guard
 test `src/backend/tests/test_keycloak_login_theme.py` pins the wiring
 (theme files, realm settings, compose mounts, no gradient/glow).

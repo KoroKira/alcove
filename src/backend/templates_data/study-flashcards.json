@@ -25,6 +25,16 @@
     "format": "markdown",
     "content": "# Réviser efficacement\n\n## Le principe\nRelire ne suffit pas : il faut **se tester**. Chaque carte ci-dessous pose une question ; réponds de mémoire avant de retourner la carte. Les cartes ratées reviennent plus vite, les cartes sues s'espacent (algorithme FSRS).\n\n## Routine conseillée\n- [ ] 10 minutes chaque matin, avant le téléphone\n- [ ] Une carte = une seule idée, question précise\n- [ ] Réponse courte : si elle tient en une phrase, elle se retient\n- [ ] Ajouter ses propres cartes après chaque cours, le jour même\n\n## Mes cartes\nLes 8 cartes de ce modèle sont déjà dans ta file de révision. Remplace-les progressivement par celles de tes cours : question d'un côté, réponse de l'autre, source notée.\n\n## Erreurs fréquentes\n- Cartes trop longues qui testent trois idées à la fois\n- Réponses copiées du cours mot pour mot\n- Réviser seulement la veille : l'espacement fait le travail, pas la quantité\n"
   },
+  "data_i18n": {
+    "en": {
+      "format": "markdown",
+      "content": "# Study effectively\n\n## The principle\nRereading is not enough: you have to **test yourself**. Each card below asks a question; answer from memory before flipping the card. Missed cards come back sooner, known cards spread out (FSRS algorithm).\n\n## Suggested routine\n- [ ] 10 minutes every morning, before the phone\n- [ ] One card = one single idea, a precise question\n- [ ] Short answer: if it fits in one sentence, it sticks\n- [ ] Add your own cards after each class, the same day\n\n## My cards\nThe 8 cards from this template are already in your review queue. Gradually replace them with cards from your classes: question on one side, answer on the other, source noted.\n\n## Common mistakes\n- Cards that are too long and test three ideas at once\n- Answers copied word for word from the course\n- Studying only the night before: spacing does the work, not volume\n"
+    },
+    "es": {
+      "format": "markdown",
+      "content": "# Estudiar con eficacia\n\n## El principio\nReleer no basta: hay que **ponerse a prueba**. Cada tarjeta de abajo plantea una pregunta; responde de memoria antes de darle la vuelta. Las tarjetas falladas vuelven antes, las sabidas se espacian (algoritmo FSRS).\n\n## Rutina recomendada\n- [ ] 10 minutos cada mañana, antes del teléfono\n- [ ] Una tarjeta = una sola idea, pregunta precisa\n- [ ] Respuesta corta: si cabe en una frase, se retiene\n- [ ] Añadir tus propias tarjetas después de cada clase, el mismo día\n\n## Mis tarjetas\nLas 8 tarjetas de esta plantilla ya están en tu cola de repaso. Sustitúyelas poco a poco por las de tus clases: pregunta por un lado, respuesta por el otro, fuente anotada.\n\n## Errores frecuentes\n- Tarjetas demasiado largas que prueban tres ideas a la vez\n- Respuestas copiadas de la clase palabra por palabra\n- Estudiar solo la víspera: el espaciado hace el trabajo, no la cantidad\n"
+    }
+  },
   "flashcards": [
     {
       "question": "Pourquoi se tester vaut-il mieux que relire son cours ?",
@@ -58,5 +68,75 @@
       "question": "Que noter avec chaque carte pour pouvoir vérifier ?",
       "answer": "La source (cours, page, pad) afin de retrouver le contexte en cas de doute."
     }
-  ]
+  ],
+  "flashcards_i18n": {
+    "en": [
+      {
+        "question": "Why is testing yourself better than rereading your course notes?",
+        "answer": "Active recall forces retrieval from memory, which strengthens the trace far more than passive rereading."
+      },
+      {
+        "question": "What does FSRS do when you miss a card?",
+        "answer": "It shortens the interval: the card comes back sooner, until it is known stably."
+      },
+      {
+        "question": "What is the golden rule for writing a flashcard?",
+        "answer": "One card = one single idea, with a precise question and a short answer."
+      },
+      {
+        "question": "When should you create the cards for a class?",
+        "answer": "The same day, while the class is still fresh, rephrasing in your own words."
+      },
+      {
+        "question": "Why space out reviews instead of concentrating them all?",
+        "answer": "Partial forgetting between two sessions makes recall more effortful and therefore more durable."
+      },
+      {
+        "question": "How much daily review is enough to get started?",
+        "answer": "About 10 minutes a day, every day, beats one long weekly session."
+      },
+      {
+        "question": "What flaw makes a card ineffective?",
+        "answer": "Testing several ideas at once: you no longer know what is known and what is not."
+      },
+      {
+        "question": "What should you note with each card so you can check it?",
+        "answer": "The source (course, page, pad) so you can find the context again if in doubt."
+      }
+    ],
+    "es": [
+      {
+        "question": "¿Por qué ponerse a prueba vale más que releer los apuntes?",
+        "answer": "El recuerdo activo fuerza la recuperación en memoria, lo que refuerza la huella mucho más que la relectura pasiva."
+      },
+      {
+        "question": "¿Qué hace FSRS cuando fallas una tarjeta?",
+        "answer": "Acorta el intervalo: la tarjeta vuelve antes, hasta saberla de forma estable."
+      },
+      {
+        "question": "¿Cuál es la regla de oro para escribir una flashcard?",
+        "answer": "Una tarjeta = una sola idea, con una pregunta precisa y una respuesta corta."
+      },
+      {
+        "question": "¿Cuándo hay que crear las tarjetas de una clase?",
+        "answer": "El mismo día, mientras la clase aún está fresca, reformulando con tus palabras."
+      },
+      {
+        "question": "¿Por qué espaciar los repasos en vez de concentrarlos todos?",
+        "answer": "El olvido parcial entre dos sesiones hace el recuerdo más esforzado y, por tanto, más duradero."
+      },
+      {
+        "question": "¿Cuánto repaso diario basta para empezar?",
+        "answer": "Unos 10 minutos al día, todos los días, valen más que una larga sesión semanal."
+      },
+      {
+        "question": "¿Qué defecto hace ineficaz una tarjeta?",
+        "answer": "Probar varias ideas a la vez: ya no sabes qué sabes y qué no."
+      },
+      {
+        "question": "¿Qué anotar con cada tarjeta para poder verificarla?",
+        "answer": "La fuente (clase, página, pad) para recuperar el contexto en caso de duda."
+      }
+    ]
+  }
 }

@@ -11,8 +11,15 @@ the community can submit one by PR without touching code. Each file:
       "description": {"fr": "...", "en": "...", ...},
       "tags": ["projet"],
       "data": { ... pad content, same shape as pads.data ... },
-      "flashcards": [{"question": "...", "answer": "..."}]   // optional
+      "data_i18n": {"en": { ... }, "es": { ... }},            // optional
+      "flashcards": [{"question": "...", "answer": "..."}],   // optional
+      "flashcards_i18n": {"en": [...], "es": [...]}           // optional
     }
+
+``data`` / ``flashcards`` are the French reference content;
+``data_i18n`` / ``flashcards_i18n`` carry the same shape in other
+locales (en/es for the shipped templates). Locales without a
+variant fall back to the French content.
 
 Cloning deep-copies the data, substitutes ``{{today}}`` / ``{{today+14d}}``
 / ``{{today-7d}}`` placeholders (so Gantt dates and due dates start at
@@ -88,6 +95,33 @@ def validate_template(raw: Any, source: str = "<template>") -> dict:
         for c in cards
     ):
         raise TemplateError(f"{source}: flashcards need question/answer pairs")
+    data_i18n = raw.get("data_i18n", {})
+    if not isinstance(data_i18n, dict) or not all(
+        locale in LOCALES
+        and isinstance(variant, dict)
+        and variant
+        for locale, variant in data_i18n.items()
+    ):
+        raise TemplateError(
+            f"{source}: data_i18n must map locales to non-empty objects"
+        )
+    cards_i18n = raw.get("flashcards_i18n", {})
+    if not isinstance(cards_i18n, dict) or not all(
+        locale in LOCALES
+        and isinstance(variant, list)
+        and len(variant) == len(cards)
+        and all(
+            isinstance(c, dict)
+            and isinstance(c.get("question"), str) and c["question"].strip()
+            and isinstance(c.get("answer"), str) and c["answer"].strip()
+            for c in variant
+        )
+        for locale, variant in cards_i18n.items()
+    ):
+        raise TemplateError(
+            f"{source}: flashcards_i18n must map locales to "
+            "question/answer lists matching flashcards"
+        )
     return raw
 
 
@@ -123,10 +157,29 @@ def get_template(template_id: str) -> Optional[dict]:
     return None
 
 
-def preview_lines(tpl: dict, limit: int = 5) -> list[str]:
+def localized_data(tpl: dict, locale: str = "fr") -> dict:
+    """Pad content in ``locale`` (``data_i18n`` variant, else French)."""
+    variants = tpl.get("data_i18n") or {}
+    variant = variants.get(locale) or variants.get(locale.split("-")[0])
+    if isinstance(variant, dict) and variant:
+        return variant
+    return tpl.get("data") or {}
+
+
+def localized_flashcards(tpl: dict, locale: str = "fr") -> list[dict]:
+    """Flashcards in ``locale`` (``flashcards_i18n``, else French)."""
+    variants = tpl.get("flashcards_i18n") or {}
+    variant = variants.get(locale) or variants.get(locale.split("-")[0])
+    if isinstance(variant, list) and variant:
+        return variant
+    return tpl.get("flashcards", [])
+
+
+def preview_lines(tpl: dict, locale: str = "fr", limit: int = 5) -> list[str]:
     """Real-content miniature lines for the gallery card (anti-slop:
-    show what is actually inside, not a decorative tile)."""
-    data = tpl.get("data") or {}
+    show what is actually inside, not a decorative tile), in the
+    same locale the clone would materialise."""
+    data = localized_data(tpl, locale)
     lines: list[str] = []
     pad_type = tpl.get("pad_type")
     if pad_type == "document":
@@ -168,7 +221,7 @@ def preview_lines(tpl: dict, limit: int = 5) -> list[str]:
             for e in data.get("elements", [])
             if isinstance(e, dict) and e.get("type") == "text" and e.get("text")
         )
-    for card in tpl.get("flashcards", [])[:2]:
+    for card in localized_flashcards(tpl, locale)[:2]:
         lines.append(f"? {card['question']}")
     return [line[:90] for line in lines if line.strip()][:limit]
 
@@ -182,7 +235,7 @@ def public_template(tpl: dict, locale: str = "fr") -> dict:
         "title": _localized(tpl.get("title"), locale),
         "description": _localized(tpl.get("description"), locale),
         "tags": list(tpl.get("tags", [])),
-        "preview": preview_lines(tpl),
+        "preview": preview_lines(tpl, locale),
         "flashcard_count": len(tpl.get("flashcards", [])),
     }
 
@@ -227,14 +280,17 @@ def _remap_ids(value: Any, mapping: dict[str, str]) -> Any:
     return value
 
 
-def materialize(tpl: dict, today: Optional[date] = None) -> dict:
+def materialize(
+    tpl: dict, locale: str = "fr", today: Optional[date] = None
+) -> dict:
     """A fresh, fully independent copy of the template's pad content.
 
-    Deep copy + date substitution + id regeneration. Mutating the result
-    can never affect the template or another clone.
+    Deep copy of the ``locale`` variant (French fallback) + date
+    substitution + id regeneration. Mutating the result can never
+    affect the template or another clone.
     """
     today = today or date.today()
-    data = _substitute_dates(copy.deepcopy(tpl["data"]), today)
+    data = _substitute_dates(copy.deepcopy(localized_data(tpl, locale)), today)
     ids: set[str] = set()
     _collect_ids(data, ids)
     mapping = {old: f"{old}-{uuid.uuid4().hex[:8]}" for old in ids}

@@ -23,5 +23,15 @@
   "data": {
     "format": "markdown",
     "content": "# Revue hebdomadaire — semaine du {{today}}\n\n## Fait cette semaine\n- \n- \n- \n\n## Appris\n- Une chose technique :\n- Une chose sur ma façon de travailler :\n\n## Bloqué / en attente\n| Blocage | Depuis | Qui peut débloquer | Relance prévue |\n|---------|--------|--------------------|----------------|\n|         |        |                    |                |\n\n## Chiffres de la semaine\n- Pads créés / mis à jour :\n- Cartes révisées :\n- Heures sur le projet principal :\n\n## Les 3 priorités de la semaine prochaine\n1. [ ]\n2. [ ]\n3. [ ]\n\n## À arrêter / déléguer / automatiser\n- \n"
+  },
+  "data_i18n": {
+    "en": {
+      "format": "markdown",
+      "content": "# Weekly review — week of {{today}}\n\n## Done this week\n- \n- \n- \n\n## Learned\n- One technical thing:\n- One thing about how I work:\n\n## Blocked / waiting\n| Blocker | Since | Who can unblock | Planned follow-up |\n|---------|-------|-----------------|-------------------|\n|         |       |                 |                   |\n\n## This week's numbers\n- Pads created / updated:\n- Cards reviewed:\n- Hours on the main project:\n\n## Next week's 3 priorities\n1. [ ]\n2. [ ]\n3. [ ]\n\n## To stop / delegate / automate\n- \n"
+    },
+    "es": {
+      "format": "markdown",
+      "content": "# Revisión semanal — semana del {{today}}\n\n## Hecho esta semana\n- \n- \n- \n\n## Aprendido\n- Una cosa técnica:\n- Una cosa sobre mi forma de trabajar:\n\n## Bloqueado / en espera\n| Bloqueo | Desde | Quién puede desbloquear | Seguimiento previsto |\n|---------|-------|-------------------------|----------------------|\n|         |       |                         |                      |\n\n## Cifras de la semana\n- Pads creados / actualizados:\n- Tarjetas repasadas:\n- Horas en el proyecto principal:\n\n## Las 3 prioridades de la semana que viene\n1. [ ]\n2. [ ]\n3. [ ]\n\n## Para dejar / delegar / automatizar\n- \n"
+    }
   }
 }

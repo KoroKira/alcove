@@ -363,7 +363,29 @@
     "backlinks": "Liens entrants ({{count}})",
     "clipPrompt": "URL de la page à clipper (article, doc, README GitHub…)",
     "clipTitle": "Clipper une page web en Markdown",
-    "clipFailed": "Impossible de clipper cette page."
+    "clipFailed": "Impossible de clipper cette page.",
+    "slashMermaid": "Diagramme Mermaid",
+    "slashMermaidStart": "Début",
+    "slashMermaidEnd": "Fin",
+    "slashTable": "Tableau",
+    "slashColumn": "Colonne {{n}}",
+    "slashFlashcard": "Carte Q:/A:",
+    "slashQuestion": "question",
+    "slashAnswer": "réponse",
+    "slashNote": "Callout Note",
+    "slashTip": "Callout Astuce",
+    "slashWarning": "Callout Attention",
+    "slashCalloutText": "texte",
+    "slashCode": "Bloc de code",
+    "slashTodo": "Case à cocher",
+    "slashTodoItem": "tâche",
+    "slashHeading": "Titre {{n}}",
+    "slashHeadingText": "Titre",
+    "slashWikilink": "Lien vers un pad",
+    "slashWikilinkTarget": "nom-du-pad",
+    "slashKatex": "Formule mathématique",
+    "slashDivider": "Séparateur",
+    "slashDate": "Date d'aujourd'hui"
   },
   "pomodoro": {
     "work": "Focus",
@@ -442,7 +464,28 @@
     "padType_gantt": "Gantt",
     "padType_database": "Base de données",
     "padType_canvas": "Page de dessin",
-    "padType_latex": "LaTeX"
+    "padType_latex": "LaTeX",
+    "meeting_content": "# Réunion — {{date}}\n\n## Participants\n-\n\n## Ordre du jour\n1.\n2.\n3.\n\n## Notes & décisions\n\n> [!NOTE]\n> Ajoutez vos notes ici\n\n## Actions\n- [ ]\n",
+    "project_content": "# Nom du projet\n\n## Objectif\n> Quelle est la mission principale de ce projet ?\n\n## Jalons\n| Étape | Description | Échéance | Statut |\n|-------|-------------|----------|--------|\n| M1    |             |          |     |\n| M2    |             |          | ⏳     |\n\n## Risques\n| Risque | Probabilité | Impact | Mitigation |\n|--------|-------------|--------|------------|\n|        | Moyen       | Haut   |            |\n\n## Ressources\n-\n\n## Notes\n",
+    "daily_content": "# Daily — {{date}}\n\n## Hier\n-\n\n## Aujourd'hui\n-\n\n## Blocages\n-\n",
+    "retro_content": "# Rétrospective — {{date}}\n\n## Ce qui a bien marché -\n\n## À améliorer -\n\n## À arrêter -\n\n## Actions pour le prochain sprint\n- [ ]\n",
+    "spec_content": "# Spécification — [Titre]\n\n## Contexte\n> Pourquoi ce projet/feature est-il nécessaire ?\n\n## Exigences fonctionnelles\n1.\n2.\n\n## Exigences non-fonctionnelles\n- Performance :\n- Sécurité :\n- Scalabilité :\n\n## Critères d'acceptation\n- [ ]\n- [ ]\n\n## Hors périmètre\n-\n\n## Références\n-\n",
+    "canvas_participants": "Participants",
+    "canvas_agenda": "Ordre du jour",
+    "canvas_notes": "Notes",
+    "canvas_actions": "Actions",
+    "canvas_central_idea": "Idée centrale",
+    "canvas_branch": "Axe {{n}}",
+    "canvas_todo": "À faire",
+    "canvas_doing": "En cours",
+    "canvas_done": "Terminé",
+    "canvas_task": "Tâche {{n}}",
+    "canvas_frontend": "Frontend",
+    "canvas_api_gateway": "API / Gateway",
+    "canvas_backend": "Backend",
+    "canvas_db": "DB",
+    "canvas_cache": "Cache",
+    "canvas_auth": "Auth"
   },
   "auth": {
     "signIn": "Se connecter",
@@ -592,7 +635,9 @@
     "reviewMarkFailed": "Impossible d’enregistrer la relecture",
     "agentCreatedPad": "Créé par un agent",
     "automaticSuggestion": "Suggestion automatique, sans IA générative",
-    "suggestedByAi": "IA"
+    "suggestedByAi": "IA",
+    "modelsReadError": "Impossible de lire les modèles IA ({{status}})",
+    "noGenerationModel": "Aucun modèle de génération n'est installé (seulement un modèle d'embedding)."
   },
   "offline": "Hors ligne : les pads déjà ouverts restent lisibles, les modifications ne seront pas enregistrées avant le retour du réseau.",
   "gantt": {
@@ -1295,7 +1340,9 @@
     "tipQuickCapture": "Capture rapide vers le pad Scratch",
     "tipShortcuts": "Tous les raccourcis",
     "openGuide": "Ouvrir le guide de démarrage",
-    "exploreMyself": "Explorer par moi-même"
+    "exploreMyself": "Explorer par moi-même",
+    "guideTitle": "Guide Alcove",
+    "guide_content": "# Bienvenue dans Alcove\n\nCe pad est ton **guide de démarrage**. Il reste dans ta liste — reviens-y quand tu veux.\nModifie-le, casse-le, teste tout : c'est fait pour ça.\n\n> [!TIP]\n> Ouvre la palette de commandes avec **⌘K** (ou **Ctrl+K**) pour accéder à tout,\n> et tape **/** dans un document pour insérer un bloc (tableau, callout, formule…).\n\n## En 30 secondes\n\n1. **⌘N** → nouveau pad (page de dessin, document, kanban, gantt…)\n2. Dans un document, tape **/** pour les blocs, **[[** pour lier un autre pad\n3. **⌘K** ouvre la palette, **⌘/** affiche tous les raccourcis\n4. Le bouton **Assistant** en haut à droite de la page de dessin ouvre l'assistant IA (100 % local)\n\n---\n\n## Relier tes idées\n\nLe cœur d'Alcove : connecter tes pads entre eux.\n\n- **Wikilink** — écris `[[nom-du-pad]]` pour créer un lien. S'il apparaît en rouge,\n  c'est que le pad n'existe pas encore — crée-le et le lien s'active.\n- **Transclusion** — écris `![[nom-du-pad]]` pour **embarquer** le contenu d'un autre\n  pad directement ici (il se met à jour tout seul).\n- **Graphe** — **⌘⇧G** affiche la carte de tous tes liens.\n\nExemple de lien vivant (rouge tant que le pad n'existe pas) : [[mes-idées]]\n\n## Callouts\n\nMets en valeur une info avec `> [!TYPE]`. Types : NOTE, TIP, WARNING, IMPORTANT, CAUTION.\n\n> [!NOTE]\n> Une note neutre pour contextualiser.\n\n> [!WARNING]\n> Un avertissement pour ne pas te tromper.\n\n## Tâches & suivi d'habitudes\n\n- [ ] Une tâche à faire\n- [x] Une tâche terminée\n- [ ] Boire de l'eau :: habit\n\n> La ligne `… :: habit` se transforme en tracker 7 jours (coche chaque jour).\n\n## Flashcards (révision espacée)\n\nÉcris une paire `Q:` / `A:` et Alcove en fait une carte à réviser (algorithme SM-2,\ncomme Anki). Le **Flashcard Studio** regroupe toutes tes cartes.\n\nQ: Quel raccourci ouvre la palette de commandes ?\nA: ⌘K (ou Ctrl+K)\n\nQ: Comment lie-t-on deux pads ?\nA: Avec un wikilink : [[nom-du-pad]]\n\n## Maths\n\nFormule en ligne avec `$…$` : $e^{i\\pi} + 1 = 0$\n\nFormule en bloc avec `$$…$$` :\n\n$$\n\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}\n$$\n\n## Tableaux & diagrammes\n\n| Feature | Raccourci |\n|---------|-----------|\n| Palette | ⌘K |\n| Recherche | ⌘⇧F |\n| Graphe | ⌘⇧G |\n\nDiagrammes Mermaid (tape `/mermaid`) :\n\n```mermaid\nflowchart LR\n  Idée --> Note --> Projet --> Fait\n```\n\n---\n\n## Raccourcis à retenir\n\n| Raccourci | Action |\n|-----------|--------|\n| ⌘K | Palette de commandes |\n| ⌘N | Nouveau pad |\n| ⌘⇧F | Recherche plein-texte |\n| ⌘⇧G | Graphe de connaissances |\n| ⌘T | Daily note du jour |\n| ⌘⇧N | Capture rapide → Scratch |\n| ⌘/ | Tous les raccourcis |\n\n## Pour aller plus loin\n\n- **Templates** — **⌘N** propose réunion, projet, rétro, spec…\n- **IA locale** — résumé, tags, liens suggérés, RAG, quiz, flashcards auto (via Ollama)\n- **Import Obsidian** — importe les notes Markdown et leurs dossiers (images et pièces jointes non incluses)\n- **Thèmes** — 14 thèmes + un builder pour créer le tien\n\n> [!IMPORTANT]\n> Tes notes et ton IA **ne quittent jamais ta machine**. Tout est local.\n\nBon travail dans ton Alcove"
   },
   "smartResearch": {
     "title": "Smart Research",
@@ -1676,7 +1723,17 @@
     "openHome": "Ouvrir l’accueil",
     "appTitle": "Une erreur a interrompu l'affichage",
     "appBody": "Recharge la page pour reprendre. Les dernières modifications peuvent ne pas avoir été enregistrées ; vérifie leur état après le rechargement.",
-    "reloadPage": "Recharger la page"
+    "reloadPage": "Recharger la page",
+    "conflictReread": "Impossible de relire le document ({{status}}).",
+    "conflictNoDate": "La version serveur ne fournit pas de date de modification.",
+    "conflictProtect": "Impossible de protéger la version serveur ({{status}}).",
+    "conflictChanged": "Le document a encore changé. Réessaie après avoir relu la version serveur.",
+    "conflictSaveDraft": "Impossible d'enregistrer le brouillon ({{status}}).",
+    "serverVersionUnavailable": "Version serveur indisponible",
+    "restoreReload": "Restauration effectuée, mais rechargement impossible ({{status}}).",
+    "restoreIncomplete": "Restauration effectuée, mais la réponse est incomplète. Réessaie le chargement avant de modifier le document.",
+    "folderCreate": "Impossible de créer ce dossier",
+    "padsLoad": "Impossible de charger vos pads."
   },
   "markdownViewer": {
     "placeholder": "Colle du markdown ou une URL (GitHub, raw…)",
@@ -1963,7 +2020,21 @@
     "notConfigured": "Workspace non configuré",
     "notConfiguredHint": "La gestion des workspaces n'est pas configurée sur cette instance.",
     "stopVm": "Arrêter la VM",
-    "startVm": "Démarrer la VM"
+    "startVm": "Démarrer la VM",
+    "msgLoading": "Chargement de l'état de l'espace de travail…",
+    "msgLoadError": "Erreur lors du chargement de l'état de l'espace de travail. Réessaie.",
+    "msgPending": "Ton espace de travail est en attente…",
+    "msgStarting": "Ton espace de travail démarre…",
+    "msgStopping": "Ton espace de travail s'arrête…",
+    "msgStopped": "Ton espace de travail est arrêté. Redémarre-le pour continuer.",
+    "msgFailed": "Une erreur d'espace de travail est survenue. Consulte les logs ou réessaie de redémarrer.",
+    "msgCanceling": "Ton espace de travail est en cours d'annulation…",
+    "msgCanceled": "Ton espace de travail a été annulé.",
+    "msgDeleting": "Ton espace de travail est en cours de suppression…",
+    "msgDeleted": "Ton espace de travail a été supprimé.",
+    "msgStatus": "État de l'espace de travail : {{state}}",
+    "startError": "Impossible de démarrer l'espace de travail.",
+    "stopError": "Impossible d'arrêter l'espace de travail."
   },
   "embed": {
     "htmlEditor": "Éditeur HTML",
@@ -1987,7 +2058,8 @@
     "selectExample": "Sélectionner un exemple…",
     "searchLanguage": "Rechercher un langage",
     "toggleLanguageList": "Afficher/masquer la liste des langages",
-    "noMatches": "Aucun résultat"
+    "noMatches": "Aucun résultat",
+    "htmlExampleButton": "Bouton d'exemple"
   },
   "actionButton": {
     "terminal": "Terminal",

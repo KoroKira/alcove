@@ -105,9 +105,10 @@ footer a:hover{color:var(--text)}
     <a href="#install" data-i18n="nav.install">Install</a>
     <a href="https://github.com/KoroKira/alcove">GitHub</a>
   </nav>
-  <div class="lang" role="group" aria-label="Language">
+  <div class="lang" role="group" aria-label="Language" data-i18n-aria="nav.langLabel">
     <button id="lang-en" aria-pressed="true">EN</button>
     <button id="lang-fr" aria-pressed="false">FR</button>
+    <button id="lang-es" aria-pressed="false">ES</button>
   </div>
 </div></header>
 
@@ -125,11 +126,11 @@ footer a:hover{color:var(--text)}
       <code id="install-cmd">git clone https://github.com/KoroKira/alcove.git &amp;&amp; cd alcove &amp;&amp; docker compose -f docker-compose.friends.yml up -d --build</code>
       <button class="copy" id="copy-btn" data-i18n="hero.copy">Copy</button>
     </div>
-    <div class="shot"><img src="../assets/mcp-agent.gif" alt="An AI agent writing a note in Alcove through MCP"></div>
+    <div class="shot"><img src="../assets/mcp-agent.gif" alt="An AI agent writing a note in Alcove through MCP" data-i18n-alt="alt.mcp"></div>
     <p class="caption" data-i18n="hero.caption">An agent files a note through the MCP server — it appears in the workspace, audited, with no delete tool.</p>
     <div class="shot"><picture>
       <source media="(prefers-color-scheme: light)" srcset="../assets/dashboard-light.png">
-      <img src="../assets/dashboard-dark.png" alt="Alcove dashboard">
+      <img src="../assets/dashboard-dark.png" alt="Alcove dashboard" data-i18n-alt="alt.dashboard">
     </picture></div>
   </div>
 
@@ -180,12 +181,12 @@ footer a:hover{color:var(--text)}
       <tbody>
         <tr><td data-i18n="c.self">Self-hosted / your data</td><td class="me"><span class="y">✓</span> MIT, Docker</td><td><span class="n">✗</span> SaaS</td><td><span class="p">~</span> <span data-i18n="c.sync">local files, paid sync</span></td><td><span class="y">✓</span></td></tr>
         <tr><td data-i18n="c.mcp">Native MCP for agents</td><td class="me"><span class="y">✓</span> <span data-i18n="c.scoped">scoped, audited, no delete</span></td><td><span class="p">~</span> <span data-i18n="c.hosted">hosted integrations</span></td><td><span class="p">~</span> <span data-i18n="c.plugins">community plugins</span></td><td><span class="n">✗</span></td></tr>
-        <tr><td data-i18n="c.canvas">Visual canvas</td><td class="me"><span class="y">✓</span> Excalidraw</td><td><span class="p">~</span> <span data-i18n="c.addons">whiteboard add-ons</span></td><td><span class="p">~</span> plugin</td><td><span class="y">✓</span></td></tr>
-        <tr><td data-i18n="c.plan">Kanban / Gantt / database</td><td class="me"><span class="y">✓</span> <span data-i18n="c.typed">typed pads</span></td><td><span class="y">✓</span></td><td><span class="p">~</span> plugins</td><td><span class="p">~</span> <span data-i18n="c.partial">partial</span></td></tr>
-        <tr><td data-i18n="c.study">LaTeX + FSRS flashcards</td><td class="me"><span class="y">✓</span> <span data-i18n="c.builtin">built in</span></td><td><span class="n">✗</span></td><td><span class="p">~</span> plugins</td><td><span class="n">✗</span></td></tr>
-        <tr><td data-i18n="c.ai">Local AI + RAG</td><td class="me"><span class="y">✓</span> Ollama</td><td><span class="n">✗</span> <span data-i18n="c.cloud">cloud AI</span></td><td><span class="p">~</span> plugins</td><td><span class="n">✗</span></td></tr>
+        <tr><td data-i18n="c.canvas">Visual canvas</td><td class="me"><span class="y">✓</span> Excalidraw</td><td><span class="p">~</span> <span data-i18n="c.addons">whiteboard add-ons</span></td><td><span class="p">~</span> <span data-i18n="c.plugin">plugin</span></td><td><span class="y">✓</span></td></tr>
+        <tr><td data-i18n="c.plan">Kanban / Gantt / database</td><td class="me"><span class="y">✓</span> <span data-i18n="c.typed">typed pads</span></td><td><span class="y">✓</span></td><td><span class="p">~</span> <span data-i18n="c.pluginPlural">plugins</span></td><td><span class="p">~</span> <span data-i18n="c.partial">partial</span></td></tr>
+        <tr><td data-i18n="c.study">LaTeX + FSRS flashcards</td><td class="me"><span class="y">✓</span> <span data-i18n="c.builtin">built in</span></td><td><span class="n">✗</span></td><td><span class="p">~</span> <span data-i18n="c.pluginPlural">plugins</span></td><td><span class="n">✗</span></td></tr>
+        <tr><td data-i18n="c.ai">Local AI + RAG</td><td class="me"><span class="y">✓</span> Ollama</td><td><span class="n">✗</span> <span data-i18n="c.cloud">cloud AI</span></td><td><span class="p">~</span> <span data-i18n="c.pluginPlural">plugins</span></td><td><span class="n">✗</span></td></tr>
         <tr><td data-i18n="c.eco">Plugin ecosystem</td><td class="me"><span class="n">✗</span> <span data-i18n="c.young">young</span></td><td><span class="y">✓</span></td><td><span class="y">✓</span> <span data-i18n="c.huge">huge</span></td><td><span class="n">✗</span></td></tr>
-        <tr><td data-i18n="c.collab">Real-time collaboration</td><td class="me"><span class="p">~</span> canvas sync, younger</td><td><span class="y">✓</span> <span data-i18n="c.mature">mature</span></td><td><span class="p">~</span> <span data-i18n="c.limited">limited</span></td><td><span class="p">~</span></td></tr>
+        <tr><td data-i18n="c.collab">Real-time collaboration</td><td class="me"><span class="p">~</span> <span data-i18n="c.canvasSync">canvas sync, younger</span></td><td><span class="y">✓</span> <span data-i18n="c.mature">mature</span></td><td><span class="p">~</span> <span data-i18n="c.limited">limited</span></td><td><span class="p">~</span></td></tr>
       </tbody>
     </table>
   </section>
@@ -194,10 +195,10 @@ footer a:hover{color:var(--text)}
     <h2 data-i18n="gallery.title">A look inside</h2>
     <p class="lead" data-i18n="gallery.lead">Command palette, themed canvas, kanban and a real mobile layout.</p>
     <div class="gallery">
-      <figure><img src="../assets/command-palette.png" alt="Command palette"><figcaption data-i18n="g.palette">Command palette (Cmd/Ctrl+K)</figcaption></figure>
-      <figure><img src="../assets/canvas-themes.png" alt="Canvas themes"><figcaption data-i18n="g.canvas">Canvas, themed per workspace theme</figcaption></figure>
-      <figure><img src="../assets/kanban.png" alt="Kanban pad"><figcaption data-i18n="g.kanban">Kanban pad</figcaption></figure>
-      <figure><img src="../assets/mobile-dashboard.png" alt="Alcove on mobile"><figcaption data-i18n="g.mobile">Mobile dashboard</figcaption></figure>
+      <figure><img src="../assets/command-palette.png" alt="Command palette" data-i18n-alt="alt.palette"><figcaption data-i18n="g.palette">Command palette (Cmd/Ctrl+K)</figcaption></figure>
+      <figure><img src="../assets/canvas-themes.png" alt="Canvas themes" data-i18n-alt="alt.canvas"><figcaption data-i18n="g.canvas">Canvas, themed per workspace theme</figcaption></figure>
+      <figure><img src="../assets/kanban.png" alt="Kanban pad" data-i18n-alt="alt.kanban"><figcaption data-i18n="g.kanban">Kanban pad</figcaption></figure>
+      <figure><img src="../assets/mobile-dashboard.png" alt="Alcove on mobile" data-i18n-alt="alt.mobile"><figcaption data-i18n="g.mobile">Mobile dashboard</figcaption></figure>
     </div>
   </section>
 
@@ -260,33 +261,113 @@ const FR = {
   "g.palette":"Palette de commandes (Cmd/Ctrl+K)","g.canvas":"Canvas, accordé au thème","g.kanban":"Pad kanban","g.mobile":"Dashboard mobile",
   "final.title":"Offrez un foyer à vos agents.","final.lead":"Une commande Docker pour essayer en local, sans compte. Licence MIT — une star aide les autres gardiens d'agents à le trouver.",
   "invite.title":"Demander une invitation","invite.lead":"Alcove est sur invitation uniquement. Dis-nous qui tu es ; si c'est accepté, tu recevras un lien d'invitation à usage unique.","invite.email":"Email","invite.message":"Pourquoi Alcove ? (court)","invite.send":"Envoyer la demande","final.cta1":"Alcove sur GitHub","final.cta2":"Lire le guide MCP",
-  "footer.line":"Alcove — fork durci de pad.ws, licence MIT.","footer.setup":"Guide d'installation","footer.mcp":"Guide MCP","footer.demo":"Démo en lecture seule"
+  "footer.line":"Alcove — fork durci de pad.ws, licence MIT.","footer.setup":"Guide d'installation","footer.mcp":"Guide MCP","footer.demo":"Démo en lecture seule",
+  "nav.langLabel":"Langue",
+  "meta.title":"Alcove — L'espace de travail visuel où vos agents IA peuvent vraiment travailler",
+  "meta.description":"Canvas, docs Markdown, kanban, Gantt, LaTeX et flashcards FSRS — auto-hébergé, IA locale via Ollama, serveur MCP natif pour vos agents. MIT.",
+  "meta.ogDescription":"L'espace de travail visuel où vos agents IA peuvent vraiment travailler. Auto-hébergé, MIT, MCP natif.",
+  "alt.mcp":"Un agent IA écrivant une note dans Alcove via MCP","alt.dashboard":"Dashboard Alcove","alt.palette":"Palette de commandes","alt.canvas":"Thèmes du canvas","alt.kanban":"Pad kanban","alt.mobile":"Alcove sur mobile",
+  "c.plugin":"plugin","c.pluginPlural":"plugins","c.canvasSync":"sync canvas, plus jeune",
+  "hero.copied":"Copié ✓",
+  "invite.received":"Demande reçue. Si elle est acceptée, une invitation sera envoyée.","invite.checkEmail":"Vérifiez votre email et réessayez.","invite.networkError":"Erreur réseau, réessayez."
 };
-const EN = {};
+const ES = {
+  "nav.features":"Funciones","nav.agents":"Agentes y MCP","nav.compare":"Comparación","nav.install":"Instalar",
+  "hero.badge":"Autoalojado · MIT · MCP nativo",
+  "hero.title1":"El espacio de trabajo visual donde tus","hero.title2":"agentes de IA","hero.title3":"pueden trabajar de verdad.",
+  "hero.sub":"Canvas, documentos Markdown, kanban, Gantt, LaTeX y tarjetas FSRS: autoalojado, con IA local mediante Ollama y un servidor MCP nativo para que Claude, Codex o tus propios agentes busquen, lean, escriban y organicen tus notas. Claves con alcance limitado, auditoría completa y, deliberadamente, ninguna herramienta de borrado.",
+  "hero.cta1":"Abrir la app","hero.cta2":"Estrella en GitHub","hero.cta3":"Abrir la demo de solo lectura","hero.copy":"Copiar",
+  "hero.caption":"Un agente archiva una nota mediante el servidor MCP: aparece en el espacio de trabajo, auditada, sin herramienta de borrado.",
+  "features.title":"Todo en una alcoba","features.lead":"Pads con tipo en lugar de una página sin fin. Visual cuando piensas en visual, estructurado cuando planificas, siempre buscable.",
+  "f.canvas.t":"Canvas","f.canvas.d":"Tableros Excalidraw acorde a tu tema, dibujos nunca recoloreados a tus espaldas.",
+  "f.docs.t":"Documentos y wikilinks","f.docs.d":"Markdown con [[wikilinks]], transclusión, vista de grafo, callouts, KaTeX y plantillas.",
+  "f.plan.t":"Kanban, Gantt, base de datos","f.plan.d":"Pads de planificación con campos, prioridades, dependencias y cronogramas: integrados, no plugins.",
+  "f.study.t":"LaTeX y tarjetas","f.study.d":"Compilación LaTeX aislada y repetición espaciada FSRS, pensados para estudiantes e investigadores.",
+  "f.ai.t":"IA local","f.ai.d":"Chat con citas, resúmenes, cuestionarios y búsqueda RAG híbrida mediante Ollama, en tu máquina.",
+  "f.self.t":"Autoalojado","f.self.d":"Tus datos en tu servidor. OIDC con Keycloak, copias con restauración verificada, licencia MIT.",
+  "agents.title":"Agentes primero: MCP nativo","agents.lead":"Apunta cualquier cliente MCP a tu instancia. Nueve herramientas de privilegio mínimo y ninguna forma de que un agente borre o sobrescriba tu contenido.",
+  "agents.li1":"<strong>Claves con alcance y revocables</strong>: una por agente, primero solo lectura.",
+  "agents.li2":"<strong>Bloqueo optimista y versionado</strong>: los conflictos releen, nunca aplastan.",
+  "agents.li3":"<strong>Auditoría completa</strong>: cada edición de un agente es trazable.",
+  "agents.li4":"<strong>Sin herramienta de borrado</strong>: por diseño, no por olvido.",
+  "compare.title":"Comparación","compare.lead":"Versión honesta: los demás ganan donde ganan.",
+  "c.self":"Autoalojado / tus datos","c.sync":"archivos locales, sincronización de pago","c.mcp":"MCP nativo para agentes","c.scoped":"con alcance, auditado, sin borrado","c.hosted":"integraciones alojadas","c.plugins":"plugins de la comunidad","c.canvas":"Canvas visual","c.addons":"pizarras como complemento","c.plan":"Kanban / Gantt / base de datos","c.typed":"pads con tipo","c.partial":"parcial","c.study":"LaTeX + tarjetas FSRS","c.builtin":"integrados","c.ai":"IA local + RAG","c.cloud":"IA en la nube","c.eco":"Ecosistema de plugins","c.young":"joven","c.huge":"enorme","c.collab":"Colaboración en tiempo real","c.mature":"madura","c.limited":"limitada",
+  "gallery.title":"Un vistazo dentro","gallery.lead":"Paleta de comandos, canvas con temas, kanban y un diseño móvil de verdad.",
+  "g.palette":"Paleta de comandos (Cmd/Ctrl+K)","g.canvas":"Canvas, acorde al tema del espacio","g.kanban":"Pad kanban","g.mobile":"Panel móvil",
+  "final.title":"Dale un hogar a tus agentes.","final.lead":"Un comando de Docker para probarlo en local, sin cuenta. Licencia MIT: una estrella ayuda a otros guardianes de agentes a encontrarlo.",
+  "invite.title":"Solicitar una invitación","invite.lead":"Alcove es solo con invitación. Cuéntanos quién eres; si se acepta, recibirás un enlace de invitación de un solo uso.","invite.email":"Correo","invite.message":"¿Por qué Alcove? (breve)","invite.send":"Enviar solicitud","final.cta1":"Alcove en GitHub","final.cta2":"Leer la guía MCP",
+  "footer.line":"Alcove: fork reforzado de pad.ws, licencia MIT.","footer.setup":"Guía de instalación","footer.mcp":"Guía MCP","footer.demo":"Demo de solo lectura",
+  "nav.langLabel":"Idioma",
+  "meta.title":"Alcove — El espacio de trabajo visual donde tus agentes de IA pueden trabajar de verdad",
+  "meta.description":"Canvas, documentos Markdown, kanban, Gantt, LaTeX y tarjetas FSRS: autoalojado, IA local con Ollama, servidor MCP nativo para tus agentes. MIT.",
+  "meta.ogDescription":"El espacio de trabajo visual donde tus agentes de IA pueden trabajar de verdad. Autoalojado, MIT, MCP nativo.",
+  "alt.mcp":"Un agente de IA escribiendo una nota en Alcove mediante MCP","alt.dashboard":"Panel de Alcove","alt.palette":"Paleta de comandos","alt.canvas":"Temas del canvas","alt.kanban":"Pad kanban","alt.mobile":"Alcove en el móvil",
+  "c.plugin":"plugin","c.pluginPlural":"plugins","c.canvasSync":"sincronización de canvas, más joven",
+  "hero.copied":"Copiado ✓",
+  "invite.received":"Solicitud recibida. Si se acepta, se enviará una invitación.","invite.checkEmail":"Revisa tu correo e inténtalo de nuevo.","invite.networkError":"Error de red, inténtalo de nuevo."
+};
+// English is the source text in the DOM; strings that never render as
+// element text (title, meta, alts, form feedback) live in EN_EXTRA.
+const EN_EXTRA = {
+  "nav.langLabel":"Language",
+  "meta.title":"Alcove — The visual workspace your AI agents can actually work in",
+  "meta.description":"Canvas, Markdown docs, kanban, Gantt, LaTeX and FSRS flashcards — self-hosted, local AI via Ollama, native MCP server for your agents. MIT.",
+  "meta.ogDescription":"The visual workspace your AI agents can actually work in. Self-hosted, MIT, native MCP.",
+  "alt.mcp":"An AI agent writing a note in Alcove through MCP","alt.dashboard":"Alcove dashboard","alt.palette":"Command palette","alt.canvas":"Canvas themes","alt.kanban":"Kanban pad","alt.mobile":"Alcove on mobile",
+  "hero.copied":"Copied ✓",
+  "invite.received":"Request received. If accepted, an invitation will be sent.","invite.checkEmail":"Please check your email and try again.","invite.networkError":"Network error, please try again."
+};
+const EN = { ...EN_EXTRA };
 document.querySelectorAll("[data-i18n]").forEach(el => EN[el.dataset.i18n] = el.textContent);
 document.querySelectorAll("[data-i18n-html]").forEach(el => EN[el.dataset.i18nHtml] = el.innerHTML);
+const DICTS = { en: EN, fr: FR, es: ES };
+const LANGS = Object.keys(DICTS);
+function t(key){
+  const dict = DICTS[document.documentElement.lang] || EN;
+  return dict[key] ?? EN[key] ?? key;
+}
 function setLang(lang){
+  if (!LANGS.includes(lang)) lang = "en";
   document.documentElement.lang = lang;
+  const dict = DICTS[lang];
   document.querySelectorAll("[data-i18n]").forEach(el => {
-    const v = lang === "fr" ? FR[el.dataset.i18n] : EN[el.dataset.i18n];
+    const v = dict[el.dataset.i18n] ?? EN[el.dataset.i18n];
     if (v) el.textContent = v;
   });
   document.querySelectorAll("[data-i18n-html]").forEach(el => {
-    const v = lang === "fr" ? FR[el.dataset.i18nHtml] : EN[el.dataset.i18nHtml];
+    const v = dict[el.dataset.i18nHtml] ?? EN[el.dataset.i18nHtml];
     if (v) el.innerHTML = v;
   });
-  document.getElementById("lang-en").setAttribute("aria-pressed", lang === "en");
-  document.getElementById("lang-fr").setAttribute("aria-pressed", lang === "fr");
+  document.querySelectorAll("[data-i18n-alt]").forEach(el => {
+    const v = dict[el.dataset.i18nAlt] ?? EN[el.dataset.i18nAlt];
+    if (v) el.alt = v;
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach(el => {
+    const v = dict[el.dataset.i18nAria] ?? EN[el.dataset.i18nAria];
+    if (v) el.setAttribute("aria-label", v);
+  });
+  document.title = t("meta.title");
+  const desc = document.querySelector('meta[name="description"]');
+  if (desc) desc.setAttribute("content", t("meta.description"));
+  const og = document.querySelector('meta[property="og:description"]');
+  if (og) og.setAttribute("content", t("meta.ogDescription"));
+  for (const code of LANGS) {
+    document.getElementById("lang-" + code).setAttribute("aria-pressed", lang === code);
+  }
   try { localStorage.setItem("alcove-landing-lang", lang); } catch(e) {}
 }
-document.getElementById("lang-en").addEventListener("click", () => setLang("en"));
-document.getElementById("lang-fr").addEventListener("click", () => setLang("fr"));
+for (const code of LANGS) {
+  document.getElementById("lang-" + code).addEventListener("click", () => setLang(code));
+}
 let saved = null;
 try { saved = localStorage.getItem("alcove-landing-lang"); } catch(e) {}
-setLang(saved || (navigator.language && navigator.language.startsWith("fr") ? "fr" : "en"));
+const detected = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""])
+  .map(tag => String(tag).slice(0, 2).toLowerCase())
+  .find(code => LANGS.includes(code));
+setLang(LANGS.includes(saved) ? saved : (detected || "en"));
 document.getElementById("copy-btn").addEventListener("click", async (ev) => {
   const cmd = document.getElementById("install-cmd").textContent.trim();
-  try { await navigator.clipboard.writeText(cmd); ev.target.textContent = document.documentElement.lang === "fr" ? "Copié ✓" : "Copied ✓"; }
+  try { await navigator.clipboard.writeText(cmd); ev.target.textContent = t("hero.copied"); }
   catch(e) { ev.target.textContent = "…"; }
   setTimeout(() => setLang(document.documentElement.lang), 1800);
 });
@@ -294,9 +375,9 @@ document.getElementById("copy-btn").addEventListener("click", async (ev) => {
 <script>
 document.getElementById("invite-form").addEventListener("submit",async e=>{e.preventDefault();
 const f=e.target,m=document.getElementById("invite-msg");m.textContent="…";
-try{const r=await fetch("https://app-alcove.codicam.fr/api/invitations/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:f.email.value,message:f.message.value,website:f.website.value})});
-m.textContent=r.ok?"Request received. If accepted, an invitation will be sent.":"Please check your email and try again.";if(r.ok)f.reset();}
-catch(_){m.textContent="Network error, please try again.";}});
+try{const r=await fetch("https://app-alcove.codicam.fr/api/invitations/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:f.elements.email.value,message:f.elements.message.value,website:f.elements.website.value})});
+m.textContent=r.ok?t("invite.received"):t("invite.checkEmail");if(r.ok)f.reset();}
+catch(_){m.textContent=t("invite.networkError");}});
 </script>
 </body>
 </html>

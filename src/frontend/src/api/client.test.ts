@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, apiFetch, apiV1, ApiError } from './client';
+import i18n from '../i18n';
 
 const json = (body: unknown, status = 200) => new Response(
   JSON.stringify(body),
@@ -114,7 +115,7 @@ describe('apiFetch raw variant', () => {
     expect(res.status).toBe(200);
     const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect(init.body).toBe(fd);
-    expect(init.headers).toBeUndefined();
+    expect(init.headers).toEqual({ 'Accept-Language': i18n.language });
     expect(init.credentials).toBe('include');
   });
 
@@ -195,5 +196,37 @@ describe('offline write guard (issue #53)', () => {
       setOnLine(true);
     }
     await expect(api.put('/api/pad/abc/data', { body: {} })).resolves.toEqual({ ok: true });
+  });
+});
+
+describe('Accept-Language propagation', () => {
+  it('sends the active UI language on apiRequest and apiFetch', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => json({ ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await api.get('/api/thing');
+    expect(fetchMock.mock.calls[0]![1].headers).toMatchObject({
+      Accept: 'application/json',
+      'Accept-Language': i18n.language,
+    });
+
+    await apiFetch('/api/thing', { method: 'POST', body: '{}' });
+    expect(fetchMock.mock.calls[1]![1].headers).toEqual({
+      'Accept-Language': i18n.language,
+    });
+  });
+
+  it('never overrides a caller-provided Accept-Language, any casing', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => json({ ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await api.get('/api/thing', { headers: { 'accept-language': 'es' } });
+    const headers = fetchMock.mock.calls[0]![1].headers as Record<string, string>;
+    expect(headers['accept-language']).toBe('es');
+    expect(headers['Accept-Language']).toBeUndefined();
+
+    await apiFetch('/api/thing', { headers: new Headers({ 'Accept-Language': 'de' }) });
+    const merged = fetchMock.mock.calls[1]![1].headers as Headers;
+    expect(merged.get('accept-language')).toBe('de');
   });
 });

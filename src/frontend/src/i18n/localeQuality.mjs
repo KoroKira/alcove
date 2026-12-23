@@ -85,6 +85,12 @@ export const IDENTICAL_TO_EN_ALLOWLIST = {
   admin: ['fr', 'es'], agent: ['fr'], editor: ['es'],
   extraction: ['fr'], import: ['fr'], manual: ['es'],
   '  ✓ {{count}} chunks': ['fr'], '{{name}} — {{chunks}} chunks': ['fr'],
+  // Canvas template element labels (templates.canvas_*): French cognates
+  // and language-neutral architecture terms, reviewed 2026-12-23.
+  Participants: ['fr'], Actions: ['fr'], question: ['fr'],
+  Frontend: ['fr', 'de', 'es'], Backend: ['fr', 'de', 'es'],
+  Cache: ['fr', 'de', 'es'], Auth: ['fr', 'de', 'es'],
+  'API / Gateway': ['fr', 'de', 'es'], 'pad-name': ['de'],
 };
 
 /**
@@ -193,10 +199,14 @@ export function checkLocales(flatByLocale) {
         add(locale, key, 'corrupt-chars', `replacement/control char: ${value}`);
       if (/\b(TODO|FIXME|XXX)\b/.test(value))
         add(locale, key, 'todo-marker', value);
+      // Markdown document bodies (templates.*_content,
+      // onboarding.guide_content): aligned tables, "- [ ]" checkboxes
+      // and LaTeX braces are document structure, not UI punctuation.
+      const isDocumentBody = key.endsWith('_content');
       if (value.includes('...'))
         add(locale, key, 'three-dots', `use … instead of ...: ${value}`);
       const braces = value.replace(/\{\{\w+\}\}/g, '').replace(/\\[A-Za-z]+\{\}/g, '');
-      if (/[{}]/.test(braces))
+      if (!isDocumentBody && /[{}]/.test(braces))
         add(locale, key, 'broken-braces', `stray brace outside {{placeholder}}: ${value}`);
 
       // --- whitespace ---
@@ -204,19 +214,22 @@ export function checkLocales(flatByLocale) {
       const trail = (s) => s.match(/\s*$/)[0];
       if (lead(value) !== lead(ref) || trail(value) !== trail(ref))
         add(locale, key, 'edge-whitespace', `leading/trailing space differs from en: ${JSON.stringify(value)}`);
-      if (/ {2,}/.test(value.trim()))
+      if (!isDocumentBody && / {2,}/.test(value.trim()))
         add(locale, key, 'double-space', value);
       // Space before closing punctuation; " .json" file extensions exempt,
       // fr keeps its space before : ; ! ?
       const noExt = value.replace(/ \.(json|zip|md|csv|html|png|pdf)\b/g, '.$1');
-      if (/ [.,)\]]/.test(noExt))
+      if (!isDocumentBody && / [.,)\]]/.test(noExt))
         add(locale, key, 'space-before-punct', value);
-      if (locale !== 'fr' && / [;:!?]/.test(value))
+      if (!isDocumentBody && locale !== 'fr' && / [;:!?]/.test(value))
         add(locale, key, 'space-before-punct', value);
 
       // --- locale punctuation ---
       if (locale === 'es') {
-        const stripped = value.replace(/\(\?\)/g, '').replace(/\[!NOTE\]/g, '');
+        // Callout markers [!TIP] and transclusion embeds ![[pad]] are
+        // Markdown syntax, not Spanish exclamations.
+        const stripped = value.replace(/\(\?\)/g, '')
+          .replace(/\[![A-Z]+\]/g, '').replace(/!\[\[[^\]]+\]\]/g, '');
         if (stripped.includes('?') && !stripped.includes('¿'))
           add(locale, key, 'es-inverted-question', `missing ¿: ${value}`);
         if (stripped.includes('!') && !stripped.includes('¡'))

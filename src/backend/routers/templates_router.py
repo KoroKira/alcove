@@ -24,9 +24,11 @@ from dependencies import UserSession, require_auth
 from domain.pad import Pad, PadDict
 from domain.pad_schema import stamp_schema_version, validate_pad_data
 from services import fsrs
+from services.i18n import resolve_locale
 from services.template_gallery import (
     get_template,
     load_templates,
+    localized_flashcards,
     materialize,
     public_template,
 )
@@ -67,10 +69,10 @@ async def clone_template(
     tpl = get_template(template_id)
     if tpl is None:
         raise HTTPException(status_code=404, detail="Template not found")
-    locale = (body.locale if body else "fr") or "fr"
+    locale = resolve_locale(body.locale if body else None)
     meta = public_template(tpl, locale)
 
-    data = stamp_schema_version(materialize(tpl))
+    data = stamp_schema_version(materialize(tpl, locale))
     warnings = validate_pad_data(tpl["pad_type"], data)
     if warnings:
         # Shipped templates are test-validated; a warning here means a
@@ -97,7 +99,7 @@ async def clone_template(
     await pad.save(session)
 
     flashcards_created = 0
-    for card in tpl.get("flashcards", []):
+    for card in localized_flashcards(tpl, locale):
         session.add(FlashcardStore(
             owner_id=user.id,
             pad_id=pad.id,
