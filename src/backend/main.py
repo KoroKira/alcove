@@ -28,6 +28,7 @@ from services.host_guard import DevHostGuard, build_allowed_hosts
 from services.http_security import SecurityHeadersMiddleware
 from services.rate_limit import RateLimitMiddleware, parse_trusted_proxies
 from services.access_log import AccessLogMiddleware
+from services.i18n import ErrorDetailI18nMiddleware
 from services.upload_cap import RequestBodyCapMiddleware
 from services.compression import (
     ApiGzipMiddleware,
@@ -408,6 +409,13 @@ app.add_middleware(
     frontend_url=FRONTEND_URL,
     posthog_host=POSTHOG_HOST,
 )
+
+# Error-detail i18n (lot A 2026-12-23): translate JSON error
+# `detail` strings per Accept-Language (fr/en/es). Added before the
+# gzip middleware so it stays inside it and always sees the identity
+# body; outside the rate-limit/demo layers so their JSON errors are
+# translated too. No header = byte-identical responses.
+app.add_middleware(ErrorDetailI18nMiddleware)
 
 # Origin gzip for API JSON (perf lot 2026-12-19): the edge does this
 # on the hosted instance, self-hosted installs get it here. Static

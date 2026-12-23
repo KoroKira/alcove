@@ -76,5 +76,121 @@
         }
       }
     ]
+  },
+  "data_i18n": {
+    "en": {
+      "groupBy": "col-statut",
+      "columns": [
+        {
+          "id": "col-titre",
+          "name": "Title"
+        },
+        {
+          "id": "col-auteur",
+          "name": "Author"
+        },
+        {
+          "id": "col-statut",
+          "name": "Status"
+        },
+        {
+          "id": "col-note",
+          "name": "Rating /5"
+        },
+        {
+          "id": "col-resume",
+          "name": "One-sentence summary"
+        }
+      ],
+      "rows": [
+        {
+          "id": "row-exemple-1",
+          "cells": {
+            "col-titre": "Example: a finished book",
+            "col-auteur": "Author",
+            "col-statut": "Finished",
+            "col-note": "4",
+            "col-resume": "Replace with a real read: the idea to remember in one sentence."
+          }
+        },
+        {
+          "id": "row-exemple-2",
+          "cells": {
+            "col-titre": "Example: currently reading",
+            "col-auteur": "Author",
+            "col-statut": "In progress",
+            "col-note": "",
+            "col-resume": "Note the page and the question you are asking yourself."
+          }
+        },
+        {
+          "id": "row-exemple-3",
+          "cells": {
+            "col-titre": "Example: to read next",
+            "col-auteur": "Author",
+            "col-statut": "To read",
+            "col-note": "",
+            "col-resume": "Why this one, who recommended it?"
+          }
+        }
+      ]
+    },
+    "es": {
+      "groupBy": "col-statut",
+      "columns": [
+        {
+          "id": "col-titre",
+          "name": "Título"
+        },
+        {
+          "id": "col-auteur",
+          "name": "Autor"
+        },
+        {
+          "id": "col-statut",
+          "name": "Estado"
+        },
+        {
+          "id": "col-note",
+          "name": "Nota /5"
+        },
+        {
+          "id": "col-resume",
+          "name": "Resumen en una frase"
+        }
+      ],
+      "rows": [
+        {
+          "id": "row-exemple-1",
+          "cells": {
+            "col-titre": "Ejemplo: un libro terminado",
+            "col-auteur": "Autor",
+            "col-statut": "Terminado",
+            "col-note": "4",
+            "col-resume": "Sustituir por una lectura real: la idea a recordar en una frase."
+          }
+        },
+        {
+          "id": "row-exemple-2",
+          "cells": {
+            "col-titre": "Ejemplo: lectura en curso",
+            "col-auteur": "Autor",
+            "col-statut": "En curso",
+            "col-note": "",
+            "col-resume": "Anota la página y la pregunta que te haces."
+          }
+        },
+        {
+          "id": "row-exemple-3",
+          "cells": {
+            "col-titre": "Ejemplo: para leer después",
+            "col-auteur": "Autor",
+            "col-statut": "Por leer",
+            "col-note": "",
+            "col-resume": "¿Por qué este, quién lo recomendó?"
+          }
+        }
+      ]
+    }
   }
 }

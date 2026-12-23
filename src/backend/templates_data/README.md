@@ -15,7 +15,9 @@ appears in the gallery (Dashboard → Templates → Starter pads).
   "description": { "fr": "…", "en": "…" },
   "tags": ["projet"],
   "data": { "columns": [] },
-  "flashcards": [{ "question": "…", "answer": "…" }]
+  "data_i18n": { "en": { "columns": [] }, "es": { "columns": [] } },
+  "flashcards": [{ "question": "…", "answer": "…" }],
+  "flashcards_i18n": { "en": [{ "question": "…", "answer": "…" }] }
 }
 ```
 
@@ -26,9 +28,16 @@ appears in the gallery (Dashboard → Templates → Starter pads).
   locales fall back to `fr`.
 - `data`: pad content in the same shape the app stores (`pads.data`), see
   `src/backend/domain/pad_schema.py` for each type. Real example content,
-  not lorem ipsum: the gallery preview is derived from it.
+  not lorem ipsum: the gallery preview is derived from it. This is the
+  French reference content.
+- `data_i18n` (optional): the same content in other locales
+  (`{ "en": {…}, "es": {…} }`), same shape and same internal `id`s as
+  `data`. The gallery preview and the clone use the variant matching
+  the requested locale; locales without a variant fall back to `data`.
 - `flashcards` (optional): question/answer pairs added to the cloning
   user's FSRS review queue, with the cloned pad as provenance.
+- `flashcards_i18n` (optional): the same cards in other locales, in the
+  same order and count as `flashcards`; fallback is `flashcards`.
 - Date placeholders anywhere in `data` strings: `{{today}}`,
   `{{today+14d}}`, `{{today-7d}}` are replaced with ISO dates at clone
   time. Internal `id` values (and references to them) are regenerated on

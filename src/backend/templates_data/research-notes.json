@@ -23,5 +23,15 @@
   "data": {
     "format": "markdown",
     "content": "# Notes de recherche — [sujet]\n\n## Question\n> Formuler la question en une phrase testable. Exemple : « La porosité de la mèche change-t-elle le débit capillaire à gravité réduite ? »\n\n## Hypothèses\n1. H1 : … (prédiction chiffrée si possible)\n2. H2 : …\n\n## État de l'art\n| Source | Résultat clé | Limite |\n|--------|--------------|--------|\n| Auteur, année | Ce qu'ils ont mesuré | Ce qui manque pour notre cas |\n\n## Protocole\n- Variables mesurées :\n- Variables contrôlées :\n- Nombre de répétitions :\n- Critère d'arrêt :\n\n## Journal\n### {{today}}\n- Fait :\n- Observé :\n- Interprétation provisoire :\n\n## Résultats\nChiffres bruts d'abord, interprétation ensuite. Lier les pads de données ici.\n\n## Questions ouvertes\n- [ ]\n"
+  },
+  "data_i18n": {
+    "en": {
+      "format": "markdown",
+      "content": "# Research notes — [topic]\n\n## Question\n> State the question in one testable sentence. Example: \"Does wick porosity change the capillary flow rate at reduced gravity?\"\n\n## Hypotheses\n1. H1: … (quantified prediction if possible)\n2. H2: …\n\n## State of the art\n| Source | Key result | Limitation |\n|--------|------------|------------|\n| Author, year | What they measured | What is missing for our case |\n\n## Protocol\n- Measured variables:\n- Controlled variables:\n- Number of repetitions:\n- Stopping criterion:\n\n## Log\n### {{today}}\n- Done:\n- Observed:\n- Provisional interpretation:\n\n## Results\nRaw numbers first, interpretation second. Link the data pads here.\n\n## Open questions\n- [ ]\n"
+    },
+    "es": {
+      "format": "markdown",
+      "content": "# Notas de investigación — [tema]\n\n## Pregunta\n> Formular la pregunta en una frase comprobable. Ejemplo: «¿Cambia la porosidad de la mecha el caudal capilar con gravedad reducida?»\n\n## Hipótesis\n1. H1: … (predicción cuantificada si es posible)\n2. H2: …\n\n## Estado del arte\n| Fuente | Resultado clave | Limitación |\n|--------|-----------------|------------|\n| Autor, año | Lo que midieron | Lo que falta para nuestro caso |\n\n## Protocolo\n- Variables medidas:\n- Variables controladas:\n- Número de repeticiones:\n- Criterio de parada:\n\n## Registro\n### {{today}}\n- Hecho:\n- Observado:\n- Interpretación provisional:\n\n## Resultados\nPrimero los números en bruto, después la interpretación. Enlaza aquí los pads de datos.\n\n## Preguntas abiertas\n- [ ]\n"
+    }
   }
 }

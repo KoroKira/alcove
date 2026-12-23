@@ -105,5 +105,179 @@
         ]
       }
     ]
+  },
+  "data_i18n": {
+    "en": {
+      "columns": [
+        {
+          "id": "col-backlog",
+          "title": "Backlog",
+          "color": "#AFA9EC",
+          "cards": [
+            {
+              "id": "card-scope",
+              "title": "Frame the scope",
+              "desc": "Write in one sentence what the project delivers, and what it does not.",
+              "priority": "high",
+              "labels": [
+                "scoping"
+              ]
+            },
+            {
+              "id": "card-users",
+              "title": "List the users",
+              "desc": "Who will use it first? Note 3 real names, not personas.",
+              "priority": "medium",
+              "labels": [
+                "scoping"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "col-todo",
+          "title": "To do",
+          "color": "#534AB7",
+          "cards": [
+            {
+              "id": "card-proto",
+              "title": "Throwaway prototype",
+              "desc": "The ugliest version that proves the idea, in one day at most.",
+              "priority": "high",
+              "dueDate": "{{today+7d}}",
+              "labels": [
+                "proto"
+              ]
+            },
+            {
+              "id": "card-budget",
+              "title": "Estimate the budget",
+              "desc": "Time, hardware, hosting. An order of magnitude is enough to decide.",
+              "priority": "low",
+              "labels": [
+                "scoping"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "col-doing",
+          "title": "In progress",
+          "color": "#534AB7",
+          "cards": [
+            {
+              "id": "card-kickoff",
+              "title": "Kickoff meeting",
+              "desc": "30 minutes: goal, roles, next deadline. Notes in a linked document pad.",
+              "priority": "medium",
+              "dueDate": "{{today+2d}}",
+              "labels": [
+                "team"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "col-done",
+          "title": "Done",
+          "color": "#8a8a8a",
+          "cards": [
+            {
+              "id": "card-idea",
+              "title": "Idea noted and dated",
+              "desc": "The starting point. Keep this card as the day-0 marker.",
+              "priority": "none",
+              "labels": []
+            }
+          ]
+        }
+      ]
+    },
+    "es": {
+      "columns": [
+        {
+          "id": "col-backlog",
+          "title": "Backlog",
+          "color": "#AFA9EC",
+          "cards": [
+            {
+              "id": "card-scope",
+              "title": "Definir el alcance",
+              "desc": "Escribir en una frase qué entrega el proyecto y qué no entrega.",
+              "priority": "high",
+              "labels": [
+                "alcance"
+              ]
+            },
+            {
+              "id": "card-users",
+              "title": "Listar los usuarios",
+              "desc": "¿Quién lo usará primero? Anota 3 nombres reales, no personas ficticias.",
+              "priority": "medium",
+              "labels": [
+                "alcance"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "col-todo",
+          "title": "Por hacer",
+          "color": "#534AB7",
+          "cards": [
+            {
+              "id": "card-proto",
+              "title": "Prototipo desechable",
+              "desc": "La versión más fea que demuestra la idea, en un día como máximo.",
+              "priority": "high",
+              "dueDate": "{{today+7d}}",
+              "labels": [
+                "proto"
+              ]
+            },
+            {
+              "id": "card-budget",
+              "title": "Estimar el presupuesto",
+              "desc": "Tiempo, material, alojamiento. Un orden de magnitud basta para decidir.",
+              "priority": "low",
+              "labels": [
+                "alcance"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "col-doing",
+          "title": "En curso",
+          "color": "#534AB7",
+          "cards": [
+            {
+              "id": "card-kickoff",
+              "title": "Reunión de lanzamiento",
+              "desc": "30 minutos: objetivo, roles, próximo plazo. Notas en un pad documento vinculado.",
+              "priority": "medium",
+              "dueDate": "{{today+2d}}",
+              "labels": [
+                "equipo"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "col-done",
+          "title": "Terminado",
+          "color": "#8a8a8a",
+          "cards": [
+            {
+              "id": "card-idea",
+              "title": "Idea anotada y fechada",
+              "desc": "El punto de partida. Guarda esta tarjeta como referencia del día 0.",
+              "priority": "none",
+              "labels": []
+            }
+          ]
+        }
+      ]
+    }
   }
 }

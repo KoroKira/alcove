@@ -29,6 +29,7 @@ from domain.pad_schema import (
     enforce_pad_data,
     stamp_schema_version,
 )
+from services.i18n import kanban_column_titles, normalize_locale
 from services.webhooks import pad_snapshot, schedule_pad_event
 
 logger = logging.getLogger(__name__)
@@ -94,14 +95,25 @@ def initial_canvas_data(owner_id: UUID, data: Optional[dict] = None) -> dict:
     }
 
 
-def _initial_data(owner_id: UUID, pad_type: str, content: Optional[str]) -> dict:
+def _initial_data(
+    owner_id: UUID,
+    pad_type: str,
+    content: Optional[str],
+    locale: Optional[str] = None,
+) -> dict:
+    """Starter content for a new pad; column titles follow ``locale``
+    (French by default, so API/MCP callers that pass nothing keep the
+    historical wording). Shapes are unchanged per pad type — notably
+    the database shape here stays empty, unlike the legacy route's
+    seeded columns."""
     if pad_type == "document":
         return {"content": content or "", "format": "markdown"}
     if pad_type == "kanban":
+        todo, doing, done = kanban_column_titles(locale)
         return {"columns": [
-            {"id": "col-1", "title": "À faire", "cards": []},
-            {"id": "col-2", "title": "En cours", "cards": []},
-            {"id": "col-3", "title": "Terminé", "cards": []},
+            {"id": "col-1", "title": todo, "cards": []},
+            {"id": "col-2", "title": doing, "cards": []},
+            {"id": "col-3", "title": done, "cards": []},
         ]}
     if pad_type == "gantt":
         return {"tasks": []}
@@ -195,6 +207,7 @@ class PadWriteService:
         source_type: Optional[str] = None,
         idempotency_key: Optional[str] = None,
         workspace_id: Optional[UUID] = None,
+        locale: Optional[str] = None,
     ) -> tuple[dict[str, Any], bool]:
         name = " ".join(display_name.strip().split())
         if not 1 <= len(name) <= 100:
@@ -253,7 +266,9 @@ class PadWriteService:
         elif data is not None:
             initial = data
         else:
-            initial = _initial_data(principal.id, pad_type, content)
+            initial = _initial_data(
+                principal.id, pad_type, content, normalize_locale(locale)
+            )
         _enforce_schema(pad_type, initial, source="create")
         data = stamp_schema_version(initial)
         _check_size(data)

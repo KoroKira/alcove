@@ -37,6 +37,12 @@ from application.errors import ResourceNotFoundError
 from application.pads import pad_content
 from application.workspaces import resolve_workspace_scope
 from application.pads import pad_summary
+from services.i18n import (
+    database_defaults,
+    default_pad_name,
+    kanban_column_titles,
+    resolve_locale,
+)
 from services.webhooks import schedule_pad_event
 
 pad_router = APIRouter()
@@ -388,9 +394,14 @@ class FolderUpdate(BaseModel):
 
 class NewPadRequest(BaseModel):
     pad_type: str = "canvas"
-    # Empty = server-side French default per pad type (the frontend
-    # sends its own localised default; API callers may omit the name).
+    # Empty = server-side localised default per pad type (see
+    # `locale` below; the frontend usually sends its own localised
+    # default, API callers may omit the name).
     display_name: str = ""
+    # Language for server-side creation defaults (default pad name,
+    # kanban/database column titles): fr/en/es/de/zh-CN. Absent =
+    # the request's Accept-Language header, else French.
+    locale: Optional[str] = Field(default=None, max_length=12)
     # Optional initial content for `pad_type=="document"`. Anything else is
     # ignored — the other pad types have their own default shapes below. Lets
     # callers create-and-fill in one round trip (e.g. the RAG chat's
@@ -564,14 +575,15 @@ async def create_new_pad(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
     idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+    accept_language: Optional[str] = Header(default=None, alias="Accept-Language"),
 ) -> PadDict:
     """Create a new pad for the authenticated user"""
     try:
         req = body or NewPadRequest()
         VALID_PAD_TYPES = ("canvas", "document", "kanban", "gantt", "latex", "database")
         pad_type = req.pad_type if req.pad_type in VALID_PAD_TYPES else "canvas"
-        default_names = {"canvas": "Page de dessin", "document": "Nouveau document", "kanban": "Nouveau kanban", "gantt": "Nouveau gantt", "latex": "Nouveau LaTeX", "database": "Nouvelle base de données"}
-        display_name = (req.display_name or "").strip() or default_names.get(pad_type, "Page de dessin")
+        locale = resolve_locale(req.locale, accept_language)
+        display_name = (req.display_name or "").strip() or default_pad_name(pad_type, locale)
 
         # The Obsidian importer sends an idempotency key because a network
         # timeout can happen after the database commit but before the browser
@@ -594,6 +606,7 @@ async def create_new_pad(
                     source_url=req.source_url,
                     idempotency_key=idempotency_key,
                     workspace_id=req.workspace_id,
+                    locale=locale,
                 )
             except ConflictError as error:
                 raise HTTPException(status_code=409, detail=str(error)) from error
@@ -664,10 +677,11 @@ async def create_new_pad(
         elif pad_type == "document":
             pad.data = {"content": req.content or "", "format": "markdown"}
         elif pad_type == "kanban":
+            todo, doing, done = kanban_column_titles(locale)
             pad.data = {"columns": [
-                {"id": "col-1", "title": "À faire", "cards": []},
-                {"id": "col-2", "title": "En cours", "cards": []},
-                {"id": "col-3", "title": "Terminé", "cards": []},
+                {"id": "col-1", "title": todo, "cards": []},
+                {"id": "col-2", "title": doing, "cards": []},
+                {"id": "col-3", "title": done, "cards": []},
             ]}
         elif pad_type == "gantt":
             pad.data = {"tasks": []}
@@ -676,15 +690,16 @@ async def create_new_pad(
         elif pad_type == "latex":
             pad.data = {"source": ""}
         elif pad_type == "database":
+            db_defaults = database_defaults(locale)
             pad.data = {
                 "columns": [
-                    {"id": "c-name", "name": "Nom"},
-                    {"id": "c-status", "name": "Statut"},
-                    {"id": "c-notes", "name": "Notes"},
+                    {"id": "c-name", "name": db_defaults["name"]},
+                    {"id": "c-status", "name": db_defaults["status"]},
+                    {"id": "c-notes", "name": db_defaults["notes"]},
                 ],
                 "rows": [
-                    {"id": "r-1", "cells": {"c-name": "", "c-status": "À faire", "c-notes": ""}},
-                    {"id": "r-2", "cells": {"c-name": "", "c-status": "À faire", "c-notes": ""}},
+                    {"id": "r-1", "cells": {"c-name": "", "c-status": db_defaults["todo"], "c-notes": ""}},
+                    {"id": "r-2", "cells": {"c-name": "", "c-status": db_defaults["todo"], "c-notes": ""}},
                 ],
                 "groupBy": "c-status",
             }
