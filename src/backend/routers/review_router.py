@@ -27,7 +27,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.database import get_session
@@ -163,6 +163,27 @@ async def _owned_pad(
     return (await _owned_pads(session, owner_id, [pad_id])).get(pad_id)
 
 
+async def _bulk_refresh(session: AsyncSession, cards: List[FlashcardStore]) -> None:
+    """Reload mutated cards in ONE query (populate_existing) instead of
+    one ``session.refresh`` per card.
+
+    Only needed after an UPDATE: ``updated_at`` (onupdate=func.now())
+    expires on commit and reading it in async context would raise
+    MissingGreenlet. Fresh INSERTs need no reload at all — the ORM
+    INSERT ... RETURNING already carries id/created_at/updated_at
+    (verified on PostgreSQL 16 and SQLite, audit 2026-12-23), and
+    expire_on_commit=False keeps every other attribute loaded.
+    """
+    if not cards:
+        return
+    stmt = (
+        select(FlashcardStore)
+        .where(FlashcardStore.id.in_([card.id for card in cards]))
+        .execution_options(populate_existing=True)
+    )
+    (await session.execute(stmt)).scalars().all()
+
+
 async def _upsert_cards(
     session: AsyncSession,
     owner_id: UUID,
@@ -197,6 +218,7 @@ async def _upsert_cards(
     }
 
     cards: List[FlashcardStore] = []
+    mutated_existing: List[FlashcardStore] = []
     created = 0
     for item, pad, key in prepared:
         card = existing.get(key)
@@ -206,12 +228,18 @@ async def _upsert_cards(
             # A regenerated card that already exists keeps its schedule
             # and review mark; only fill provenance gaps, never overwrite
             # facts recorded earlier.
+            filled = False
             if card.ai_model is None:
                 card.ai_model = prov.model
+                filled = True
             if card.ai_generated_at is None:
                 card.ai_generated_at = prov.generated_at
+                filled = True
             if card.ai_generation_id is None:
                 card.ai_generation_id = prov.generation_id
+                filled = True
+            if filled:
+                mutated_existing.append(card)
         if card is None:
             state = item.fsrs
             card = FlashcardStore(
@@ -239,8 +267,11 @@ async def _upsert_cards(
             created += 1
         cards.append(card)
     await session.commit()
-    for card in cards:
-        await session.refresh(card)
+    # No per-card refresh: new cards came back complete via INSERT
+    # RETURNING, untouched existing cards stay loaded
+    # (expire_on_commit=False). Only provenance-filled existing cards
+    # were UPDATEd, which expires updated_at: reload those in bulk.
+    await _bulk_refresh(session, mutated_existing)
     return cards, created
 
 
@@ -411,45 +442,111 @@ async def get_stats(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
 ):
-    day = _day(today)
-    due_rows = (
-        await session.execute(
-            select(FlashcardStore.due_day).where(
-                FlashcardStore.owner_id == user.id
-            )
-        )
-    ).scalars().all()
-    due_today = sum(1 for d in due_rows if d <= day)
-    due_week = sum(1 for d in due_rows if day < d <= day + 7)
-    due_next = sum(1 for d in due_rows if day + 7 < d <= day + 14)
+    """Dashboard aggregates, computed in SQL (audit 2026-12-23).
 
-    events = (
+    The previous version loaded every due_day and every
+    (day, correct) event row into Python: unbounded with review
+    history. Response semantics are unchanged, including the quirks:
+    answered/correct count ALL events (future-dated included),
+    activity covers day-6..day, and the streak is the consecutive
+    run ending today, or yesterday when today has no event yet.
+    Four aggregate queries, at most 7 rows back.
+    """
+    day = _day(today)
+    due = FlashcardStore.due_day
+    card_row = (
         await session.execute(
-            select(ReviewEventStore.day, ReviewEventStore.correct).where(
-                ReviewEventStore.owner_id == user.id
+            select(
+                func.count(),
+                func.coalesce(func.sum(case((due <= day, 1), else_=0)), 0),
+                func.coalesce(
+                    func.sum(case(((due > day) & (due <= day + 7), 1), else_=0)), 0
+                ),
+                func.coalesce(
+                    func.sum(
+                        case(((due > day + 7) & (due <= day + 14), 1), else_=0)
+                    ),
+                    0,
+                ),
+            ).where(FlashcardStore.owner_id == user.id)
+        )
+    ).one()
+    total, due_today, due_week, due_next = (int(value) for value in card_row)
+
+    correct_sum = func.coalesce(
+        func.sum(case((ReviewEventStore.correct.is_(True), 1), else_=0)), 0
+    )
+    answered, correct = (
+        int(value)
+        for value in (
+            await session.execute(
+                select(func.count(), correct_sum).where(
+                    ReviewEventStore.owner_id == user.id
+                )
             )
+        ).one()
+    )
+
+    activity_rows = (
+        await session.execute(
+            select(ReviewEventStore.day, func.count(), correct_sum)
+            .where(
+                ReviewEventStore.owner_id == user.id,
+                ReviewEventStore.day >= day - 6,
+                ReviewEventStore.day <= day,
+            )
+            .group_by(ReviewEventStore.day)
         )
     ).all()
-    answered = len(events)
-    correct = sum(1 for _, ok in events if ok)
+    by_day = {row[0]: (int(row[1]), int(row[2])) for row in activity_rows}
+    activity = [
+        {
+            "day": d,
+            "answered": by_day.get(d, (0, 0))[0],
+            "correct": by_day.get(d, (0, 0))[1],
+        }
+        for d in range(day - 6, day + 1)
+    ]
 
-    activity = []
-    for offset in range(6, -1, -1):
-        d = day - offset
-        day_events = [ok for event_day, ok in events if event_day == d]
-        activity.append(
-            {"day": d, "answered": len(day_events), "correct": sum(day_events)}
+    # Streak via gaps-and-islands over distinct active days <= today:
+    # day - row_number() is constant inside a consecutive run. The
+    # island with the latest day is the current streak iff it ends
+    # today or yesterday; older means the streak is broken (0).
+    distinct_days = (
+        select(ReviewEventStore.day.label("day"))
+        .where(
+            ReviewEventStore.owner_id == user.id,
+            ReviewEventStore.day <= day,
         )
-
-    active_days = {event_day for event_day, _ in events}
-    streak = 0
-    cursor = day if day in active_days else day - 1
-    while cursor in active_days:
-        streak += 1
-        cursor -= 1
+        .distinct()
+        .subquery()
+    )
+    numbered = select(
+        distinct_days.c.day.label("day"),
+        (
+            distinct_days.c.day
+            - func.row_number().over(order_by=distinct_days.c.day)
+        ).label("island"),
+    ).subquery()
+    islands = (
+        select(
+            func.count().label("length"),
+            func.max(numbered.c.day).label("last_day"),
+        )
+        .group_by(numbered.c.island)
+        .subquery()
+    )
+    latest = (
+        await session.execute(
+            select(islands.c.length, islands.c.last_day)
+            .order_by(islands.c.last_day.desc())
+            .limit(1)
+        )
+    ).first()
+    streak = int(latest[0]) if latest is not None and latest[1] >= day - 1 else 0
 
     return {
-        "total": len(due_rows),
+        "total": total,
         "due": {"today": due_today, "this_week": due_week, "next_week": due_next},
         "answered": answered,
         "correct": correct,
@@ -519,8 +616,9 @@ async def save_quiz_results(
         _apply_grade(session, card, 3 if result.correct else 1, day)
         graded += 1
     await session.commit()
-    for card in cards:
-        await session.refresh(card)
+    # Grading UPDATEd the cards (updated_at expired): one bulk reload
+    # instead of one refresh per card.
+    await _bulk_refresh(session, cards)
     return {
         "cards": [card.to_dict() for card in cards],
         "created": created,
