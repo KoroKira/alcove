@@ -39,7 +39,7 @@ from enum import Enum
 from typing import Any, Optional
 from uuid import UUID
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models.pad_member_model import PadMemberStore
@@ -216,6 +216,117 @@ async def effective_role(
     return _legacy_role(pad, user_id)
 
 
+async def effective_roles(
+    session: AsyncSession,
+    pads: list,
+    user_id: Optional[UUID],
+    *,
+    now: Optional[datetime] = None,
+) -> list:
+    """Batch twin of ``effective_role``: same order, constant queries.
+
+    Resolves every pad with at most three SELECTs whatever the list
+    size (direct grants, folder grants, durable-member existence),
+    instead of up to three per pad. Semantics are identical, pad by
+    pad: owner shortcut, non-expired direct override (raise or lower,
+    invalid role fails closed and blocks folder inheritance), then
+    non-expired folder grant, then the legacy whitelist only when the
+    user has no direct row (an expired one still blocks it) and the
+    pad has no durable member rows at all. Expiry is judged against a
+    single ``now`` snapshot for the whole batch. The unique
+    constraints ``uq_pad_members_pad_user`` and
+    ``uq_folder_members_owner_folder_user`` guarantee at most one row
+    per lookup key, so indexing rows by key cannot pick a wrong twin.
+    """
+    results: list = [None] * len(pads)
+    if user_id is None:
+        return results
+    pending = []
+    for index, pad in enumerate(pads):
+        if _same_user(getattr(pad, "owner_id", None), user_id):
+            results[index] = PadRole.OWNER
+        else:
+            pending.append(index)
+    if not pending:
+        return results
+    now = now or datetime.now(timezone.utc)
+
+    direct_rows = (await session.execute(
+        select(
+            PadMemberStore.pad_id,
+            PadMemberStore.role,
+            PadMemberStore.expires_at,
+        ).where(
+            PadMemberStore.pad_id.in_([getattr(pads[i], "id") for i in pending]),
+            PadMemberStore.user_id == user_id,
+        )
+    )).all()
+    direct = {str(row[0]): (row[1], row[2]) for row in direct_rows}
+
+    folder_pairs = {
+        (getattr(pads[i], "owner_id"), getattr(pads[i], "folder", None))
+        for i in pending
+        if getattr(pads[i], "folder", None)
+        and (
+            str(getattr(pads[i], "id")) not in direct
+            or _is_expired(direct[str(getattr(pads[i], "id"))][1], now)
+        )
+    }
+    folder_grants = {}
+    if folder_pairs:
+        folder_rows = (await session.execute(
+            select(
+                FolderMemberStore.owner_id,
+                FolderMemberStore.folder,
+                FolderMemberStore.role,
+                FolderMemberStore.expires_at,
+            ).where(
+                FolderMemberStore.user_id == user_id,
+                tuple_(
+                    FolderMemberStore.owner_id, FolderMemberStore.folder
+                ).in_(sorted(folder_pairs, key=lambda pair: (str(pair[0]), pair[1]))),
+            )
+        )).all()
+        folder_grants = {
+            (str(row[0]), row[1]): (row[2], row[3]) for row in folder_rows
+        }
+
+    legacy_pending = []
+    for index in pending:
+        pad = pads[index]
+        row = direct.get(str(getattr(pad, "id")))
+        if row is not None and not _is_expired(row[1], now):
+            # Direct grant = per-pad override of any folder inheritance.
+            results[index] = _parse_role(row[0])
+            continue
+        folder = getattr(pad, "folder", None)
+        folder_row = (
+            folder_grants.get((str(getattr(pad, "owner_id")), folder))
+            if folder else None
+        )
+        if folder_row is not None and not _is_expired(folder_row[1], now):
+            results[index] = _parse_role(folder_row[0])
+            continue
+        if row is not None:
+            # Expired direct grant: migrated pad, legacy stays blocked.
+            continue
+        legacy_pending.append(index)
+
+    if legacy_pending:
+        durable_rows = (await session.execute(
+            select(PadMemberStore.pad_id).where(
+                PadMemberStore.pad_id.in_(
+                    [getattr(pads[i], "id") for i in legacy_pending]
+                )
+            ).distinct()
+        )).all()
+        durable = {str(row[0]) for row in durable_rows}
+        for index in legacy_pending:
+            if str(getattr(pads[index], "id")) not in durable:
+                results[index] = _legacy_role(pads[index], user_id)
+    return results
+
+
 async def authorize(
     session: AsyncSession,
     principal: Any,
@@ -245,6 +356,50 @@ async def authorize(
 
     role = await effective_role(session, resource, user_id)
     return role_allows(role, action)
+
+
+async def authorize_many(
+    session: AsyncSession,
+    principal: Any,
+    resources: list,
+    action: PadAction | str,
+) -> list:
+    """Batch twin of ``authorize`` over a candidate list.
+
+    Returns one boolean per resource, in order, with the exact same
+    decisions: public read for anyone, public write/share/delete
+    refused to non-owners before any grant lookup, then the effective
+    role (see ``effective_roles``) against the action matrix. The
+    grant lookups are batched, so the SELECT count stays constant
+    however many candidates are checked.
+    """
+    try:
+        action = PadAction(action)
+    except ValueError:
+        return [False] * len(resources)
+    user_id = _principal_id(principal)
+    results: list = [False] * len(resources)
+    pending = []
+    for index, resource in enumerate(resources):
+        if action is PadAction.READ and getattr(resource, "sharing_policy", None) == "public":
+            results[index] = True
+        elif (
+            action in {PadAction.WRITE, PadAction.SHARE, PadAction.DELETE}
+            and getattr(resource, "sharing_policy", None) == "public"
+            and not _same_user(getattr(resource, "owner_id", None), user_id)
+        ):
+            results[index] = False
+        elif user_id is None:
+            results[index] = False
+        else:
+            pending.append(index)
+    if pending:
+        roles = await effective_roles(
+            session, [resources[i] for i in pending], user_id
+        )
+        for index, role in zip(pending, roles):
+            results[index] = role_allows(role, action)
+    return results
 
 
 async def authorize_read(session: AsyncSession, principal: Any, resource: Any) -> bool:

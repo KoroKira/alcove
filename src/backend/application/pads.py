@@ -15,7 +15,12 @@ from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.orm import defer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from application.authorization import PadAction, authorize, authorize_read
+from application.authorization import (
+    PadAction,
+    authorize,
+    authorize_many,
+    authorize_read,
+)
 from application.errors import PermissionDeniedError, ResourceNotFoundError
 from application.principal import Principal
 from database.models import FolderMemberStore, PadMemberStore, PadStore
@@ -1162,8 +1167,8 @@ class PadQueryService:
         append to (write authorization, so viewer/commenter grants and
         public read-only pads are excluded). Candidates are pre-filtered
         in SQL (owner, editor+ direct/folder grant, legacy whitelist),
-        then ``authorize`` applies the exact override/expiry/public
-        rules per pad.
+        then ``authorize_many`` applies the exact override/expiry/public
+        rules to every candidate in a constant number of queries.
         """
         user_id = principal.id
         now = datetime.now(timezone.utc)
@@ -1214,9 +1219,14 @@ class PadQueryService:
             )
         )
         stores = list((await self.session.execute(stmt)).scalars().all())
+        # One batched authorization pass over the candidates (constant
+        # SELECT count) instead of up to three queries per candidate.
+        allowed = await authorize_many(
+            self.session, principal, stores, PadAction.WRITE
+        )
         destinations = []
-        for store in stores:
-            if not await authorize(self.session, principal, store, PadAction.WRITE):
+        for store, may_write in zip(stores, allowed):
+            if not may_write:
                 continue
             destinations.append(
                 {
