@@ -52,8 +52,8 @@ small length prior (longer words are more specific). The scan is
 capped at ``MAX_SCAN_CHARS`` characters so a multi-megabyte import
 cannot pin the indexer; terms are a summary, not an index.
 
-Aggregation (per graph open, bounded)
--------------------------------------
+Aggregation (per graph open, bounded; cached on exact inputs, #343)
+--------------------------------------------------------------------
 Over the already-capped graph node set (<= 10,000 pads), count in how
 many pads each stored term appears (document frequency over the
 top-16 candidate sets). Keep terms carried by at least ``MIN_CONCEPT_PADS`` pads
@@ -70,10 +70,13 @@ less (measured on the dense fixture in the tests).
 
 from __future__ import annotations
 
+import hashlib
 import math
 import re
+import threading
+import time
 import unicodedata
-from collections import Counter, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 from typing import Iterable, List, Mapping, Sequence
 
 MAX_TERMS_PER_PAD = 16
@@ -82,6 +85,19 @@ MIN_CONCEPT_PADS = 3
 MAX_CONCEPT_SHARE = 0.2
 MAX_CONTENT_CONCEPTS = 18
 CONCEPT_MEMBERS_CAP = 80
+# Bounded server cache for the deterministic concept aggregation
+# (#343, first tranche): the graph layout inputs are recomputed on
+# every open today, and this aggregation alone measured ~42 ms and
+# ~6 MiB of allocations at 5,320 synthetic pads (16 terms each),
+# ~106 ms / ~11 MiB at the 10,000-node cap. The cache key is a
+# fingerprint of the exact aggregation inputs (ordered pad ids,
+# their materialised terms, excluded tag labels, cap), so any write
+# that changes a term, a tag, membership or order misses and
+# recomputes -- invalidation by construction, no TTL staleness. The
+# TTL and entry bound only cap retained memory: at most 8 results,
+# each already bounded to 18 concepts x 80 member ids.
+CONCEPT_CACHE_MAX_ENTRIES = 8
+CONCEPT_CACHE_TTL_SECONDS = 3600.0
 
 # Container words: they describe the note, not its subject. Mirrors
 # GENERIC_WORDS in src/frontend/src/lib/graphLayout.ts, plus import
@@ -380,3 +396,119 @@ def concept_payload_bytes(concepts: Sequence[Mapping]) -> int:
     import json
 
     return len(json.dumps(list(concepts), ensure_ascii=False).encode())
+
+
+_concept_cache: "OrderedDict[bytes, tuple[float, List[dict]]]" = OrderedDict()
+_concept_cache_lock = threading.Lock()
+
+
+def _copy_concepts(concepts: List[dict]) -> List[dict]:
+    return [
+        {**concept, "member_ids": list(concept["member_ids"])}
+        for concept in concepts
+    ]
+
+
+def _concept_fingerprint(
+    rows: List[Mapping],
+    exclude_labels: Iterable[str],
+    max_concepts: int,
+) -> bytes:
+    """Fingerprint of every input ``aggregate_content_concepts`` reads.
+
+    Row order matters (member order and duplicate handling follow
+    it), as do the excluded labels and the concept cap. Terms are
+    joined with a control separator that stored terms (folded
+    ``[a-z0-9]``) never contain; foreign input that does contain it
+    falls back to length-prefixed encoding, so two different inputs
+    cannot produce the same byte stream short of a blake2b collision.
+    """
+    digest = hashlib.blake2b(digest_size=16)
+    update = digest.update
+    update(b"content-concepts-v1\0")
+    update(str(max_concepts).encode())
+    update(b"\0")
+    for label in sorted({str(label) for label in exclude_labels if label}):
+        encoded = label.encode()
+        update(str(len(encoded)).encode())
+        update(b":")
+        update(encoded)
+    update(b"\0")
+    for row in rows:
+        pad_id = row["id"]
+        raw_id = getattr(pad_id, "bytes", None)
+        if isinstance(raw_id, bytes) and len(raw_id) == 16:
+            update(b"U")
+            update(raw_id)
+        else:
+            encoded = str(pad_id).encode()
+            update(b"S")
+            update(str(len(encoded)).encode())
+            update(b":")
+            update(encoded)
+        raw_terms = row.get("content_terms") or []
+        try:
+            joined = "\x01".join(raw_terms)
+            terms = raw_terms
+        except TypeError:
+            terms = [str(term) for term in raw_terms]
+            joined = "\x01".join(terms)
+        update(b"\x02")
+        update(str(len(terms)).encode())
+        update(b"\x02")
+        if joined.count("\x01") == max(0, len(terms) - 1):
+            update(joined.encode())
+        else:
+            for term in terms:
+                encoded = term.encode()
+                update(str(len(encoded)).encode())
+                update(b":")
+                update(encoded)
+        update(b"\0")
+    return digest.digest()
+
+
+def aggregate_content_concepts_cached(
+    rows: Iterable[Mapping],
+    *,
+    exclude_labels: Iterable[str] = (),
+    max_concepts: int = MAX_CONTENT_CONCEPTS,
+) -> List[dict]:
+    """``aggregate_content_concepts`` with a bounded exact-input cache.
+
+    Same payload, same order, same counts as the uncached function
+    for the same inputs; a repeat graph open over an unchanged
+    library pays only the input fingerprint (measured ~3 ms at
+    5,320 pads, vs ~42 ms of aggregation). Results are copied in and
+    out so callers can never mutate a cached entry.
+    """
+    materialised = list(rows)
+    excluded = list(exclude_labels)
+    key = _concept_fingerprint(materialised, excluded, max_concepts)
+    now = time.monotonic()
+    with _concept_cache_lock:
+        entry = _concept_cache.get(key)
+        if entry is not None:
+            expires_at, concepts = entry
+            if now < expires_at:
+                _concept_cache.move_to_end(key)
+                return _copy_concepts(concepts)
+            _concept_cache.pop(key, None)
+    concepts = aggregate_content_concepts(
+        materialised, exclude_labels=excluded, max_concepts=max_concepts
+    )
+    with _concept_cache_lock:
+        _concept_cache[key] = (
+            time.monotonic() + CONCEPT_CACHE_TTL_SECONDS,
+            _copy_concepts(concepts),
+        )
+        _concept_cache.move_to_end(key)
+        while len(_concept_cache) > CONCEPT_CACHE_MAX_ENTRIES:
+            _concept_cache.popitem(last=False)
+    return concepts
+
+
+def clear_content_concept_cache() -> None:
+    """Drop every cached aggregation (tests, operator reset)."""
+    with _concept_cache_lock:
+        _concept_cache.clear()
