@@ -31,6 +31,7 @@ from uuid import UUID
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from application.errors import PermissionDeniedError, ResourceNotFoundError
 from database.models.pad_model import PadStore
@@ -145,8 +146,19 @@ async def require_workspace_role(
 async def list_memberships(
     session: AsyncSession, user_id: UUID
 ) -> list[tuple[WorkspaceStore, WorkspaceMemberStore, int]]:
+    # One query whatever the workspace count: the member count is a
+    # correlated subquery (indexed on workspace_id), not one COUNT
+    # round-trip per workspace at app mount.
+    all_members = aliased(WorkspaceMemberStore)
+    member_count = (
+        select(func.count())
+        .select_from(all_members)
+        .where(all_members.workspace_id == WorkspaceStore.id)
+        .correlate(WorkspaceStore)
+        .scalar_subquery()
+    )
     rows = (await session.execute(
-        select(WorkspaceStore, WorkspaceMemberStore)
+        select(WorkspaceStore, WorkspaceMemberStore, member_count)
         .join(
             WorkspaceMemberStore,
             WorkspaceMemberStore.workspace_id == WorkspaceStore.id,
@@ -154,15 +166,7 @@ async def list_memberships(
         .where(WorkspaceMemberStore.user_id == user_id)
         .order_by(WorkspaceStore.is_default.desc(), WorkspaceStore.created_at)
     )).all()
-    out = []
-    for ws, member in rows:
-        count = await session.scalar(
-            select(func.count()).select_from(WorkspaceMemberStore).where(
-                WorkspaceMemberStore.workspace_id == ws.id
-            )
-        )
-        out.append((ws, member, int(count or 0)))
-    return out
+    return [(ws, member, int(count or 0)) for ws, member, count in rows]
 
 
 async def ensure_default_workspace(
