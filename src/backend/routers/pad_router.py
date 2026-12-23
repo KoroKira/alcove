@@ -1101,17 +1101,24 @@ async def get_knowledge_graph(
     # the rest when merging concept sources.
     concepts = []
     try:
-        from services.content_terms import aggregate_content_concepts
+        from services.content_terms import (
+            aggregate_content_concepts_cached,
+        )
 
         tag_labels = {
             str(tag).lstrip("#")
             for r in rows for tag in (r.get("tags") or [])
         }
-        concepts = aggregate_content_concepts(
-            [
-                {"id": r["id"], "content_terms": r.get("content_terms")}
-                for r in rows
-            ],
+        # #343 first tranche: the deterministic concept aggregation
+        # is cached server-side on a fingerprint of its exact inputs
+        # (any term/tag/membership write misses), and runs in the
+        # threadpool so even a miss never blocks the event loop for
+        # the ~42 ms measured at 5,320 pads. Same payload as the
+        # uncached aggregation; rows already carry id/content_terms,
+        # so no per-pad dict copy is built either.
+        concepts = await run_in_threadpool(
+            aggregate_content_concepts_cached,
+            rows,
             exclude_labels=tag_labels,
         )
     except Exception:

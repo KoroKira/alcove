@@ -14,11 +14,15 @@ node graph cap.
 import random
 import time
 
+from services import content_terms
 from services.content_terms import (
+    CONCEPT_CACHE_MAX_ENTRIES,
     CONCEPT_MEMBERS_CAP,
     MAX_CONTENT_CONCEPTS,
     MAX_TERMS_PER_PAD,
     aggregate_content_concepts,
+    aggregate_content_concepts_cached,
+    clear_content_concept_cache,
     concept_payload_bytes,
     extract_content_terms,
 )
@@ -233,3 +237,106 @@ def test_dense_5320_precision_and_bounded_aggregation():
     assert time.perf_counter() - started < 1.0
     assert len(concepts_cap) <= MAX_CONTENT_CONCEPTS
     assert concept_payload_bytes(concepts_cap) < 64_000
+
+
+def _counting_aggregate(monkeypatch):
+    calls = []
+    real = content_terms.aggregate_content_concepts
+
+    def counting(rows, **kwargs):
+        calls.append(1)
+        return real(rows, **kwargs)
+
+    monkeypatch.setattr(content_terms, "aggregate_content_concepts", counting)
+    return calls
+
+
+def test_cached_aggregation_is_exact_and_reused(monkeypatch):
+    clear_content_concept_cache()
+    calls = _counting_aggregate(monkeypatch)
+    rows = _rows(CUISINE_PADS)
+    expected = aggregate_content_concepts(rows, exclude_labels={"cuisine"})
+    calls.clear()
+    first = aggregate_content_concepts_cached(
+        rows, exclude_labels={"cuisine"}
+    )
+    second = aggregate_content_concepts_cached(
+        [dict(row) for row in rows], exclude_labels={"cuisine"}
+    )
+    assert first == expected
+    assert second == expected
+    assert len(calls) == 1
+    # Mutating a returned payload never poisons the cached entry.
+    second[0]["member_ids"].append("poison")
+    assert aggregate_content_concepts_cached(
+        rows, exclude_labels={"cuisine"}
+    ) == expected
+    assert len(calls) == 1
+    clear_content_concept_cache()
+
+
+def test_cached_aggregation_invalidates_on_any_input_write(monkeypatch):
+    clear_content_concept_cache()
+    calls = _counting_aggregate(monkeypatch)
+    rows = _rows(CUISINE_PADS)
+    aggregate_content_concepts_cached(rows, exclude_labels={"cuisine"})
+    assert len(calls) == 1
+    # A term write (reindexing) misses.
+    changed = [dict(row) for row in rows]
+    changed[0] = dict(changed[0], content_terms=["fromage", "viande"])
+    result = aggregate_content_concepts_cached(
+        changed, exclude_labels={"cuisine"}
+    )
+    assert len(calls) == 2
+    assert result == aggregate_content_concepts(
+        changed, exclude_labels={"cuisine"}
+    )
+    # A tag write changes the excluded labels and misses.
+    aggregate_content_concepts_cached(rows, exclude_labels={"fromage"})
+    assert len(calls) == 3
+    # Membership/order changes miss: member order follows row order.
+    aggregate_content_concepts_cached(
+        list(reversed(rows)), exclude_labels={"cuisine"}
+    )
+    assert len(calls) == 4
+    # A different cap is a different aggregation.
+    aggregate_content_concepts_cached(
+        rows, exclude_labels={"cuisine"}, max_concepts=2
+    )
+    assert len(calls) == 5
+    clear_content_concept_cache()
+
+
+def test_cached_aggregation_is_bounded_and_separator_safe(monkeypatch):
+    clear_content_concept_cache()
+    calls = _counting_aggregate(monkeypatch)
+    # Foreign terms containing the fingerprint separator cannot alias
+    # a different term list.
+    aliased = [
+        {"id": "a", "content_terms": ["fromage\x01viande"]},
+        {"id": "b", "content_terms": ["fromage\x01viande"]},
+        {"id": "c", "content_terms": ["fromage\x01viande"]},
+    ]
+    split = [
+        {"id": "a", "content_terms": ["fromage", "viande"]},
+        {"id": "b", "content_terms": ["fromage", "viande"]},
+        {"id": "c", "content_terms": ["fromage", "viande"]},
+    ]
+    assert aggregate_content_concepts_cached(aliased) == (
+        aggregate_content_concepts(aliased)
+    )
+    assert aggregate_content_concepts_cached(split) == (
+        aggregate_content_concepts(split)
+    )
+    assert len(calls) == 2
+    # The cache never retains more than its bound: the oldest entry
+    # is evicted and recomputed on its next open.
+    for i in range(CONCEPT_CACHE_MAX_ENTRIES + 2):
+        aggregate_content_concepts_cached(
+            [{"id": f"p{i}", "content_terms": [f"theme{i}"]}] * 3
+        )
+    assert len(content_terms._concept_cache) <= CONCEPT_CACHE_MAX_ENTRIES
+    before = len(calls)
+    aggregate_content_concepts_cached(aliased)
+    assert len(calls) == before + 1
+    clear_content_concept_cache()
