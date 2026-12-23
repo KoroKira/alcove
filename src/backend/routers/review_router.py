@@ -119,19 +119,48 @@ def _day(today: Optional[int]) -> int:
     return fsrs.today()
 
 
-async def _owned_pad(
-    session: AsyncSession, owner_id: UUID, pad_id: Optional[UUID]
-) -> Optional[PadStore]:
+class _OwnedPadRef:
+    """Metadata-only pad reference (id + title snapshot source)."""
+
+    __slots__ = ("id", "display_name")
+
+    def __init__(self, pad_id: UUID, display_name: Optional[str]):
+        self.id = pad_id
+        self.display_name = display_name
+
+
+async def _owned_pads(
+    session: AsyncSession, owner_id: UUID, pad_ids: List[Optional[UUID]]
+) -> dict[UUID, _OwnedPadRef]:
     """Provenance only sticks to pads the user owns; anything else is
-    dropped to a title snapshot rather than leaking another pad's id."""
-    if pad_id is None:
-        return None
-    stmt = select(PadStore).where(
-        PadStore.id == pad_id,
+    dropped to a title snapshot rather than leaking another pad's id.
+
+    One projection query for the whole bulk (id + display_name):
+    the previous per-item ``select(PadStore)`` was an N+1 (up to
+    _MAX_BULK queries) that also detoasted each pad's full ``data``
+    content for two metadata fields. Trashed or foreign pads are
+    simply absent from the mapping, exactly as before.
+    """
+    wanted = {pad_id for pad_id in pad_ids if pad_id is not None}
+    if not wanted:
+        return {}
+    stmt = select(PadStore.id, PadStore.display_name).where(
+        PadStore.id.in_(wanted),
         PadStore.owner_id == owner_id,
         PadStore.deleted_at.is_(None),
     )
-    return (await session.execute(stmt)).scalars().first()
+    return {
+        row.id: _OwnedPadRef(row.id, row.display_name)
+        for row in (await session.execute(stmt)).all()
+    }
+
+
+async def _owned_pad(
+    session: AsyncSession, owner_id: UUID, pad_id: Optional[UUID]
+) -> Optional[_OwnedPadRef]:
+    if pad_id is None:
+        return None
+    return (await _owned_pads(session, owner_id, [pad_id])).get(pad_id)
 
 
 async def _upsert_cards(
@@ -145,10 +174,13 @@ async def _upsert_cards(
     Existing cards keep their FSRS state untouched — re-extracting or
     regenerating from a pad must never reset a schedule.
     """
-    prepared: List[tuple[CardIn, Optional[PadStore], str]] = []
+    owned = await _owned_pads(
+        session, owner_id, [item.pad_id for item in items]
+    )
+    prepared: List[tuple[CardIn, Optional[_OwnedPadRef], str]] = []
     seen: set[str] = set()
     for item in items:
-        pad = await _owned_pad(session, owner_id, item.pad_id)
+        pad = owned.get(item.pad_id) if item.pad_id is not None else None
         key = dedupe_key(item.question, pad.id if pad else None)
         if key in seen:  # duplicate inside the same payload
             continue
