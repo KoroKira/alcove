@@ -1955,15 +1955,17 @@ async def get_backlinks(
     """Return all pads that link to this pad via [[wikilinks]]."""
     from application.pads import PadQueryService
 
-    # Same small graph projection as /graph: metadata + materialized
-    # wikilink targets, never the full content of the library
-    # (measured 2026-12-19: ~6.4 s of detoast alone on the real
-    # 5,317-pad library, for a single pad's backlinks).
-    rows = await PadQueryService(session).list_accessible_graph_rows(user.id)
-    target = next((r for r in rows if r["id"] == pad_id), None)
-    if not target:
+    # Target read alone through the readable boundary, then only
+    # candidate documents cross the wire (see
+    # PadQueryService.list_backlink_candidate_rows): this endpoint
+    # runs on every document open and used to ship one graph row per
+    # readable pad, tags and content_terms included, for a Python
+    # scan of every wikilink group in the library.
+    service = PadQueryService(session)
+    display_name = await service.get_readable_display_name(user.id, pad_id)
+    if display_name is None:
         raise HTTPException(status_code=404, detail="Pad not found")
-    target_name = target["display_name"].lower()
+    target_name = display_name.lower()
 
     pattern = re.compile(r"\[\[" + re.escape(target_name) + r"\]\]", re.IGNORECASE)
     backlinks: List[Backlink] = []
@@ -2065,11 +2067,10 @@ async def get_backlinks(
                 backlinks.extend(await verify_batch(batch_ids))
         return {"backlinks": backlinks}
 
+    rows = await service.list_backlink_candidate_rows(
+        user.id, pad_id, target_name
+    )
     for r in rows:
-        if r["id"] == pad_id:
-            continue
-        if (r["pad_type"] or "canvas") != "document":
-            continue
         # The legacy matcher stays the authority: run its exact
         # pattern over each stored group, reconstructed as the
         # [[...]] it came from. That preserves re.IGNORECASE folding
