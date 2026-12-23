@@ -16,7 +16,7 @@ MOUNT = "./deploy/keycloak/themes/alcove:/opt/keycloak/themes/alcove:ro"
 def test_theme_files_exist():
     for rel in (
         "theme.properties",
-        "resources/css/alcove.css",
+        "resources/css/alcove-v2.css",
         "resources/img/arch.svg",
         "resources/img/favicon.ico",
         "messages/messages_fr.properties",
@@ -29,7 +29,7 @@ def test_theme_files_exist():
 def test_theme_properties_parent_and_light():
     props = (THEME / "theme.properties").read_text()
     assert "parent=keycloak.v2" in props
-    assert "styles=css/styles.css css/alcove.css" in props
+    assert "styles=css/styles.css css/alcove-v2.css" in props
     assert "darkMode=false" in props
 
 
@@ -39,7 +39,7 @@ def test_no_template_copied():
 
 
 def test_css_brand_and_accessibility_basics():
-    css = (THEME / "resources" / "css" / "alcove.css").read_text()
+    css = (THEME / "resources" / "css" / "alcove-v2.css").read_text()
     assert "#534ab7" in css.lower()
     assert "linear-gradient" not in css
     assert "radial-gradient" not in css
@@ -118,7 +118,7 @@ def test_compose_files_mount_theme_read_only():
 
 
 def test_css_carried_copy_has_en_and_es_variants():
-    css = (THEME / "resources" / "css" / "alcove.css").read_text()
+    css = (THEME / "resources" / "css" / "alcove-v2.css").read_text()
     for needle in (
         'html:lang(en) #kc-header::after { content: "Personal instance',
         'html:lang(es) #kc-header::after { content: "Instancia personal',
