@@ -32,6 +32,7 @@ from application.authorization import (
 from application.errors import PermissionDeniedError, ResourceNotFoundError, ValidationError
 from application.notifications import notify, publish
 from application.principal import Principal
+from application.revocation import publish_revocation, revocation_event
 from database.models import FolderMemberStore, PadMemberStore, PadStore, ShareLinkStore
 from database.models.user_model import UserStore
 
@@ -343,7 +344,11 @@ class MembershipService:
                 action="pad.member.removed",
                 resource_type="pad",
                 resource_id=pad.id,
-                metadata={"user_id": str(user_id)},
+                metadata={
+                    "user_id": str(user_id),
+                    "workspace_id": str(pad.workspace_id)
+                    if pad.workspace_id else None,
+                },
             )
             if user_id != principal.id:
                 notification = await notify(
@@ -361,6 +366,12 @@ class MembershipService:
         await self.session.commit()
         await publish(notification)
         await self._invalidate_cache(pad.id)
+        if result.rowcount:
+            # Open WebSockets of the removed member close now, not at
+            # the 30 s periodic check (collaboration lot 2).
+            await publish_revocation(revocation_event(
+                "pad_member_removed", user_id=user_id, pad_id=pad.id,
+                workspace_id=pad.workspace_id))
         return bool(result.rowcount)
 
     async def list_members(
@@ -570,6 +581,9 @@ class MembershipService:
                 },
             )
         await self.session.commit()
+        if result.rowcount:
+            await publish_revocation(revocation_event(
+                "folder_member_removed", user_id=user_id))
         return bool(result.rowcount)
 
     # -- Guest share links ------------------------------------------------
@@ -672,6 +686,7 @@ class MembershipService:
         if link.revoked_at is not None:
             return False
         link.revoked_at = datetime.now(timezone.utc)
+        workspace_id = pad.workspace_id if link.pad_id is not None else None
         await record_audit(
             self.session,
             principal,
@@ -681,9 +696,15 @@ class MembershipService:
             metadata={
                 "pad_id": str(link.pad_id) if link.pad_id else None,
                 "folder": link.folder,
+                "workspace_id": str(workspace_id) if workspace_id else None,
             },
         )
         await self.session.commit()
+        # Guests hold no WebSocket (next HTTP request 404s); the bus
+        # event keeps the gesture visible to live clients/journal.
+        await publish_revocation(revocation_event(
+            "share_link_revoked", pad_id=link.pad_id,
+            workspace_id=workspace_id))
         return True
 
     async def resolve_share_link(

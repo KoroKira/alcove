@@ -43,6 +43,12 @@ function mockFetch(currentUserId: string) {
       members = [...members, { user_id: "u-new", username: "dave", email: body.email, name: "Dave", role: body.role }];
       return { ok: true, status: 201, json: async () => ({ user_id: "u-new", role: body.role }) };
     }
+    if (url.endsWith("/revocation-preview") && method === "GET") {
+      return { ok: true, status: 200, json: async () => ({
+        pad_grants: 2, folder_grants: 1, share_links: 1, credentials: 1,
+        descendant_mandates: 1, pending_proposals: 3, own_pads_kept: 1,
+      }) };
+    }
     const memberMatch = url.match(/^\/api\/workspaces\/ws-2\/members\/(.+)$/);
     if (memberMatch && method === "PATCH") {
       members = members.map((m) => (m.user_id === memberMatch[1] ? { ...m, role: body.role } : m));
@@ -119,8 +125,14 @@ describe("WorkspaceSettingsDialog (#62 members UI)", () => {
       expect.objectContaining({ method: "PATCH", body: JSON.stringify({ role: "viewer" }) }),
     ));
 
-    // Remove Bob, behind the confirm dialog.
+    // Remove Bob, behind the confirm dialog announcing the exact
+    // revocation effect from the backend preview (collaboration lot 2).
     fireEvent.click(screen.getByRole("button", { name: /removeLabel:Bob/ }));
+    expect(await screen.findByText(/workspaces\.settings\.removeEffect/))
+      .toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(
+      ([url]) => url === "/api/workspaces/ws-2/members/u-admin/revocation-preview",
+    )).toBe(true);
     fireEvent.click(await screen.findByRole("button", { name: "workspaces.settings.removeConfirm" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       "/api/workspaces/ws-2/members/u-admin",

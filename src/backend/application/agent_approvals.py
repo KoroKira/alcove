@@ -296,6 +296,29 @@ async def expire_stale(
     return len(rows)
 
 
+async def cancel_proposals(
+    session: AsyncSession,
+    rows: list[AgentWriteProposalStore],
+    *,
+    error_code: str = "credential_revoked",
+) -> int:
+    """Cancel pending proposals (audited, chained). No commit."""
+    now = datetime.now(timezone.utc)
+    cancelled = 0
+    for row in rows:
+        if row.status != "pending":
+            continue
+        row.status = "cancelled"
+        row.decided_at = now
+        row.error = error_code
+        await _record_proposal_audit(
+            session, row, result="denied", error_code=error_code)
+        cancelled += 1
+    if cancelled:
+        await session.flush()
+    return cancelled
+
+
 async def cancel_for_credential(
     session: AsyncSession, *, source: str, credential_id: UUID,
 ) -> int:
@@ -307,16 +330,7 @@ async def cancel_for_credential(
             AgentWriteProposalStore.status == "pending",
         )
     )).scalars().all()
-    now = datetime.now(timezone.utc)
-    for row in rows:
-        row.status = "cancelled"
-        row.decided_at = now
-        row.error = "credential_revoked"
-        await _record_proposal_audit(
-            session, row, result="denied", error_code="credential_revoked")
-    if rows:
-        await session.flush()
-    return len(rows)
+    return await cancel_proposals(session, list(rows))
 
 
 async def list_proposals(

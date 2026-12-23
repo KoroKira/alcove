@@ -8,7 +8,7 @@ import {
   type ShareRole,
 } from '../api/client';
 import { buildGuestUrl } from '../lib/guestLink';
-import { Badge, Button, Dialog, IconButton, Input, Select, useToast } from './primitives';
+import { Badge, Button, Dialog, IconButton, Input, Select, useConfirm, useToast } from './primitives';
 import './ShareDialog.scss';
 
 /**
@@ -42,6 +42,7 @@ function expiryToIso(date: string): string | null {
 const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
+  const confirm = useConfirm();
   const [members, setMembers] = useState<ApiPadMember[]>([]);
   const [links, setLinks] = useState<ApiShareLink[]>([]);
   const [loading, setLoading] = useState(false);
@@ -153,6 +154,16 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
   };
 
   const removeMember = async (member: ApiPadMember) => {
+    // Effect announced before confirmation (collaboration lot 2):
+    // open sessions and realtime frames are cut immediately.
+    const label = member.name || member.username || member.email || member.user_id;
+    const ok = await confirm({
+      title: t('share.removeMemberTitle'),
+      message: t('share.removeMemberMessage', { name: label }),
+      confirmLabel: t('share.removeMemberConfirm'),
+      danger: true,
+    });
+    if (!ok || busy) return;
     pendingFocusRef.current = {
       list: 'members',
       index: Math.max(0, members.findIndex(item => item.id === member.id && item.source === member.source)),
@@ -193,6 +204,13 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
   };
 
   const revokeLink = async (link: ApiShareLink) => {
+    const ok = await confirm({
+      title: t('share.revokeLinkTitle'),
+      message: t('share.revokeLinkMessage'),
+      confirmLabel: t('share.revokeLink'),
+      danger: true,
+    });
+    if (!ok || busy) return;
     pendingFocusRef.current = {
       list: 'links',
       index: Math.max(0, links.findIndex(item => item.id === link.id)),

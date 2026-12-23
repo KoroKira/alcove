@@ -22,6 +22,10 @@ from config import ALLOWED_ORIGINS, PAD_DEV_MODE, ALCOVE_DEMO_MODE
 from application.authorization import authorize_write
 from application.api_tokens import ApiTokenService
 from application.principal import Principal, principal_from_session
+from application.revocation import (
+    REVOCATION_CHANNEL,
+    event_affects,
+)
 from database.models import PadStore
 
 logger = logging.getLogger(__name__)
@@ -262,6 +266,44 @@ async def check_pad_access(pad_id: UUID, user: Principal, session: AsyncSession)
     except Exception as e:
         return False, str(e)
 
+async def _recheck_access_and_close(
+    websocket: WebSocket,
+    pad_id: UUID,
+    user: Principal,
+    redis_client: aioredis.Redis,
+    stream_key: str,
+    connection_id: str,
+    session_factory=None,
+) -> bool:
+    """Re-read access from the database; close the socket if gone.
+
+    Returns True when the socket was closed. Shared by the periodic
+    check and the revocation bus so both enforce the same boundary.
+    Lot D: the check opens its own short session and closes it;
+    nothing DB-related is held between checks.
+    """
+    factory = session_factory or async_session
+    async with factory() as session:
+        if getattr(user, "is_api_token", False) and not await ApiTokenService(session).is_active(user):
+            await websocket.close(code=4001, reason="API token expired or revoked")
+            return True
+        has_access, error_reason = await check_pad_access(pad_id, user, session)
+
+    if has_access:
+        return False
+    disconnect_message = WebSocketMessage(
+        type="force_disconnect",
+        pad_id=str(pad_id),
+        user_id=str(user.id),
+        connection_id=connection_id,
+        data={"reason": error_reason}
+    )
+    # Publish the disconnect message so other clients know
+    await publish_event_to_redis(redis_client, stream_key, disconnect_message)
+    await websocket.close(code=4003, reason=error_reason)
+    return True
+
+
 async def periodic_auth_check(
     websocket: WebSocket,
     pad_id: UUID,
@@ -273,44 +315,71 @@ async def periodic_auth_check(
 ):
     """Periodically check if the user still has access to the pad.
 
-    Lot D: each check opens its own short session and closes it;
-    nothing DB-related is held between checks.
+    Safety net only: revocation itself travels on the Redis bus
+    (``watch_revocation_events``) and closes the socket in well
+    under five seconds. This 30 s re-check covers a lost publish
+    and silent expiries (grant/token expiry has no gesture).
     """
-    factory = session_factory or async_session
     while websocket.client_state.CONNECTED:
         try:
-            async with factory() as session:
-                if user.is_api_token and not await ApiTokenService(session).is_active(user):
-                    await websocket.close(code=4001, reason="API token expired or revoked")
-                    break
-                # Check pad access
-                has_access, error_reason = await check_pad_access(pad_id, user, session)
-
-            if not has_access:
-                # Create a disconnect message
-                disconnect_message = WebSocketMessage(
-                    type="force_disconnect",
-                    pad_id=str(pad_id),
-                    user_id=str(user.id),
-                    connection_id=connection_id,
-                    data={"reason": error_reason}
-                )
-                # Publish the disconnect message so other clients know
-                await publish_event_to_redis(redis_client, stream_key, disconnect_message)
-                # Close the websocket
-                await websocket.close(code=4003, reason=error_reason)
+            if await _recheck_access_and_close(
+                    websocket, pad_id, user, redis_client, stream_key,
+                    connection_id, session_factory):
                 break
-
-        except Exception as e:
+        except Exception:
             logger.exception("Error in periodic auth check for %s", connection_id[:5])
             break
-
-        # Wait between checks. Was 1s — that meant a DB round-trip every
-        # second per open WebSocket, per pad, and per user. At 30s we still
-        # kick users promptly if access is revoked (sharing change, delete)
-        # without hammering the DB. If we ever need tighter revocation, do
-        # it via Redis pub/sub instead.
         await asyncio.sleep(30)
+
+
+async def watch_revocation_events(
+    websocket: WebSocket,
+    pad_id: UUID,
+    user: Principal,
+    redis_client: aioredis.Redis,
+    stream_key: str,
+    connection_id: str,
+    session_factory=None,
+):
+    """Close this socket as soon as a revocation gesture lands.
+
+    Subscribes to the revocation bus (application.revocation); an
+    event naming this user or this API token triggers the same
+    database re-check as the periodic task, immediately. Events for
+    other users, and events after which this pad is still readable
+    (the member's own pads), leave the socket open.
+    """
+    pubsub = redis_client.pubsub()
+    try:
+        await pubsub.subscribe(REVOCATION_CHANNEL)
+        while websocket.client_state.CONNECTED:
+            message = await pubsub.get_message(
+                ignore_subscribe_messages=True, timeout=1.0)
+            if not message or message.get("type") != "message":
+                continue
+            try:
+                event = json.loads(message["data"])
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(event, dict) or not event_affects(
+                    event, user_id=user.id, token_id=getattr(user, "token_id", None)):
+                continue
+            if await _recheck_access_and_close(
+                    websocket, pad_id, user, redis_client, stream_key,
+                    connection_id, session_factory):
+                return
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        if websocket.client_state.CONNECTED:
+            logger.exception(
+                "Revocation watcher failed for %s", connection_id[:5])
+    finally:
+        try:
+            await pubsub.unsubscribe(REVOCATION_CHANNEL)
+            await pubsub.close()
+        except Exception:
+            logger.debug("Revocation pubsub cleanup failed", exc_info=True)
 
 
 async def _handle_received_data(raw_data: str, pad_id: UUID, user: Principal,
@@ -348,6 +417,15 @@ async def _handle_received_data(raw_data: str, pad_id: UUID, user: Principal,
             # deliberately read-only until explicit editor roles exist.
             factory = session_factory or async_session
             async with factory() as session:
+                # A revoked agent loses write access on the very next
+                # frame, not at the periodic check: the pad role alone
+                # would still authorize a dead token's owner identity.
+                if getattr(user, "is_api_token", False) and not await ApiTokenService(
+                        session).is_active(user):
+                    logger.warning(
+                        "Rejected WebSocket mutation from revoked token %s",
+                        user.token_id)
+                    return False
                 # authorize_write only needs ownership, sharing and folder
                 # grants. Avoid decoding the stored scene on every frame.
                 current_pad = await session.get(
@@ -480,7 +558,7 @@ async def consume_pointer_updates(redis_client: aioredis.Redis, pad_id: UUID,
     finally:
         # Clean up the subscription
         try:
-            await pubsub.unsubscribe(channel)
+            await pubsub.unsubscribe(channel, REVOCATION_CHANNEL)
             await pubsub.close()
         except Exception:
             logger.debug("PubSub cleanup failed for %s", pad_id, exc_info=True)
@@ -699,10 +777,14 @@ async def websocket_endpoint(
         auth_task = asyncio.create_task(
             periodic_auth_check(websocket, pad_id, user, redis_client, stream_key, connection_id)
         )
+        revocation_task = asyncio.create_task(
+            watch_revocation_events(
+                websocket, pad_id, user, redis_client, stream_key, connection_id)
+        )
 
         # Wait for any task to complete
         done, pending = await asyncio.wait(
-            [ws_task, redis_task, pointer_task, auth_task],
+            [ws_task, redis_task, pointer_task, auth_task, revocation_task],
             return_when=asyncio.FIRST_COMPLETED
         )
 
@@ -839,14 +921,34 @@ async def notifications_websocket(
         channel = channel_for(user.id)
 
         async def forward() -> None:
-            await pubsub.subscribe(channel)
+            # Also listen to the revocation bus: a socket authenticated
+            # by a revoked API token closes immediately instead of
+            # streaming notifications to a dead credential. Browser
+            # sessions are unaffected (member removal is per-workspace,
+            # not a logout).
+            await pubsub.subscribe(channel, REVOCATION_CHANNEL)
             await websocket.send_text(json.dumps({"type": "notifications_connected"}))
             while True:
                 message = await pubsub.get_message(
                     ignore_subscribe_messages=True, timeout=1.0
                 )
-                if message and message.get("data"):
-                    await websocket.send_text(message["data"])
+                if not message or not message.get("data"):
+                    continue
+                channel_name = message.get("channel")
+                if isinstance(channel_name, bytes):
+                    channel_name = channel_name.decode()
+                if channel_name == REVOCATION_CHANNEL:
+                    try:
+                        event = json.loads(message["data"])
+                    except (TypeError, ValueError):
+                        continue
+                    if user.token_id is not None and isinstance(event, dict) \
+                            and event.get("credential_id") == str(user.token_id):
+                        await websocket.close(
+                            code=4001, reason="API token expired or revoked")
+                        return
+                    continue
+                await websocket.send_text(message["data"])
 
         async def watch_disconnect() -> None:
             # The client never sends payloads; any frame (or the disconnect
@@ -870,7 +972,7 @@ async def notifications_websocket(
             for task in tasks:
                 task.cancel()
             try:
-                await pubsub.unsubscribe(channel)
+                await pubsub.unsubscribe(channel, REVOCATION_CHANNEL)
                 await pubsub.close()
             except Exception:
                 logger.debug("Notifications pubsub cleanup failed", exc_info=True)

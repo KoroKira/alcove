@@ -16,6 +16,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Total revocation, proven** (collaboration tranche 0): removing a
+  workspace member now cuts pad/folder grants reaching into the
+  workspace, guest links they created there, workspace-bound agents
+  with their descendant mandates and pending proposals, in one
+  transaction journalised in the workspace journal, with the exact
+  effect counts announced before confirmation
+  (`GET /api/workspaces/{id}/members/{user_id}/revocation-preview`).
+  Every revocation gesture (member, guest link, agent) publishes on
+  a Redis bus so open WebSockets close in well under five seconds
+  instead of at the 30 s periodic check, and a revoked API token
+  can no longer write through an already-open socket.
+
 ## [1.1.0] - 2026-12-23
 
 Alcove now works end to end in French, English and Spanish: sign-in,

@@ -35,6 +35,10 @@ from application.workspaces import (
     resolve_creation_workspace,
 )
 from database.database import get_session
+from database.models.agent_proposal_model import AgentWriteProposalStore
+from database.models.audit_event_model import AuditEventStore
+from database.models.pad_member_model import PadMemberStore
+from database.models.sharing_model import FolderMemberStore, ShareLinkStore
 from database.models.api_token_model import ApiTokenStore
 from database.models.mcp_api_key_model import McpApiKey
 from database.models.workspace_model import WorkspaceMemberStore, WorkspaceStore
@@ -80,7 +84,7 @@ def env():
             await conn.execute(text("ATTACH DATABASE ':memory:' AS pad_ws"))
             await conn.execute(text(f"CREATE TABLE pad_ws.users ({USER_COLS})"))
             await conn.execute(text(f"CREATE TABLE pad_ws.pads ({PAD_COLS})"))
-            for model in (McpApiKey, ApiTokenStore):
+            for model in (McpApiKey, ApiTokenStore, PadMemberStore, FolderMemberStore, ShareLinkStore, AgentWriteProposalStore, AuditEventStore):
                 await conn.execute(text(_loose_table(model)))
             for uid, name in [(ALICE, "alice"), (BOB, "bob"),
                               (CAROL, "carol"), (OUTSIDER, "mallory")]:

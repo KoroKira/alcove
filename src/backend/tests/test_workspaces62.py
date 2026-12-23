@@ -19,6 +19,10 @@ from sqlalchemy.pool import StaticPool
 
 from database.database import get_session
 from database.models.api_token_model import ApiTokenStore
+from database.models.agent_proposal_model import AgentWriteProposalStore
+from database.models.audit_event_model import AuditEventStore
+from database.models.pad_member_model import PadMemberStore
+from database.models.sharing_model import FolderMemberStore, ShareLinkStore
 from database.models.mcp_api_key_model import McpApiKey
 from database.models.workspace_model import WorkspaceMemberStore, WorkspaceStore
 from dependencies import require_auth
@@ -71,9 +75,10 @@ def env():
                 await conn.run_sync(
                     lambda sync, m=model: m.__table__.create(sync, checkfirst=True)
                 )
-            # Bound-credential tables (#62 strict): workspace deletion
-            # revokes keys/tokens bound to the deleted workspace.
-            for model in (McpApiKey, ApiTokenStore):
+            # Bound-credential tables (#62 strict) and the total
+            # revocation cascade tables (collaboration lot 2): member
+            # removal cuts grants, links, agents, proposals, journal.
+            for model in (McpApiKey, ApiTokenStore, PadMemberStore, FolderMemberStore, ShareLinkStore, AgentWriteProposalStore, AuditEventStore):
                 cols = ", ".join(f'"{c.name}"' for c in model.__table__.columns)
                 await conn.execute(text(
                     f"CREATE TABLE pad_ws.{model.__tablename__} ({cols})"))

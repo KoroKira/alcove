@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ShareDialog from './ShareDialog';
-import { ToastProvider } from './primitives';
+import { ConfirmProvider, ToastProvider } from './primitives';
 
 const members = [
   {
@@ -32,13 +32,13 @@ function setup() {
     .mockResolvedValueOnce(json([]));
   vi.stubGlobal('fetch', fetchMock);
   render(
-    <ToastProvider>
+    <ConfirmProvider><ToastProvider>
       <ShareDialog
         open
         onClose={() => {}}
         target={{ kind: 'pad', padId: 'pad-1', padName: 'Notes' }}
       />
-    </ToastProvider>,
+    </ToastProvider></ConfirmProvider>,
   );
   return fetchMock;
 }
@@ -94,6 +94,10 @@ describe('ShareDialog (#63)', () => {
       .mockResolvedValueOnce(json(members.filter(m => m.id !== 'm-editor')))
       .mockResolvedValueOnce(json([]));
     fireEvent.click(screen.getByRole('button', { name: /share\.revokeFor:Léa/ }));
+    // Effect announced before confirmation (collaboration lot 2).
+    expect(await screen.findByText(/share\.removeMemberMessage:Léa/))
+      .toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'share.removeMemberConfirm' }));
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/v1/pads/pad-1/members/u-editor',
@@ -132,13 +136,13 @@ describe('ShareDialog (#63)', () => {
       .mockResolvedValueOnce(json([]));
     vi.stubGlobal('fetch', fetchMock);
     render(
-      <ToastProvider>
+      <ConfirmProvider><ToastProvider>
         <ShareDialog
           open
           onClose={() => {}}
           target={{ kind: 'folder', folder: 'Maker', ownerId: 'u-owner' }}
         />
-      </ToastProvider>,
+      </ToastProvider></ConfirmProvider>,
     );
     expect(await screen.findByText('Max')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
