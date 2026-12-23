@@ -46,7 +46,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable, Optional
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -137,27 +137,37 @@ async def create_deliveries(
         )
     ).scalars().all()
     pad_id = UUID(snapshot["id"]) if snapshot and snapshot.get("id") else None
-    deliveries = []
-    for hook in hooks:
-        if event not in (hook.events or []):
-            continue
-        if event == "pad.updated" and pad_id is not None:
-            recent = (
+    subscribed = [hook for hook in hooks if event in (hook.events or [])]
+    coalesced: set = set()
+    if event == "pad.updated" and pad_id is not None and subscribed:
+        # One grouped lookup for every subscribed webhook instead of one
+        # COUNT per webhook (autosave hits this every few hundred ms and
+        # a user may hold MAX_WEBHOOKS_PER_USER hooks): same coalescing
+        # rule, same deliveries, 2 SELECTs however many hooks.
+        coalesced = set(
+            (
                 await session.execute(
-                    select(func.count())
-                    .select_from(WebhookDeliveryStore)
+                    select(WebhookDeliveryStore.webhook_id)
                     .where(
-                        WebhookDeliveryStore.webhook_id == hook.id,
+                        WebhookDeliveryStore.webhook_id.in_(
+                            [hook.id for hook in subscribed]
+                        ),
                         WebhookDeliveryStore.event == event,
                         WebhookDeliveryStore.pad_id == pad_id,
                         WebhookDeliveryStore.created_at
                         > datetime.now(timezone.utc)
                         - timedelta(seconds=UPDATED_COALESCE_SECONDS),
                     )
+                    .distinct()
                 )
-            ).scalar_one()
-            if recent:
-                continue
+            )
+            .scalars()
+            .all()
+        )
+    deliveries = []
+    for hook in subscribed:
+        if hook.id in coalesced:
+            continue
         delivery = WebhookDeliveryStore(
             id=uuid4(),
             webhook_id=hook.id,
