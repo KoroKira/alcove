@@ -23,27 +23,71 @@ function fakeStorage(): CmdNDirectStorage & { map: Map<string, string> } {
   };
 }
 
-describe('cmdNDirect preference (#347)', () => {
-  it('is off by default and only an explicit opt-in turns it on', () => {
+describe('cmdNDirect preference (#347, direct by default)', () => {
+  it('is on by default: no key, legacy opt-in and unknown values all mean direct', () => {
     const storage = fakeStorage();
-    expect(isCmdNDirectEnabled(storage)).toBe(false);
+    // Fresh device / never touched the setting: direct.
+    expect(isCmdNDirectEnabled(storage)).toBe(true);
+    // Legacy opt-in from before the default flip: still direct.
+    storage.setItem(CMD_N_DIRECT_STORAGE, '1');
+    expect(isCmdNDirectEnabled(storage)).toBe(true);
+    // Unknown value: falls back to the default (direct).
     storage.setItem(CMD_N_DIRECT_STORAGE, 'yes');
+    expect(isCmdNDirectEnabled(storage)).toBe(true);
+  });
+
+  it('explicit opt-out is persisted as 0 and survives a reload read', () => {
+    const storage = fakeStorage();
+    setCmdNDirectEnabled(false, storage);
+    expect(storage.map.get(CMD_N_DIRECT_STORAGE)).toBe('0');
     expect(isCmdNDirectEnabled(storage)).toBe(false);
+    // Re-enabling writes an explicit 1, disabling again restores 0.
     setCmdNDirectEnabled(true, storage);
+    expect(storage.map.get(CMD_N_DIRECT_STORAGE)).toBe('1');
     expect(isCmdNDirectEnabled(storage)).toBe(true);
     setCmdNDirectEnabled(false, storage);
     expect(isCmdNDirectEnabled(storage)).toBe(false);
-    expect(storage.map.has(CMD_N_DIRECT_STORAGE)).toBe(false);
   });
 
-  it('survives unavailable storage', () => {
-    expect(isCmdNDirectEnabled(null)).toBe(false);
-    expect(() => setCmdNDirectEnabled(true, null)).not.toThrow();
+  it('survives unavailable storage with the direct default', () => {
+    expect(isCmdNDirectEnabled(null)).toBe(true);
+    expect(() => setCmdNDirectEnabled(false, null)).not.toThrow();
   });
 });
 
 describe('runCmdN (#347)', () => {
-  it('default off: opens the template dialog, creates nothing', () => {
+  it('fresh device wiring: default preference creates directly, no dialog', () => {
+    const storage = fakeStorage();
+    const openTemplateDialog = vi.fn();
+    const createBlankDocument = vi.fn();
+    const result = runCmdN({
+      direct: isCmdNDirectEnabled(storage),
+      openTemplateDialog,
+      recordDirectCreation: vi.fn(),
+      createBlankDocument,
+    });
+    expect(result).toBe('direct');
+    expect(openTemplateDialog).not.toHaveBeenCalled();
+    expect(createBlankDocument).toHaveBeenCalledTimes(1);
+  });
+
+  it('opted-out wiring: stored 0 brings the dialog back', () => {
+    const storage = fakeStorage();
+    setCmdNDirectEnabled(false, storage);
+    const openTemplateDialog = vi.fn();
+    const createBlankDocument = vi.fn();
+    const result = runCmdN({
+      direct: isCmdNDirectEnabled(storage),
+      openTemplateDialog,
+      recordDirectCreation: vi.fn(),
+      createBlankDocument,
+    });
+    expect(result).toBe('dialog');
+    expect(openTemplateDialog).toHaveBeenCalledTimes(1);
+    expect(createBlankDocument).not.toHaveBeenCalled();
+  });
+
+  it('opt-out (direct off): opens the template dialog, creates nothing', () => {
     const openTemplateDialog = vi.fn();
     const recordDirectCreation = vi.fn();
     const createBlankDocument = vi.fn();
@@ -56,7 +100,7 @@ describe('runCmdN (#347)', () => {
     expect(createBlankDocument).not.toHaveBeenCalled();
   });
 
-  it('opt-in on: creates directly, no dialog, funnel counted', () => {
+  it('direct on (default): creates directly, no dialog, funnel counted', () => {
     const storage = fakeStorage();
     setCreationFunnelEnabled(true, storage);
     expect(isCreationFunnelEnabled(storage)).toBe(true);
@@ -76,7 +120,7 @@ describe('runCmdN (#347)', () => {
     expect(agg?.entries.keyboard?.created.document).toBe(1);
   });
 
-  it('opt-in on but funnel off: creates directly, writes no aggregate', () => {
+  it('direct on but funnel off: creates directly, writes no aggregate', () => {
     const storage = fakeStorage();
     const createBlankDocument = vi.fn();
     runCmdN({

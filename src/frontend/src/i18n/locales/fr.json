@@ -31,7 +31,7 @@
     "trashDeletedAt": "Supprimé le {{date}}",
     "trashOnlyRestore": "Pad dans la corbeille",
     "trashRetention": "Les pads restent dans la corbeille jusqu’à leur restauration ou leur suppression définitive.",
-    "newNote": "Nouvelle note (Cmd+N)",
+    "newNote": "Nouvelle note (modèles…)",
     "newCanvas": "Page de dessin vierge",
     "dailyNote": "Daily note (Cmd+T)",
     "graph": "Graphe de connaissance",
@@ -1086,7 +1086,7 @@
     "chat": "Assistant IA plein écran",
     "sidebar": "Afficher / masquer la sidebar",
     "help": "Aide & raccourcis",
-    "newPad": "Nouveau document (modèles, ou vierge direct si activé dans Paramètres)",
+    "newPad": "Nouveau document vierge direct (dialogue modèles : bouton Nouvelle note, ou désactiver dans Paramètres > Gestes de création)",
     "unifiedAdd": "Ajouter : ingérer ou créer",
     "quickCapture": "Capture rapide → Scratch",
     "quickCaptureSave": "Enregistrer la capture rapide",
@@ -1342,7 +1342,7 @@
     "openGuide": "Ouvrir le guide de démarrage",
     "exploreMyself": "Explorer par moi-même",
     "guideTitle": "Guide Alcove",
-    "guide_content": "# Bienvenue dans Alcove\n\nCe pad est ton **guide de démarrage**. Il reste dans ta liste — reviens-y quand tu veux.\nModifie-le, casse-le, teste tout : c'est fait pour ça.\n\n> [!TIP]\n> Ouvre la palette de commandes avec **⌘K** (ou **Ctrl+K**) pour accéder à tout,\n> et tape **/** dans un document pour insérer un bloc (tableau, callout, formule…).\n\n## En 30 secondes\n\n1. **⌘N** → nouveau pad (page de dessin, document, kanban, gantt…)\n2. Dans un document, tape **/** pour les blocs, **[[** pour lier un autre pad\n3. **⌘K** ouvre la palette, **⌘/** affiche tous les raccourcis\n4. Le bouton **Assistant** en haut à droite de la page de dessin ouvre l'assistant IA (100 % local)\n\n---\n\n## Relier tes idées\n\nLe cœur d'Alcove : connecter tes pads entre eux.\n\n- **Wikilink** — écris `[[nom-du-pad]]` pour créer un lien. S'il apparaît en rouge,\n  c'est que le pad n'existe pas encore — crée-le et le lien s'active.\n- **Transclusion** — écris `![[nom-du-pad]]` pour **embarquer** le contenu d'un autre\n  pad directement ici (il se met à jour tout seul).\n- **Graphe** — **⌘⇧G** affiche la carte de tous tes liens.\n\nExemple de lien vivant (rouge tant que le pad n'existe pas) : [[mes-idées]]\n\n## Callouts\n\nMets en valeur une info avec `> [!TYPE]`. Types : NOTE, TIP, WARNING, IMPORTANT, CAUTION.\n\n> [!NOTE]\n> Une note neutre pour contextualiser.\n\n> [!WARNING]\n> Un avertissement pour ne pas te tromper.\n\n## Tâches & suivi d'habitudes\n\n- [ ] Une tâche à faire\n- [x] Une tâche terminée\n- [ ] Boire de l'eau :: habit\n\n> La ligne `… :: habit` se transforme en tracker 7 jours (coche chaque jour).\n\n## Flashcards (révision espacée)\n\nÉcris une paire `Q:` / `A:` et Alcove en fait une carte à réviser (algorithme SM-2,\ncomme Anki). Le **Flashcard Studio** regroupe toutes tes cartes.\n\nQ: Quel raccourci ouvre la palette de commandes ?\nA: ⌘K (ou Ctrl+K)\n\nQ: Comment lie-t-on deux pads ?\nA: Avec un wikilink : [[nom-du-pad]]\n\n## Maths\n\nFormule en ligne avec `$…$` : $e^{i\\pi} + 1 = 0$\n\nFormule en bloc avec `$$…$$` :\n\n$$\n\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}\n$$\n\n## Tableaux & diagrammes\n\n| Feature | Raccourci |\n|---------|-----------|\n| Palette | ⌘K |\n| Recherche | ⌘⇧F |\n| Graphe | ⌘⇧G |\n\nDiagrammes Mermaid (tape `/mermaid`) :\n\n```mermaid\nflowchart LR\n  Idée --> Note --> Projet --> Fait\n```\n\n---\n\n## Raccourcis à retenir\n\n| Raccourci | Action |\n|-----------|--------|\n| ⌘K | Palette de commandes |\n| ⌘N | Nouveau pad |\n| ⌘⇧F | Recherche plein-texte |\n| ⌘⇧G | Graphe de connaissances |\n| ⌘T | Daily note du jour |\n| ⌘⇧N | Capture rapide → Scratch |\n| ⌘/ | Tous les raccourcis |\n\n## Pour aller plus loin\n\n- **Templates** — **⌘N** propose réunion, projet, rétro, spec…\n- **IA locale** — résumé, tags, liens suggérés, RAG, quiz, flashcards auto (via Ollama)\n- **Import Obsidian** — importe les notes Markdown et leurs dossiers (images et pièces jointes non incluses)\n- **Thèmes** — 14 thèmes + un builder pour créer le tien\n\n> [!IMPORTANT]\n> Tes notes et ton IA **ne quittent jamais ta machine**. Tout est local.\n\nBon travail dans ton Alcove"
+    "guide_content": "# Bienvenue dans Alcove\n\nCe pad est ton **guide de démarrage**. Il reste dans ta liste — reviens-y quand tu veux.\nModifie-le, casse-le, teste tout : c'est fait pour ça.\n\n> [!TIP]\n> Ouvre la palette de commandes avec **⌘K** (ou **Ctrl+K**) pour accéder à tout,\n> et tape **/** dans un document pour insérer un bloc (tableau, callout, formule…).\n\n## En 30 secondes\n\n1. **⌘N** → document vierge direct, nom présélectionné (modèles : bouton Nouvelle note)\n2. Dans un document, tape **/** pour les blocs, **[[** pour lier un autre pad\n3. **⌘K** ouvre la palette, **⌘/** affiche tous les raccourcis\n4. Le bouton **Assistant** en haut à droite de la page de dessin ouvre l'assistant IA (100 % local)\n\n---\n\n## Relier tes idées\n\nLe cœur d'Alcove : connecter tes pads entre eux.\n\n- **Wikilink** — écris `[[nom-du-pad]]` pour créer un lien. S'il apparaît en rouge,\n  c'est que le pad n'existe pas encore — crée-le et le lien s'active.\n- **Transclusion** — écris `![[nom-du-pad]]` pour **embarquer** le contenu d'un autre\n  pad directement ici (il se met à jour tout seul).\n- **Graphe** — **⌘⇧G** affiche la carte de tous tes liens.\n\nExemple de lien vivant (rouge tant que le pad n'existe pas) : [[mes-idées]]\n\n## Callouts\n\nMets en valeur une info avec `> [!TYPE]`. Types : NOTE, TIP, WARNING, IMPORTANT, CAUTION.\n\n> [!NOTE]\n> Une note neutre pour contextualiser.\n\n> [!WARNING]\n> Un avertissement pour ne pas te tromper.\n\n## Tâches & suivi d'habitudes\n\n- [ ] Une tâche à faire\n- [x] Une tâche terminée\n- [ ] Boire de l'eau :: habit\n\n> La ligne `… :: habit` se transforme en tracker 7 jours (coche chaque jour).\n\n## Flashcards (révision espacée)\n\nÉcris une paire `Q:` / `A:` et Alcove en fait une carte à réviser (algorithme SM-2,\ncomme Anki). Le **Flashcard Studio** regroupe toutes tes cartes.\n\nQ: Quel raccourci ouvre la palette de commandes ?\nA: ⌘K (ou Ctrl+K)\n\nQ: Comment lie-t-on deux pads ?\nA: Avec un wikilink : [[nom-du-pad]]\n\n## Maths\n\nFormule en ligne avec `$…$` : $e^{i\\pi} + 1 = 0$\n\nFormule en bloc avec `$$…$$` :\n\n$$\n\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}\n$$\n\n## Tableaux & diagrammes\n\n| Feature | Raccourci |\n|---------|-----------|\n| Palette | ⌘K |\n| Recherche | ⌘⇧F |\n| Graphe | ⌘⇧G |\n\nDiagrammes Mermaid (tape `/mermaid`) :\n\n```mermaid\nflowchart LR\n  Idée --> Note --> Projet --> Fait\n```\n\n---\n\n## Raccourcis à retenir\n\n| Raccourci | Action |\n|-----------|--------|\n| ⌘K | Palette de commandes |\n| ⌘N | Document vierge direct |\n| ⌘⇧F | Recherche plein-texte |\n| ⌘⇧G | Graphe de connaissances |\n| ⌘T | Daily note du jour |\n| ⌘⇧N | Capture rapide → Scratch |\n| ⌘/ | Tous les raccourcis |\n\n## Pour aller plus loin\n\n- **Templates** — le bouton **Nouvelle note** (ou **⌘K**) propose réunion, projet, rétro, spec…\n- **IA locale** — résumé, tags, liens suggérés, RAG, quiz, flashcards auto (via Ollama)\n- **Import Obsidian** — importe les notes Markdown et leurs dossiers (images et pièces jointes non incluses)\n- **Thèmes** — 14 thèmes + un builder pour créer le tien\n\n> [!IMPORTANT]\n> Tes notes et ton IA **ne quittent jamais ta machine**. Tout est local.\n\nBon travail dans ton Alcove"
   },
   "smartResearch": {
     "title": "Smart Research",
@@ -1803,9 +1803,9 @@
     "supportHint": "Canal stable : les versions étiquetées. Fenêtre de support et avis de sécurité : voir support.json et docs/VERSIONS_SUPPORT.md dans le dépôt. Correctifs de sécurité annoncés dans le journal de sécurité du dépôt, sans astreinte 24/7.",
     "cmdNDirect": {
       "title": "Gestes de création",
-      "hint": "Par défaut, Cmd+N (Ctrl+N hors macOS) ouvre le dialogue « Nouveau document » : document vide ou modèle. Activez l'option pour créer directement, sans dialogue. Réglage conservé sur cet appareil seulement.",
+      "hint": "Par défaut, Cmd+N (Ctrl+N hors macOS) crée directement un document vierge, nom présélectionné, sans dialogue. Désactivez l'option pour retrouver le dialogue « Nouveau document » (document vide ou modèle). Réglage conservé sur cet appareil seulement.",
       "enable": "Cmd+N crée un document vierge directement",
-      "templatesHint": "Les modèles restent à portée : depuis le tableau de bord, « Ajouter » puis modèles, ou Cmd+K. Deux gestes au maximum, dans les deux modes."
+      "templatesHint": "Le dialogue « Nouveau document » et les modèles restent à portée : bouton « Nouvelle note » de la barre latérale, ou depuis le tableau de bord, « Ajouter » puis modèles, ou Cmd+K."
     },
     "funnel": {
       "title": "Gestes de création (mesure locale)",
@@ -1822,7 +1822,7 @@
         "dashboard": "Tableau de bord",
         "add-modal": "Fenêtre Ajouter",
         "command-palette": "Palette de commandes (Cmd+K)",
-        "template-dialog": "Choix de modèle (Cmd+N)",
+        "template-dialog": "Choix de modèle (dialogue Nouveau document)",
         "sidebar": "Barre latérale / Dessiner",
         "mobile": "Barre mobile",
         "keyboard": "Raccourci clavier"

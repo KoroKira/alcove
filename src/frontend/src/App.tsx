@@ -274,7 +274,7 @@ function AppInner() {
   // guided empty state (Enter validates, Esc keeps the default name
   // and hands the keyboard back to the canvas).
   const [renameNewCanvas, setRenameNewCanvas] = useState<{ id: string; value: string } | null>(null);
-  // Cmd+N direct (#347) : même carte de renommage présélectionnée que
+  // Cmd+N direct par défaut (#347) : même carte de renommage présélectionnée que
   // la page de dessin, pour le document vierge créé sans dialogue.
   const [renameNewDocument, setRenameNewDocument] = useState<{ id: string; value: string } | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(shouldShowOnboarding);
