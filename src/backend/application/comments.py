@@ -83,20 +83,38 @@ class CommentService:
 
     # ── Pad / participants ────────────────────────────────────────────
 
-    async def _get_pad(self, pad_id: UUID) -> PadStore:
+    async def _get_pad(self, pad_id: UUID) -> Any:
+        """Metadata projection of the pad, never the full entity.
+
+        Every comment operation (list, create, edit, delete, resolve,
+        guest) only needs identity/ownership/sharing fields; loading
+        ``PadStore`` detoasted the whole ``data`` JSONB (plus preview
+        columns) on each call for a pad whose content is never read
+        here. The column row carries exactly the attributes the
+        authorization helpers and this service consume (``id``,
+        ``owner_id``, ``display_name``, ``sharing_policy``,
+        ``whitelist``, ``folder``), so semantics are unchanged.
+        """
         pad = (await self.session.execute(
-            select(PadStore).where(PadStore.id == pad_id, PadStore.deleted_at.is_(None))
-        )).scalar_one_or_none()
+            select(
+                PadStore.id,
+                PadStore.owner_id,
+                PadStore.display_name,
+                PadStore.sharing_policy,
+                PadStore.whitelist,
+                PadStore.folder,
+            ).where(PadStore.id == pad_id, PadStore.deleted_at.is_(None))
+        )).one_or_none()
         if pad is None:
             raise ResourceNotFoundError("Pad not found")
         return pad
 
-    async def _require_read(self, user: Any, pad: PadStore) -> None:
+    async def _require_read(self, user: Any, pad: Any) -> None:
         if not await authorize(self.session, user, pad, PadAction.READ):
             # Same answer as a missing pad: never confirm a private pad exists.
             raise ResourceNotFoundError("Pad not found")
 
-    async def _require_commenter(self, user: Any, pad: PadStore) -> PadRole:
+    async def _require_commenter(self, user: Any, pad: Any) -> PadRole:
         """The #63 ``comment`` action: commenter and above may post."""
         role = await pad_role(self.session, user, pad)
         if role_allows(role, PadAction.COMMENT):
@@ -107,7 +125,7 @@ class CommentService:
             )
         raise ResourceNotFoundError("Pad not found")
 
-    async def participants(self, pad: PadStore) -> list[dict[str, Any]]:
+    async def participants(self, pad: Any) -> list[dict[str, Any]]:
         """Users who can be mentioned, mirroring effective-role
         resolution in ``application.authorization``: owner, inherited
         folder grants, direct grants overriding them, expired grants
@@ -232,7 +250,7 @@ class CommentService:
         }
 
     async def _threads(
-        self, pad: PadStore, current_user_id: Optional[UUID],
+        self, pad: Any, current_user_id: Optional[UUID],
         *, include_resolved: bool = True,
     ) -> list[dict[str, Any]]:
         rows = list((await self.session.execute(
@@ -277,7 +295,7 @@ class CommentService:
 
     async def _resolve_mentions(
         self,
-        pad: PadStore,
+        pad: Any,
         body: str,
         explicit_ids: Optional[list[UUID]],
     ) -> list[UUID]:
@@ -301,7 +319,7 @@ class CommentService:
     async def _notify_mentions(
         self,
         *,
-        pad: PadStore,
+        pad: Any,
         actor: Any,
         comment: PadCommentStore,
         mentioned: list[UUID],
@@ -382,7 +400,7 @@ class CommentService:
             raise ValidationError(f"Comment body exceeds {MAX_BODY_CHARS} characters")
         return cleaned
 
-    async def _get_comment(self, pad: PadStore, comment_id: UUID) -> PadCommentStore:
+    async def _get_comment(self, pad: Any, comment_id: UUID) -> PadCommentStore:
         row = (await self.session.execute(
             select(PadCommentStore).where(
                 PadCommentStore.id == comment_id,
