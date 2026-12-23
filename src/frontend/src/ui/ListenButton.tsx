@@ -16,7 +16,7 @@ import './ListenButton.scss';
 
 interface Props {
   getText: () => string;
-  lang: 'fr' | 'en';
+  lang: string;
   className?: string;
 }
 

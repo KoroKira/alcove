@@ -11,6 +11,12 @@ export const LANGUAGES = {
 
 export type LangCode = keyof typeof LANGUAGES;
 
+/** BCP-47 tag for third-party surfaces (Excalidraw langCode, speech synthesis). */
+export function bcp47(lang: string | undefined): string {
+  const map: Record<string, string> = { fr: 'fr-FR', en: 'en-US', de: 'de-DE', es: 'es-ES', zh: 'zh-CN' };
+  return map[(lang || 'fr').slice(0, 2)] ?? 'fr-FR';
+}
+
 /**
  * Normalize a BCP-47-ish tag ("fr-FR", "zh_TW", "EN") to a supported
  * language, or null when unsupported. Any Chinese variant maps to the

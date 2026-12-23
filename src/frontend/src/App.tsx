@@ -92,6 +92,7 @@ import { WELCOME_DOC_CONTENT, WELCOME_DOC_TITLE } from './constants/welcomeDoc';
 
 // Utils
 import { useTranslation } from 'react-i18next';
+import { bcp47 } from './i18n';
 import { initializePostHog } from "./lib/posthog";
 
 // Fallback shown while a lazy-loaded pad editor's chunk is fetched.
@@ -133,7 +134,7 @@ export default function App() {
 
 function AppInner() {
   const { t, i18n } = useTranslation();
-  const excalidrawLang = i18n.language.startsWith('fr') ? 'fr-FR' : 'en-EN';
+  const excalidrawLang = bcp47(i18n.language);
   const { config, configError } = useAppConfig();
   const {
     isAuthenticated,

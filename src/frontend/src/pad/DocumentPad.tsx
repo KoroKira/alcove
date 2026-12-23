@@ -1782,7 +1782,7 @@ ${exportHtml}
               {wordCount > 0 && viewMode !== 'edit' && (
                 <ListenButton
                   getText={() => previewRef.current?.innerText ?? ''}
-                  lang={i18n.language.startsWith('fr') ? 'fr' : 'en'}
+                  lang={i18n.language}
                 />
               )}
               {flashcardCount > 0 && (

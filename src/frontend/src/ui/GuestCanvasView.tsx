@@ -16,6 +16,7 @@
  */
 import React, { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { bcp47 } from '../i18n';
 import { Maximize2 } from 'lucide-react';
 import { Excalidraw } from '@atyrode/excalidraw';
 import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
@@ -66,7 +67,7 @@ export default function GuestCanvasView({ scene }: { scene: GuestCanvasScene }) 
         }}
         initialData={initialData as never}
         theme={guestTheme.dark ? 'dark' : 'light'}
-        langCode={i18n.language.startsWith('fr') ? 'fr-FR' : 'en-EN'}
+        langCode={bcp47(i18n.language)}
         viewModeEnabled
         renderScrollbars={false}
         gridModeEnabled={false}

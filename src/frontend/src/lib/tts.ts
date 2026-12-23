@@ -26,7 +26,7 @@ const listeners = new Set<Listener>();
 let currentState: TTSState = 'idle';
 let chunks: string[] = [];
 let chunkIndex = 0;
-let currentLang: 'fr' | 'en' = 'fr';
+let currentLang = 'fr';
 let rate = 1;
 
 function progress(): TTSProgress {
@@ -118,7 +118,7 @@ function speakChunk(index: number): void {
   }
   chunkIndex = index;
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = currentLang === 'fr' ? 'fr-FR' : 'en-US';
+  utterance.lang = ({ fr: 'fr-FR', en: 'en-US', de: 'de-DE', es: 'es-ES', zh: 'zh-CN' } as Record<string, string>)[currentLang.slice(0, 2)] ?? 'fr-FR';
   const voice = pickVoice(utterance.lang);
   if (voice) utterance.voice = voice;
   utterance.rate = rate;
@@ -133,7 +133,7 @@ function speakChunk(index: number): void {
 }
 
 /** Start reading `text` aloud. Cancels any utterance already in progress. */
-export function speak(text: string, lang: 'fr' | 'en' = 'fr'): void {
+export function speak(text: string, lang = 'fr'): void {
   if (!isTTSSupported()) return;
   const next = chunkForSpeech(text);
   if (!next.length) return;

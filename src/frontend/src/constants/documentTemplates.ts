@@ -1,5 +1,7 @@
+import i18n from '../i18n';
+
 const today = () =>
-  new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  new Date().toLocaleDateString(i18n.language, { day: 'numeric', month: 'long', year: 'numeric' });
 
 export interface DocumentTemplate {
   id: string;

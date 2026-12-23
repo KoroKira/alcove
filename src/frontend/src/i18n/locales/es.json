@@ -1746,13 +1746,13 @@
     "supportHint": "Canal estable: versiones etiquetadas. Ventana de soporte y avisos de seguridad: ver support.json y docs/VERSIONS_SUPPORT.md en el repositorio. Las correcciones de seguridad se anuncian en el diario de seguridad del repositorio; no hay guardia 24/7.",
     "cmdNDirect": {
       "title": "Gestos de creación",
-      "hint": "Por defecto, Cmd+N (Ctrl+N fuera de macOS) abre el diálogo «Nuevo documento»: documento vacío o plantilla. Active la opción para crear directamente, sin diálogo. Este ajuste se conserva solo en este dispositivo.",
+      "hint": "Por defecto, Cmd+N (Ctrl+N fuera de macOS) abre el diálogo «Nuevo documento»: documento vacío o plantilla. Activa la opción para crear directamente, sin diálogo. Este ajuste se conserva solo en este dispositivo.",
       "enable": "Cmd+N crea un documento vacío directamente",
       "templatesHint": "Las plantillas siguen a mano: desde el panel, «Añadir» y luego plantillas, o Cmd+K. Dos gestos como máximo, en ambos modos."
     },
     "funnel": {
       "title": "Gestos de creación (medición local)",
-      "hint": "Cuente, solo en este dispositivo, desde qué punto de entrada crea sus páginas y documentos. Todo permanece en este dispositivo: no se envía nada, ni al servidor ni a terceros. No se registra ningún título, contenido ni identificador, solo contadores.",
+      "hint": "Cuenta, solo en este dispositivo, desde qué punto de entrada creas tus páginas y documentos. Todo permanece en este dispositivo: no se envía nada, ni al servidor ni a terceros. No se registra ningún título, contenido ni identificador, solo contadores.",
       "enable": "Activar la medición local de los gestos de creación",
       "since": "Contadores locales desde el {{day}}.",
       "entry": "Punto de entrada",
@@ -1918,7 +1918,7 @@
     "reached": "techo alcanzado, continúa mañana",
     "edit": "Editar presupuestos",
     "save": "Guardar presupuestos",
-    "invalid": "Introduzca un número entero de al menos 1, o déjelo vacío para ilimitado.",
+    "invalid": "Introduce un número entero de al menos 1, o déjalo vacío para ilimitado.",
     "saved": "Presupuestos guardados.",
     "saveFailed": "No se pudieron guardar los presupuestos."
   },
@@ -2428,7 +2428,7 @@
     "intro": "Exporte todo lo que posee en un archivo ZIP abierto, o restaure un archivo de exportación de Alcove. La restauración siempre crea copias privadas nuevas: nada existente se sobrescribe.",
     "exportButton": "Exportar todo (ZIP)",
     "pickButton": "Elegir un archivo para restaurar",
-    "notZip": "Elija un archivo .zip de exportación de Alcove.",
+    "notZip": "Elige un archivo .zip de exportación de Alcove.",
     "tooLarge": "Archivo demasiado grande (máx. {{size}}).",
     "previewing": "Analizando el archivo…",
     "previewFailed": "No se pudo analizar este archivo.",

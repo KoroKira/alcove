@@ -1,3 +1,5 @@
+import i18n from '../i18n';
+
 export interface CanvasTemplate {
   id: string;
   name: string;
@@ -56,7 +58,7 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
     description: 'Template pour structurer une réunion : ordre du jour, notes, actions',
     elements: [
       text(60, 40, 'Réunion', 32, true),
-      text(60, 100, new Date().toLocaleDateString('fr-FR'), 16),
+      text(60, 100, new Date().toLocaleDateString(i18n.language), 16),
 
       rect(60, 150, W - 120, 160, '#1e1e2e', '#89b4fa'),
       text(80, 160, 'Participants', 14, true),
