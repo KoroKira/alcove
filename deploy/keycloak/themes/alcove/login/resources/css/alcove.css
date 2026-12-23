@@ -131,7 +131,7 @@ body#keycloak-bg {
 }
 
 /* One plain subtitle per page (body carries data-page-id="login-<page>").
-   Text lives here because no template is copied; locale is forced to fr. */
+   Text lives here because no template is copied; fr base with html:lang(en/es) variants at the end of this file. */
 .pf-v5-c-login__main-header::after {
   display: block;
   margin-top: 8px;
@@ -469,4 +469,44 @@ input[name="otp"] {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* ---------- Locale variants for CSS-carried copy (fr/en/es) ---------- */
+html:lang(en) #kc-header::after { content: "Personal instance · invitation only"; }
+html:lang(es) #kc-header::after { content: "Instancia personal · solo con invitación"; }
+html:lang(en) body[data-page-id="login-login"] .pf-v5-c-login__main-header::after {
+  content: "Use your Alcove account username. Your session stays on this device.";
+}
+html:lang(es) body[data-page-id="login-login"] .pf-v5-c-login__main-header::after {
+  content: "Usa el identificador de tu cuenta Alcove. La sesión se queda en este dispositivo.";
+}
+html:lang(en) body[data-page-id="login-login-reset-password"] .pf-v5-c-login__main-header::after {
+  content: "Enter your username or email: you will receive a link to choose a new password.";
+}
+html:lang(es) body[data-page-id="login-login-reset-password"] .pf-v5-c-login__main-header::after {
+  content: "Introduce tu identificador o tu correo: recibirás un enlace para elegir una nueva contraseña.";
+}
+html:lang(en) body[data-page-id="login-login-update-password"] .pf-v5-c-login__main-header::after {
+  content: "Choose a new password for your Alcove account.";
+}
+html:lang(es) body[data-page-id="login-login-update-password"] .pf-v5-c-login__main-header::after {
+  content: "Elige una nueva contraseña para tu cuenta Alcove.";
+}
+html:lang(en) body[data-page-id="login-login-otp"] .pf-v5-c-login__main-header::after {
+  content: "Enter the 6-digit code from your authenticator app.";
+}
+html:lang(es) body[data-page-id="login-login-otp"] .pf-v5-c-login__main-header::after {
+  content: "Introduce el código de 6 dígitos de tu aplicación de autenticación.";
+}
+html:lang(en) body[data-page-id="login-login-config-totp"] .pf-v5-c-login__main-header::after {
+  content: "Link your authenticator app to your Alcove account.";
+}
+html:lang(es) body[data-page-id="login-login-config-totp"] .pf-v5-c-login__main-header::after {
+  content: "Vincula tu aplicación de autenticación a tu cuenta Alcove.";
+}
+html:lang(en) .pf-v5-c-login__main::after { content: "Alcove — self-hosted · English"; }
+html:lang(es) .pf-v5-c-login__main::after { content: "Alcove — autoalojado · Español"; }
+@media (max-width: 560px) {
+  html:lang(en) #kc-header::after { content: "Invitation only"; }
+  html:lang(es) #kc-header::after { content: "Solo con invitación"; }
 }

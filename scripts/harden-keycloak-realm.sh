@@ -62,7 +62,7 @@ apply_realm() {
   # (it can carry SMTP credentials and client secrets).
   jq -n --argjson cur "$current" --argjson des "$desired" '
     $des | to_entries[] | .key as $k
-    | if $cur[$k] == .value
+    | if (($cur[$k] | if type == "array" then sort else . end) == (.value | if type == "array" then sort else . end))
       then "  ok      \($k) = \(.value | tojson)"
       else "  CHANGE  \($k): \($cur[$k] | tojson) -> \(.value | tojson)"
       end' -r
@@ -79,7 +79,7 @@ apply_realm() {
   current="$(curl --fail --silent --show-error --max-time 20 \
     "$KC_URL/admin/realms/$realm" -H "Authorization: Bearer $KC_TOKEN")"
   if jq -e -n --argjson cur "$current" --argjson des "$desired" \
-       'all($des | to_entries[]; $cur[.key] == .value)' >/dev/null; then
+       'all($des | to_entries[]; (($cur[.key] | if type == "array" then sort else . end) == (.value | if type == "array" then sort else . end)))' >/dev/null; then
     printf '  applied and verified.\n'
   else
     printf '  ERROR: realm %s does not match desired settings after PUT.\n' "$realm" >&2
