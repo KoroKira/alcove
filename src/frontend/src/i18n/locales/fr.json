@@ -2534,7 +2534,11 @@
       "noExpiry": "sans expiration",
       "grantedBy": "accordé par {{name}}",
       "linkPad": "Lien invité sur {{title}}",
-      "linkFolder": "Lien invité sur le dossier {{folder}}"
+      "linkFolder": "Lien invité sur le dossier {{folder}}",
+      "reviewTitle": "À revoir bientôt",
+      "reviewEmpty": "Rien n'expire dans les 30 prochains jours, et aucun accès expiré ne traîne.",
+      "reviewExpires": "{{label}} expire le {{date}}",
+      "reviewExpired": "{{label}} a expiré le {{date}} et ne donne plus accès"
     }
 },
   "restore": {

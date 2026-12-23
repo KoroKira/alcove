@@ -2534,7 +2534,11 @@
       "noExpiry": "ohne Ablaufdatum",
       "grantedBy": "gewährt von {{name}}",
       "linkPad": "Gastlink auf {{title}}",
-      "linkFolder": "Gastlink auf den Ordner {{folder}}"
+      "linkFolder": "Gastlink auf den Ordner {{folder}}",
+      "reviewTitle": "Bald zu prüfen",
+      "reviewEmpty": "Nichts läuft in den nächsten 30 Tagen ab, und kein abgelaufener Zugriff liegt herum.",
+      "reviewExpires": "{{label}} läuft am {{date}} ab",
+      "reviewExpired": "{{label}} ist am {{date}} abgelaufen und gibt keinen Zugriff mehr"
     }
 },
   "restore": {

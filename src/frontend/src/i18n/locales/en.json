@@ -2534,7 +2534,11 @@
       "noExpiry": "no expiry",
       "grantedBy": "granted by {{name}}",
       "linkPad": "Guest link on {{title}}",
-      "linkFolder": "Guest link on folder {{folder}}"
+      "linkFolder": "Guest link on folder {{folder}}",
+      "reviewTitle": "Review soon",
+      "reviewEmpty": "Nothing expires in the next 30 days, and no expired grant is lingering.",
+      "reviewExpires": "{{label}} expires on {{date}}",
+      "reviewExpired": "{{label}} expired on {{date}} and grants nothing any more"
     }
 },
   "restore": {

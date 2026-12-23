@@ -220,6 +220,53 @@ const WorkspaceAccessSection: React.FC<{ workspaceId: string }> = ({
     </li>
   );
 
+
+  // Access review: what expires soon or already expired, derived from
+  // the overview already loaded. Read-only, like the rest of the page.
+  const reviewItems = (overview: AccessOverview): string[] => {
+    const horizon = Date.now() + 30 * 24 * 60 * 60 * 1000;
+    const items: string[] = [];
+    const consider = (label: string, expiresAt: string | null, active: boolean) => {
+      if (!expiresAt) return;
+      const at = new Date(expiresAt).getTime();
+      if (!active || at <= Date.now()) {
+        items.push(t("workspaces.access.reviewExpired", {
+          label, date: formatDate(expiresAt),
+        }));
+      } else if (at <= horizon) {
+        items.push(t("workspaces.access.reviewExpires", {
+          label, date: formatDate(expiresAt),
+        }));
+      }
+    };
+    for (const pad of overview.pads) {
+      const entries = pad.can_share && pad.access
+        ? [...pad.access, ...(pad.inactive_grants ?? [])]
+        : pad.my_access ? [pad.my_access] : [];
+      for (const entry of entries) {
+        if (entry.source === "owner" || entry.source === "public") continue;
+        consider(`${userLabel(entry)} · ${pad.title}`, entry.expires_at, entry.active);
+      }
+      for (const link of pad.links ?? []) {
+        consider(
+          t("workspaces.access.linkPad", { title: pad.title }),
+          link.expires_at, true);
+      }
+    }
+    for (const link of overview.folder_links) {
+      if (link.target.kind === "folder") {
+        consider(
+          t("workspaces.access.linkFolder", { folder: link.target.folder }),
+          link.expires_at, true);
+      }
+    }
+    for (const agent of overview.agents) {
+      consider(agent.name || t("workspaces.access.unnamedAgent"),
+        agent.expires_at, true);
+    }
+    return items;
+  };
+
   return (
     <section className="ws-settings__section ws-access">
       <div className="ws-access__head">
@@ -254,6 +301,24 @@ const WorkspaceAccessSection: React.FC<{ workspaceId: string }> = ({
             <p className="ws-settings__hint">{t("common.loading")}</p>
           ) : (
             <>
+
+              <h4 className="ws-access__subhead">
+                {t("workspaces.access.reviewTitle")}
+              </h4>
+              {reviewItems(data).length === 0 ? (
+                <p className="ws-settings__hint">
+                  {t("workspaces.access.reviewEmpty")}
+                </p>
+              ) : (
+                <ul className="ws-access__rows">
+                  {reviewItems(data).map((item, index) => (
+                    <li key={`review-${index}`} className="ws-access__row">
+                      <span className="ws-access__meta">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
               <h4 className="ws-access__subhead">
                 {t("workspaces.access.padsTitle")}
               </h4>
