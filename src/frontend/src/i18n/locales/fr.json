@@ -1065,6 +1065,8 @@
     "themesNav": "Thèmes : naviguer entre les cartes de thème",
     "modelsNav": "Modèles IA : naviguer entre les modèles installés et le catalogue",
     "dashboardNav": "Bibliothèque et recherche : naviguer entre les cartes de pads",
+    "workspaceMembersNav": "Membres du workspace : naviguer entre les membres",
+    "backlinksNav": "Liens entrants : naviguer entre les documents qui citent ce pad",
     "presentationNext": "Slide suivante",
     "presentationPrev": "Slide précédente",
     "presentationExit": "Quitter la présentation",

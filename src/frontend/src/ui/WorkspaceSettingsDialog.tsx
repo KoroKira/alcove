@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Trash2, UserPlus } from "lucide-react";
 import { ApiError, apiRequest } from "../api/client";
@@ -68,6 +68,27 @@ const WorkspaceSettingsDialog: React.FC<WorkspaceSettingsDialogProps> = ({
   const [newEmail, setNewEmail] = useState("");
   const [newRole, setNewRole] = useState<GrantableRole>("viewer");
   const [adding, setAdding] = useState(false);
+  // Row to focus once a removed member has left the list (#33): the
+  // row that takes its place, or the previous one when the last row
+  // goes, so focus is never dropped on body. The state update
+  // unmounts the remove button, hence the pending ref + effect.
+  const pendingFocusRef = useRef<number | null>(null);
+  const membersListRef = useRef<HTMLUListElement>(null);
+  const membersHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (pending === null) return;
+    pendingFocusRef.current = null;
+    const rows = membersListRef.current
+      ?.querySelectorAll<HTMLElement>(".ws-settings__member");
+    if (rows && rows.length > 0) {
+      rows[Math.min(pending, rows.length - 1)]?.focus();
+    } else {
+      // No row left: keep focus in the members section.
+      membersHeadingRef.current?.focus();
+    }
+  }, [members]);
 
   const myRole = workspace.role;
   const canManage = myRole === "owner" || myRole === "admin";
@@ -184,6 +205,10 @@ const WorkspaceSettingsDialog: React.FC<WorkspaceSettingsDialogProps> = ({
         `/api/workspaces/${workspace.id}/members/${member.user_id}`,
         { method: "DELETE" },
       );
+      // The next row slides into the removed row's slot; the effect
+      // clamps to the new last row when the removed one was last.
+      pendingFocusRef.current = Math.max(
+        0, members?.findIndex((m) => m.user_id === member.user_id) ?? 0);
       setMembers((prev) => prev?.filter((m) => m.user_id !== member.user_id) ?? prev);
       if (members) syncCount(members.length - 1);
       toast({ message: t("workspaces.settings.removed"), tone: "success" });
@@ -216,6 +241,33 @@ const WorkspaceSettingsDialog: React.FC<WorkspaceSettingsDialogProps> = ({
       toast({ message: t("workspaces.settings.removeError"), tone: "error" });
       setBusyMemberId(null);
     }
+  };
+
+  /* ── keyboard navigation between member rows (#33) ──
+     Rows were Tab-only (role select + remove per row) and arrows
+     were inert outside the role select. Up/Down walk the rows,
+     Home/End go to the ends, no wrap-around. Focus only: Tab from a
+     focused row reaches its role select and remove button. Arrows
+     inside the role select (custom listbox) and fields stay theirs. */
+  const onMembersKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('.ap-select, input, textarea, select, [contenteditable="true"]')) return;
+    const current = target.closest<HTMLElement>(".ws-settings__member");
+    if (!current) return;
+    const rows = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>(".ws-settings__member"),
+    );
+    const at = rows.indexOf(current);
+    if (at < 0) return;
+    const next = event.key === "Home"
+      ? rows[0]
+      : event.key === "End"
+        ? rows.at(-1)
+        : rows[at + (event.key === "ArrowDown" ? 1 : -1)];
+    event.preventDefault();
+    next?.focus();
   };
 
   const canTouch = (member: WorkspaceMember): boolean =>
@@ -283,7 +335,7 @@ const WorkspaceSettingsDialog: React.FC<WorkspaceSettingsDialogProps> = ({
         </section>
 
         <section className="ws-settings__section">
-          <h3 className="ws-settings__heading">
+          <h3 ref={membersHeadingRef} className="ws-settings__heading" tabIndex={-1}>
             {t("workspaces.settings.membersTitle")}
             {members ? (
               <span className="ws-settings__count">
@@ -301,12 +353,18 @@ const WorkspaceSettingsDialog: React.FC<WorkspaceSettingsDialogProps> = ({
           ) : members === null ? (
             <p className="ws-settings__hint">{t("common.loading")}</p>
           ) : (
-            <ul className="ws-settings__members">
+            <ul
+              ref={membersListRef}
+              className="ws-settings__members"
+              onKeyDown={onMembersKeyDown}
+            >
               {members.map((member) => {
                 const label = memberLabel(member);
                 const isSelf = member.user_id === currentUserId;
                 return (
-                  <li key={member.user_id} className="ws-settings__member">
+                  // tabIndex -1: reachable with the arrow keys above, no
+                  // extra Tab stop per row.
+                  <li key={member.user_id} className="ws-settings__member" tabIndex={-1}>
                     <span className="ws-settings__avatar" aria-hidden="true">
                       {label.trim().charAt(0).toUpperCase() || "A"}
                     </span>

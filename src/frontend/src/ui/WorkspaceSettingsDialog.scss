@@ -28,6 +28,12 @@
     font-size: 13px;
     font-weight: 600;
     color: var(--ap-text0);
+
+    /* Focus fallback after a removal empties the list (#33). */
+    &:focus-visible {
+      outline: 2px solid #534ab7;
+      outline-offset: 2px;
+    }
   }
 
   &__count {
@@ -77,6 +83,13 @@
     border-radius: 6px;
 
     &:hover { background: var(--ap-bg2); }
+
+    /* Arrow-key focus (#33): matte surface + violet outline, no glow. */
+    &:focus-visible {
+      background: var(--ap-bg2);
+      outline: 2px solid #534ab7;
+      outline-offset: -2px;
+    }
   }
 
   &__avatar {
