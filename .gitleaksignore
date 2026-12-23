@@ -1,4 +1,6 @@
-# False positive: SM2_KEY is a localStorage key name, not a credential.
-d4b58d31ade3ee33b1ed1d0a87e2db54c67ac1dc:src/frontend/src/ui/FlashcardStudio.tsx:generic-api-key:11
-# False positive (#263): synthetic red-team canary in a test corpus, not a credential. Renamed to LEAK_MARKER in the next commit; this fingerprint covers the original commit in branch history.
+# Prompt-injection test canary fixture, not a credential.
+# Same commit in the Gitea history and in the rewritten GitHub mirror.
 9f8122755ff4a7b908a34a16d005c93eb9bfb82a:src/backend/tests/prompt_injection_corpus.py:generic-api-key:46
+e1d8bb814ce21fe478a7a0adbd6adabd3d47f1ee:src/backend/tests/prompt_injection_corpus.py:generic-api-key:46
+# localStorage key name for SM2 flashcards, not a credential.
+d4b58d31ade3ee33b1ed1d0a87e2db54c67ac1dc:src/frontend/src/ui/FlashcardStudio.tsx:generic-api-key:11
