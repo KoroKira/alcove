@@ -45,15 +45,35 @@ class PadVersion(Base):
 
     @classmethod
     async def list_for_pad(cls, session, pad_id, limit=50):
+        """Version-history metadata for a pad, newest first.
+
+        Projection only (audit 2026-12-23): the history panel renders
+        id/type/reason/date, but the previous ``select(cls)`` detoasted
+        the full ``data`` snapshot of up to 50 versions to build it.
+        Returns the exact ``to_dict()`` shape; reading one version's
+        content stays the single-version endpoint's job.
+        """
         from sqlalchemy import select
         stmt = (
-            select(cls)
+            select(
+                cls.id, cls.pad_id, cls.pad_type,
+                cls.snapshot_reason, cls.created_at,
+            )
             .where(cls.pad_id == pad_id)
             .order_by(cls.created_at.desc())
             .limit(limit)
         )
         result = await session.execute(stmt)
-        return result.scalars().all()
+        return [
+            {
+                'id': str(row.id),
+                'pad_id': str(row.pad_id),
+                'pad_type': row.pad_type,
+                'snapshot_reason': row.snapshot_reason,
+                'created_at': row.created_at.isoformat(),
+            }
+            for row in result.all()
+        ]
 
     def to_dict(self):
         return {

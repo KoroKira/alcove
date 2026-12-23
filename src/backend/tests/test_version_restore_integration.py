@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import select
 
 from database.models import PadStore, UserStore
 from database.models.version_model import PadVersion
@@ -43,8 +44,12 @@ async def test_manual_snapshot_persists_the_current_document(integration_session
     assert result["id"]
     history = await PadVersion.list_for_pad(integration_session, pad.id)
     assert len(history) == 1
-    assert history[0].snapshot_reason == "manual"
-    assert history[0].data == {"content": "saved document content", "format": "markdown"}
+    assert history[0]["snapshot_reason"] == "manual"
+    assert "data" not in history[0]
+    stored = (await integration_session.execute(
+        select(PadVersion.data).where(PadVersion.id == history[0]["id"])
+    )).scalar_one()
+    assert stored == {"content": "saved document content", "format": "markdown"}
 
 
 @pytest.mark.integration
@@ -92,7 +97,12 @@ async def test_restore_restores_selected_data_and_snapshots_current_data(integra
     assert restored.data == {"content": "older content", "format": "markdown"}
 
     history = await PadVersion.list_for_pad(integration_session, pad.id)
-    snapshots = {entry.snapshot_reason: entry.data for entry in history}
+    rows = (await integration_session.execute(
+        select(PadVersion.snapshot_reason, PadVersion.data)
+        .where(PadVersion.pad_id == pad.id)
+    )).all()
+    snapshots = {row.snapshot_reason: row.data for row in rows}
+    assert {entry["snapshot_reason"] for entry in history} == set(snapshots)
     assert snapshots["manual"] == {"content": "older content", "format": "markdown"}
     assert snapshots["pre-restore"] == {"content": "current content", "format": "markdown"}
 
@@ -141,7 +151,15 @@ async def test_version_history_keeps_exactly_the_latest_50_versions(integration_
     )
 
     history = await PadVersion.list_for_pad(integration_session, pad.id)
-    contents = {version.data["content"] for version in history}
+    stored = (await integration_session.execute(
+        select(PadVersion.data).where(PadVersion.pad_id == pad.id)
+    )).scalars().all()
+    contents = {data["content"] for data in stored}
+    assert {entry["id"] for entry in history} == {
+        str(row) for row in (await integration_session.execute(
+            select(PadVersion.id).where(PadVersion.pad_id == pad.id)
+        )).scalars().all()
+    }
     assert len(history) == 50
     assert "revision 0" not in contents
     assert {f"revision {index}" for index in range(1, 50)} <= contents
