@@ -1065,6 +1065,8 @@
     "themesNav": "Themes: move between theme cards",
     "modelsNav": "AI models: move between installed models and the catalog",
     "dashboardNav": "Library and search: move between pad cards",
+    "workspaceMembersNav": "Workspace members: move between members",
+    "backlinksNav": "Backlinks: move between the documents linking here",
     "presentationNext": "Next slide",
     "presentationPrev": "Previous slide",
     "presentationExit": "Exit presentation",

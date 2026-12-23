@@ -1065,6 +1065,8 @@
     "themesNav": "Temas: moverse entre las tarjetas de tema",
     "modelsNav": "Modelos de IA: moverse entre los modelos instalados y el catálogo",
     "dashboardNav": "Biblioteca y búsqueda: moverse entre las tarjetas de pads",
+    "workspaceMembersNav": "Miembros del workspace: moverse entre los miembros",
+    "backlinksNav": "Enlaces entrantes: moverse entre los documentos que enlazan aquí",
     "presentationNext": "Diapositiva siguiente",
     "presentationPrev": "Diapositiva anterior",
     "presentationExit": "Salir de la presentación",

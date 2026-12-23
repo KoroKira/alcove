@@ -438,6 +438,35 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [backlinks, setBacklinks] = useState<Backlink[]>([]);
+  // Backlinks keyboard navigation (#33): one Tab stop for the whole
+  // list (the last focused backlink, else the first), arrows walk it.
+  const [rovingBacklinkId, setRovingBacklinkId] = useState<string | null>(null);
+  const backlinkTabStopId = backlinks.some(bl => bl.id === rovingBacklinkId)
+    ? rovingBacklinkId
+    : backlinks[0]?.id ?? null;
+  /* Arrows walk the backlinks (chips wrap in rows, so Left/Right
+     count too), Home/End go to the ends, no wrap-around; focus
+     only, Enter/Space keep opening the focused pad. Modified
+     arrows stay native. */
+  const onBacklinksKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const current = (event.target as HTMLElement)
+      .closest<HTMLElement>('.document-pad__backlink-item');
+    if (!current) return;
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('.document-pad__backlink-item'),
+    );
+    const at = items.indexOf(current);
+    if (at < 0) return;
+    const next = event.key === 'Home'
+      ? items[0]
+      : event.key === 'End'
+        ? items.at(-1)
+        : items[at + (event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1)];
+    event.preventDefault();
+    next?.focus();
+  };
   const { related, notIndexed } = useRelatedPads(padId, 5);
   // Video pads: embedded player + timestamp navigation. `videoMeta` is
   // extracted from a leading HTML comment (see `lib/videoMeta.ts`) so it
@@ -2078,11 +2107,13 @@ ${exportHtml}
                       <Link size={13} />
                       {t('editor.backlinks', { count: backlinks.length })}
                     </div>
-                    <div className="document-pad__backlinks-list">
+                    <div className="document-pad__backlinks-list" onKeyDown={onBacklinksKeyDown}>
                       {backlinks.map(bl => (
                         <Button variant="ghost" size="sm"
                           key={bl.id}
                           className="document-pad__backlink-item"
+                          tabIndex={bl.id === backlinkTabStopId ? 0 : -1}
+                          onFocus={() => setRovingBacklinkId(bl.id)}
                           onClick={() => onSelectPad?.(bl.id)}
                         >
                           {bl.display_name}

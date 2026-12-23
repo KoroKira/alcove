@@ -674,6 +674,13 @@
     }
   }
 
+  /* Arrow-key focus (#33): violet outline, no glow. Scoped to the
+     backlinks list so the related-pads chips keep their own focus. */
+  &__backlinks-list &__backlink-item:focus-visible {
+    outline: 2px solid #534ab7;
+    outline-offset: 2px;
+  }
+
   &__related {
     margin-top: 8px;
 

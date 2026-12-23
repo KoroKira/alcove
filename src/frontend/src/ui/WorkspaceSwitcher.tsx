@@ -66,6 +66,19 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  // The gear that opens the settings dialog lives in the menu, which
+  // unmounts in the same render: Dialog remembers <body> as opener and
+  // its close (Escape, Fermer, leave) dropped focus there (#33). Hand
+  // it to the switcher button instead, like the menu's own Escape.
+  // Runs after Dialog's unmount cleanup (passive destroys go first).
+  const settingsWasOpenRef = useRef(false);
+  useEffect(() => {
+    if (settingsFor) { settingsWasOpenRef.current = true; return; }
+    if (!settingsWasOpenRef.current) return;
+    settingsWasOpenRef.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body) buttonRef.current?.focus();
+  }, [settingsFor]);
 
   const load = useCallback(async () => {
     try {

@@ -1065,6 +1065,8 @@
     "themesNav": "Designs: zwischen Designkarten bewegen",
     "modelsNav": "KI-Modelle: zwischen installierten Modellen und Katalog bewegen",
     "dashboardNav": "Bibliothek und Suche: zwischen Pad-Karten bewegen",
+    "workspaceMembersNav": "Workspace-Mitglieder: zwischen Mitgliedern bewegen",
+    "backlinksNav": "Eingehende Links: zwischen den verweisenden Dokumenten bewegen",
     "presentationNext": "Nächste Folie",
     "presentationPrev": "Vorherige Folie",
     "presentationExit": "Präsentation beenden",
