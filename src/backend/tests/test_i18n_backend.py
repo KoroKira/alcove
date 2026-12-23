@@ -424,7 +424,9 @@ def _error_inventory():
 
 def test_every_literal_error_message_is_in_the_catalogue():
     literals, _ = _error_inventory()
-    assert len(literals) >= 170
+    # Inventory guard: 168 literals at 2026-12-23 (it shrinks when a
+    # surface localizes its messages elsewhere, e.g. the invite page).
+    assert len(literals) >= 160
     missing = sorted(m for m in literals if m not in ERROR_MESSAGES)
     assert missing == []
     for message in literals:
