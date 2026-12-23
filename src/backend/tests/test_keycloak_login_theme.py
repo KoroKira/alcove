@@ -115,3 +115,18 @@ def test_compose_files_mount_theme_read_only():
     for name in ("docker-compose.codicam.yml", "docker-compose.yml"):
         text = (REPO_ROOT / name).read_text()
         assert MOUNT in text, name
+
+
+def test_css_carried_copy_has_en_and_es_variants():
+    css = (THEME / "resources" / "css" / "alcove.css").read_text()
+    for needle in (
+        'html:lang(en) #kc-header::after { content: "Personal instance',
+        'html:lang(es) #kc-header::after { content: "Instancia personal',
+        "Use your Alcove account username",
+        "Usa el identificador de tu cuenta Alcove",
+        "Alcove \u2014 self-hosted",
+        "Alcove \u2014 autoalojado",
+        'content: "Invitation only"',
+        'content: "Solo con invitaci\u00f3n"',
+    ):
+        assert needle in css, needle
