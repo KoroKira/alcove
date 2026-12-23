@@ -11,7 +11,7 @@ vi.mock('../api/client', () => ({
   apiFetch: vi.fn(async (url: string, init?: RequestInit) => ({
     ok: true,
     json: async () => {
-      if (url === '/api/users/me') return { roles: ['admin'] };
+      if (url === '/api/users/me?slim=1') return { roles: ['admin'] };
       if (url === '/api/invitations/admin/requests') return state.requests;
       if (url === '/api/invitations/admin') return state.invites;
       const approve = url.match(/\/requests\/(.+)\/approve$/);
