@@ -10,11 +10,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > mention"). It is documented below as-is; it has not been moved. Everything
 > merged since — including the large 14–15 December 2026 upgrade — lives under
 > **[Unreleased]** until the next release is cut (see
-> [docs/RELEASE.md](docs/RELEASE.md)). The frontend package is at `1.0.0`;
+> [docs/RELEASE.md](docs/RELEASE.md)). The frontend package is at `1.1.0`;
 > the CLI (`0.1.0`) and the MCP server (`1.1.0`) version on their own cycles
 > and are not bumped in lockstep with the app.
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-23
+
+Alcove now works end to end in French, English and Spanish: sign-in,
+home, documents, kanban, settings, assistant, default kanban and
+database columns, starter template content, error messages and the
+landing page all follow the chosen language. Each of the fr, en and
+es locales carries 2,278 keys, verified in production with a dummy
+account in all three languages. Spanish still awaits a native
+review pass; German and Simplified Chinese ship their interface
+translations without the same end to end verification.
 
 The 14–15 December 2026 upgrade: two days of hardening, design-system work,
 internationalisation and agent tooling, merged PR by PR with green CI.

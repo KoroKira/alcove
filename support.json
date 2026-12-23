@@ -27,6 +27,13 @@
       "released": "2026-07-06",
       "support_until": "2027-07-06",
       "status": "supported"
+    },
+    {
+      "version": "1.1.0",
+      "channel": "stable",
+      "released": "2026-12-23",
+      "support_until": "2027-12-23",
+      "status": "supported"
     }
   ]
 }
