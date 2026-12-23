@@ -2091,7 +2091,7 @@ async def list_versions(
 ) -> VersionsResponse:
     """List version history for a pad."""
     versions = await PadVersion.list_for_pad(session, pad_id)
-    return {"versions": [v.to_dict() for v in versions]}
+    return {"versions": versions}
 
 
 @pad_router.get("/{pad_id}/versions/{version_id}")
