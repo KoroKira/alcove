@@ -109,6 +109,39 @@ class SearchResultDict(TypedDict):
     matches: List[SearchMatchDict]
 
 
+def backlink_fragment(target_name: str) -> Optional[str]:
+    """Longest substring of a lowercased pad name safe for SQL prefilter.
+
+    A backlink group ``g`` matches the legacy pattern
+    ``\[\[<target>\]\]`` (re.IGNORECASE) only if ``g`` contains the
+    target as a case-insensitive suffix, so any substring of the
+    target occurs case-insensitively inside ``g``. A fragment made
+    only of printable ASCII characters other than ``s``/``k``/``i``
+    (and brackets, handled by the router's legacy branch) is safe to
+    look for with ``lower(...) LIKE`` in PostgreSQL: the only
+    non-ASCII characters Python's re.IGNORECASE equates with an
+    ASCII letter are U+017F (s), U+212A (k) and U+0130/U+0131 (i),
+    and every other printable ASCII character matches only itself
+    or its ASCII case pair, which ``lower()`` folds back. Returns
+    None when the name has no safe character (e.g. "ski", a purely
+    accented name): the caller then keeps the wider projection scan
+    rather than risk dropping a backlink.
+    """
+    best = ""
+    run = ""
+    for char in target_name:
+        if (
+            " " <= char <= "~"
+            and char not in "skiSKI[]"
+        ):
+            run += char
+            if len(run) > len(best):
+                best = run
+        else:
+            run = ""
+    return best or None
+
+
 def pad_summary(pad: Union[Pad, PadStore]) -> PadSummaryDict:
     """Return the public metadata DTO shape without cache/worker internals."""
     raw = serialize_pad(pad)
@@ -614,6 +647,93 @@ class PadQueryService:
             for pad_id, data in data_rows:
                 content = data.get("content") if isinstance(data, dict) else None
                 extracted[pad_id] = (
+                    wikilink_re.findall(content)
+                    if isinstance(content, str) else []
+                )
+        for row in rows:
+            if row.pop("wikilinks_computed"):
+                row["wikilinks"] = list(row["wikilinks"] or [])
+            else:
+                row["wikilinks"] = extracted.get(row["id"], [])
+        return rows
+
+    async def get_readable_display_name(
+        self, user_id: UUID, pad_id: UUID
+    ) -> Optional[str]:
+        """Display name of one readable pad, or None (404 upstream).
+
+        Backlinks used to find the target inside the whole-library
+        graph projection; this is the same readable boundary applied
+        to a single id.
+        """
+        return (await self.session.execute(
+            select(PadStore.display_name).where(
+                self.readable_filter(user_id),
+                PadStore.id == pad_id,
+            )
+        )).scalar_one_or_none()
+
+    async def list_backlink_candidate_rows(
+        self, user_id: UUID, pad_id: UUID, target_name: str
+    ) -> List[dict]:
+        """Document pads that could link to ``target_name`` (lowercased).
+
+        Backlinks are fetched on every document open, and the legacy
+        path shipped one graph row (tags and content_terms included)
+        per readable pad for the router to scan in Python: transfer
+        and scan proportional to the library, however few pads link
+        here. Candidates are now prefiltered in SQL on a safe
+        fragment of the target name occurring in the materialized
+        wikilink groups (see ``backlink_fragment``), so only pads
+        whose groups mention that fragment cross the wire; the
+        router's exact legacy pattern stays the authority on them.
+        Rows never materialized (wikilinks_computed=false) are always
+        candidates and their groups are extracted from ``data``
+        exactly as the graph projection did. A name with no safe
+        fragment keeps every readable document as candidate, but on
+        this narrow projection only (no tags/content_terms/created).
+        Order is the graph projection's (created_at, id).
+        """
+        fragment = backlink_fragment(target_name)
+        stmt = (
+            select(
+                PadStore.id,
+                PadStore.display_name,
+                PadStore.pad_type,
+                PadStore.wikilinks,
+                PadStore.wikilinks_computed,
+            )
+            .where(
+                self.readable_filter(user_id),
+                PadStore.id != pad_id,
+                PadStore.pad_type == "document",
+            )
+            .order_by(PadStore.created_at, PadStore.id)
+        )
+        if fragment is not None:
+            # array_to_string joins the groups; a fragment spanning
+            # the separator can only add a false candidate, which the
+            # exact Python verification then drops.
+            groups_text = func.lower(
+                func.array_to_string(PadStore.wikilinks, "\x01")
+            )
+            stmt = stmt.where(or_(
+                PadStore.wikilinks_computed.is_(False),
+                groups_text.like(like_pattern(fragment), escape="\\"),
+            ))
+        rows = [dict(row) for row in (await self.session.execute(stmt)).mappings().all()]
+        uncomputed = [row for row in rows if not row["wikilinks_computed"]]
+        extracted: dict = {}
+        if uncomputed:
+            wikilink_re = re.compile(r"\[\[([^\]]+)\]\]")
+            data_rows = (await self.session.execute(
+                select(PadStore.id, PadStore.data).where(
+                    PadStore.id.in_([row["id"] for row in uncomputed])
+                )
+            )).all()
+            for row_id, data in data_rows:
+                content = data.get("content") if isinstance(data, dict) else None
+                extracted[row_id] = (
                     wikilink_re.findall(content)
                     if isinstance(content, str) else []
                 )
