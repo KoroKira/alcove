@@ -1,9 +1,9 @@
 """Static guard: Keycloak login theme (direction C) wiring stays coherent.
 
-The theme is CSS + French message overrides on top of keycloak.v2, mounted
+The theme is CSS + fr/en/es message overrides on top of keycloak.v2, mounted
 read-only into the Keycloak container, and selected by the versioned realm
 settings. These checks pin that triangle so a compose or realm edit cannot
-silently revert the login page to the default blue English one.
+silently revert the login page to the default blue one, or drop a locale.
 """
 import json
 from pathlib import Path
@@ -20,6 +20,8 @@ def test_theme_files_exist():
         "resources/img/arch.svg",
         "resources/img/favicon.ico",
         "messages/messages_fr.properties",
+        "messages/messages_en.properties",
+        "messages/messages_es.properties",
     ):
         assert (THEME / rel).is_file(), rel
 
@@ -47,6 +49,36 @@ def test_css_brand_and_accessibility_basics():
     assert "font-size: 16px" in css
 
 
+def _messages(locale):
+    entries = {}
+    text = (THEME / "messages" / f"messages_{locale}.properties").read_text()
+    for line in text.splitlines():
+        if line and not line.startswith("#"):
+            key, _, value = line.partition("=")
+            assert key not in entries, f"duplicate key {key} in {locale}"
+            entries[key] = value
+    return entries
+
+
+def test_message_key_parity_fr_en_es():
+    # Every locale overrides exactly the same keys, in the same order, with
+    # a non-empty value and the same MessageFormat placeholders: a key added
+    # to one bundle only would silently fall back to upstream wording (or
+    # break formatting) in the other two.
+    import re
+
+    bundles = {locale: _messages(locale) for locale in ("fr", "en", "es")}
+    reference = list(bundles["fr"])
+    assert len(reference) == 32
+    for locale, entries in bundles.items():
+        assert list(entries) == reference, locale
+        for key, value in entries.items():
+            assert value.strip(), (locale, key)
+            assert re.findall(r"\{\d+\}", value) == re.findall(
+                r"\{\d+\}", bundles["fr"][key]
+            ), (locale, key)
+
+
 def test_french_wording_overrides():
     messages = (THEME / "messages" / "messages_fr.properties").read_text()
     for key in ("loginAccountTitle=Se connecter", "doLogIn=Se connecter",
@@ -55,14 +87,24 @@ def test_french_wording_overrides():
         assert key in messages
 
 
-def test_realm_selects_theme_and_french():
+def test_english_and_spanish_wording_overrides():
+    en = (THEME / "messages" / "messages_en.properties").read_text()
+    for key in ("loginAccountTitle=Sign in", "doLogIn=Sign in",
+                "usernameOrEmail=Username or email"):
+        assert key in en
+    es = (THEME / "messages" / "messages_es.properties").read_text()
+    assert "loginAccountTitle=Iniciar sesi" in es
+    assert "usernameOrEmail=Usuario o correo" in es
+
+
+def test_realm_selects_theme_and_fr_en_es_locales():
     realm = json.loads(
         (REPO_ROOT / "deploy" / "keycloak" / "alcove-realm.json").read_text()
     )
     assert realm["displayName"] == "Alcove"
     assert realm["loginTheme"] == "alcove"
     assert realm["internationalizationEnabled"] is True
-    assert realm["supportedLocales"] == ["fr"]
+    assert realm["supportedLocales"] == ["fr", "en", "es"]
     assert realm["defaultLocale"] == "fr"
     # Reset stays tied to SMTP configuration (scripts/install.sh), never
     # force-enabled by the realm hardening.

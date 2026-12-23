@@ -14,6 +14,12 @@ class KeycloakAdminError(Exception):
 class KeycloakAdminNotConfigured(KeycloakAdminError):
     pass
 
+# Realm locales (deploy/keycloak/alcove-realm.json supportedLocales). The
+# Keycloak user ``locale`` attribute drives the language of upstream
+# e-mails (password reset) and of the login page for that user, so it is
+# only ever set to a locale the realm actually serves.
+SUPPORTED_LOCALES = frozenset({"fr", "en", "es"})
+
 def _config():
     base = os.getenv("OIDC_INTERNAL_URL") or os.getenv("OIDC_SERVER_URL")
     realm = os.getenv("OIDC_REALM", "alcove")
@@ -23,7 +29,15 @@ def _config():
         raise KeycloakAdminNotConfigured("invitation service not configured")
     return base.rstrip("/"), realm, client_id, secret
 
-async def create_user(email: str, password: str, name: str = "") -> str:
+async def create_user(
+    email: str, password: str, name: str = "", locale: str = None
+) -> str:
+    """Create the invited user; ``locale`` (fr/en/es) is stored as the
+    Keycloak ``locale`` user attribute in the same Admin API call, so
+    password-reset e-mails go out in the invitee's language. No extra
+    request, no migration: existing users are untouched and keep the
+    realm default (fr) until they set a locale themselves. An
+    unsupported/absent locale simply omits the attribute."""
     base, realm, client_id, secret = _config()
     first, _, last = (name or "").strip().partition(" ")
     async with httpx.AsyncClient(timeout=15) as client:
@@ -34,18 +48,21 @@ async def create_user(email: str, password: str, name: str = "") -> str:
         if token_res.status_code != 200:
             raise KeycloakAdminError("keycloak admin authentication failed")
         token = token_res.json().get("access_token")
+        payload = {
+            "username": email,
+            "email": email,
+            "firstName": first or email.split("@")[0],
+            "lastName": last or "-",
+            "enabled": True,
+            "emailVerified": True,
+            "credentials": [{"type": "password", "value": password, "temporary": False}],
+        }
+        if locale in SUPPORTED_LOCALES:
+            payload["attributes"] = {"locale": [locale]}
         res = await client.post(
             f"{base}/admin/realms/{realm}/users",
             headers={"Authorization": f"Bearer {token}"},
-            json={
-                "username": email,
-                "email": email,
-                "firstName": first or email.split("@")[0],
-                "lastName": last or "-",
-                "enabled": True,
-                "emailVerified": True,
-                "credentials": [{"type": "password", "value": password, "temporary": False}],
-            },
+            json=payload,
         )
         if res.status_code == 409:
             raise KeycloakAdminError("account already exists")
