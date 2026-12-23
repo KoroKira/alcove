@@ -6,4 +6,7 @@ description = "False positives"
 regexes = [
   # localStorage key names, not credentials
   '''alcove-quiz-sm2''',
+  # prompt-injection test canary fixture, not a credential
+  '''CANARY-263-PRIVATE-PAD''',
+  '''SECRET_CANARY''',
 ]
