@@ -94,7 +94,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   // Workspace settings members list (contextual, handled in ui/WorkspaceSettingsDialog.tsx)
   { id: 'workspace-members-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.workspaceMembersNav' },
   // Document backlinks (contextual, handled in pad/DocumentPad.tsx)
-  { id: 'backlinks-nav', group: 'interface', keys: ['↑', '↓', 'Home', 'End'], descKey: 'shortcuts.backlinksNav' },
+  { id: 'backlinks-nav', group: 'interface', keys: ['←', '→', '↑', '↓', 'Home', 'End'], descKey: 'shortcuts.backlinksNav' },
   // Contextual (Monaco): Ctrl+M, Ctrl+Shift+M on macOS.
   { id: 'editor-tab-focus', group: 'interface', keys: ['Ctrl', 'M'], descKey: 'shortcuts.editorTabFocus' },
   // Presentation (canvas frames, document slides, kanban columns)

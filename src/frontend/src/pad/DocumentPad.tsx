@@ -444,11 +444,12 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const backlinkTabStopId = backlinks.some(bl => bl.id === rovingBacklinkId)
     ? rovingBacklinkId
     : backlinks[0]?.id ?? null;
-  /* Up/Down walk the backlinks, Home/End go to the ends, no
-     wrap-around; focus only, Enter/Space keep opening the focused
-     pad. Modified arrows stay native. */
+  /* Arrows walk the backlinks (chips wrap in rows, so Left/Right
+     count too), Home/End go to the ends, no wrap-around; focus
+     only, Enter/Space keep opening the focused pad. Modified
+     arrows stay native. */
   const onBacklinksKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const current = (event.target as HTMLElement)
       .closest<HTMLElement>('.document-pad__backlink-item');
@@ -462,7 +463,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       ? items[0]
       : event.key === 'End'
         ? items.at(-1)
-        : items[at + (event.key === 'ArrowDown' ? 1 : -1)];
+        : items[at + (event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1)];
     event.preventDefault();
     next?.focus();
   };

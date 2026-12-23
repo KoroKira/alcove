@@ -56,7 +56,7 @@
 | ↑ + ↓ + Home + End | AI models: move between installed models and the catalog |
 | ← + → + ↑ + ↓ + Home + End | Library and search: move between pad cards |
 | ↑ + ↓ + Home + End | Workspace members: move between members |
-| ↑ + ↓ + Home + End | Backlinks: move between the documents linking here |
+| ← + → + ↑ + ↓ + Home + End | Backlinks: move between the documents linking here |
 | Ctrl + M | Editor: Tab moves focus instead of indenting (toggle) |
 
 ## Presentation (drawing page)

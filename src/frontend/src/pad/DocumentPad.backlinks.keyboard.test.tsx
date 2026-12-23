@@ -71,7 +71,7 @@ describe('DocumentPad backlinks keyboard navigation (#33)', () => {
     expect(document.activeElement).toBe(items[2]);
   });
 
-  it('Up/Down walk the backlinks, Home/End jump to the ends, no wrap-around', async () => {
+  it('arrows walk the backlinks, Home/End jump to the ends, no wrap-around', async () => {
     const { items, onSelectPad } = await renderPad();
 
     items[0]!.focus();
@@ -86,6 +86,11 @@ describe('DocumentPad backlinks keyboard navigation (#33)', () => {
     fireEvent.keyDown(items[3]!, { key: 'ArrowUp' });
     expect(document.activeElement).toBe(items[2]);
     fireEvent.keyDown(items[2]!, { key: 'Home' });
+    expect(document.activeElement).toBe(items[0]);
+    // Chips sit in rows: Left/Right walk them too.
+    fireEvent.keyDown(items[0]!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(items[1]);
+    fireEvent.keyDown(items[1]!, { key: 'ArrowLeft' });
     expect(document.activeElement).toBe(items[0]);
 
     // Navigation is focus only, it never opens a pad.
