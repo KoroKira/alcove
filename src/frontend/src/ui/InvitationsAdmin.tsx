@@ -41,7 +41,9 @@ export default function InvitationsAdmin() {
     }
   }, [requests]);
   const load = async () => {
-    const me = await apiFetch("/api/users/me").then(r => r.ok ? r.json() : null).catch(() => null);
+    // slim=1: only roles are read here; the default form serialises a
+    // summary of every readable pad (whole library) for nothing.
+    const me = await apiFetch("/api/users/me?slim=1").then(r => r.ok ? r.json() : null).catch(() => null);
     if (!me?.roles?.includes("admin")) return;
     setAdmin(true);
     const [a, b] = await Promise.all([
