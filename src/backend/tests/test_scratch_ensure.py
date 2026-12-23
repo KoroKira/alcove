@@ -87,7 +87,7 @@ async def test_login_helper_delegates_and_never_blocks_signin(monkeypatch):
     ensure = AsyncMock()
     monkeypatch.setattr("application.scratch.ensure_scratch_pad", ensure)
     await auth_router._ensure_scratch_pad(str(owner))
-    ensure.assert_awaited_once_with(sentinel_session, owner)
+    ensure.assert_awaited_once_with(sentinel_session, owner, load_data=False)
 
     # A scratch failure at login is logged, never raised: quick
     # capture re-ensures through POST /api/pad/scratch.

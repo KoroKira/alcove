@@ -36,6 +36,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from application.audit import record_audit
 from application.errors import ResourceNotFoundError
@@ -47,6 +48,31 @@ from database.models.user_model import UserStore
 from domain.pad_schema import stamp_schema_version
 
 SCRATCH_DISPLAY_NAME = "Scratch"
+
+# Columns that duplicate or carry the pad content. The login path
+# (``load_data=False``) discards the returned pad, so it must never
+# detoast them: the Scratch content grows with every quick capture
+# and the old full select + full refresh paid that detoast twice on
+# every sign-in (measured 2026-12-23 on a synthetic 8 MB Scratch:
+# ~74 ms median for a result nobody read, ~4 ms after).
+_HEAVY_COLUMNS = (
+    "data",
+    "whitelist",
+    "preview_prefix",
+    "preview_image_md",
+    "preview_image_html",
+    "wikilinks",
+    "content_terms",
+    "search_text",
+)
+# Everything else, for the targeted post-commit refresh on the
+# login path (server defaults, workspace repair) without reloading
+# the heavy columns above.
+_METADATA_ATTRS = [
+    column.key
+    for column in PadStore.__table__.columns
+    if column.key not in _HEAVY_COLUMNS
+]
 
 
 async def _lock_owner(session: AsyncSession, owner_id: UUID) -> None:
@@ -82,7 +108,7 @@ def _is_empty_legacy_canvas(pad: PadStore) -> bool:
 
 
 async def ensure_scratch_pad(
-    session: AsyncSession, owner_id: UUID
+    session: AsyncSession, owner_id: UUID, *, load_data: bool = True
 ) -> tuple[PadStore, bool]:
     """Return ``(scratch pad, created)`` for ``owner_id``.
 
@@ -92,6 +118,15 @@ async def ensure_scratch_pad(
     local user row yet: inventing a pad for a ghost account would
     fail the owner foreign key anyway, and the login paths create the
     user row before calling this.
+
+    ``load_data=False`` is the login path: the caller discards the
+    pad, so the content columns are deferred and the post-commit
+    refresh is metadata-only; the returned pad's ``data`` (and the
+    other heavy columns) must not be read. The one exception is a
+    legacy non-document scratch, whose ``data`` is loaded explicitly
+    to decide the empty-canvas conversion exactly as before.
+    ``POST /api/pad/scratch`` keeps the default: its response carries
+    the full data, loaded and refreshed exactly as before.
     """
     await _lock_owner(session, owner_id)
 
@@ -103,7 +138,7 @@ async def ensure_scratch_pad(
     # Oldest first: if the pre-lock race already minted duplicates,
     # every caller deterministically agrees on the same canonical pad
     # and the extras stay untouched (never deleted, never merged).
-    existing = (await session.execute(
+    stmt = (
         select(PadStore)
         .where(
             PadStore.owner_id == owner_id,
@@ -111,7 +146,12 @@ async def ensure_scratch_pad(
             PadStore.deleted_at.is_(None),
         )
         .order_by(PadStore.created_at, PadStore.id)
-    )).scalars().first()
+    )
+    if not load_data:
+        stmt = stmt.options(
+            *(defer(getattr(PadStore, name)) for name in _HEAVY_COLUMNS)
+        )
+    existing = (await session.execute(stmt)).scalars().first()
 
     if existing is not None:
         if existing.workspace_id is None:
@@ -120,14 +160,26 @@ async def ensure_scratch_pad(
             existing.workspace_id = (
                 await ensure_default_workspace(session, owner)
             ).id
-        if _is_empty_legacy_canvas(existing):
+        if (existing.pad_type or "canvas") != "document":
+            # Legacy shape: the empty-canvas decision reads data, so
+            # load it explicitly (only this rare path pays for it)
+            # and keep the conversion semantics byte-identical.
+            if not load_data:
+                await session.refresh(existing, ["data"])
+            is_empty_legacy = _is_empty_legacy_canvas(existing)
+        else:
+            is_empty_legacy = False
+        if is_empty_legacy:
             existing.pad_type = "document"
             existing.data = stamp_schema_version(
                 {"content": "", "format": "markdown"}
             )
         await MembershipService(session).ensure_owner(existing.id, owner_id)
         await session.commit()
-        await session.refresh(existing)
+        if load_data:
+            await session.refresh(existing)
+        else:
+            await session.refresh(existing, _METADATA_ATTRS)
         return existing, False
 
     default_workspace = await ensure_default_workspace(session, owner)
@@ -159,5 +211,8 @@ async def ensure_scratch_pad(
         },
     )
     await session.commit()
-    await session.refresh(pad)
+    if load_data:
+        await session.refresh(pad)
+    else:
+        await session.refresh(pad, _METADATA_ATTRS)
     return pad, True

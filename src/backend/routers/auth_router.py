@@ -41,7 +41,9 @@ async def _ensure_scratch_pad(user_id_str: str) -> None:
     try:
         owner_id = UUID(user_id_str)
         async with async_session() as db_session:
-            await ensure_scratch_pad(db_session, owner_id)
+            # Login discards the pad: never load the Scratch content
+            # (it grows with every capture) just to throw it away.
+            await ensure_scratch_pad(db_session, owner_id, load_data=False)
     except Exception as e:
         logger.warning("Could not ensure scratch pad for %s: %s", user_id_str, e)
 
