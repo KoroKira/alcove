@@ -7,10 +7,13 @@ form. No gradient, no glow, no SaaS decoration.
 ## What is in here
 
 - `login/theme.properties` — parent `keycloak.v2`, light mode only.
-- `login/resources/css/alcove.css` — the whole visual layer. No FreeMarker
+- `login/resources/css/alcove-v2.css` — the whole visual layer. No FreeMarker
   template is copied, so login, password reset, invitation password choice,
   OTP, TOTP enrolment and error/info pages keep the upstream Keycloak markup
-  and behaviour. Per-page subtitles key off `body[data-page-id]`.
+  and behaviour. Per-page subtitles key off `body[data-page-id]`. The file name is
+  versioned on purpose: Keycloak serves theme CSS with a 30-day cache and a
+  stable resource hash, so bump the suffix on every visual change or
+  browsers and the CDN keep serving the previous stylesheet.
 - `login/messages/messages_fr.properties`, `messages_en.properties` and
   `messages_es.properties` — wording overrides ("tu" in fr/es, plain tool
   language) on top of the upstream bundles. The three files carry exactly
@@ -65,7 +68,7 @@ restart Keycloak. No data migration is involved.
 ## Maintenance
 
 On a Keycloak upgrade, re-check the `pf-v5-*` class names and the
-`data-page-id` values used in `alcove.css`, and the message keys in
+`data-page-id` values used in `alcove-v2.css`, and the message keys in
 `messages_fr.properties` / `messages_en.properties` /
 `messages_es.properties`, against the new `keycloak.v2` theme. The guard
 test `src/backend/tests/test_keycloak_login_theme.py` pins the wiring
