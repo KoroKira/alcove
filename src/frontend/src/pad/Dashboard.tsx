@@ -5,6 +5,7 @@ import StateIndicator from './StateIndicator';
 import ControlButton from './buttons/ControlButton';
 import { ActionButtonGrid } from './buttons';
 import { useWorkspace, WorkspaceIntegrationDisabledError } from '../hooks/useWorkspace';
+import { useTranslation } from 'react-i18next';
 import './Dashboard.scss';
 
 // Direct import from types
@@ -33,43 +34,44 @@ export const Dashboard: React.FC<DashboardProps> = ({
   excalidrawAPI
 }) => {
 
+  const { t } = useTranslation();
   const { workspaceState, isLoadingState, stateError } = useWorkspace();
 
   const getWelcomeMessage = () => {
     if (isLoadingState) {
-      return 'Loading workspace status...';
+      return t('workspace.msgLoading');
     }
     if (stateError) {
       if (stateError instanceof WorkspaceIntegrationDisabledError) {
-        return 'La gestion des workspaces n’est pas configurée sur cette instance.';
+        return t('workspace.notConfiguredHint');
       }
-      return 'Error loading workspace status. Please try again.';
+      return t('workspace.msgLoadError');
     }
     if (!workspaceState) {
-      return 'Loading workspace status...'; // Or a more specific "Unknown state"
+      return t('workspace.msgLoading');
     }
 
     switch (workspaceState.state) {
       case 'pending':
-        return 'Your workspace is pending...';
+        return t('workspace.msgPending');
       case 'starting':
-        return 'Your workspace is starting...';
+        return t('workspace.msgStarting');
       case 'stopping':
-        return 'Your workspace is stopping...';
+        return t('workspace.msgStopping');
       case 'stopped':
-        return 'Your workspace is stopped. Start it again to continue.';
+        return t('workspace.msgStopped');
       case 'failed':
-        return 'A workspace error occurred. Please check logs or try restarting.';
+        return t('workspace.msgFailed');
       case 'canceling':
-        return 'Your workspace is being canceled...';
+        return t('workspace.msgCanceling');
       case 'canceled':
-        return 'Your workspace has been canceled.';
+        return t('workspace.msgCanceled');
       case 'deleting':
-        return 'Your workspace is being deleted...';
+        return t('workspace.msgDeleting');
       case 'deleted':
-        return 'Your workspace has been deleted.';
+        return t('workspace.msgDeleted');
       default:
-        return `Workspace status: ${workspaceState.state}`;
+        return t('workspace.msgStatus', { state: workspaceState.state });
     }
   };
 

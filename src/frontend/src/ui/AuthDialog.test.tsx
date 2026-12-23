@@ -60,7 +60,7 @@ describe('AuthDialog', () => {
     screen.getByRole('button', { name: 'auth.signIn' }).click();
 
     expect(open).toHaveBeenCalledWith(
-      '/api/auth/login?popup=1',
+      '/api/auth/login?popup=1&lang=fr',
       'authPopup',
       'width=520,height=720',
     );
@@ -79,7 +79,7 @@ describe('AuthDialog', () => {
     render(<AuthDialog />);
     screen.getByRole('button', { name: 'auth.signIn' }).click();
 
-    expect(assign).toHaveBeenCalledWith('/api/auth/login');
+    expect(assign).toHaveBeenCalledWith('/api/auth/login?lang=fr');
     expect(open).not.toHaveBeenCalled();
   });
 });

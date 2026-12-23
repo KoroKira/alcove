@@ -119,7 +119,7 @@ const fetchUserPads = async (): Promise<PadResponse> => {
         fetchPadPage({ sort: 'sidebar', limit: 200 }).catch(() => null),
     ]);
     if (!response.ok) {
-        let errorMessage = 'Failed to fetch user pads.';
+        let errorMessage = i18n.t('errors.padsLoad');
         try {
             const errorData = await response.json();
             if (errorData && errorData.message) errorMessage = errorData.message;
@@ -206,6 +206,7 @@ const createNewPad = async (
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             pad_type: padType,
+            locale: i18n.language,
             display_name: displayName?.trim() || padDefaultName(padType),
             // Initial scene (canvas template) rides the creation
             // request: the pad is born with its content, so nothing
@@ -721,7 +722,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ name }),
             });
-            if (!res.ok) throw new Error('Impossible de créer ce dossier');
+            if (!res.ok) throw new Error(i18n.t('errors.folderCreate'));
             return res.json();
         },
         onSuccess: ({ folders }) => {

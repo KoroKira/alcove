@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../api/client';
+import i18n from '../i18n';
 import { useAppConfig } from './useAppConfig';
 
 // Matches the Pydantic model in workspace_router.py
@@ -15,7 +16,7 @@ export interface WorkspaceState {
 
 export class WorkspaceIntegrationDisabledError extends Error {
   constructor() {
-    super('Workspace management is not configured on this Alcove instance.');
+    super(i18n.t('workspace.notConfiguredHint'));
     this.name = 'WorkspaceIntegrationDisabledError';
   }
 }
@@ -105,11 +106,11 @@ const callWorkspaceAction = async (path: string, fallback: string): Promise<unkn
 
 // API function to start the workspace
 const callStartWorkspace = (): Promise<unknown> =>
-  callWorkspaceAction('/api/workspace/start', 'Failed to start workspace.');
+  callWorkspaceAction('/api/workspace/start', i18n.t('workspace.startError'));
 
 // API function to stop the workspace
 const callStopWorkspace = (): Promise<unknown> =>
-  callWorkspaceAction('/api/workspace/stop', 'Failed to stop workspace.');
+  callWorkspaceAction('/api/workspace/stop', i18n.t('workspace.stopError'));
 
 export const useWorkspace = () => {
   const queryClient = useQueryClient();

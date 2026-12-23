@@ -99,7 +99,7 @@ export default function QuizModal({ questions, onClose, padId, padTitle, provena
 
   return (
     <div className="quiz-modal-overlay" onClick={onClose}>
-      <div className="quiz-modal" ref={panelRef} role="dialog" aria-modal="true" aria-label={t('ai.quizTitle', { defaultValue: 'Test de compréhension' })} onClick={e => e.stopPropagation()}>
+      <div className="quiz-modal" ref={panelRef} role="dialog" aria-modal="true" aria-label={t('ai.quizTitle')} onClick={e => e.stopPropagation()}>
         <div className="quiz-modal__header">
           <div className="quiz-modal__title">
             {t('ai.quizTitle')}

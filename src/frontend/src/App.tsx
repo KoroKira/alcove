@@ -88,7 +88,7 @@ import { applyTheme, loadSavedTheme, resolveTheme, DEFAULT_THEME_ID, type Theme 
 // Apply theme before first render (no FOUC)
 applyTheme(loadSavedTheme());
 import type { DocumentTemplate } from './constants/documentTemplates';
-import { WELCOME_DOC_CONTENT, WELCOME_DOC_TITLE } from './constants/welcomeDoc';
+import { WELCOME_DOC_TITLES, welcomeDocContent, welcomeDocTitle } from './constants/welcomeDoc';
 
 // Utils
 import { useTranslation } from 'react-i18next';
@@ -633,13 +633,13 @@ function AppInner() {
   const seedWelcomeGuide = useCallback(async ({ open }: { open: boolean }) => {
     if (localStorage.getItem('alcove_welcome_seeded')) {
       if (open) {
-        const existing = tabs.find(t => t.title === WELCOME_DOC_TITLE);
+        const existing = tabs.find(t => (WELCOME_DOC_TITLES as readonly string[]).includes(t.title));
         if (existing) selectTab(existing.id);
       }
       return;
     }
     localStorage.setItem('alcove_welcome_seeded', '1');
-    if (open) setPendingDocContent(WELCOME_DOC_CONTENT);
+    if (open) setPendingDocContent(welcomeDocContent());
     try {
       const tab = await createNewDocumentAsync();
       if (!tab) return;
@@ -649,12 +649,12 @@ function AppInner() {
       await apiFetch(`/api/pad/${tab.id}/doc`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: WELCOME_DOC_CONTENT, format: 'markdown' }),
+        body: JSON.stringify({ content: welcomeDocContent(), format: 'markdown' }),
       });
       await apiFetch(`/api/pad/${tab.id}/rename`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ display_name: WELCOME_DOC_TITLE }),
+        body: JSON.stringify({ display_name: welcomeDocTitle() }),
       });
       refetchTabs();
       if (open) selectTab(tab.id);

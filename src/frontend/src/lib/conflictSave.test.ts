@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { saveDocumentAfterConflict } from './conflictSave';
+import i18n from '../i18n';
 
 const response = (ok: boolean, status: number, body: unknown = {}) => ({
   ok, status, json: async () => body,
@@ -32,7 +33,7 @@ describe('saveDocumentAfterConflict', () => {
       .mockResolvedValueOnce(response(false, 500));
 
     await expect(saveDocumentAfterConflict('pad-1', '/api/pad/pad-1/doc', () => ({}), request as unknown as typeof fetch))
-      .rejects.toThrow('protéger la version serveur');
+      .rejects.toThrow(i18n.t('errors.conflictProtect', { status: 500 }));
     expect(request).toHaveBeenCalledTimes(2);
   });
 });

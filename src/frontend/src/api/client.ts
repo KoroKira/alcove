@@ -1,4 +1,40 @@
+import i18n from '../i18n';
+
 export type ApiErrorKind = 'http' | 'network' | 'timeout';
+
+/**
+ * Merge caller headers over `base` and add `Accept-Language` with the
+ * active UI language (i18n.language) unless the caller already set it
+ * (any casing). The server localizes its responses (errors, seeded
+ * content, mail) from this header; without it, it can only guess from
+ * the browser's own Accept-Language, which disagrees with the UI
+ * language whenever the user picked one explicitly. Plain-object
+ * headers stay plain objects; Headers/array forms keep their shape.
+ */
+function withAcceptLanguage(
+  base: Record<string, string>,
+  extra: HeadersInit | undefined,
+): HeadersInit {
+  const lang = i18n.language;
+  if (extra instanceof Headers) {
+    const merged = new Headers(base);
+    extra.forEach((value, key) => merged.set(key, value));
+    if (lang && !merged.has('accept-language')) merged.set('Accept-Language', lang);
+    return merged;
+  }
+  if (Array.isArray(extra)) {
+    const merged: [string, string][] = [...Object.entries(base), ...extra];
+    if (lang && !merged.some(([key]) => key.toLowerCase() === 'accept-language')) {
+      merged.push(['Accept-Language', lang]);
+    }
+    return merged;
+  }
+  const merged: Record<string, string> = { ...base, ...(extra ?? {}) };
+  if (lang && !Object.keys(merged).some(key => key.toLowerCase() === 'accept-language')) {
+    merged['Accept-Language'] = lang;
+  }
+  return merged;
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -117,11 +153,13 @@ async function requestOnce<T>(path: string, options: ApiRequestOptions): Promise
       ...init,
       signal: combined.signal ?? null,
       credentials: init.credentials ?? 'include',
-      headers: {
-        Accept: 'application/json',
-        ...(isJsonBody ? { 'Content-Type': 'application/json' } : {}),
-        ...init.headers,
-      },
+      headers: withAcceptLanguage(
+        {
+          Accept: 'application/json',
+          ...(isJsonBody ? { 'Content-Type': 'application/json' } : {}),
+        },
+        init.headers,
+      ),
       body: body === undefined
         ? null
         : isJsonBody
@@ -213,6 +251,7 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}): Pro
         ...init,
         ...(combined.signal !== undefined ? { signal: combined.signal } : {}),
         credentials: init.credentials ?? 'include',
+        headers: withAcceptLanguage({}, init.headers),
       });
       const transient = response.status === 408 || response.status === 429 || response.status >= 500;
       if (!transient || attempt >= maxRetries || signal?.aborted) return response;

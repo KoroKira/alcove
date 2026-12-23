@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiFetch } from '../api/client';
+import i18n from '../i18n';
 import { useAppConfig } from './useAppConfig';
 
 // Same-origin Ollama proxy; an operator can opt into a device-local URL by setting
@@ -226,11 +227,11 @@ export async function resolveAvailableChatModel(preferred?: string): Promise<str
   try { serverDefault = (await fetchChatPreamble()).defaultModel; } catch { /* use fallback */ }
 
   const resp = await fetch(`${getOllamaUrl()}/api/tags`);
-  if (!resp.ok) throw new Error(`Impossible de lire les modèles IA (${resp.status})`);
+  if (!resp.ok) throw new Error(i18n.t('ai.modelsReadError', { status: resp.status }));
   const raw = (await resp.json()).models ?? [];
   const names = raw.map((m: { name: string }) => m.name);
   const selected = pickChatModel(names, !preferred || isEmbeddingModel(preferred) ? serverDefault : preferred);
-  if (!selected) throw new Error('Aucun modèle de génération n’est installé (seulement un modèle d’embedding).');
+  if (!selected) throw new Error(i18n.t('ai.noGenerationModel'));
   return selected;
 }
 

@@ -152,7 +152,9 @@
     "reviewMarkFailed": "无法保存审阅标记",
     "agentCreatedPad": "由智能体创建",
     "automaticSuggestion": "自动建议，非生成式 AI",
-    "suggestedByAi": "AI"
+    "suggestedByAi": "AI",
+    "modelsReadError": "无法读取 AI 模型（{{status}}）",
+    "noGenerationModel": "未安装生成模型（只有一个嵌入模型）。"
   },
   "auth": {
     "signIn": "登录",
@@ -362,7 +364,29 @@
     "toc": "目录",
     "unsaved": "已修改",
     "words": "{{count}} 字",
-    "words_plural": "{{count}} 字"
+    "words_plural": "{{count}} 字",
+    "slashMermaid": "Mermaid 图表",
+    "slashMermaidStart": "开始",
+    "slashMermaidEnd": "结束",
+    "slashTable": "表格",
+    "slashColumn": "列 {{n}}",
+    "slashFlashcard": "Q:/A: 卡片",
+    "slashQuestion": "问题",
+    "slashAnswer": "答案",
+    "slashNote": "注释提示框",
+    "slashTip": "技巧提示框",
+    "slashWarning": "警告提示框",
+    "slashCalloutText": "文本",
+    "slashCode": "代码块",
+    "slashTodo": "复选框",
+    "slashTodoItem": "任务",
+    "slashHeading": "标题 {{n}}",
+    "slashHeadingText": "标题",
+    "slashWikilink": "链接到 pad",
+    "slashWikilinkTarget": "pad-名称",
+    "slashKatex": "数学公式",
+    "slashDivider": "分隔线",
+    "slashDate": "今天的日期"
   },
   "history": {
     "close": "关闭",
@@ -593,7 +617,28 @@
     "padType_gantt": "甘特图",
     "padType_database": "数据库",
     "padType_canvas": "绘图页",
-    "padType_latex": "LaTeX"
+    "padType_latex": "LaTeX",
+    "meeting_content": "# 会议 — {{date}}\n\n## 参会者\n-\n\n## 议程\n1.\n2.\n3.\n\n## 笔记与决定\n\n> [!NOTE]\n> 在此添加笔记\n\n## 行动项\n- [ ]\n",
+    "project_content": "# 项目名称\n\n## 目标\n> 这个项目的主要使命是什么？\n\n## 里程碑\n| 阶段 | 说明 | 截止日期 | 状态 |\n|-------|-------------|----------|--------|\n| M1    |             |          |     |\n| M2    |             |          | ⏳     |\n\n## 风险\n| 风险 | 概率 | 影响 | 缓解措施 |\n|--------|-------------|--------|------------|\n|        | 中等        | 高     |            |\n\n## 资源\n-\n\n## 笔记\n",
+    "daily_content": "# 每日站会 — {{date}}\n\n## 昨天\n-\n\n## 今天\n-\n\n## 阻塞事项\n-\n",
+    "retro_content": "# 复盘 — {{date}}\n\n## 做得好的 -\n\n## 需要改进的 -\n\n## 应该停止的 -\n\n## 下个冲刺的行动项\n- [ ]\n",
+    "spec_content": "# 规格说明 — [标题]\n\n## 背景\n> 为什么需要这个项目/功能？\n\n## 功能需求\n1.\n2.\n\n## 非功能需求\n- 性能：\n- 安全：\n- 可扩展性：\n\n## 验收标准\n- [ ]\n- [ ]\n\n## 不在范围内\n-\n\n## 参考资料\n-\n",
+    "canvas_participants": "参会者",
+    "canvas_agenda": "议程",
+    "canvas_notes": "笔记",
+    "canvas_actions": "行动项",
+    "canvas_central_idea": "中心想法",
+    "canvas_branch": "分支 {{n}}",
+    "canvas_todo": "待办",
+    "canvas_doing": "进行中",
+    "canvas_done": "已完成",
+    "canvas_task": "任务 {{n}}",
+    "canvas_frontend": "前端",
+    "canvas_api_gateway": "API / 网关",
+    "canvas_backend": "后端",
+    "canvas_db": "数据库",
+    "canvas_cache": "缓存",
+    "canvas_auth": "认证"
   },
   "gantt": {
     "add": "添加",
@@ -1295,7 +1340,9 @@
     "tipQuickCapture": "快速捕获到 Scratch pad",
     "tipShortcuts": "全部快捷键",
     "openGuide": "打开入门指南",
-    "exploreMyself": "自行探索"
+    "exploreMyself": "自行探索",
+    "guideTitle": "Alcove 指南",
+    "guide_content": "# 欢迎来到 Alcove\n\n这个 pad 是你的**入门指南**。它会留在你的列表里，随时可以回来查看。\n编辑它、弄坏它、试遍一切：它就是为此而存在的。\n\n> [!TIP]\n> 用 **⌘K**（或 **Ctrl+K**）打开命令面板，访问所有功能，\n> 在文档中输入 **/** 插入块（表格、提示框、公式…）。\n\n## 30 秒上手\n\n1. **⌘N** → 新建 pad（绘图页、文档、看板、甘特图…）\n2. 在文档中输入 **/** 插入块，输入 **[[** 链接另一个 pad\n3. **⌘K** 打开面板，**⌘/** 显示所有快捷键\n4. 绘图页右上角的 **Assistant** 按钮打开 AI 助手（100% 本地）\n\n---\n\n## 连接你的想法\n\nAlcove 的核心：把你的 pad 彼此连接起来。\n\n- **Wikilink** — 写 `[[pad-名称]]` 创建链接。如果它显示为红色，\n  说明该 pad 还不存在，创建它后链接就会激活。\n- **嵌入** — 写 `![[pad-名称]]` 把另一个 pad 的内容直接\n  **嵌入**到这里（它会自动更新）。\n- **图谱** — **⌘⇧G** 显示你所有链接的地图。\n\n活链接示例（pad 不存在时为红色）：[[我的想法]]\n\n## 提示框\n\n用 `> [!TYPE]` 突出一条信息。类型：NOTE、TIP、WARNING、IMPORTANT、CAUTION。\n\n> [!NOTE]\n> 一条用于提供背景的中性笔记。\n\n> [!WARNING]\n> 一条避免你出错的警告。\n\n## 任务与习惯追踪\n\n- [ ] 一项待办任务\n- [x] 一项已完成的任务\n- [ ] 喝水 :: habit\n\n> `… :: habit` 这一行会变成 7 天追踪器（每天打勾）。\n\n## 闪卡（间隔重复）\n\n写一对 `Q:` / `A:`，Alcove 会把它变成一张复习卡片（SM-2 算法，\n类似 Anki）。**Flashcard Studio** 汇集你所有的卡片。\n\nQ: 哪个快捷键打开命令面板？\nA: ⌘K（或 Ctrl+K）\n\nQ: 如何链接两个 pad？\nA: 用 wikilink：[[pad-名称]]\n\n## 数学\n\n行内公式用 `$…$`：$e^{i\\pi} + 1 = 0$\n\n块公式用 `$$…$$`：\n\n$$\n\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}\n$$\n\n## 表格与图表\n\n| 功能 | 快捷键 |\n|---------|-----------|\n| 面板 | ⌘K |\n| 搜索 | ⌘⇧F |\n| 图谱 | ⌘⇧G |\n\nMermaid 图表（输入 `/mermaid`）：\n\n```mermaid\nflowchart LR\n  想法 --> 笔记 --> 项目 --> 完成\n```\n\n---\n\n## 值得记住的快捷键\n\n| 快捷键 | 操作 |\n|-----------|--------|\n| ⌘K | 命令面板 |\n| ⌘N | 新建 pad |\n| ⌘⇧F | 全文搜索 |\n| ⌘⇧G | 知识图谱 |\n| ⌘T | 今天的每日笔记 |\n| ⌘⇧N | 快速捕获 → Scratch |\n| ⌘/ | 所有快捷键 |\n\n## 进一步探索\n\n- **Templates** — **⌘N** 提供会议、项目、复盘、规格说明…\n- **本地 AI** — 摘要、标签、建议链接、RAG、测验、自动闪卡（通过 Ollama）\n- **Obsidian 导入** — 导入 Markdown 笔记及其文件夹（不含图片和附件）\n- **主题** — 14 个主题 + 一个创建你自己主题的构建器\n\n> [!IMPORTANT]\n> 你的笔记和你的 AI **永远不会离开你的机器**。一切都在本地。\n\n祝你在 Alcove 中工作愉快"
   },
   "smartResearch": {
     "title": "智能研究",
@@ -1676,7 +1723,17 @@
     "openHome": "打开主页",
     "appTitle": "出现错误，显示已中断",
     "appBody": "重新加载页面以继续。最近的修改可能尚未保存；重新加载后请检查其状态。",
-    "reloadPage": "重新加载页面"
+    "reloadPage": "重新加载页面",
+    "conflictReread": "无法重新读取文档（{{status}}）。",
+    "conflictNoDate": "服务器版本未提供修改日期。",
+    "conflictProtect": "无法保护服务器版本（{{status}}）。",
+    "conflictChanged": "文档再次发生了变化。请重新读取服务器版本后再试。",
+    "conflictSaveDraft": "无法保存草稿（{{status}}）。",
+    "serverVersionUnavailable": "服务器版本不可用",
+    "restoreReload": "恢复已完成，但重新加载失败（{{status}}）。",
+    "restoreIncomplete": "恢复已完成，但响应不完整。请在编辑文档前重新加载。",
+    "folderCreate": "无法创建此文件夹",
+    "padsLoad": "无法加载你的 pad。"
   },
   "markdownViewer": {
     "placeholder": "粘贴 Markdown 或 URL（GitHub、raw…）",
@@ -1963,7 +2020,21 @@
     "notConfigured": "工作区未配置",
     "notConfiguredHint": "此实例未配置工作区管理。",
     "stopVm": "停止虚拟机",
-    "startVm": "启动虚拟机"
+    "startVm": "启动虚拟机",
+    "msgLoading": "正在加载工作区状态…",
+    "msgLoadError": "加载工作区状态时出错。请重试。",
+    "msgPending": "你的工作区正在等待…",
+    "msgStarting": "你的工作区正在启动…",
+    "msgStopping": "你的工作区正在停止…",
+    "msgStopped": "你的工作区已停止。重新启动它以继续。",
+    "msgFailed": "工作区发生错误。请查看日志或尝试重新启动。",
+    "msgCanceling": "你的工作区正在取消…",
+    "msgCanceled": "你的工作区已被取消。",
+    "msgDeleting": "你的工作区正在删除…",
+    "msgDeleted": "你的工作区已被删除。",
+    "msgStatus": "工作区状态：{{state}}",
+    "startError": "无法启动工作区。",
+    "stopError": "无法停止工作区。"
   },
   "embed": {
     "htmlEditor": "HTML 编辑器",
@@ -1987,7 +2058,8 @@
     "selectExample": "选择一个示例…",
     "searchLanguage": "搜索语言",
     "toggleLanguageList": "切换语言列表",
-    "noMatches": "无匹配结果"
+    "noMatches": "无匹配结果",
+    "htmlExampleButton": "示例按钮"
   },
   "actionButton": {
     "terminal": "终端",

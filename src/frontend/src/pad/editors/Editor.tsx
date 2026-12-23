@@ -6,7 +6,7 @@ import type { NonDeleted, ExcalidrawEmbeddableElement } from '@atyrode/excalidra
 import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
 import { Tooltip, updateTooltipPosition, getTooltipDiv } from '@atyrode/excalidraw';
 import SearchableLanguageSelector from './SearchableLanguageSelector';
-import { useHtmlEditor, HtmlEditorControls, defaultHtml, HtmlEditorSplitView } from './HtmlEditor';
+import { useHtmlEditor, HtmlEditorControls, getDefaultHtml, HtmlEditorSplitView } from './HtmlEditor';
 import './Editor.scss';
 import { editorFontSize } from '../../lib/visualViewport';
 
@@ -322,7 +322,7 @@ const Editor: React.FC<EditorProps> = ({
       <MonacoEditor
         height={height}
         language={currentLanguage}
-        defaultValue={defaultValue || (isHtml ? defaultHtml : '')}
+        defaultValue={defaultValue || (isHtml ? getDefaultHtml() : '')}
         theme={theme}
         options={options}
         onMount={handleEditorDidMount}

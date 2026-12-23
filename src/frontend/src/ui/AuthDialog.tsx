@@ -31,7 +31,7 @@ export const AuthDialog = ({
   verificationUnavailable = false,
   onRetryVerification,
 }: AuthDialogProps) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   // Desktop shell (Tauri, issue #65): sign-in must navigate the main
   // window through Keycloak and back, not open a popup. A popup in the
@@ -41,10 +41,13 @@ export const AuthDialog = ({
   // cookie lands in the app cookie jar. The web flow is unchanged:
   // popup + storage event, so the pad behind the gate is not reloaded.
   const startSignIn = () => {
+    // Carry the active UI language so the Keycloak login page opens in
+    // the same language as the app instead of the browser default.
+    const lang = encodeURIComponent(i18n.language);
     if ("__TAURI_INTERNALS__" in window) {
-      window.location.assign("/api/auth/login");
+      window.location.assign(`/api/auth/login?lang=${lang}`);
     } else {
-      window.open("/api/auth/login?popup=1", "authPopup", "width=520,height=720");
+      window.open(`/api/auth/login?popup=1&lang=${lang}`, "authPopup", "width=520,height=720");
     }
   };
   const { config } = useAppConfig();

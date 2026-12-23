@@ -6,6 +6,7 @@
  */
 
 import type * as Monaco from 'monaco-editor';
+import i18n from '../i18n';
 
 let registered = false;
 
@@ -15,27 +16,32 @@ interface SlashDef {
   body: string | (() => string); // snippet text (may be dynamic, e.g. date)
 }
 
-const SLASH_COMMANDS: SlashDef[] = [
-  { cmd: 'mermaid', detail: 'Diagramme Mermaid', body: '```mermaid\nflowchart TD\n  ${1:A[Début]} --> ${2:B[Fin]}\n```\n' },
-  { cmd: 'table', detail: 'Tableau', body: '| ${1:Colonne 1} | ${2:Colonne 2} |\n| --- | --- |\n| ${3:a} | ${4:b} |\n' },
-  { cmd: 'flashcard', detail: 'Carte Q:/A:', body: 'Q: ${1:question}\nA: ${2:réponse}\n' },
-  { cmd: 'note', detail: 'Callout Note', body: '> [!NOTE]\n> ${1:texte}\n' },
-  { cmd: 'tip', detail: 'Callout Astuce', body: '> [!TIP]\n> ${1:texte}\n' },
-  { cmd: 'warning', detail: 'Callout Attention', body: '> [!WARNING]\n> ${1:texte}\n' },
-  { cmd: 'code', detail: 'Bloc de code', body: '```${1:js}\n${2:// code}\n```\n' },
-  { cmd: 'todo', detail: 'Case à cocher', body: '- [ ] ${1:tâche}' },
-  { cmd: 'h1', detail: 'Titre 1', body: '# ${1:Titre}' },
-  { cmd: 'h2', detail: 'Titre 2', body: '## ${1:Titre}' },
-  { cmd: 'h3', detail: 'Titre 3', body: '### ${1:Titre}' },
-  { cmd: 'wikilink', detail: 'Lien vers un pad', body: '[[${1:nom-du-pad}]]' },
-  { cmd: 'katex', detail: 'Formule mathématique', body: '$$\n${1:E = mc^2}\n$$\n' },
-  { cmd: 'divider', detail: 'Séparateur', body: '\n---\n' },
-  {
-    cmd: 'date',
-    detail: "Date d'aujourd'hui",
-    body: () => new Date().toISOString().slice(0, 10),
-  },
-];
+// Built at completion time so details and snippet placeholders use the
+// language active when the menu opens, not the one at import.
+const slashCommands = (): SlashDef[] => {
+  const t = (key: string, options: Record<string, string | number> = {}) => i18n.t(key, options);
+  return [
+    { cmd: 'mermaid', detail: t('editor.slashMermaid'), body: '```mermaid\nflowchart TD\n  ${1:A[' + t('editor.slashMermaidStart') + ']} --> ${2:B[' + t('editor.slashMermaidEnd') + ']}\n```\n' },
+    { cmd: 'table', detail: t('editor.slashTable'), body: '| ${1:' + t('editor.slashColumn', { n: 1 }) + '} | ${2:' + t('editor.slashColumn', { n: 2 }) + '} |\n| --- | --- |\n| ${3:a} | ${4:b} |\n' },
+    { cmd: 'flashcard', detail: t('editor.slashFlashcard'), body: 'Q: ${1:' + t('editor.slashQuestion') + '}\nA: ${2:' + t('editor.slashAnswer') + '}\n' },
+    { cmd: 'note', detail: t('editor.slashNote'), body: '> [!NOTE]\n> ${1:' + t('editor.slashCalloutText') + '}\n' },
+    { cmd: 'tip', detail: t('editor.slashTip'), body: '> [!TIP]\n> ${1:' + t('editor.slashCalloutText') + '}\n' },
+    { cmd: 'warning', detail: t('editor.slashWarning'), body: '> [!WARNING]\n> ${1:' + t('editor.slashCalloutText') + '}\n' },
+    { cmd: 'code', detail: t('editor.slashCode'), body: '```${1:js}\n${2:// code}\n```\n' },
+    { cmd: 'todo', detail: t('editor.slashTodo'), body: '- [ ] ${1:' + t('editor.slashTodoItem') + '}' },
+    { cmd: 'h1', detail: t('editor.slashHeading', { n: 1 }), body: '# ${1:' + t('editor.slashHeadingText') + '}' },
+    { cmd: 'h2', detail: t('editor.slashHeading', { n: 2 }), body: '## ${1:' + t('editor.slashHeadingText') + '}' },
+    { cmd: 'h3', detail: t('editor.slashHeading', { n: 3 }), body: '### ${1:' + t('editor.slashHeadingText') + '}' },
+    { cmd: 'wikilink', detail: t('editor.slashWikilink'), body: '[[${1:' + t('editor.slashWikilinkTarget') + '}]]' },
+    { cmd: 'katex', detail: t('editor.slashKatex'), body: '$$\n${1:E = mc^2}\n$$\n' },
+    { cmd: 'divider', detail: t('editor.slashDivider'), body: '\n---\n' },
+    {
+      cmd: 'date',
+      detail: t('editor.slashDate'),
+      body: () => new Date().toISOString().slice(0, 10),
+    },
+  ];
+};
 
 export function registerSlashCommands(monaco: typeof Monaco) {
   if (registered) return;
@@ -63,7 +69,7 @@ export function registerSlashCommands(monaco: typeof Monaco) {
         endColumn: position.column,
       };
 
-      const suggestions = SLASH_COMMANDS.map((s, i) => ({
+      const suggestions = slashCommands().map((s, i) => ({
         label: `/${s.cmd}`,
         kind: monaco.languages.CompletionItemKind.Snippet,
         detail: s.detail,
