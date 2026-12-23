@@ -2095,9 +2095,13 @@ async def _tool_organize_pad(
         raise ValueError("invalid pad_id or expected_updated_at (use the ISO value returned by read_pad)")
     if expected.tzinfo is None:
         raise ValueError("expected_updated_at must include a timezone, as returned by read_pad")
+    # Metadata projection (2026-12-23 audit): organize only reads
+    # tags/folder/workspace; loading the full entity detoasted the
+    # whole pad content before update_metadata even started.
     pad = (await session.execute(
-        sa_select(PadStore).where(PadStore.id == pid, PadQueryService.readable_filter(user_id, bound_workspace_id))
-    )).scalar_one_or_none()
+        sa_select(PadStore.id, PadStore.tags, PadStore.folder, PadStore.workspace_id)
+        .where(PadStore.id == pid, PadQueryService.readable_filter(user_id, bound_workspace_id))
+    )).first()
     if pad is None:
         raise ValueError("pad not found or access denied")
 

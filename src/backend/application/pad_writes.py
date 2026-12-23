@@ -124,7 +124,29 @@ class PadWriteService:
             raise ResourceNotFoundError("Pad not found")
         return pad
 
-    async def _require_write(self, principal: Principal, pad: PadStore) -> None:
+    async def _get_pad_metadata(self, pad_id: UUID) -> Any:
+        """Metadata projection for ``update_metadata`` (2026-12-23 audit).
+
+        Renaming / tagging / moving a pad used to load the full
+        ``PadStore`` entity -- detoasting the whole ``data`` JSONB
+        plus preview/wikilinks/content-terms columns -- although the
+        metadata path only consumes identity, ownership, sharing and
+        snapshot fields (authorization helpers duck-type on them).
+        Same projection pattern as comments (#387).
+        """
+        pad = (await self.session.execute(
+            select(
+                PadStore.id, PadStore.owner_id, PadStore.display_name,
+                PadStore.sharing_policy, PadStore.whitelist,
+                PadStore.folder, PadStore.pad_type, PadStore.workspace_id,
+                PadStore.created_at, PadStore.updated_at,
+            ).where(PadStore.id == pad_id, PadStore.deleted_at.is_(None))
+        )).first()
+        if not pad:
+            raise ResourceNotFoundError("Pad not found")
+        return pad
+
+    async def _require_write(self, principal: Principal, pad: Any) -> None:
         # Bound credential (#62 strict): a pad whose single home is
         # another workspace is indistinguishable from nonexistent.
         if principal.workspace_id is not None and pad.workspace_id != principal.workspace_id:
@@ -476,7 +498,7 @@ class PadWriteService:
     ) -> tuple[dict[str, Any], bool]:
         if expected_updated_at is None:
             raise PreconditionRequiredError("If-Match is required for pad writes")
-        pad = await self._get_pad(pad_id)
+        pad = await self._get_pad_metadata(pad_id)
         if "workspace_id" in changes and pad.owner_id != principal.id:
             # Move is owner-only (#62 strict) and indistinguishable
             # from a nonexistent pad, checked before the generic
