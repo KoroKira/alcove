@@ -11,6 +11,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends, HTTPExce
 from pydantic import BaseModel, Field, field_validator
 from redis import asyncio as aioredis
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from dependencies import UserSession, get_session_domain, PadAccess
 from cache import RedisClient
@@ -347,7 +348,15 @@ async def _handle_received_data(raw_data: str, pad_id: UUID, user: Principal,
             # deliberately read-only until explicit editor roles exist.
             factory = session_factory or async_session
             async with factory() as session:
-                current_pad = await session.get(PadStore, pad_id)
+                # authorize_write only needs ownership, sharing and folder
+                # grants. Avoid decoding the stored scene on every frame.
+                current_pad = await session.get(
+                    PadStore, pad_id,
+                    options=[load_only(
+                        PadStore.id, PadStore.owner_id, PadStore.sharing_policy,
+                        PadStore.whitelist, PadStore.folder, raiseload=True,
+                    )],
+                )
                 authorized = bool(
                     current_pad
                     and await authorize_write(session, user, current_pad)
