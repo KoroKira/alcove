@@ -190,11 +190,35 @@ const WorkspaceSettingsDialog: React.FC<WorkspaceSettingsDialogProps> = ({
     }
   };
 
+  // Effect announced before confirmation (collaboration lot 2): the
+  // backend preview counts exactly what the total revocation cuts.
+  const revocationEffect = async (userId: string): Promise<string> => {
+    try {
+      const preview = await apiRequest<{
+        pad_grants: number; folder_grants: number; share_links: number;
+        credentials: number; descendant_mandates: number;
+        pending_proposals: number; own_pads_kept: number;
+      }>(`/api/workspaces/${workspace.id}/members/${userId}/revocation-preview`);
+      return ` ${t("workspaces.settings.removeEffect", {
+        padGrants: preview.pad_grants,
+        folderGrants: preview.folder_grants,
+        shareLinks: preview.share_links,
+        credentials: preview.credentials,
+        descendantMandates: preview.descendant_mandates,
+        pendingProposals: preview.pending_proposals,
+        ownPadsKept: preview.own_pads_kept,
+      })}`;
+    } catch {
+      return "";
+    }
+  };
+
   const removeMember = async (member: WorkspaceMember) => {
     const label = memberLabel(member);
+    const effect = await revocationEffect(member.user_id);
     const ok = await confirm({
       title: t("workspaces.settings.removeTitle"),
-      message: t("workspaces.settings.removeMessage", { name: label }),
+      message: t("workspaces.settings.removeMessage", { name: label }) + effect,
       confirmLabel: t("workspaces.settings.removeConfirm"),
       danger: true,
     });
@@ -222,9 +246,10 @@ const WorkspaceSettingsDialog: React.FC<WorkspaceSettingsDialogProps> = ({
 
   const leave = async () => {
     if (!currentUserId || busyMemberId) return;
+    const effect = await revocationEffect(currentUserId);
     const ok = await confirm({
       title: t("workspaces.settings.leaveTitle"),
-      message: t("workspaces.settings.leaveMessage", { name: workspace.name }),
+      message: t("workspaces.settings.leaveMessage", { name: workspace.name }) + effect,
       confirmLabel: t("workspaces.settings.leaveConfirm"),
       danger: true,
     });

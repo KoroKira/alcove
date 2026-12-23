@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ShareDialog from './ShareDialog';
-import { ToastProvider } from './primitives';
+import { ConfirmProvider, ToastProvider } from './primitives';
 
 const members = [
   {
@@ -42,13 +42,13 @@ async function openDialog(onClose = vi.fn()) {
     .mockResolvedValueOnce(json(links));
   vi.stubGlobal('fetch', fetchMock);
   const { container } = render(
-    <ToastProvider>
+    <ConfirmProvider><ToastProvider>
       <ShareDialog
         open
         onClose={onClose}
         target={{ kind: 'pad', padId: 'pad-1', padName: 'Notes' }}
       />
-    </ToastProvider>,
+    </ToastProvider></ConfirmProvider>,
   );
   await screen.findByText('Léa');
   const lists = Array.from(container.querySelectorAll<HTMLElement>('.share-dialog__list'));
@@ -127,6 +127,8 @@ describe('ShareDialog keyboard navigation (#33)', () => {
       .mockResolvedValueOnce(json(links));
     memberRows[2]!.focus();
     fireEvent.click(screen.getByRole('button', { name: /share\.revokeFor:Max/ }));
+    fireEvent.click(await screen.findByRole(
+      'button', { name: 'share.removeMemberConfirm' }));
     await waitFor(() => expect(screen.queryByText('Max')).toBeNull());
 
     const remaining = Array.from(lists[0]!.querySelectorAll<HTMLElement>('.share-dialog__row'));

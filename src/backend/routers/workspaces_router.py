@@ -40,6 +40,13 @@ from database.models.workspace_model import (
     WorkspaceMemberStore,
     WorkspaceStore,
 )
+from application.principal import Principal
+from application.revocation import (
+    preview_workspace_member_revocation,
+    publish_revocation,
+    revocation_event,
+    revoke_workspace_member_access,
+)
 from dependencies import UserSession, require_auth
 
 workspaces_router = APIRouter()
@@ -327,6 +334,43 @@ async def update_member_role(
     return {"user_id": str(member_user_id), "role": payload.role}
 
 
+async def _removable_member(session, workspace_id, member_user_id, user):
+    """Shared gate for the removal preview and the removal itself:
+    same 404/403/409 answers, so the announced effect can never be
+    read for a gesture the caller could not perform."""
+    ws, member = await _member_or_404(session, workspace_id, user.id)
+    target = await get_membership(session, ws.id, member_user_id)
+    if target is None:
+        raise HTTPException(404, "Member not found")
+    target_member = target[1]
+    if member_user_id != user.id:
+        _require_role(member, "admin")
+        if member.role != "owner" and ROLE_RANK[target_member.role] >= ROLE_RANK["admin"]:
+            raise HTTPException(403, "Only the owner can remove admin members")
+    if target_member.role == "owner":
+        raise HTTPException(409, "The owner cannot leave or be removed")
+    return ws, member, target_member
+
+
+@workspaces_router.get(
+    "/{workspace_id}/members/{member_user_id}/revocation-preview")
+async def get_member_revocation_preview(
+    workspace_id: UUID,
+    member_user_id: UUID,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Effect announced before confirmation (collaboration lot 2):
+    exact counts of what removing this member will cut — pad and
+    folder grants reaching into the workspace, guest links they
+    created here, workspace-bound agents and their descendant
+    mandates, pending proposals — and the own pads they keep."""
+    ws, _member, _target = await _removable_member(
+        session, workspace_id, member_user_id, user)
+    return await preview_workspace_member_revocation(
+        session, ws.id, member_user_id)
+
+
 @workspaces_router.delete("/{workspace_id}/members/{member_user_id}", status_code=204)
 async def remove_member(
     workspace_id: UUID,
@@ -334,24 +378,41 @@ async def remove_member(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
 ):
-    ws, member = await _member_or_404(session, workspace_id, user.id)
-    target = await get_membership(session, ws.id, member_user_id)
-    if target is None:
-        raise HTTPException(404, "Member not found")
-    target_member = target[1]
-    leaving = member_user_id == user.id
-    if not leaving:
-        _require_role(member, "admin")
-        if member.role != "owner" and ROLE_RANK[target_member.role] >= ROLE_RANK["admin"]:
-            raise HTTPException(403, "Only the owner can remove admin members")
-    if target_member.role == "owner":
-        raise HTTPException(409, "The owner cannot leave or be removed")
+    """Total revocation: membership, grants, guest links, bound
+    agents + descendant mandates and pending proposals are cut in
+    one transaction, journalised in the workspace journal, then
+    published on the revocation bus so open WebSockets close in
+    well under five seconds. Own pads and unbound credentials stay.
+    """
+    ws, _member, target_member = await _removable_member(
+        session, workspace_id, member_user_id, user)
+    actor = Principal(id=user.id, username=getattr(user, "username", "") or "")
+    counts = await revoke_workspace_member_access(
+        session, workspace_id=ws.id, user_id=member_user_id, actor=actor)
     await session.delete(target_member)
     target_user = await UserStore.get_by_id(session, member_user_id)
     if target_user is not None and target_user.active_workspace_id == ws.id:
         default = await ensure_default_workspace(session, target_user)
         target_user.active_workspace_id = default.id
+    from application.audit import record_audit
+
+    await record_audit(
+        session,
+        actor,
+        action="workspace.member.removed",
+        resource_type="workspace",
+        resource_id=ws.id,
+        metadata={
+            "workspace_id": str(ws.id),
+            "user_id": str(member_user_id),
+            "leaving": member_user_id == user.id,
+            **counts,
+        },
+    )
     await session.commit()
+    await publish_revocation(revocation_event(
+        "workspace_member_removed",
+        user_id=member_user_id, workspace_id=ws.id))
     return None
 
 

@@ -32,6 +32,7 @@ from uuid import UUID
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from application.revocation import publish_revocation, revocation_event
 from database.models.mcp_api_key_model import McpApiKey
 from services.key_budgets import validate_limits
 
@@ -230,6 +231,9 @@ async def revoke_api_key(session: AsyncSession, public_id: str) -> bool:
     # #275: revoking a mandant revokes its whole delegate subtree.
     await _revoke_delegate_subtree(session, row, revoked_via="cascade")
     await session.commit()
+    await publish_revocation(revocation_event(
+        "agent_revoked", user_id=row.owner_id, credential_id=row.id,
+        workspace_id=row.workspace_id))
     return True
 
 
@@ -277,6 +281,9 @@ async def rotate_api_key(
     )
     session.add(new_row)
     await session.commit()
+    await publish_revocation(revocation_event(
+        "agent_revoked", user_id=row.owner_id, credential_id=row.id,
+        workspace_id=row.workspace_id))
     await session.refresh(new_row)
     token = f"{_TOKEN_PREFIX}_{new_public_id}_{new_secret}"
     return token, new_row

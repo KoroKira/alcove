@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.audit import record_audit
 from application.principal import ALL_EXTERNAL_SCOPES, Principal
+from application.revocation import publish_revocation, revocation_event
 from database.models import ApiTokenStore, UserStore
 from services.key_budgets import BudgetExceeded, charge, queue_budget_alerts, validate_limits
 
@@ -309,10 +310,17 @@ class ApiTokenService:
                 resource_type="api_token",
                 resource_id=token.id,
                 metadata={"tool": "api_token.revoked", "result": "success",
-                          "key_kind": "api", "cascade_count": len(cascaded)},
+                          "key_kind": "api", "cascade_count": len(cascaded),
+                          "workspace_id": str(token.workspace_id)
+                          if token.workspace_id else None},
                 chain=True,
             )
             await self.session.commit()
+            # Open WebSockets held by this token (and its delegates,
+            # whose chain check now fails) close immediately.
+            await publish_revocation(revocation_event(
+                "agent_revoked", user_id=token.user_id,
+                credential_id=token.id, workspace_id=token.workspace_id))
         return True
 
 
