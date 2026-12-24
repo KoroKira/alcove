@@ -19,7 +19,7 @@ from domain.pad import Pad
 from database.database import async_session
 from workers.canvas_worker import CanvasWorker
 from config import ALLOWED_ORIGINS, PAD_DEV_MODE, ALCOVE_DEMO_MODE
-from application.authorization import authorize_write
+from application.authorization import authorize_read, authorize_write
 from application.api_tokens import ApiTokenService
 from application.principal import Principal, principal_from_session
 from application.revocation import (
@@ -256,13 +256,33 @@ async def publish_pointer_update(redis_client: aioredis.Redis, pad_id: UUID, mes
         logger.exception("Error publishing pointer update to Redis pub/sub for pad %s", pad_id)
 
 async def check_pad_access(pad_id: UUID, user: Principal, session: AsyncSession) -> Tuple[bool, Optional[str]]:
-    """Check if user still has access to the pad. Returns (has_access, error_reason)."""
+    """Check if user still has access to the pad. Returns (has_access, error_reason).
+
+    Authorization projection only, like the per-mutation re-read in
+    ``_handle_received_data``: this runs every 30 s per open socket
+    (plus on every revocation event) and its result is a boolean, so
+    it must never load the pad content. The previous PadAccess path
+    selected every column including ``data``, then re-read and
+    JSON-decoded the whole cached pad from Redis, per check.
+    Decisions and reasons are unchanged: missing or trashed pad is
+    "Pad not found", a refused read is PadAccess's READ denial.
+    The initial join still goes through PadAccess, which needs the
+    pad itself (scene init, canvas worker).
+    """
     try:
-        pad_access = PadAccess()
-        await pad_access(pad_id, user, session)
+        pad = await session.get(
+            PadStore, pad_id,
+            options=[load_only(
+                PadStore.id, PadStore.owner_id, PadStore.sharing_policy,
+                PadStore.whitelist, PadStore.folder, PadStore.deleted_at,
+                raiseload=True,
+            )],
+        )
+        if pad is None or pad.deleted_at is not None:
+            return False, "Pad not found"
+        if not await authorize_read(session, user, pad):
+            return False, "Not authorized to access this pad"
         return True, None
-    except HTTPException as e:
-        return False, e.detail
     except Exception as e:
         return False, str(e)
 
