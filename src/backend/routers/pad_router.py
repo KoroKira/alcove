@@ -5,6 +5,7 @@ logger = logging.getLogger(__name__)
 from error_logging import log_best_effort_failure
 
 import json
+import math
 import re
 from uuid import UUID
 from datetime import datetime, timezone
@@ -14,7 +15,7 @@ from typing_extensions import NotRequired, TypedDict
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import func as sa_func, type_coerce, update as sa_update, select as sa_select, text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 import numpy as np
 
@@ -1142,6 +1143,205 @@ async def get_knowledge_graph(
     return {"nodes": nodes, "edges": edges, "indexed_nodes": indexed_nodes,
             "concepts": concepts,
             "truncated": truncated, "limit": limit}
+
+# ── Graph pins (#343 tranche 2) ─────────────────────────────────────
+# Positions the user gave pads by dragging them on the graph, stored
+# per user and per graph scope so the same map comes back on reload
+# and on another device. Only coordinates are stored, never content.
+# Strictly own rows: another user's pins are never read, and a pad the
+# caller cannot read (or that lives outside the scope, or in the
+# trash) cannot be pinned -- it is silently dropped from the batch,
+# so existence is never leaked. Bounded: <= 500 pins per request,
+# <= 2000 per user+scope, finite coordinates within +/-1_000_000.
+
+
+class GraphPinIn(BaseModel):
+    pad_id: UUID
+    x: float
+    y: float
+
+    @field_validator("x", "y", mode="before")
+    @classmethod
+    def _finite_bounded(cls, value):
+        from database.models.graph_pin_model import GRAPH_PIN_COORD_LIMIT
+
+        # Reject non-finite/huge coordinates here, before pydantic
+        # stores them as the error input: FastAPI cannot JSON-encode
+        # an inf/NaN error detail and would answer 500 instead of 422.
+        if isinstance(value, float) and (
+            not math.isfinite(value) or abs(value) > GRAPH_PIN_COORD_LIMIT
+        ):
+            return "coordinate out of bounds"
+        if isinstance(value, int) and abs(value) > GRAPH_PIN_COORD_LIMIT:
+            return "coordinate out of bounds"
+        return value
+
+
+class GraphPinsPutRequest(BaseModel):
+    pins: List[GraphPinIn] = Field(default_factory=list, max_length=500)
+
+
+def _graph_pin_scope_key(scope) -> str:
+    from database.models.graph_pin_model import GRAPH_PIN_SCOPE_ALL
+
+    return str(scope) if scope else GRAPH_PIN_SCOPE_ALL
+
+
+@pad_router.get("/graph/pins")
+async def get_graph_pins(
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
+) -> dict:
+    """Own pinned graph positions for this scope (bounded, own only)."""
+    from database.models.graph_pin_model import (
+        GRAPH_PIN_MAX_PER_SCOPE,
+        GraphPinStore,
+    )
+
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    rows = (await session.execute(
+        sa_select(GraphPinStore.pad_id, GraphPinStore.x, GraphPinStore.y)
+        .where(
+            GraphPinStore.user_id == UUID(str(user.id)),
+            GraphPinStore.scope_key == _graph_pin_scope_key(scope),
+        )
+        .order_by(GraphPinStore.pad_id)
+        .limit(GRAPH_PIN_MAX_PER_SCOPE)
+    )).all()
+    return {"pins": [
+        {"pad_id": str(pad_id), "x": x, "y": y} for pad_id, x, y in rows
+    ]}
+
+
+@pad_router.put("/graph/pins")
+async def put_graph_pins(
+    body: GraphPinsPutRequest,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
+) -> dict:
+    """Upsert own pinned positions (debounced batch from the client).
+
+    Pads the caller cannot read in this scope are dropped silently;
+    the response only counts what was stored.
+    """
+    from types import SimpleNamespace
+
+    from application.authorization import PadAction, authorize_many
+    from database.models.graph_pin_model import (
+        GRAPH_PIN_MAX_PER_SCOPE,
+        GraphPinStore,
+    )
+
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    scope_key = _graph_pin_scope_key(scope)
+    user_id = UUID(str(user.id))
+    # Last write wins inside one batch.
+    wanted = {pin.pad_id: pin for pin in body.pins}
+    if not wanted:
+        return {"stored": 0}
+
+    pad_rows = (await session.execute(
+        sa_select(
+            PadStore.id, PadStore.owner_id, PadStore.folder,
+            PadStore.sharing_policy, PadStore.whitelist,
+            PadStore.workspace_id, PadStore.deleted_at,
+        ).where(PadStore.id.in_(list(wanted)))
+    )).all()
+    candidates = [
+        SimpleNamespace(
+            id=row.id, owner_id=row.owner_id, folder=row.folder,
+            sharing_policy=row.sharing_policy, whitelist=row.whitelist,
+        )
+        for row in pad_rows
+        if row.deleted_at is None
+        and (scope is None or str(row.workspace_id) == str(scope))
+    ]
+    allowed = await authorize_many(session, user, candidates, PadAction.READ)
+    accepted = {
+        cand.id: wanted[cand.id]
+        for cand, ok in zip(candidates, allowed) if ok
+    }
+    if not accepted:
+        return {"stored": 0}
+
+    existing = {
+        row.pad_id: row
+        for row in (await session.execute(
+            sa_select(GraphPinStore).where(
+                GraphPinStore.user_id == user_id,
+                GraphPinStore.scope_key == scope_key,
+            )
+        )).scalars().all()
+    }
+    new_count = sum(1 for pad_id in accepted if pad_id not in existing)
+    if len(existing) + new_count > GRAPH_PIN_MAX_PER_SCOPE:
+        raise HTTPException(
+            413,
+            f"Graph pin limit reached ({GRAPH_PIN_MAX_PER_SCOPE} per scope)",
+        )
+    now = datetime.now(timezone.utc)
+    for pad_id, pin in accepted.items():
+        row = existing.get(pad_id)
+        if row is None:
+            session.add(GraphPinStore(
+                user_id=user_id, scope_key=scope_key, pad_id=pad_id,
+                x=pin.x, y=pin.y, created_at=now, updated_at=now,
+            ))
+        else:
+            row.x = pin.x
+            row.y = pin.y
+            row.updated_at = now
+    await session.commit()
+    return {"stored": len(accepted)}
+
+
+@pad_router.delete("/graph/pins/{pad_id}")
+async def delete_graph_pin(
+    pad_id: UUID,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
+) -> dict:
+    """Remove one own pin (idempotent; other users' pins untouched)."""
+    from sqlalchemy import delete as sa_delete
+
+    from database.models.graph_pin_model import GraphPinStore
+
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    result = await session.execute(
+        sa_delete(GraphPinStore).where(
+            GraphPinStore.user_id == UUID(str(user.id)),
+            GraphPinStore.scope_key == _graph_pin_scope_key(scope),
+            GraphPinStore.pad_id == pad_id,
+        )
+    )
+    await session.commit()
+    return {"removed": int(result.rowcount or 0)}
+
+
+@pad_router.delete("/graph/pins")
+async def delete_graph_pins(
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
+) -> dict:
+    """Reset: remove every own pin in this scope."""
+    from sqlalchemy import delete as sa_delete
+
+    from database.models.graph_pin_model import GraphPinStore
+
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    result = await session.execute(
+        sa_delete(GraphPinStore).where(
+            GraphPinStore.user_id == UUID(str(user.id)),
+            GraphPinStore.scope_key == _graph_pin_scope_key(scope),
+        )
+    )
+    await session.commit()
+    return {"removed": int(result.rowcount or 0)}
+
 
 @pad_router.get("/previews")
 async def get_document_previews(

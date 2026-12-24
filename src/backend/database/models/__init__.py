@@ -24,6 +24,7 @@ from .pad_comment_model import PadCommentStore
 from .workspace_model import WORKSPACE_ROLES, WorkspaceMemberStore, WorkspaceStore
 from .agent_proposal_model import AgentWriteProposalStore
 from .pad_cover_model import PadCoverStore
+from .graph_pin_model import GraphPinStore
 
 __all__ = [
     'Base',
@@ -50,6 +51,7 @@ __all__ = [
     'WebhookDeliveryStore',
     'PadCommentStore',
     'PadCoverStore',
+    'GraphPinStore',
     'WORKSPACE_ROLES',
     'WorkspaceMemberStore',
     'WorkspaceStore',
