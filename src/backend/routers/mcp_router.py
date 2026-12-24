@@ -1525,16 +1525,38 @@ async def _resolve_wikilinks(content: str, user_id: UUID, session: AsyncSession,
             break
     if not names:
         return []
+    from sqlalchemy import func
+
     from application.pads import PadQueryService
+    # Bounded by the names actually linked (<=100), never by library
+    # size: the legacy query transferred the 5,000 most recent
+    # id/title pairs on every read_pad and silently left older
+    # targets unresolved. SQL now filters on the wanted titles
+    # (case/space-insensitive, same normalisation as before) and
+    # keeps one row per title: the most recently updated readable
+    # pad, which is what the legacy first-wins scan picked.
+    title_key = func.lower(func.trim(PadStore.display_name, " \t\n\r"))
+    ranked = (
+        sa_select(
+            PadStore.id,
+            title_key.label("title_key"),
+            func.row_number()
+            .over(
+                partition_by=title_key,
+                order_by=(PadStore.updated_at.desc(), PadStore.id),
+            )
+            .label("rn"),
+        )
+        .where(
+            PadQueryService.readable_filter(user_id, workspace_id),
+            title_key.in_([n.lower() for n in names]),
+        )
+        .subquery()
+    )
     rows = (await session.execute(
-        sa_select(PadStore.id, PadStore.display_name)
-        .where(PadQueryService.readable_filter(user_id, workspace_id))
-        .order_by(PadStore.updated_at.desc())
-        .limit(5000)
+        sa_select(ranked.c.id, ranked.c.title_key).where(ranked.c.rn == 1)
     )).all()
-    by_name: Dict[str, str] = {}
-    for row in rows:
-        by_name.setdefault((row.display_name or "").strip().lower(), str(row.id))
+    by_name = {row.title_key: str(row.id) for row in rows}
     return [{"target": n, "pad_id": by_name.get(n.lower())} for n in names]
 
 

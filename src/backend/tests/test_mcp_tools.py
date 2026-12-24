@@ -137,6 +137,52 @@ async def test_read_pad_returns_text_for_every_pad_type_and_resolves_wikilinks(i
         await read(doc, stranger)
 
 
+def test_resolve_wikilinks_query_is_bounded_by_linked_names():
+    """Regression guard: resolution must filter in SQL on the <=100
+    linked titles and return one row per title, never scan/transfer
+    a library-sized id/title list (legacy LIMIT 5000)."""
+    from types import SimpleNamespace
+
+    seen = {}
+
+    class FakeResult:
+        def all(self):
+            return [SimpleNamespace(id=uuid4(), title_key="cible")]
+
+    class FakeSession:
+        async def execute(self, stmt, *a, **kw):
+            seen["sql"] = str(stmt.compile(compile_kwargs={"literal_binds": False}))
+            return FakeResult()
+
+    links = asyncio.run(mcp._resolve_wikilinks(
+        "Voir [[Cible]] et [[Absente]].", uuid4(), FakeSession()))
+    assert [link["target"] for link in links] == ["Cible", "Absente"]
+    assert links[0]["pad_id"] is not None and links[1]["pad_id"] is None
+    sql = seen["sql"].lower()
+    assert "row_number" in sql and " in (" in sql
+    assert "limit" not in sql
+
+
+@pytest.mark.integration
+async def test_resolve_wikilinks_duplicates_case_spaces_and_isolation(integration_session):
+    owner, stranger = await _user(integration_session, "o"), await _user(integration_session, "s")
+    older = await _pad(integration_session, owner, "Rapport", "document", {"content": "v1"})
+    newer = await _pad(integration_session, owner, " rapport ", "document", {"content": "v2"})
+    # Most recently updated readable pad wins, as the legacy scan did.
+    newer.updated_at = datetime(2027, 1, 1, tzinfo=timezone.utc)
+    older.updated_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    secret = await _pad(integration_session, stranger, "Secret partagé", "document", {"content": "x"})
+    secret.updated_at = datetime(2027, 6, 1, tzinfo=timezone.utc)
+    await integration_session.commit()
+
+    links = await mcp._resolve_wikilinks(
+        "[[RAPPORT]] [[Secret partagé]] [[Rapport]]", owner, integration_session)
+    assert links == [
+        {"target": "RAPPORT", "pad_id": str(newer.id)},
+        {"target": "Secret partagé", "pad_id": None},
+    ]
+
+
 @pytest.mark.integration
 async def test_listing_overview_and_filters_respect_isolation(integration_session):
     owner, other = await _user(integration_session, "o"), await _user(integration_session, "x")
