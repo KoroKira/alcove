@@ -901,6 +901,7 @@
     "latexPlaceholderSuffix": "pour générer le PDF",
     "tocTitle": "Sommaire",
     "closeToc": "Fermer le sommaire",
+    "tocEmpty": "Aucun titre pour l’instant. Ajoute un titre avec # , ## ou ### dans ton texte et il apparaîtra ici.",
     "relatedNotes": "Notes reliées ({{count}})",
     "similarity": "Similarité {{percent}}%",
     "relatedHint": "Notes reliées : indexe ce pad depuis le panneau IA (mode RAG → Indexer tout) pour voir les correspondances sémantiques.",

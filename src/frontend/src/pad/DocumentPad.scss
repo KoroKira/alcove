@@ -336,9 +336,23 @@
 
     &:hover { background: var(--ap-bg2); color: var(--ap-text0); }
 
-    &--h2 { padding-left: 12px; font-weight: 600; }
-    &--h3 { padding-left: 24px; font-size: var(--ap-text-xs); }
-    &--h4 { padding-left: 36px; font-size: var(--ap-text-xs); color: var(--ap-text2); }
+    &--h1 { padding-left: 12px; font-weight: 700; color: var(--ap-text0); }
+    &--h2 { padding-left: 24px; font-weight: 600; }
+    &--h3 { padding-left: 36px; font-size: var(--ap-text-xs); }
+    &--active {
+      background: var(--ap-bg2);
+      color: var(--ap-accent);
+      box-shadow: inset 2px 0 0 var(--ap-accent);
+      font-weight: 600;
+    }
+  }
+
+  &__toc-empty {
+    margin: 0;
+    padding: var(--ap-space-3);
+    font-size: var(--ap-text-xs);
+    line-height: 1.5;
+    color: var(--ap-text2);
   }
 
   &__status {

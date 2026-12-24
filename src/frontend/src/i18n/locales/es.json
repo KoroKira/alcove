@@ -901,6 +901,7 @@
     "latexPlaceholderSuffix": "para generar el PDF",
     "tocTitle": "Índice",
     "closeToc": "Cerrar el índice",
+    "tocEmpty": "Aún no hay títulos. Añade un título con #, ## o ### en tu texto y aparecerá aquí.",
     "relatedNotes": "Notas relacionadas ({{count}})",
     "similarity": "Similitud {{percent}} %",
     "relatedHint": "Notas relacionadas: indexa este pad desde el panel de IA (modo RAG → Indexar todo) para ver coincidencias semánticas.",
