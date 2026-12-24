@@ -345,6 +345,7 @@ class ReviewQueueResult(TypedDict):
     due_today: int
     next_due_day: Optional[int]
     due_cards: List[ReviewCardSummary]
+    due_cards_truncated: bool
 
 
 class DailyDigestArgs(TypedDict, total=False):
@@ -637,8 +638,10 @@ _TOOLS.extend([
         "name": "review_queue",
         "description": (
             "Read-only view of the user's FSRS spaced-repetition queue: "
-            "total cards, how many are due today, the next due day and "
-            "the first due questions with their source pad. Use it to "
+            "exact total cards, exact number due today, the next due "
+            "day and the first due questions (limit, default 10, max "
+            "50) with their source pad; due_cards_truncated says when "
+            "more are due than returned. Use it to "
             "nudge the user about reviews waiting (e.g. '42 cartes "
             "dues'). Never grades or modifies cards."
         ),
@@ -1764,31 +1767,51 @@ async def _tool_review_queue(
     args: ReviewQueueArgs, user_id: UUID, session: AsyncSession,
     bound_workspace_id: Optional[UUID] = None,
 ) -> ReviewQueueResult:
+    """FSRS queue summary, bounded: exact counts aggregated in SQL
+    and at most ``limit`` (<= 50) due cards transferred, however many
+    cards the user holds. Legacy loaded every card (question, title,
+    due day, state) and counted in Python -- transfer proportional
+    to the whole deck per MCP call. Owner scope and bound-workspace
+    scope are unchanged; ``next_due_day`` keeps its legacy meaning
+    (earliest due day overall, past included, None when empty)."""
+    from sqlalchemy import func
+
     from database.models.flashcard_model import FlashcardStore
     from services.fsrs import today as _fsrs_today
 
     day = _fsrs_today()
-    rows = (await session.execute(
+    limit = max(1, min(50, int(args.get("limit") or 10)))
+    conditions = [
+        FlashcardStore.owner_id == user_id,
+        *([FlashcardStore.pad_id.in_(
+            sa_select(PadStore.id).where(
+                PadStore.workspace_id == bound_workspace_id
+            )
+        )] if bound_workspace_id is not None else []),
+    ]
+    stats = (await session.execute(
+        sa_select(
+            func.count().label("total"),
+            func.count().filter(
+                FlashcardStore.due_day <= day
+            ).label("due_today"),
+            func.min(FlashcardStore.due_day).label("next_due_day"),
+        ).where(*conditions)
+    )).one()
+    due_rows = (await session.execute(
         sa_select(
             FlashcardStore.question, FlashcardStore.pad_title,
             FlashcardStore.due_day, FlashcardStore.state,
         )
-        .where(
-            FlashcardStore.owner_id == user_id,
-            *([FlashcardStore.pad_id.in_(
-                sa_select(PadStore.id).where(
-                    PadStore.workspace_id == bound_workspace_id
-                )
-            )] if bound_workspace_id is not None else []),
-        )
+        .where(*conditions, FlashcardStore.due_day <= day)
         .order_by(FlashcardStore.due_day, FlashcardStore.created_at)
+        .limit(limit)
     )).all()
-    due = [row for row in rows if row.due_day <= day]
-    limit = int(args.get("limit") or 10)
+    due_today = int(stats.due_today)
     return {
-        "total": len(rows),
-        "due_today": len(due),
-        "next_due_day": rows[0].due_day if rows else None,
+        "total": int(stats.total),
+        "due_today": due_today,
+        "next_due_day": stats.next_due_day,
         "due_cards": [
             {
                 "question": row.question,
@@ -1796,8 +1819,9 @@ async def _tool_review_queue(
                 "due_day": row.due_day,
                 "state": row.state,
             }
-            for row in due[:limit]
+            for row in due_rows
         ],
+        "due_cards_truncated": due_today > len(due_rows),
     }
 
 

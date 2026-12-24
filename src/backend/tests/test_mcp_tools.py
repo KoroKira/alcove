@@ -282,6 +282,107 @@ async def test_workspace_overview_exact_counts_caps_and_isolation(integration_se
     assert all(t["name"] and t["name"] != "tag-secret" for t in overview["tags"])
 
 
+
+def test_review_queue_queries_are_bounded_aggregates():
+    """Regression guard: review_queue aggregates exact counts in SQL
+    and transfers at most 1 stats row + limit due cards, never the
+    whole deck counted in Python (legacy unbounded .all())."""
+    from types import SimpleNamespace
+
+    seen = []
+    results = [
+        SimpleNamespace(total=50000, due_today=25000, next_due_day=20000),
+        [SimpleNamespace(question="Q?", pad_title="Note", due_day=20000,
+                         state="review")],
+    ]
+
+    class FakeResult:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def one(self):
+            return self._payload
+
+        def all(self):
+            return self._payload
+
+    class FakeSession:
+        async def execute(self, stmt, *a, **kw):
+            seen.append(str(stmt.compile(
+                compile_kwargs={"literal_binds": True})).lower())
+            return FakeResult(results[len(seen) - 1])
+
+    result = asyncio.run(mcp._tool_review_queue({"limit": 10}, uuid4(), FakeSession()))
+    assert result["total"] == 50000 and result["due_today"] == 25000
+    assert result["next_due_day"] == 20000
+    assert result["due_cards_truncated"] is True
+    assert len(result["due_cards"]) == 1
+    assert len(seen) == 2
+    assert "count(" in seen[0] and "filter" in seen[0] and "min(" in seen[0]
+    assert "limit 10" in seen[1]
+
+
+@pytest.mark.integration
+async def test_review_queue_exact_counts_caps_scope_and_isolation(integration_session):
+    """60 due + 5 future cards: exact total/due, page capped at the
+    limit (and at 50 even if asked more), truncated flag honest,
+    stranger never counted, bound workspace only counts its pads'
+    cards, empty deck stays total=0/next=None."""
+    from sqlalchemy import insert
+
+    from database.models import PadStore
+    from database.models.flashcard_model import FlashcardStore
+    from database.models.workspace_model import WorkspaceStore
+    from services.fsrs import today
+
+    owner, stranger = await _user(integration_session, "o"), await _user(integration_session, "x")
+    day = today()
+    ws = uuid4()
+    integration_session.add(WorkspaceStore(id=ws, name="RQ", owner_id=owner))
+    await integration_session.flush()
+    ws_pad = uuid4()
+    await integration_session.execute(insert(PadStore), [{
+        "id": ws_pad, "owner_id": owner, "workspace_id": ws,
+        "display_name": "Source WS", "data": {"content": ""},
+        "sharing_policy": "private", "whitelist": [], "pad_type": "document",
+    }])
+
+    def card(owner_id, i, due_offset, pad_id=None):
+        return {
+            "id": uuid4(), "owner_id": owner_id, "pad_id": pad_id,
+            "pad_title": "Source", "question": f"Q{i}?", "answer": "A",
+            "dedupe_key": f"rq-{owner_id}-{i}", "due_day": day + due_offset,
+            "state": "review",
+        }
+
+    rows = [card(owner, i, -1) for i in range(60)]
+    rows += [card(owner, 100 + i, 3) for i in range(5)]
+    rows += [card(owner, 200 + i, -2, pad_id=ws_pad) for i in range(4)]
+    rows += [card(stranger, i, -5) for i in range(7)]
+    await integration_session.execute(insert(FlashcardStore), rows)
+    await integration_session.commit()
+
+    queue = await mcp._tool_review_queue({"limit": 10}, owner, integration_session)
+    assert queue["total"] == 69 and queue["due_today"] == 64
+    assert queue["next_due_day"] == day - 2
+    assert len(queue["due_cards"]) == 10 and queue["due_cards_truncated"] is True
+    assert all(c["due_day"] <= day for c in queue["due_cards"])
+    assert queue["due_cards"][0]["due_day"] == day - 2  # oldest first
+
+    capped = await mcp._tool_review_queue({"limit": 500}, owner, integration_session)
+    assert len(capped["due_cards"]) == 50 and capped["due_cards_truncated"] is True
+
+    scoped = await mcp._tool_review_queue(
+        {"limit": 10}, owner, integration_session, bound_workspace_id=ws)
+    assert scoped["total"] == 4 and scoped["due_today"] == 4
+    assert len(scoped["due_cards"]) == 4 and scoped["due_cards_truncated"] is False
+
+    empty = await mcp._tool_review_queue({}, await _user(integration_session, "e"),
+                                         integration_session)
+    assert empty == {"total": 0, "due_today": 0, "next_due_day": None,
+                     "due_cards": [], "due_cards_truncated": False}
+
+
 @pytest.mark.integration
 async def test_search_reports_degraded_keyword_mode_and_never_leaks(integration_session, monkeypatch):
     owner, other = await _user(integration_session, "o"), await _user(integration_session, "x")
