@@ -126,6 +126,7 @@ export interface DailyDigest {
       overdue_days: number;
       state: string;
     }[];
+    due_cards_truncated?: boolean;
   };
   dormant_folders: {
     folder: string;
@@ -135,6 +136,7 @@ export interface DailyDigest {
     pads: { pad_id: string; title: string; pad_type: string | null; updated_at: string }[];
   }[];
   dormant_folder_count: number;
+  dormant_folders_truncated?: boolean;
 }
 
 export async function fetchDigest(): Promise<DailyDigest> {

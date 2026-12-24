@@ -10,16 +10,24 @@ Deliberately no streak, no overdue shaming, no score: counts and
 dates only. Ignoring the digest costs nothing — dormant folders
 rotate deterministically by day, so the same three never stare at
 the user every morning until touched.
+
+Bounded at any library size: card counts are aggregated in SQL and
+only the displayed due cards circulate; dormant folders are grouped
+in SQL (exact count, exact pad_count, daily rotation window fetched
+by OFFSET/LIMIT) and only the sample pads of the folders actually
+shown are read. Legacy loaded every card without LIMIT and the
+20,000 most recently touched pads, counting in Python — transfer
+proportional to the deck, and dormant folders (the oldest pads)
+silently truncated first past 20,000 foldered pads.
 """
 
 from __future__ import annotations
 
-from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models.flashcard_model import FlashcardStore
@@ -54,31 +62,46 @@ async def build_daily_digest(
     day-index (client-local, like the review queue); ``now`` anchors
     folder dormancy and defaults to UTC now."""
     moment = _aware(now) or datetime.now(timezone.utc)
+    card_limit = max(1, min(50, int(card_limit)))
+    folder_limit = max(1, min(10, int(folder_limit)))
 
-    cards = (await session.execute(
+    card_conditions = [
+        FlashcardStore.owner_id == owner_id,
+        # Bound credential (#62 strict): only cards whose source
+        # pad lives in the bound workspace.
+        *([FlashcardStore.pad_id.in_(
+            select(PadStore.id).where(PadStore.workspace_id == workspace_id)
+        )] if workspace_id is not None else []),
+    ]
+    stats = (await session.execute(
+        select(
+            func.count().label("total"),
+            func.count().filter(
+                FlashcardStore.due_day <= today_day
+            ).label("due_today"),
+            func.count().filter(
+                FlashcardStore.due_day > today_day,
+                FlashcardStore.due_day <= today_day + 7,
+            ).label("due_this_week"),
+            func.min(FlashcardStore.due_day).label("next_due_day"),
+        ).where(*card_conditions)
+    )).one()
+    due_rows = (await session.execute(
         select(
             FlashcardStore.question, FlashcardStore.pad_id,
             FlashcardStore.pad_title, FlashcardStore.due_day,
             FlashcardStore.state,
         )
-        .where(
-            FlashcardStore.owner_id == owner_id,
-            # Bound credential (#62 strict): only cards whose source
-            # pad lives in the bound workspace.
-            *([FlashcardStore.pad_id.in_(
-                select(PadStore.id).where(PadStore.workspace_id == workspace_id)
-            )] if workspace_id is not None else []),
-        )
+        .where(*card_conditions, FlashcardStore.due_day <= today_day)
         .order_by(FlashcardStore.due_day, FlashcardStore.created_at)
+        .limit(card_limit)
     )).all()
-    due = [c for c in cards if c.due_day <= today_day]
+    due_today = int(stats.due_today)
     review = {
-        "total": len(cards),
-        "due_today": len(due),
-        "due_this_week": sum(
-            1 for c in cards if today_day < c.due_day <= today_day + 7
-        ),
-        "next_due_day": cards[0].due_day if cards else None,
+        "total": int(stats.total),
+        "due_today": due_today,
+        "due_this_week": int(stats.due_this_week),
+        "next_due_day": stats.next_due_day,
         "due_cards": [
             {
                 "question": c.question,
@@ -88,46 +111,77 @@ async def build_daily_digest(
                 "overdue_days": max(0, today_day - c.due_day),
                 "state": c.state,
             }
-            for c in due[:card_limit]
+            for c in due_rows
         ],
+        "due_cards_truncated": due_today > len(due_rows),
     }
 
-    pads = (await session.execute(
-        select(
-            PadStore.id, PadStore.display_name, PadStore.pad_type,
-            PadStore.folder, PadStore.updated_at,
-        )
-        .where(
-            PadStore.owner_id == owner_id,
-            PadStore.deleted_at.is_(None),
-            PadStore.is_scratch.is_not(True),
-            PadStore.folder.is_not(None),
-            PadStore.folder != "",
-            *([PadStore.workspace_id == workspace_id]
-              if workspace_id is not None else []),
-        )
-        .order_by(PadStore.updated_at.desc())
-        .limit(20000)
-    )).all()
-
-    by_folder: Dict[str, List[Any]] = defaultdict(list)
-    for pad in pads:
-        if _aware(pad.updated_at) is not None:
-            by_folder[pad.folder].append(pad)
-
+    pad_conditions = [
+        PadStore.owner_id == owner_id,
+        PadStore.deleted_at.is_(None),
+        PadStore.is_scratch.is_not(True),
+        PadStore.folder.is_not(None),
+        PadStore.folder != "",
+        # Legacy grouped only pads with a touch date; a folder of
+        # undated pads never resurfaces and its pads never count.
+        PadStore.updated_at.is_not(None),
+        *([PadStore.workspace_id == workspace_id]
+          if workspace_id is not None else []),
+    ]
     cutoff = moment - timedelta(days=dormant_days)
+    # A folder sleeps since its most recent touch, however old the
+    # rest is: dormant when max(updated_at) <= cutoff. Longest asleep
+    # first, folder name as the deterministic tiebreak (legacy sort).
+    last_touched = func.max(PadStore.updated_at)
+    dormant_groups = (
+        select(
+            PadStore.folder.label("folder"),
+            func.count().label("pad_count"),
+            last_touched.label("last_touched_at"),
+        )
+        .where(*pad_conditions)
+        .group_by(PadStore.folder)
+        .having(last_touched <= cutoff)
+    )
+    dormant_count = int((await session.execute(
+        select(func.count()).select_from(dormant_groups.subquery())
+    )).scalar_one())
+
+    # Deterministic daily rotation so a folder the user keeps
+    # skipping yields its slot to the next one instead of becoming a
+    # guilt fixture. Only the rotated window is fetched: at most
+    # folder_limit folder rows, wrapping around the end if needed.
+    shown: List[Any] = []
+    if dormant_count:
+        ordered = dormant_groups.order_by(
+            last_touched, PadStore.folder
+        )
+        start = today_day % dormant_count if folder_limit < dormant_count else 0
+        shown = (await session.execute(
+            ordered.offset(start).limit(folder_limit)
+        )).all()
+        if len(shown) < folder_limit and start:
+            shown = shown + (await session.execute(
+                ordered.limit(folder_limit - len(shown))
+            )).all()
+
     dormant = []
-    for folder, members in by_folder.items():
-        # members are newest-first; the folder sleeps since its
-        # most recent touch, however old the rest is.
-        last_touched = _aware(members[0].updated_at)
-        if last_touched is None or last_touched > cutoff:
-            continue
+    for group in shown:
+        touched = _aware(group.last_touched_at)
+        samples = (await session.execute(
+            select(
+                PadStore.id, PadStore.display_name, PadStore.pad_type,
+                PadStore.updated_at,
+            )
+            .where(*pad_conditions, PadStore.folder == group.folder)
+            .order_by(PadStore.updated_at.desc())
+            .limit(_PADS_PER_FOLDER)
+        )).all()
         dormant.append({
-            "folder": folder,
-            "pad_count": len(members),
-            "last_touched_at": last_touched.isoformat(),
-            "days_dormant": (moment - last_touched).days,
+            "folder": group.folder,
+            "pad_count": int(group.pad_count),
+            "last_touched_at": touched.isoformat(),
+            "days_dormant": (moment - touched).days,
             "pads": [
                 {
                     "pad_id": str(p.id),
@@ -135,21 +189,15 @@ async def build_daily_digest(
                     "pad_type": p.pad_type,
                     "updated_at": _aware(p.updated_at).isoformat(),
                 }
-                for p in members[:_PADS_PER_FOLDER]
+                for p in samples
             ],
         })
-    # Longest asleep first, then a deterministic daily rotation so a
-    # folder the user keeps skipping yields its slot to the next one
-    # instead of becoming a guilt fixture.
-    dormant.sort(key=lambda f: (f["last_touched_at"], f["folder"]))
-    if dormant and folder_limit < len(dormant):
-        start = today_day % len(dormant)
-        dormant = dormant[start:] + dormant[:start]
 
     return {
         "today": today_day,
         "generated_at": moment.isoformat(),
         "review": review,
-        "dormant_folders": dormant[:folder_limit],
-        "dormant_folder_count": len(dormant),
+        "dormant_folders": dormant,
+        "dormant_folder_count": dormant_count,
+        "dormant_folders_truncated": dormant_count > len(dormant),
     }
