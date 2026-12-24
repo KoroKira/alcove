@@ -318,6 +318,152 @@ async def test_unsafe_search_streams_candidates_and_stops_early(
 
 
 @pytest.mark.integration
+async def test_safe_unmaterialized_search_streams_and_stops_early(
+        integration_session):
+    """Safe query + search_text NULL: transferred rows stay bounded.
+
+    1,000 pads all match the safe query "kubernetes" and every
+    search_text is NULL, forcing the legacy expression path. Before
+    the keyset streaming fix that path transferred every candidate
+    id, then re-queried the same ids ordered through an IN list
+    (2,000+ rows here, and a hard asyncpg failure past 32,767
+    candidates); now one candidate batch plus the verification
+    batches up to the limit cross, results keep the legacy order,
+    and a limit spanning several candidate batches still walks
+    them in order.
+    """
+    from datetime import datetime, timedelta, timezone
+    from uuid import uuid4
+
+    from sqlalchemy import text
+
+    from application.pads import (
+        SEARCH_LEGACY_CANDIDATE_BATCH_SIZE,
+        PadQueryService,
+    )
+    from database.models.pad_model import PadStore
+    from database.models.user_model import UserStore
+    from database.models.workspace_model import (
+        WorkspaceMemberStore,
+        WorkspaceStore,
+    )
+
+    owner, ws = uuid4(), uuid4()
+    suffix = owner.hex[:8]
+    integration_session.add(UserStore(
+        id=owner, username=f"lotb-legacy-{suffix}",
+        email=f"lotb-legacy-{suffix}@example.test"))
+    await integration_session.flush()
+    integration_session.add(WorkspaceStore(
+        id=ws, name=f"LOTB legacy {suffix}", owner_id=owner,
+        is_default=False))
+    await integration_session.flush()
+    integration_session.add(WorkspaceMemberStore(
+        id=uuid4(), workspace_id=ws, user_id=owner, role="owner"))
+    await integration_session.flush()
+    base = datetime(2026, 12, 24, tzinfo=timezone.utc)
+    integration_session.add_all([
+        PadStore(
+            id=uuid4(), owner_id=owner,
+            display_name=f"Legacy {idx:04d}",
+            data={"content": f"kubernetes numero {idx}",
+                  "format": "markdown"},
+            sharing_policy="private", whitelist=[], pad_type="document",
+            tags=[], workspace_id=ws,
+            created_at=base + timedelta(minutes=idx),
+            updated_at=base + timedelta(minutes=idx),
+        )
+        for idx in range(1000)
+    ])
+    await integration_session.commit()
+    # One NULL anywhere forces the legacy expression path; NULL on
+    # every seeded pad is the extreme case. Direct search_text
+    # updates do not fire the refresh trigger (data/pad_type only).
+    await integration_session.execute(text(
+        "UPDATE pad_ws.pads SET search_text = NULL "
+        "WHERE workspace_id = CAST(:ws AS uuid)"), {"ws": str(ws)})
+    await integration_session.commit()
+
+    class CountingResult:
+        def __init__(self, result, counter):
+            self._result, self._counter = result, counter
+
+        def all(self):
+            rows = self._result.all()
+            self._counter.append(len(rows))
+            return rows
+
+        def scalars(self):
+            scalars = self._result.scalars()
+            counter = self._counter
+
+            class CountingScalars:
+                def all(self):
+                    rows = scalars.all()
+                    counter.append(len(rows))
+                    return rows
+
+                def __getattr__(self, name):
+                    return getattr(scalars, name)
+
+            return CountingScalars()
+
+        def first(self):
+            row = self._result.first()
+            self._counter.append(1 if row is not None else 0)
+            return row
+
+        def __getattr__(self, name):
+            return getattr(self._result, name)
+
+    class CountingSession:
+        def __init__(self, session, counter):
+            self._session, self._counter = session, counter
+
+        async def execute(self, stmt, *args, **kwargs):
+            return CountingResult(
+                await self._session.execute(stmt, *args, **kwargs),
+                self._counter)
+
+        def __getattr__(self, name):
+            return getattr(self._session, name)
+
+    try:
+        # Limit inside the first candidate batch: one candidate
+        # batch + one verification batch of 50 (+1 materialized
+        # probe row).
+        counter = []
+        service = PadQueryService(
+            CountingSession(integration_session, counter))
+        got = await service.search(
+            owner, "kubernetes", limit=50, workspace_id=ws)
+        assert [r["pad_name"] for r in got] == [
+            f"Legacy {idx:04d}" for idx in range(50)]
+        bound = SEARCH_LEGACY_CANDIDATE_BATCH_SIZE + 50 + 1
+        assert sum(counter) <= bound, sum(counter)
+
+        # Limit spanning candidate batches: 200 + 200 candidates,
+        # 200 + 50 verification rows (+1 probe), order intact.
+        counter = []
+        service = PadQueryService(
+            CountingSession(integration_session, counter))
+        got = await service.search(
+            owner, "kubernetes", limit=250, workspace_id=ws)
+        assert [r["pad_name"] for r in got] == [
+            f"Legacy {idx:04d}" for idx in range(250)]
+        bound = 2 * SEARCH_LEGACY_CANDIDATE_BATCH_SIZE + 250 + 1
+        assert sum(counter) <= bound, sum(counter)
+    finally:
+        # Leave no NULL behind: other integration tests share the DB.
+        await integration_session.execute(text(
+            "UPDATE pad_ws.pads SET search_text = "
+            "lower(coalesce(data ->> 'content', '')) "
+            "WHERE workspace_id = CAST(:ws AS uuid) "
+            "AND search_text IS NULL"), {"ws": str(ws)})
+        await integration_session.commit()
+
+
+@pytest.mark.integration
 async def test_by_source_and_bracket_backlinks(integration_session):
     from types import SimpleNamespace
 

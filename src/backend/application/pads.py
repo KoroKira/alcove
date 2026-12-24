@@ -85,6 +85,16 @@ SEARCH_UNSAFE_BATCH_SIZE = 20
 SEARCH_UNSAFE_CANDIDATE_BATCH_SIZE = 200
 _search_unsafe_semaphore = asyncio.Semaphore(SEARCH_UNSAFE_CONCURRENCY)
 
+# Safe-query legacy path bound (2026-12-24): when search_text is NULL
+# anywhere, safe queries fall back to the expression prefilter. That
+# path used to transfer every candidate id to Python, then re-query
+# the same ids ordered (2x O(candidates) transfer), and past 32,767
+# candidates the ordered-id IN list exceeded the asyncpg bind
+# ceiling and the search 500'd. Candidates now stream in keyset
+# batches of this size, verified batch by batch, stopping at the
+# limit, exactly like the dense and unsafe paths.
+SEARCH_LEGACY_CANDIDATE_BATCH_SIZE = 200
+
 
 class MeDict(TypedDict):
     """Wire shape returned by ``PadQueryService.get_me``."""
@@ -1564,7 +1574,8 @@ class PadQueryService:
         the readable pads' search_text, ordered in Python from the
         readable id list, and verified in batches as before.
         Unmaterialized rows (search_text NULL anywhere) keep the
-        legacy expression path below, unchanged.
+        legacy expression prefilter, streamed in keyset batches
+        (_search_legacy) so transferred ids stay bounded there too.
         """
         query = query.strip().lower()
         if len(query) < 2 or limit < 1:
@@ -1581,15 +1592,7 @@ class PadQueryService:
             return await self._search_materialized(
                 readable, pattern, query, limit
             )
-        like = self._search_like(
-            pattern, search_text_expression(), PadStore.display_name
-        )
-        candidate_ids = list((await self.session.execute(
-            select(PadStore.id).where(readable, like)
-        )).scalars().all())
-        return await self._verify_ordered_candidate_ids(
-            readable, candidate_ids, query, limit
-        )
+        return await self._search_legacy(readable, pattern, query, limit)
 
     @staticmethod
     def _search_like(pattern, search_column, name_column):
@@ -1642,6 +1645,65 @@ class PadQueryService:
             )
         return await self._search_dense(readable, pattern, query, limit)
 
+    async def _search_legacy(self, readable, pattern, query, limit):
+        """Safe query, unmaterialized search_text: expression prefilter.
+
+        Same candidate condition as the historical legacy path
+        (search_text_expression() or title contains the query, the
+        trigram-indexed superset match_pad verifies), but candidates
+        stream in (created_at, id) keyset batches instead of the
+        whole candidate id list crossing to Python twice (once
+        unordered, once ordered through an IN list that 500'd past
+        32,767 candidates). Ordering, match_pad() verification and
+        the limit cut are unchanged.
+        """
+        like = self._search_like(
+            pattern, search_text_expression(), PadStore.display_name
+        )
+        return await self._search_keyset(
+            readable, like, query, limit,
+            candidate_batch_size=SEARCH_LEGACY_CANDIDATE_BATCH_SIZE,
+        )
+
+    async def _search_keyset(
+        self, readable, condition, query, limit, *,
+        candidate_batch_size, verify_batch_size=None, off_loop=False,
+    ):
+        """Stream candidate ids in keyset batches, verify, stop early.
+
+        Candidates matching `condition` (None = every readable pad)
+        are walked in (created_at, id) order, candidate_batch_size
+        at a time, each batch verified by match_pad() before the
+        next is fetched, stopping as soon as `limit` results are
+        proven: transferred ids scale with the batches actually
+        inspected, never with the candidate set or the library.
+        """
+        results: List[SearchResultDict] = []
+        cursor = None
+        while len(results) < limit:
+            stmt = select(PadStore.id, PadStore.created_at).where(readable)
+            if condition is not None:
+                stmt = stmt.where(condition)
+            stmt = (
+                stmt.order_by(PadStore.created_at, PadStore.id)
+                .limit(candidate_batch_size)
+            )
+            if cursor is not None:
+                stmt = stmt.where(
+                    tuple_(PadStore.created_at, PadStore.id) > tuple_(*cursor)
+                )
+            rows = (await self.session.execute(stmt)).all()
+            if not rows:
+                break
+            cursor = (rows[-1].created_at, rows[-1].id)
+            results.extend(await self._verify_candidate_ids(
+                [row.id for row in rows], query, limit - len(results),
+                batch_size=verify_batch_size, off_loop=off_loop,
+            ))
+            if len(rows) < candidate_batch_size:
+                break
+        return results
+
     async def _search_dense(self, readable, pattern, query, limit):
         """Dense-term path: keyset batches over search_text in SQL.
 
@@ -1656,37 +1718,14 @@ class PadQueryService:
         the parameter count nor the transferred ids scale with the
         library, only with the batches actually inspected.
         """
-        results: List[SearchResultDict] = []
-        cursor = None
-        while len(results) < limit:
-            stmt = (
-                select(PadStore.id, PadStore.created_at)
-                .where(
-                    readable,
-                    or_(
-                        func.strpos(PadStore.search_text, query) > 0,
-                        func.lower(PadStore.display_name).like(
-                            pattern, escape="\\"
-                        ),
-                    ),
-                )
-                .order_by(PadStore.created_at, PadStore.id)
-                .limit(SEARCH_DENSE_BATCH_SIZE)
-            )
-            if cursor is not None:
-                stmt = stmt.where(
-                    tuple_(PadStore.created_at, PadStore.id) > tuple_(*cursor)
-                )
-            rows = (await self.session.execute(stmt)).all()
-            if not rows:
-                break
-            cursor = (rows[-1].created_at, rows[-1].id)
-            results.extend(await self._verify_candidate_ids(
-                [row.id for row in rows], query, limit - len(results)
-            ))
-            if len(rows) < SEARCH_DENSE_BATCH_SIZE:
-                break
-        return results
+        condition = or_(
+            func.strpos(PadStore.search_text, query) > 0,
+            func.lower(PadStore.display_name).like(pattern, escape="\\"),
+        )
+        return await self._search_keyset(
+            readable, condition, query, limit,
+            candidate_batch_size=SEARCH_DENSE_BATCH_SIZE,
+        )
 
     async def _search_unsafe(self, user_id, query, limit, workspace_id):
         """Bounded path for queries the trigram prefilter cannot prove.
@@ -1724,31 +1763,11 @@ class PadQueryService:
                     for fragment in fragments
                 ]),
             )
-        results: List[SearchResultDict] = []
-        cursor = None
-        while len(results) < limit:
-            stmt = select(PadStore.id, PadStore.created_at).where(readable)
-            if condition is not None:
-                stmt = stmt.where(condition)
-            stmt = (
-                stmt.order_by(PadStore.created_at, PadStore.id)
-                .limit(SEARCH_UNSAFE_CANDIDATE_BATCH_SIZE)
-            )
-            if cursor is not None:
-                stmt = stmt.where(
-                    tuple_(PadStore.created_at, PadStore.id) > tuple_(*cursor)
-                )
-            rows = (await self.session.execute(stmt)).all()
-            if not rows:
-                break
-            cursor = (rows[-1].created_at, rows[-1].id)
-            results.extend(await self._verify_candidate_ids(
-                [row.id for row in rows], query, limit - len(results),
-                batch_size=SEARCH_UNSAFE_BATCH_SIZE, off_loop=True,
-            ))
-            if len(rows) < SEARCH_UNSAFE_CANDIDATE_BATCH_SIZE:
-                break
-        return results
+        return await self._search_keyset(
+            readable, condition, query, limit,
+            candidate_batch_size=SEARCH_UNSAFE_CANDIDATE_BATCH_SIZE,
+            verify_batch_size=SEARCH_UNSAFE_BATCH_SIZE, off_loop=True,
+        )
 
     async def _verify_ordered_candidate_ids(
         self, readable, candidate_ids, query, limit
