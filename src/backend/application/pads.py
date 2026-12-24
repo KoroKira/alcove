@@ -78,6 +78,11 @@ SEARCH_PARALLEL_WORKERS = 6
 # fragment streams readable ids in the same batches instead.
 SEARCH_UNSAFE_CONCURRENCY = 2
 SEARCH_UNSAFE_BATCH_SIZE = 20
+# Candidate ids are streamed in keyset batches of this size (like the
+# dense path), verified SEARCH_UNSAFE_BATCH_SIZE at a time, stopping
+# as soon as `limit` results are proven: transferred ids scale with
+# the batches actually inspected, never with the candidate set.
+SEARCH_UNSAFE_CANDIDATE_BATCH_SIZE = 200
 _search_unsafe_semaphore = asyncio.Semaphore(SEARCH_UNSAFE_CONCURRENCY)
 
 
@@ -1689,24 +1694,28 @@ class PadQueryService:
         Candidate ids come from a search_text fragment prefilter
         (services.pad_search.unsafe_prefilter_fragments: every
         fragment must appear in search_text, or the title must
-        contain the whole query), so only ids cross into Python
-        before verification. When no fragment is trustworthy the
-        readable ids are streamed in batches instead. Either way
-        content is fetched and verified SEARCH_UNSAFE_BATCH_SIZE
-        pads at a time, off the event loop, stopping at `limit`:
-        the whole library is never resident, and 2-character
-        queries stay functional (the fragment LIKE simply cannot
-        use the trigram index and scans search_text in PostgreSQL,
-        returning ids only).
+        contain the whole query). When no fragment is trustworthy
+        every readable pad is a candidate. Either way candidate ids
+        are streamed in (created_at, id) keyset batches of
+        SEARCH_UNSAFE_CANDIDATE_BATCH_SIZE and content is fetched
+        and verified SEARCH_UNSAFE_BATCH_SIZE pads at a time, off
+        the event loop, stopping at `limit`: neither the candidate
+        set nor the whole library is ever resident, and
+        2-character queries stay functional (the fragment LIKE
+        simply cannot use the trigram index and scans search_text
+        in PostgreSQL, returning ids only, one batch at a time).
+        Ordering, match_pad() verification and the limit cut are
+        unchanged from the previous full-candidate-list version.
         """
         readable = self.readable_filter(user_id, workspace_id)
         fragments = unsafe_prefilter_fragments(query)
+        condition = None
         if fragments:
             if await self._search_text_materialized():
                 search_column = PadStore.search_text
             else:
                 search_column = search_text_expression()
-            prefilter = or_(
+            condition = or_(
                 func.lower(PadStore.display_name).like(
                     like_pattern(query), escape="\\"
                 ),
@@ -1715,35 +1724,30 @@ class PadQueryService:
                     for fragment in fragments
                 ]),
             )
-            candidate_ids = list((await self.session.execute(
-                select(PadStore.id)
-                .where(readable, prefilter)
-                .order_by(PadStore.created_at, PadStore.id)
-            )).scalars().all())
-            return await self._verify_candidate_ids(
-                candidate_ids, query, limit,
-                batch_size=SEARCH_UNSAFE_BATCH_SIZE, off_loop=True,
-            )
-        # No trustworthy fragment (": ", '""', scientific float):
-        # stream readable ids in bounded batches, verifying as we
-        # go and stopping at `limit`.
         results: List[SearchResultDict] = []
-        offset = 0
+        cursor = None
         while len(results) < limit:
-            batch_ids = list((await self.session.execute(
-                select(PadStore.id)
-                .where(readable)
-                .order_by(PadStore.created_at, PadStore.id)
-                .offset(offset)
-                .limit(SEARCH_UNSAFE_BATCH_SIZE)
-            )).scalars().all())
-            if not batch_ids:
+            stmt = select(PadStore.id, PadStore.created_at).where(readable)
+            if condition is not None:
+                stmt = stmt.where(condition)
+            stmt = (
+                stmt.order_by(PadStore.created_at, PadStore.id)
+                .limit(SEARCH_UNSAFE_CANDIDATE_BATCH_SIZE)
+            )
+            if cursor is not None:
+                stmt = stmt.where(
+                    tuple_(PadStore.created_at, PadStore.id) > tuple_(*cursor)
+                )
+            rows = (await self.session.execute(stmt)).all()
+            if not rows:
                 break
-            offset += len(batch_ids)
+            cursor = (rows[-1].created_at, rows[-1].id)
             results.extend(await self._verify_candidate_ids(
-                batch_ids, query, limit - len(results),
+                [row.id for row in rows], query, limit - len(results),
                 batch_size=SEARCH_UNSAFE_BATCH_SIZE, off_loop=True,
             ))
+            if len(rows) < SEARCH_UNSAFE_CANDIDATE_BATCH_SIZE:
+                break
         return results
 
     async def _verify_ordered_candidate_ids(
