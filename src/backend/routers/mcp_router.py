@@ -308,7 +308,9 @@ class WorkspaceOverviewResult(TypedDict):
     total_pads: int
     pad_types: Dict[str, int]
     folders: List[NameCount]
+    folders_truncated: bool
     tags: List[NameCount]
+    tags_truncated: bool
 
 
 class ReviewQueueArgs(TypedDict, total=False):
@@ -617,10 +619,12 @@ _TOOLS.extend([
     {
         "name": "workspace_overview",
         "description": (
-            "Summarize the workspace: number of pads per type, folders and "
-            "tags with their counts. Call this first to learn how the user "
-            "organizes their knowledge. Pass workspace_id (see "
-            "list_workspaces) to scope the counts to one workspace."
+            "Summarize the workspace: exact total, number of pads per "
+            "type, top 100 folders and top 50 tags with their exact "
+            "counts (folders_truncated/tags_truncated say when more "
+            "exist). Call this first to learn how the user organizes "
+            "their knowledge. Pass workspace_id (see list_workspaces) "
+            "to scope the counts to one workspace."
         ),
         "inputSchema": {
             "type": "object",
@@ -1687,27 +1691,72 @@ async def _tool_workspace_overview(
     args: WorkspaceOverviewArgs, user_id: UUID, session: AsyncSession,
     bound_workspace_id: Optional[UUID] = None,
 ) -> WorkspaceOverviewResult:
-    from collections import Counter
+    """Exact counts, aggregated in SQL, bounded on the wire.
+
+    Legacy transferred up to 20,000 (pad_type, folder, tags) rows
+    and counted in Python: total_pads silently capped at 20,000,
+    every count wrong beyond it, and the folder list itself was
+    unbounded. Now three GROUP BY queries over the same readable
+    boundary return at most #types + 101 folder rows + 51 tag
+    rows however large the library grows; counts are exact at any
+    size, folders/tags keep the legacy top-N shape (100/50) with
+    an honest truncated flag, and ties break by name instead of
+    unspecified row order.
+    """
+    from sqlalchemy import func
+
     from application.pads import PadQueryService
+
     scope = await _workspace_scope(args, user_id, session, bound_workspace_id)
-    rows = (await session.execute(
-        sa_select(PadStore.pad_type, PadStore.folder, PadStore.tags)
-        .where(PadQueryService.readable_filter(user_id, scope))
-        .limit(20000)
+    # Only the aggregated columns: selecting the entity would drag
+    # ``data`` through the subquery for a counter.
+    base = sa_select(PadStore.pad_type, PadStore.folder, PadStore.tags).where(
+        PadQueryService.readable_filter(user_id, scope)
+    ).subquery()
+
+    type_value = func.coalesce(
+        func.nullif(base.c.pad_type, ""), "canvas"
+    ).label("pad_type")
+    type_rows = (await session.execute(
+        sa_select(type_value, func.count().label("pads"))
+        .select_from(base)
+        .group_by("pad_type")
+        .order_by(func.count().desc(), type_value.asc())
     )).all()
-    types: Counter = Counter()
-    folders: Counter = Counter()
-    tags: Counter = Counter()
-    for pad_type, folder, pad_tags in rows:
-        types[pad_type or "canvas"] += 1
-        if folder:
-            folders[folder] += 1
-        tags.update(t for t in (pad_tags or []) if t)
+
+    folder_rows = (await session.execute(
+        sa_select(base.c.folder, func.count().label("pads"))
+        .select_from(base)
+        .where(base.c.folder.is_not(None), base.c.folder != "")
+        .group_by(base.c.folder)
+        .order_by(func.count().desc(), base.c.folder.asc())
+        .limit(101)
+    )).all()
+
+    unnested = sa_select(
+        func.unnest(base.c.tags).label("tag")
+    ).select_from(base).subquery()
+    tag_rows = (await session.execute(
+        sa_select(unnested.c.tag, func.count().label("pads"))
+        .where(unnested.c.tag.is_not(None), unnested.c.tag != "")
+        .group_by(unnested.c.tag)
+        .order_by(func.count().desc(), unnested.c.tag.asc())
+        .limit(51)
+    )).all()
+
     return {
-        "total_pads": len(rows),
-        "pad_types": dict(types.most_common()),
-        "folders": [{"name": n, "pads": c} for n, c in folders.most_common()],
-        "tags": [{"name": n, "pads": c} for n, c in tags.most_common(50)],
+        "total_pads": sum(int(row.pads) for row in type_rows),
+        "pad_types": {row.pad_type: int(row.pads) for row in type_rows},
+        "folders": [
+            {"name": row.folder, "pads": int(row.pads)}
+            for row in folder_rows[:100]
+        ],
+        "folders_truncated": len(folder_rows) > 100,
+        "tags": [
+            {"name": row.tag, "pads": int(row.pads)}
+            for row in tag_rows[:50]
+        ],
+        "tags_truncated": len(tag_rows) > 50,
     }
 
 

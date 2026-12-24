@@ -209,6 +209,79 @@ async def test_listing_overview_and_filters_respect_isolation(integration_sessio
         assert count(overview, "tags", tag) - count(baseline, "tags", tag) == expected
 
 
+def test_workspace_overview_queries_are_bounded_aggregates():
+    """Regression guard: overview aggregates in SQL (GROUP BY) and
+    transfers at most #types + 101 folder + 51 tag rows, never a
+    library-sized row list (legacy LIMIT 20000 counted in Python)."""
+    from types import SimpleNamespace
+
+    seen = []
+
+    class FakeResult:
+        def all(self):
+            return [SimpleNamespace(pad_type="document", folder="F", tag="t", pads=1)]
+
+    class FakeSession:
+        async def execute(self, stmt, *a, **kw):
+            seen.append(str(stmt.compile(compile_kwargs={"literal_binds": True})).lower())
+            return FakeResult()
+
+    result = asyncio.run(mcp._tool_workspace_overview({}, uuid4(), FakeSession()))
+    assert result["total_pads"] == 1
+    assert len(seen) == 3
+    assert all("group by" in sql for sql in seen)
+    assert not any("20000" in sql for sql in seen)
+    assert "limit 101" in seen[1] and "limit 51" in seen[2]
+    assert "unnest" in seen[2]
+
+
+@pytest.mark.integration
+async def test_workspace_overview_exact_counts_caps_and_isolation(integration_session):
+    """105 pads in one workspace: exact total, top-100 folders /
+    top-50 tags with truncated flags, empty folder/tag excluded,
+    '' pad_type counted as canvas, stranger's pad never counted."""
+    from sqlalchemy import insert
+
+    from database.models import PadStore
+    from database.models.workspace_model import WorkspaceMemberStore, WorkspaceStore
+
+    owner, stranger = await _user(integration_session, "o"), await _user(integration_session, "x")
+    ws = uuid4()
+    integration_session.add(WorkspaceStore(id=ws, name="Overview", owner_id=owner))
+    await integration_session.flush()
+    integration_session.add(WorkspaceMemberStore(workspace_id=ws, user_id=owner, role="owner"))
+    rows = [
+        {
+            "id": uuid4(), "owner_id": owner, "workspace_id": ws,
+            "display_name": f"Ov {i}", "data": {"content": ""},
+            "sharing_policy": "private", "whitelist": [],
+            "pad_type": "" if i == 0 else "document",
+            "folder": "" if i == 0 else f"dossier-{i:03d}",
+            "tags": ["", "commun", f"tag-{i:03d}"],
+        }
+        for i in range(105)
+    ]
+    rows.append({
+        "id": uuid4(), "owner_id": stranger, "workspace_id": ws,
+        "display_name": "Secret", "data": {"content": ""},
+        "sharing_policy": "private", "whitelist": [],
+        "pad_type": "kanban", "folder": "dossier-secret",
+        "tags": ["commun", "tag-secret"],
+    })
+    await integration_session.execute(insert(PadStore), rows)
+    await integration_session.commit()
+
+    overview = await mcp._tool_workspace_overview(
+        {"workspace_id": str(ws)}, owner, integration_session)
+    assert overview["total_pads"] == 105
+    assert overview["pad_types"] == {"document": 104, "canvas": 1}
+    assert len(overview["folders"]) == 100 and overview["folders_truncated"] is True
+    assert all(f["name"] and f["name"] != "dossier-secret" for f in overview["folders"])
+    assert len(overview["tags"]) == 50 and overview["tags_truncated"] is True
+    assert overview["tags"][0] == {"name": "commun", "pads": 105}
+    assert all(t["name"] and t["name"] != "tag-secret" for t in overview["tags"])
+
+
 @pytest.mark.integration
 async def test_search_reports_degraded_keyword_mode_and_never_leaks(integration_session, monkeypatch):
     owner, other = await _user(integration_session, "o"), await _user(integration_session, "x")
