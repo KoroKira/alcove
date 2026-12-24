@@ -1081,7 +1081,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       const top = preview.getBoundingClientRect().top;
       let current: string | null = null;
       preview.querySelectorAll('h1[id^="toc-"], h2[id^="toc-"], h3[id^="toc-"]').forEach(h => {
-        if (h.getBoundingClientRect().top - top <= 96) current = h.id.slice(4);
+        if (h.getBoundingClientRect().top - top <= Math.min(240, preview.clientHeight / 3)) current = h.id.slice(4);
       });
       setTocActiveSlug(prev => (prev === current ? prev : current));
     };
