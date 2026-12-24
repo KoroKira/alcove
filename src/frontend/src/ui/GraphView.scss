@@ -597,7 +597,7 @@
       gap: 7px;
       background: var(--ap-bg2);
       border: 1px solid var(--ap-bg3);
-      border-radius: 999px;
+      border-radius: var(--ap-radius-lg);
       color: var(--ap-text0);
       cursor: pointer;
       font-size: 13px;
@@ -622,7 +622,7 @@
   z-index: 3;
   background: var(--ap-bg1);
   border: 1px solid var(--ap-bg3);
-  border-radius: 999px;
+  border-radius: var(--ap-radius-lg);
   color: var(--ap-text0);
   cursor: pointer;
   font-size: 12px;
