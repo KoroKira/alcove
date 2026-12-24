@@ -901,6 +901,7 @@
     "latexPlaceholderSuffix": ", um das PDF zu erzeugen",
     "tocTitle": "Inhalt",
     "closeToc": "Inhalt schließen",
+    "tocEmpty": "Noch keine Überschriften. Füge eine Überschrift mit #, ## oder ### in deinen Text ein, dann erscheint sie hier.",
     "relatedNotes": "Verwandte Notizen ({{count}})",
     "similarity": "Ähnlichkeit {{percent}} %",
     "relatedHint": "Verwandte Notizen: Indexiere dieses Pad im KI-Panel (RAG-Modus → Alle indexieren), um semantische Treffer zu sehen.",

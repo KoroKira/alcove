@@ -1,0 +1,55 @@
+export interface TocItem { level: number; text: string; slug: string; }
+
+/** Slug stable, accents normalisés, doublons dédupliqués (-2, -3…). */
+export function slugifyHeading(text: string, seen: Map<string, number>): string {
+  const base = text
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim()
+    .replace(/\s+/g, '-') || 'section';
+  const n = (seen.get(base) ?? 0) + 1;
+  seen.set(base, n);
+  return n === 1 ? base : `${base}-${n}`;
+}
+
+function cleanHeadingText(raw: string): string {
+  return raw
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\*\*|__|~~|\*|_|`/g, '')
+    .replace(/\s+#+\s*$/, '')
+    .trim();
+}
+
+/** Sommaire H1-H3 ; titres dans les blocs de code ignorés. */
+export function extractToc(md: string): TocItem[] {
+  const items: TocItem[] = [];
+  const seen = new Map<string, number>();
+  let fence: string | null = null;
+  for (const line of md.split('\n')) {
+    const fenceMatch = line.match(/^\s{0,3}(`{3,}|~{3,})/);
+    if (fenceMatch) {
+      const marker = fenceMatch[1]![0]!;
+      if (fence === null) fence = marker;
+      else if (fence === marker) fence = null;
+      continue;
+    }
+    if (fence !== null) continue;
+    const m = line.match(/^(#{1,3})\s+(.+)$/);
+    if (!m) continue;
+    const text = cleanHeadingText(m[2] ?? '');
+    if (!text) continue;
+    items.push({ level: (m[1] ?? '').length, text, slug: slugifyHeading(text, seen) });
+  }
+  return items;
+}
+
+/** Ids des titres rendus, alignés sur extractToc (même slug, même dédup). */
+export function addHeadingIds(html: string): string {
+  const seen = new Map<string, number>();
+  return html.replace(/<h([1-3])>([\s\S]*?)<\/h\1>/g, (_, level, content) => {
+    const text = cleanHeadingText(String(content).replace(/<[^>]+>/g, ''));
+    return `<h${level} id="toc-${slugifyHeading(text, seen)}">${content}</h${level}>`;
+  });
+}

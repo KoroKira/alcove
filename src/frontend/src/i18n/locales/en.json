@@ -901,6 +901,7 @@
     "latexPlaceholderSuffix": "to generate the PDF",
     "tocTitle": "Contents",
     "closeToc": "Close contents",
+    "tocEmpty": "No headings yet. Add a heading with #, ## or ### in your text and it will show up here.",
     "relatedNotes": "Related notes ({{count}})",
     "similarity": "Similarity {{percent}}%",
     "relatedHint": "Related notes: index this pad from the AI panel (RAG mode → Index all) to see semantic matches.",

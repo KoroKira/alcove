@@ -901,6 +901,7 @@
     "latexPlaceholderSuffix": "生成 PDF",
     "tocTitle": "目录",
     "closeToc": "关闭目录",
+    "tocEmpty": "暂无标题。在正文中用 #、## 或 ### 添加标题后，它会出现在这里。",
     "relatedNotes": "相关笔记（{{count}}）",
     "similarity": "相似度 {{percent}}%",
     "relatedHint": "相关笔记：从 AI 面板索引此 pad（RAG 模式 → 索引全部）即可查看语义匹配。",

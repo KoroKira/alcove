@@ -21,6 +21,7 @@ import { readVideoMeta, stripVideoMeta, parseTimestamp, replaceReportBody } from
 import { createManualSnapshot } from '../lib/manualSnapshot';
 import { downloadMarkdown, escapeHtmlText } from '../lib/exportUtils';
 import { previewDelayMs } from '../lib/previewDelay';
+import { addHeadingIds, extractToc } from '../lib/documentToc';
 import {
   calloutPlaceholderEntries,
   mathPlaceholderEntries,
@@ -69,7 +70,6 @@ import { Tab } from '../hooks/usePadTabs';
 
 interface Backlink { id: string; display_name: string; pad_type: string; }
 interface Transcluded { [padId: string]: string; }
-interface TocItem { level: number; text: string; slug: string; }
 
 interface Props {
   padId: string;
@@ -146,25 +146,6 @@ function extractCallouts(text: string, store: string[], labels: CalloutLabels = 
   });
 }
 
-function addHeadingIds(html: string): string {
-  return html.replace(/<h([2-4])>([\s\S]*?)<\/h\1>/g, (_, level, content) => {
-    const text = content.replace(/<[^>]+>/g, '');
-    const slug = text.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-');
-    return `<h${level} id="toc-${slug}">${content}</h${level}>`;
-  });
-}
-
-function extractToc(md: string): TocItem[] {
-  const re = /^(#{2,4})\s+(.+)$/gm;
-  const items: TocItem[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(md)) !== null) {
-    const text = (m[2] ?? '').trim().replace(/\*\*|__|\*|_|`/g, '');
-    const slug = text.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-');
-    items.push({ level: (m[1] ?? '').length, text, slug });
-  }
-  return items;
-}
 
 
 // KaTeX is lazy (perf lot 2026-12-19): it is ~76 KB gzip + CSS and
@@ -485,6 +466,9 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const [exportError, setExportError] = useState<string | null>(null);
   const [snapshotStatus, setSnapshotStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [tocOpen, setTocOpen] = useState(false);
+  const [tocActiveSlug, setTocActiveSlug] = useState<string | null>(null);
+  const tocButtonRef = useRef<HTMLButtonElement>(null);
+  const tocListRef = useRef<HTMLElement>(null);
   const [habitTick, setHabitTick] = useState(0);
   // LaTeX compile state
   const [latexPdfUrl, setLatexPdfUrl] = useState<string | null>(null);
@@ -1077,7 +1061,47 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const scrollToHeading = (slug: string) => {
     const el = previewRef.current?.querySelector(`#toc-${slug}`) as HTMLElement | null;
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTocActiveSlug(slug);
+    if (window.innerWidth <= 640) setTocOpen(false);
+  };
+
+  const closeToc = useCallback(() => {
     setTocOpen(false);
+    tocButtonRef.current?.focus();
+  }, []);
+
+  // Section active au scroll, seulement panneau ouvert (rAF, borné aux titres).
+  useEffect(() => {
+    if (!tocOpen) return;
+    const preview = previewRef.current;
+    if (!preview) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const top = preview.getBoundingClientRect().top;
+      let current: string | null = null;
+      preview.querySelectorAll('h1[id^="toc-"], h2[id^="toc-"], h3[id^="toc-"]').forEach(h => {
+        if (h.getBoundingClientRect().top - top <= 96) current = h.id.slice(4);
+      });
+      setTocActiveSlug(prev => (prev === current ? prev : current));
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    update();
+    preview.addEventListener('scroll', onScroll, { passive: true });
+    return () => { preview.removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, [tocOpen, tocItems]);
+
+  const onTocKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'Escape') { event.preventDefault(); closeToc(); return; }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const items = Array.from(tocListRef.current?.querySelectorAll<HTMLButtonElement>('.document-pad__toc-item') ?? []);
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (at < 0) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? items[0]
+      : event.key === 'End' ? items.at(-1)
+      : items[at + (event.key === 'ArrowDown' ? 1 : -1)];
+    next?.focus();
   };
 
   // Strip the video meta comment before render so its JSON payload never
@@ -1795,8 +1819,8 @@ ${exportHtml}
                   <span className="document-pad__flash-count">{flashcardCount}</span>
                 </Button>
               )}
-              {tocItems.length > 0 && viewMode !== 'edit' && (
-                <IconButton size="sm" label={t('editor.toc')}
+              {viewMode !== 'edit' && (
+                <IconButton size="sm" label={t('editor.toc')} ref={tocButtonRef}
                   className={`document-pad__toolbar-btn ${tocOpen ? 'active' : ''}`}
                   onClick={() => setTocOpen(v => !v)}
                   aria-expanded={tocOpen}
@@ -2065,23 +2089,28 @@ ${exportHtml}
               )
             ) : (
               <>
-                {tocOpen && tocItems.length > 0 && (
+                {tocOpen && (
                   <div className="document-pad__toc">
                     <div className="document-pad__toc-header">
                       <span>{t('documentPad.tocTitle')}</span>
-                      <IconButton size="sm" label={t('documentPad.closeToc')} onClick={() => setTocOpen(false)}>×</IconButton>
+                      <IconButton size="sm" label={t('documentPad.closeToc')} onClick={closeToc}>×</IconButton>
                     </div>
-                    <nav className="document-pad__toc-list" aria-label={t('documentPad.tocTitle')}>
-                      {tocItems.map((item, i) => (
+                    {tocItems.length === 0 ? (
+                      <p className="document-pad__toc-empty">{t('documentPad.tocEmpty')}</p>
+                    ) : (
+                    <nav ref={tocListRef} className="document-pad__toc-list" aria-label={t('documentPad.tocTitle')} onKeyDown={onTocKeyDown}>
+                      {tocItems.map((item) => (
                         <Button variant="ghost" size="sm"
-                          key={i}
-                          className={`document-pad__toc-item document-pad__toc-item--h${item.level}`}
+                          key={item.slug}
+                          className={`document-pad__toc-item document-pad__toc-item--h${item.level}${item.slug === tocActiveSlug ? ' document-pad__toc-item--active' : ''}`}
+                          aria-current={item.slug === tocActiveSlug ? 'true' : undefined}
                           onClick={() => scrollToHeading(item.slug)}
                         >
                           {item.text}
                         </Button>
                       ))}
                     </nav>
+                    )}
                   </div>
                 )}
                 {videoMeta && (
