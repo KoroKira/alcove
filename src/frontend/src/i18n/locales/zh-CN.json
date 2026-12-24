@@ -2534,7 +2534,11 @@
       "noExpiry": "永不过期",
       "grantedBy": "由 {{name}} 授予",
       "linkPad": "{{title}} 上的访客链接",
-      "linkFolder": "文件夹 {{folder}} 上的访客链接"
+      "linkFolder": "文件夹 {{folder}} 上的访客链接",
+      "reviewTitle": "近期需要复查",
+      "reviewEmpty": "未来 30 天内没有任何权限到期，也没有遗留的过期授权。",
+      "reviewExpires": "{{label}} 将于 {{date}} 到期",
+      "reviewExpired": "{{label}} 已于 {{date}} 过期，不再给予访问"
     }
 },
   "restore": {

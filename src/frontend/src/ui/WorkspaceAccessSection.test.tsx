@@ -36,7 +36,7 @@ const overview = {
         {
           user_id: "u-bob", username: "bob", name: "Bob", email: null,
           role: "editor", source: "pad", folder: null,
-          expires_at: "2027-01-15T00:00:00+00:00",
+          expires_at: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
           granted_by: { user_id: "u-alice", username: "alice", name: "Alice", email: null },
           active: true,
         },
@@ -50,7 +50,7 @@ const overview = {
         {
           user_id: "u-dave", username: "dave", name: "Dave", email: null,
           role: "editor", source: "pad", folder: null,
-          expires_at: "2026-12-01T00:00:00+00:00", granted_by: null,
+          expires_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), granted_by: null,
           active: false,
         },
       ],
@@ -130,6 +130,10 @@ describe("WorkspaceAccessSection (collaboration lot 1)", () => {
     // Read-only pad: only my access, with the boundary explained.
     expect(screen.getByText("Bob shared notes")).toBeTruthy();
     expect(screen.getByText("workspaces.access.onlyMine")).toBeTruthy();
+    // Access review flags the soon-expiring and the expired grant.
+    expect(screen.getByText("workspaces.access.reviewTitle")).toBeTruthy();
+    expect(screen.getByText(/workspaces\.access\.reviewExpires/)).toBeTruthy();
+    expect(screen.getByText(/workspaces\.access\.reviewExpired/)).toBeTruthy();
     // Read-only section: no control that changes a right.
     expect(screen.queryByText("share.revokeLink")).toBeNull();
   });

@@ -2534,7 +2534,11 @@
       "noExpiry": "sin caducidad",
       "grantedBy": "concedido por {{name}}",
       "linkPad": "Enlace de invitado en {{title}}",
-      "linkFolder": "Enlace de invitado en la carpeta {{folder}}"
+      "linkFolder": "Enlace de invitado en la carpeta {{folder}}",
+      "reviewTitle": "Para revisar pronto",
+      "reviewEmpty": "Nada caduca en los próximos 30 días y no queda ningún acceso caducado.",
+      "reviewExpires": "{{label}} caduca el {{date}}",
+      "reviewExpired": "{{label}} caducó el {{date}} y ya no da acceso"
     }
 },
   "restore": {
