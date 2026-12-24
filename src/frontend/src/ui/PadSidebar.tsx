@@ -113,6 +113,7 @@ interface PadSidebarProps {
   onDailyNote: () => void;
   onRename: (args: { padId: string; newName: string }) => void;
   onDelete: (padId: string) => void;
+  onDuplicate?: ((padId: string, displayName: string) => void) | undefined;
   /** Awaited bulk delete returning the real outcome; without it the
    * sidebar must not claim success it cannot verify. */
   onDeleteBulk?: ((padIds: string[]) => Promise<BulkDeleteResult>) | undefined;
@@ -178,6 +179,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   onNewDocumentInFolder,
   onRename,
   onDelete,
+  onDuplicate,
   onDeleteBulk,
   onLeaveSharedPad,
   onUpdateSharingPolicy,
@@ -1417,6 +1419,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           {...(ctxTab.tags !== undefined ? { currentTags: ctxTab.tags } : {})}
           onRename={(padId, newName) => onRename({ padId, newName })}
           onDelete={onDelete}
+          {...(onDuplicate ? { onDuplicate } : {})}
           onLeaveSharedPad={onLeaveSharedPad}
           onUpdateSharingPolicy={(padId, policy) => onUpdateSharingPolicy({ padId, policy })}
           onUpdateTheme={padId => {

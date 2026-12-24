@@ -163,6 +163,7 @@ function AppInner() {
     isCreating: isCreatingPad,
     renamePad,
     deletePad,
+    duplicatePad,
     deletePadsBulk,
     selectTab,
     updateSharingPolicy,
@@ -898,6 +899,7 @@ function AppInner() {
         onDailyNote={createDailyNote}
         onRename={renamePad}
         onDelete={deletePad}
+        onDuplicate={(padId, displayName) => { void duplicatePad(padId, displayName); }}
         onDeleteBulk={deletePadsBulk}
         onLeaveSharedPad={leaveSharedPad}
         onUpdateSharingPolicy={updateSharingPolicy}
