@@ -591,7 +591,8 @@ class PadQueryService:
         user_id: UUID,
         *,
         workspace_id: Optional[UUID] = None,
-    ) -> List[UUID]:
+        limit: Optional[int] = None,
+    ) -> Tuple[List[UUID], bool]:
         """Ids of every readable pad whose dashboard card is empty.
 
         The dashboard needs this globally (the empty/ready status
@@ -604,7 +605,13 @@ class PadQueryService:
         semantics, hence the full Unicode whitespace class below),
         a non-document whose structured summary is ``None``.
         Documents are decided in SQL so no excerpt leaves the
-        database; only non-document ``data`` is loaded, as before.
+        database; non-document ``data`` is streamed in keyset
+        batches and the scan stops as soon as ``limit`` empties are
+        proven (2026-12-24: the response used to be O(empty pads)
+        and loaded every non-document's data at once). Returns
+        ``(ids, truncated)``: at most ``limit`` oldest empties,
+        ``truncated`` True when at least one more exists. Without
+        ``limit`` the legacy full list is returned, truncated False.
         """
         content = func.coalesce(PadStore.data.op("->>")("content"), "")
         computed = PadStore.preview_computed.is_(True)
@@ -619,6 +626,7 @@ class PadQueryService:
             "^[\\s\u001c-\u001f\u0085\u00a0\u1680"
             "\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$"
         )
+        cap = None if limit is None else limit + 1
         doc_stmt = (
             select(PadStore.id, PadStore.created_at)
             .where(
@@ -626,31 +634,55 @@ class PadQueryService:
                 PadStore.pad_type == "document",
                 func.coalesce(prefix, "").op("~")(whitespace_only),
             )
-            .order_by(PadStore.created_at)
+            .order_by(PadStore.created_at, PadStore.id)
         )
-        structured_stmt = (
-            select(
-                PadStore.id,
-                PadStore.pad_type,
-                PadStore.data,
-                PadStore.created_at,
-            )
-            .where(
-                self.readable_filter(user_id, workspace_id),
-                or_(PadStore.pad_type.is_(None), PadStore.pad_type != "document"),
-            )
-            .order_by(PadStore.created_at)
-        )
+        if cap is not None:
+            doc_stmt = doc_stmt.limit(cap)
         found = [
             (row.created_at, row.id)
             for row in (await self.session.execute(doc_stmt)).all()
         ]
-        for row in (await self.session.execute(structured_stmt)).all():
-            data = row.data if isinstance(row.data, dict) else {}
-            if build_pad_summary(row.pad_type or "canvas", data) is None:
-                found.append((row.created_at, row.id))
-        found.sort(key=lambda item: item[0])
-        return [pad_id for _created, pad_id in found]
+        # Structured pads: keyset batches, stop once cap empties are
+        # proven in total; memory stays one batch whatever the size.
+        batch = 500
+        cursor = None
+        structured_found = 0
+        while cap is None or len(found) + structured_found < cap:
+            stmt = (
+                select(
+                    PadStore.id,
+                    PadStore.pad_type,
+                    PadStore.data,
+                    PadStore.created_at,
+                )
+                .where(
+                    self.readable_filter(user_id, workspace_id),
+                    or_(PadStore.pad_type.is_(None), PadStore.pad_type != "document"),
+                )
+                .order_by(PadStore.created_at, PadStore.id)
+                .limit(batch)
+            )
+            if cursor is not None:
+                stmt = stmt.where(
+                    tuple_(PadStore.created_at, PadStore.id) > tuple_(*cursor)
+                )
+            rows = (await self.session.execute(stmt)).all()
+            if not rows:
+                break
+            cursor = (rows[-1].created_at, rows[-1].id)
+            for row in rows:
+                data = row.data if isinstance(row.data, dict) else {}
+                if build_pad_summary(row.pad_type or "canvas", data) is None:
+                    found.append((row.created_at, row.id))
+                    structured_found += 1
+                    if cap is not None and len(found) >= cap:
+                        break
+            if len(rows) < batch:
+                break
+        found.sort(key=lambda item: (item[0], str(item[1])))
+        if limit is not None and len(found) > limit:
+            return [pad_id for _c, pad_id in found[:limit]], True
+        return [pad_id for _c, pad_id in found], False
 
     async def list_accessible_graph_rows(
         self,

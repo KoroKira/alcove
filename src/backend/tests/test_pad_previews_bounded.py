@@ -213,3 +213,49 @@ async def test_legacy_previews_capped_with_truncated_flag(monkeypatch):
     under = await get_document_previews(user=user, session=object())
     assert len(under["previews"]) == 3
     assert under["truncated"] is False
+
+
+async def test_empty_all_capped_with_empty_truncated_flag(monkeypatch):
+    """?include_empty=1: empty_all capped, empty_truncated honest.
+
+    The router must pass the cap to the service (never ask for the
+    whole library's empties) and surface the flag both ways.
+    """
+    import application.pads as pads_module
+    from routers.pad_router import PREVIEWS_EMPTY_MAX_ROWS, get_document_previews
+
+    seen = []
+
+    class FakeService:
+        def __init__(self, session):
+            pass
+
+        async def list_accessible_preview_rows(self, *a, **kw):
+            return []
+
+        async def list_accessible_empty_pad_ids(
+            self, user_id, *, workspace_id=None, limit=None,
+        ):
+            seen.append(limit)
+            ids = [uuid4() for _ in range(limit + 500)]
+            return ids[:limit], True
+
+    monkeypatch.setattr(pads_module, "PadQueryService", FakeService)
+    user = SimpleNamespace(id=uuid4())
+    over = await get_document_previews(
+        user=user, session=object(), ids="", include_empty=True,
+    )
+    assert seen == [PREVIEWS_EMPTY_MAX_ROWS]
+    assert len(over["empty_all"]) == PREVIEWS_EMPTY_MAX_ROWS
+    assert over["empty_truncated"] is True
+
+    class SmallService(FakeService):
+        async def list_accessible_empty_pad_ids(self, *a, **kw):
+            return [uuid4(), uuid4()], False
+
+    monkeypatch.setattr(pads_module, "PadQueryService", SmallService)
+    under = await get_document_previews(
+        user=user, session=object(), ids="", include_empty=True,
+    )
+    assert len(under["empty_all"]) == 2
+    assert under["empty_truncated"] is False
