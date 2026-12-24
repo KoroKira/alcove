@@ -757,6 +757,57 @@ async def create_new_pad(
         )
 
 
+
+class DuplicatePadRequest(BaseModel):
+    display_name: Optional[str] = None
+
+
+@pad_router.post("/{pad_id}/duplicate")
+async def duplicate_pad(
+    body: DuplicatePadRequest = None,
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_access),
+    session: AsyncSession = Depends(get_session),
+) -> PadDict:
+    """Duplicate a readable pad into a private copy owned by the caller.
+
+    Content, type, folder and tags are copied; sharing, whitelist,
+    comments, revisions and provenance are not — the copy starts
+    private, in the source workspace when the caller can edit there,
+    else in the caller's default workspace.
+    """
+    import copy as _copy
+
+    source, user = pad_access
+    name = ((body.display_name if body else None) or "").strip()         or f"{source.display_name} (copie)"
+    workspace_id = source.workspace_id
+    if workspace_id is not None and str(source.owner_id) != str(user.id):
+        from application.errors import ApplicationError
+        from application.workspaces import require_workspace_role
+
+        try:
+            await require_workspace_role(session, user.id, workspace_id, "editor")
+        except ApplicationError:
+            workspace_id = None
+    pad = await Pad.create(
+        session=session,
+        owner_id=user.id,
+        display_name=name[:200],
+        workspace_id=workspace_id,
+        created_via="session",
+    )
+    pad.pad_type = source.pad_type
+    pad.folder = source.folder
+    pad.tags = list(source.tags or [])
+    pad.theme = source.theme
+    pad.data = _copy.deepcopy(source.data) if isinstance(source.data, dict) else {}
+    if isinstance(pad.data, dict):
+        from domain.pad_schema import stamp_schema_version
+        pad.data = stamp_schema_version(pad.data)
+    await pad.save(session)
+    _schedule_indexing(pad.id)
+    schedule_pad_event(pad.owner_id, "pad.created", pad)
+    return pad.to_dict()
+
 @pad_router.get("/index")
 async def list_pad_index(
     user: UserSession = Depends(require_auth),

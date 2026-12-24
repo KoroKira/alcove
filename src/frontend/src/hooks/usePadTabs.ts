@@ -843,6 +843,39 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
         createNewGantt: () => createPadMutation.mutateAsync('gantt'),
         createNewLatex: () => createPadMutation.mutateAsync('latex'),
         createDailyNote,
+        duplicatePad: async (padId: string, displayName: string) => {
+            try {
+                const response = await apiFetch(`/api/pad/${padId}/duplicate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ display_name: displayName }),
+                });
+                if (!response.ok) throw await padApiError(response, 'Failed to duplicate pad');
+                const copy: NewPadApiResponse = await response.json();
+                const tab: Tab = {
+                    id: copy.id,
+                    title: copy.display_name,
+                    ownerId: copy.owner_id,
+                    sharingPolicy: copy.sharing_policy as SharingPolicy,
+                    createdAt: copy.created_at,
+                    updatedAt: copy.updated_at,
+                    padType: (copy.pad_type as Tab['padType']) || 'document',
+                    ...(copy.folder ? { folder: copy.folder } : {}),
+                    ...(copy.workspace_id ? { workspaceId: copy.workspace_id } : {}),
+                };
+                queryClient.setQueryData<PadResponse>(['padTabs'], (old) => old ? {
+                    ...old,
+                    tabs: old.tabs.some(t => t.id === tab.id) ? old.tabs : [...old.tabs, tab],
+                } : old);
+                updateSelectedTabId(tab.id);
+                queryClient.invalidateQueries({ queryKey: ['padTabs'] });
+                notifyLibraryChanged();
+                return tab;
+            } catch (err) {
+                toastPadError('contextMenu.duplicateFailed', err);
+                return null;
+            }
+        },
         isCreating: createPadMutation.isPending,
         renamePad: renamePadMutation.mutate,
         isRenaming: renamePadMutation.isPending,

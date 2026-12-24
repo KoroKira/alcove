@@ -75,6 +75,7 @@ interface TabContextMenuProps {
       they replace the root-level drawing entry: "ici" is explicit. */
   onNewDrawingInFolder?: () => void;
   onNewDocumentInFolder?: () => void;
+  onDuplicate?: (padId: string, displayName: string) => void;
 }
 
 // my-role answers cached briefly per pad: opening the menu twice in a
@@ -402,6 +403,7 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
   onNewDrawing,
   onNewDrawingInFolder,
   onNewDocumentInFolder,
+  onDuplicate,
 }) => {
   const { t } = useTranslation();
   const confirm = useConfirm();
@@ -493,6 +495,13 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
     menuItemsResult.push({
       name: 'aiRename',
       label: t('contextMenu.aiRename'),
+    });
+  }
+
+  if (onDuplicate) {
+    menuItemsResult.push({
+      name: 'duplicatePad',
+      label: t('contextMenu.duplicate'),
     });
   }
 
@@ -632,6 +641,7 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
         rename: () => { setEditValue(padName); setEditMode('rename'); },
         editTags: () => { setEditValue((currentTags || []).join(', ')); setEditMode('tags'); },
         sharePad: () => { setShareOpen(true); },
+        ...(onDuplicate ? { duplicatePad: () => { onClose(); onDuplicate(padId, t('contextMenu.copyName', { name: padName })); } } : {}),
       }}
     />
   );
