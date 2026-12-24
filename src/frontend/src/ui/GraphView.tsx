@@ -28,6 +28,12 @@ import './GraphView.scss';
 
 interface GraphEdge { from: string; to: string; kind?: 'wikilink' | 'semantic'; score?: number; }
 
+// Themes-first level (#343 tranche 3): past the node cap the server
+// sends bounded theme aggregates instead of nodes; one theme's pads
+// load on demand.
+interface GraphTheme { id: string; kind: 'tag' | 'term'; label: string; count: number; }
+interface GraphThemesOverview { total: number; unthemed: number; themes: GraphTheme[]; }
+
 interface Props {
   onClose: () => void;
   onSelectPad: (id: string) => void;
@@ -78,6 +84,10 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [graphStats, setGraphStats] = useState({ nodes: 0, edges: 0, clusters: 0, concepts: 0, truncated: false });
+  const [themesOverview, setThemesOverview] = useState<GraphThemesOverview | null>(null);
+  const [activeTheme, setActiveTheme] = useState<GraphTheme | null>(null);
+  const activeThemeRef = useRef<GraphTheme | null>(null);
+  const loadSeqRef = useRef(0);
   const hoveredRef = useRef<string | null>(null);
   const interactedRef = useRef(false); // pad id, concept id or cluster id
   const [focus, setFocus] = useState<Focus>(null);
@@ -708,8 +718,13 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
   useEffect(() => { drawRef.current = draw; }, [draw]);
 
   // ── Load ────────────────────────────────────────────────────────────────
-  useEffect(() => {
-    let cancelled = false;
+  // One loader for every level: '' (default: pads, or themes past the
+  // node cap), '?level=themes', '?level=pads', '?theme=tag:x'.
+  const loadGraph = useCallback((query: string) => {
+    const seq = ++loadSeqRef.current;
+    setLoading(true);
+    setLoadError('');
+    setFocus(null);
     // Pins are best-effort: if that request fails, the deterministic
     // graph still opens exactly as before.
     const pinsPromise = api.get<{ pins: GraphPin[] }>(
@@ -718,13 +733,40 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     api.get<{
       nodes: PlacedNode[]; edges: GraphEdge[]; indexed_nodes?: number;
       truncated?: boolean; limit?: number; concepts?: GraphServerConcept[];
-    }>(withWorkspaceScope('/api/pad/graph', workspaceScope))
-      .then(async ({ nodes, edges, truncated, concepts }) => {
+      mode?: string; total?: number; themes?: GraphTheme[];
+      unthemed?: number; theme?: GraphTheme | null;
+    }>(withWorkspaceScope(`/api/pad/graph${query}`, workspaceScope))
+      .then(async (payload) => {
         const pins = await pinsPromise;
-        if (cancelled) return;
+        if (seq !== loadSeqRef.current) return;
+        const { nodes, edges, truncated, concepts } = payload;
+        if (payload.mode === 'themes') {
+          // Aggregates only: no nodes shipped, nothing to lay out.
+          setThemesOverview({
+            total: payload.total || 0,
+            unthemed: payload.unthemed || 0,
+            themes: payload.themes || [],
+          });
+          setActiveTheme(null);
+          activeThemeRef.current = null;
+          rawGraphRef.current = { nodes: [], edges: [], concepts: [] };
+          layoutRef.current = buildGraphLayout([], [], []);
+          edgesRef.current = [];
+          pinnedRef.current = new Set();
+          setPinnedIds(new Set());
+          setGraphStats({ nodes: 0, edges: 0, clusters: 0, concepts: 0, truncated: false });
+          setLoading(false);
+          setLayoutVersion(v => v + 1);
+          return;
+        }
+        setThemesOverview(null);
+        setActiveTheme(payload.theme || null);
+        activeThemeRef.current = payload.theme || null;
         rawGraphRef.current = { nodes, edges, concepts: concepts || [] };
         const layout = buildGraphLayout(nodes, edges, concepts || []);
-        const placed = applyGraphPins(layout, pins);
+        // Pins belong to the whole-library map; a theme drill-down has
+        // its own coordinates, so pins neither apply nor save there.
+        const placed = payload.theme ? new Set<string>() : applyGraphPins(layout, pins);
         pinnedRef.current = placed;
         setPinnedIds(placed);
         layoutRef.current = layout;
@@ -749,13 +791,14 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         requestAnimationFrame(() => fitView());
       })
       .catch((error) => {
-        if (!cancelled) {
+        if (seq === loadSeqRef.current) {
           setLoadError(error instanceof Error ? error.message : String(error));
           setLoading(false);
         }
       });
-    return () => { cancelled = true; };
   }, [workspaceScope, fitView]);
+
+  useEffect(() => { loadGraph(''); }, [loadGraph]);
 
   // ── Canvas resize: keep centre, never reset the user's zoom ───────────
   useEffect(() => {
@@ -926,9 +969,11 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     pointersRef.current.delete(e.pointerId);
     if (pointersRef.current.size > 0) return;
     gestureRef.current = null;
-    if (gesture?.mode === 'node' && gesture.moved && gesture.nodeId) {
+    if (gesture?.mode === 'node' && gesture.moved && gesture.nodeId
+        && !activeThemeRef.current) {
       // Dragging a pad pins it: the place survives reloads and
-      // follows the user to their other devices (#343).
+      // follows the user to their other devices (#343). In a theme
+      // drill-down the drag only moves the pad for this view.
       const node = layoutRef.current?.byId.get(gesture.nodeId);
       if (node) {
         dirtyPinsRef.current.set(node.id, { pad_id: node.id, x: node.x, y: node.y });
@@ -1050,8 +1095,17 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         <div className="graph-header__title">
           <Network size={16} />
           {t('sidebar.graph')}
-          {!loading && (
+          {!loading && themesOverview && (
             <small>
+              {t('graph.themesStats', {
+                total: themesOverview.total,
+                themes: themesOverview.themes.length,
+              })}
+            </small>
+          )}
+          {!loading && !themesOverview && (
+            <small>
+              {activeTheme && <>{activeTheme.label}{' · '}</>}
               {t('graph.stats', { nodes: graphStats.nodes, edges: graphStats.edges })}
               {' · '}{t('graph.statsClusters', { clusters: graphStats.clusters, concepts: graphStats.concepts })}
               {graphStats.truncated && <> · {t('graph.truncated')}</>}
@@ -1146,6 +1200,17 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
 
       {showControls && (
         <div className="graph-controls">
+          <div className="graph-controls__row">
+            {themesOverview ? (
+              <button className="graph-controls__reset" onClick={() => loadGraph('?level=pads')}>
+                {t('graph.showAllPads')}
+              </button>
+            ) : (
+              <button className="graph-controls__reset" onClick={() => loadGraph('?level=themes')}>
+                {t('graph.showThemes')}
+              </button>
+            )}
+          </div>
           <label className="graph-controls__row">
             <input type="checkbox" checked={showClusters} onChange={e => setShowClusters(e.target.checked)} />
             {t('graph.showClusters')}
@@ -1318,6 +1383,46 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
           onDoubleClick={onDoubleClick}
           onPointerLeave={() => { hoveredRef.current = null; setTooltip(null); requestDraw(); }}
         />
+
+        {!loading && !loadError && themesOverview && (
+          <section className="graph-themes" aria-label={t('graph.themesTitle')}>
+            <h3>{t('graph.themesTitle')}</h3>
+            <p>{t('graph.themesHint', { total: themesOverview.total })}</p>
+            {themesOverview.themes.length === 0 ? (
+              <p className="graph-themes__empty">{t('graph.themesEmpty')}</p>
+            ) : (
+              <ul className="graph-themes__list">
+                {themesOverview.themes.map(theme => (
+                  <li key={theme.id}>
+                    <button
+                      onClick={() => loadGraph(`?theme=${encodeURIComponent(theme.id)}`)}
+                      aria-label={t('graph.themeOpen', { label: theme.label, count: theme.count })}
+                    >
+                      <span className="graph-themes__label">
+                        {theme.kind === 'tag' ? `#${theme.label}` : theme.label}
+                      </span>
+                      <span className="graph-themes__count">{theme.count}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {themesOverview.unthemed > 0 && (
+              <p className="graph-themes__unthemed">
+                {t('graph.themesUnthemed', { count: themesOverview.unthemed })}
+              </p>
+            )}
+          </section>
+        )}
+
+        {!loading && activeTheme && (
+          <button
+            className="graph-theme-back"
+            onClick={() => loadGraph('?level=themes')}
+          >
+            ← {t('graph.backToThemes')}
+          </button>
+        )}
 
         {!loading && (
           <div className="graph-zoom" role="group" aria-label={t('graph.zoom')}>

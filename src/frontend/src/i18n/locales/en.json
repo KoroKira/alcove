@@ -1309,7 +1309,16 @@
     "clusterKind": "Theme",
     "clusterMembers": "{{count}} notes in this theme. Zoom in to read titles, tap a note for its neighbours.",
     "conceptContent": "Concept · content term",
-    "conceptContentWhy": "{{count}} notes contain “{{label}}” in their text: that shared word is what links them. Tap a name to centre it."
+    "conceptContentWhy": "{{count}} notes contain “{{label}}” in their text: that shared word is what links them. Tap a name to centre it.",
+    "themesTitle": "Your library themes",
+    "themesHint": "{{total}} notes: pick a theme to load its notes, without loading the whole library.",
+    "themesStats": "{{total}} notes · {{themes}} themes",
+    "themesEmpty": "No shared theme yet: a theme appears when at least three notes carry the same tag or word.",
+    "themesUnthemed": "{{count}} notes without a theme",
+    "themeOpen": "Open theme {{label}} ({{count}} notes)",
+    "backToThemes": "Back to themes",
+    "showThemes": "Themes view",
+    "showAllPads": "Show everything"
   },
   "onboarding": {
     "stepLabel": "Step {{current}} of {{total}}",
@@ -2543,7 +2552,7 @@
       "reviewExpires": "{{label}} expires on {{date}}",
       "reviewExpired": "{{label}} expired on {{date}} and grants nothing any more"
     }
-},
+  },
   "restore": {
     "title": "Export and restore",
     "intro": "Export everything you own as an open ZIP archive, or restore an Alcove export archive. Restoring always creates fresh private copies: nothing existing is overwritten.",

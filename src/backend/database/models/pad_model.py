@@ -41,6 +41,16 @@ class PadStore(Base, BaseModel):
         Index("ix_pads_display_name", "display_name"),
         Index("ix_pads_owner_deleted_at", "owner_id", "deleted_at"),
         Index("ix_pads_workspace_id", "workspace_id"),
+        # Graph themes level (#343 tranche 3): theme drill-down probes
+        # tags/content_terms membership; GIN keeps it an index probe
+        # instead of a whole-library scan at 100k pads. Declared here
+        # so a fresh create_all bootstrap gets them; migration
+        # f94c0ffee017 builds them CONCURRENTLY on existing databases.
+        Index("ix_pads_tags_gin", "tags", postgresql_using="gin"),
+        Index(
+            "ix_pads_content_terms_gin", "content_terms",
+            postgresql_using="gin",
+        ),
         # Full-text substring search prefilter (2026-12-19): pg_trgm GIN
         # on the exact expressions application.pads.search() queries.
         # Declared here so a fresh create_all bootstrap gets them (the

@@ -1309,7 +1309,16 @@
     "clusterKind": "主题",
     "clusterMembers": "此主题中有 {{count}} 篇笔记。放大可阅读标题，点按笔记可查看其邻居。",
     "conceptContent": "概念 · 内容词",
-    "conceptContentWhy": "{{count}} 篇笔记的正文中包含“{{label}}”：正是这个共同的词把它们连接起来。点按名称可居中显示。"
+    "conceptContentWhy": "{{count}} 篇笔记的正文中包含“{{label}}”：正是这个共同的词把它们连接起来。点按名称可居中显示。",
+    "themesTitle": "你的资料库主题",
+    "themesHint": "共 {{total}} 篇笔记：选择一个主题即可加载它的笔记，无需加载整个资料库。",
+    "themesStats": "{{total}} 篇笔记 · {{themes}} 个主题",
+    "themesEmpty": "尚无共同主题：当至少三篇笔记带有相同的标签或词语时，主题便会出现。",
+    "themesUnthemed": "{{count}} 篇笔记没有主题",
+    "themeOpen": "打开主题 {{label}}（{{count}} 篇笔记）",
+    "backToThemes": "返回主题",
+    "showThemes": "按主题查看",
+    "showAllPads": "显示全部"
   },
   "onboarding": {
     "stepLabel": "第 {{current}} 步，共 {{total}} 步",
@@ -2543,7 +2552,7 @@
       "reviewExpires": "{{label}} 将于 {{date}} 到期",
       "reviewExpired": "{{label}} 已于 {{date}} 过期，不再给予访问"
     }
-},
+  },
   "restore": {
     "title": "导出与恢复",
     "intro": "将您拥有的全部内容导出为开放的 ZIP 归档，或恢复一个 Alcove 导出归档。恢复始终创建全新的私有副本：不会覆盖任何现有内容。",
