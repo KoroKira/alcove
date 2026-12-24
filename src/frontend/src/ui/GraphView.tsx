@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { X, Network, Search, SlidersHorizontal, Plus, Minus, Maximize, ArrowUpRight } from 'lucide-react';
+import { X, Network, Search, SlidersHorizontal, Plus, Minus, Maximize, ArrowUpRight, Route } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { searchRag } from '../lib/rag';
 import { api, apiV1 } from '../api/client';
@@ -10,6 +10,7 @@ import {
   type GraphCluster, type GraphConcept, type GraphLayout, type GraphServerConcept, type PlacedNode,
 } from '../lib/graphLayout';
 import { applyGraphPins, type GraphPin } from '../lib/graphPins';
+import { shortestPath } from '../lib/graphPath';
 import './GraphView.scss';
 
 // Obsidian-like graph (2026-12-20): bounded deterministic force layout
@@ -106,6 +107,16 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
   } | null>(null);
 
   const [search, setSearch] = useState('');
+  // Chemin entre deux notes : mode dédié, clic (ou recherche) sur la
+  // note de départ puis d'arrivée, plus court chemin surligné.
+  const [pathMode, setPathMode] = useState(false);
+  const pathModeRef = useRef(false);
+  const [pathFrom, setPathFrom] = useState<string | null>(null);
+  const [pathTo, setPathTo] = useState<string | null>(null);
+  const [pathIds, setPathIds] = useState<string[] | null>(null);
+  const pathIdsRef = useRef<Set<string>>(new Set());
+  const pathEdgesRef = useRef<Set<string>>(new Set());
+  useEffect(() => { pathModeRef.current = pathMode; }, [pathMode]);
   const searchRef = useRef('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchActiveIndex, setSearchActiveIndex] = useState(0);
@@ -136,6 +147,25 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
 
   const drawRef = useRef<(() => void) | null>(null);
   const requestDraw = useCallback(() => { drawRef.current?.(); }, []);
+  const pickPathNode = useCallback((id: string) => {
+    setPathFrom(prevFrom => {
+      if (!prevFrom || (prevFrom && pathTo)) {
+        setPathTo(null); setPathIds(null);
+        pathIdsRef.current = new Set([id]); pathEdgesRef.current = new Set();
+        requestDraw();
+        return id;
+      }
+      if (id === prevFrom) return prevFrom;
+      setPathTo(id);
+      const layout = layoutRef.current;
+      const path = layout ? shortestPath(layout.adjacency, prevFrom, id) : null;
+      setPathIds(path);
+      pathIdsRef.current = new Set(path ?? [prevFrom, id]);
+      pathEdgesRef.current = new Set((path ?? []).slice(1).map((n, i) => [path![i], n].sort().join('|')));
+      requestDraw();
+      return prevFrom;
+    });
+  }, [pathTo, requestDraw]);
 
   useEffect(() => { searchRef.current = search; requestDraw(); }, [search, requestDraw]);
   useEffect(() => { showUnconnectedRef.current = showUnconnected; requestDraw(); }, [showUnconnected, requestDraw]);
@@ -454,9 +484,10 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       const a = layout.byId.get(edge.from);
       const b = layout.byId.get(edge.to);
       if (!a || !b || !isVisible(a) || !isVisible(b)) continue;
-      const incident = emphasised(a.id) && emphasised(b.id) &&
+      const onPath = pathEdgesRef.current.has([a.id, b.id].sort().join('|'));
+      const incident = onPath || (emphasised(a.id) && emphasised(b.id) &&
         (hovered === a.id || hovered === b.id ||
-          (currentFocus?.kind === 'pad' && (currentFocus.id === a.id || currentFocus.id === b.id)));
+          (currentFocus?.kind === 'pad' && (currentFocus.id === a.id || currentFocus.id === b.id))));
       if (edge.kind === 'semantic' && !showSemantic && !incident) continue;
       const ax = sx(a.x); const ay = sy(a.y); const bx = sx(b.x); const by = sy(b.y);
       if (!inView(ax, ay, 80) && !inView(bx, by, 80)) continue;
@@ -465,8 +496,8 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       ctx.lineTo(bx, by);
       if (incident) {
         ctx.strokeStyle = accent;
-        ctx.globalAlpha = 0.85;
-        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = onPath ? 1 : 0.85;
+        ctx.lineWidth = onPath ? 2.6 : 1.6;
       } else if (anyEmphasis) {
         ctx.strokeStyle = `rgba(${textRgb},0.05)`;
         ctx.globalAlpha = 1;
@@ -531,11 +562,12 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       ctx.arc(px, py, r, 0, Math.PI * 2);
       ctx.fillStyle = nodeColor(n);
       ctx.fill();
-      if (hovered === n.id || (currentFocus?.kind === 'pad' && currentFocus.id === n.id)) {
+      if (hovered === n.id || (currentFocus?.kind === 'pad' && currentFocus.id === n.id)
+          || pathIdsRef.current.has(n.id)) {
         ctx.beginPath();
         ctx.arc(px, py, r + 3.5, 0, Math.PI * 2);
         ctx.strokeStyle = accent;
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = pathIdsRef.current.has(n.id) ? 2.2 : 1.6;
         ctx.stroke();
       }
       if (pinnedRef.current.has(n.id)) {
@@ -989,7 +1021,9 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     if (!canvas || !gesture || gesture.moved || gesture.mode === 'pinch') return;
     const rect = canvas.getBoundingClientRect();
     const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
-    if (hit?.kind === 'cluster') {
+    if (pathModeRef.current && hit?.kind === 'pad') {
+      pickPathNode(hit.id);
+    } else if (hit?.kind === 'cluster') {
       const cluster = layoutRef.current?.clusters.find(c => c.id === hit.id);
       setFocus(hit);
       if (cluster) {
@@ -1144,7 +1178,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
                   } else if (e.key === 'Enter' && searchOpen && searchResults.length > 0) {
                     e.preventDefault();
                     const node = searchResults[Math.min(searchActiveIndex, searchResults.length - 1)];
-                    if (node) focusPad(node.id);
+                    if (node) { if (pathMode) { pickPathNode(node.id); setSearchOpen(false); } else focusPad(node.id); }
                   } else if (e.key === 'Escape' && searchOpen) {
                     e.preventDefault(); e.stopPropagation(); setSearchOpen(false);
                   }
@@ -1176,7 +1210,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
                       aria-selected={isActive}
                       className={isActive ? 'graph-search-results__option--active' : undefined}
                       onMouseEnter={() => setSearchActiveIndex(idx)}
-                      onClick={() => focusPad(node.id)}
+                      onClick={() => { if (pathMode) { pickPathNode(node.id); setSearchOpen(false); } else focusPad(node.id); }}
                     >
                       <span>{node.label}</span>
                       <small>{t(TYPE_LABEL_KEYS[node.type] || 'command.typeDocument')}</small>
@@ -1186,6 +1220,20 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
               </div>
             )}
           </div>
+          <button
+            className={`graph-header__filters-btn${pathMode ? ' active' : ''}`}
+            onClick={() => {
+              setPathMode(v => !v);
+              setPathFrom(null); setPathTo(null); setPathIds(null);
+              pathIdsRef.current = new Set(); pathEdgesRef.current = new Set();
+              requestDraw();
+            }}
+            title={t('graph.pathMode')}
+            aria-label={t('graph.pathMode')}
+            aria-pressed={pathMode}
+          >
+            <Route size={14} />
+          </button>
           <button
             className={`graph-header__filters-btn${showControls ? ' active' : ''}`}
             onClick={() => setShowControls(v => !v)}
@@ -1197,6 +1245,39 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
           <button className="graph-header__close" onClick={onClose} aria-label={t('graph.close')}><X size={18} /></button>
         </div>
       </div>
+
+      {pathMode && (
+        <div className="graph-path" role="status">
+          {!pathFrom && <span>{t('graph.pathPickFrom')}</span>}
+          {pathFrom && !pathTo && (
+            <span>{t('graph.pathPickTo', { from: layout?.byId.get(pathFrom)?.label || '' })}</span>
+          )}
+          {pathFrom && pathTo && pathIds && (
+            <>
+              <span>{t('graph.pathFound', { count: pathIds.length - 1 })}</span>
+              {pathIds.map((id, i) => (
+                <span key={id} className="graph-path__step">
+                  {i > 0 && <span aria-hidden="true"> → </span>}
+                  <button onClick={() => focusPad(id)}>{layout?.byId.get(id)?.label || id}</button>
+                </span>
+              ))}
+            </>
+          )}
+          {pathFrom && pathTo && !pathIds && <span>{t('graph.pathNone')}</span>}
+          {(pathFrom || pathTo) && (
+            <button
+              className="graph-path__clear"
+              onClick={() => {
+                setPathFrom(null); setPathTo(null); setPathIds(null);
+                pathIdsRef.current = new Set(); pathEdgesRef.current = new Set();
+                requestDraw();
+              }}
+            >
+              {t('graph.pathClear')}
+            </button>
+          )}
+        </div>
+      )}
 
       {showControls && (
         <div className="graph-controls">
