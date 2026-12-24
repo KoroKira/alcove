@@ -219,6 +219,105 @@ async def test_unsafe_search_matches_brute_force(integration_session):
 
 
 @pytest.mark.integration
+async def test_unsafe_search_streams_candidates_and_stops_early(
+        integration_session):
+    """Candidates >> limit: transferred rows stay batch-bounded.
+
+    1,000 pads all match the 2-char query "ku" (fragment branch) and
+    the fragment-less query '""' (stream branch). Before the keyset
+    streaming fix the fragment branch transferred every candidate id
+    (1,000+) before verifying the first batch; now one candidate
+    batch plus the verification batches up to the limit cross, and
+    results keep the legacy order.
+    """
+    from datetime import datetime, timedelta, timezone
+    from uuid import uuid4
+
+    from application.pads import (
+        SEARCH_UNSAFE_BATCH_SIZE,
+        SEARCH_UNSAFE_CANDIDATE_BATCH_SIZE,
+        PadQueryService,
+    )
+    from database.models.pad_model import PadStore
+    from database.models.user_model import UserStore
+    from database.models.workspace_model import (
+        WorkspaceMemberStore,
+        WorkspaceStore,
+    )
+
+    owner, ws = uuid4(), uuid4()
+    suffix = owner.hex[:8]
+    integration_session.add(UserStore(
+        id=owner, username=f"lotb-stream-{suffix}",
+        email=f"lotb-stream-{suffix}@example.test"))
+    await integration_session.flush()
+    integration_session.add(WorkspaceStore(
+        id=ws, name=f"LOTB stream {suffix}", owner_id=owner,
+        is_default=False))
+    await integration_session.flush()
+    integration_session.add(WorkspaceMemberStore(
+        id=uuid4(), workspace_id=ws, user_id=owner, role="owner"))
+    await integration_session.flush()
+    base = datetime(2026, 12, 24, tzinfo=timezone.utc)
+    integration_session.add_all([
+        PadStore(
+            id=uuid4(), owner_id=owner,
+            display_name=f"Stream {idx:04d}",
+            data={"content": f'kubernetes "" numero {idx}',
+                  "format": "markdown"},
+            sharing_policy="private", whitelist=[], pad_type="document",
+            tags=[], workspace_id=ws,
+            created_at=base + timedelta(minutes=idx),
+            updated_at=base + timedelta(minutes=idx),
+        )
+        for idx in range(1000)
+    ])
+    await integration_session.commit()
+
+    class CountingResult:
+        def __init__(self, result, counter):
+            self._result, self._counter = result, counter
+
+        def all(self):
+            rows = self._result.all()
+            self._counter.append(len(rows))
+            return rows
+
+        def first(self):
+            row = self._result.first()
+            self._counter.append(1 if row is not None else 0)
+            return row
+
+        def __getattr__(self, name):
+            return getattr(self._result, name)
+
+    class CountingSession:
+        def __init__(self, session, counter):
+            self._session, self._counter = session, counter
+
+        async def execute(self, stmt, *args, **kwargs):
+            return CountingResult(
+                await self._session.execute(stmt, *args, **kwargs),
+                self._counter)
+
+        def __getattr__(self, name):
+            return getattr(self._session, name)
+
+    # One candidate batch + verification batches covering the limit
+    # (+1 for the materialized-search_text probe on the fragment path).
+    bound = (SEARCH_UNSAFE_CANDIDATE_BATCH_SIZE
+             + 3 * SEARCH_UNSAFE_BATCH_SIZE + 1)
+    for query in ("ku", '""'):
+        counter = []
+        service = PadQueryService(
+            CountingSession(integration_session, counter))
+        got = await service.search(owner, query, limit=50, workspace_id=ws)
+        assert [r["pad_name"] for r in got] == [
+            f"Stream {idx:04d}" for idx in range(50)], query
+        assert sum(counter) <= bound, (query, sum(counter))
+
+
+@pytest.mark.integration
 async def test_by_source_and_bracket_backlinks(integration_session):
     from types import SimpleNamespace
 
