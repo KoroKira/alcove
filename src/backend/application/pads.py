@@ -1,6 +1,7 @@
 """Read-oriented pad use cases used by both legacy and versioned APIs."""
 
 import asyncio
+import math
 import re
 from copy import deepcopy
 from types import SimpleNamespace
@@ -10,7 +11,7 @@ from uuid import UUID
 
 from datetime import datetime, timezone
 
-from sqlalchemy import String, and_, case, cast, exists, func, not_, or_, select, text, tuple_, union
+from sqlalchemy import String, and_, any_, case, cast, exists, func, not_, or_, select, text, tuple_, union
 from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.orm import defer
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -325,6 +326,47 @@ class _DescendingStr(str):
     __hash__ = str.__hash__
 
 
+def rank_graph_themes(tag_counts, term_counts, total, cap=48):
+    """Rank theme aggregates for the themes-first graph level (#343).
+
+    Pure and bounded: at most ``cap`` themes out. A theme is a tag or
+    a materialised content term carried by at least 3 readable pads
+    and by at most a quarter (tags) / a fifth (terms) of the library
+    -- the same container ceilings the client concepts use, so a word
+    on every pad never becomes a theme. Terms duplicating a kept tag
+    label are dropped (one word, one theme). Ranking favours
+    mid-frequency subjects: sqrt(df) * log(total/df), the content
+    concept score. Counts stay exact; only the list is capped.
+    """
+    total = max(int(total), 0)
+    cap = max(1, min(int(cap), 96))
+    ceilings = {
+        "tag": max(60, int(total * 0.25)),
+        "term": max(40, int(total * 0.2)),
+    }
+    ranked = []
+    tag_labels = set()
+    for kind, rows in (("tag", tag_counts), ("term", term_counts)):
+        for raw_label, raw_count in rows:
+            label = str(raw_label or "").strip().lstrip("#").strip()
+            count = int(raw_count)
+            if not label or len(label) > 80:
+                continue
+            if count < 3 or count > ceilings[kind]:
+                continue
+            if kind == "term" and label.lower() in tag_labels:
+                continue
+            if kind == "tag":
+                tag_labels.add(label.lower())
+            score = math.sqrt(count) * math.log((total + 1) / count)
+            ranked.append((score, count, label, kind))
+    ranked.sort(key=lambda item: (-item[0], -item[1], item[2].lower(), item[3]))
+    return [
+        {"id": f"{kind}:{label}", "kind": kind, "label": label, "count": count}
+        for _score, count, label, kind in ranked[:cap]
+    ]
+
+
 class PadQueryService:
     """Application-level read use cases for pads."""
 
@@ -592,6 +634,7 @@ class PadQueryService:
         *,
         workspace_id: Optional[UUID] = None,
         limit: Optional[int] = None,
+        theme: Optional[Tuple[str, str]] = None,
     ) -> List[dict]:
         """Graph/backlinks projection: metadata + wikilink targets.
 
@@ -611,21 +654,46 @@ class PadQueryService:
         exact legacy Python extraction, but only their own ``data``
         is fetched, so results are identical either way.
         """
-        stmt = (
-            select(
-                PadStore.id,
-                PadStore.display_name,
-                PadStore.pad_type,
-                PadStore.is_scratch,
-                PadStore.created_at,
-                PadStore.tags,
-                PadStore.wikilinks,
-                PadStore.wikilinks_computed,
-                PadStore.content_terms,
-            )
-            .where(self.readable_filter(user_id, workspace_id))
-            .order_by(PadStore.created_at, PadStore.id)
+        stmt = select(
+            PadStore.id,
+            PadStore.display_name,
+            PadStore.pad_type,
+            PadStore.is_scratch,
+            PadStore.created_at,
+            PadStore.tags,
+            PadStore.wikilinks,
+            PadStore.wikilinks_computed,
+            PadStore.content_terms,
         )
+        if theme is not None and user_id is not None:
+            # Theme drill-down (#343 tranche 3): the pads of one theme,
+            # probed in SQL on the materialised tag/term arrays (GIN,
+            # migration f94c0ffee017) -- never by loading the library
+            # and filtering in Python. The readable boundary is the
+            # branch union (same set as readable_filter, as the
+            # dashboard summary relies on): the OR form seq-scans with
+            # per-row EXISTS subplans (~400 ms at 100k pads measured),
+            # the union join probes (~75 ms).
+            kind, label = theme
+            column = PadStore.tags if kind == "tag" else PadStore.content_terms
+            readable_ids = self._readable_ids_union(
+                user_id,
+                [PadStore.workspace_id == workspace_id]
+                if workspace_id is not None else [],
+            )
+            stmt = (
+                stmt.join(readable_ids, readable_ids.c.id == PadStore.id)
+                .where(label == any_(column))
+            )
+        else:
+            stmt = stmt.where(self.readable_filter(user_id, workspace_id))
+            if theme is not None:
+                kind, label = theme
+                column = (
+                    PadStore.tags if kind == "tag" else PadStore.content_terms
+                )
+                stmt = stmt.where(label == any_(column))
+        stmt = stmt.order_by(PadStore.created_at, PadStore.id)
         if limit is not None:
             # Bounded graph (scale lot 2026-12-19): the caller asks
             # for limit+1 rows to detect truncation; a whole-library
@@ -656,6 +724,74 @@ class PadQueryService:
             else:
                 row["wikilinks"] = extracted.get(row["id"], [])
         return rows
+
+    async def graph_theme_overview(
+        self,
+        user_id: UUID,
+        *,
+        workspace_id: Optional[UUID] = None,
+        cap: int = 48,
+    ) -> dict:
+        """Themes-first graph level (#343 tranche 3), aggregated in SQL.
+
+        For libraries past the node cap the graph opens on themes:
+        exact per-pad counts per shared tag and per materialised
+        content term, ranked and capped, plus the readable total and
+        the pads carrying neither. Only the aggregated columns cross
+        the wire (<= 256 candidate rows per kind, <= ``cap`` themes
+        out), so the initial payload and server memory stay bounded
+        however large the library grows; pad content is never read
+        (tags/content_terms are materialised at write/index time).
+        The readable boundary is the same branch union the dashboard
+        summary uses, so an unreadable pad contributes to no count.
+        """
+        cap = max(1, min(cap, 96))
+        readable_ids = self._readable_ids_union(
+            user_id,
+            [PadStore.workspace_id == workspace_id]
+            if workspace_id is not None else [],
+        )
+        base = select(
+            PadStore.id, PadStore.tags, PadStore.content_terms,
+        ).join(readable_ids, readable_ids.c.id == PadStore.id).subquery()
+
+        def _empty(column):
+            return or_(column.is_(None), func.cardinality(column) == 0)
+
+        totals = (await self.session.execute(
+            select(
+                func.count().label("total"),
+                func.count().filter(
+                    and_(_empty(base.c.tags), _empty(base.c.content_terms))
+                ).label("unthemed"),
+            ).select_from(base)
+        )).one()
+        total = int(totals.total)
+
+        async def _counts(column):
+            # count(*), not count(distinct pad): tags are deduplicated
+            # at every write path and content_terms are a per-pad set
+            # by construction, so one unnested row is one pad. The
+            # distinct variant measured 3.3 s vs 0.11 s at 100k pads
+            # (it defeats parallel hash aggregation).
+            value = func.unnest(column).label("label")
+            rows = (await self.session.execute(
+                select(value, func.count().label("count"))
+                .select_from(base)
+                .group_by("label")
+                .having(func.count() >= 3)
+                .order_by(func.count().desc(), value.asc())
+                .limit(256)
+            )).all()
+            return [(row.label, int(row.count)) for row in rows]
+
+        tag_counts = await _counts(base.c.tags)
+        term_counts = await _counts(base.c.content_terms)
+        return {
+            "total": total,
+            "unthemed": int(totals.unthemed),
+            "themes": rank_graph_themes(tag_counts, term_counts, total, cap),
+        }
 
     async def get_readable_display_name(
         self, user_id: UUID, pad_id: UUID

@@ -1309,7 +1309,16 @@
     "clusterKind": "Thème",
     "clusterMembers": "{{count}} notes dans ce thème. Zoome pour lire les titres, touche une note pour ses voisins.",
     "conceptContent": "Concept · terme du contenu",
-    "conceptContentWhy": "{{count}} notes contiennent « {{label}} » dans leur texte : c'est ce mot partagé qui les relie. Touche un nom pour le centrer."
+    "conceptContentWhy": "{{count}} notes contiennent « {{label}} » dans leur texte : c'est ce mot partagé qui les relie. Touche un nom pour le centrer.",
+    "themesTitle": "Thèmes de ta bibliothèque",
+    "themesHint": "{{total}} notes : choisis un thème pour charger ses notes, sans charger toute la bibliothèque.",
+    "themesStats": "{{total}} notes · {{themes}} thèmes",
+    "themesEmpty": "Aucun thème partagé pour l'instant : un thème apparaît quand au moins trois notes portent le même tag ou le même mot.",
+    "themesUnthemed": "{{count}} notes sans thème",
+    "themeOpen": "Ouvrir le thème {{label}} ({{count}} notes)",
+    "backToThemes": "Retour aux thèmes",
+    "showThemes": "Vue par thèmes",
+    "showAllPads": "Tout afficher"
   },
   "onboarding": {
     "stepLabel": "Étape {{current}} sur {{total}}",
@@ -2543,7 +2552,7 @@
       "reviewExpires": "{{label}} expire le {{date}}",
       "reviewExpired": "{{label}} a expiré le {{date}} et ne donne plus accès"
     }
-},
+  },
   "restore": {
     "title": "Export et restauration",
     "intro": "Exportez tout ce que vous possédez dans une archive ZIP ouverte, ou restaurez une archive d'export Alcove. La restauration crée toujours des copies privées neuves : rien d'existant n'est écrasé.",

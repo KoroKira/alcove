@@ -1309,7 +1309,16 @@
     "clusterKind": "Thema",
     "clusterMembers": "{{count}} Notizen in diesem Thema. Zoome, um Titel zu lesen, tippe auf eine Notiz für ihre Nachbarn.",
     "conceptContent": "Konzept · Inhaltsterm",
-    "conceptContentWhy": "{{count}} Notizen enthalten „{{label}}“ in ihrem Text: Dieses gemeinsame Wort verbindet sie. Tippe auf einen Namen, um ihn zu zentrieren."
+    "conceptContentWhy": "{{count}} Notizen enthalten „{{label}}“ in ihrem Text: Dieses gemeinsame Wort verbindet sie. Tippe auf einen Namen, um ihn zu zentrieren.",
+    "themesTitle": "Themen deiner Bibliothek",
+    "themesHint": "{{total}} Notizen: Wähle ein Thema, um seine Notizen zu laden, ohne die ganze Bibliothek zu laden.",
+    "themesStats": "{{total}} Notizen · {{themes}} Themen",
+    "themesEmpty": "Noch kein gemeinsames Thema: Ein Thema erscheint, wenn mindestens drei Notizen dasselbe Tag oder Wort tragen.",
+    "themesUnthemed": "{{count}} Notizen ohne Thema",
+    "themeOpen": "Thema {{label}} öffnen ({{count}} Notizen)",
+    "backToThemes": "Zurück zu den Themen",
+    "showThemes": "Themenansicht",
+    "showAllPads": "Alles anzeigen"
   },
   "onboarding": {
     "stepLabel": "Schritt {{current}} von {{total}}",
@@ -2543,7 +2552,7 @@
       "reviewExpires": "{{label}} läuft am {{date}} ab",
       "reviewExpired": "{{label}} ist am {{date}} abgelaufen und gibt keinen Zugriff mehr"
     }
-},
+  },
   "restore": {
     "title": "Export und Wiederherstellung",
     "intro": "Exportieren Sie alles, was Ihnen gehört, als offenes ZIP-Archiv, oder stellen Sie ein Alcove-Exportarchiv wieder her. Die Wiederherstellung erstellt immer neue private Kopien: Nichts Bestehendes wird überschrieben.",

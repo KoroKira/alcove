@@ -128,6 +128,17 @@ class GraphConcept(TypedDict):
     member_ids: List[str]
 
 
+# Node cap of the pads level; past it the graph opens on themes.
+GRAPH_NODE_CAP = 10000
+
+
+class GraphTheme(TypedDict):
+    id: str
+    kind: str  # "tag" | "term" (materialised content term)
+    label: str
+    count: int
+
+
 class GraphResponse(TypedDict, total=False):
     nodes: List[GraphNode]
     edges: List[GraphEdge]
@@ -135,6 +146,14 @@ class GraphResponse(TypedDict, total=False):
     concepts: List[GraphConcept]
     truncated: bool
     limit: int
+    # Themes-first level (#343 tranche 3): mode "themes" carries no
+    # nodes, only bounded aggregates; mode "pads" is the node graph
+    # (whole capped library, or one theme when theme is set).
+    mode: str
+    total: int
+    themes: List[GraphTheme]
+    unthemed: int
+    theme: Optional[GraphTheme]
 
 
 class ActivityResponse(TypedDict):
@@ -663,7 +682,11 @@ async def create_new_pad(
         )
         pad.pad_type = pad_type
         pad.folder = (req.folder or "").strip() or None
-        pad.tags = [t.strip().lstrip("#")[:50] for t in (req.tags or []) if t.strip()][:20]
+        # Deduplicated like pad_writes: one tag row per pad keeps the
+        # graph theme counts exact under plain count(*) aggregation.
+        pad.tags = list(dict.fromkeys(
+            t.strip().lstrip("#")[:50] for t in (req.tags or []) if t.strip()
+        ))[:20]
         if req.source_url and req.source_url.strip().lower().startswith(("http://", "https://")):
             # Pad.save() deliberately never writes source_url from the domain
             # object (stale-cache guard); a brand-new pad has no stale cache,
@@ -993,8 +1016,19 @@ async def get_knowledge_graph(
     session: AsyncSession = Depends(get_session),
     workspace_id: Optional[UUID] = None,
     limit: int = 10000,
+    level: Optional[str] = None,
+    theme: Optional[str] = None,
 ) -> GraphResponse:
-    """Return graph nodes (pads) and edges (wikilinks) for the knowledge graph."""
+    """Graph nodes/edges, or the themes-first level for big libraries.
+
+    Default (no level/theme): the historical node graph, unchanged
+    while the readable library fits the node cap; past the cap it
+    opens on themes instead of silently showing only the oldest
+    ``limit`` pads (#343 tranche 3). ``level=themes`` asks for the
+    bounded aggregates explicitly, ``level=pads`` forces the capped
+    node graph, and ``theme=tag:<label>`` / ``theme=term:<label>``
+    loads one theme's pads on demand (capped, truncated flagged).
+    """
     from application.pads import PadQueryService
 
     # Nodes + wikilink targets from the small graph projection
@@ -1005,16 +1039,57 @@ async def get_knowledge_graph(
     # wikilinks; the projection is ~11 ms of SQL). created_at feeds
     # the graph's timeline scrubber (chantier #21).
     scope = await _workspace_scope(session, user.id, workspace_id)
+    if level not in (None, "themes", "pads"):
+        raise HTTPException(422, "Invalid graph level")
+    theme_filter = None
+    if theme is not None:
+        kind, sep, label = theme.partition(":")
+        label = label.strip()
+        if kind not in ("tag", "term") or not sep or not label or len(label) > 80:
+            raise HTTPException(422, "Invalid graph theme")
+        theme_filter = (kind, label)
+    limit = max(1, min(limit, GRAPH_NODE_CAP))
+    service = PadQueryService(session)
+    if theme_filter is None and level == "themes":
+        overview = await service.graph_theme_overview(
+            user.id, workspace_id=scope
+        )
+        return {
+            "nodes": [], "edges": [], "indexed_nodes": 0,
+            "concepts": [], "truncated": False, "limit": limit,
+            "mode": "themes", "total": overview["total"],
+            "themes": overview["themes"],
+            "unthemed": overview["unthemed"], "theme": None,
+        }
+    if theme_filter is not None and limit == GRAPH_NODE_CAP:
+        # One theme on demand stays a readable map, not a second
+        # whole-library dump: default drill cap 2,000 pads.
+        limit = 2000
     # Bounded graph (scale lot 2026-12-19): a whole-library graph
     # is O(n) payload (17.3 MB measured at 100k pads) and O(n^2)
     # semantic edges. Cap the node set (most recent first is not
     # assumed: rows stay in created_at order, truncated flag tells
     # the client the picture is partial).
-    limit = max(1, min(limit, 10000))
-    rows = await PadQueryService(session).list_accessible_graph_rows(
-        user.id, workspace_id=scope, limit=limit + 1
+    rows = await service.list_accessible_graph_rows(
+        user.id, workspace_id=scope, limit=limit + 1, theme=theme_filter
     )
     truncated = len(rows) > limit
+    if truncated and theme_filter is None and level is None and limit >= GRAPH_NODE_CAP:
+        # Past the node cap the old picture was silently the oldest
+        # 10,000 pads. Open on themes instead: bounded aggregates
+        # over the whole readable library, pads loaded per theme.
+        # The capped probe above is the only node fetch, so memory
+        # stays bounded; under the cap nothing changes at all.
+        overview = await service.graph_theme_overview(
+            user.id, workspace_id=scope
+        )
+        return {
+            "nodes": [], "edges": [], "indexed_nodes": 0,
+            "concepts": [], "truncated": False, "limit": limit,
+            "mode": "themes", "total": overview["total"],
+            "themes": overview["themes"],
+            "unthemed": overview["unthemed"], "theme": None,
+        }
     rows = rows[:limit]
 
     nodes: List[GraphNode] = [{
@@ -1142,7 +1217,14 @@ async def get_knowledge_graph(
 
     return {"nodes": nodes, "edges": edges, "indexed_nodes": indexed_nodes,
             "concepts": concepts,
-            "truncated": truncated, "limit": limit}
+            "truncated": truncated, "limit": limit,
+            "mode": "pads",
+            "theme": (
+                {"id": f"{theme_filter[0]}:{theme_filter[1]}",
+                 "kind": theme_filter[0], "label": theme_filter[1],
+                 "count": len(nodes)}
+                if theme_filter is not None else None
+            )}
 
 # ── Graph pins (#343 tranche 2) ─────────────────────────────────────
 # Positions the user gave pads by dragging them on the graph, stored

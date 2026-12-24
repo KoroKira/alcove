@@ -334,6 +334,18 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "es": "La restauración falló, no se escribió nada (rollback)",
     },
     "Invalid cursor": {"fr": "Curseur invalide", "es": "Cursor no válido"},
+    "Invalid graph level": {
+        "fr": "Niveau de graphe invalide",
+        "es": "Nivel de grafo no válido",
+        "de": "Ungültige Grafenebene",
+        "zh-CN": "无效的图谱层级",
+    },
+    "Invalid graph theme": {
+        "fr": "Thème de graphe invalide",
+        "es": "Tema de grafo no válido",
+        "de": "Ungültiges Grafenthema",
+        "zh-CN": "无效的图谱主题",
+    },
     "invalid cursor": {"fr": "Curseur invalide", "es": "Cursor no válido"},
     "Invalid pad id": {"fr": "Identifiant de pad invalide", "es": "Identificador de pad no válido"},
     "Invalid pad id in ids": {

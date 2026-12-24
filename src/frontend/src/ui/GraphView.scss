@@ -563,3 +563,73 @@
   cursor: pointer;
   &:hover { background: rgba(83, 74, 183, 0.18); }
 }
+
+/* Themes-first level (#343 tranche 3): matte panel, violet only as
+   the hover/focus accent, counts muted. No glow, no gradient. */
+.graph-themes {
+  position: absolute;
+  inset: 24px auto auto 50%;
+  transform: translateX(-50%);
+  width: min(720px, calc(100% - 32px));
+  max-height: calc(100% - 48px);
+  overflow-y: auto;
+  background: var(--ap-bg1);
+  border: 1px solid var(--ap-bg3);
+  border-radius: 10px;
+  padding: 18px 20px;
+  z-index: 3;
+  box-sizing: border-box;
+
+  h3 { margin: 0 0 4px; font-size: 15px; color: var(--ap-text0); }
+  p { margin: 0 0 14px; font-size: 12px; line-height: 1.55; color: var(--ap-text2); }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    button {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 7px;
+      background: var(--ap-bg2);
+      border: 1px solid var(--ap-bg3);
+      border-radius: var(--ap-radius-lg);
+      color: var(--ap-text0);
+      cursor: pointer;
+      font-size: 13px;
+      padding: 7px 13px;
+
+      &:hover, &:focus-visible {
+        border-color: var(--ap-accent);
+        outline: none;
+      }
+    }
+  }
+
+  &__count { color: var(--ap-text2); font-size: 11px; }
+  &__empty { color: var(--ap-text2); }
+  &__unthemed { margin: 14px 0 0; }
+}
+
+.graph-theme-back {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 3;
+  background: var(--ap-bg1);
+  border: 1px solid var(--ap-bg3);
+  border-radius: var(--ap-radius-lg);
+  color: var(--ap-text0);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 7px 13px;
+
+  &:hover, &:focus-visible {
+    border-color: var(--ap-accent);
+    outline: none;
+  }
+}

@@ -79,14 +79,14 @@ def test_d62_migration_chains_on_c62_and_covers_drift_tables():
         assert f"ix_pad_ws_{table}_created_at" in index_names
 
 
-def test_single_migration_head_is_f93c():
+def test_single_migration_head_is_f94c():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
     config = Config(str(BACKEND / "alembic.ini"))
     config.set_main_option("script_location", str(BACKEND / "migrations"))
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["f93c0ffee016"]  # graph pins (#343), chainee sur f92c (pad content_terms)
+    assert script.get_heads() == ["f94c0ffee017"]  # graph themes GIN (#343), chainee sur f93c (graph pins)
 
 
 @pytest.mark.integration
