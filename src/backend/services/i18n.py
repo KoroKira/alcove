@@ -885,6 +885,12 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
         "en": r"Unsupported format: \g<1>",
         "es": r"Formato no admitido: \g<1>",
     }),
+    (re.compile(r"(?s)^Graph pin limit reached \((.+) per scope\)$"), {
+        "fr": r"Limite de positions épinglées du graphe atteinte (\g<1> par portée)",
+        "es": r"Límite de posiciones fijadas del grafo alcanzado (\g<1> por ámbito)",
+        "de": r"Limit angehefteter Graphpositionen erreicht (\g<1> pro Bereich)",
+        "zh-CN": r"已达到图谱固定位置上限（每个范围 \g<1> 个）",
+    }),
     (re.compile(r"(?s)^Guest name exceeds (.+) characters$"), {
         "fr": r"Le nom d'invité dépasse \g<1> caractères",
         "es": r"El nombre de invitado supera los \g<1> caracteres",

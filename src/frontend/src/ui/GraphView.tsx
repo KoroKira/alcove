@@ -9,6 +9,7 @@ import {
   buildGraphLayout, clampScale, nodeRadius,
   type GraphCluster, type GraphConcept, type GraphLayout, type GraphServerConcept, type PlacedNode,
 } from '../lib/graphLayout';
+import { applyGraphPins, type GraphPin } from '../lib/graphPins';
 import './GraphView.scss';
 
 // Obsidian-like graph (2026-12-20): bounded deterministic force layout
@@ -82,6 +83,17 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
   const [focus, setFocus] = useState<Focus>(null);
   const focusRef = useRef<Focus>(null);
   const [layoutVersion, setLayoutVersion] = useState(0);
+  // Pinned positions (#343): pads dragged by hand keep their place
+  // across reloads/devices. pinnedRef mirrors pinnedIds for draw().
+  const [pinnedIds, setPinnedIds] = useState<Set<string>>(new Set());
+  const pinnedRef = useRef<Set<string>>(new Set());
+  const dirtyPinsRef = useRef(new Map<string, GraphPin>());
+  const pinSaveTimerRef = useRef<number | null>(null);
+  const scopeRef = useRef(workspaceScope);
+  scopeRef.current = workspaceScope;
+  const rawGraphRef = useRef<{
+    nodes: PlacedNode[]; edges: GraphEdge[]; concepts: GraphServerConcept[];
+  } | null>(null);
 
   const [search, setSearch] = useState('');
   const searchRef = useRef('');
@@ -195,6 +207,67 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     });
     setSelectedPreset(prev => (prev === name ? '' : prev));
   }, []);
+
+  // Debounced pin persistence: dragging several pads in a row sends
+  // one bounded batch. A failed save keeps the dirty pins for the
+  // next attempt and never breaks the graph itself.
+  const flushPins = useCallback(() => {
+    if (pinSaveTimerRef.current) {
+      window.clearTimeout(pinSaveTimerRef.current);
+      pinSaveTimerRef.current = null;
+    }
+    const batch = [...dirtyPinsRef.current.values()];
+    if (!batch.length) return;
+    api.put(withWorkspaceScope('/api/pad/graph/pins', scopeRef.current), {
+      body: { pins: batch },
+    }).then(() => {
+      for (const pin of batch) {
+        const current = dirtyPinsRef.current.get(pin.pad_id);
+        if (current && current.x === pin.x && current.y === pin.y) {
+          dirtyPinsRef.current.delete(pin.pad_id);
+        }
+      }
+    }).catch(() => { /* kept dirty; next drag/unmount retries */ });
+  }, []);
+  const schedulePinSave = useCallback(() => {
+    if (pinSaveTimerRef.current) window.clearTimeout(pinSaveTimerRef.current);
+    pinSaveTimerRef.current = window.setTimeout(flushPins, 800);
+  }, [flushPins]);
+  useEffect(() => () => { flushPins(); }, [flushPins]);
+
+  const rebuildLayout = useCallback((pins: GraphPin[]) => {
+    const raw = rawGraphRef.current;
+    if (!raw) return;
+    const layout = buildGraphLayout(raw.nodes, raw.edges, raw.concepts);
+    const placed = applyGraphPins(layout, pins);
+    layoutRef.current = layout;
+    pinnedRef.current = placed;
+    setPinnedIds(placed);
+    setLayoutVersion(v => v + 1);
+    requestDraw();
+  }, [requestDraw]);
+
+  const unpinPad = useCallback((padId: string) => {
+    dirtyPinsRef.current.delete(padId);
+    const remaining = [...pinnedRef.current]
+      .filter(id => id !== padId)
+      .map(id => {
+        const n = layoutRef.current?.byId.get(id);
+        return n ? { pad_id: id, x: n.x, y: n.y } : null;
+      })
+      .filter((pin): pin is GraphPin => pin !== null);
+    rebuildLayout(remaining);
+    api.delete(withWorkspaceScope(
+      `/api/pad/graph/pins/${encodeURIComponent(padId)}`, scopeRef.current,
+    )).catch(() => { /* local state already updated; server retries next load */ });
+  }, [rebuildLayout]);
+
+  const resetPins = useCallback(() => {
+    dirtyPinsRef.current.clear();
+    rebuildLayout([]);
+    api.delete(withWorkspaceScope('/api/pad/graph/pins', scopeRef.current))
+      .catch(() => { /* pins reappear next load if the reset failed */ });
+  }, [rebuildLayout]);
 
   const fitView = useCallback(() => {
     const canvas = canvasRef.current;
@@ -455,6 +528,15 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         ctx.lineWidth = 1.6;
         ctx.stroke();
       }
+      if (pinnedRef.current.has(n.id)) {
+        // Matte brand-violet ring: this pad sits where the user put
+        // it, not where the layout computed it. No glow.
+        ctx.beginPath();
+        ctx.arc(px, py, r + 2, 0, Math.PI * 2);
+        ctx.strokeStyle = '#AFA9EC';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
       ctx.globalAlpha = 1;
 
       // Label LOD: hubs first, everyone only when zoomed in enough
@@ -628,13 +710,23 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
   // ── Load ────────────────────────────────────────────────────────────────
   useEffect(() => {
     let cancelled = false;
+    // Pins are best-effort: if that request fails, the deterministic
+    // graph still opens exactly as before.
+    const pinsPromise = api.get<{ pins: GraphPin[] }>(
+      withWorkspaceScope('/api/pad/graph/pins', workspaceScope),
+    ).then(r => r.pins || []).catch(() => [] as GraphPin[]);
     api.get<{
       nodes: PlacedNode[]; edges: GraphEdge[]; indexed_nodes?: number;
       truncated?: boolean; limit?: number; concepts?: GraphServerConcept[];
     }>(withWorkspaceScope('/api/pad/graph', workspaceScope))
-      .then(({ nodes, edges, truncated, concepts }) => {
+      .then(async ({ nodes, edges, truncated, concepts }) => {
+        const pins = await pinsPromise;
         if (cancelled) return;
+        rawGraphRef.current = { nodes, edges, concepts: concepts || [] };
         const layout = buildGraphLayout(nodes, edges, concepts || []);
+        const placed = applyGraphPins(layout, pins);
+        pinnedRef.current = placed;
+        setPinnedIds(placed);
         layoutRef.current = layout;
         edgesRef.current = edges;
         setGraphStats({
@@ -834,6 +926,21 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     pointersRef.current.delete(e.pointerId);
     if (pointersRef.current.size > 0) return;
     gestureRef.current = null;
+    if (gesture?.mode === 'node' && gesture.moved && gesture.nodeId) {
+      // Dragging a pad pins it: the place survives reloads and
+      // follows the user to their other devices (#343).
+      const node = layoutRef.current?.byId.get(gesture.nodeId);
+      if (node) {
+        dirtyPinsRef.current.set(node.id, { pad_id: node.id, x: node.x, y: node.y });
+        if (!pinnedRef.current.has(node.id)) {
+          pinnedRef.current = new Set(pinnedRef.current).add(node.id);
+          setPinnedIds(pinnedRef.current);
+        }
+        schedulePinSave();
+        requestDraw();
+      }
+      return;
+    }
     if (!canvas || !gesture || gesture.moved || gesture.mode === 'pinch') return;
     const rect = canvas.getBoundingClientRect();
     const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
@@ -1055,6 +1162,13 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
             <input type="checkbox" checked={showUnconnected} onChange={e => setShowUnconnected(e.target.checked)} />
             {t('graph.showUnconnected')}
           </label>
+          {pinnedIds.size > 0 && (
+            <div className="graph-controls__row">
+              <button className="graph-controls__reset" onClick={resetPins}>
+                {t('graph.resetPins', { count: pinnedIds.size })}
+              </button>
+            </div>
+          )}
 
           <div className="graph-controls__row graph-controls__row--timeline">
             <span>{t('graph.period', { from: rangeFmt(timelineRange[0]), to: rangeFmt(timelineRange[1]) })}</span>
@@ -1233,6 +1347,15 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
                 >
                   {t('graph.openPad')} <ArrowUpRight size={14} />
                 </button>
+                {pinnedIds.has(focusedPad.id) && (
+                  <button
+                    className="graph-focus__unpin"
+                    onClick={() => unpinPad(focusedPad.id)}
+                    title={t('graph.pinnedHint')}
+                  >
+                    {t('graph.unpin')}
+                  </button>
+                )}
                 <div className="graph-focus__section">
                   {t('graph.neighbours', { count: neighbours.length })}
                 </div>

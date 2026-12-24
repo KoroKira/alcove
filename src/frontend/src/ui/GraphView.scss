@@ -550,3 +550,16 @@
   .graph-search-wrap { order: 3; flex: 1 1 100%; }
   .graph-search-wrap .graph-search { width: 100%; box-sizing: border-box; }
 }
+
+.graph-focus__unpin {
+  display: block;
+  margin-top: 6px;
+  border: 1px solid #534AB7;
+  background: transparent;
+  color: #AFA9EC;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: var(--ap-radius-xs);
+  cursor: pointer;
+  &:hover { background: rgba(83, 74, 183, 0.18); }
+}
