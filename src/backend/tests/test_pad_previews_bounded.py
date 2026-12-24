@@ -8,7 +8,9 @@ readable boundary (owner/member/whitelist/public, trash excluded,
 workspace scope 404 for non-members), and still provide the global
 empty list (?include_empty=1 -> empty_all, bare ids) that the
 empty/ready filter and the resume row need. Without ?ids= the legacy
-whole-library response is unchanged.
+whole-library response is capped at PREVIEWS_LEGACY_MAX_ROWS oldest
+readable pads with an honest ``truncated`` flag (2026-12-24); at or
+below the cap it is unchanged.
 """
 
 from datetime import datetime, timezone
@@ -22,7 +24,7 @@ from fastapi import HTTPException
 def test_parse_preview_ids_bounds():
     from routers.pad_router import PREVIEWS_MAX_IDS, _parse_preview_ids
 
-    assert _parse_preview_ids(None) is None  # legacy unbounded
+    assert _parse_preview_ids(None) is None  # legacy, capped in router
     assert _parse_preview_ids("") == []  # bounded, nothing requested
     one, two = uuid4(), uuid4()
     assert _parse_preview_ids(f"{one},{two},{one}") == [one, two]  # dedupe
@@ -109,6 +111,7 @@ async def test_bounded_previews_match_legacy_and_isolate(integration_session):
     legacy_empty = {str(doc_empty), str(doc_ws), str(kanban_empty)}
     assert legacy_empty <= set(legacy["empty"])
     assert "empty_all" not in legacy
+    assert legacy["truncated"] is False  # under the legacy cap
 
     # Bounded: exactly the requested readable cards, identical values,
     # unreadable/trashed ids silently absent, empty subset only.
@@ -122,6 +125,7 @@ async def test_bounded_previews_match_legacy_and_isolate(integration_session):
     assert bounded["images"] == {str(doc): "https://example.test/a.png"}
     assert bounded["summaries"] == {str(kanban): legacy["summaries"][str(kanban)]}
     assert bounded["empty"] == [str(doc_empty)]
+    assert bounded["truncated"] is False  # bounded form never truncates
     # Global empty list: same set the legacy response reported,
     # restricted to this fixture's pads, no excerpt attached.
     assert legacy_empty <= set(bounded["empty_all"])
@@ -152,3 +156,60 @@ async def test_bounded_previews_match_legacy_and_isolate(integration_session):
             workspace_id=ws, ids=str(doc), include_empty=True,
         )
     assert denied.value.status_code == 404
+
+
+async def test_legacy_previews_capped_with_truncated_flag(monkeypatch):
+    """Legacy no-ids form: at most PREVIEWS_LEGACY_MAX_ROWS oldest pads.
+
+    The router must ask SQL for cap+1 rows (never the whole library),
+    return exactly the cap, and say ``truncated`` honestly; under the
+    cap the response is the legacy one with ``truncated`` False.
+    """
+    import application.pads as pads_module
+    from routers.pad_router import (
+        PREVIEWS_LEGACY_MAX_ROWS,
+        get_document_previews,
+    )
+
+    seen_limits = []
+
+    def fake_rows(count):
+        return [
+            {
+                "id": uuid4(), "pad_type": "document",
+                "content_prefix": f"excerpt {i}", "markdown_image": None,
+                "html_image": None, "structured_data": None,
+                "source_url": None,
+            }
+            for i in range(count)
+        ]
+
+    class FakeService:
+        def __init__(self, session):
+            pass
+
+        async def list_accessible_preview_rows(
+            self, user_id, *, workspace_id=None, pad_ids=None, limit=None,
+        ):
+            seen_limits.append(limit)
+            assert pad_ids is None  # legacy form under test
+            rows = fake_rows(PREVIEWS_LEGACY_MAX_ROWS + 500)
+            return rows if limit is None else rows[:limit]
+
+    monkeypatch.setattr(pads_module, "PadQueryService", FakeService)
+    user = SimpleNamespace(id=uuid4())
+
+    over = await get_document_previews(user=user, session=object())
+    assert seen_limits == [PREVIEWS_LEGACY_MAX_ROWS + 1]
+    assert len(over["previews"]) == PREVIEWS_LEGACY_MAX_ROWS
+    assert over["truncated"] is True
+
+    class SmallService(FakeService):
+        async def list_accessible_preview_rows(self, *a, **kw):
+            seen_limits.append(kw.get("limit"))
+            return fake_rows(3)
+
+    monkeypatch.setattr(pads_module, "PadQueryService", SmallService)
+    under = await get_document_previews(user=user, session=object())
+    assert len(under["previews"]) == 3
+    assert under["truncated"] is False

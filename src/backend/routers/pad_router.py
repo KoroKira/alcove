@@ -173,17 +173,31 @@ class PreviewsResponse(TypedDict):
     # pad in scope, so a bounded (?ids=) caller still gets the global
     # empty/ready filter without every excerpt. See get_document_previews.
     empty_all: NotRequired[List[str]]
+    # True only for the legacy no-ids form when more readable pads
+    # exist than PREVIEWS_LEGACY_MAX_ROWS: the response then holds the
+    # oldest that many pads and the caller must switch to ?ids= for
+    # the rest. Always False for the bounded form.
+    truncated: bool
 
 
 # One dashboard page is 150 cards (+"show more" adds 300, fetched in
 # two bounded calls); 200 keeps a single response small by construction.
 PREVIEWS_MAX_IDS = 200
 
+# Legacy no-ids form cap (2026-12-24): without ?ids= the response used
+# to ship every excerpt in the library, O(library) rows and bytes for
+# any authenticated caller (the dashboard itself always sends ?ids=).
+# It now returns at most this many oldest readable pads, with
+# ``truncated: true`` when more exist; results at or below the cap are
+# byte-identical to before.
+PREVIEWS_LEGACY_MAX_ROWS = 1000
+
 
 def _parse_preview_ids(ids: Optional[str]) -> Optional[List[UUID]]:
     """Parse the bounded ``?ids=`` form of GET /previews.
 
-    Absent = legacy unbounded listing (other clients keep working).
+    Absent = legacy listing, capped at PREVIEWS_LEGACY_MAX_ROWS
+    oldest readable pads with an honest ``truncated`` flag.
     Present (even empty) = only those pads, at most PREVIEWS_MAX_IDS;
     duplicates collapse. A malformed or oversized list is a 422, never
     a silent widening to the whole library.
@@ -1446,7 +1460,10 @@ async def get_document_previews(
     requested ids; ``?include_empty=1`` adds ``empty_all``, the bare
     id list of every empty pad in scope, which the empty/ready
     filter and the resume row need globally. Without ``ids`` the
-    legacy whole-library response is unchanged for other clients.
+    legacy whole-library response is capped at
+    PREVIEWS_LEGACY_MAX_ROWS oldest readable pads (2026-12-24, it was
+    O(library) for any authenticated caller) with ``truncated``
+    saying whether more exist; at or below the cap it is unchanged.
     Requested ids the caller may not read are simply absent.
 
     One ``list_accessible_preview_rows`` projection covers all pad
@@ -1464,9 +1481,16 @@ async def get_document_previews(
     pad_ids = _parse_preview_ids(ids)
     scope = await _workspace_scope(session, user.id, workspace_id)
     service = PadQueryService(session)
+    # Legacy form: one row past the cap proves truncation without
+    # transferring the whole library; the bounded form is already
+    # capped by PREVIEWS_MAX_IDS.
     rows = await service.list_accessible_preview_rows(
-        user.id, workspace_id=scope, pad_ids=pad_ids
+        user.id, workspace_id=scope, pad_ids=pad_ids,
+        limit=None if pad_ids is not None else PREVIEWS_LEGACY_MAX_ROWS + 1,
     )
+    truncated = pad_ids is None and len(rows) > PREVIEWS_LEGACY_MAX_ROWS
+    if truncated:
+        rows = rows[:PREVIEWS_LEGACY_MAX_ROWS]
     previews: Dict[str, str] = {}
     images: Dict[str, str] = {}
     empty: list[str] = []
@@ -1512,7 +1536,8 @@ async def get_document_previews(
             if derived_cover_page(candidates, row.get("source_url")) is not None:
                 images[pad_id] = f"/api/pad/{pad_id}/cover"
     payload: PreviewsResponse = {
-        "previews": previews, "images": images, "empty": empty, "summaries": summaries,
+        "previews": previews, "images": images, "empty": empty,
+        "summaries": summaries, "truncated": truncated,
     }
     if include_empty:
         payload["empty_all"] = [

@@ -493,6 +493,7 @@ class PadQueryService:
         *,
         workspace_id: Optional[UUID] = None,
         pad_ids: Optional[List[UUID]] = None,
+        limit: Optional[int] = None,
     ) -> List[dict]:
         """Dashboard preview projection, materialized on write.
 
@@ -528,6 +529,12 @@ class PadQueryService:
         to render the first 150 cards. The readable filter still
         applies on top, so a requested id the caller may not read is
         simply absent, exactly as in the unbounded listing.
+
+        ``limit`` caps the legacy no-ids listing in SQL (2026-12-24):
+        the router asks for one row past its cap so it can report
+        truncation honestly instead of transferring O(library)
+        excerpts (bench dummy, 20,000 pads: 20,000 rows / 30.9 MB
+        JSON before, 1,001 rows after).
         """
         content = func.coalesce(PadStore.data.op("->>")("content"), "")
         computed = PadStore.preview_computed.is_(True)
@@ -574,6 +581,8 @@ class PadQueryService:
         )
         if pad_ids is not None:
             stmt = stmt.where(PadStore.id.in_(pad_ids))
+        if limit is not None:
+            stmt = stmt.limit(limit)
         rows = (await self.session.execute(stmt)).mappings().all()
         return [dict(row) for row in rows]
 
