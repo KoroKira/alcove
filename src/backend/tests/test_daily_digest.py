@@ -159,3 +159,39 @@ def test_dormant_folders_rotate_daily(client):
         f"/api/review/digest?today={TODAY + 1}&folder_limit=1"
     ).json()["dormant_folders"][0]["folder"]
     assert day1 != day2
+
+
+def test_digest_truncation_flags_and_exact_counts(client):
+    # 7 due cards, default card_limit 5: exact count, honest flag.
+    for i in range(7):
+        _save(client, f"Due {i} ?", TODAY - i)
+    body = client.get(f"/api/review/digest?today={TODAY}").json()
+    assert body["review"]["total"] == 7
+    assert body["review"]["due_today"] == 7
+    assert len(body["review"]["due_cards"]) == 5
+    assert body["review"]["due_cards_truncated"] is True
+    # Thermo + Atelier dormant, folder_limit 1: count stays exact.
+    body = client.get(
+        f"/api/review/digest?today={TODAY}&folder_limit=1"
+    ).json()
+    assert body["dormant_folder_count"] == 2
+    assert len(body["dormant_folders"]) == 1
+    assert body["dormant_folders_truncated"] is True
+    body = client.get(f"/api/review/digest?today={TODAY}").json()
+    assert body["dormant_folders_truncated"] is False
+
+
+def test_digest_queries_are_bounded_aggregates():
+    """Regression guard: counts aggregated/grouped in SQL, only the
+    displayed rows fetched. Legacy loaded every card (no LIMIT) and
+    the 20,000 newest foldered pads, counting in Python."""
+    import inspect
+
+    from services import daily_digest
+
+    source = inspect.getsource(daily_digest.build_daily_digest)
+    assert "func.count().filter" in source
+    assert "group_by(PadStore.folder)" in source
+    assert ".limit(card_limit)" in source
+    assert ".limit(_PADS_PER_FOLDER)" in source
+    assert "20000" not in source
