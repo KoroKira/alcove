@@ -389,7 +389,25 @@
     padding: 8px 12px;
     gap: 8px;
   }
-  .graph-header__title { flex: 1; min-width: 0; }
+  /* Title + stats stacked, one line each (measured 360px, #117 audit
+     2026-12-25): side by side they wrapped into 3 ragged lines
+     ("Graphe de / connaissance", stats over 3 lines). The decorative
+     icon goes; the title text carries it. */
+  .graph-header__title {
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    white-space: nowrap;
+  }
+  .graph-header__title svg { display: none; }
+  .graph-header__title small {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .graph-header__actions { display: contents; }
   .graph-header__filters-btn { order: 2; }
   .graph-header__close { order: 2; }

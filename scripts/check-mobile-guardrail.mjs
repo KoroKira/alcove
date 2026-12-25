@@ -119,6 +119,18 @@ for (const host of ['src/pad/DocumentPad.tsx', 'src/pad/LatexPad.tsx', 'src/pad/
     }
   }
 }
+// Card preview + graph header (#117 audit 2026-12-25): the clamped
+// 4th preview line must not peek under the ellipsis on phones
+// (border-box height, no bottom padding), and the graph title/stats
+// must stay stacked one line each instead of wrapping ragged.
+const dashboardScss = readFileSync(join(frontend, 'src/ui/Dashboard.scss'), 'utf8');
+if (!dashboardScss.includes('max-height: calc(3 * 1.45em + 7px)')) {
+  violations.push('src/ui/Dashboard.scss: phone mini preview must keep the border-box 3-line height (4th line peek, #117)');
+}
+const graphScss = readFileSync(join(frontend, 'src/ui/GraphView.scss'), 'utf8');
+if (!graphScss.includes('.graph-header__title small')) {
+  violations.push('src/ui/GraphView.scss: phone graph title/stats must stay stacked with ellipsized stats (#117)');
+}
 const indexHtml = readFileSync(join(frontend, 'index.html'), 'utf8');
 if (/maximum-scale|user-scalable\s*=\s*no/.test(indexHtml)) {
   violations.push('index.html: viewport must not disable pinch zoom (maximum-scale / user-scalable=no)');
