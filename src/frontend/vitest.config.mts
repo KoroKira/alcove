@@ -45,6 +45,13 @@ export default defineConfig({
     // run 71322, quizSaveFailed), and the reverse order left Dashboard
     // with the real client. Slower, but deterministic at any worker count.
     isolate: true,
+    // node-01 hosts prod and the Gitea CI runners. Uncapped, vitest forks
+    // availableParallelism()-1 = 19 jsdom workers there. Measured on the
+    // 170-file suite (2026-12-25): default 31-39 s, 410-418 CPU-s, 5.2 GiB
+    // peak tree RSS; 6 workers 44-46 s, 300-317 CPU-s, 2.2 GiB (isolate's
+    // per-file jsdom setup grows with the worker count). VITEST_MAX_WORKERS
+    // or --maxWorkers overrides it.
+    maxWorkers: Number(process.env.VITEST_MAX_WORKERS) || 6,
     // Inline the Excalidraw fork so Vite transforms its JSON imports;
     // externalized, Node rejects them (missing import attribute) and the
     // collab convergence suite cannot load the real reconcileElements.
