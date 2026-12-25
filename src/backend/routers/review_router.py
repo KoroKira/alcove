@@ -323,23 +323,19 @@ async def get_queue(
         stmt = stmt.where(FlashcardStore.due_day <= day)
     stmt = stmt.order_by(FlashcardStore.due_day, FlashcardStore.created_at).limit(limit)
     cards = (await session.execute(stmt)).scalars().all()
-    total = (
-        await session.execute(
-            select(func.count())
-            .select_from(FlashcardStore)
-            .where(FlashcardStore.owner_id == user.id)
-        )
-    ).scalar_one()
-    due = (
-        await session.execute(
-            select(func.count())
-            .select_from(FlashcardStore)
-            .where(
-                FlashcardStore.owner_id == user.id,
-                FlashcardStore.due_day <= day,
+    if not due_only and len(cards) < limit:
+        # Only an unfiltered, untruncated page contains all cards for this owner.
+        total = len(cards)
+        due = sum(card.due_day <= day for card in cards)
+    else:
+        total, due = (
+            await session.execute(
+                select(
+                    func.count(),
+                    func.count().filter(FlashcardStore.due_day <= day),
+                ).where(FlashcardStore.owner_id == user.id)
             )
-        )
-    ).scalar_one()
+        ).one()
     return {
         "cards": [card.to_dict() for card in cards],
         "total": total,

@@ -266,3 +266,29 @@ def test_quiz_results_bulk_reload(env):
     assert all(c["created_at"] and c["updated_at"] for c in body["cards"])
     # Existing lookup in _upsert_cards + one bulk reload after grading.
     assert len(env.selects) == 2
+
+
+@pytest.mark.parametrize(
+    "days, due_only, limit, returned, queries",
+    [
+        ([], False, 200, 0, 1),
+        ([-1, 0, 1], False, 200, 3, 1),
+        ([-1, 0, 1], False, 3, 3, 2),
+        ([-1, 0, 1], False, 1, 1, 2),
+        ([-1, 0, 1], True, 200, 2, 2),
+        ([1], True, 200, 0, 2),
+    ],
+)
+def test_queue_counts_and_selects(env, days, due_only, limit, returned, queries):
+    _seed(env, [(OWNER, TODAY + d) for d in days] + [(OTHER, TODAY)])
+    env.selects.clear()
+    response = env.client.get(
+        "/api/review/queue",
+        params={"today": TODAY, "due_only": due_only, "limit": limit},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["cards"]) == returned
+    assert data["total"] == len(days)
+    assert data["due"] == sum(d <= 0 for d in days)
+    assert len(env.selects) == queries
