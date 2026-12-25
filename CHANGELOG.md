@@ -16,6 +16,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Pinned graph themes** (#343): in the themes-first graph level, a
+  theme can be pinned (panel or theme view) so it keeps its place at
+  the top of the themes list, in pin order, across reloads and
+  devices -- even if it falls out of the ranked top themes. At most
+  24 pins per user and graph scope, stored server-side; a pinned
+  theme that fades below three notes stays visible as unavailable
+  until unpinned, instead of silently disappearing.
+
 ### Security
 
 - **Total revocation, proven** (collaboration tranche 0): removing a

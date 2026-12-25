@@ -47,7 +47,10 @@ from database.models.audit_event_model import AuditEventStore
 from database.models.conversation_model import AIConversation
 from database.models.embedding_model import PadEmbedding
 from database.models.flashcard_model import FlashcardStore, ReviewEventStore
-from database.models.graph_pin_model import GraphPinStore
+from database.models.graph_pin_model import (
+    GraphPinStore,
+    GraphThemePinStore,
+)
 from database.models.idempotency_model import IdempotencyRecordStore
 from database.models.invitation_model import InvitationRequestStore, InvitationStore
 from database.models.mcp_api_key_model import McpApiKey
@@ -163,6 +166,8 @@ async def erasure_preview(session: AsyncSession, user_id: UUID) -> dict[str, Any
         ("flashcards", FlashcardStore, FlashcardStore.owner_id),
         ("comments", PadCommentStore, PadCommentStore.author_id),
         ("graph_pins", GraphPinStore, GraphPinStore.user_id),
+        ("graph_theme_pins", GraphThemePinStore,
+         GraphThemePinStore.user_id),
     ]:
         counts[key] = await _count(
             session, select(func.count()).select_from(model)
@@ -348,6 +353,8 @@ async def erase_account(session: AsyncSession, user_id: UUID) -> dict[str, Any]:
          AuditEventStore.actor_user_id == user_id),
         ("graph_pins_deleted", GraphPinStore,
          GraphPinStore.user_id == user_id),
+        ("graph_theme_pins_deleted", GraphThemePinStore,
+         GraphThemePinStore.user_id == user_id),
     ]:
         report[key] = await _delete(session, model, where)
 

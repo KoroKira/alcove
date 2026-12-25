@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 // back button returns to the themes level.
 
 const calls: string[] = [];
+const mutations: string[] = [];
 
 vi.mock('../api/client', () => ({
   api: {
@@ -29,11 +30,16 @@ vi.mock('../api/client', () => ({
           { id: 'tag:cuisine', kind: 'tag', label: 'cuisine', count: 640 },
           { id: 'term:fromage', kind: 'term', label: 'fromage', count: 512 },
         ],
+        pinned_themes: [
+          { id: 'term:fromage', kind: 'term', label: 'fromage', count: 512, position: 0, available: true },
+          { id: 'tag:ancien', kind: 'tag', label: 'ancien', count: 1, position: 1, available: false },
+        ],
         nodes: [], edges: [], concepts: [], truncated: false,
       };
     }),
     put: vi.fn(async () => ({})),
-    delete: vi.fn(async () => ({})),
+    post: vi.fn(async (url: string) => { mutations.push(`POST ${url}`); return { pinned: true, position: 0 }; }),
+    delete: vi.fn(async (url: string) => { mutations.push(`DELETE ${url}`); return { removed: 1 }; }),
   },
   apiV1: { search: vi.fn(async () => []) },
 }));
@@ -69,5 +75,32 @@ describe('graph themes level', () => {
       calls.some(url => url.includes('level=themes')),
     ).toBe(true));
     expect(await screen.findByRole('button', { name: /cuisine.*640/ })).toBeTruthy();
+  });
+});
+
+
+describe('graph theme pins', () => {
+  it('shows pinned themes first, faded pin honest, toggles via API', async () => {
+    render(<GraphView onClose={vi.fn()} onSelectPad={vi.fn()} />);
+    const fromage = await screen.findByRole('button', { name: /fromage.*512/ });
+    const items = document.querySelectorAll('.graph-themes__list li');
+    // Pinned first in pin order, then ranked rest.
+    expect(items[0]!.textContent).toContain('fromage');
+    expect(items[1]!.textContent).toContain('ancien');
+    expect(items[1]!.textContent).toContain('themeUnavailable');
+    expect(items[2]!.textContent).toContain('cuisine');
+    expect(document.body.textContent).toContain('pinnedThemes');
+    expect(fromage).toBeTruthy();
+    // Unpin the pinned theme, pin the ranked one: both hit the API.
+    const unpin = document.querySelector(
+      'button.graph-themes__pin[aria-pressed="true"]') as HTMLButtonElement;
+    fireEvent.click(unpin);
+    await waitFor(() => expect(mutations.some(
+      m => m.startsWith('DELETE /api/pad/graph/theme-pins'))).toBe(true));
+    const pinButtons = document.querySelectorAll(
+      'button.graph-themes__pin[aria-pressed="false"]');
+    fireEvent.click(pinButtons[pinButtons.length - 1]!);
+    await waitFor(() => expect(mutations.some(
+      m => m === 'POST /api/pad/graph/theme-pins')).toBe(true));
   });
 });

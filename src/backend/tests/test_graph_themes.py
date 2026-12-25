@@ -171,7 +171,9 @@ async def test_graph_levels_default_themes_drill_and_auto(
         theme="tag:cuisine")
     assert drill["mode"] == "pads"
     assert drill["theme"] == {"id": "tag:cuisine", "kind": "tag",
-                               "label": "cuisine", "count": 6}
+                               "label": "cuisine", "count": 6,
+                               "pinned": False}
+    assert themes["pinned_themes"] == []
     assert {n["label"] for n in drill["nodes"]} == {
         f"Recette {i}" for i in range(5)} | {"Recette publique"}
     assert drill["truncated"] is False
@@ -204,3 +206,151 @@ async def test_graph_levels_default_themes_drill_and_auto(
             user=user, session=integration_session, workspace_id=ws,
             theme="bogus")
     assert exc.value.status_code == 422
+
+
+@pytest.mark.integration
+async def test_theme_pins_keep_place_isolation_and_stale_honesty(
+        integration_session, monkeypatch):
+    """Pinned themes: own only, pin order, bounded, stale reported."""
+    from routers.pad_router import (
+        GraphThemePinIn,
+        get_graph_theme_pins,
+        get_knowledge_graph,
+        pin_graph_theme,
+        unpin_graph_theme,
+    )
+
+    owner, other, ws = await _seed(integration_session)
+    user = SimpleNamespace(id=owner)
+
+    async def pin(kind, label, who=user, scope=ws):
+        return await pin_graph_theme(
+            body=GraphThemePinIn(kind=kind, label=label),
+            user=who, session=integration_session, workspace_id=scope)
+
+    # Pin voyage first, then cuisine: pin order is the panel order,
+    # not score order. Re-pinning is idempotent, position kept.
+    assert await pin("tag", "voyage") == {"pinned": True, "position": 0}
+    assert await pin("tag", "#cuisine") == {"pinned": True, "position": 1}
+    assert await pin("tag", "cuisine") == {"pinned": True, "position": 1}
+
+    themes = await get_knowledge_graph(
+        user=user, session=integration_session, workspace_id=ws,
+        level="themes")
+    assert themes["pinned_themes"] == [
+        {"id": "tag:voyage", "kind": "tag", "label": "voyage",
+         "count": 4, "position": 0, "available": True},
+        {"id": "tag:cuisine", "kind": "tag", "label": "cuisine",
+         "count": 6, "position": 1, "available": True},
+    ]
+    # Drill-down says the theme is pinned.
+    drill = await get_knowledge_graph(
+        user=user, session=integration_session, workspace_id=ws,
+        theme="tag:cuisine")
+    assert drill["theme"]["pinned"] is True
+
+    # Another user sees none of it, and cannot pin a theme none of
+    # whose pads they can read (voyage is private to the owner): one
+    # 404, nothing about the owner's vocabulary leaked.
+    assert await get_graph_theme_pins(
+        user=SimpleNamespace(id=other), session=integration_session,
+        workspace_id=None) == {"pinned_themes": []}
+    with pytest.raises(HTTPException) as exc:
+        await pin("tag", "voyage", who=SimpleNamespace(id=other),
+                  scope=None)
+    assert exc.value.status_code == 404
+    # Unknown / invalid themes.
+    with pytest.raises(HTTPException) as exc:
+        await pin("tag", "inexistant")
+    assert exc.value.status_code == 404
+    with pytest.raises(HTTPException) as exc:
+        await pin("bogus", "cuisine")
+    assert exc.value.status_code == 422
+    with pytest.raises(HTTPException) as exc:
+        await pin("tag", "x" * 81)
+    assert exc.value.status_code == 422
+
+    # Per-scope cap (shrunk here): a third pin is refused, existing
+    # pins untouched.
+    import database.models.graph_pin_model as pin_model
+    monkeypatch.setattr(pin_model, "GRAPH_THEME_PIN_MAX_PER_SCOPE", 2)
+    with pytest.raises(HTTPException) as exc:
+        await pin("term", "fromage")
+    assert exc.value.status_code == 413
+    monkeypatch.setattr(pin_model, "GRAPH_THEME_PIN_MAX_PER_SCOPE", 24)
+
+    # The theme fades: 3 of the 4 voyage pads lose the tag. The pin
+    # stays, in place, reported unavailable with its exact count.
+    from sqlalchemy import any_, select as sa_select
+
+    from database.models.pad_model import PadStore
+    voyage_pads = (await integration_session.execute(
+        sa_select(PadStore).where(
+            PadStore.owner_id == owner,
+            PadStore.workspace_id == ws,
+            "voyage" == any_(PadStore.tags))
+    )).scalars().all()
+    assert len(voyage_pads) == 4
+    for pad in voyage_pads[:3]:
+        pad.tags = []
+    await integration_session.commit()
+    themes = await get_knowledge_graph(
+        user=user, session=integration_session, workspace_id=ws,
+        level="themes")
+    assert themes["pinned_themes"][0] == {
+        "id": "tag:voyage", "kind": "tag", "label": "voyage",
+        "count": 1, "position": 0, "available": False}
+    assert "tag:voyage" not in {t["id"] for t in themes["themes"]}
+
+    # Unpin is idempotent and only touches own rows.
+    assert await unpin_graph_theme(
+        kind="tag", label="voyage", user=user,
+        session=integration_session, workspace_id=ws) == {"removed": 1}
+    assert await unpin_graph_theme(
+        kind="tag", label="voyage", user=user,
+        session=integration_session, workspace_id=ws) == {"removed": 0}
+    remaining = await get_graph_theme_pins(
+        user=user, session=integration_session, workspace_id=ws)
+    assert [t["id"] for t in remaining["pinned_themes"]] == ["tag:cuisine"]
+    # Scope isolation: the ws pin is not in the unscoped graph.
+    assert await get_graph_theme_pins(
+        user=user, session=integration_session,
+        workspace_id=None) == {"pinned_themes": []}
+
+
+def test_theme_pin_migration_upgrade_downgrade_roundtrip():
+    """f95c creates graph_theme_pins on a bare schema, drops cleanly."""
+    import importlib.util
+    from pathlib import Path
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text as sa_text
+
+    path = (Path(__file__).resolve().parents[1] / "migrations" / "versions"
+            / "f95c0ffee018_graph_theme_pins.py")
+    spec = importlib.util.spec_from_file_location("mig_f95c", path)
+    mig = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mig)
+    assert mig.revision == "f95c0ffee018"
+    assert mig.down_revision == "f94c0ffee017"
+
+    engine = create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.execute(sa_text("ATTACH DATABASE ':memory:' AS pad_ws"))
+        conn.execute(sa_text(
+            "CREATE TABLE pad_ws.users (id CHAR(32) PRIMARY KEY)"))
+        ctx = MigrationContext.configure(conn)
+        with Operations.context(ctx):
+            mig.upgrade()
+            mig.upgrade()  # idempotent replay
+            assert "graph_theme_pins" in inspect(conn).get_table_names(
+                schema="pad_ws")
+            cols = {c["name"] for c in inspect(conn).get_columns(
+                "graph_theme_pins", schema="pad_ws")}
+            assert cols == {"user_id", "scope_key", "kind", "label",
+                            "position", "created_at", "updated_at"}
+            mig.downgrade()
+            assert "graph_theme_pins" not in inspect(conn).get_table_names(
+                schema="pad_ws")
+            mig.downgrade()  # idempotent

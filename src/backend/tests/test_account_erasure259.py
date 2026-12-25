@@ -24,7 +24,8 @@ from database.database import get_session
 from database.models import (
     AgentWriteProposalStore, AIConversation, ApiTokenStore,
     AuditEventStore, FlashcardStore,
-    FolderMemberStore, GraphPinStore, IdempotencyRecordStore,
+    FolderMemberStore, GraphPinStore, GraphThemePinStore,
+    IdempotencyRecordStore,
     InvitationRequestStore,
     InvitationStore, McpApiKey, NotificationPreferenceStore,
     NotificationStore, PadCommentStore, PadEmbedding, PadMemberStore,
@@ -61,7 +62,7 @@ LOOSE_MODELS = [
     NotificationStore, NotificationPreferenceStore, AIConversation,
     FlashcardStore, ReviewEventStore, IdempotencyRecordStore,
     InvitationStore, InvitationRequestStore, AuditEventStore,
-    AgentWriteProposalStore, GraphPinStore,
+    AgentWriteProposalStore, GraphPinStore, GraphThemePinStore,
 ]
 
 

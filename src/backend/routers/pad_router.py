@@ -132,11 +132,29 @@ class GraphConcept(TypedDict):
 GRAPH_NODE_CAP = 10000
 
 
-class GraphTheme(TypedDict):
+class GraphTheme(TypedDict, total=False):
     id: str
     kind: str  # "tag" | "term" (materialised content term)
     label: str
     count: int
+    # Drill-down only: whether the caller pinned this theme (#343).
+    pinned: bool
+
+
+class GraphPinnedTheme(TypedDict):
+    """A theme the caller pinned, with its exact current count.
+
+    ``available`` is False when the theme dropped below the theme
+    floor (fewer than 3 readable pads carry it) or vanished: the pin
+    is reported honestly, never silently dropped.
+    """
+
+    id: str
+    kind: str
+    label: str
+    count: int
+    position: int
+    available: bool
 
 
 class GraphResponse(TypedDict, total=False):
@@ -152,6 +170,8 @@ class GraphResponse(TypedDict, total=False):
     mode: str
     total: int
     themes: List[GraphTheme]
+    # Themes mode only: the caller's pinned themes (<= 24), pin order.
+    pinned_themes: List[GraphPinnedTheme]
     unthemed: int
     theme: Optional[GraphTheme]
 
@@ -1134,6 +1154,8 @@ async def get_knowledge_graph(
             "concepts": [], "truncated": False, "limit": limit,
             "mode": "themes", "total": overview["total"],
             "themes": overview["themes"],
+            "pinned_themes": await _graph_pinned_themes(
+                session, user.id, scope),
             "unthemed": overview["unthemed"], "theme": None,
         }
     if theme_filter is not None and limit == GRAPH_NODE_CAP:
@@ -1163,6 +1185,8 @@ async def get_knowledge_graph(
             "concepts": [], "truncated": False, "limit": limit,
             "mode": "themes", "total": overview["total"],
             "themes": overview["themes"],
+            "pinned_themes": await _graph_pinned_themes(
+                session, user.id, scope),
             "unthemed": overview["unthemed"], "theme": None,
         }
     rows = rows[:limit]
@@ -1297,7 +1321,9 @@ async def get_knowledge_graph(
             "theme": (
                 {"id": f"{theme_filter[0]}:{theme_filter[1]}",
                  "kind": theme_filter[0], "label": theme_filter[1],
-                 "count": len(nodes)}
+                 "count": len(nodes),
+                 "pinned": await _graph_theme_is_pinned(
+                     session, user.id, scope, theme_filter)}
                 if theme_filter is not None else None
             )}
 
@@ -1494,6 +1520,205 @@ async def delete_graph_pins(
         sa_delete(GraphPinStore).where(
             GraphPinStore.user_id == UUID(str(user.id)),
             GraphPinStore.scope_key == _graph_pin_scope_key(scope),
+        )
+    )
+    await session.commit()
+    return {"removed": int(result.rowcount or 0)}
+
+
+# ── Graph theme pins (#343) ─────────────────────────────────────────
+# A theme pinned in the themes-first level keeps its place at the top
+# of the themes panel, in pin order, on reload and on another device.
+# Same contract as pad pins: strictly own rows, per graph scope,
+# bounded (<= 24 per user+scope, label <= 80 chars). Pinning requires
+# the theme to exist for the caller right now (>= 3 readable pads
+# carry it in this scope); anything else is an indistinguishable 404,
+# so another user's private vocabulary never leaks. A pin whose
+# theme later fades is kept and reported unavailable, not dropped.
+
+
+def _normalize_theme_pin(kind, label):
+    """(kind, label) normalised like the overview, or None if invalid."""
+    from database.models.graph_pin_model import GRAPH_THEME_PIN_LABEL_MAX
+
+    if kind not in ("tag", "term") or not isinstance(label, str):
+        return None
+    label = label.strip()
+    if kind == "tag":
+        label = label.lstrip("#").strip()
+    if not label or len(label) > GRAPH_THEME_PIN_LABEL_MAX:
+        return None
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in label):
+        return None
+    return kind, label
+
+
+async def _graph_pinned_themes(session, user_id, scope) -> list:
+    """Own pinned themes with exact current counts (bounded <= 24)."""
+    from application.pads import PadQueryService
+    from database.models.graph_pin_model import (
+        GRAPH_THEME_PIN_MAX_PER_SCOPE,
+        GRAPH_THEME_PIN_MIN_COUNT,
+        GraphThemePinStore,
+    )
+
+    rows = (await session.execute(
+        sa_select(
+            GraphThemePinStore.kind,
+            GraphThemePinStore.label,
+            GraphThemePinStore.position,
+        )
+        .where(
+            GraphThemePinStore.user_id == UUID(str(user_id)),
+            GraphThemePinStore.scope_key == _graph_pin_scope_key(scope),
+        )
+        .order_by(
+            GraphThemePinStore.position,
+            GraphThemePinStore.kind,
+            GraphThemePinStore.label,
+        )
+        .limit(GRAPH_THEME_PIN_MAX_PER_SCOPE)
+    )).all()
+    if not rows:
+        return []
+    counts = await PadQueryService(session).graph_theme_counts(
+        UUID(str(user_id)),
+        [(row.kind, row.label) for row in rows],
+        workspace_id=scope,
+    )
+    return [
+        {
+            "id": f"{row.kind}:{row.label}",
+            "kind": row.kind,
+            "label": row.label,
+            "count": counts.get((row.kind, row.label), 0),
+            "position": int(row.position),
+            "available": counts.get((row.kind, row.label), 0)
+            >= GRAPH_THEME_PIN_MIN_COUNT,
+        }
+        for row in rows
+    ]
+
+
+async def _graph_theme_is_pinned(session, user_id, scope, theme) -> bool:
+    from database.models.graph_pin_model import GraphThemePinStore
+
+    row = (await session.execute(
+        sa_select(GraphThemePinStore.label).where(
+            GraphThemePinStore.user_id == UUID(str(user_id)),
+            GraphThemePinStore.scope_key == _graph_pin_scope_key(scope),
+            GraphThemePinStore.kind == theme[0],
+            GraphThemePinStore.label == theme[1],
+        )
+    )).first()
+    return row is not None
+
+
+class GraphThemePinIn(BaseModel):
+    kind: str
+    label: str
+
+
+@pad_router.get("/graph/theme-pins")
+async def get_graph_theme_pins(
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
+) -> dict:
+    """Own pinned graph themes for this scope, with current counts."""
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    return {"pinned_themes": await _graph_pinned_themes(
+        session, user.id, scope)}
+
+
+@pad_router.post("/graph/theme-pins")
+async def pin_graph_theme(
+    body: GraphThemePinIn,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
+) -> dict:
+    """Pin one theme (idempotent; appended after existing pins)."""
+    from application.pads import PadQueryService
+    from database.models.graph_pin_model import (
+        GRAPH_THEME_PIN_MAX_PER_SCOPE,
+        GRAPH_THEME_PIN_MIN_COUNT,
+        GraphThemePinStore,
+    )
+    from sqlalchemy import func as sa_func
+
+    normalized = _normalize_theme_pin(body.kind, body.label)
+    if normalized is None:
+        raise HTTPException(422, "Invalid graph theme")
+    kind, label = normalized
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    scope_key = _graph_pin_scope_key(scope)
+    user_id = UUID(str(user.id))
+    existing = (await session.execute(
+        sa_select(GraphThemePinStore).where(
+            GraphThemePinStore.user_id == user_id,
+            GraphThemePinStore.scope_key == scope_key,
+            GraphThemePinStore.kind == kind,
+            GraphThemePinStore.label == label,
+        )
+    )).scalars().first()
+    if existing is not None:
+        return {"pinned": True, "position": int(existing.position)}
+    total, max_position = (await session.execute(
+        sa_select(
+            sa_func.count(),
+            sa_func.coalesce(sa_func.max(GraphThemePinStore.position), -1),
+        ).where(
+            GraphThemePinStore.user_id == user_id,
+            GraphThemePinStore.scope_key == scope_key,
+        )
+    )).one()
+    if int(total) >= GRAPH_THEME_PIN_MAX_PER_SCOPE:
+        raise HTTPException(
+            413,
+            f"Graph theme pin limit reached "
+            f"({GRAPH_THEME_PIN_MAX_PER_SCOPE} per scope)",
+        )
+    counts = await PadQueryService(session).graph_theme_counts(
+        user_id, [(kind, label)], workspace_id=scope)
+    if counts.get((kind, label), 0) < GRAPH_THEME_PIN_MIN_COUNT:
+        # Unknown, unreadable, out of scope or below the theme floor:
+        # one indistinguishable answer, nothing leaked.
+        raise HTTPException(404, "Theme not found")
+    position = int(max_position) + 1
+    now = datetime.now(timezone.utc)
+    session.add(GraphThemePinStore(
+        user_id=user_id, scope_key=scope_key, kind=kind, label=label,
+        position=position, created_at=now, updated_at=now,
+    ))
+    await session.commit()
+    return {"pinned": True, "position": position}
+
+
+@pad_router.delete("/graph/theme-pins")
+async def unpin_graph_theme(
+    kind: str,
+    label: str,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
+) -> dict:
+    """Remove one own theme pin (idempotent; others untouched)."""
+    from sqlalchemy import delete as sa_delete
+
+    from database.models.graph_pin_model import GraphThemePinStore
+
+    normalized = _normalize_theme_pin(kind, label)
+    if normalized is None:
+        raise HTTPException(422, "Invalid graph theme")
+    kind, label = normalized
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    result = await session.execute(
+        sa_delete(GraphThemePinStore).where(
+            GraphThemePinStore.user_id == UUID(str(user.id)),
+            GraphThemePinStore.scope_key == _graph_pin_scope_key(scope),
+            GraphThemePinStore.kind == kind,
+            GraphThemePinStore.label == label,
         )
     )
     await session.commit()

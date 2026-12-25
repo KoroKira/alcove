@@ -849,6 +849,43 @@ class PadQueryService:
             "themes": rank_graph_themes(tag_counts, term_counts, total, cap),
         }
 
+    async def graph_theme_counts(
+        self,
+        user_id: UUID,
+        themes,
+        *,
+        workspace_id: Optional[UUID] = None,
+    ) -> dict:
+        """Exact readable counts for a bounded list of themes (#343).
+
+        ``themes`` is an iterable of ``(kind, label)`` pairs -- the
+        caller's pinned themes, at most 24 by construction. Each
+        count is one GIN probe on the materialised tags/content_terms
+        arrays joined to the readable branch union (the drill-down
+        shape), so cost is bounded by the pin cap, never by the
+        library, and an unreadable pad contributes to no count. A
+        theme nobody readable carries any more counts 0: the caller
+        reports it as unavailable instead of inventing a count.
+        """
+        counts = {}
+        for kind, label in themes:
+            column = PadStore.tags if kind == "tag" else PadStore.content_terms
+            readable_ids = self._readable_ids_union(
+                user_id,
+                [PadStore.workspace_id == workspace_id]
+                if workspace_id is not None else [],
+            )
+            stmt = (
+                select(func.count())
+                .select_from(PadStore)
+                .join(readable_ids, readable_ids.c.id == PadStore.id)
+                .where(label == any_(column))
+            )
+            counts[(kind, label)] = int(
+                (await self.session.execute(stmt)).scalar_one()
+            )
+        return counts
+
     async def get_readable_display_name(
         self, user_id: UUID, pad_id: UUID
     ) -> Optional[str]:

@@ -613,6 +613,109 @@
   &__count { color: var(--ap-text2); font-size: 11px; }
   &__empty { color: var(--ap-text2); }
   &__unthemed { margin: 14px 0 0; }
+  &__pin-hint { margin-top: -8px; }
+  &__pin-error { color: var(--ap-danger, #b3261e); }
+  &__pinned-label {
+    margin: 0 0 8px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #534AB7;
+  }
+
+  &__list li {
+    display: inline-flex;
+    align-items: stretch;
+    gap: 4px;
+    max-width: 100%;
+
+    &.is-pinned > button:first-child {
+      border-color: #534AB7;
+      background: var(--ap-bg2);
+      box-shadow: inset 2px 0 0 #534AB7;
+    }
+  }
+
+  &__pin {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    background: var(--ap-bg2);
+    border: 1px solid var(--ap-bg3);
+    border-radius: var(--ap-radius-lg);
+    color: var(--ap-text2);
+    cursor: pointer;
+    padding: 7px 8px;
+
+    &:hover, &:focus-visible {
+      border-color: #534AB7;
+      color: #534AB7;
+      outline: none;
+    }
+
+    &[aria-pressed="true"] {
+      border-color: #534AB7;
+      color: #534AB7;
+      background: var(--ap-bg2);
+    }
+  }
+
+  &__unavailable {
+    display: inline-flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 7px;
+    background: var(--ap-bg2);
+    border: 1px dashed var(--ap-bg3);
+    border-radius: var(--ap-radius-lg);
+    color: var(--ap-text2);
+    font-size: 13px;
+    padding: 7px 13px;
+  }
+}
+
+.graph-theme-bar {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 28px);
+
+  .graph-theme-back { position: static; }
+}
+
+.graph-theme-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--ap-bg1);
+  border: 1px solid var(--ap-bg3);
+  border-radius: var(--ap-radius-lg);
+  color: var(--ap-text0);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 7px 13px;
+
+  &:hover, &:focus-visible {
+    border-color: #534AB7;
+    outline: none;
+  }
+
+  &[aria-pressed="true"] {
+    border-color: #534AB7;
+    color: #534AB7;
+  }
+}
+
+.graph-theme-pin-error {
+  font-size: 12px;
+  color: var(--ap-danger, #b3261e);
 }
 
 .graph-theme-back {
