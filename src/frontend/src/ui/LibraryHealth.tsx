@@ -4,7 +4,7 @@
  * suggested folder, always takes an explicit click; nothing is merged
  * or deleted from here.
  */
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Copy, FolderPlus, Check } from 'lucide-react';
 import { api } from '../api/client';

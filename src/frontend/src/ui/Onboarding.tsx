@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PenLine, FileText, Columns3, GanttChart, ArrowRight, BookOpen, CheckCircle2, Loader } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useOllamaModels } from '../hooks/useOllama';

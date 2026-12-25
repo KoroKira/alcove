@@ -20,10 +20,6 @@ import routers.mcp_router as mcp_router
 from routers.auth_router import DEV_USER_ID
 
 
-def _run(coro):
-    return asyncio.run(coro)
-
-
 class _FakeRequest:
     def __init__(self, body=None, headers=None):
         self._body = body
@@ -48,7 +44,7 @@ def test_dev_mode_resolves_fixed_dev_user_without_any_token(monkeypatch):
     monkeypatch.setattr(mcp_router, "PAD_DEV_MODE", True)
     request = _FakeRequest(headers={})
 
-    user_id = _run(mcp_router._resolve_user_id(request))
+    user_id = asyncio.run(mcp_router._resolve_user_id(request))
 
     assert user_id == UUID(DEV_USER_ID)
 
@@ -60,7 +56,7 @@ def test_prod_mode_missing_authorization_header_rejected(monkeypatch):
     request = _FakeRequest(headers={})
 
     with pytest.raises(HTTPException) as exc_info:
-        _run(mcp_router._resolve_user_id(request))
+        asyncio.run(mcp_router._resolve_user_id(request))
 
     assert exc_info.value.status_code == 401
     assert exc_info.value.detail["code"] == "auth_required"
@@ -72,7 +68,7 @@ def test_prod_mode_non_bearer_scheme_rejected(monkeypatch):
     request = _FakeRequest(headers={"authorization": "Basic dXNlcjpwYXNz"})
 
     with pytest.raises(HTTPException) as exc_info:
-        _run(mcp_router._resolve_user_id(request))
+        asyncio.run(mcp_router._resolve_user_id(request))
 
     assert exc_info.value.status_code == 401
     assert exc_info.value.detail["code"] == "auth_required"
@@ -85,7 +81,7 @@ def test_prod_mode_invalid_token_rejected(monkeypatch):
     request = _FakeRequest(headers={"authorization": "Bearer amk_bad_bad"})
 
     with pytest.raises(HTTPException) as exc_info:
-        _run(mcp_router._resolve_user_id(request))
+        asyncio.run(mcp_router._resolve_user_id(request))
 
     assert exc_info.value.status_code == 401
     assert exc_info.value.detail["code"] == "auth_invalid"
@@ -98,7 +94,7 @@ def test_prod_mode_valid_token_resolves_owner_id(monkeypatch):
     monkeypatch.setattr(mcp_router, "verify_api_key_principal", AsyncMock(return_value=mcp_router.McpPrincipal(owner, frozenset({"read", "write"}))))
     request = _FakeRequest(headers={"authorization": "Bearer amk_x_y"})
 
-    resolved = _run(mcp_router._resolve_user_id(request))
+    resolved = asyncio.run(mcp_router._resolve_user_id(request))
 
     assert resolved == owner
 
@@ -112,7 +108,7 @@ def test_prod_mode_bearer_scheme_is_case_insensitive(monkeypatch, header):
     monkeypatch.setattr(mcp_router, "verify_api_key_principal", verify)
     request = _FakeRequest(headers={"authorization": header})
 
-    resolved = _run(mcp_router._resolve_user_id(request))
+    resolved = asyncio.run(mcp_router._resolve_user_id(request))
 
     assert resolved == owner
     assert verify.await_args.args[1] == "amk_x_y"
@@ -130,7 +126,7 @@ def test_prod_mode_extra_whitespace_around_token_is_tolerated(monkeypatch):
     monkeypatch.setattr(mcp_router, "verify_api_key_principal", verify)
     request = _FakeRequest(headers={"authorization": "Bearer  amk_x_y"})
 
-    resolved = _run(mcp_router._resolve_user_id(request))
+    resolved = asyncio.run(mcp_router._resolve_user_id(request))
 
     assert resolved == owner
 
@@ -140,7 +136,7 @@ def test_prod_mode_empty_authorization_header_rejected(monkeypatch):
     request = _FakeRequest(headers={"authorization": ""})
 
     with pytest.raises(HTTPException) as exc_info:
-        _run(mcp_router._resolve_user_id(request))
+        asyncio.run(mcp_router._resolve_user_id(request))
 
     assert exc_info.value.detail["code"] == "auth_required"
 
@@ -150,7 +146,7 @@ def test_prod_mode_bearer_with_no_token_rejected(monkeypatch):
     request = _FakeRequest(headers={"authorization": "Bearer"})
 
     with pytest.raises(HTTPException) as exc_info:
-        _run(mcp_router._resolve_user_id(request))
+        asyncio.run(mcp_router._resolve_user_id(request))
 
     assert exc_info.value.detail["code"] == "auth_required"
 
@@ -162,7 +158,7 @@ def test_lifecycle_methods_work_without_auth_in_prod_mode(monkeypatch, method):
     monkeypatch.setattr(mcp_router, "PAD_DEV_MODE", False)
     request = _FakeRequest({"jsonrpc": "2.0", "id": 1, "method": method, "params": {}})
 
-    response = _run(mcp_router.mcp_endpoint(request))
+    response = asyncio.run(mcp_router.mcp_endpoint(request))
     body = json.loads(response.body)
 
     assert response.status_code == 200
@@ -173,7 +169,7 @@ def test_tools_list_works_without_auth_in_prod_mode(monkeypatch):
     monkeypatch.setattr(mcp_router, "PAD_DEV_MODE", False)
     request = _FakeRequest({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
 
-    response = _run(mcp_router.mcp_endpoint(request))
+    response = asyncio.run(mcp_router.mcp_endpoint(request))
     body = json.loads(response.body)
 
     assert response.status_code == 200
@@ -190,7 +186,7 @@ def test_tools_list_unaffected_by_dev_mode_either(monkeypatch):
     monkeypatch.setattr(mcp_router, "PAD_DEV_MODE", True)
     request = _FakeRequest({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
 
-    response = _run(mcp_router.mcp_endpoint(request))
+    response = asyncio.run(mcp_router.mcp_endpoint(request))
     body = json.loads(response.body)
 
     assert len(body["result"]["tools"]) == 15  # + read_pad_comments (#73), review_queue (#119), similar_pads (#122), daily_digest (lot C), list_workspaces (#62 lot 2), check_proposal (#260)
@@ -205,7 +201,7 @@ def test_tools_call_without_token_in_prod_mode_returns_jsonrpc_auth_error(monkey
         "params": {"name": "list_recent", "arguments": {}},
     })
 
-    response = _run(mcp_router.mcp_endpoint(request))
+    response = asyncio.run(mcp_router.mcp_endpoint(request))
     body = json.loads(response.body)
 
     assert response.status_code == 200
@@ -232,7 +228,7 @@ def test_tools_call_with_valid_token_dispatches_with_resolved_owner(monkeypatch)
         "params": {"name": "list_recent", "arguments": {}},
     }, headers={"authorization": "Bearer amk_x_y"})
 
-    response = _run(mcp_router.mcp_endpoint(request))
+    response = asyncio.run(mcp_router.mcp_endpoint(request))
     body = json.loads(response.body)
 
     assert response.status_code == 200
@@ -257,7 +253,7 @@ def test_dev_mode_tools_call_still_uses_dev_user_id_unchanged(monkeypatch):
         "params": {"name": "list_recent", "arguments": {}},
     }, headers={})
 
-    response = _run(mcp_router.mcp_endpoint(request))
+    response = asyncio.run(mcp_router.mcp_endpoint(request))
     body = json.loads(response.body)
 
     assert response.status_code == 200
@@ -273,7 +269,7 @@ def test_readonly_key_catalog_and_direct_write_are_both_fenced(monkeypatch):
     handler = AsyncMock()
     monkeypatch.setitem(mcp_router._TOOL_HANDLERS, "write_note", handler)
     headers = {"authorization": "Bearer synthetic-readonly"}
-    listed = _run(mcp_router.mcp_endpoint(_FakeRequest({"jsonrpc": "2.0", "id": 1,
+    listed = asyncio.run(mcp_router.mcp_endpoint(_FakeRequest({"jsonrpc": "2.0", "id": 1,
                   "method": "tools/list"}, headers)))
     tools = json.loads(listed.body)["result"]["tools"]
     assert {tool["name"] for tool in tools} == {
@@ -282,7 +278,7 @@ def test_readonly_key_catalog_and_direct_write_are_both_fenced(monkeypatch):
         "list_workspaces", "check_proposal",
     }
     assert all(tool["annotations"]["readOnlyHint"] for tool in tools)
-    called = _run(mcp_router.mcp_endpoint(_FakeRequest({"jsonrpc": "2.0", "id": 2,
+    called = asyncio.run(mcp_router.mcp_endpoint(_FakeRequest({"jsonrpc": "2.0", "id": 2,
                   "method": "tools/call", "params": {"name": "write_note", "arguments": {
                       "title": "Forbidden", "content": "Never persist"}}}, headers)))
     assert json.loads(called.body)["error"]["code"] == -32003
@@ -294,7 +290,7 @@ def test_write_only_key_catalog_exposes_only_write_tool(monkeypatch):
     monkeypatch.setattr(mcp_router, "async_session", _fake_async_session)
     monkeypatch.setattr(mcp_router, "verify_api_key_principal", AsyncMock(return_value=
                         mcp_router.McpPrincipal(uuid4(), frozenset({"write"}))))
-    response = _run(mcp_router.mcp_endpoint(_FakeRequest(
+    response = asyncio.run(mcp_router.mcp_endpoint(_FakeRequest(
         {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
         {"authorization": "Bearer synthetic-writeonly"},
     )))
@@ -315,7 +311,7 @@ def test_invalid_write_note_arguments_are_rejected_before_handler(monkeypatch, a
     handler = AsyncMock()
     monkeypatch.setitem(mcp_router._TOOL_HANDLERS, "write_note", handler)
 
-    response = _run(mcp_router.mcp_endpoint(_FakeRequest({
+    response = asyncio.run(mcp_router.mcp_endpoint(_FakeRequest({
         "jsonrpc": "2.0", "id": 1, "method": "tools/call",
         "params": {"name": "write_note", "arguments": arguments},
     })))
@@ -329,7 +325,7 @@ def test_principal_override_argument_rejected_before_handler(monkeypatch):
     monkeypatch.setattr(mcp_router, "PAD_DEV_MODE", True)
     handler = AsyncMock()
     monkeypatch.setitem(mcp_router._TOOL_HANDLERS, "list_recent", handler)
-    called = _run(mcp_router.mcp_endpoint(_FakeRequest({"jsonrpc": "2.0", "id": 2,
+    called = asyncio.run(mcp_router.mcp_endpoint(_FakeRequest({"jsonrpc": "2.0", "id": 2,
                   "method": "tools/call", "params": {"name": "list_recent", "arguments": {
                       "user_id": str(uuid4())}}})))
     assert json.loads(called.body)["error"]["code"] == -32602

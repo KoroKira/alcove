@@ -78,7 +78,6 @@ class Portal {
   private _updateStatus(status: ConnectionStatus, message?: string) {
     if (this.currentConnectionStatus !== status) {
       this.currentConnectionStatus = status;
-      console.debug(`[alcove] Status changed to: ${status}${message ? ` (${message})` : ''}`);
       if (this.onStatusChange) {
         this.onStatusChange(status, message);
       }
@@ -103,11 +102,9 @@ class Portal {
 
   public connect(): void {
     if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      console.debug('[alcove] Already connected.');
       return;
     }
     if (this.socket && this.socket.readyState === WebSocket.CONNECTING) {
-      console.debug('[alcove] Already connecting.');
       return;
     }
 
@@ -117,7 +114,6 @@ class Portal {
     }
 
     if (!this.shouldBeConnected()) {
-      console.debug('[alcove] Conditions not met for connection.');
       this._updateStatus(this.isPermanentlyDisconnected ? 'Failed' : 'Closed');
       return;
     }
@@ -130,11 +126,9 @@ class Portal {
     }
 
     this._updateStatus(this.reconnectAttemptCount > 0 ? 'Reconnecting' : 'Connecting');
-    console.debug(`[alcove] Attempting to connect to: ${socketUrl}`);
     this.socket = new WebSocket(socketUrl);
 
     this.socket.onopen = () => {
-      console.debug(`[alcove] Connection established for pad: ${this.roomId}`);
       this.isPermanentlyDisconnected = false;
       this.reconnectAttemptCount = 0;
       if (this.reconnectTimeoutId) clearTimeout(this.reconnectTimeoutId);
@@ -162,7 +156,6 @@ class Portal {
     };
 
     this.socket.onclose = (event: CloseEvent) => {
-      console.debug(`[alcove] Connection closed for pad: ${this.roomId}. Code: ${event.code}, Reason: '${event.reason}'`);
       this.socket = null; // Clear the socket instance
 
       const isAbnormalClosure = event.code !== 1000 && event.code !== 1001; // 1000 = Normal, 1001 = Going Away
@@ -180,7 +173,6 @@ class Portal {
           this._updateStatus('Failed', `Max reconnect attempts reached.`);
         } else {
           const delay = INITIAL_RECONNECT_DELAY * Math.pow(2, this.reconnectAttemptCount -1);
-          console.debug(`[alcove] Reconnecting attempt ${this.reconnectAttemptCount}/${MAX_RECONNECT_ATTEMPTS} in ${delay}ms for pad: ${this.roomId}`);
           this._updateStatus('Reconnecting', `Attempt ${this.reconnectAttemptCount}`);
           this.reconnectTimeoutId = setTimeout(() => this.connect(), delay);
         }
@@ -196,7 +188,6 @@ class Portal {
   }
 
   public disconnect(): void {
-    console.debug(`[alcove] Disconnecting from pad: ${this.roomId}`);
     this.isPermanentlyDisconnected = true; // Mark intent to disconnect this session
 
     if (this.reconnectTimeoutId) {
@@ -214,7 +205,7 @@ class Portal {
       // which is now focused on a new connection or a definitive closed state.
       socketToClose.onopen = null;
       socketToClose.onmessage = null;
-      socketToClose.onclose = null; // <--- Key change: prevent our generic onclose
+      socketToClose.onclose = null;
       socketToClose.onerror = null;
 
       // Only attempt to close if it's in a state that can be closed.
@@ -224,8 +215,6 @@ class Portal {
         } catch (e) {
           console.warn(`[alcove] Error while closing socket for pad ${this.roomId}:`, e);
         }
-      } else {
-        console.debug(`[alcove] Socket for pad ${this.roomId} was not OPEN or CONNECTING. Current state: ${socketToClose.readyState}. No explicit close call needed.`);
       }
     }
 
@@ -266,12 +255,10 @@ class Portal {
 
     if (oldShouldBeConnected !== newShouldBeConnected) {
       if (newShouldBeConnected) {
-        console.debug('[alcove] Auth state changed, attempting to connect/reconnect.');
         this.isPermanentlyDisconnected = false; // Allow reconnection attempts if auth is now valid
         this.reconnectAttemptCount = 0; // Reset attempts
         this.connect();
       } else {
-        console.debug('[alcove] Auth state changed, disconnecting.');
         this.disconnect(); // Disconnect if auth conditions no longer met
       }
     }
@@ -302,15 +289,7 @@ class Portal {
       user_id: this.user?.id,
       data: data,
     };
-    if (messagePayload.type != 'pointer_update') {
-      // Type + element count only: logging the payload retains the whole
-      // scene in the console on large pads (issue #55).
-      const elementCount = (data as { elements?: unknown[] } | undefined)?.elements?.length;
-      console.debug(
-        `[alcove] Sending message of type: ${messagePayload.type} for pad ${this.roomId}` +
-        (elementCount !== undefined ? ` (${elementCount} elements)` : ''),
-      );
-    }
+    // Logging the payload retains the whole scene on large pads (issue #55).
     this.sendJsonMessage(messagePayload);
   }
 
@@ -333,7 +312,6 @@ class Portal {
     let elementsToSend = elements;
 
     if (!syncAll) {
-      // Filter elements to send only those that have changed since last broadcast
       elementsToSend = elements.filter(element => {
         const lastBroadcastedVersion = this.broadcastedElementVersions.get(element.id) || -1;
         return element.version > lastBroadcastedVersion;
@@ -343,13 +321,11 @@ class Portal {
     const payload = {
       update_subtype: updateType,
       elements: elementsToSend,
-      // appState: if sending app state changes
     };
 
     if (elementsToSend.length > 0 || syncAll) {
        this.sendMessage('scene_update', payload);
 
-      // Update broadcasted versions for the elements that were actually sent
       elementsToSend.forEach(element => {
         if (element && typeof element.id === 'string' && typeof element.version === 'number') {
           this.broadcastedElementVersions.set(element.id, element.version);

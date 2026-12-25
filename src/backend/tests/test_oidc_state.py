@@ -1,12 +1,10 @@
 import json
 from unittest.mock import AsyncMock
 
-import pytest
 
 from domain.session import Session
 
 
-@pytest.mark.asyncio
 async def test_oidc_state_uses_hashed_key_and_expires_after_ten_minutes():
     redis = type("Redis", (), {"setex": AsyncMock(return_value=True)})()
     session = Session(redis, {})
@@ -28,7 +26,6 @@ async def test_oidc_state_uses_hashed_key_and_expires_after_ten_minutes():
     assert "opaque-state" not in redis.setex.await_args.args[0]
 
 
-@pytest.mark.asyncio
 async def test_oidc_state_is_consumed_once():
     record = json.dumps({
         "session_id": "session-id",

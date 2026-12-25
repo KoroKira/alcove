@@ -155,7 +155,6 @@ class Collab extends PureComponent<CollabProps, CollabState> {
           if (this.lastSentAppState) {
             const changes = this.detectAppStateChanges(this.lastSentAppState, appState);
             if (Object.keys(changes).length > 0) {
-              console.debug('[alcove] AppState changes detected:', changes);
               this.portal.broadcastAppStateUpdate(appState);
               this.lastSentAppState = { ...appState };
             }
@@ -173,13 +172,11 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   private detectAppStateChanges = (oldState: AppState, newState: AppState): Record<string, { old: unknown, new: unknown }> => {
     const changes: Record<string, { old: unknown, new: unknown }> = {};
 
-    // Get all unique keys from both old and new state
     const allKeys = new Set([
       ...Object.keys(oldState),
       ...Object.keys(newState)
     ]);
 
-    // Compare each field dynamically, but exclude collaborators field
     allKeys.forEach(field => {
       if (field === 'collaborators') return;
 
@@ -198,7 +195,6 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   private hasChanged = (oldValue: unknown, newValue: unknown): boolean => {
-    // Handle Maps (like selectedElementIds)
     if (oldValue instanceof Map && newValue instanceof Map) {
       if (oldValue.size !== newValue.size) return true;
       const oldEntries = Array.from(oldValue.entries());
@@ -208,16 +204,13 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       return false;
     }
 
-    // Handle objects with zoom value
     if (typeof oldValue === 'object' && typeof newValue === 'object' && oldValue !== null && newValue !== null) {
-      // Special handling for zoom object
       if ('value' in oldValue && 'value' in newValue) {
         return (oldValue as {value: unknown}).value !== (newValue as {value: unknown}).value;
       }
       return JSON.stringify(oldValue) !== JSON.stringify(newValue);
     }
 
-    // Handle primitives
     return oldValue !== newValue;
   };
 
@@ -245,20 +238,14 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     this.addPointerEventListeners();
     this.addSceneChangeListeners();
 
-    // Initialize lastBroadcastedSceneVersion
     if (this.props.excalidrawAPI) {
       const initialElements = this.props.excalidrawAPI.getSceneElementsIncludingDeleted();
-      // Set initial broadcast version.
       this.lastBroadcastedSceneVersion = getSceneVersion(initialElements);
-      // Also set the initial processed version from local state
       this.setState({ lastProcessedSceneVersion: this.lastBroadcastedSceneVersion });
     }
     if (this.props.isOnline && this.props.padId) {
-      // Potentially call a method to broadcast initial scene if this client is the first or needs to sync
-      // this.broadcastFullSceneUpdate(true); // Example: true for SCENE_INIT
     }
 
-    // Start periodic full sync if enabled
     if (ENABLE_PERIODIC_FULL_SYNC) {
       this.startPeriodicFullSync();
     }
@@ -321,12 +308,10 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
   private startPeriodicFullSync = () => {
     if (this.periodicFullSyncIntervalId !== null) {
-      // Already running
       return;
     }
     this.periodicFullSyncIntervalId = setInterval(() => {
       if (this.props.excalidrawAPI && this.portal.isOpen() && this.props.isOnline) {
-        console.debug('[alcove] Performing periodic full scene sync.');
         const allCurrentElements = this.props.excalidrawAPI.getSceneElementsIncludingDeleted();
         this.portal.broadcastSceneUpdate('SCENE_UPDATE', allCurrentElements, true);
         this.lastBroadcastedSceneVersion = getSceneVersion(allCurrentElements);
@@ -338,10 +323,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     if (this.periodicFullSyncIntervalId !== null) {
       clearInterval(this.periodicFullSyncIntervalId);
       this.periodicFullSyncIntervalId = null;
-      console.debug('[alcove] Stopped periodic full scene sync.');
     }
   };
-
 
   /* Pointer */
 
@@ -418,12 +401,10 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       return;
     }
 
-    // Broadcast AppState update
     if (currentAppState) {
       this.debouncedBroadcastAppState(currentAppState);
     }
 
-    // Broadcast Scene (elements) update
     const allCurrentElements = this.props.excalidrawAPI.getSceneElementsIncludingDeleted();
     const currentSceneVersion = getSceneVersion(allCurrentElements);
 
@@ -432,9 +413,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       return;
     }
 
-    // Handle version initialization (either fresh pad or loading from backend)
     if (this.lastBroadcastedSceneVersion === -1 || this.state.lastProcessedSceneVersion === -1) {
-      // Initialize versions
       this.lastBroadcastedSceneVersion = currentSceneVersion;
       this.setState({ lastProcessedSceneVersion: currentSceneVersion });
 
@@ -444,7 +423,6 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         this.portal.broadcastSceneUpdate('SCENE_UPDATE', allCurrentElements, false);
       }
 
-      // Mark initial load as complete if it was an initial load
       if (this.isInitialLoad) {
         this.isInitialLoad = false;
       }
@@ -517,9 +495,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         this.lastBroadcastedSceneVersion = getSceneVersion(allCurrentElements);
       }
     }
-    // Potentially update UI or take actions based on status
     if (status === 'Failed' || (status === 'Closed' && !this.portal.isOpen())) {
-      // Clear collaborators if connection is definitively lost
       this.setState({ collaborators: new Map() }, () => {
         if (this.updateExcalidrawCollaborators) this.updateExcalidrawCollaborators();
       });
@@ -538,7 +514,6 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     switch (type) {
       case 'user_joined': {
         const username = messageData?.username || senderIdString;
-        console.debug(`[alcove] User joined: ${username}`);
         this.setState(prevState => {
           if (prevState.collaborators.has(senderId) || (this.props.user?.id && senderIdString === this.props.user.id)) return null;
           const newCollaborator: Collaborator = {
@@ -555,7 +530,6 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         break;
       }
       case 'user_left': {
-        console.debug(`[alcove] User left: ${user_id}`);
         this.setState(prevState => {
           if (!prevState.collaborators.has(user_id as SocketId) || (this.props.user?.id && user_id === this.props.user.id)) return null;
           const newCollaborators = new Map(prevState.collaborators);
@@ -591,7 +565,6 @@ class Collab extends PureComponent<CollabProps, CollabState> {
           if (subtype === 'SCENE_INIT' && !this.hasReceivedSceneInit) {
             // Full replacement — server is sending the authoritative saved state for this pad.
             // Do NOT reconcile with stale local elements from a previous pad.
-            console.debug(`[alcove] SCENE_INIT received. Replacing canvas with ${remoteElements.length} elements.`);
             // `commitToHistory` was renamed to `captureUpdate` in newer
             // Excalidraw releases. Cast keeps the old shape working with the
             // current @atyrode fork; revisit when we pin the fork.
@@ -607,7 +580,6 @@ class Collab extends PureComponent<CollabProps, CollabState> {
             // instead of replacing so offline work is kept and remote work
             // is adopted, then push the merged scene back so the server and
             // peers converge on the offline edits too.
-            console.debug(`[alcove] SCENE_INIT received after reconnect. Reconciling ${remoteElements.length} elements with local scene.`);
             const localElements = this.props.excalidrawAPI.getSceneElementsIncludingDeleted();
             const currentAppState = this.props.excalidrawAPI.getAppState();
             const reconciled = reconcileElements(localElements, restoredRemoteElements as Parameters<typeof reconcileElements>[1], currentAppState);
@@ -620,7 +592,6 @@ class Collab extends PureComponent<CollabProps, CollabState> {
             }
           } else {
             // Incremental update — reconcile with current local state
-            console.debug(`[alcove] scene_update received. Elements count: ${remoteElements.length}`);
             const localElements = this.props.excalidrawAPI.getSceneElementsIncludingDeleted();
             const currentAppState = this.props.excalidrawAPI.getAppState();
             // restoreElements returns plain ordered elements; reconcileElements
@@ -641,12 +612,10 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         const collaboratorsList = messageData?.collaboratorsList;
 
         if (collaboratorsList && Array.isArray(collaboratorsList)) {
-          console.debug(`[alcove] Received 'connected' message with ${collaboratorsList.length} collaborators.`);
           this.setState(prevState => {
             const newCollaborators = new Map<SocketId, Collaborator>();
             collaboratorsList.forEach(collabData => {
 
-              console.debug(`[alcove] Collaborator data: ${JSON.stringify(collabData)}`);
               if (collabData.user_id && collabData.user_id !== this.props.user?.id) {
 
                 const newCollaborator: Collaborator = {

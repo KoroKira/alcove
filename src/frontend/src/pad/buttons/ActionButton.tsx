@@ -7,7 +7,6 @@ import './ActionButton.scss';
 import { capture } from '../../lib/posthog';
 import { ExcalidrawElementFactory, PlacementMode } from '../../lib/elementFactory';
 
-// Interface for button settings stored in customData
 interface ButtonSettings {
   target: TargetType;
   codeVariant?: CodeVariant;
@@ -31,17 +30,13 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   const { t } = useTranslation();
   const { workspaceState } = useWorkspace();
   
-  // Parse settings from parent element's customData if available
   const parseElementSettings = (): { 
     target: TargetType | undefined, 
     codeVariant: CodeVariant | undefined, 
     action: ActionType | undefined 
   } => {
-    // If no element or element doesn't have customData with buttonSettings
     if (!element || !element.customData || !element.customData.buttonSettings) {
-      // Check if element has link that starts with !button
       if (element && element.link && (element.link === '!button' || element.link.startsWith('!button/'))) {
-        // For just !button with no parameters, return defaults
         return { 
           target: 'code' as TargetType, 
           codeVariant: 'vscode' as CodeVariant, 
@@ -51,7 +46,6 @@ const ActionButton: React.FC<ActionButtonProps> = ({
       return { target: undefined, codeVariant: undefined, action: undefined };
     }
     
-    // Get settings from customData
     const settings = element.customData.buttonSettings as ButtonSettings;
     return {
       target: settings.target,
@@ -60,7 +54,6 @@ const ActionButton: React.FC<ActionButtonProps> = ({
     };
   };
   
-  // Get settings from element customData if available
   const elementSettings = parseElementSettings();
   
   const [selectedTarget, setSelectedTarget] = useState<TargetType>(
@@ -72,26 +65,21 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   );
   
   const [selectedAction, setSelectedAction] = useState<ActionType>(() => {
-    // First try to use action from customData
     if (elementSettings.action && allowedActions.includes(elementSettings.action)) {
       return elementSettings.action;
     }
-    // Then try to use initialAction prop
     if (initialAction && allowedActions.includes(initialAction)) {
       return initialAction;
     }
-    // Fallback to first allowed action
     return allowedActions[0] || 'embed';
   });
 
-  // Generate button settings object for customData
   const generateButtonSettings = (): ButtonSettings => {
     const settings: ButtonSettings = {
       target: selectedTarget,
       action: selectedAction
     };
     
-    // Add code variant if target is code
     if (selectedTarget === 'code') {
       settings.codeVariant = selectedCodeVariant;
     }
@@ -102,13 +90,10 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   // Use a ref to track the current settings to prevent unnecessary updates
   const currentSettingsRef = useRef<ButtonSettings | null>(null);
 
-  // Update the parent element's customData when settings change
   const updateParentElementSettings = () => {
-    // Only update the settings if settings are enabled
     if (settingsEnabled && element && excalidrawAPI) {
       const newSettings = generateButtonSettings();
       
-      // Check if settings have changed
       const currentSettings = element.customData?.buttonSettings;
       const settingsChanged = !currentSettings || 
         currentSettings.target !== newSettings.target ||
@@ -116,16 +101,12 @@ const ActionButton: React.FC<ActionButtonProps> = ({
         currentSettings.action !== newSettings.action;
       
       if (settingsChanged) {
-        // Update our ref to the new settings
         currentSettingsRef.current = newSettings;
         
-        // Get all elements from the scene
         const elements = excalidrawAPI.getSceneElementsIncludingDeleted();
         
-        // Find and update the parent element
         const updatedElements = elements.map((el: { id: string; customData?: Record<string, unknown> }) => {
           if (el.id === element.id) {
-            // Create a new customData object with the updated buttonSettings
             const customData = {
               ...(el.customData || {}),
               buttonSettings: newSettings
@@ -136,7 +117,6 @@ const ActionButton: React.FC<ActionButtonProps> = ({
           return el;
         });
         
-        // Update the scene with the modified elements
         excalidrawAPI.updateScene({
           elements: updatedElements
         });
@@ -151,14 +131,12 @@ const ActionButton: React.FC<ActionButtonProps> = ({
     if (element) {
       const currentSettings = element.customData?.buttonSettings;
       
-      // If the element has customData with buttonSettings and it's different from our ref
       if (currentSettings && 
           (!currentSettingsRef.current || 
            currentSettings.target !== currentSettingsRef.current.target ||
            currentSettings.codeVariant !== currentSettingsRef.current.codeVariant ||
            currentSettings.action !== currentSettingsRef.current.action)) {
         
-        // Only update state if we have valid settings from customData
         if (currentSettings.target) {
           setSelectedTarget(currentSettings.target);
           
@@ -172,14 +150,12 @@ const ActionButton: React.FC<ActionButtonProps> = ({
         }
       }
       
-      // Always update the current settings ref
       currentSettingsRef.current = currentSettings || generateButtonSettings();
     } else {
       currentSettingsRef.current = generateButtonSettings();
     }
   }, [element, element?.customData, allowedActions]);
 
-  
   useEffect(() => {
     
     if (selectedTarget === 'terminal' && selectedAction === 'magnet') {
@@ -189,8 +165,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
         setSelectedAction(nonDesktopAction);
       }
     }
-    
-    
+
     if (selectedTarget === 'code' && selectedCodeVariant === 'cursor' && selectedAction !== 'magnet') {
       
       if (allowedActions.includes('magnet')) {
@@ -243,7 +218,6 @@ const ActionButton: React.FC<ActionButtonProps> = ({
     };
   }, []);
   
-  // Get the appropriate action icon component based on the selected action
   const getActionIcon = () => {
     switch (selectedAction) {
       case 'embed':
@@ -279,8 +253,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
     
     return { mainText: `${targetName}`, actionText };
   };
-  
-  
+
   const getCodeUrl = () => {
     if (!workspaceState) {
       return '';
@@ -291,7 +264,6 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   
   // Placement logic has been moved to ExcalidrawElementFactory.placeInScene
 
-  
   const executeAction = () => {
     capture('action_button_clicked', {
       target: selectedTarget,
@@ -300,20 +272,16 @@ const ActionButton: React.FC<ActionButtonProps> = ({
     });
     
     if (selectedAction === 'embed') {
-      // Use the excalidrawAPI prop passed to the component
       if (!excalidrawAPI) {
         console.error('Excalidraw API not available from props');
         return;
       }
       
-      // Determine the link to use
       let link: string;
       
       if (selectedTarget === 'terminal') {
-        // For terminal, use the !terminal embed link
         link = '!terminal';
       } else {
-        // For code, use the code URL
         const codeUrl = getCodeUrl();
         if (!codeUrl) {
           console.error('Could not determine URL for embedding');
@@ -322,42 +290,34 @@ const ActionButton: React.FC<ActionButtonProps> = ({
         link = codeUrl;
       }
       
-      // Create element directly with ExcalidrawElementFactory
       const newElement = ExcalidrawElementFactory.createEmbeddableElement({
         link,
         width: 600,
         height: 400,
       });
       
-      // Place the element in the scene
       ExcalidrawElementFactory.placeInScene(newElement, excalidrawAPI, {
         mode: PlacementMode.NEAR_VIEWPORT_CENTER,
         bufferPercentage: 10,
         scrollToView: true
       });
-      
-      console.debug(`[alcove] Embedded ${selectedTarget}`);
-      
+
     } else if (selectedAction === 'open-tab') {
       if (selectedTarget === 'terminal') {
-        // For terminal, open the terminal URL in a new tab
         if (!workspaceState) {
           console.error('Workspace state not available for opening terminal in tab');
           return;
         }
         
         const terminalUrl = `${workspaceState.base_url}/@${workspaceState.username}/${workspaceState.name}.${workspaceState.agent}/terminal`;
-        console.debug(`[alcove] Opening terminal in new tab: ${terminalUrl}`);
         window.open(terminalUrl, '_blank');
       } else {
-        // For code, open the code URL in a new tab
         const codeUrl = getCodeUrl();
         if (!codeUrl) {
           console.error('Could not determine URL for opening in tab');
           return;
         }
         
-        console.debug(`[alcove] Opening ${selectedTarget} in new tab: ${codeUrl}`);
         window.open(codeUrl, '_blank');
       }
     } else if (selectedAction === 'magnet') {
@@ -377,13 +337,11 @@ const ActionButton: React.FC<ActionButtonProps> = ({
       } else if (selectedTarget === 'code') {
         const prefix = selectedCodeVariant === 'cursor' ? 'cursor' : 'vscode';
         const magnetLink = `${prefix}://coder.coder-remote/open?owner=${owner}&workspace=${workspace}&url=${url}&token=&openRecent=true&agent=${agent}`;
-        console.debug(`[alcove] Opening ${selectedCodeVariant} desktop app with magnet link: ${magnetLink}`);
         window.open(magnetLink, '_blank');
       }
     }
   };
-  
-  
+
   const isTabSelected = (tabType: string, value: string) => {
     if (tabType === 'target') {
       return selectedTarget === value;
@@ -395,7 +353,6 @@ const ActionButton: React.FC<ActionButtonProps> = ({
     return false;
   };
 
-  
   const handleTabClick = (tabType: string, value: string) => {
     if (tabType === 'target') {
       setSelectedTarget(value as TargetType);
@@ -406,7 +363,6 @@ const ActionButton: React.FC<ActionButtonProps> = ({
     }
   };
 
-  
   const toggleOptions = (e: React.MouseEvent) => {
     e.stopPropagation(); 
     const newShowOptions = !showOptions;
@@ -417,10 +373,8 @@ const ActionButton: React.FC<ActionButtonProps> = ({
     }
   };
 
-  // Apply custom background color if provided
   const buttonStyle = backgroundColor ? { backgroundColor } : {};
 
-  // Get the appropriate BEM modifier class based on the selected target and code variant
   const getTypeClassName = () => {
     if (selectedTarget === 'terminal') {
       return 'action-button__wrapper--terminal';
@@ -521,8 +475,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
             if (selectedTarget === 'terminal' && action === 'magnet') {
               return null;
             }
-            
-            
+
             if (selectedTarget === 'code' && selectedCodeVariant === 'cursor' && action !== 'magnet') {
               return null;
             }

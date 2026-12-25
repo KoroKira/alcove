@@ -12,7 +12,7 @@
  * live-only; answers persisted before provenance existed reload with an
  * explicit "details not recorded" marking instead of invented metadata.
  */
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Plus, MessageSquare, Trash2, Pencil, Search } from 'lucide-react';
 import { useOllamaModels, isEmbeddingModel, pickChatModel } from '../hooks/useOllama';

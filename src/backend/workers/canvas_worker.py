@@ -8,7 +8,6 @@ import time
 from dataclasses import dataclass, field
 from typing import Dict, Any, List, Optional, Tuple, Set
 from uuid import UUID
-from datetime import datetime
 
 from database.database import async_session
 from domain.json_types import JsonObject
@@ -129,7 +128,6 @@ class CanvasWorker:
     
     async def stop(self) -> None:
         """Stop the worker and all pad processing tasks."""
-        print(f"Stopping Canvas worker {self.worker_id[:8]}")
         
         for pad_id in list(self._active_pads):
             await self.stop_processing_pad(pad_id, graceful=True)
@@ -141,9 +139,7 @@ class CanvasWorker:
         """Start processing updates for a specific pad."""
         if pad_id in self._active_pads:
             return True  # Already processing
-            
-        print(f"Worker {self.worker_id[:8]} starting to process pad {pad_id}")
-        
+
         # Add to active pads and start task
         self._active_pads.add(pad_id)
         task = asyncio.create_task(self._process_pad_updates(pad_id))
@@ -183,7 +179,6 @@ class CanvasWorker:
         if not was_active and pad_id not in self._states:
             return
 
-        print(f"Worker {self.worker_id[:8]} stopping processing for pad {pad_id} {'gracefully' if graceful else ''}")
         self._active_pads.discard(pad_id)
 
         if pad_id in self._periodic_save_tasks:
@@ -199,9 +194,8 @@ class CanvasWorker:
             if graceful:
                 try:
                     await asyncio.wait_for(task, timeout=10.0)
-                    print(f"Gracefully stopped processing for pad {pad_id}")
                 except asyncio.TimeoutError:
-                    print(f"Timeout waiting for graceful shutdown of pad {pad_id}, forcing cancellation")
+                    logger.warning("Timeout waiting for graceful shutdown of pad %s, forcing cancellation", pad_id)
                     task.cancel()
                     try:
                         await task
@@ -217,7 +211,7 @@ class CanvasWorker:
                     pass
 
         if graceful:
-            await self._save_pad(pad_id)
+            await self.save_pad(pad_id)
         self._drop_state(pad_id)
         self._state_locks.pop(pad_id, None)
 
@@ -235,14 +229,12 @@ class CanvasWorker:
                     # Only clear if this worker is actually assigned to the pad
                     pad.worker_id = None
                     await pad.cache()
-                    print(f"Released worker assignment for pad {pad_id}")
             
             # Clean up the in-memory tracking
             self._last_processed_ids.pop(pad_id, None)
-            print(f"Cleaned up in-memory tracking for pad {pad_id}")
             
         except Exception as e:
-            print(f"Error releasing worker assignment for pad {pad_id}: {e}")
+            logger.error("Error releasing worker assignment for pad %s: %s", pad_id, e)
     
     async def _process_pad_updates(self, pad_id: UUID) -> None:
         """Process updates for a specific pad."""
@@ -272,15 +264,14 @@ class CanvasWorker:
                             # Update last processed ID in memory
                             self._last_processed_ids[pad_id] = message_id.decode() if isinstance(message_id, bytes) else message_id
                         except Exception as e:
-                            print(f"Error processing message for pad {pad_id}: {e}")
+                            logger.error("Error processing message for pad %s: %s", pad_id, e)
                             
                         # Update last ID
                         last_id = message_id
                 except asyncio.CancelledError:
-                    print(f"Processing task for pad {pad_id} was cancelled")
                     raise
                 except Exception as e:
-                    print(f"Error reading stream for pad {pad_id}: {e}")
+                    logger.error("Error reading stream for pad %s: %s", pad_id, e)
                     await asyncio.sleep(1)
             
             # Graceful shutdown: process any remaining messages before exiting
@@ -290,7 +281,6 @@ class CanvasWorker:
                 
                 if streams:
                     stream_name, stream_messages = streams[0]
-                    print(f"Processing {len(stream_messages)} remaining messages for pad {pad_id}")
                     
                     for message_id, message_data in stream_messages:
                         try:
@@ -298,15 +288,13 @@ class CanvasWorker:
                             # Update last processed ID for final messages too
                             self._last_processed_ids[pad_id] = message_id.decode() if isinstance(message_id, bytes) else message_id
                         except Exception as e:
-                            print(f"Error processing final message for pad {pad_id}: {e}")
+                            logger.error("Error processing final message for pad %s: %s", pad_id, e)
                     
             except Exception as e:
-                print(f"Error processing remaining messages for pad {pad_id}: {e}")
+                logger.error("Error processing remaining messages for pad %s: %s", pad_id, e)
                 
         except asyncio.CancelledError:
-            print(f"Processing task for pad {pad_id} was cancelled")
-        finally:
-            print(f"Stopped processing updates for pad {pad_id}")
+            logger.debug("Processing task for pad %s was cancelled", pad_id)
     
     async def _process_message(self, pad_id: UUID, message_id: bytes, message_data: Dict[bytes, bytes]) -> None:
         """Process a message from the Redis stream."""
@@ -509,7 +497,7 @@ class CanvasWorker:
         try:
             pad, state = await self._get_pad_state(pad_id)
             if not pad:
-                print(f"Pad {pad_id} not found for scene update")
+                logger.warning("Pad %s not found for scene update", pad_id)
                 return
 
             client_elements = data.get("elements", [])
@@ -589,7 +577,7 @@ class CanvasWorker:
                     await pad.cache()
 
         except Exception as e:
-            print(f"Error handling scene update for pad {pad_id}: {e}")
+            logger.error("Error handling scene update for pad %s: %s", pad_id, e)
 
     async def handle_appstate_update(
         self,
@@ -612,7 +600,7 @@ class CanvasWorker:
 
             pad, state = await self._get_pad_state(pad_id)
             if not pad:
-                print(f"Pad {pad_id} not found for appstate update")
+                logger.warning("Pad %s not found for appstate update", pad_id)
                 return
 
             # Update the user's appState (last writer wins - replace entirely)
@@ -639,7 +627,7 @@ class CanvasWorker:
                 await pad.cache()
 
         except Exception as e:
-            print(f"Error handling appstate update for pad {pad_id}, user {user_id}: {e}")
+            logger.error("Error handling appstate update for pad %s, user %s: %s", pad_id, user_id, e)
 
     async def _periodic_save_to_db(self, pad_id: UUID) -> None:
         """Periodically save pad data to database every 5 minutes."""
@@ -649,7 +637,7 @@ class CanvasWorker:
                 
                 # Only save if pad is still active
                 if pad_id in self._active_pads:
-                    await self._save_pad(pad_id)
+                    await self.save_pad(pad_id)
                     # Bound RAM: an idle, clean in-memory copy is
                     # dropped; the next message reloads it.
                     state = self._states.get(pad_id)
@@ -661,15 +649,11 @@ class CanvasWorker:
                         self._drop_state(pad_id)
                     
         except asyncio.CancelledError:
-            print(f"Periodic save task for pad {pad_id} was cancelled")
+            logger.debug("Periodic save task for pad %s was cancelled", pad_id)
         except Exception as e:
-            print(f"Error in periodic save for pad {pad_id}: {e}")
+            logger.error("Error in periodic save for pad %s: %s", pad_id, e)
     
     async def save_pad(self, pad_id: UUID) -> bool:
-        """Public alias for immediate pad save (e.g. on WebSocket disconnect)."""
-        return await self._save_pad(pad_id)
-
-    async def _save_pad(self, pad_id: UUID) -> bool:
         """Save pad data using the Pad domain class.
 
         Flushes the in-memory state to the cache first so the load

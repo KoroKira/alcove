@@ -11,7 +11,7 @@
  * Rendered instead of the full app (see index.tsx): no canvas, no sidebar,
  * just the capture — fast on mobile, where share targets land.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookmarkPlus, Check, ExternalLink, Link2, Loader2 } from 'lucide-react';
 import { apiFetch, apiV1, type ApiCaptureRequest, type ApiCaptureResult } from '../api/client';

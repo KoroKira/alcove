@@ -1,26 +1,3 @@
-/**
- * Creates a debounced version of a function that delays its execution until after
- * the specified timeout has elapsed since the last time it was invoked.
- * 
- * @template T - The type of arguments the function accepts
- * @param {(...args: T) => void} fn - The function to debounce
- * @param {number} delayMs - The number of milliseconds to delay
- * @returns {DebouncedFunction<T>} A debounced version of the input function with additional methods
- * 
- * @example
- * // Basic usage
- * const debouncedSearch = debounce((query: string) => {
- *   searchAPI(query);
- * }, 300);
- * 
- * // Using the flush method to force execution
- * const debouncedSave = debounce(saveData, 500);
- * debouncedSave(formData);
- * // Later, if you need to force immediate execution:
- * debouncedSave.flush();
- */
-
-// Define the interface for the debounced function
 export interface DebouncedFunction<T extends unknown[]> {
   (...args: T): void;
   /**

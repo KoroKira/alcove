@@ -1,4 +1,4 @@
-import React, { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Youtube, ExternalLink, ChevronDown, ChevronUp, RefreshCw, Loader2 } from 'lucide-react';
 import type { VideoMeta } from '../lib/videoMeta';

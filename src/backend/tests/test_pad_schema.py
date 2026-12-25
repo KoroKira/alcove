@@ -339,7 +339,6 @@ def test_write_service_maps_rejection_to_422():
     assert excinfo.value.details["issues"][0]["path"] == "columns"
 
 
-@pytest.mark.asyncio
 async def test_legacy_save_maps_rejection_to_422():
     from types import SimpleNamespace
 
@@ -358,7 +357,6 @@ async def test_legacy_save_maps_rejection_to_422():
 
 
 
-@pytest.mark.asyncio
 async def test_canvas_worker_drops_malformed_scene_update(monkeypatch):
     """Fire-and-forget path: no 422 possible, malformed update is
     dropped and stored data left untouched."""

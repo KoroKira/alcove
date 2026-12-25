@@ -32,10 +32,6 @@ def _load_cli_module():
 cli = _load_cli_module()
 
 
-def _run(coro):
-    return asyncio.run(coro)
-
-
 def _fake_async_session_factory(session):
     @contextlib.asynccontextmanager
     async def _factory():
@@ -69,19 +65,19 @@ def test_help_runs_and_lists_all_subcommands():
 def test_resolve_owner_id_raises_for_unknown_email():
     session = _session_with_scalars([])
     with pytest.raises(SystemExit, match="No user with email"):
-        _run(cli._resolve_owner_id(session, "nobody@example.invalid"))
+        asyncio.run(cli._resolve_owner_id(session, "nobody@example.invalid"))
 
 
 def test_resolve_owner_id_raises_for_ambiguous_email():
     session = _session_with_scalars([uuid4(), uuid4()])
     with pytest.raises(SystemExit, match="ambiguous"):
-        _run(cli._resolve_owner_id(session, "shared@example.invalid"))
+        asyncio.run(cli._resolve_owner_id(session, "shared@example.invalid"))
 
 
 def test_resolve_owner_id_returns_the_single_match():
     owner = uuid4()
     session = _session_with_scalars([owner])
-    assert _run(cli._resolve_owner_id(session, "owner@example.invalid")) == owner
+    assert asyncio.run(cli._resolve_owner_id(session, "owner@example.invalid")) == owner
 
 
 # ── create / rotate : one-time-display warning, never leak secret_hash ─────
@@ -94,7 +90,7 @@ def test_create_writes_private_token_and_never_prints_secret(monkeypatch, capsys
     monkeypatch.setattr(cli, "create_api_key", AsyncMock(return_value=("amk_abc123_secret", row)))
 
     token_file = tmp_path / "fresh.token"
-    _run(cli.cmd_create(SimpleNamespace(email="x@example.invalid", name="hub-bot", expires_days=None,
+    asyncio.run(cli.cmd_create(SimpleNamespace(email="x@example.invalid", name="hub-bot", expires_days=None,
                                        scope=None, token_file=str(token_file))))
 
     output = capsys.readouterr().out
@@ -111,7 +107,7 @@ def test_rotate_keeps_token_out_of_stdout_and_hash_out_of_file(monkeypatch, caps
     monkeypatch.setattr(cli, "rotate_api_key", AsyncMock(return_value=("amk_new123_secret", new_row)))
 
     token_file = tmp_path / "rotated.token"
-    _run(cli.cmd_rotate(SimpleNamespace(public_id="old123", token_file=str(token_file))))
+    asyncio.run(cli.cmd_rotate(SimpleNamespace(public_id="old123", token_file=str(token_file))))
 
     output = capsys.readouterr().out
     assert "revoked" in output.lower()
@@ -127,7 +123,7 @@ def test_rotate_reports_not_found_and_removes_empty_token_file(monkeypatch, tmp_
 
     token_file = tmp_path / "absent.token"
     with pytest.raises(SystemExit, match="not found or already revoked"):
-        _run(cli.cmd_rotate(SimpleNamespace(public_id="unknown", token_file=str(token_file))))
+        asyncio.run(cli.cmd_rotate(SimpleNamespace(public_id="unknown", token_file=str(token_file))))
     assert not token_file.exists()
 
 
@@ -140,7 +136,7 @@ def test_existing_token_file_or_symlink_is_never_overwritten_or_minted(monkeypat
     link.symlink_to(existing)
     for path in (existing, link):
         with pytest.raises(SystemExit, match="never overwritten"):
-            _run(cli.cmd_create(SimpleNamespace(token_file=str(path))))
+            asyncio.run(cli.cmd_create(SimpleNamespace(token_file=str(path))))
     assert existing.read_text() == "Preserve existing credential"
     mint.assert_not_called()
 
@@ -166,7 +162,7 @@ def test_list_output_never_contains_secret_hash(monkeypatch, capsys):
     monkeypatch.setattr(cli, "async_session", _fake_async_session_factory(session))
     monkeypatch.setattr(cli, "_resolve_owner_id", AsyncMock(return_value=owner))
 
-    _run(cli.cmd_list(SimpleNamespace(email="x@example.invalid")))
+    asyncio.run(cli.cmd_list(SimpleNamespace(email="x@example.invalid")))
 
     output = capsys.readouterr().out
     assert "SENSITIVE_HASH_VALUE" not in output

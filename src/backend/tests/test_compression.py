@@ -183,7 +183,7 @@ def _static_client(tmp_path, *, with_br=True, with_gz=True):
     decode it, so br tests assert headers + raw marker via a manual
     transport read (client.get with Accept-Encoding br returns the
     marker bytes untouched only if httpx cannot decode — it raises
-    instead). Use ``_raw_get`` below for wire-level assertions.
+    instead). Use ``_wire_get`` below for wire-level assertions.
     """
     from main import FrontendStaticFiles
 

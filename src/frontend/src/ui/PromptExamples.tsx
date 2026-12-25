@@ -1,4 +1,3 @@
-import React from 'react';
 import { CornerDownLeft } from 'lucide-react';
 import './PromptExamples.scss';
 

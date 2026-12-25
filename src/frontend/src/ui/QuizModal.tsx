@@ -6,7 +6,7 @@
  * a wrong answer resurfaces tomorrow, a kept correct one is scheduled
  * as Good. Discarding everything keeps the quiz a pure self-check.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useModalKeyboard } from '../hooks/useModalKeyboard';
 import { useTranslation } from 'react-i18next';
 import { X, Eye, Check, RotateCcw } from 'lucide-react';

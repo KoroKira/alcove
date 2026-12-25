@@ -16,7 +16,7 @@
  * Generation is best-effort: without a local model, backend tags/folder
  * still show and the questions section says so honestly.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, FolderOpen, Inbox, Loader2, Tag, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
