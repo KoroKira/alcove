@@ -149,6 +149,13 @@ const agentJournalScss = readFileSync(join(frontend, 'src/ui/AgentJournal.scss')
 if (!/&__entry \{[\s\S]*?a \{[\s\S]*?min-height: 44px/.test(agentJournalScss)) {
   violations.push('src/ui/AgentJournal.scss: phone journal pad link must keep min-height: 44px (#117)');
 }
+// Task-list checkbox (#117 audit 2026-12-25, second sweep): the
+// markdown checkbox in the document preview measured 13x13px on
+// phones and tapping the task text did not toggle it. The phone
+// 44x44px hit-area rule in _responsive.scss must stay.
+if (!responsive.includes('.document-pad__preview input[type="checkbox"]')) {
+  violations.push('src/css/_responsive.scss: phone document-preview task checkbox must keep its 44px hit area (#117)');
+}
 const indexHtml = readFileSync(join(frontend, 'index.html'), 'utf8');
 if (/maximum-scale|user-scalable\s*=\s*no/.test(indexHtml)) {
   violations.push('index.html: viewport must not disable pinch zoom (maximum-scale / user-scalable=no)');
