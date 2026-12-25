@@ -131,6 +131,13 @@ const graphScss = readFileSync(join(frontend, 'src/ui/GraphView.scss'), 'utf8');
 if (!graphScss.includes('.graph-header__title small')) {
   violations.push('src/ui/GraphView.scss: phone graph title/stats must stay stacked with ellipsized stats (#117)');
 }
+// Onboarding step (#30 zh-CN audit 2026-12-25): width:100% plus 24px
+// side padding overflowed 390px phones by 48px (content-box), text
+// flush to both edges in every language.
+const onboardingScss = readFileSync(join(frontend, 'src/ui/Onboarding.scss'), 'utf8');
+if (!/\.onboarding__step \{[^}]*box-sizing: border-box/.test(onboardingScss)) {
+  violations.push('src/ui/Onboarding.scss: .onboarding__step must keep box-sizing: border-box (390px overflow, #30)');
+}
 const indexHtml = readFileSync(join(frontend, 'index.html'), 'utf8');
 if (/maximum-scale|user-scalable\s*=\s*no/.test(indexHtml)) {
   violations.push('index.html: viewport must not disable pinch zoom (maximum-scale / user-scalable=no)');
