@@ -1407,7 +1407,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         node.innerHTML = svg;
         node.classList.add('mermaid-rendered');
       } catch (e) {
-        node.innerHTML = `<pre class="mermaid-error">${e instanceof Error ? e.message : e}</pre>`;
+        node.innerHTML = `<pre class="mermaid-error">${escapeHtmlText(e instanceof Error ? e.message : String(e))}</pre>`;
       }
       });
     }).catch(() => undefined);
@@ -1442,7 +1442,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       node.innerHTML = `
         <label class="habit-tracker__label">
           <input class="habit-tracker__check" type="checkbox" ${todayDone ? 'checked' : ''} data-habit-name="${encodeURIComponent(name)}" data-habit-date="${todayStr}" />
-          <span class="habit-tracker__name">${name}</span>
+          <span class="habit-tracker__name">${escapeHtmlText(name)}</span>
         </label>
         <div class="habit-tracker__grid">${dots}</div>
       `;
@@ -1515,8 +1515,8 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
             </div>
             ${!isDue && card.n > 0 ? `<div class="flashdeck__next-due">${t('documentPad.flashNextDue', { count: card.due - today() })}</div>` : ''}
             <div class="flashdeck__card${flipped ? ' flashdeck__card--flipped' : ''}">
-              <div class="flashdeck__front"><span class="flashdeck__label">Q</span><div class="flashdeck__text">${q}</div></div>
-              <div class="flashdeck__back"><span class="flashdeck__label">A</span><div class="flashdeck__text">${a}</div></div>
+              <div class="flashdeck__front"><span class="flashdeck__label">Q</span><div class="flashdeck__text">${escapeHtmlText(q)}</div></div>
+              <div class="flashdeck__back"><span class="flashdeck__label">A</span><div class="flashdeck__text">${escapeHtmlText(a)}</div></div>
             </div>
             ${flipped ? `
               <div class="flashdeck__actions">

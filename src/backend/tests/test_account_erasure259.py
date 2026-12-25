@@ -287,3 +287,86 @@ def test_erasure_end_to_end(env):
             assert "alice@example.test" not in str(rows), table
 
     asyncio.run(check())
+
+
+@pytest.mark.integration
+async def test_erasure_shared_pad_in_solo_workspace_postgres(
+    integration_session,
+):
+    """#434: a pad shared with a non-member of the departing user's
+    solo workspace is transferred to that member, but it used to stay
+    homed in the solo workspace that erasure then deletes.
+    pads.workspace_id is ON DELETE RESTRICT, so on real PostgreSQL
+    the whole erasure died with an IntegrityError (500, nothing
+    erased). The SQLite fixture above has no FK and cannot see it.
+    """
+    from sqlalchemy import select
+
+    from application.account_erasure import erase_account
+    from database.models import PadStore, UserStore
+
+    alice, bob = uuid4(), uuid4()
+    alice_ws, bob_ws, pad_id = uuid4(), uuid4(), uuid4()
+    session = integration_session
+    for uid, name in [(alice, "alice434"), (bob, "bob434")]:
+        session.add(UserStore(
+            id=uid, username=f"{name}-{uid.hex[:8]}",
+            email=f"{uid}@example.test"))
+    await session.flush()
+    session.add_all([
+        WorkspaceStore(id=alice_ws, name="Alice solo", owner_id=alice,
+                       is_default=True),
+        WorkspaceStore(id=bob_ws, name="Bob perso", owner_id=bob,
+                       is_default=True),
+    ])
+    await session.flush()
+    session.add_all([
+        WorkspaceMemberStore(workspace_id=alice_ws, user_id=alice,
+                             role="owner"),
+        WorkspaceMemberStore(workspace_id=bob_ws, user_id=bob,
+                             role="owner"),
+    ])
+    await session.flush()
+    session.add(PadStore(
+        id=pad_id, owner_id=alice, workspace_id=alice_ws,
+        display_name="Shared from solo", data={"content": "x"},
+        sharing_policy="private", whitelist=[]))
+    await session.flush()
+    session.add_all([
+        PadMemberStore(pad_id=pad_id, user_id=alice, role="owner"),
+        PadMemberStore(pad_id=pad_id, user_id=bob, role="editor"),
+    ])
+    await session.commit()
+
+    try:
+        report = await erase_account(session, alice)
+        await session.commit()
+        assert report["pads_transferred"] == 1
+        assert report["workspaces_deleted"] == 1
+        pad = (await session.execute(
+            select(PadStore.owner_id, PadStore.workspace_id)
+            .where(PadStore.id == pad_id))).one()
+        # Transferred to Bob and re-homed into Bob's default workspace;
+        # Alice and her solo workspace are gone.
+        assert pad.owner_id == bob
+        assert pad.workspace_id == bob_ws
+        assert (await session.execute(
+            select(UserStore.id).where(UserStore.id == alice)
+        )).scalar_one_or_none() is None
+        assert (await session.execute(
+            select(WorkspaceStore.id).where(WorkspaceStore.id == alice_ws)
+        )).scalar_one_or_none() is None
+    finally:
+        await session.rollback()
+        from sqlalchemy import delete as sa_delete
+        await session.execute(sa_delete(PadMemberStore).where(
+            PadMemberStore.pad_id == pad_id))
+        await session.execute(sa_delete(PadStore).where(
+            PadStore.id == pad_id))
+        await session.execute(sa_delete(WorkspaceMemberStore).where(
+            WorkspaceMemberStore.workspace_id.in_([alice_ws, bob_ws])))
+        await session.execute(sa_delete(WorkspaceStore).where(
+            WorkspaceStore.id.in_([alice_ws, bob_ws])))
+        await session.execute(sa_delete(UserStore).where(
+            UserStore.id.in_([alice, bob])))
+        await session.commit()
