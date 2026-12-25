@@ -173,6 +173,9 @@ class PreviewsResponse(TypedDict):
     # pad in scope, so a bounded (?ids=) caller still gets the global
     # empty/ready filter without every excerpt. See get_document_previews.
     empty_all: NotRequired[List[str]]
+    # Only with ?include_empty=1: True when empty_all was capped at
+    # PREVIEWS_EMPTY_MAX_ROWS oldest empties and more exist.
+    empty_truncated: NotRequired[bool]
     # True only for the legacy no-ids form when more readable pads
     # exist than PREVIEWS_LEGACY_MAX_ROWS: the response then holds the
     # oldest that many pads and the caller must switch to ?ids= for
@@ -191,6 +194,13 @@ PREVIEWS_MAX_IDS = 200
 # ``truncated: true`` when more exist; results at or below the cap are
 # byte-identical to before.
 PREVIEWS_LEGACY_MAX_ROWS = 1000
+
+# include_empty cap (2026-12-24): empty_all used to ship every empty
+# pad id in scope, O(empty pads), and loaded every non-document's
+# data to decide. Capped at the oldest this many, empty_truncated
+# says whether more exist; below the cap the response is unchanged
+# apart from the new flag.
+PREVIEWS_EMPTY_MAX_ROWS = 1000
 
 
 def _parse_preview_ids(ids: Optional[str]) -> Optional[List[UUID]]:
@@ -1591,12 +1601,11 @@ async def get_document_previews(
         "summaries": summaries, "truncated": truncated,
     }
     if include_empty:
-        payload["empty_all"] = [
-            str(pad_id)
-            for pad_id in await service.list_accessible_empty_pad_ids(
-                user.id, workspace_id=scope
-            )
-        ]
+        empty_ids, empty_truncated = await service.list_accessible_empty_pad_ids(
+            user.id, workspace_id=scope, limit=PREVIEWS_EMPTY_MAX_ROWS
+        )
+        payload["empty_all"] = [str(pad_id) for pad_id in empty_ids]
+        payload["empty_truncated"] = empty_truncated
     return payload
 
 
