@@ -354,3 +354,102 @@ def test_theme_pin_migration_upgrade_downgrade_roundtrip():
             assert "graph_theme_pins" not in inspect(conn).get_table_names(
                 schema="pad_ws")
             mig.downgrade()  # idempotent
+
+
+@pytest.mark.integration
+async def test_theme_overview_overlapping_grants_counted_once(
+        integration_session):
+    """Partitioned readable branches (#343): a pad readable through
+    several grants at once (own+public, public+member, member+folder,
+    folder+whitelist, expired member+folder) counts exactly once in
+    the totals and theme counts; expired-only and private pads of
+    another owner count never."""
+    from application.pads import PadQueryService
+    from database.models.pad_member_model import PadMemberStore
+    from database.models.pad_model import PadStore
+    from database.models.sharing_model import FolderMemberStore
+    from database.models.user_model import UserStore
+    from database.models.workspace_model import (
+        WorkspaceMemberStore,
+        WorkspaceStore,
+    )
+
+    owner, other, ws = uuid4(), uuid4(), uuid4()
+    suffix = owner.hex[:8]
+    past = datetime(2020, 1, 1, tzinfo=timezone.utc)
+    integration_session.add_all([
+        UserStore(id=owner, username=f"overlap-{suffix}",
+                  email=f"overlap-{suffix}@example.test"),
+        UserStore(id=other, username=f"overlap-o-{suffix}",
+                  email=f"overlap-o-{suffix}@example.test"),
+    ])
+    await integration_session.flush()
+    integration_session.add(WorkspaceStore(
+        id=ws, name=f"OVERLAP {suffix}", owner_id=owner, is_default=False))
+    await integration_session.flush()
+    integration_session.add(WorkspaceMemberStore(
+        id=uuid4(), workspace_id=ws, user_id=owner, role="owner"))
+    # Folder grant: owner's view into other's "partage" folder.
+    integration_session.add(FolderMemberStore(
+        id=uuid4(), owner_id=other, folder="partage", user_id=owner,
+        role="viewer"))
+    await integration_session.flush()
+
+    base = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    minute = 0
+
+    def add(name, *, owner_id=None, tags=(), terms=(), **extra):
+        nonlocal minute
+        minute += 1
+        pad = PadStore(
+            id=uuid4(), owner_id=owner_id or owner, display_name=name,
+            data={"content": f"texte {name}", "format": "markdown"},
+            sharing_policy=extra.pop("sharing_policy", "private"),
+            whitelist=extra.pop("whitelist", []), pad_type="document",
+            tags=list(tags), content_terms=list(terms), workspace_id=ws,
+            created_at=base + timedelta(minutes=minute),
+            updated_at=base + timedelta(minutes=minute), **extra,
+        )
+        integration_session.add(pad)
+        return pad
+
+    def grant(pad, *, expires_at=None):
+        integration_session.add(PadMemberStore(
+            id=uuid4(), pad_id=pad.id, user_id=owner, role="viewer",
+            expires_at=expires_at))
+
+    add("propre", tags=["alpha"], terms=["un"])
+    add("propre public", tags=["alpha"], sharing_policy="public")
+    public_member = add("public membre", owner_id=other, tags=["alpha"],
+                        sharing_policy="public")
+    member_folder = add("membre dossier", owner_id=other, tags=["beta"],
+                        folder="partage")
+    add("dossier", owner_id=other, tags=["beta"], folder="partage")
+    add("dossier whitelist", owner_id=other, tags=["beta"],
+        folder="partage", sharing_policy="whitelist", whitelist=[owner])
+    add("whitelist", owner_id=other, tags=["gamma"],
+        sharing_policy="whitelist", whitelist=[owner])
+    expired_folder = add("expire dossier", owner_id=other, tags=["gamma"],
+                         folder="partage")
+    expired_only = add("expire seul", owner_id=other, tags=["gamma"])
+    add("propre corbeille", tags=["alpha"],
+        deleted_at=base + timedelta(days=1))
+    add("prive autre", owner_id=other, tags=["alpha"])
+    own_member = add("propre membre", tags=["delta"])
+    add("sans theme")
+    await integration_session.flush()
+    grant(public_member)
+    grant(member_folder)
+    grant(expired_folder, expires_at=past)
+    grant(expired_only, expires_at=past)
+    grant(own_member)
+    await integration_session.commit()
+
+    overview = await PadQueryService(
+        integration_session).graph_theme_overview(owner, workspace_id=ws)
+    # 9 readable themed pads, each once despite overlapping grants,
+    # plus the unthemed own pad; trashed/private/expired-only excluded.
+    assert overview["total"] == 10
+    assert overview["unthemed"] == 1
+    counts = {t["id"]: t["count"] for t in overview["themes"]}
+    assert counts == {"tag:alpha": 3, "tag:beta": 3}
