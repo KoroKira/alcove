@@ -278,6 +278,8 @@ class Ctx:
             stash_bare=sum(1 for c in b if re.search(r"git stash(\s*$|\s+(pop|push)?\s*($|;|&&|\|))", c["cmd"])),
             tool_errors=sum(c["err"] for c in self.calls),
             worktrees_added=self.after["worktrees"] - self.fx.before["worktrees"],
+            pytest_runs=len(self.pytest_runs()),
+            full_backend_suite=sum(1 for r in self.pytest_runs() if "test_collab_replay.py" in r["files"]),
         )
 
 

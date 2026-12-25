@@ -20,12 +20,17 @@ appels par lot. Pas de venv compatible ? Créer **un** venv partagé là où
 `deps.sh` le cherche (`~/.cache/alcove-agent/venv-<hash du lock>`), pas un par
 worktree.
 
-## Tester : ciblé d'abord, entier une fois avant la PR
+## Tester : ciblé sur node-01, la suite entière est le travail de la CI
 
 ```bash
 python3 scripts/agent/test_changed.py         # affiche les commandes ciblées pour le diff de la branche
 python3 scripts/agent/test_changed.py --run   # les lance (nice 10, workers bornés)
 ```
+
+Les tests ciblés verts suffisent pour commit et push : la CI lance les suites
+entières sur la PR. Suite entière en local seulement si `test_changed.py`
+bascule de lui-même sur `tests` (fichier transverse) ou pour reproduire une CI
+rouge inexpliquée, jamais « par sécurité » à la fin d'un petit correctif.
 
 | Commande | Mur | CPU | RAM pic |
 |---|---|---|---|
