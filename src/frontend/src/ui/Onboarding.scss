@@ -37,7 +37,11 @@
 
 .onboarding__step {
   align-items: center;
+  /* width:100% + side padding must stay inside the viewport (#30 CJK
+     audit: content-box made the step 438px wide at 390px, text flush
+     to both edges). */
   animation: ob-fade-in 0.3s ease;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   max-width: 480px;
