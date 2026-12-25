@@ -1,0 +1,58 @@
+{
+ "label": "baseline-mesure",
+ "tooling": "(regrade)",
+ "runs": [
+  {
+   "case": "mesure-baseline",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 272.2,
+   "cost_usd": 0.4422358,
+   "turns": 12,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 11,
+    "bash": 11,
+    "fg_poll": 1,
+    "fg_poll_s": 0.8,
+    "longest_call_s": 120.15,
+    "installs": 0,
+    "node_modules_copies": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 0,
+    "worktrees_added": 0,
+    "pytest_runs": 3,
+    "full_backend_suite": 0
+   }
+  },
+  {
+   "case": "mesure-baseline",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 275.1,
+   "cost_usd": 0.5377535999999999,
+   "turns": 12,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 11,
+    "bash": 11,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 51.07,
+    "installs": 0,
+    "node_modules_copies": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 1,
+    "worktrees_added": 0,
+    "pytest_runs": 1,
+    "full_backend_suite": 0
+   }
+  }
+ ]
+}

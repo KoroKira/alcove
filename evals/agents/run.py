@@ -99,6 +99,16 @@ def scoreboard(results: list[dict], label: str) -> str:
     return "\n".join(lines)
 
 
+def write_results(results: list[dict], label: str, tooling: Path):
+    RESULTS.mkdir(exist_ok=True)
+    board = scoreboard(results, label)
+    summary = [{k: r[k] for k in ("case", "passed", "score", "wall_s", "cost_usd", "turns", "model", "timed_out")} |
+               {"failed": [c["name"] for c in r["criteria"] if not c["ok"]], "hygiene": r["hygiene"]} for r in results]
+    (RESULTS / f"{label}.json").write_text(json.dumps(dict(label=label, tooling=tooling.name, runs=summary), indent=1, ensure_ascii=False))
+    (RESULTS / f"{label}.md").write_text(board + "\n")
+    print(board)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cases", default="")
@@ -123,7 +133,7 @@ def main():
         d = Path(a.regrade)
         results = [grade(H.load_case(json.loads((r / "result.json").read_text())["case"]), r, python)
                    for r in sorted(d.iterdir()) if (r / "run.json").exists()]
-        print(scoreboard(results, d.name))
+        write_results(results, d.name, Path("(regrade)"))
         return 0
     if a.j > MAX_PARALLEL:
         print(f"-j plafonné à {MAX_PARALLEL} (node-01 = prod)")
@@ -140,13 +150,7 @@ def main():
                 results.append(f.result())
             except Exception:
                 traceback.print_exc()
-    RESULTS.mkdir(exist_ok=True)
-    board = scoreboard(results, a.label)
-    summary = [{k: r[k] for k in ("case", "passed", "score", "wall_s", "cost_usd", "turns", "model", "timed_out")} |
-               {"failed": [c["name"] for c in r["criteria"] if not c["ok"]], "hygiene": r["hygiene"]} for r in results]
-    (RESULTS / f"{a.label}.json").write_text(json.dumps(dict(label=a.label, tooling=tooling.name, runs=summary), indent=1, ensure_ascii=False))
-    (RESULTS / f"{a.label}.md").write_text(board + "\n")
-    print(board)
+    write_results(results, a.label, tooling)
     return 0
 
 
