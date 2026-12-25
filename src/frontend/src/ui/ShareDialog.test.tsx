@@ -153,5 +153,23 @@ describe('ShareDialog (#63)', () => {
       '/api/v1/folders/Maker/share-links?owner_id=u-owner',
       expect.objectContaining({ method: 'GET' }),
     );
+    // #434: in folder mode the folder grants ARE the direct grants:
+    // no "inherited" badge, role select enabled, revoke available.
+    expect(screen.queryByText('share.inherited')).toBeNull();
+    expect(screen.getByLabelText(/share\.roleFor:Max/)).not.toBeDisabled();
+    fetchMock
+      .mockResolvedValueOnce(json(null, 204))
+      .mockResolvedValueOnce(json([]))
+      .mockResolvedValueOnce(json([]));
+    fireEvent.click(screen.getByRole('button', { name: /share\.revokeFor:Max/ }));
+    fireEvent.click(await screen.findByRole(
+      'button', { name: 'share.removeMemberConfirm' }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/folders/Maker/members/u-viewer?owner_id=u-owner',
+        expect.objectContaining({ method: 'DELETE' }),
+      );
+    });
+    await waitFor(() => expect(screen.queryByText('Max')).toBeNull());
   });
 });

@@ -95,8 +95,17 @@ async def test_startup_migrations_current_and_insert_guard(integration_session):
     from database.migration_runner import run_startup_migrations
     from database.models import UserStore
 
-    # The CI integration database is already migrated to head.
+    # #434: Alembic runs in the API process; its env.py fileConfig
+    # must not disable existing loggers or replace root handlers.
+    import logging
+
+    app_logger = logging.getLogger("alcove.test434")
+    root = logging.getLogger()
+    root_level, root_handlers = root.level, list(root.handlers)
     assert await run_startup_migrations(engine) == "current"
+    assert app_logger.disabled is False
+    assert root.level == root_level
+    assert list(root.handlers) == root_handlers
 
     owner = uuid4()
     integration_session.add(

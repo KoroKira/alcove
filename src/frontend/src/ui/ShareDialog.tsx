@@ -283,7 +283,11 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ open, onClose, target }) => {
             ) : (
               <ul ref={membersListRef} className="share-dialog__list" onKeyDown={onListKeyDown}>
                 {members.map(member => {
-                  const inherited = member.source === 'folder';
+                  // #434: folder grants are inherited (read-only) only
+                  // in the pad view. In folder mode they ARE the direct
+                  // grants being managed, so role change and revocation
+                  // must stay available.
+                  const inherited = isPad && member.source === 'folder';
                   const isOwner = member.role === 'owner';
                   const label = member.name || member.username || member.email || member.user_id;
                   return (

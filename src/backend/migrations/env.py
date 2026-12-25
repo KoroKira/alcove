@@ -23,8 +23,14 @@ config = context.config
 # original single-percent URL after interpolation.
 config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
 
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+# #434: when the API process runs migrations at startup
+# (database/migration_runner.py passes its connection through
+# config.attributes), fileConfig would disable every existing
+# logger, force root to WARN and replace the app handlers for the
+# rest of the process life. Only the Alembic CLI configures logging,
+# and even there existing loggers stay enabled.
+if config.config_file_name is not None and config.attributes.get("connection") is None:
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

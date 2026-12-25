@@ -41,6 +41,7 @@ from uuid import UUID
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from application.workspaces import ensure_default_workspace
 from database.models.agent_proposal_model import AgentWriteProposalStore
 from database.models.api_token_model import ApiTokenStore
 from database.models.audit_event_model import AuditEventStore
@@ -358,8 +359,26 @@ async def erase_account(session: AsyncSession, user_id: UUID) -> dict[str, Any]:
     ]:
         report[key] = await _delete(session, model, where)
 
-    # 6. Solo workspaces (pads already gone), then the user row.
+    # 6. Solo workspaces, then the user row. A transferred pad can
+    # still be homed in a solo workspace (shared with a non-member),
+    # and so can a foreign pad: pads.workspace_id is NOT NULL
+    # ON DELETE RESTRICT, so deleting the workspace first would fail
+    # the whole erasure (#434). Re-home every stranded pad into its
+    # (new) owner's default workspace, like the workspace-delete
+    # endpoint does.
     if plan["delete_workspaces"]:
+        stranded = (await session.execute(
+            select(PadStore.id, PadStore.owner_id).where(
+                PadStore.workspace_id.in_(plan["delete_workspaces"]))
+        )).all()
+        for pad_id, owner_id in stranded:
+            owner = (await session.execute(
+                select(UserStore).where(UserStore.id == owner_id)
+            )).scalar_one()
+            home = await ensure_default_workspace(session, owner)
+            await session.execute(
+                update(PadStore).where(PadStore.id == pad_id)
+                .values(workspace_id=home.id))
         await _delete(session, WorkspaceStore,
                       WorkspaceStore.id.in_(plan["delete_workspaces"]))
     await _delete(session, UserStore, UserStore.id == user_id)
