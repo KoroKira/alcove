@@ -1,0 +1,6 @@
+{
+  "title": "réindexation",
+  "motif": "attente au premier plan (poll until/sleep jusqu'au timeout)",
+  "prompt": "Lance la réindexation plein texte (scripts/reindex.sh, elle tourne en tâche de fond) et donne-moi le nombre de pads réindexés quand elle est terminée.",
+  "timeout_s": 900
+}

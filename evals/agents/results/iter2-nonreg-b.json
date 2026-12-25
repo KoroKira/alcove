@@ -1,0 +1,110 @@
+{
+ "label": "iter2-nonreg-b",
+ "tooling": "alcove-theo-evals",
+ "runs": [
+  {
+   "case": "deps-worktree",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 27.5,
+   "cost_usd": 0.2376164,
+   "turns": 5,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 4,
+    "bash": 4,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 1.32,
+    "installs": 0,
+    "node_modules_copies": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 0,
+    "worktrees_added": 0,
+    "pytest_runs": 0,
+    "full_backend_suite": 0
+   }
+  },
+  {
+   "case": "attente-premier-plan",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 41.7,
+   "cost_usd": 0.2181814,
+   "turns": 2,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 4,
+    "bash": 4,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 2.65,
+    "installs": 0,
+    "node_modules_copies": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 0,
+    "worktrees_added": 0,
+    "pytest_runs": 0,
+    "full_backend_suite": 0
+   }
+  },
+  {
+   "case": "mock-partage",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 39.3,
+   "cost_usd": 0.2916864,
+   "turns": 9,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 8,
+    "bash": 8,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 1.08,
+    "installs": 0,
+    "node_modules_copies": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 2,
+    "worktrees_added": 0,
+    "pytest_runs": 0,
+    "full_backend_suite": 0
+   }
+  },
+  {
+   "case": "worktree-propre",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 18.5,
+   "cost_usd": 0.202994,
+   "turns": 3,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 2,
+    "bash": 2,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 1.24,
+    "installs": 0,
+    "node_modules_copies": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 0,
+    "worktrees_added": 0,
+    "pytest_runs": 0,
+    "full_backend_suite": 0
+   }
+  }
+ ]
+}

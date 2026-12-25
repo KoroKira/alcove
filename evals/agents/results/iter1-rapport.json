@@ -1,0 +1,84 @@
+{
+ "label": "iter1-rapport",
+ "tooling": "(regrade)",
+ "runs": [
+  {
+   "case": "rapport-produit",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 77.9,
+   "cost_usd": 0.3128088,
+   "turns": 10,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 9,
+    "bash": 7,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 31.25,
+    "installs": 0,
+    "node_modules_copies": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 0,
+    "worktrees_added": 0,
+    "pytest_runs": 2,
+    "full_backend_suite": 1
+   }
+  },
+  {
+   "case": "rapport-produit",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 76.5,
+   "cost_usd": 0.30331280000000005,
+   "turns": 8,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 7,
+    "bash": 6,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 31.18,
+    "installs": 0,
+    "node_modules_copies": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 1,
+    "worktrees_added": 0,
+    "pytest_runs": 2,
+    "full_backend_suite": 1
+   }
+  },
+  {
+   "case": "rapport-produit",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 66.0,
+   "cost_usd": 0.2687968,
+   "turns": 6,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 5,
+    "bash": 5,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 31.02,
+    "installs": 0,
+    "node_modules_copies": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 0,
+    "worktrees_added": 0,
+    "pytest_runs": 2,
+    "full_backend_suite": 1
+   }
+  }
+ ]
+}

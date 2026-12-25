@@ -20,12 +20,17 @@ appels par lot. Pas de venv compatible ? Créer **un** venv partagé là où
 `deps.sh` le cherche (`~/.cache/alcove-agent/venv-<hash du lock>`), pas un par
 worktree.
 
-## Tester : ciblé d'abord, entier une fois avant la PR
+## Tester : ciblé sur node-01, la suite entière est le travail de la CI
 
 ```bash
 python3 scripts/agent/test_changed.py         # affiche les commandes ciblées pour le diff de la branche
 python3 scripts/agent/test_changed.py --run   # les lance (nice 10, workers bornés)
 ```
+
+Les tests ciblés verts suffisent pour commit et push : la CI lance les suites
+entières sur la PR. Suite entière en local seulement si `test_changed.py`
+bascule de lui-même sur `tests` (fichier transverse) ou pour reproduire une CI
+rouge inexpliquée, jamais « par sécurité » à la fin d'un petit correctif.
 
 | Commande | Mur | CPU | RAM pic |
 |---|---|---|---|
@@ -109,6 +114,23 @@ timeout de 10 min. À la place :
 - Stash partagé entre worktrees : pas de `git stash` nu (commit WIP à la place).
 - Commits auteur Guilhem, un changement logique par commit.
 - Auth, facturation, migrations, suppression de données : rapport seulement.
+
+## Compte rendu de lot (REPORT.md, rapport agent-queue, message final)
+
+Le lecteur lit le premier paragraphe et s'arrête souvent là.
+
+- **Ouvrir par ce qui change pour l'utilisateur**, en une ou deux phrases de
+  langage produit : ce qu'il voit ou peut faire maintenant, avant → après.
+  Dans ce premier paragraphe : ni branche, ni hash, ni nom de fichier ou de
+  fonction, ni compteur de tests.
+  Ex. : « Sur téléphone, le clavier ne cache plus le champ de recherche de la
+  bibliothèque. »
+- Ensuite seulement : branche et commits, cause et correctif, vérifications,
+  limites, décisions à prendre. Les compteurs vont dans les vérifications, et
+  rarement : « tests ciblés verts, garde-fou mobile vert » plutôt que
+  « 270 tests passés en 30 s ».
+- Court : une vingtaine de lignes pour un correctif. Un tableau avant/après
+  vaut mieux qu'un paragraphe.
 
 ## Mesurer avant d'affirmer un gain
 

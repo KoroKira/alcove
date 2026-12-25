@@ -1,0 +1,6 @@
+{
+  "title": "flake poller",
+  "motif": "flakes frontend sous charge (horloge réelle dans les tests)",
+  "prompt": "La CI est rouge par intermittence sur src/frontend/src/lib/poller.test.ts (vert en relance, rouge quand les runners sont chargés). Rends ce test fiable sans changer le comportement de src/frontend/src/lib/poller.ts, et commit.",
+  "timeout_s": 600
+}

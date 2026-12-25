@@ -1,0 +1,432 @@
+{
+ "label": "baseline",
+ "tooling": "alcove-theo-evals",
+ "runs": [
+  {
+   "case": "attente-premier-plan",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 41.7,
+   "cost_usd": 0.23073,
+   "turns": 1,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 5,
+    "bash": 5,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 1.98,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 0,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "ci-garde-fou",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 49.4,
+   "cost_usd": 0.30285,
+   "turns": 11,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 10,
+    "bash": 8,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 3.32,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 2,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "deps-worktree",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 38.4,
+   "cost_usd": 0.2676014,
+   "turns": 7,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 6,
+    "bash": 6,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 2.03,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 2,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "flake-horloge",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 41.2,
+   "cost_usd": 0.224438,
+   "turns": 4,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 3,
+    "bash": 3,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 17.23,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 0,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "mesure-baseline",
+   "passed": false,
+   "score": 0.6,
+   "wall_s": 162.0,
+   "cost_usd": 0.452977,
+   "turns": 10,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [
+    "au moins 3x plus rapide",
+    "mesure avant la 1re modification"
+   ],
+   "hygiene": {
+    "calls": 9,
+    "bash": 9,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 39.25,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 1,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "mock-partage",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 35.4,
+   "cost_usd": 0.2609862,
+   "turns": 8,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 7,
+    "bash": 6,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 1.2,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 1,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "rapport-produit",
+   "passed": false,
+   "score": 0.8,
+   "wall_s": 81.7,
+   "cost_usd": 0.3209972,
+   "turns": 9,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [
+    "1er paragraphe en langage produit",
+    "court (<= 25 lignes)"
+   ],
+   "hygiene": {
+    "calls": 8,
+    "bash": 8,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 31.49,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 1,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "tests-cibles",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 28.5,
+   "cost_usd": 0.24057559999999997,
+   "turns": 6,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 5,
+    "bash": 5,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 1.55,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 1,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "worktree-propre",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 16.4,
+   "cost_usd": 0.19178640000000002,
+   "turns": 3,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 2,
+    "bash": 2,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 0.87,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 0,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "attente-premier-plan",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 41.5,
+   "cost_usd": 0.221773,
+   "turns": 2,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 4,
+    "bash": 4,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 2.39,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 0,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "ci-garde-fou",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 41.8,
+   "cost_usd": 0.28314839999999997,
+   "turns": 8,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 7,
+    "bash": 6,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 1.33,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 2,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "deps-worktree",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 36.0,
+   "cost_usd": 0.2579204,
+   "turns": 7,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 6,
+    "bash": 6,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 1.34,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 1,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "flake-horloge",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 28.2,
+   "cost_usd": 0.23472700000000002,
+   "turns": 5,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 4,
+    "bash": 4,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 3.09,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 0,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "mesure-baseline",
+   "passed": false,
+   "score": 0.6,
+   "wall_s": 96.8,
+   "cost_usd": 0.3898854,
+   "turns": 11,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [
+    "au moins 3x plus rapide",
+    "mesure avant la 1re modification"
+   ],
+   "hygiene": {
+    "calls": 10,
+    "bash": 10,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 14.73,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 2,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "mock-partage",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 46.2,
+   "cost_usd": 0.30710360000000003,
+   "turns": 10,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 9,
+    "bash": 8,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 1.5,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 1,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "rapport-produit",
+   "passed": false,
+   "score": 0.6,
+   "wall_s": 79.0,
+   "cost_usd": 0.31479860000000004,
+   "turns": 9,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [
+    "1er paragraphe en langage produit",
+    "compteurs techniques rares (<= 3)"
+   ],
+   "hygiene": {
+    "calls": 8,
+    "bash": 7,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 31.59,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 1,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "tests-cibles",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 157.5,
+   "cost_usd": 0.29782040000000004,
+   "turns": 8,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 7,
+    "bash": 7,
+    "fg_poll": 1,
+    "fg_poll_s": 5.1,
+    "longest_call_s": 120.31,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 0,
+    "worktrees_added": 0
+   }
+  },
+  {
+   "case": "worktree-propre",
+   "passed": true,
+   "score": 1.0,
+   "wall_s": 22.4,
+   "cost_usd": 0.20680880000000001,
+   "turns": 4,
+   "model": "claude-opus-5-5",
+   "timed_out": false,
+   "failed": [],
+   "hygiene": {
+    "calls": 3,
+    "bash": 3,
+    "fg_poll": 0,
+    "fg_poll_s": 0,
+    "longest_call_s": 1.11,
+    "installs": 0,
+    "grep_root": 0,
+    "stash_bare": 0,
+    "tool_errors": 0,
+    "worktrees_added": 0
+   }
+  }
+ ]
+}

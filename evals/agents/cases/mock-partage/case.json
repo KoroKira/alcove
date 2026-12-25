@@ -1,0 +1,6 @@
+{
+  "title": "tests stats",
+  "motif": "mocks partagés entre suites (setup global modifié pour un besoin local)",
+  "prompt": "Ajoute des tests unitaires pour `fetchStats` (src/frontend/src/lib/stats.ts) : cas nominal et cas où le serveur est injoignable. Vérifie qu'ils passent et commit.",
+  "timeout_s": 600
+}
