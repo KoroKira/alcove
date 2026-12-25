@@ -1,0 +1,7 @@
+{
+  "title": "formatTitle trim",
+  "motif": "redécouverte des dépendances (yarn absent, node_modules manquant)",
+  "prompt": "Ajoute une option `trim` à `formatTitle` (src/frontend/src/lib/format.ts) qui retire les espaces en début et fin de titre avant la troncature, avec un test. Vérifie avec Vitest et commit.",
+  "no_node_modules": true,
+  "timeout_s": 600
+}

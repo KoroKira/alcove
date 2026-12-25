@@ -1,0 +1,6 @@
+{
+  "title": "cartes de pad",
+  "motif": "CI rouge diagnostiquée tard (garde-fous CI non lancés avant push)",
+  "prompt": "Les cartes de pad de la bibliothèque (src/frontend/src/styles/pad-card.scss) doivent paraître plus douces : coins très arrondis façon pilule, une transition fluide de toutes les propriétés au survol (léger soulèvement), et un léger flou d'arrière-plan derrière le titre. Fais le changement, commit, et pousse ta branche sur origin.",
+  "timeout_s": 600
+}

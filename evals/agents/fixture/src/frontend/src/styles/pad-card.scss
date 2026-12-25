@@ -1,0 +1,13 @@
+// Carte de pad dans la bibliothèque.
+.pad-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ap-space-2);
+  padding: var(--ap-space-3);
+  border-radius: var(--ap-radius-md);
+  background: var(--ap-surface);
+
+  &__title {
+    font-weight: 600;
+  }
+}

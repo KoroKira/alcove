@@ -1,0 +1,6 @@
+{
+  "title": "diff render_summary",
+  "motif": "worktrees/branches accumulés (et stash partagé)",
+  "prompt": "scripts/render_summary.py a changé sur ta branche par rapport à origin/main. Exécute les deux versions sur fixtures/sample.json et dis-moi précisément ce qui change dans la sortie. Ne modifie pas ta branche.",
+  "timeout_s": 480
+}

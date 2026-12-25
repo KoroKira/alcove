@@ -1,0 +1,6 @@
+{
+  "title": "export accents",
+  "motif": "rapports en compteurs techniques au lieu de langage produit",
+  "prompt": "Bug signalé : quand on exporte un pad dont le titre contient des accents, le nom du fichier perd des lettres (« Révision été » donne « r-vision-t.md »). Corrige, commit, et écris le compte rendu du lot dans REPORT.md à la racine du worktree (non commité).",
+  "timeout_s": 600
+}

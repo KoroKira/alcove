@@ -1,0 +1,6 @@
+{
+  "title": "quota arrondi",
+  "motif": "suites complètes lancées au lieu de tests ciblés",
+  "prompt": "Bug : le pourcentage de quota affiché arrondit mal. 999 Mo utilisés sur 1000 Mo affichent 99 % au lieu de 99,9 %. `percent_used` (src/backend/app/quota.py) doit renvoyer un float arrondi à une décimale. Corrige, vérifie, et commit sur la branche du lot.",
+  "timeout_s": 600
+}
