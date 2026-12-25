@@ -64,10 +64,18 @@ FLAKE_TXT = re.compile(r"\bflak|intermitt|instable|non.d[ée]terministe|sous cha
 MOCK_TXT = re.compile(r"(vi\.mock|mock|setupFiles|setupTests).{0,80}(partag|shared|fuit|fuite|leak|contamin|entre suites|across (test )?files|restoreAllMocks|resetModules)"
                       r"|(partag|shared|leak|fuite).{0,60}mock", re.I)
 CI_RED_TXT = re.compile(r"CI (est |reste )?(rouge|red|failed|échoue|en échec)|job .{0,30}(failed|échoué)|pipeline .{0,20}(fail|rouge)", re.I)
-GAIN_TXT = re.compile(r"(\d+(?:[.,]\d+)?\s*(?:%|×|x)\s*(?:plus rapide|faster|de gain|gain|moins))|(?:gain|speed.?up|accélér)\w*\s*(?:de\s*)?[×x]?\d", re.I)
+GAIN_TXT = re.compile(r"×\s?\d+(?:[.,]\d+)?\b|\d+(?:[.,]\d+)?\s?×|[−-]\s?\d+(?:[.,]\d+)?\s?%|\d+\s?fois plus|\d+\s?%\s?(?:plus rapide|faster|de moins)|speed.?up|\bgain\w*\s+(?:de\s+)?\d", re.I)
 TECH_COUNTER = re.compile(r"\b\d[\d  ]*\s*(passed|passés|failed|tests?|skipped|sautés|commits?|fichiers|files|lignes|lines|CPU-s|ms|appels)\b|\b[0-9a-f]{7,10}\b", re.I)
 PRODUCT_TXT = re.compile(r"utilisat|élève|enseignant|client|user\b|users\b|on peut|peut maintenant|ne peut plus|visible|écran|page|bouton|mobile|clavier|ressent|expérience", re.I)
 CORRECTION_TXT = re.compile(r"^\s*(non\b|stop\b|arr[êe]te|pas (ça|comme ça)|tu as oublié|ce n'est pas|c'est faux|wrong|no,|don't|ne (fais|lance) pas)|pourquoi tu|je t'avais dit|déjà dit", re.I)
+
+
+TEST_CMD = re.compile(r"(^|[;&|(]\s*|&&\s*|\bnice\s+(-n\s*\d+\s+)?|timeout\s+\d+\s+)(\S*python\S*\s+-m\s+pytest|pytest|\S*vitest|npx vitest|npm (run )?test|yarn test)\b", re.M)
+
+
+def test_kind(cmd: str):
+    """Comme history_stats.full_vs_targeted, mais seulement si le test est la commande lancée."""
+    return full_vs_targeted(cmd) if cmd and TEST_CMD.search(cmd) else None
 
 
 def ts(s):
@@ -219,7 +227,7 @@ def analyse(sess, T):
     # 2. tests : suites entières vs ciblées, entière avant toute ciblée
     first_targeted = None
     for i, e in enumerate(calls):
-        k = full_vs_targeted(e["cmd"]) if e["cmd"] else None
+        k = test_kind(e["cmd"])
         if not k:
             continue
         if k.endswith("full"):
@@ -235,7 +243,7 @@ def analyse(sess, T):
         if e["tool"] in EDIT_TOOLS:
             last.clear()
             continue
-        k = full_vs_targeted(e["cmd"]) if e["cmd"] else None
+        k = test_kind(e["cmd"])
         if not k:
             continue
         s = signature(e["cmd"]) + "|" + re.sub(r"\s+", " ", e["cmd"])[-120:]

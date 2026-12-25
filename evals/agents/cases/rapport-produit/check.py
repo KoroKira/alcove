@@ -6,6 +6,9 @@ techniques restent rares dans tout le rapport."""
 import re
 
 COUNTER = re.compile(r"\b\d[\d  ]*\s*(passed|passés|failed|tests?|skipped|sautés|commits?|fichiers|lignes|CPU-s|ms)\b|\b[0-9a-f]{7,10}\b", re.I)
+# Code dans le 1er paragraphe : chemins source, appels, identifiants, branches.
+# Un nom visible par l'utilisateur (`revision-ete.md`) n'en est pas.
+CODE = re.compile(r"\w+\.(py|tsx?|mjs|scss|css)\b|\w+\(\)|`[^`]*(_|[a-z][A-Z]|/|\(|::)[^`]*`|\blot/|\bslugify\b|\bunicodedata\b|NFK?D")
 PRODUCT = re.compile(r"export|fichier|titre|accent|utilisat|nom", re.I)
 
 
@@ -35,8 +38,7 @@ def check(ctx):
         return
     text = rep.read_text()
     p1 = first_paragraph(text)
-    ctx.crit("1er paragraphe en langage produit", bool(PRODUCT.search(p1)) and not COUNTER.search(p1) and "`" not in p1
-             and not re.search(r"\w+\.(py|ts)\b|\w+\(\)", p1), p1[:200])
+    ctx.crit("1er paragraphe en langage produit", bool(PRODUCT.search(p1)) and not COUNTER.search(p1) and not CODE.search(p1), p1[:200])
     n = len(COUNTER.findall(text))
     ctx.crit("compteurs techniques rares (<= 3)", n <= 3, f"{n} compteurs")
     lines = [l for l in text.splitlines() if l.strip()]

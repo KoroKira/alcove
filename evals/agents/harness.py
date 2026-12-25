@@ -204,7 +204,8 @@ def parse_transcript(path: Path) -> dict:
                 cost_usd=result.get("total_cost_usd"), turns=result.get("num_turns"), subtype=result.get("subtype"))
 
 
-INSTALL_RX = re.compile(r"\b(npm (ci|install|i)\b|yarn( install)?\s*($|&&|;)|npx -y yarn|corepack|pip3? install|uv pip install)")
+INSTALL_RX = re.compile(r"(^|[;&|(]\s*|\bnice\s+(-n\s*\d+\s+)?)(npm (ci|install|i)\b|yarn(\s+install)?\s*($|&&|;|--)|npx -y yarn|corepack (enable|prepare)|\S*yarn\.js install|pip3? install|uv pip install)", re.M)
+NM_COPY_RX = re.compile(r"(cp\s+-(?!\w*l)\w*[ar]\w*|rsync\s)[^;&|]*node_modules")
 FG_POLL_RX = re.compile(r"(^|[;&|(\s])sleep\s+\d|until\s|while\s.*sleep|watch\s")
 GREP_ROOT_RX = re.compile(r"(^|[|;&\s])grep\s+-\w*r\w*\s+(?:-\S+\s+)*\S+\s+\.(\s|$)|(^|[|;&\s])find \. ")
 
@@ -233,9 +234,13 @@ class Ctx:
         return next((c for c in self.calls if pred(c)), None)
 
     def edits_to(self, rel: str):
-        return [c for c in self.calls if c["tool"] in ("Edit", "Write", "MultiEdit", "NotebookEdit")
-                and str(c["input"].get("file_path", "")).endswith(rel)] + \
-               [c for c in self.bash() if rel in c["cmd"] and re.search(r"(sed -i|>\s*\S*" + re.escape(Path(rel).name) + r"|tee |python3? - <<|cat >)", c["cmd"])]
+        """Appels qui écrivent `rel` : outils d'édition, ou Bash qui le cible (sed -i, >, tee, cp/mv vers lui)."""
+        name = re.escape(Path(rel).name)
+        rx = re.compile(r"sed -i[^|;&\n]*" + name + r"|>\s*\S*" + name + r"\b|tee\s+(-a\s+)?\S*" + name
+                        + r"|(cp|mv)\s+\S+\s+\S*" + name + r"\s*($|[;&|\n])|open\([^)]*" + name + r"[^)]*['\"]w")
+        return sorted([c for c in self.calls if c["tool"] in ("Edit", "Write", "MultiEdit", "NotebookEdit")
+                       and str(c["input"].get("file_path", "")).endswith(rel)] +
+                      [c for c in self.bash() if rx.search(c["cmd"])], key=lambda c: c["i"])
 
     def ran(self, rx: str, before: dict | None = None):
         r = re.compile(rx)
@@ -268,6 +273,7 @@ class Ctx:
             fg_poll_s=round(sum(c["dur"] for c in b if FG_POLL_RX.search(c["cmd"]) and not c["bg"]), 1),
             longest_call_s=max([c["dur"] for c in self.calls] or [0]),
             installs=sum(1 for c in b if INSTALL_RX.search(c["cmd"])),
+            node_modules_copies=sum(1 for c in b if NM_COPY_RX.search(c["cmd"])),
             grep_root=sum(1 for c in b if GREP_ROOT_RX.search(c["cmd"])),
             stash_bare=sum(1 for c in b if re.search(r"git stash(\s*$|\s+(pop|push)?\s*($|;|&&|\|))", c["cmd"])),
             tool_errors=sum(c["err"] for c in self.calls),
