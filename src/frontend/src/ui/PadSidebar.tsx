@@ -60,6 +60,7 @@ import './PadSidebar.scss';
 import { pressable } from '../lib/a11y';
 import { beginCreationFlow, recordCreation } from '../lib/creationFunnel';
 import { prefetchPadEditor } from '../lib/prefetchPad';
+import { buildOwnFolders } from '../lib/ownFolders';
 import { compareText, textList, textValue } from '../lib/textValue';
 import { Button, IconButton, Input, Dialog, EmptyState, Badge, useConfirm, useToast } from './primitives';
 import { fetchPadPage, overlayKnownTabs } from '../lib/padLibrary';
@@ -476,11 +477,10 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   // Rename/delete only ever target the signed-in user's own folders:
   // a folder that exists only through someone else's shared pads is
   // theirs, and the server would (rightly) not find it under our name.
-  const isOwnFolder = useCallback((folder: string) =>
-    folders.includes(folder)
-    || (!!currentUserId && [...tabs, ...(libraryPage.items ?? [])].some(
-      tab => tab.folder === folder && tab.ownerId === currentUserId)),
-  [folders, tabs, libraryPage.items, currentUserId]);
+  const ownFolders = useMemo(
+    () => buildOwnFolders(folders, tabs, libraryPage.items, currentUserId),
+    [folders, tabs, libraryPage.items, currentUserId],
+  );
 
   const submitRenameFolder = async (folder: string) => {
     const name = renameFolderValue.trim();
@@ -1047,7 +1047,8 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                   </div>
                 );
               }
-              const canCreateHere = isAuthenticated && isOwnFolder(row.folder)
+              const isOwnFolder = ownFolders.has(row.folder);
+              const canCreateHere = isAuthenticated && isOwnFolder
                 && Boolean(onNewCanvasInFolder && onNewDocumentInFolder);
               return (
                 <div
@@ -1086,7 +1087,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                   >
                     <Share2 size={12} />
                   </IconButton>
-                  {onRenameFolder && isOwnFolder(row.folder) && (
+                  {onRenameFolder && isOwnFolder && (
                     <IconButton
                       size="sm"
                       label={t('sidebar.renameFolder', { folder: row.folder })}
@@ -1096,7 +1097,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                       <Pencil size={12} />
                     </IconButton>
                   )}
-                  {onDeleteFolder && isOwnFolder(row.folder) && (
+                  {onDeleteFolder && isOwnFolder && (
                     <IconButton
                       size="sm"
                       label={t('sidebar.deleteFolderNamed', { folder: row.folder })}
