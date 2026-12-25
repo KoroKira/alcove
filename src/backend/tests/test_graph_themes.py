@@ -281,14 +281,14 @@ async def test_theme_pins_keep_place_isolation_and_stale_honesty(
 
     # The theme fades: 3 of the 4 voyage pads lose the tag. The pin
     # stays, in place, reported unavailable with its exact count.
-    from sqlalchemy import select as sa_select
+    from sqlalchemy import any_, select as sa_select
 
     from database.models.pad_model import PadStore
     voyage_pads = (await integration_session.execute(
         sa_select(PadStore).where(
             PadStore.owner_id == owner,
             PadStore.workspace_id == ws,
-            PadStore.tags.contains(["voyage"]))
+            "voyage" == any_(PadStore.tags))
     )).scalars().all()
     assert len(voyage_pads) == 4
     for pad in voyage_pads[:3]:
