@@ -314,3 +314,59 @@
     display: none;
   }
 }
+
+/* ── Issue #117 : cases des listes de tâches (aperçu document) ───────
+   Audit 2026-12-25 (390/360, dummy prod) : la case markdown rendue
+   mesurait 13x13px, la ligne 27px, et taper le texte ne cochait pas —
+   seul le petit carré natif répondait. Sur téléphone la case devient
+   une cible 44x44px ; le carré visible reste ~20px, centré, violet
+   mat quand coché. Desktop inchangé (règle sous max-width 768px). */
+@media (max-width: 768px) {
+  body .document-pad__preview input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    margin: 0 2px 0 -12px;
+    vertical-align: middle;
+    position: relative;
+    background: none;
+    border: none;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  body .document-pad__preview input[type="checkbox"]::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 20px;
+    height: 20px;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+    border: 1.5px solid var(--ap-text2);
+    border-radius: var(--ap-radius-xs, 4px);
+    background: var(--ap-bg1);
+  }
+  body .document-pad__preview input[type="checkbox"]:checked::before {
+    background: var(--ap-accent);
+    border-color: var(--ap-accent);
+  }
+  body .document-pad__preview input[type="checkbox"]:checked::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 10px;
+    height: 6px;
+    border-left: 2px solid #fff;
+    border-bottom: 2px solid #fff;
+    transform: translate(-50%, -65%) rotate(-45deg);
+  }
+  body .document-pad__preview input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--ap-accent);
+    outline-offset: -6px;
+    border-radius: var(--ap-radius-sm, 6px);
+  }
+}
