@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { X, Network, Search, SlidersHorizontal, Plus, Minus, Maximize, ArrowUpRight, Route } from 'lucide-react';
+import { X, Network, Search, SlidersHorizontal, Plus, Minus, Maximize, ArrowUpRight, Route, Pin } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { searchRag } from '../lib/rag';
 import { api, apiV1 } from '../api/client';
@@ -11,6 +11,7 @@ import {
 } from '../lib/graphLayout';
 import { applyGraphPins, type GraphPin } from '../lib/graphPins';
 import { shortestPath } from '../lib/graphPath';
+import { orderGraphThemes, type GraphPinnedTheme } from '../lib/graphThemePins';
 import './GraphView.scss';
 
 // Obsidian-like graph (2026-12-20): bounded deterministic force layout
@@ -32,8 +33,11 @@ interface GraphEdge { from: string; to: string; kind?: 'wikilink' | 'semantic'; 
 // Themes-first level (#343 tranche 3): past the node cap the server
 // sends bounded theme aggregates instead of nodes; one theme's pads
 // load on demand.
-interface GraphTheme { id: string; kind: 'tag' | 'term'; label: string; count: number; }
-interface GraphThemesOverview { total: number; unthemed: number; themes: GraphTheme[]; }
+interface GraphTheme { id: string; kind: 'tag' | 'term'; label: string; count: number; pinned?: boolean; }
+interface GraphThemesOverview {
+  total: number; unthemed: number; themes: GraphTheme[];
+  pinnedThemes: GraphPinnedTheme[];
+}
 
 interface Props {
   onClose: () => void;
@@ -308,6 +312,51 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     api.delete(withWorkspaceScope('/api/pad/graph/pins', scopeRef.current))
       .catch(() => { /* pins reappear next load if the reset failed */ });
   }, [rebuildLayout]);
+
+  // Theme pins (#343): a pinned theme keeps its place at the top of
+  // the themes panel, in pin order, across reloads/devices. The
+  // server is the source of truth; local state only mirrors the
+  // confirmed answer, and a failure is said out loud.
+  const [themePinError, setThemePinError] = useState('');
+  const toggleThemePin = useCallback(async (
+    theme: GraphTheme, pinned: boolean,
+  ) => {
+    setThemePinError('');
+    try {
+      if (pinned) {
+        await api.delete(withWorkspaceScope(
+          `/api/pad/graph/theme-pins?kind=${encodeURIComponent(theme.kind)}`
+          + `&label=${encodeURIComponent(theme.label)}`,
+          scopeRef.current,
+        ));
+        setThemesOverview(prev => prev ? {
+          ...prev,
+          pinnedThemes: prev.pinnedThemes.filter(p => p.id !== theme.id),
+        } : prev);
+        setActiveTheme(prev => prev && prev.id === theme.id
+          ? { ...prev, pinned: false } : prev);
+      } else {
+        const res = await api.post<{ pinned: boolean; position: number }>(
+          withWorkspaceScope('/api/pad/graph/theme-pins', scopeRef.current),
+          { body: { kind: theme.kind, label: theme.label } },
+        );
+        setThemesOverview(prev => prev ? {
+          ...prev,
+          pinnedThemes: [
+            ...prev.pinnedThemes.filter(p => p.id !== theme.id),
+            {
+              id: theme.id, kind: theme.kind, label: theme.label,
+              count: theme.count, position: res.position, available: true,
+            },
+          ],
+        } : prev);
+        setActiveTheme(prev => prev && prev.id === theme.id
+          ? { ...prev, pinned: true } : prev);
+      }
+    } catch {
+      setThemePinError(t('graph.themePinError'));
+    }
+  }, [t]);
 
   const fitView = useCallback(() => {
     const canvas = canvasRef.current;
@@ -766,6 +815,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       nodes: PlacedNode[]; edges: GraphEdge[]; indexed_nodes?: number;
       truncated?: boolean; limit?: number; concepts?: GraphServerConcept[];
       mode?: string; total?: number; themes?: GraphTheme[];
+      pinned_themes?: GraphPinnedTheme[];
       unthemed?: number; theme?: GraphTheme | null;
     }>(withWorkspaceScope(`/api/pad/graph${query}`, workspaceScope))
       .then(async (payload) => {
@@ -778,6 +828,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
             total: payload.total || 0,
             unthemed: payload.unthemed || 0,
             themes: payload.themes || [],
+            pinnedThemes: payload.pinned_themes || [],
           });
           setActiveTheme(null);
           activeThemeRef.current = null;
@@ -1469,20 +1520,51 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
           <section className="graph-themes" aria-label={t('graph.themesTitle')}>
             <h3>{t('graph.themesTitle')}</h3>
             <p>{t('graph.themesHint', { total: themesOverview.total })}</p>
-            {themesOverview.themes.length === 0 ? (
+            <p className="graph-themes__pin-hint">{t('graph.themePinHint')}</p>
+            {themePinError && (
+              <p className="graph-themes__pin-error" role="alert">{themePinError}</p>
+            )}
+            {themesOverview.pinnedThemes.length > 0 && (
+              <p className="graph-themes__pinned-label">{t('graph.pinnedThemes')}</p>
+            )}
+            {themesOverview.themes.length === 0
+              && themesOverview.pinnedThemes.length === 0 ? (
               <p className="graph-themes__empty">{t('graph.themesEmpty')}</p>
             ) : (
               <ul className="graph-themes__list">
-                {themesOverview.themes.map(theme => (
-                  <li key={theme.id}>
-                    <button
-                      onClick={() => loadGraph(`?theme=${encodeURIComponent(theme.id)}`)}
-                      aria-label={t('graph.themeOpen', { label: theme.label, count: theme.count })}
-                    >
-                      <span className="graph-themes__label">
-                        {theme.kind === 'tag' ? `#${theme.label}` : theme.label}
+                {orderGraphThemes(
+                  themesOverview.themes, themesOverview.pinnedThemes,
+                ).map(({ theme, pinned, available }) => (
+                  <li key={theme.id} className={pinned ? 'is-pinned' : undefined}>
+                    {available ? (
+                      <button
+                        onClick={() => loadGraph(`?theme=${encodeURIComponent(theme.id)}`)}
+                        aria-label={t('graph.themeOpen', { label: theme.label, count: theme.count })}
+                      >
+                        <span className="graph-themes__label">
+                          {theme.kind === 'tag' ? `#${theme.label}` : theme.label}
+                        </span>
+                        <span className="graph-themes__count">{theme.count}</span>
+                      </button>
+                    ) : (
+                      <span className="graph-themes__unavailable">
+                        <span className="graph-themes__label">
+                          {theme.kind === 'tag' ? `#${theme.label}` : theme.label}
+                        </span>
+                        <span className="graph-themes__count">
+                          {t('graph.themeUnavailable', { count: theme.count })}
+                        </span>
                       </span>
-                      <span className="graph-themes__count">{theme.count}</span>
+                    )}
+                    <button
+                      type="button"
+                      className="graph-themes__pin"
+                      aria-pressed={pinned}
+                      aria-label={t(pinned ? 'graph.unpinTheme' : 'graph.pinTheme', { label: theme.label })}
+                      title={t(pinned ? 'graph.unpinTheme' : 'graph.pinTheme', { label: theme.label })}
+                      onClick={() => toggleThemePin(theme, pinned)}
+                    >
+                      <Pin size={14} aria-hidden="true" />
                     </button>
                   </li>
                 ))}
@@ -1497,12 +1579,26 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         )}
 
         {!loading && activeTheme && (
-          <button
-            className="graph-theme-back"
-            onClick={() => loadGraph('?level=themes')}
-          >
-            ← {t('graph.backToThemes')}
-          </button>
+          <div className="graph-theme-bar">
+            <button
+              className="graph-theme-back"
+              onClick={() => loadGraph('?level=themes')}
+            >
+              ← {t('graph.backToThemes')}
+            </button>
+            <button
+              type="button"
+              className="graph-theme-pin"
+              aria-pressed={!!activeTheme.pinned}
+              onClick={() => toggleThemePin(activeTheme, !!activeTheme.pinned)}
+            >
+              <Pin size={14} aria-hidden="true" />
+              {t(activeTheme.pinned ? 'graph.unpinThisTheme' : 'graph.pinThisTheme')}
+            </button>
+            {themePinError && (
+              <span className="graph-theme-pin-error" role="alert">{themePinError}</span>
+            )}
+          </div>
         )}
 
         {!loading && (

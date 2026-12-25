@@ -346,6 +346,12 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "de": "Ungültiges Grafenthema",
         "zh-CN": "无效的图谱主题",
     },
+    "Theme not found": {
+        "fr": "Thème introuvable",
+        "es": "Tema no encontrado",
+        "de": "Thema nicht gefunden",
+        "zh-CN": "未找到该主题",
+    },
     "invalid cursor": {"fr": "Curseur invalide", "es": "Cursor no válido"},
     "Invalid pad id": {"fr": "Identifiant de pad invalide", "es": "Identificador de pad no válido"},
     "Invalid pad id in ids": {
@@ -902,6 +908,12 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
         "es": r"Límite de posiciones fijadas del grafo alcanzado (\g<1> por ámbito)",
         "de": r"Limit angehefteter Graphpositionen erreicht (\g<1> pro Bereich)",
         "zh-CN": r"已达到图谱固定位置上限（每个范围 \g<1> 个）",
+    }),
+    (re.compile(r"(?s)^Graph theme pin limit reached \((.+) per scope\)$"), {
+        "fr": r"Limite de thèmes épinglés du graphe atteinte (\g<1> par portée)",
+        "es": r"Límite de temas fijados del grafo alcanzado (\g<1> por ámbito)",
+        "de": r"Limit angehefteter Grafenthemen erreicht (\g<1> pro Bereich)",
+        "zh-CN": r"已达到图谱固定主题上限（每个范围 \g<1> 个）",
     }),
     (re.compile(r"(?s)^Guest name exceeds (.+) characters$"), {
         "fr": r"Le nom d'invité dépasse \g<1> caractères",
