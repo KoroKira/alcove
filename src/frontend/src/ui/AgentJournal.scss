@@ -76,4 +76,18 @@
     outline: 2px solid var(--ap-accent);
     outline-offset: 3px;
   }
+
+  /* Phone (#117, audit 2026-12-25): the "open the pad" link in each
+     entry measured 24px tall; give it the full 44px touch height.
+     Desktop rows stay compact. */
+  @media (max-width: 768px) {
+    &__entry {
+      align-items: center;
+      a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+      }
+    }
+  }
 }

@@ -138,6 +138,17 @@ const onboardingScss = readFileSync(join(frontend, 'src/ui/Onboarding.scss'), 'u
 if (!/\.onboarding__step \{[^}]*box-sizing: border-box/.test(onboardingScss)) {
   violations.push('src/ui/Onboarding.scss: .onboarding__step must keep box-sizing: border-box (390px overflow, #30)');
 }
+// Touch targets (#117 audit 2026-12-25): the dashboard card tag chip
+// (22px) and the agent-journal "open the pad" link in settings (24px)
+// were the last sub-44px targets on phones. The chip must not regain a
+// compact-height override, and the journal link keeps its 44px rule.
+if (/dashboard__card-tag \{[^}]*min-height: 22px/.test(dashboardScss)) {
+  violations.push('src/ui/Dashboard.scss: phone card tag chip must keep the 44px touch height, no 22px override (#117)');
+}
+const agentJournalScss = readFileSync(join(frontend, 'src/ui/AgentJournal.scss'), 'utf8');
+if (!/&__entry \{[\s\S]*?a \{[\s\S]*?min-height: 44px/.test(agentJournalScss)) {
+  violations.push('src/ui/AgentJournal.scss: phone journal pad link must keep min-height: 44px (#117)');
+}
 const indexHtml = readFileSync(join(frontend, 'index.html'), 'utf8');
 if (/maximum-scale|user-scalable\s*=\s*no/.test(indexHtml)) {
   violations.push('index.html: viewport must not disable pinch zoom (maximum-scale / user-scalable=no)');
