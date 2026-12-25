@@ -44,14 +44,14 @@ function serverCard(q: string, a: string, id: string) {
 }
 
 /** Fetch mock routing the review API like the real backend would. */
-function mockApi(decks: unknown) {
+function mockApi(decks: unknown, total = 0) {
   const calls: { url: string; body?: unknown }[] = [];
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ url: String(url), body });
     if (String(url).includes('/api/ai/quiz/extract')) return jsonResponse(decks);
     if (String(url).includes('/api/review/queue')) {
-      return jsonResponse({ cards: [], total: 0, due: 0, today: TODAY });
+      return jsonResponse({ cards: [], total, due: 0, today: TODAY });
     }
     if (String(url).includes('/api/review/cards') && init?.method === 'POST'
         && !String(url).includes('/grade')) {
@@ -80,6 +80,18 @@ beforeEach(() => vi.restoreAllMocks());
 afterEach(() => vi.restoreAllMocks());
 
 describe('FlashcardStudio', () => {
+  it('requests only counts until the user starts reviewing', async () => {
+    const calls = mockApi([], 1);
+    render(<FlashcardStudio tabs={[]} onClose={noop} onSelectPad={noop} />);
+    fireEvent.click(await screen.findByRole('button', { name: /flashcardStudio.reviewQueue/ }));
+    await screen.findByText(/flashcardStudio.queueEmpty/);
+    const queue = calls.filter(call => call.url.includes('/api/review/queue'));
+    expect(queue).toHaveLength(2);
+    expect(queue[0]?.url).toContain('counts_only=true');
+    expect(queue[1]?.url).toContain('due_only=false');
+    expect(queue[1]?.url).not.toContain('counts_only');
+  });
+
   it('lists selectable document pads (and hides non-document pads)', () => {
     render(
       <FlashcardStudio

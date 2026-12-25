@@ -292,3 +292,11 @@ def test_queue_counts_and_selects(env, days, due_only, limit, returned, queries)
     assert data["total"] == len(days)
     assert data["due"] == sum(d <= 0 for d in days)
     assert len(env.selects) == queries
+
+
+def test_queue_counts_only_skips_cards(env):
+    _seed(env, [(OWNER, TODAY), (OWNER, TODAY + 1), (OTHER, TODAY)])
+    env.selects.clear()
+    response = env.client.get(f"/api/review/queue?counts_only=true&today={TODAY}")
+    assert response.json() == {"cards": [], "total": 2, "due": 1, "today": TODAY}
+    assert len(env.selects) == 1

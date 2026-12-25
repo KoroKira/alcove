@@ -4,7 +4,7 @@ import type { Tab } from '../hooks/usePadTabs';
 import { FSRSCard, Rating, review, today, newCard, migrateFromSM2 } from '../lib/fsrs';
 import { logReview } from '../lib/reviewActivity';
 import {
-  fetchQueue, saveCards, gradeCard, deleteCard as deleteReviewCard, legacyFsrsState,
+  fetchQueue, fetchQueueCounts, saveCards, gradeCard, deleteCard as deleteReviewCard, legacyFsrsState,
   markCardReviewed,
   type ReviewCard, type CardToSave,
 } from '../lib/reviewApi';
@@ -199,7 +199,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
-    fetchQueue(false, controller.signal)
+    fetchQueueCounts(controller.signal)
       .then(data => { if (!cancelled && typeof data?.total === 'number') setQueueInfo({ total: data.total, due: data.due }); })
       .catch(() => { /* offline/demo: extraction flow still works locally */ });
     // Abort on unmount so api.get's retry backoff cannot fire requests

@@ -311,6 +311,7 @@ def _apply_grade(
 
 @review_router.get("/queue")
 async def get_queue(
+    counts_only: bool = False,
     due_only: bool = False,
     limit: int = Query(default=200, ge=1, le=500),
     today: Optional[int] = None,
@@ -318,12 +319,14 @@ async def get_queue(
     session: AsyncSession = Depends(get_session),
 ):
     day = _day(today)
-    stmt = select(FlashcardStore).where(FlashcardStore.owner_id == user.id)
-    if due_only:
-        stmt = stmt.where(FlashcardStore.due_day <= day)
-    stmt = stmt.order_by(FlashcardStore.due_day, FlashcardStore.created_at).limit(limit)
-    cards = (await session.execute(stmt)).scalars().all()
-    if not due_only and len(cards) < limit:
+    cards = []
+    if not counts_only:
+        stmt = select(FlashcardStore).where(FlashcardStore.owner_id == user.id)
+        if due_only:
+            stmt = stmt.where(FlashcardStore.due_day <= day)
+        stmt = stmt.order_by(FlashcardStore.due_day, FlashcardStore.created_at).limit(limit)
+        cards = (await session.execute(stmt)).scalars().all()
+    if not counts_only and not due_only and len(cards) < limit:
         # Only an unfiltered, untruncated page contains all cards for this owner.
         total = len(cards)
         due = sum(card.due_day <= day for card in cards)

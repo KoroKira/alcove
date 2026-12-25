@@ -77,6 +77,12 @@ export interface ReviewStats {
   activity: { day: number; answered: number; correct: number }[];
 }
 
+export async function fetchQueueCounts(
+  signal?: AbortSignal,
+): Promise<{ total: number; due: number }> {
+  return api.get(`/api/review/queue?counts_only=true&today=${today()}`, { signal });
+}
+
 export async function fetchQueue(
   dueOnly = false,
   signal?: AbortSignal,
