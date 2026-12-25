@@ -40,7 +40,13 @@ jobs:
 
       - name: Run tests
         working-directory: src/backend
-        run: python -m pytest tests/ -v
+        # Smoke ran above. The blocking prompt-injection-redteam job runs
+        # the unit replay, and database-integration still collects all
+        # integration tests, including the two PostgreSQL replays.
+        run: |
+          python -m pytest tests/ -v \
+            --ignore=tests/test_app_import_smoke.py \
+            --ignore=tests/test_prompt_injection_redteam.py
 
       - name: Run CLI tests
         run: python -m pytest cli/tests -q
