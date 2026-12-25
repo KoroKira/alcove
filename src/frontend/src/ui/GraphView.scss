@@ -633,3 +633,30 @@
     outline: none;
   }
 }
+
+.graph-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  font-size: 12px;
+  color: var(--ap-text2);
+  background: rgba(var(--ap-bg0-rgb), 0.9);
+  border-bottom: 1px solid var(--ap-bg2);
+  flex-shrink: 0;
+  z-index: 1;
+
+  button {
+    background: none;
+    border: none;
+    padding: 2px 4px;
+    color: var(--ap-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: var(--ap-radius-xs);
+    &:hover { background: var(--ap-bg2); }
+  }
+  .graph-path__clear { color: var(--ap-text2); font-weight: 400; margin-left: auto; }
+}
