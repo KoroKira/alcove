@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildGraphLayout, type GraphInputNode } from './graphLayout';
-import { applyGraphPins, isValidPin } from './graphPins';
+import { applyGraphPins, graphPinsPath, isValidPin } from './graphPins';
 
 const node = (id: string): GraphInputNode => ({
   id, label: id, type: 'document', is_scratch: false, created_at: null, tags: [],
@@ -34,6 +34,14 @@ describe('graph pins', () => {
     expect(placed.size).toBe(0);
     expect(layout.byId.get('a')?.x).toBe(before.x);
     expect(layout.byId.get('a')?.y).toBe(before.y);
+  });
+
+  it('addresses whole-library and theme drill maps separately', () => {
+    expect(graphPinsPath(null)).toBe('/api/pad/graph/pins');
+    expect(graphPinsPath('tag:cuisine'))
+      .toBe('/api/pad/graph/pins?theme=tag%3Acuisine');
+    expect(graphPinsPath('term:crème brûlée'))
+      .toBe('/api/pad/graph/pins?theme=term%3Acr%C3%A8me%20br%C3%BBl%C3%A9e');
   });
 
   it('validates pin shapes from the wire', () => {

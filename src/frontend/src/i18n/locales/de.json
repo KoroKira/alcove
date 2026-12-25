@@ -1333,6 +1333,7 @@
     "unpinThisTheme": "Dieses Thema lösen",
     "pinnedThemes": "Angeheftet",
     "themePinHint": "Hefte ein Thema an, damit es oben in dieser Liste bleibt, auf allen deinen Geräten.",
+    "themeDragHint": "Ziehe eine Notiz: Sie behält ihren Platz in diesem Thema, auf allen deinen Geräten.",
     "themeUnavailable": "nicht mehr genug Notizen für ein Thema ({{count}})",
     "themePinError": "Das Anheften konnte nicht gespeichert werden. Versuch es erneut.",
     "showThemes": "Themenansicht",

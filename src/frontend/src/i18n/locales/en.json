@@ -1333,6 +1333,7 @@
     "unpinThisTheme": "Unpin this theme",
     "pinnedThemes": "Pinned",
     "themePinHint": "Pin a theme to keep it at the top of this list, on all your devices.",
+    "themeDragHint": "Drag a note: it keeps its place in this theme, on all your devices.",
     "themeUnavailable": "not enough notes left to form a theme ({{count}})",
     "themePinError": "The pin could not be saved. Try again.",
     "showThemes": "Themes view",

@@ -7,8 +7,11 @@ coordinates the user chose -- never pad content, never a title.
 
 ``scope_key`` is the graph scope the pin was placed in: ``"all"`` for
 the unscoped ("Tous") graph, otherwise the workspace UUID as text.
-Layout coordinates depend on the node set, so a pin placed in one
-scope must not be replayed verbatim in another.
+A theme drill-down (#343) appends ``"|tag:<label>"`` / ``"|term:<label>"``:
+its layout is computed on the theme's pads only, so a position chosen
+there is its own map, distinct from the whole-library one and from
+every other theme. Layout coordinates depend on the node set, so a
+pin placed in one scope must not be replayed verbatim in another.
 
 Bounded by construction (enforced in routers/pad_router.py): at most
 2000 pins per user and scope, coordinates finite and within
@@ -36,6 +39,8 @@ GRAPH_PIN_COORD_LIMIT = 1_000_000
 GRAPH_PIN_MAX_PER_SCOPE = 2000
 GRAPH_PIN_BATCH_MAX = 500
 GRAPH_PIN_SCOPE_ALL = "all"
+# "all"/workspace UUID (<= 36) + "|" + kind (<= 4) + ":" + label (<= 80).
+GRAPH_PIN_SCOPE_KEY_MAX = 160
 
 # Theme pins (#343): a theme the user pinned in the themes-first
 # graph level keeps its place at the top of the themes panel, in pin
@@ -67,7 +72,7 @@ class GraphPinStore(Base):
         ForeignKey(f"{SCHEMA_NAME}.users.id", ondelete="CASCADE"),
         primary_key=True,
     )
-    scope_key = Column(String(36), primary_key=True)
+    scope_key = Column(String(GRAPH_PIN_SCOPE_KEY_MAX), primary_key=True)
     pad_id = Column(
         PGUUID(as_uuid=True),
         ForeignKey(f"{SCHEMA_NAME}.pads.id", ondelete="CASCADE"),
