@@ -954,13 +954,12 @@
 .dashboard__card-body { pointer-events: none; position: relative; }
 .dashboard__card-tag { pointer-events: auto; position: relative; font-family: inherit; }
 h1.dashboard__title { margin: 0; }
-/* Compact card tag on phones: needs to outrank the global 44px
-   [role=button] rule in _responsive.scss (documented exception above). */
+/* Card tag on phones (#117, audit 2026-12-25): the chip is a real
+   filter button, so it keeps the full 44px touch height from
+   _responsive.scss like the filter-zone tag chips; the former 22px
+   compact exception made it the smallest target on the dashboard.
+   Desktop density is unchanged (rule is phone-only). */
 @media (max-width: 768px) {
-  .dashboard .dashboard__grid .dashboard__card .dashboard__card-tags .dashboard__card-tag {
-    min-height: 22px;
-    height: 22px;
-  }
   .dashboard .dashboard__card-meta {
     white-space: nowrap;
     overflow: hidden;
