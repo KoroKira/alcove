@@ -966,8 +966,15 @@ h1.dashboard__title { margin: 0; }
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* The 4th preview line peeked under the ellipsis (measured
+     390/360px, #117 audit 2026-12-25): content-box max-height plus
+     the 7px bottom padding left a padding-box strip where the
+     clamped-away line still painted. Border-box, no bottom padding,
+     height = top padding + exactly 3 lines. */
   .dashboard .dashboard__mini--text {
-    max-height: calc(3 * 1.45em);
+    box-sizing: border-box;
+    padding-bottom: 0;
+    max-height: calc(3 * 1.45em + 7px);
   }
   /* Real-content previews must stay readable at card width: two kanban
      columns instead of three 36px slivers, gantt names without the dates
