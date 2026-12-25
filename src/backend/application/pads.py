@@ -11,7 +11,7 @@ from uuid import UUID
 
 from datetime import datetime, timezone
 
-from sqlalchemy import String, and_, any_, case, cast, exists, func, not_, or_, select, text, tuple_, union
+from sqlalchemy import String, and_, any_, case, cast, exists, func, literal, not_, or_, select, text, tuple_, union, union_all
 from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.orm import defer
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -798,54 +798,96 @@ class PadQueryService:
         out), so the initial payload and server memory stay bounded
         however large the library grows; pad content is never read
         (tags/content_terms are materialised at write/index time).
-        The readable boundary is the same branch union the dashboard
-        summary uses, so an unreadable pad contributes to no count.
+        The readable boundary is the same grant branches the
+        dashboard summary uses, so an unreadable pad contributes to
+        no count.
+
+        One statement, one evaluation of the readable set (#343,
+        2026-12-25): the branches are partitioned by priority (each
+        branch excludes the earlier ones), so their UNION ALL is
+        exactly the readable set with no dedup hash and no join back
+        to pads -- the previous shape paid that union+join three
+        times (totals, tags, terms), ~0.47 s at 100k synthetic pads.
+        The partitioned rows are materialised once and aggregated
+        three ways in the same statement. Results are identical
+        (same counts, same top-256 per kind, same order); the time
+        stays proportional to the readable library -- the exact
+        term aggregation over <= 16 terms per pad is the floor --
+        so a truly bounded time would need incremental
+        materialisation or a cache, with the staleness semantics
+        that implies. Measured on the isolated 100k dummy bench:
+        ~0.47 s -> ~0.30 s (repetitive vocabulary), ~0.64 s ->
+        ~0.47 s (50k-term vocabulary, near-distinct arrays).
         """
         cap = max(1, min(cap, 96))
-        readable_ids = self._readable_ids_union(
+        base = self._readable_theme_base(
             user_id,
             [PadStore.workspace_id == workspace_id]
             if workspace_id is not None else [],
         )
-        base = select(
-            PadStore.id, PadStore.tags, PadStore.content_terms,
-        ).join(readable_ids, readable_ids.c.id == PadStore.id).subquery()
 
         def _empty(column):
             return or_(column.is_(None), func.cardinality(column) == 0)
 
-        totals = (await self.session.execute(
-            select(
-                func.count().label("total"),
-                func.count().filter(
-                    and_(_empty(base.c.tags), _empty(base.c.content_terms))
-                ).label("unthemed"),
-            ).select_from(base)
-        )).one()
-        total = int(totals.total)
+        totals = select(
+            func.count().label("total"),
+            func.count().filter(
+                and_(_empty(base.c.tags), _empty(base.c.content_terms))
+            ).label("unthemed"),
+        ).select_from(base).cte("graph_theme_totals")
 
-        async def _counts(column):
+        def _counts(kind, column):
             # count(*), not count(distinct pad): tags are deduplicated
             # at every write path and content_terms are a per-pad set
             # by construction, so one unnested row is one pad. The
             # distinct variant measured 3.3 s vs 0.11 s at 100k pads
             # (it defeats parallel hash aggregation).
-            value = func.unnest(column).label("label")
-            rows = (await self.session.execute(
-                select(value, func.count().label("count"))
+            return (
+                select(
+                    literal(kind).label("kind"),
+                    func.unnest(column).label("label"),
+                    func.count().label("count"),
+                )
                 .select_from(base)
                 .group_by("label")
                 .having(func.count() >= 3)
-                .order_by(func.count().desc(), value.asc())
-                .limit(256)
-            )).all()
-            return [(row.label, int(row.count)) for row in rows]
+            )
 
-        tag_counts = await _counts(base.c.tags)
-        term_counts = await _counts(base.c.content_terms)
+        counts = union_all(
+            _counts("tag", base.c.tags),
+            _counts("term", base.c.content_terms),
+        ).subquery()
+        ranked = select(
+            counts.c.kind,
+            counts.c.label,
+            counts.c.count,
+            func.row_number().over(
+                partition_by=counts.c.kind,
+                order_by=(counts.c.count.desc(), counts.c.label.asc()),
+            ).label("rn"),
+        ).select_from(counts).subquery()
+        # LEFT JOIN keeps the totals row when no theme reaches 3.
+        rows = (await self.session.execute(
+            select(
+                totals.c.total,
+                totals.c.unthemed,
+                ranked.c.kind,
+                ranked.c.label,
+                ranked.c.count,
+            )
+            .select_from(totals.outerjoin(ranked, ranked.c.rn <= 256))
+            .order_by(ranked.c.kind, ranked.c.count.desc(), ranked.c.label)
+        )).all()
+        total = int(rows[0].total)
+        tag_counts = [
+            (row.label, int(row.count)) for row in rows if row.kind == "tag"
+        ]
+        term_counts = [
+            (row.label, int(row.count)) for row in rows if row.kind == "term"
+        ]
         return {
             "total": total,
-            "unthemed": int(totals.unthemed),
+            "unthemed": int(rows[0].unthemed),
             "themes": rank_graph_themes(tag_counts, term_counts, total, cap),
         }
 
@@ -1219,28 +1261,49 @@ class PadQueryService:
         Each branch is index-ordered on its own; the OR of them is
         not (seq-scan + sort at 100k pads). Page queries merge the
         branches in Python, aggregate queries UNION their ids.
+        Returns ``(condition, join, predicate)`` per branch, in
+        priority order: ``condition``/``join`` evaluate the branch
+        from its own index, ``predicate`` is the same grant as a
+        pad-level boolean (EXISTS form for the joined branches), so
+        a later branch can exclude pads an earlier branch already
+        covers and the branches partition the readable set exactly
+        (``_readable_theme_base``). One definition per grant: the
+        two forms are built from the same primitives here and must
+        never drift apart.
         """
         now = datetime.now(timezone.utc)
         not_expired = lambda column: or_(column.is_(None), column > now)  # noqa: E731
         any_members = exists().where(PadMemberStore.pad_id == PadStore.id)
+        owner = PadStore.owner_id == user_id
+        public = PadStore.sharing_policy == "public"
+        member_grant = and_(
+            PadMemberStore.user_id == user_id,
+            PadMemberStore.role.in_(
+                ["owner", "admin", "editor", "commenter", "viewer"]
+            ),
+            not_expired(PadMemberStore.expires_at),
+        )
+        folder_grant = and_(
+            FolderMemberStore.user_id == user_id,
+            not_expired(FolderMemberStore.expires_at),
+        )
+        whitelist = and_(
+            ~any_members,
+            PadStore.sharing_policy == "whitelist",
+            PadStore.whitelist.any(user_id),
+        )
         return [
-            (PadStore.owner_id == user_id, None),
-            (PadStore.sharing_policy == "public", None),
+            (owner, None, owner),
+            (public, None, public),
             (
-                and_(
-                    PadMemberStore.user_id == user_id,
-                    PadMemberStore.role.in_(
-                        ["owner", "admin", "editor", "commenter", "viewer"]
-                    ),
-                    not_expired(PadMemberStore.expires_at),
-                ),
+                member_grant,
                 (PadMemberStore, PadMemberStore.pad_id == PadStore.id),
+                exists().where(
+                    PadMemberStore.pad_id == PadStore.id, member_grant,
+                ),
             ),
             (
-                and_(
-                    FolderMemberStore.user_id == user_id,
-                    not_expired(FolderMemberStore.expires_at),
-                ),
+                folder_grant,
                 (
                     FolderMemberStore,
                     and_(
@@ -1248,13 +1311,46 @@ class PadQueryService:
                         FolderMemberStore.folder == PadStore.folder,
                     ),
                 ),
+                exists().where(
+                    FolderMemberStore.owner_id == PadStore.owner_id,
+                    FolderMemberStore.folder == PadStore.folder,
+                    folder_grant,
+                ),
             ),
-            (and_(
-                ~any_members,
-                PadStore.sharing_policy == "whitelist",
-                PadStore.whitelist.any(user_id),
-            ), None),
+            (whitelist, None, whitelist),
         ]
+
+    def _readable_theme_base(self, user_id: UUID, filters: list):
+        """Readable pads' (tags, content_terms), partitioned, once.
+
+        The grant branches in priority order, each excluding the
+        pads an earlier branch covers (NOT its pad-level
+        predicate): disjoint by construction, union = the readable
+        set, so UNION ALL needs no dedup and no join back to pads.
+        Each branch yields a pad at most once (pad_members is
+        unique per (pad, user), folder_members per (owner, folder,
+        user)). Materialised so the totals/tags/terms aggregates
+        of ``graph_theme_overview`` share one evaluation.
+        """
+        selects = []
+        earlier = []
+        for condition, join, predicate in self._readable_branch_specs(user_id):
+            stmt = select(
+                PadStore.tags.label("tags"),
+                PadStore.content_terms.label("content_terms"),
+            ).where(
+                PadStore.deleted_at.is_(None),
+                condition,
+                *filters,
+                *[not_(covered) for covered in earlier],
+            )
+            if join is not None:
+                stmt = stmt.join(join[0], join[1])
+            selects.append(stmt)
+            earlier.append(predicate)
+        return union_all(*selects).cte("graph_theme_base").prefix_with(
+            "MATERIALIZED", dialect="postgresql",
+        )
 
     def _readable_ids_union(self, user_id: UUID, filters: list):
         """Distinct readable pad ids as a UNION of the grant branches.
@@ -1264,7 +1360,7 @@ class PadQueryService:
         per branch (~50 ms, mostly the owner's own index scan).
         """
         selects = []
-        for condition, join in self._readable_branch_specs(user_id):
+        for condition, join, _predicate in self._readable_branch_specs(user_id):
             stmt = select(PadStore.id).where(
                 PadStore.deleted_at.is_(None), condition, *filters
             )
@@ -1386,7 +1482,7 @@ class PadQueryService:
         while True:
             by_id: dict = {}
             branch_full = False
-            for condition, join in branch_specs:
+            for condition, join, _predicate in branch_specs:
                 rows = (
                     await self.session.execute(branch(condition, window, join))
                 ).all()
