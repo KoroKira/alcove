@@ -9,7 +9,7 @@ import {
   buildGraphLayout, clampScale, nodeRadius,
   type GraphCluster, type GraphConcept, type GraphLayout, type GraphServerConcept, type PlacedNode,
 } from '../lib/graphLayout';
-import { applyGraphPins, type GraphPin } from '../lib/graphPins';
+import { applyGraphPins, graphPinsPath, type GraphPin } from '../lib/graphPins';
 import { shortestPath } from '../lib/graphPath';
 import { orderGraphThemes, type GraphPinnedTheme } from '../lib/graphThemePins';
 import './GraphView.scss';
@@ -91,7 +91,6 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
   const [graphStats, setGraphStats] = useState({ nodes: 0, edges: 0, clusters: 0, concepts: 0, truncated: false });
   const [themesOverview, setThemesOverview] = useState<GraphThemesOverview | null>(null);
   const [activeTheme, setActiveTheme] = useState<GraphTheme | null>(null);
-  const activeThemeRef = useRef<GraphTheme | null>(null);
   const loadSeqRef = useRef(0);
   const hoveredRef = useRef<string | null>(null);
   const interactedRef = useRef(false); // pad id, concept id or cluster id
@@ -104,6 +103,9 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
   const pinnedRef = useRef<Set<string>>(new Set());
   const dirtyPinsRef = useRef(new Map<string, GraphPin>());
   const pinSaveTimerRef = useRef<number | null>(null);
+  // Which map the pins belong to: null = whole library, otherwise the
+  // theme drill-down id ("tag:x" / "term:x"), its own coordinates.
+  const pinsThemeRef = useRef<string | null>(null);
   const scopeRef = useRef(workspaceScope);
   scopeRef.current = workspaceScope;
   const rawGraphRef = useRef<{
@@ -262,7 +264,10 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     }
     const batch = [...dirtyPinsRef.current.values()];
     if (!batch.length) return;
-    api.put(withWorkspaceScope('/api/pad/graph/pins', scopeRef.current), {
+    // Capture the map now: switching views must not save these
+    // coordinates into another map's scope.
+    const themeId = pinsThemeRef.current;
+    api.put(withWorkspaceScope(graphPinsPath(themeId), scopeRef.current), {
       body: { pins: batch },
     }).then(() => {
       for (const pin of batch) {
@@ -301,16 +306,20 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
       })
       .filter((pin): pin is GraphPin => pin !== null);
     rebuildLayout(remaining);
+    const themeId = pinsThemeRef.current;
+    const sep = themeId ? `?theme=${encodeURIComponent(themeId)}` : '';
     api.delete(withWorkspaceScope(
-      `/api/pad/graph/pins/${encodeURIComponent(padId)}`, scopeRef.current,
+      `/api/pad/graph/pins/${encodeURIComponent(padId)}${sep}`,
+      scopeRef.current,
     )).catch(() => { /* local state already updated; server retries next load */ });
   }, [rebuildLayout]);
 
   const resetPins = useCallback(() => {
     dirtyPinsRef.current.clear();
     rebuildLayout([]);
-    api.delete(withWorkspaceScope('/api/pad/graph/pins', scopeRef.current))
-      .catch(() => { /* pins reappear next load if the reset failed */ });
+    api.delete(withWorkspaceScope(
+      graphPinsPath(pinsThemeRef.current), scopeRef.current,
+    )).catch(() => { /* pins reappear next load if the reset failed */ });
   }, [rebuildLayout]);
 
   // Theme pins (#343): a pinned theme keeps its place at the top of
@@ -806,10 +815,17 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     setLoading(true);
     setLoadError('');
     setFocus(null);
+    // Save any not-yet-flushed drag into the map it was made in,
+    // then address the new map's pins (theme drill-down = own map).
+    flushPins();
+    const themeParam = new URLSearchParams(
+      query.startsWith('?') ? query.slice(1) : query,
+    ).get('theme');
+    pinsThemeRef.current = themeParam;
     // Pins are best-effort: if that request fails, the deterministic
     // graph still opens exactly as before.
     const pinsPromise = api.get<{ pins: GraphPin[] }>(
-      withWorkspaceScope('/api/pad/graph/pins', workspaceScope),
+      withWorkspaceScope(graphPinsPath(themeParam), workspaceScope),
     ).then(r => r.pins || []).catch(() => [] as GraphPin[]);
     api.get<{
       nodes: PlacedNode[]; edges: GraphEdge[]; indexed_nodes?: number;
@@ -831,7 +847,6 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
             pinnedThemes: payload.pinned_themes || [],
           });
           setActiveTheme(null);
-          activeThemeRef.current = null;
           rawGraphRef.current = { nodes: [], edges: [], concepts: [] };
           layoutRef.current = buildGraphLayout([], [], []);
           edgesRef.current = [];
@@ -844,12 +859,11 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
         }
         setThemesOverview(null);
         setActiveTheme(payload.theme || null);
-        activeThemeRef.current = payload.theme || null;
         rawGraphRef.current = { nodes, edges, concepts: concepts || [] };
         const layout = buildGraphLayout(nodes, edges, concepts || []);
-        // Pins belong to the whole-library map; a theme drill-down has
-        // its own coordinates, so pins neither apply nor save there.
-        const placed = payload.theme ? new Set<string>() : applyGraphPins(layout, pins);
+        // Pins fetched above belong to this exact map (whole library
+        // or this theme), so they apply verbatim either way.
+        const placed = applyGraphPins(layout, pins);
         pinnedRef.current = placed;
         setPinnedIds(placed);
         layoutRef.current = layout;
@@ -879,7 +893,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
           setLoading(false);
         }
       });
-  }, [workspaceScope, fitView]);
+  }, [workspaceScope, fitView, flushPins]);
 
   useEffect(() => { loadGraph(''); }, [loadGraph]);
 
@@ -1052,11 +1066,11 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
     pointersRef.current.delete(e.pointerId);
     if (pointersRef.current.size > 0) return;
     gestureRef.current = null;
-    if (gesture?.mode === 'node' && gesture.moved && gesture.nodeId
-        && !activeThemeRef.current) {
+    if (gesture?.mode === 'node' && gesture.moved && gesture.nodeId) {
       // Dragging a pad pins it: the place survives reloads and
-      // follows the user to their other devices (#343). In a theme
-      // drill-down the drag only moves the pad for this view.
+      // follows the user to their other devices (#343), in the
+      // whole-library graph and inside a theme view alike (each
+      // map keeps its own positions).
       const node = layoutRef.current?.byId.get(gesture.nodeId);
       if (node) {
         dirtyPinsRef.current.set(node.id, { pad_id: node.id, x: node.x, y: node.y });
@@ -1595,6 +1609,7 @@ const GraphView: React.FC<Props> = ({ onClose, onSelectPad }) => {
               <Pin size={14} aria-hidden="true" />
               {t(activeTheme.pinned ? 'graph.unpinThisTheme' : 'graph.pinThisTheme')}
             </button>
+            <span className="graph-theme-bar__hint">{t('graph.themeDragHint')}</span>
             {themePinError && (
               <span className="graph-theme-pin-error" role="alert">{themePinError}</span>
             )}

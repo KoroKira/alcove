@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Graph positions inside a theme** (#343): dragging a note in a
+  theme view now keeps its place there -- on reload and on another
+  device -- exactly like the whole-library graph already did. Each
+  theme keeps its own map (its layout only spans that theme's
+  notes), pinned notes show the same violet ring, and unpin/reset
+  work in the theme view without touching the main graph's pins.
+
 - **Pinned graph themes** (#343): in the themes-first graph level, a
   theme can be pinned (panel or theme view) so it keeps its place at
   the top of the themes list, in pin order, across reloads and

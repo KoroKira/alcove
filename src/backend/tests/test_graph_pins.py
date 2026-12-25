@@ -102,7 +102,9 @@ def env():
                 await _insert(
                     conn, "pads", id=pid.hex, owner_id=owner.hex,
                     display_name=title, data="{}", sharing_policy=policy,
-                    whitelist="[]", pad_type="document", tags="[]",
+                    whitelist="[]", pad_type="document",
+                    tags='["cuisine"]' if pid == PAD_ALICE else "[]",
+                    content_terms='["fromage"]' if pid == PAD_SHARED else None,
                     folder=None, workspace_id=ws.hex, deleted_at=deleted,
                     created_at=NOW, updated_at=NOW)
             await _insert(conn, "pad_members", id=uuid4().hex,
@@ -236,6 +238,128 @@ def test_unpin_and_reset_only_touch_own_pins(env):
         f"/api/pad/graph/pins/{PAD_ALICE}").json() == {"removed": 0}
     assert client.delete("/api/pad/graph/pins").json() == {"removed": 1}
     assert client.get("/api/pad/graph/pins").json() == {"pins": []}
+
+
+def test_drill_pins_are_a_separate_map(env):
+    """Positions chosen inside a theme view persist there only (#343)."""
+    client, current = env
+    drill = {"theme": "tag:cuisine"}
+    resp = _put(client, [{"pad_id": str(PAD_ALICE), "x": 321.0, "y": -12.5}],
+                **drill)
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"stored": 1}
+    # Same user, fresh request (another device): same place back.
+    assert client.get("/api/pad/graph/pins", params=drill).json() == {
+        "pins": [{"pad_id": str(PAD_ALICE), "x": 321.0, "y": -12.5}]}
+    # The whole-library map and another theme stay untouched.
+    assert client.get("/api/pad/graph/pins").json() == {"pins": []}
+    assert client.get("/api/pad/graph/pins",
+                      params={"theme": "term:cuisine"}).json() == {"pins": []}
+    # Bob never sees Alice's drill pins.
+    current["user"] = BOB
+    assert client.get("/api/pad/graph/pins", params=drill).json() == {"pins": []}
+    current["user"] = ALICE
+    # Workspace scope + theme is yet another map.
+    assert client.get("/api/pad/graph/pins",
+                      params={**drill, "workspace_id": str(WS)}
+                      ).json() == {"pins": []}
+    # Term drill on a pad carrying the term (shared with Alice).
+    resp = _put(client, [{"pad_id": str(PAD_SHARED), "x": 4.0, "y": 5.0}],
+                theme="term:fromage")
+    assert resp.json() == {"stored": 1}
+    assert client.get("/api/pad/graph/pins",
+                      params={"theme": "term:fromage"}).json()["pins"] == [
+        {"pad_id": str(PAD_SHARED), "x": 4.0, "y": 5.0}]
+
+
+def test_drill_pin_requires_readable_pad_carrying_the_theme(env):
+    client, _ = env
+    # Readable but does not carry the theme: dropped silently.
+    resp = _put(client, [{"pad_id": str(PAD_SHARED), "x": 1.0, "y": 1.0}],
+                theme="tag:cuisine")
+    assert resp.json() == {"stored": 0}
+    # Carries nothing readable / unknown theme / trashed: same silence,
+    # existence and vocabulary never leak.
+    resp = _put(client, [
+        {"pad_id": str(PAD_BOB_PRIVATE), "x": 1.0, "y": 1.0},
+        {"pad_id": str(PAD_TRASHED), "x": 1.0, "y": 1.0},
+        {"pad_id": str(PAD_ALICE), "x": 2.0, "y": 2.0},
+    ], theme="tag:inexistant")
+    assert resp.json() == {"stored": 0}
+    assert client.get("/api/pad/graph/pins",
+                      params={"theme": "tag:inexistant"}
+                      ).json() == {"pins": []}
+    # Malformed theme is a plain 422, like the graph itself.
+    for bad in ("cuisine", "tag:", "bogus:cuisine", "tag:" + "x" * 81):
+        assert client.get("/api/pad/graph/pins",
+                          params={"theme": bad}).status_code == 422
+        assert _put(client, [{"pad_id": str(PAD_ALICE), "x": 0.0, "y": 0.0}],
+                    theme=bad).status_code == 422
+
+
+def test_drill_unpin_and_reset_only_touch_the_drill(env):
+    client, _ = env
+    drill = {"theme": "tag:cuisine"}
+    _put(client, [{"pad_id": str(PAD_ALICE), "x": 1.0, "y": 1.0}])
+    _put(client, [{"pad_id": str(PAD_ALICE), "x": 9.0, "y": 9.0}], **drill)
+    # Unpin in the drill leaves the main pin alone, and vice versa.
+    assert client.delete(f"/api/pad/graph/pins/{PAD_ALICE}",
+                         params=drill).json() == {"removed": 1}
+    assert len(client.get("/api/pad/graph/pins").json()["pins"]) == 1
+    _put(client, [{"pad_id": str(PAD_ALICE), "x": 9.0, "y": 9.0}], **drill)
+    assert client.delete("/api/pad/graph/pins",
+                         params=drill).json() == {"removed": 1}
+    assert client.get("/api/pad/graph/pins",
+                      params=drill).json() == {"pins": []}
+    assert len(client.get("/api/pad/graph/pins").json()["pins"]) == 1
+
+
+def test_migration_f96c_widens_scope_key_and_rolls_back():
+    """f96c widens graph_pins.scope_key; rollback drops drill rows only."""
+    import importlib.util
+    from pathlib import Path
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text as sa_text
+
+    path = (Path(__file__).resolve().parents[1] / "migrations" / "versions"
+            / "f96c0ffee019_graph_drill_pins.py")
+    spec = importlib.util.spec_from_file_location("mig_f96c", path)
+    mig = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mig)
+    assert mig.revision == "f96c0ffee019"
+    assert mig.down_revision == "f95c0ffee018"
+
+    engine = create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.execute(sa_text("ATTACH DATABASE ':memory:' AS pad_ws"))
+        conn.execute(sa_text(
+            "CREATE TABLE pad_ws.graph_pins (user_id CHAR(32), "
+            "scope_key VARCHAR(36), pad_id CHAR(32), x FLOAT, y FLOAT, "
+            "created_at DATETIME, updated_at DATETIME, "
+            "PRIMARY KEY (user_id, scope_key, pad_id))"))
+        conn.execute(sa_text(
+            "INSERT INTO pad_ws.graph_pins VALUES "
+            "('u', 'all', 'p', 1.0, 2.0, NULL, NULL)"))
+        ctx = MigrationContext.configure(conn)
+        with Operations.context(ctx):
+            mig.upgrade()
+            mig.upgrade()  # idempotent replay
+            cols = {c["name"]: c for c in
+                    inspect(conn).get_columns("graph_pins", schema="pad_ws")}
+            assert cols["scope_key"]["type"].length == 160
+            conn.execute(sa_text(
+                "INSERT INTO pad_ws.graph_pins VALUES "
+                "('u', 'all|tag:cuisine', 'p', 3.0, 4.0, NULL, NULL)"))
+            mig.downgrade()
+            mig.downgrade()  # idempotent
+            cols = {c["name"]: c for c in
+                    inspect(conn).get_columns("graph_pins", schema="pad_ws")}
+            assert cols["scope_key"]["type"].length == 36
+            rows = conn.execute(sa_text(
+                "SELECT scope_key FROM pad_ws.graph_pins")).all()
+            assert rows == [("all",)]  # main pin survives rollback
 
 
 def test_migration_upgrade_downgrade_roundtrip():

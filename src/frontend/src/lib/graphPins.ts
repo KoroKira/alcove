@@ -1,9 +1,12 @@
-// Pinned graph positions (#343 tranche 2).
+// Pinned graph positions (#343 tranche 2 + theme drill-down).
 //
 // The layout itself stays deterministic and client-side; a pin is the
 // place the user gave one pad by dragging it, stored server-side per
 // user and per graph scope so the same map comes back on reload and
-// on another device. Pins are applied over the fresh layout: a pad
+// on another device. A theme drill-down is its own map (its layout
+// spans only that theme's pads), addressed by ``?theme=tag:<label>``
+// so positions chosen there never leak into the whole-library graph
+// or another theme. Pins are applied over the fresh layout: a pad
 // that no longer exists (or left the scope) is simply not placed,
 // and a failed pins request leaves the deterministic graph untouched.
 
@@ -13,6 +16,13 @@ export interface GraphPin {
   pad_id: string;
   x: number;
   y: number;
+}
+
+/** Pins endpoint for one map: whole library, or one theme drill-down. */
+export function graphPinsPath(themeId: string | null): string {
+  return themeId
+    ? `/api/pad/graph/pins?theme=${encodeURIComponent(themeId)}`
+    : '/api/pad/graph/pins';
 }
 
 /** Mirrors the server bound (database/models/graph_pin_model.py). */

@@ -69,6 +69,11 @@ describe('graph themes level', () => {
     const back = await screen.findByRole('button', { name: /backToThemes/ });
     // Drill stats name the theme and its loaded pads.
     expect(document.body.textContent).toContain('cuisine');
+    // The drill loads its own pins map and says positions persist there.
+    expect(calls.some(
+      url => url.includes('/graph/pins?theme=tag%3Acuisine'),
+    )).toBe(true);
+    expect(document.body.textContent).toContain('themeDragHint');
 
     fireEvent.click(back);
     await waitFor(() => expect(

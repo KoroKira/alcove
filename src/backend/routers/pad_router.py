@@ -1327,7 +1327,7 @@ async def get_knowledge_graph(
                 if theme_filter is not None else None
             )}
 
-# ── Graph pins (#343 tranche 2) ─────────────────────────────────────
+# ── Graph pins (#343 tranche 2 + theme drill-down) ──────────────────
 # Positions the user gave pads by dragging them on the graph, stored
 # per user and per graph scope so the same map comes back on reload
 # and on another device. Only coordinates are stored, never content.
@@ -1336,6 +1336,12 @@ async def get_knowledge_graph(
 # trash) cannot be pinned -- it is silently dropped from the batch,
 # so existence is never leaked. Bounded: <= 500 pins per request,
 # <= 2000 per user+scope, finite coordinates within +/-1_000_000.
+# ``?theme=tag:<label>`` / ``?theme=term:<label>`` addresses the pins
+# of one theme drill-down instead of the whole-library map: that
+# layout is computed on the theme's pads only, so its positions are
+# a separate map. A drill pin additionally requires the pad to carry
+# the theme right now; anything else is dropped silently, exactly
+# like an unreadable pad, so no vocabulary ever leaks.
 
 
 class GraphPinIn(BaseModel):
@@ -1364,10 +1370,34 @@ class GraphPinsPutRequest(BaseModel):
     pins: List[GraphPinIn] = Field(default_factory=list, max_length=500)
 
 
-def _graph_pin_scope_key(scope) -> str:
+def _graph_pin_scope_key(scope, theme=None) -> str:
     from database.models.graph_pin_model import GRAPH_PIN_SCOPE_ALL
 
-    return str(scope) if scope else GRAPH_PIN_SCOPE_ALL
+    base = str(scope) if scope else GRAPH_PIN_SCOPE_ALL
+    if theme is None:
+        return base
+    return f"{base}|{theme[0]}:{theme[1]}"
+
+
+def _parse_graph_theme_param(theme):
+    """``tag:<label>`` / ``term:<label>`` -> (kind, label), or 422."""
+    if theme is None:
+        return None
+    kind, sep, label = theme.partition(":")
+    normalized = _normalize_theme_pin(kind, label) if sep else None
+    if normalized is None:
+        raise HTTPException(422, "Invalid graph theme")
+    return normalized
+
+
+def _pad_carries_theme(row, theme) -> bool:
+    values = row.tags if theme[0] == "tag" else row.content_terms
+    if isinstance(values, str):
+        try:
+            values = json.loads(values)
+        except ValueError:
+            values = [values]
+    return isinstance(values, (list, tuple)) and theme[1] in values
 
 
 @pad_router.get("/graph/pins")
@@ -1375,6 +1405,7 @@ async def get_graph_pins(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
     workspace_id: Optional[UUID] = None,
+    theme: Optional[str] = None,
 ) -> dict:
     """Own pinned graph positions for this scope (bounded, own only)."""
     from database.models.graph_pin_model import (
@@ -1383,11 +1414,13 @@ async def get_graph_pins(
     )
 
     scope = await _workspace_scope(session, user.id, workspace_id)
+    theme_filter = _parse_graph_theme_param(theme)
     rows = (await session.execute(
         sa_select(GraphPinStore.pad_id, GraphPinStore.x, GraphPinStore.y)
         .where(
             GraphPinStore.user_id == UUID(str(user.id)),
-            GraphPinStore.scope_key == _graph_pin_scope_key(scope),
+            GraphPinStore.scope_key == _graph_pin_scope_key(
+                scope, theme_filter),
         )
         .order_by(GraphPinStore.pad_id)
         .limit(GRAPH_PIN_MAX_PER_SCOPE)
@@ -1403,6 +1436,7 @@ async def put_graph_pins(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
     workspace_id: Optional[UUID] = None,
+    theme: Optional[str] = None,
 ) -> dict:
     """Upsert own pinned positions (debounced batch from the client).
 
@@ -1418,7 +1452,8 @@ async def put_graph_pins(
     )
 
     scope = await _workspace_scope(session, user.id, workspace_id)
-    scope_key = _graph_pin_scope_key(scope)
+    theme_filter = _parse_graph_theme_param(theme)
+    scope_key = _graph_pin_scope_key(scope, theme_filter)
     user_id = UUID(str(user.id))
     # Last write wins inside one batch.
     wanted = {pin.pad_id: pin for pin in body.pins}
@@ -1430,6 +1465,7 @@ async def put_graph_pins(
             PadStore.id, PadStore.owner_id, PadStore.folder,
             PadStore.sharing_policy, PadStore.whitelist,
             PadStore.workspace_id, PadStore.deleted_at,
+            PadStore.tags, PadStore.content_terms,
         ).where(PadStore.id.in_(list(wanted)))
     )).all()
     candidates = [
@@ -1440,6 +1476,7 @@ async def put_graph_pins(
         for row in pad_rows
         if row.deleted_at is None
         and (scope is None or str(row.workspace_id) == str(scope))
+        and (theme_filter is None or _pad_carries_theme(row, theme_filter))
     ]
     allowed = await authorize_many(session, user, candidates, PadAction.READ)
     accepted = {
@@ -1486,6 +1523,7 @@ async def delete_graph_pin(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
     workspace_id: Optional[UUID] = None,
+    theme: Optional[str] = None,
 ) -> dict:
     """Remove one own pin (idempotent; other users' pins untouched)."""
     from sqlalchemy import delete as sa_delete
@@ -1496,7 +1534,8 @@ async def delete_graph_pin(
     result = await session.execute(
         sa_delete(GraphPinStore).where(
             GraphPinStore.user_id == UUID(str(user.id)),
-            GraphPinStore.scope_key == _graph_pin_scope_key(scope),
+            GraphPinStore.scope_key == _graph_pin_scope_key(
+                scope, _parse_graph_theme_param(theme)),
             GraphPinStore.pad_id == pad_id,
         )
     )
@@ -1509,6 +1548,7 @@ async def delete_graph_pins(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
     workspace_id: Optional[UUID] = None,
+    theme: Optional[str] = None,
 ) -> dict:
     """Reset: remove every own pin in this scope."""
     from sqlalchemy import delete as sa_delete
@@ -1519,7 +1559,8 @@ async def delete_graph_pins(
     result = await session.execute(
         sa_delete(GraphPinStore).where(
             GraphPinStore.user_id == UUID(str(user.id)),
-            GraphPinStore.scope_key == _graph_pin_scope_key(scope),
+            GraphPinStore.scope_key == _graph_pin_scope_key(
+                scope, _parse_graph_theme_param(theme)),
         )
     )
     await session.commit()

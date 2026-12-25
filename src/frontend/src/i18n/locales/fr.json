@@ -1333,6 +1333,7 @@
     "unpinThisTheme": "Désépingler ce thème",
     "pinnedThemes": "Épinglés",
     "themePinHint": "Épingle un thème pour le garder en tête de cette liste, sur tous tes appareils.",
+    "themeDragHint": "Déplace une note : elle garde sa place dans ce thème, sur tous tes appareils.",
     "themeUnavailable": "plus assez de notes pour former un thème ({{count}})",
     "themePinError": "L'épinglage n'a pas pu être enregistré. Réessaie.",
     "showThemes": "Vue par thèmes",

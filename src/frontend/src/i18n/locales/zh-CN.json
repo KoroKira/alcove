@@ -1333,6 +1333,7 @@
     "unpinThisTheme": "取消固定这个主题",
     "pinnedThemes": "已固定",
     "themePinHint": "固定一个主题，让它始终排在这份列表的顶部，在你的所有设备上。",
+    "themeDragHint": "拖动一条笔记：它会在这个主题中保持位置，在你的所有设备上。",
     "themeUnavailable": "笔记已不足以形成主题（{{count}}）",
     "themePinError": "固定未能保存，请重试。",
     "showThemes": "按主题查看",
