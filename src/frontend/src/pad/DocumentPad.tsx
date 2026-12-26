@@ -215,6 +215,14 @@ const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLa
 const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {}, sourceFolder?: string, calloutLabels?: CalloutLabels): string => {
   if (!text) return '';
 
+  // Block widgets (flashcard decks, habit items, mermaid diagrams)
+  // become placeholder tokens that restorePlaceholders swaps back only
+  // when marked renders them as a paragraph of their own
+  // (`<p>TOKEN</p>`). Each token is therefore fenced by blank lines:
+  // glued to a neighbouring line it lands inside that line's paragraph
+  // and the raw token is shown instead of the widget (#443).
+  const blockToken = (token: string) => `\n\n${token}\n\n`;
+
   // === Flashcards Q:/A: blocks (extract before markdown) ===
   const flashDecks: { q: string; a: string }[][] = [];
   let processed = text.replace(
@@ -225,7 +233,7 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
         .map(m => ({ q: (m[1] ?? '').trim(), a: (m[2] ?? '').trim() }));
       if (pairs.length > 0) {
         flashDecks.push(pairs);
-        return `FLASHDECK_${deckId}_END\n`;
+        return blockToken(`FLASHDECK_${deckId}_END`);
       }
       return block;
     }
@@ -234,11 +242,11 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
   // === Habit tracker items (extract before markdown) ===
   const habitItems: { name: string; done: boolean }[] = [];
   processed = processed.replace(
-    /^- \[([ x])\] (.+?) :: habit\s*$/gm,
+    /^- \[([ x])\] (.+?) :: habit[ \t]*$/gm,
     (_, checked, name) => {
       const id = habitItems.length;
       habitItems.push({ name: name.trim(), done: checked === 'x' });
-      return `HABIT_ITEM_${id}_END`;
+      return blockToken(`HABIT_ITEM_${id}_END`);
     }
   );
 
@@ -247,7 +255,7 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
   processed = processed.replace(/```mermaid\n([\s\S]*?)```/g, (_, diagram) => {
     const id = mermaidDiagrams.length;
     mermaidDiagrams.push(diagram.trim());
-    return `MERMAID_PLACEHOLDER_${id}`;
+    return blockToken(`MERMAID_PLACEHOLDER_${id}`);
   });
 
   // === Callouts ===
