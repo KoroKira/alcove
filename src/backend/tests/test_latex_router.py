@@ -15,7 +15,6 @@ def _clean_latex_env(monkeypatch):
     monkeypatch.delenv("LATEX_ENABLED", raising=False)
 
 
-@pytest.mark.asyncio
 async def test_compile_does_not_block_event_loop(tmp_path, monkeypatch):
     fake = tmp_path / "pdflatex"
     fake.write_text(
@@ -53,7 +52,6 @@ async def test_compile_does_not_block_event_loop(tmp_path, monkeypatch):
     assert ticks >= 5
 
 
-@pytest.mark.asyncio
 async def test_compile_cancellation_kills_pdflatex(monkeypatch):
     from routers import latex_router
 
@@ -88,7 +86,6 @@ async def test_compile_cancellation_kills_pdflatex(monkeypatch):
     assert proc.killed and proc.waited
 
 
-@pytest.mark.asyncio
 async def test_compile_output_is_bounded(tmp_path, monkeypatch):
     fake = tmp_path / "pdflatex"
     fake.write_text(
@@ -121,7 +118,6 @@ def _fake_pdflatex(tmp_path, body="printf '%%PDF-fake' > \"$out/doc.pdf\"\n"):
     return fake
 
 
-@pytest.mark.asyncio
 async def test_compile_disabled_is_clean_503(tmp_path, monkeypatch):
     _fake_pdflatex(tmp_path)
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
@@ -132,7 +128,6 @@ async def test_compile_disabled_is_clean_503(tmp_path, monkeypatch):
     assert b"apt-get" not in result.body and b"brew" not in result.body
 
 
-@pytest.mark.asyncio
 async def test_compile_no_binary_no_sidecar_is_clean_503(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path))
     monkeypatch.delenv("LATEX_ENABLED", raising=False)
@@ -141,7 +136,6 @@ async def test_compile_no_binary_no_sidecar_is_clean_503(tmp_path, monkeypatch):
     assert result.status_code == 503
 
 
-@pytest.mark.asyncio
 async def test_local_compile_does_not_inherit_pad_secrets(tmp_path, monkeypatch):
     _fake_pdflatex(
         tmp_path,
@@ -159,7 +153,6 @@ async def test_local_compile_does_not_inherit_pad_secrets(tmp_path, monkeypatch)
     assert "openin=[p]" in result["log"] and "shell=[f]" in result["log"]
 
 
-@pytest.mark.asyncio
 async def test_compile_delegates_to_sidecar(tmp_path, monkeypatch):
     """Real sidecar server (deploy/latex/server.py) + fake pdflatex."""
     import importlib.util
@@ -186,7 +179,6 @@ async def test_compile_delegates_to_sidecar(tmp_path, monkeypatch):
     assert "sidecar-ran" in result["log"]
 
 
-@pytest.mark.asyncio
 async def test_compile_sidecar_unreachable_is_503(monkeypatch):
     monkeypatch.setenv("LATEX_COMPILE_URL", "http://127.0.0.1:9")
     monkeypatch.delenv("LATEX_ENABLED", raising=False)

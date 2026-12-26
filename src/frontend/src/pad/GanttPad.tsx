@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2, Flag, Bookmark, X, ChevronDown } from 'lucide-react';
 import { FieldValueRow, AttachmentList } from './FieldEditor';

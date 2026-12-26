@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { X, SlidersHorizontal, Save, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { THEMES, type Theme, applyTheme, resolveTheme } from '../themes';

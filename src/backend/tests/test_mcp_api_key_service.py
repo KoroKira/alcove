@@ -20,10 +20,6 @@ from services.mcp_api_key_service import (
 )
 
 
-def _run(coro):
-    return asyncio.run(coro)
-
-
 def _new_session():
     session = MagicMock()
     session.add = MagicMock()
@@ -45,7 +41,7 @@ def _session_returning(row):
 
 def _create(owner_id=None, name="hub-bot", expires_at=None):
     owner_id = owner_id or uuid4()
-    token, row = _run(create_api_key(_new_session(), owner_id, name=name, expires_at=expires_at))
+    token, row = asyncio.run(create_api_key(_new_session(), owner_id, name=name, expires_at=expires_at))
     return token, row
 
 
@@ -64,9 +60,9 @@ def test_create_api_key_returns_amk_prefixed_token_with_three_parts():
 
 def test_scoped_principal_and_rotation_keep_readonly_bound():
     token, row = _create()
-    principal = _run(verify_api_key_principal(_session_returning(row), token))
+    principal = asyncio.run(verify_api_key_principal(_session_returning(row), token))
     assert principal.owner_id == row.owner_id and principal.scopes == {"read"}
-    _new_token, new_row = _run(rotate_api_key(_session_returning(row), row.public_id))
+    _new_token, new_row = asyncio.run(rotate_api_key(_session_returning(row), row.public_id))
     assert new_row.scopes == ["read"]
 
 
@@ -74,7 +70,7 @@ def test_scoped_principal_and_rotation_keep_readonly_bound():
 def test_invalid_scope_cannot_mint_key(scopes):
     session = _new_session()
     with pytest.raises(ValueError):
-        _run(create_api_key(session, uuid4(), scopes=scopes))
+        asyncio.run(create_api_key(session, uuid4(), scopes=scopes))
     session.add.assert_not_called()
     session.commit.assert_not_awaited()
 
@@ -111,7 +107,7 @@ def test_verify_valid_token_resolves_owner_id():
     token, row = _create(owner_id=owner)
     session = _session_returning(row)
 
-    resolved = _run(verify_api_key(session, token))
+    resolved = asyncio.run(verify_api_key(session, token))
 
     assert resolved == owner
     session.commit.assert_awaited()  # last_used_at bump persisted
@@ -122,7 +118,7 @@ def test_verify_malformed_or_empty_token_rejected_without_db_hit(bad_token):
     session = _new_session()
     session.execute = AsyncMock()
 
-    resolved = _run(verify_api_key(session, bad_token))
+    resolved = asyncio.run(verify_api_key(session, bad_token))
 
     assert resolved is None
     session.execute.assert_not_called()
@@ -130,7 +126,7 @@ def test_verify_malformed_or_empty_token_rejected_without_db_hit(bad_token):
 
 def test_verify_unknown_public_id_rejected():
     session = _session_returning(None)
-    resolved = _run(verify_api_key(session, "amk_deadbeefdeadbeef_somesecret"))
+    resolved = asyncio.run(verify_api_key(session, "amk_deadbeefdeadbeef_somesecret"))
     assert resolved is None
 
 
@@ -140,7 +136,7 @@ def test_verify_wrong_secret_rejected():
     tampered = f"amk_{public_id}_wrong-secret-value"
     session = _session_returning(row)
 
-    resolved = _run(verify_api_key(session, tampered))
+    resolved = asyncio.run(verify_api_key(session, tampered))
 
     assert resolved is None
 
@@ -150,7 +146,7 @@ def test_verify_revoked_token_rejected():
     row.revoked_at = datetime.now(timezone.utc)
     session = _session_returning(row)
 
-    assert _run(verify_api_key(session, token)) is None
+    assert asyncio.run(verify_api_key(session, token)) is None
 
 
 def test_verify_expired_token_rejected():
@@ -158,7 +154,7 @@ def test_verify_expired_token_rejected():
     row.expires_at = datetime.now(timezone.utc) - timedelta(days=1)
     session = _session_returning(row)
 
-    assert _run(verify_api_key(session, token)) is None
+    assert asyncio.run(verify_api_key(session, token)) is None
 
 
 def test_verify_not_yet_expired_token_accepted():
@@ -167,7 +163,7 @@ def test_verify_not_yet_expired_token_accepted():
     row.expires_at = datetime.now(timezone.utc) + timedelta(days=1)
     session = _session_returning(row)
 
-    assert _run(verify_api_key(session, token)) == owner
+    assert asyncio.run(verify_api_key(session, token)) == owner
 
 
 # ── revoke_api_key ───────────────────────────────────────────────────────────
@@ -176,7 +172,7 @@ def test_revoke_marks_row_revoked_and_returns_true():
     _, row = _create()
     session = _session_returning(row)
 
-    assert _run(revoke_api_key(session, row.public_id)) is True
+    assert asyncio.run(revoke_api_key(session, row.public_id)) is True
     assert row.revoked_at is not None
 
 
@@ -185,12 +181,12 @@ def test_revoke_already_revoked_returns_false():
     row.revoked_at = datetime.now(timezone.utc)
     session = _session_returning(row)
 
-    assert _run(revoke_api_key(session, row.public_id)) is False
+    assert asyncio.run(revoke_api_key(session, row.public_id)) is False
 
 
 def test_revoke_unknown_public_id_returns_false():
     session = _session_returning(None)
-    assert _run(revoke_api_key(session, "unknown")) is False
+    assert asyncio.run(revoke_api_key(session, "unknown")) is False
 
 
 # ── rotate_api_key ───────────────────────────────────────────────────────────
@@ -200,7 +196,7 @@ def test_rotate_revokes_old_and_mints_new_key_for_same_owner():
     old_token, old_row = _create(owner_id=owner, name="hub-bot")
     session = _session_returning(old_row)
 
-    result = _run(rotate_api_key(session, old_row.public_id))
+    result = asyncio.run(rotate_api_key(session, old_row.public_id))
 
     assert result is not None
     new_token, new_row = result
@@ -219,18 +215,18 @@ def test_rotate_is_a_single_commit_not_two():
     old_token, old_row = _create(owner_id=owner)
     session = _session_returning(old_row)
 
-    _run(rotate_api_key(session, old_row.public_id))
+    asyncio.run(rotate_api_key(session, old_row.public_id))
 
     assert session.commit.await_count == 1
 
 
 def test_rotate_unknown_key_returns_none():
     session = _session_returning(None)
-    assert _run(rotate_api_key(session, "unknown")) is None
+    assert asyncio.run(rotate_api_key(session, "unknown")) is None
 
 
 def test_rotate_already_revoked_key_returns_none():
     _, row = _create()
     row.revoked_at = datetime.now(timezone.utc)
     session = _session_returning(row)
-    assert _run(rotate_api_key(session, row.public_id)) is None
+    assert asyncio.run(rotate_api_key(session, row.public_id)) is None

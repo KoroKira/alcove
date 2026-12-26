@@ -6,7 +6,7 @@
  * cosine score is shown, neighbours below the threshold are not invented,
  * and the not-indexed / no-neighbour states say so plainly.
  */
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link2, ChevronDown, ChevronRight } from 'lucide-react';
 import type { RelatedPad } from '../hooks/useRelatedPads';

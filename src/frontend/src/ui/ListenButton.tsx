@@ -4,7 +4,7 @@
  * design: play/pause, stop, rate, and chunk progress, nothing else.
  * `getText` is called lazily on click.
  */
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Volume2, Pause, Play, Square } from 'lucide-react';
 import {

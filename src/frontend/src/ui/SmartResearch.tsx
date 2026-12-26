@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { X, Telescope, Loader2, CheckCircle, Search, AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import './AddFromLink.scss';

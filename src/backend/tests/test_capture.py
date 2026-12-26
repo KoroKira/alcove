@@ -187,11 +187,7 @@ def test_capture_endpoint_validation_error_shape():
 
 # --- Web clipper #66: screenshot, destination picker, append ---
 
-PNG_1PX = base64.b64encode(
-    base64.b64decode(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII="
-    )
-).decode()
+PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII="
 SCREENSHOT = f"data:image/png;base64,{PNG_1PX}"
 
 

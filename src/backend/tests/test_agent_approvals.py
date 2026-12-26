@@ -76,10 +76,6 @@ def factory():
     return maker
 
 
-def _run(coro):
-    return asyncio.run(coro)
-
-
 async def _propose(factory, **overrides):
     kwargs = dict(
         owner_id=OWNER, source="mcp", credential_id=KEY_ID,
@@ -114,9 +110,9 @@ def test_preview_truncates_long_content():
 # ── lifecycle ─────────────────────────────────────────────────────────
 
 def test_create_proposal_notifies_audits_and_dedupes(factory):
-    row, created = _run(_propose(factory))
+    row, created = asyncio.run(_propose(factory))
     assert created and row.status == "pending"
-    again, created_again = _run(_propose(factory))
+    again, created_again = asyncio.run(_propose(factory))
     assert not created_again and again.id == row.id
 
     async def check():
@@ -127,7 +123,7 @@ def test_create_proposal_notifies_audits_and_dedupes(factory):
                 select(AuditEventStore))).scalars().all()
             return notifs, audits
 
-    notifs, audits = _run(check())
+    notifs, audits = asyncio.run(check())
     assert [n.type for n in notifs] == ["agent_approval"]
     assert notifs[0].payload["proposal_id"] == str(row.id)
     assert [a.action for a in audits] == ["agent_proposal.created"]
@@ -138,7 +134,7 @@ def test_create_proposal_notifies_audits_and_dedupes(factory):
 
 
 def test_approve_replays_exactly_once(factory):
-    row, _ = _run(_propose(factory))
+    row, _ = asyncio.run(_propose(factory))
     calls = []
 
     async def executor(session, proposal):
@@ -158,12 +154,12 @@ def test_approve_replays_exactly_once(factory):
                     executor=executor)
             assert exc.value.code == "already_decided"
 
-    _run(scenario())
+    asyncio.run(scenario())
     assert calls == [row.id]
 
 
 def test_reject_never_executes(factory):
-    row, _ = _run(_propose(factory))
+    row, _ = asyncio.run(_propose(factory))
 
     async def scenario():
         async with factory() as session:
@@ -172,11 +168,11 @@ def test_reject_never_executes(factory):
             assert rejected.status == "rejected"
             assert rejected.decided_by_id == OWNER
 
-    _run(scenario())
+    asyncio.run(scenario())
 
 
 def test_replay_failure_lands_as_failed_with_reason(factory):
-    row, _ = _run(_propose(factory))
+    row, _ = asyncio.run(_propose(factory))
 
     async def executor(session, proposal):
         raise ValueError("conflict: the pad changed since your last read_pad")
@@ -188,12 +184,12 @@ def test_replay_failure_lands_as_failed_with_reason(factory):
             assert failed.status == "failed"
             assert "conflict" in failed.error
 
-    _run(scenario())
+    asyncio.run(scenario())
 
 
 def test_expired_proposal_cannot_be_approved(factory):
     past = datetime.now(timezone.utc) - timedelta(days=8)
-    row, _ = _run(_propose(factory, now=past))
+    row, _ = asyncio.run(_propose(factory, now=past))
 
     async def scenario():
         async with factory() as session:
@@ -204,11 +200,11 @@ def test_expired_proposal_cannot_be_approved(factory):
                     session, owner_id=OWNER, proposal_id=row.id,
                     executor=AsyncMock())
 
-    _run(scenario())
+    asyncio.run(scenario())
 
 
 def test_cancel_for_credential(factory):
-    row, _ = _run(_propose(factory))
+    row, _ = asyncio.run(_propose(factory))
 
     async def scenario():
         async with factory() as session:
@@ -220,11 +216,11 @@ def test_cancel_for_credential(factory):
             assert rows[0].status == "cancelled"
             assert rows[0].error == "credential_revoked"
 
-    _run(scenario())
+    asyncio.run(scenario())
 
 
 def test_other_owner_cannot_decide(factory):
-    row, _ = _run(_propose(factory))
+    row, _ = asyncio.run(_propose(factory))
 
     async def scenario():
         async with factory() as session:
@@ -233,7 +229,7 @@ def test_other_owner_cannot_decide(factory):
                     session, owner_id=uuid4(), proposal_id=row.id)
             assert exc.value.code == "not_found"
 
-    _run(scenario())
+    asyncio.run(scenario())
 
 
 # ── MCP endpoint gate (E2E blocage sans approbation) ─────────────────
@@ -265,7 +261,7 @@ def _mcp_call(factory, monkeypatch, *, require_approval, name, arguments):
                         AsyncMock(return_value=None))
     handler = AsyncMock(return_value={"id": "written"})
     monkeypatch.setitem(mcp_router._TOOL_HANDLERS, "write_note", handler)
-    response = _run(mcp_router.mcp_endpoint(_FakeRequest(
+    response = asyncio.run(mcp_router.mcp_endpoint(_FakeRequest(
         {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
          "params": {"name": name, "arguments": arguments}},
         {"authorization": "Bearer amk_test"})))
@@ -301,7 +297,7 @@ def test_mcp_write_blocked_without_approval(factory, monkeypatch):
             return [(r.action, r.event_metadata.get("tool"),
                      r.mcp_api_key_id, bool(r.event_hash)) for r in rows]
 
-    actions = _run(journal_actions())
+    actions = asyncio.run(journal_actions())
     assert ("agent_proposal.created", "write_note", KEY_ID, True) in actions
     assert ("agent.tool_call", "write_note", KEY_ID, True) in actions
     assert ("agent.tool_call", "check_proposal", KEY_ID, True) in actions
@@ -344,13 +340,13 @@ def test_api_token_gate_proposes_instead_of_writing(factory):
             assert await _maybe_propose(
                 session_principal, session, "create_pad", {}) is None
 
-    _run(scenario())
+    asyncio.run(scenario())
 
 
 def test_approval_token_cannot_carry_share_scope():
     service = ApiTokenService(session=None)
     with pytest.raises(ApiTokenError):
-        _run(service.create(
+        asyncio.run(service.create(
             Principal(id=OWNER), name="Agent",
             scopes=["pads:write", "pads:share"], expires_in_days=30,
             require_approval=True))
@@ -359,7 +355,7 @@ def test_approval_token_cannot_carry_share_scope():
 # ── review queue router ───────────────────────────────────────────────
 
 def test_review_queue_router(factory, monkeypatch):
-    row, _ = _run(_propose(factory))
+    row, _ = asyncio.run(_propose(factory))
 
     async def fake_executor(session, proposal):
         return {"id": str(uuid4()), "url": "/pad/ok"}

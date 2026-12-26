@@ -1,4 +1,3 @@
-import React from 'react';
 
 /**
  * The Alcove arch mark (same geometry as public/favicon.svg): a violet

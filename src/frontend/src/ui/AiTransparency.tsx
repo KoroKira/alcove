@@ -13,7 +13,6 @@
  * provenance existed) are stated as not recorded, never invented.
  * No compliance claim is made anywhere here.
  */
-import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Bot, Check } from 'lucide-react';

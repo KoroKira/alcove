@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, Maximize2, Play } from "lucide-react";
 import { Excalidraw, MainMenu } from "@atyrode/excalidraw";

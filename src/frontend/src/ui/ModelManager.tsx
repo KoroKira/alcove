@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Trash2, Download, CheckCircle, XCircle, AlertCircle, Loader, RefreshCw } from 'lucide-react';
+import { Trash2, Download, CheckCircle, XCircle, AlertCircle, Loader } from 'lucide-react';
 import type { OllamaModel } from '../hooks/useOllama';
 import './ModelManager.scss';
 import { apiFetch } from '../api/client';

@@ -49,12 +49,8 @@
   "allowedImports": {
     "@atyrode/excalidraw": {
       "runtime": [
-        "Button",
         "Excalidraw",
         "MainMenu",
-        "Section",
-        "Stack",
-        "Tooltip",
         "exportToBlob",
         "getSceneVersion",
         "getTooltipDiv",
@@ -65,8 +61,8 @@
       ],
       "type": ["MainMenu"],
       "classification": {
-        "verified-upstream": ["Button", "Excalidraw", "MainMenu", "exportToBlob", "getSceneVersion", "reconcileElements", "restoreElements", "viewportCoordsToSceneCoords"],
-        "fork-only": ["Section", "Stack", "Tooltip", "getTooltipDiv", "updateTooltipPosition"]
+        "verified-upstream": ["Excalidraw", "MainMenu", "exportToBlob", "getSceneVersion", "reconcileElements", "restoreElements", "viewportCoordsToSceneCoords"],
+        "fork-only": ["getTooltipDiv", "updateTooltipPosition"]
       }
     },
     "@atyrode/excalidraw/types": {

@@ -27,7 +27,7 @@ Two tiers:
     ``RESTORE_MAX_BYTES`` (default 100 MiB, export archives carry
     attachments)
   - ``/api/ingest/media/transcribe``: ``MEDIA_MAX_MB`` (default
-    20 GiB, the existing generous media cap -- this only makes it
+    2 GiB, the existing generous media cap -- this only makes it
     enforceable early)
 """
 from __future__ import annotations

@@ -10,7 +10,6 @@ import { DocumentTemplate } from '../constants/documentTemplates';
 import { UserDocTemplate } from '../constants/userTemplates';
 import TemplateGallery, { type StarterTemplate } from './TemplateGallery';
 import './Dashboard.scss';
-import { pressable } from '../lib/a11y';
 import { Badge, Button, IconButton, Input, EmptyState, Skeleton, Select, useToast } from './primitives';
 import { apiFetch, apiV1 } from '../api/client';
 import {

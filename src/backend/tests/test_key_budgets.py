@@ -43,10 +43,6 @@ class FakeKey(Base):
     pads_today = Column(Integer, nullable=False, default=0)
 
 
-def _run(coro):
-    return asyncio.run(coro)
-
-
 async def _session_with_key(**fields):
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
@@ -103,7 +99,7 @@ def test_charge_unlimited_key_counts_without_refusing():
         assert result.alerts == ()
         await session.close()
         await engine.dispose()
-    _run(scenario())
+    asyncio.run(scenario())
 
 
 def test_charge_refuses_at_ceiling_and_counts_nothing():
@@ -125,7 +121,7 @@ def test_charge_refuses_at_ceiling_and_counts_nothing():
         assert result.usage["calls_today"] == 2
         await session.close()
         await engine.dispose()
-    _run(scenario())
+    asyncio.run(scenario())
 
 
 def test_charge_day_rollover_resets_counters():
@@ -139,7 +135,7 @@ def test_charge_day_rollover_resets_counters():
         assert result.usage["writes_today"] == 0
         await session.close()
         await engine.dispose()
-    _run(scenario())
+    asyncio.run(scenario())
 
 
 def test_charge_alerts_cross_80_then_100_once():
@@ -152,7 +148,7 @@ def test_charge_alerts_cross_80_then_100_once():
         assert seen == [("calls", 80, 8), ("calls", 100, 10)]
         await session.close()
         await engine.dispose()
-    _run(scenario())
+    asyncio.run(scenario())
 
 
 def test_charge_unknown_key_raises_keyerror():
@@ -162,7 +158,7 @@ def test_charge_unknown_key_raises_keyerror():
             await charge(session, FakeKey, str(uuid4()), calls=1, now=NOW)
         await session.close()
         await engine.dispose()
-    _run(scenario())
+    asyncio.run(scenario())
 
 
 # ── mint / rotate ─────────────────────────────────────────────────────
@@ -176,7 +172,7 @@ def _mock_session():
 
 
 def test_create_api_key_stores_ceilings_and_rejects_invalid():
-    _token, row = _run(create_api_key(
+    _token, row = asyncio.run(create_api_key(
         _mock_session(), uuid4(), name="agent", scopes=("read", "write"),
         daily_call_limit=500, daily_pad_limit=20,
     ))
@@ -184,19 +180,19 @@ def test_create_api_key_stores_ceilings_and_rejects_invalid():
     assert row.daily_write_limit is None
     assert row.daily_pad_limit == 20
     with pytest.raises(ValueError):
-        _run(create_api_key(_mock_session(), uuid4(), daily_call_limit=0))
+        asyncio.run(create_api_key(_mock_session(), uuid4(), daily_call_limit=0))
 
 
 def test_rotate_preserves_ceilings():
     session = _mock_session()
-    _token, row = _run(create_api_key(
+    _token, row = asyncio.run(create_api_key(
         session, uuid4(), name="agent", daily_call_limit=50))
     result = MagicMock()
     result.scalar_one_or_none.return_value = row
     # #260: rotation also cancels pending proposals (none here).
     result.scalars.return_value.all.return_value = []
     session.execute = AsyncMock(return_value=result)
-    _new_token, new_row = _run(rotate_api_key(session, row.public_id))
+    _new_token, new_row = asyncio.run(rotate_api_key(session, row.public_id))
     assert new_row.daily_call_limit == 50
 
 
@@ -244,7 +240,7 @@ def test_mcp_tools_call_budget_refusal_is_explicit_429(monkeypatch):
         "params": {"name": "list_recent", "arguments": {}},
     }
     request = _FakeRequest(body, headers={"authorization": "Bearer amk_x_y"})
-    response = _run(mcp_router.mcp_endpoint(request))
+    response = asyncio.run(mcp_router.mcp_endpoint(request))
 
     assert response.status_code == 429
     assert int(response.headers["retry-after"]) > 0

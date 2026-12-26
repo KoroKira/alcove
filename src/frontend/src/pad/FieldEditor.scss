@@ -1,72 +1,3 @@
-/* ── Schema editor ── */
-.schema-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.schema-editor__list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.schema-editor__row {
-  align-items: center;
-  background: var(--ap-bg3);
-  border-radius: var(--ap-radius-sm);
-  display: flex;
-  gap: 6px;
-  padding: 5px 8px;
-}
-
-.schema-editor__grip {
-  color: var(--ap-text2);
-  opacity: 0.5;
-  flex-shrink: 0;
-}
-
-.schema-editor__name {
-  background: none;
-  border: none;
-  color: var(--ap-text0);
-  flex: 1;
-  font-family: inherit;
-  font-size: 12px;
-  outline: none;
-  padding: 0;
-
-  &:focus { color: white; }
-}
-
-.schema-editor__type {
-  color: var(--ap-text2);
-  font-size: 10px;
-  flex-shrink: 0;
-}
-
-.schema-editor__del {
-  background: none;
-  border: none;
-  border-radius: var(--ap-radius-xs);
-  color: var(--ap-text2);
-  cursor: pointer;
-  display: flex;
-  padding: 2px;
-  transition: color var(--ap-motion-fast);
-
-  &:hover { color: var(--ap-red); }
-}
-
-.schema-editor__add-form {
-  background: var(--ap-bg3);
-  border-radius: var(--ap-radius-md);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px;
-}
-
 .schema-editor__input {
   background: var(--ap-bg0);
   border: 1px solid rgba(var(--ap-text0-rgb), 0.08);
@@ -80,25 +11,6 @@
 
   &:focus { border-color: rgba(var(--ap-accent-rgb), 0.4); }
   &::placeholder { color: var(--ap-text2); }
-}
-
-.schema-editor__type-sel {
-  background: var(--ap-bg0);
-  border: 1px solid rgba(var(--ap-text0-rgb), 0.08);
-  border-radius: var(--ap-radius-sm);
-  color: var(--ap-text0);
-  font-family: inherit;
-  font-size: 12px;
-  outline: none;
-  padding: 5px 8px;
-  cursor: pointer;
-
-  &:focus { border-color: rgba(var(--ap-accent-rgb), 0.4); }
-}
-
-.schema-editor__add-actions {
-  display: flex;
-  gap: 6px;
 }
 
 .schema-editor__btn {
@@ -121,23 +33,6 @@
 
     &:hover { background: rgba(var(--ap-accent-rgb), 0.2); }
   }
-}
-
-.schema-editor__new {
-  align-items: center;
-  background: none;
-  border: 1px dashed rgba(var(--ap-text0-rgb), 0.15);
-  border-radius: var(--ap-radius-sm);
-  color: var(--ap-text2);
-  cursor: pointer;
-  display: flex;
-  font-family: inherit;
-  font-size: 11px;
-  gap: 5px;
-  padding: 6px 10px;
-  transition: border-color var(--ap-motion-fast), color var(--ap-motion-fast);
-
-  &:hover { border-color: rgba(var(--ap-accent-rgb), 0.3); color: var(--ap-accent); }
 }
 
 /* ── Field value rows ── */

@@ -136,10 +136,6 @@ export default class AlcoveSyncPlugin extends Plugin {
     );
   }
 
-  onunload(): void {
-    // Nothing to tear down: no timers, no listeners outside commands.
-  }
-
   private setStatus(text: string): void {
     this.statusEl?.setText(text);
   }

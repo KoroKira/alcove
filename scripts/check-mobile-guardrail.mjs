@@ -37,7 +37,6 @@ const repoRoot = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const frontend = join(repoRoot, 'src', 'frontend');
 
 const GRADIENT_ALLOWLIST = new Map([
-  ['src/ui/Tabs.scss', 'tab overflow fade mask'],
   ['src/ui/Range.scss', 'slider fill up to the thumb'],
   ['src/ui/GuestPage.scss', 'wide-table scroll shadows'],
 ]);
@@ -111,7 +110,7 @@ if (!palette.includes('var(--ap-vv-height, 100dvh)')) {
 // Monaco's textarea is excluded from the CSS 16px rule, so its JS
 // fontSize is the only anti-zoom guard: no bare sub-16px literal in
 // the editor hosts (editorFontSize() raises it to 16px on phones).
-for (const host of ['src/pad/DocumentPad.tsx', 'src/pad/LatexPad.tsx', 'src/pad/editors/Editor.tsx']) {
+for (const host of ['src/pad/DocumentPad.tsx', 'src/pad/editors/Editor.tsx']) {
   const src = readFileSync(join(frontend, host), 'utf8');
   for (const m of src.matchAll(/fontSize:\s*(\d+(?:\.\d+)?)\s*[,}]/g)) {
     if (parseFloat(m[1]) < 16) {

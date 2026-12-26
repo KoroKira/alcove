@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 import type { ExcalidrawImperativeAPI } from '@atyrode/excalidraw/types';
@@ -21,7 +21,7 @@ interface Props {
 function clusterElements(elements: readonly ExcalidrawElement[]): ExcalidrawElement[][] {
   if (!elements.length) return [];
 
-  // Sort by x position to cluster left→right
+  // Keep scene order within each column
   const sorted = [...elements].filter(el => !el.isDeleted && el.type !== 'frame');
   if (!sorted.length) return [];
 
@@ -32,10 +32,10 @@ function clusterElements(elements: readonly ExcalidrawElement[]): ExcalidrawElem
   const maxX = Math.max(...xs.map((x, i) => x + (sorted[i]?.width || 0)));
   const totalW = maxX - minX;
 
-  // If everything fits in one screen worth (~1600px) → single slide
+  // Use a single slide for spans below 2000px
   if (totalW < 2000) return [sorted];
 
-  // Bucket into columns of ~1200px
+  // Bucket into columns of 1400px
   const BUCKET = 1400;
   const buckets = new Map<number, ExcalidrawElement[]>();
   for (const el of sorted) {

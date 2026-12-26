@@ -53,7 +53,6 @@ def test_auth_url_carries_s256_challenge_and_nonce_never_the_verifier():
     assert verifier not in url
 
 
-@pytest.mark.asyncio
 async def test_callback_without_pkce_verifier_is_rejected_before_token_exchange():
     # A state record minted before PKCE shipped (or tampered with) must not
     # redeem a code: the user is sent back to login to start a fresh attempt.
@@ -132,7 +131,6 @@ def test_auth_url_ui_locales_only_for_supported_languages():
         assert "ui_locales" not in parse_qs(urlparse(url).query)
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("lang", ["fr", "en", "es", "de", "zh-CN"])
 async def test_login_lang_param_propagates_as_ui_locales(monkeypatch, lang):
     import routers.auth_router as auth_router
@@ -150,7 +148,6 @@ async def test_login_lang_param_propagates_as_ui_locales(monkeypatch, lang):
     assert params["nonce"] and params["state"]
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("lang", [None, "", "it", "fr-FR", "es&kc_idp_hint=x"])
 async def test_login_without_valid_lang_keeps_previous_url(monkeypatch, lang):
     import routers.auth_router as auth_router

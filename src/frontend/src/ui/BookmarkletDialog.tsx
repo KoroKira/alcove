@@ -12,7 +12,7 @@
  * in a new tab; the capture page saves immediately (idempotently) using
  * the existing session. The legacy `?add=<url>` entry point still works.
  */
-import React, { useRef } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Bookmark, MousePointerClick } from 'lucide-react';
 import { buildBookmarkletHref } from '../lib/capture';

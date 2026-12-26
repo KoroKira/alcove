@@ -52,15 +52,11 @@ describe('excalidraw fork guard (#28)', () => {
   });
 
   it('records the full API surface Alcove uses', () => {
-    expect(inventory.filesReferencing).toHaveLength(26);
-    expect(inventory.importStatements).toBe(51); // AccountDialog left the fork Dialog for primitives
-    expect(inventory.imports['@atyrode/excalidraw']!.runtime).toContain('Excalidraw');
-    // Fork-internal chrome primitives: the suspected upstream blockers.
-    // (Dialog left this list when AccountDialog moved to the primitives
-    // Dialog so it can open outside the canvas.)
-    for (const s of ['Stack', 'Button', 'Section', 'Tooltip', 'getTooltipDiv']) {
-      expect(inventory.imports['@atyrode/excalidraw']!.runtime).toContain(s);
-    }
+    expect(inventory.filesReferencing).toHaveLength(25);
+    expect(inventory.importStatements).toBe(49);
+    const runtime = inventory.imports['@atyrode/excalidraw']!.runtime;
+    expect(new Set(runtime)).toEqual(new Set(manifest.allowedImports['@atyrode/excalidraw'].runtime));
+    expect(runtime).toEqual(expect.arrayContaining(['Excalidraw', 'getTooltipDiv', 'updateTooltipPosition']));
     const props = new Set(Object.values(inventory.excalidrawProps).flat());
     expect(props).toEqual(new Set(manifest.allowedExcalidrawProps));
     expect(inventory.padTouchpoints).toEqual(manifest.padTouchpoints);
@@ -89,6 +85,7 @@ describe('excalidraw fork guard (#28)', () => {
     ['resolution drift', (inv: typeof inventory) => { inv.resolutions['@atyrode/excalidraw/**/picomatch'] = '^4.0.0'; }],
     ['upstream dep appears', (inv: typeof inventory) => { inv.upstreamDirectDep = '^0.18.0'; }],
     ['patch mechanism appears', (inv: typeof inventory) => { inv.patchMechanism.patchDirs = ['patches']; }],
+    ['removed Tabs primitive returns', (inv: typeof inventory) => { inv.imports['@atyrode/excalidraw']!.runtime.push('Stack'); }],
     ['new runtime symbol', (inv: typeof inventory) => { inv.imports['@atyrode/excalidraw']!.runtime.push('NewForkOnlyThing'); }],
     ['new type symbol', (inv: typeof inventory) => { inv.imports['@atyrode/excalidraw/types']!.type.push('NewForkType'); }],
     ['new subpath', (inv: typeof inventory) => {

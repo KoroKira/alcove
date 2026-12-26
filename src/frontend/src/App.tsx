@@ -185,7 +185,6 @@ function AppInner() {
   // The former scoped read (GET /api/v1/pads?workspace_id=) shipped
   // every pad id of the workspace at boot -- O(library) again.
   const workspaceScope = useWorkspaceScope();
-  const visibleTabs = tabs;
   const workspaceFiltered = Boolean(workspaceScope);
 
   const [excalidrawAPI, excalidrawRefCallback] = useCallbackRefState<ExcalidrawImperativeAPI>();
@@ -880,7 +879,7 @@ function AppInner() {
           onAdd: () => { setUnifiedAddOpen(true); closeDrawerOnMobile(); },
           onTheme: () => { setThemePickerOpen(true); closeDrawerOnMobile(); },
         }}
-        tabs={visibleTabs}
+        tabs={tabs}
         workspaceFiltered={workspaceFiltered}
         onShowAllWorkspaces={() => setWorkspaceScope(null)}
         folders={folders}
@@ -1310,7 +1309,7 @@ function AppInner() {
         <Dashboard
           initialView={dashboardInitialView}
           leftOffset={sidebarWidth}
-          tabs={visibleTabs}
+          tabs={tabs}
           isLoadingTabs={isLoadingTabs}
           workspaceFiltered={workspaceFiltered}
           onShowAllWorkspaces={() => setWorkspaceScope(null)}
@@ -1350,7 +1349,7 @@ function AppInner() {
 
       {commandPaletteOpen && isAuthenticated && (
         <Suspense fallback={null}><CommandPalette
-          tabs={visibleTabs}
+          tabs={tabs}
           onSelectPad={(id, tab) => { cancelCreationFlow(); selectPadAndCloseGlobalViews(id, tab); }}
           onClose={() => { abandonCreationFlow(); setCommandPaletteOpen(false); }}
           onNewCanvas={() => { completeCreationFlow('drawing', 'command-palette'); closeGlobalViews(); void createBlankCanvas(); }}

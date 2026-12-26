@@ -11,7 +11,6 @@ launch audit 2026-12-17). Both endpoints pin updated_at to itself.
 from types import SimpleNamespace
 from uuid import uuid4
 
-import pytest
 from sqlalchemy.dialects import postgresql
 
 from routers.pad_router import (
@@ -55,7 +54,6 @@ def _compiled(stmt) -> str:
     )).replace(" ", "")
 
 
-@pytest.mark.asyncio
 async def test_card_meta_thumbnail_does_not_bump_updated_at():
     pad, session = _FakePad(), _FakeSession()
     await save_card_meta(
@@ -68,7 +66,6 @@ async def test_card_meta_thumbnail_does_not_bump_updated_at():
     assert "now()" not in sql
 
 
-@pytest.mark.asyncio
 async def test_thumbnail_does_not_bump_updated_at():
     pad, session = _FakePad(), _FakeSession()
     await save_thumbnail(

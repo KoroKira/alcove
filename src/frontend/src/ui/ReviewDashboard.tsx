@@ -7,7 +7,7 @@
  * lib/reviewActivity.ts localStorage is only a fallback when the API is
  * unreachable (offline / read-only demo).
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, GraduationCap, Flame } from 'lucide-react';
 import { getDueCounts, getRecentActivity, getTotals, getStreak } from '../lib/reviewActivity';

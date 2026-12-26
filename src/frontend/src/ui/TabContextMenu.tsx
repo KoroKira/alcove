@@ -304,7 +304,6 @@ class TabActionManager implements ActionManager {
     if (action.name === 'aiRename') {
       this.aiRename();
     } else if (action.name === 'deleteOwnedPad') {
-      console.debug('[alcove] Attempting to delete owned pad:', this.padId, this.padName);
       void this.requestConfirm?.({
         title: i18n.t('contextMenu.delete'),
         message: i18n.t('contextMenu.deleteConfirm', { name: this.padName }),
@@ -312,12 +311,10 @@ class TabActionManager implements ActionManager {
         danger: true,
       }).then(confirmed => {
         if (confirmed) {
-          console.debug('[alcove] User confirmed delete, calling onDelete');
           this.onDelete(this.padId);
         }
       });
     } else if (action.name === 'leaveSharedPad') {
-      console.debug('[alcove] Attempting to leave shared pad:', this.padId, this.padName);
       void this.requestConfirm?.({
         title: i18n.t('contextMenu.leave'),
         message: i18n.t('contextMenu.leaveConfirm', { name: this.padName }),
@@ -335,9 +332,7 @@ class TabActionManager implements ActionManager {
       this.onMoveToFolder?.(this.padId);
     } else if (action.name === 'copyUrl') {
       const url = `${window.location.origin}/pad/${this.padId}`;
-      navigator.clipboard.writeText(url).then(() => {
-        console.debug('[alcove] URL copied to clipboard:', url);
-      }).catch(err => {
+      navigator.clipboard.writeText(url).catch(err => {
         console.error('[alcove] Failed to copy URL:', err);
       });
     } else if (action.name === 'toggleReadLater') {

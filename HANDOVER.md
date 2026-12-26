@@ -117,11 +117,9 @@ découvre l'autre en premier).
    (usage local uniquement, voir son en-tête — écrit directement en base via
    `asyncpg` contre `alcove-local-postgres`, ne nettoie pas après lui).
 
-2. **Benchmark algorithmique isolé (Node, sans DOM)** — la mesure qui compte
-   vraiment pour trancher "est-ce que ça tient" : port du code exact de
-   `tick()` (avant/après) dans un script Node autonome, mesuré à plusieurs
-   échelles de 100 à 12 000 nœuds
-   ([scripts/loadtest/bench_repulsion.mjs](scripts/loadtest/bench_repulsion.mjs)) :
+2. **Benchmark algorithmique isolé (Node, sans DOM)**. Ces mesures historiques
+   comparent deux versions de l’ancien algorithme de répulsion sur des graphes
+   de 100 à 12 000 nœuds.
 
    | N nœuds | naïf O(n²) ms/tick | grille ms/tick | speedup | naïf tient 60fps (16.7ms) ? | grille tient 60fps ? |
    |--------:|-------------------:|---------------:|--------:|:---------------------------:|:---------------------:|
@@ -219,9 +217,6 @@ bon (migration complète, pas juste comparaison UX).
 ```bash
 # Voir l'échantillon d'export Recall
 ls docs/recall-export-sample/
-
-# Rejouer le benchmark chantier B
-node scripts/loadtest/bench_repulsion.mjs
 ```
 
 Pipeline de déploiement actuel pour `alcove-pad` sur alcove-server (cf. section

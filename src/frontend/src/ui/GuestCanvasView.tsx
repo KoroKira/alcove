@@ -14,7 +14,7 @@
  * rendering: a guest can pan and zoom, nothing else. Matte paper from
  * the active theme, violet kept to the fit button hover.
  */
-import React, { useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { bcp47 } from '../i18n';
 import { Maximize2 } from 'lucide-react';

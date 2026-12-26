@@ -94,24 +94,20 @@ the same surface, each line is work.
 
 ### Runtime imports beyond the component itself
 
-Of the 51 import statements, the runtime surface is 13 symbols from the
-package root plus the stylesheet; the rest is type-only:
+The runtime imports below reflect the removal of the unused tab strip.
+The fork guard now counts 25 files, 49 import statements and 24 recorded
+symbols. The original inventory counts are historical.
 
 | Import | File | Note |
 | --- | --- | --- |
 | `Excalidraw`, `MainMenu` | `src/App.tsx` | core component |
-| `Stack`, `Button`, `Section`, `Tooltip` | `src/ui/Tabs.tsx` | internal UI primitives |
-| `Tooltip`, `updateTooltipPosition`, `getTooltipDiv` | `src/pad/editors/Editor.tsx` | internal tooltip helpers |
+| `updateTooltipPosition`, `getTooltipDiv` | `src/pad/editors/Editor.tsx` | internal tooltip helpers |
 | `viewportCoordsToSceneCoords`, `getSceneVersion`, `reconcileElements`, `restoreElements` | `src/lib/collab/Collab.tsx` | collab reconciliation |
 | `@atyrode/excalidraw/index.css` | `src/ui/CanvasView.tsx`, `src/ui/GuestCanvasView.tsx` | stylesheet entry point |
 | `exportToBlob` (dynamic) | `src/App.tsx`, `src/lib/thumbnailSnapshot.ts` | PNG export / thumbnails |
 
-Whether upstream exports `Stack`/`Button`/`Section`/`Tooltip` and
-the tooltip helpers from its package root is **unknown** from this repo, but
-these read as fork-exposed internals rather than a public API: Alcove's own
-dialogs and tabs are built out of Excalidraw's chrome. This is the single
-most likely hard blocker for a drop-in upstream swap, and the first thing to
-check against upstream's export map.
+The editor still imports two tooltip helpers from the fork. Check their
+availability in upstream's export map.
 
 ### Type imports
 
@@ -280,7 +276,7 @@ change).
 | Task | Effort | Output |
 | --- | --- | --- |
 | Locate the `@atyrode` fork source; record base upstream commit/version, patch list vs that base, licence, publish process, who can publish | 0.5 d | The real patch inventory issue #28 asks for |
-| Check current upstream `@excalidraw/excalidraw` export map for the 7 fork-internal-suspected symbols, the `/types` + `/element/types` subpaths, `index.css` path, and the 15 props / 10 imperative methods | 0.5 d | Rename-vs-rewrite verdict per symbol |
+| Check current upstream `@excalidraw/excalidraw` export map for the remaining tooltip helpers, the `/types` + `/element/types` subpaths, `index.css` path, and the 15 props / 10 imperative methods | 0.5 d | Rename-vs-rewrite verdict per symbol |
 | Read the published tarball's `LICENSE`/`package.json` (provenance, licence, engines) | 0.1 d | Licence risk closed or escalated |
 
 If the fork source cannot be found, that fact itself decides: options B
@@ -291,14 +287,14 @@ urgent rather than optional.
 
 | Task | Effort | Risk |
 | --- | --- | --- |
-| Replace `Dialog`/`Stack`/`Button`/`Section`/`Tooltip` + tooltip helpers with Alcove primitives (`AccountDialog`, `Tabs`, `Editor`) | 1–2 d | Visual drift in dialogs/tabs; screenshot check |
+| Replace the tooltip helpers in `Editor` | 1–2 d | Tooltip positioning; screenshot check |
 | Move `appState.pad.userSettings` to Alcove-owned storage, read-fallback for old scenes, never drop on resave | 1 d | Scene-format; covered by `canvas.test.ts` + corpus |
 | Reduce CSS internal-selector overrides where Alcove tokens suffice (61 `!important` ceiling only ratchets down) | 0.5–1 d | Visual only; screenshot check |
 
 ### Step 3 — choose one path (decision: Guilhem, criteria below)
 
 **Path A — return to upstream `@excalidraw/excalidraw`.**
-Mechanical rename across 26 files (0.5 d) + behavioural verification:
+Mechanical rename across 25 files (0.5 d) + behavioural verification:
 embeddable/iframe pads, collab reconciliation, `initialData` async
 ordering, `theme` control, CSS variables/selectors with screenshots,
 scene-corpus load-and-resave losslessness, guest view mode (2–5 d).
@@ -411,9 +407,7 @@ Grouped:
    `Island`, `Bounds`, `AbortError`, `t`, `withBatchedUpdates`,
    `trackEvent`, `compressData`, encryption helpers, `getDefaultAppState`,
    assorted `@excalidraw/common`/`element` utils and constants. Alcove uses
-   5 of these: `Stack`, `Section`, `Tooltip`, `getTooltipDiv`,
-   `updateTooltipPosition` — exactly the §3 "fork-internal-suspected" set
-   minus `Button`, which upstream does export.
+   two of these in the editor, `getTooltipDiv` and `updateTooltipPosition`.
 2. **`appState.pad`** (`types.ts`, `appState.ts`, `StaticCanvas.tsx`):
    `{ userSettings, uniqueId, displayName }`, defaulted in
    `getDefaultAppState`, storage config `browser/export/server: false`.

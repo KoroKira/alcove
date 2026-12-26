@@ -6,7 +6,6 @@ import {
   FileText,
   PenLine,
   Pin,
-  Layers,
   MoreHorizontal,
   Hash,
   FilePlus,
