@@ -946,6 +946,7 @@
     "ragUnavailable": "  索引不可用",
     "creatingPad": "正在创建 pad…",
     "padCreateFailed": "pad 创建失败",
+    "existingPadUnreadable": "无法读取现有的 pad。未覆盖任何内容。请重试。",
     "addingToExisting": "正在添加到现有 pad…",
     "done": "完成",
     "ingesting": "正在导入…",

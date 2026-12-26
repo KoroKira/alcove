@@ -946,6 +946,7 @@
     "ragUnavailable": "  Indexierung nicht verfügbar",
     "creatingPad": "Pad wird erstellt…",
     "padCreateFailed": "Pad-Erstellung fehlgeschlagen",
+    "existingPadUnreadable": "Das vorhandene Pad konnte nicht gelesen werden. Es wurde nichts überschrieben. Versuche es erneut.",
     "addingToExisting": "Wird zum vorhandenen Pad hinzugefügt…",
     "done": "Fertig",
     "ingesting": "Wird eingelesen…",
