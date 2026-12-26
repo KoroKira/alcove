@@ -16,7 +16,9 @@
  * - callouts restore both as `<p>CALLOUT_BLOCK_n_END</p>` (marked
  *   wrapped the token in a paragraph) and as the bare token;
  * - mermaid/flashcard/habit placeholders restore only in the
- *   `<p>TOKEN</p>` form, anything else is left untouched;
+ *   `<p>TOKEN</p>` form, or `<li>TOKEN</li>` (a mermaid fence opened
+ *   on a list marker line, kept in its list item), anything else is
+ *   left untouched: never a token glued to text inside a paragraph;
  * - math tokens restore bare, keeping whatever paragraph wrapper
  *   marked put around them.
  * A token with no entry is left as-is. Inserted HTML is never
@@ -24,7 +26,7 @@
  * placeholder-shaped text cannot be rewritten by a later item.
  */
 const PLACEHOLDER_RE =
-  /<p>(CALLOUT_BLOCK_\d+_END)<\/p>|<p>\s*(MERMAID_PLACEHOLDER_\d+|FLASHDECK_\d+_END|HABIT_ITEM_\d+_END)\s*<\/p>|(MATH_BLOCK_\d+_END|MATH_INLINE_\d+_END|CALLOUT_BLOCK_\d+_END)/g;
+  /<p>(CALLOUT_BLOCK_\d+_END)<\/p>|<p>\s*(MERMAID_PLACEHOLDER_\d+|FLASHDECK_\d+_END|HABIT_ITEM_\d+_END)\s*<\/p>|<li>\s*(MERMAID_PLACEHOLDER_\d+|FLASHDECK_\d+_END|HABIT_ITEM_\d+_END)\s*<\/li>|(MATH_BLOCK_\d+_END|MATH_INLINE_\d+_END|CALLOUT_BLOCK_\d+_END)/g;
 
 export function restorePlaceholders(
   html: string,
@@ -33,7 +35,11 @@ export function restorePlaceholders(
   if (entries.size === 0) return html;
   return html.replace(
     PLACEHOLDER_RE,
-    (match, calloutParagraph: string | undefined, blockParagraph: string | undefined, bare: string | undefined) => {
+    (match, calloutParagraph: string | undefined, blockParagraph: string | undefined, blockItem: string | undefined, bare: string | undefined) => {
+      if (blockItem !== undefined) {
+        const block = entries.get(blockItem);
+        return block === undefined ? match : `<li>${block}</li>`;
+      }
       const token = calloutParagraph ?? blockParagraph ?? bare;
       if (token === undefined) return match;
       return entries.get(token) ?? match;
