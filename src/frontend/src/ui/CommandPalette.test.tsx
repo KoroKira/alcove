@@ -319,3 +319,26 @@ describe('CommandPalette create-from-search', () => {
     expect(onCreatePadWithTitle).toHaveBeenCalledWith('x'.repeat(100));
   });
 });
+
+describe('CommandPalette accent-insensitive title search', () => {
+  // Un utilisateur francophone tape souvent sans accents : « reunion »
+  // doit trouver « Réunion équipe », comme les menus Select/Menu qui
+  // replient déjà les accents.
+  const tabs = [
+    tab('p-reu', 'Réunion équipe', 'document', '2026-01-04'),
+    tab('p-db', 'Base de données clients', 'database', '2026-01-03'),
+    tab('p-oth', 'Roadmap', 'gantt', '2026-01-02'),
+  ];
+
+  it('finds accented titles from an unaccented query, and the reverse', () => {
+    render(<CommandPalette tabs={tabs} {...callbacks} />);
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'reunion equipe' } });
+    expect(screen.getByRole('option', { name: /Réunion équipe/ })).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: 'donnees' } });
+    expect(screen.getByRole('option', { name: /Base de données clients/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Roadmap/ })).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: 'Équipe' } });
+    expect(screen.getByRole('option', { name: /Réunion équipe/ })).toBeInTheDocument();
+  });
+});
