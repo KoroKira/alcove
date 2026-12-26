@@ -1,3 +1,5 @@
+import { parseWikiLink } from './wikilinks';
+
 export interface TocItem { level: number; text: string; slug: string; }
 
 /** Slug stable, accents normalisés, doublons dédupliqués (-2, -3…). */
@@ -15,7 +17,8 @@ function cleanHeadingText(raw: string): string {
   return raw
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g, '$1')
+    // Libellé réellement affiché par le rendu (alias, sinon dernier segment).
+    .replace(/\[\[([^\]]+)\]\]/g, (_, inner: string) => parseWikiLink(inner).label)
     .replace(/<[^>]+>/g, '')
     .replace(/\*\*|__|~~|\*|_|`/g, '')
     .replace(/\s+#+\s*$/, '')
@@ -45,11 +48,24 @@ export function extractToc(md: string): TocItem[] {
   return items;
 }
 
+const HTML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+
+/** marked échappe & < > " ' : revenir au texte source avant de slugifier. */
+function decodeHtmlEntities(html: string): string {
+  return html.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (entity, code: string) => {
+    if (code[0] === '#') {
+      const n = code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+      return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : entity;
+    }
+    return HTML_ENTITIES[code.toLowerCase()] ?? entity;
+  });
+}
+
 /** Ids des titres rendus, alignés sur extractToc (même slug, même dédup). */
 export function addHeadingIds(html: string): string {
   const seen = new Map<string, number>();
   return html.replace(/<h([1-3])>([\s\S]*?)<\/h\1>/g, (_, level, content) => {
-    const text = cleanHeadingText(String(content).replace(/<[^>]+>/g, ''));
+    const text = cleanHeadingText(decodeHtmlEntities(String(content).replace(/<[^>]+>/g, '')));
     return `<h${level} id="toc-${slugifyHeading(text, seen)}">${content}</h${level}>`;
   });
 }

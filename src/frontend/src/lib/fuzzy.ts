@@ -1,11 +1,15 @@
+/** Lowercase + strip diacritics, so "reunion" finds "Réunion" (same folding as Select/Menu). */
+const fold = (value: string): string =>
+  value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 /**
  * Lightweight subsequence fuzzy matcher (VS Code "quick open" style).
  * Returns a score (higher = better) or null when `query` isn't a subsequence
  * of `text`. Rewards consecutive matches, word-boundary hits, and early matches.
  */
 export function fuzzyScore(query: string, text: string): number | null {
-  const q = query.toLowerCase();
-  const t = text.toLowerCase();
+  const q = fold(query);
+  const t = fold(text);
   if (!q) return 0;
 
   let score = 0;
