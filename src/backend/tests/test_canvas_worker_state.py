@@ -334,3 +334,22 @@ def test_stop_graceful_flushes_and_saves_nongraceful_drops():
         assert FakePad.db[PAD_ID].data["elements"][0]["x"] == 5.0
         assert cached_elements(redis)[0]["x"] == 5.0
     run(scenario)
+
+
+def test_save_drops_inactive_pad_without_sync_or_snapshot():
+    async def scenario(redis):
+        worker = make_worker(redis)
+        worker._sync_to_local = mock.AsyncMock()
+        worker._maybe_snapshot = mock.AsyncMock()
+        for already_trashed in (False, True):
+            await worker.handle_scene_update(PAD_ID, {"elements": [el("a", version=2)]})
+            assert PAD_ID in worker._states
+            if already_trashed:
+                del FakePad.db[PAD_ID]
+            with mock.patch.object(FakePad, "save", side_effect=canvas_worker.PadNoLongerActive) as save:
+                assert await worker.save_pad(PAD_ID) is False
+                assert save.await_count == (0 if already_trashed else 1)
+            assert PAD_ID not in worker._states
+            worker._sync_to_local.assert_not_awaited()
+            worker._maybe_snapshot.assert_not_awaited()
+    run(scenario)

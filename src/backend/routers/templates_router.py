@@ -23,6 +23,7 @@ from database.models.flashcard_model import FlashcardStore, dedupe_key
 from dependencies import UserSession, require_auth
 from domain.pad import Pad, PadDict
 from domain.pad_schema import stamp_schema_version, validate_pad_data
+from routers.pad_save import save_active_pad
 from services import fsrs
 from services.i18n import resolve_locale
 from services.template_gallery import (
@@ -96,7 +97,7 @@ async def clone_template(
     ][:20]
     pad.sharing_policy = "private"
     pad.whitelist = []
-    await pad.save(session)
+    await save_active_pad(pad, session)
 
     flashcards_created = 0
     for card in localized_flashcards(tpl, locale):

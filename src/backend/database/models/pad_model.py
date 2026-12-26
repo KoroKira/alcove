@@ -4,7 +4,7 @@ from typing_extensions import TypedDict
 from uuid import UUID, uuid4
 from datetime import datetime
 
-from sqlalchemy import Column, String, Text, Boolean, ForeignKey, Index, UUID as SQLUUID, select, update, func, ARRAY, DateTime, text
+from sqlalchemy import inspect, Column, String, Text, Boolean, ForeignKey, Index, UUID as SQLUUID, select, update, func, ARRAY, DateTime, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import deferred, relationship, Mapped
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +17,10 @@ logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from .user_model import UserStore
+
+
+class PadNoLongerActive(Exception):
+    """A purge or trash won the race with a save."""
 
 
 class PadStoreDict(TypedDict):
@@ -291,26 +295,32 @@ class PadStore(Base, BaseModel):
         return result.scalars().first()
 
     async def save(self, session: AsyncSession) -> 'PadStore':
-        """Persist changes. Uses SQLAlchemy's merge + commit + refresh instead
-        of the old hand-rolled UPDATE + refetch + copy-back — same guarantees,
-        ~40 fewer lines, and new columns never risk being forgotten in two
-        places at once. `merge()` handles the "instance is detached because
-        it came from Redis cache" case that motivated the original code.
-        """
-        self.updated_at = datetime.now()
-        # Enforce non-null column defaults (Boolean, String, Array) — the
-        # ORM tolerates None here, the DB doesn't.
-        self.is_scratch = bool(self.is_scratch)
-        self.pad_type = self.pad_type or 'canvas'
-        self.tags = self.tags or []
-        try:
-            merged = await session.merge(self)
-            await session.commit()
-            await session.refresh(merged)
-            return merged
-        except Exception:
-            logger.exception("Error saving pad %s", self.id)
-            raise
+        """Update an existing active pad, including stores rebuilt from Redis."""
+        # An attached dirty instance would otherwise autoflush an unguarded
+        # UPDATE before our statement (or at commit). Return the new ORM row.
+        if self in session:
+            session.expunge(self)
+        values = {"data": self.data, "updated_at": datetime.now()}
+        attrs = inspect(self).attrs
+        for name in (
+            "display_name", "sharing_policy", "whitelist", "theme", "is_scratch",
+            "pad_type", "tags", "folder", "source_url",
+        ):
+            if attrs[name].history.has_changes():
+                values[name] = getattr(self, name)
+        stmt = (
+            update(PadStore)
+            .where(PadStore.id == self.id, PadStore.deleted_at.is_(None))
+            .values(**values)
+            .returning(PadStore)
+            .execution_options(populate_existing=True, synchronize_session=False)
+        )
+        saved = (await session.execute(stmt)).scalar_one_or_none()
+        if saved is None:
+            await session.rollback()
+            raise PadNoLongerActive(self.id)
+        await session.commit()
+        return saved
 
     async def delete(self, session: AsyncSession) -> bool:
         """Move the pad to trash without deleting its contents or related history."""
