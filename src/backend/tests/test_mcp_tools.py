@@ -632,3 +632,43 @@ async def test_write_note_files_in_a_folder_and_organize_pad_never_touches_conte
     with pytest.raises(ValueError, match="not found or access denied"):                    # read boundary
         await mcp._tool_organize_pad({"pad_id": created["pad_id"], "expected_updated_at": moved["updated_at"],
                                       "folder": "Ailleurs"}, stranger, integration_session)
+
+
+@pytest.mark.parametrize("args,expected", [
+    ({}, 20),
+    ({"limit": 7}, 7),
+    ({"limit": 100}, 100),
+    ({"limit": 500}, 100),  # defensive cap even outside RPC validation
+])
+async def test_list_recent_limits_sql_and_returns_newest_first(args, expected):
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import Session
+
+    class LocalSession(Session):
+        async def execute(self, statement):
+            # A Python slice after fetching the whole library would also
+            # produce the right response, so check the SQL boundary too.
+            sql = str(statement.compile(compile_kwargs={"literal_binds": True}))
+            assert sql.strip().endswith(f"LIMIT {expected}")
+            return super().execute(statement)
+
+    engine = create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.execute(text("ATTACH DATABASE ':memory:' AS pad_ws"))
+        conn.execute(text(
+            "CREATE TABLE pad_ws.pads (id, display_name, pad_type, tags, "
+            "updated_at, source_url, folder, workspace_id, sharing_policy)"
+        ))
+        conn.execute(text(
+            "INSERT INTO pad_ws.pads (id, display_name, updated_at, sharing_policy) "
+            "VALUES (:id, :title, datetime('2026-01-01', :delta), 'public')"
+        ), [
+            {"id": uuid4().hex, "title": str(i), "delta": f"+{i} seconds"}
+            for i in range(125)
+        ])
+        # Public-only predicate avoids PostgreSQL-specific membership SQL.
+        with LocalSession(conn) as session:
+            result = await mcp._tool_list_recent(args, None, session)
+    assert [pad["title"] for pad in result["pads"]] == [
+        str(i) for i in range(124, 124 - expected, -1)
+    ]
