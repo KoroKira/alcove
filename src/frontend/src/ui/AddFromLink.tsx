@@ -10,6 +10,7 @@ import { serializeVideoMeta, VideoMeta, type VideoChapter } from '../lib/videoMe
 import type { TranscriptSegment } from '../lib/videoReport';
 import './AddFromLink.scss';
 import { apiFetch } from '../api/client';
+import { appendToDocumentPad } from '../lib/appendToDocumentPad';
 import { Select } from './primitives';
 import IngestSuggestions, { type IngestSelection } from './IngestSuggestions';
 import { aiOutputProvenanceMarkdown, newAiProvenance } from '../lib/chatTypes';
@@ -545,12 +546,7 @@ export default function AddFromLink({ onClose, onCreated, tabs, initialUrl }: Pr
       } else {
         log(t('addFromLink.addingToExisting'));
         padId = target;
-        const cur = await apiFetch(`/api/pad/${padId}`).then(r => r.json()).catch(() => ({}));
-        const prev = (cur?.data?.content ?? cur?.content ?? '') as string;
-        await apiFetch(`/api/pad/${padId}/doc`, {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ content: `${prev}\n\n${content}`, format: 'markdown' }),
-        });
+        await appendToDocumentPad(padId, content);
       }
 
       await pushReviewCards(padId, ingested.title, selection.cards, log);
