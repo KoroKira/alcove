@@ -92,6 +92,24 @@ async def embed(text: str, client: httpx.AsyncClient) -> Optional[List[float]]:
         return None
 
 
+async def _write_terms(session: Any, pad_id: UUID, terms: List[str]) -> bool:
+    from sqlalchemy import update
+    from database.models import PadStore
+
+    # A purge can win while Ollama runs: update by id only, so a deleted
+    # row matches nothing instead of raising StaleDataError on flush, and
+    # PostgreSQL holds the row lock until the embedding commit. A pad
+    # merely trashed meanwhile still gets its terms (search filters
+    # deleted_at, and restore does not reschedule indexing).
+    result = await session.execute(
+        update(PadStore)
+        .where(PadStore.id == pad_id)
+        .values(content_terms=terms, content_terms_computed=True)
+        .execution_options(synchronize_session=False)
+    )
+    return result.rowcount == 1
+
+
 async def index_pad(pad_id: UUID, session_factory: Any = None) -> str:
     """(Re)index one pad. Returns "indexed", "cleared", "skipped" or "unavailable"."""
     from database.database import async_session
@@ -111,24 +129,27 @@ async def index_pad(pad_id: UUID, session_factory: Any = None) -> str:
         # the embedding service being up.
         from services.content_terms import extract_content_terms
 
-        pad.content_terms = extract_content_terms(text)
-        pad.content_terms_computed = True
+        terms = extract_content_terms(text)
         chunks = chunk_text(text)[:_max_chunks()]
+        vectors = []
+        if chunks:
+            async with httpx.AsyncClient(timeout=20) as client:
+                for chunk in chunks:
+                    vector = await embed(chunk, client)
+                    if vector is None:
+                        break
+                    vectors.append(vector)
+
+        if not await _write_terms(session, pad_id, terms):
+            return "skipped"
         if not chunks:
             await PadEmbedding.delete_for_pad(session, pad_id)
             await session.commit()
             return "cleared"
-
-        vectors = []
-        async with httpx.AsyncClient(timeout=20) as client:
-            for chunk in chunks:
-                vector = await embed(chunk, client)
-                if vector is None:
-                    # Keep whatever embedding index already exists,
-                    # but the content terms above are still valid.
-                    await session.commit()
-                    return "unavailable"
-                vectors.append(vector)
+        if len(vectors) != len(chunks):
+            # Keep the existing embeddings when Ollama is unavailable.
+            await session.commit()
+            return "unavailable"
         await PadEmbedding.upsert_chunks(
             session, pad_id, [(i, c, v) for i, (c, v) in enumerate(zip(chunks, vectors))],
         )
@@ -275,7 +296,7 @@ async def backfill_content_terms(
                 text = extract_text_from_pad(
                     SimpleNamespace(pad_type=pad.pad_type, data=pad.data)
                 )
-                pad.content_terms = extract_content_terms(text)
+                terms = extract_content_terms(text)
             except Exception:
                 # One corrupt pad must not poison every future batch:
                 # mark it computed with no terms and move on.
@@ -283,9 +304,9 @@ async def backfill_content_terms(
                     "Content terms extraction failed for pad %s",
                     pad_id, exc_info=True,
                 )
-                pad.content_terms = []
-            pad.content_terms_computed = True
-            done += 1
+                terms = []
+            if await _write_terms(session, pad_id, terms):
+                done += 1
         await session.commit()
     if done:
         logger.info("Content terms backfill: %d pads", done)
