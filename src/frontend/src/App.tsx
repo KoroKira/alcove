@@ -1236,9 +1236,10 @@ function AppInner() {
           className="comments-toggle"
           onClick={() => setCommentsOpen(true)}
           aria-haspopup="dialog"
+          aria-label={t('comments.toggle')}
         >
           <MessageSquare size={15} aria-hidden="true" />
-          {t('comments.toggle')}
+          <span className="comments-toggle__label">{t('comments.toggle')}</span>
         </button>
       )}
       {commentsOpen && isAuthenticated && selectedTabId && (
