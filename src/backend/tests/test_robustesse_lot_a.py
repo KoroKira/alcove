@@ -322,24 +322,23 @@ def test_knn_fallback_streamed_bounded_and_never_loads_all(monkeypatch):
 
     streamed = [
         SimpleNamespace(pad_id=pad_other, chunk_index=0,
-                        embedding=[0.0, 1.0] + [0.0] * 766,
+                        embedding_vec=[0.0, 1.0] + [0.0] * 766,
                         display_name="Other"),
         SimpleNamespace(pad_id=pad_best, chunk_index=3,
-                        embedding=vec(1.0), display_name="Best"),
-        # Wrong-dimension stored row: skipped, like pgvector NULL vec.
+                        embedding_vec=vec(1.0), display_name="Best"),
+        # Wrong-dimension chunk: stored with embedding_vec NULL and
+        # skipped, exactly like the pgvector path.
         SimpleNamespace(pad_id=pad_other, chunk_index=1,
-                        embedding=[1.0, 0.0], display_name="Other"),
+                        embedding_vec=None, display_name="Other"),
     ]
 
     async def fake_stream(cls, session, user_id, scope, batch_size=256):
         for row in streamed:
             yield row
 
-    async def forbidden(cls, *args, **kwargs):  # pragma: no cover
-        raise AssertionError("get_all_for_owner must not be called")
-
     monkeypatch.setattr(PadEmbedding, "stream_for_owner", classmethod(fake_stream))
-    monkeypatch.setattr(PadEmbedding, "get_all_for_owner", classmethod(forbidden))
+    # #26: the unbounded loader is gone for good.
+    assert not hasattr(PadEmbedding, "get_all_for_owner")
 
     class FakeResult:
         def all(self):
@@ -357,3 +356,57 @@ def test_knn_fallback_streamed_bounded_and_never_loads_all(monkeypatch):
     assert results[0]["pad_id"] == str(pad_best)
     assert results[0]["chunk_text"] == "best chunk"
     assert results[0]["score"] == pytest.approx(1.0)
+
+
+def test_knn_endpoint_uses_pgvector_then_streamed_fallback_on_error(monkeypatch):
+    """#26: no flag. pgvector always answers first; a KNN error rolls
+    back and degrades to the exact streamed ranking (same scope)."""
+    import routers.ai.rag as rag
+    from database.models.embedding_model import PadEmbedding
+
+    owner, pad_id, scope = uuid4(), uuid4(), uuid4()
+    calls = []
+
+    async def fake_scope(session, user_id, workspace_id):
+        return scope
+
+    async def fake_knn(cls, session, user_id, query_vec, limit,
+                       workspace_id=None):
+        calls.append(("knn", user_id, workspace_id))
+        if session.broken:
+            raise RuntimeError("pgvector unavailable (simulated)")
+        return [SimpleNamespace(pad_id=pad_id, display_name="P",
+                                chunk_text="pgvector chunk", score=0.9)]
+
+    async def fake_fallback(session, user_id, scope_arg, query_vec, top_k):
+        calls.append(("fallback", user_id, scope_arg))
+        return [{"score": 0.8, "pad_id": str(pad_id), "pad_name": "P",
+                 "chunk_text": "streamed chunk", "match": "semantic"}]
+
+    class FakeSession:
+        def __init__(self, broken):
+            self.broken = broken
+            self.rollbacks = 0
+
+        async def rollback(self):
+            self.rollbacks += 1
+
+    monkeypatch.setattr(rag, "_workspace_scope", fake_scope)
+    monkeypatch.setattr(PadEmbedding, "knn", classmethod(fake_knn))
+    monkeypatch.setattr(rag, "_knn_fallback_streamed", fake_fallback)
+    body = rag.KnnRequest(query_embedding=[1.0] + [0.0] * 767,
+                          min_score=0.5)
+    user = SimpleNamespace(id=owner)
+
+    healthy = FakeSession(broken=False)
+    result = asyncio.run(rag.knn(body, user, healthy))
+    assert [r["chunk_text"] for r in result["results"]] == ["pgvector chunk"]
+    assert calls == [("knn", owner, scope)]
+    assert healthy.rollbacks == 0
+
+    calls.clear()
+    broken = FakeSession(broken=True)
+    result = asyncio.run(rag.knn(body, user, broken))
+    assert [r["chunk_text"] for r in result["results"]] == ["streamed chunk"]
+    assert calls == [("knn", owner, scope), ("fallback", owner, scope)]
+    assert broken.rollbacks == 1

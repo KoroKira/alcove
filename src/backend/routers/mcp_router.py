@@ -1165,7 +1165,7 @@ def _default_excluded_folders() -> List[str]:
 _DEFAULT_EXCLUDED_FOLDERS = ("Tests & Diagnostics",)
 
 # Lot C: streamed search fallback batch (chunks per cursor fetch /
-# aggregation pass). 256 chunk texts + JSONB embeddings is a few MiB.
+# aggregation pass). 256 chunk texts + vectors is a few MiB.
 _SEARCH_STREAM_BATCH = 256
 
 
@@ -1212,12 +1212,12 @@ async def _search_candidates(
     in ctid (heap) order, the order the legacy seq scan fed
     score_lexical, so best-chunk ties break the same way.
 
-    The fallback when the semantic half needs the JSONB vectors in
-    Python (pgvector off/unavailable), when any chunk is
+    The fallback when the semantic half needs the vectors in Python
+    (query vector of another dimension than EMBEDDING_DIM), when any chunk is
     unmaterialized (chunk_text_folded IS NULL, checked through its
     partial index), on non-PostgreSQL harnesses, and when the bounded
     prefilter attempt times out (dense trigram candidate set) used to
-    be a full chunk load: every readable chunk's text (and JSONB
+    be a full chunk load: every readable chunk's text (and
     embedding) materialised in the app process -- the memory shape
     that OOM-killed prod on /related-pads (2026-12-19). Lot C streams
     it instead: a server-side cursor feeds bounded batches to
@@ -1251,7 +1251,7 @@ async def _search_candidates(
 
         columns = [PadEmbedding.pad_id, PadEmbedding.chunk_text]
         if with_vectors:
-            columns.append(PadEmbedding.embedding)
+            columns.append(PadEmbedding.embedding_vec)
         stmt = (
             sa_select(*columns)
             .join(PadStore, PadStore.id == PadEmbedding.pad_id)
@@ -1269,7 +1269,7 @@ async def _search_candidates(
             has_index = True
             batch.append((
                 row.pad_id, row.chunk_text,
-                row.embedding if with_vectors else None,
+                row.embedding_vec if with_vectors else None,
             ))
             if len(batch) >= _SEARCH_STREAM_BATCH:
                 aggregate_chunk_batch(
@@ -1424,9 +1424,8 @@ async def _tool_search_pads(
     if scope is not None:
         filters.append(PadStore.workspace_id == scope)
     emb = await _embed_query(query)
-    from config import RAG_PGVECTOR
     from database.models.embedding_model import valid_vector
-    use_pgvector = bool(emb) and RAG_PGVECTOR and valid_vector(emb)
+    use_pgvector = bool(emb) and valid_vector(emb)
     from services.hybrid_search import query_terms
     candidates, has_index = await _search_candidates(
         user_id, session, filters,
@@ -1886,12 +1885,13 @@ async def _tool_similar_pads(
 ) -> SimilarPadsResult:
     """Centroid-cosine neighbours of one pad, bounded (lot C).
 
-    Legacy: every chunk embedding of every owner pad loaded as JSONB
+    Legacy: every chunk embedding of every owner pad loaded at once
     and averaged in Python -- the whole library, unbounded, per MCP
     call. Now the centroids average and rank in SQL over pgvector
     (``PadEmbedding.centroid_knn``: at most ``limit`` rows back),
-    with the exact legacy ranking rebuilt from a streamed cursor
-    when a chunk has no pgvector copy or off PostgreSQL. Owner-only
+    with the exact ranking rebuilt from a streamed cursor over the
+    same embedding_vec column when a chunk has no vector, the KNN
+    fails, or off PostgreSQL. Owner-only
     scope, workspace scope and the 0.35 floor are unchanged; the
     heavy scan runs under the process-wide similarity semaphore.
     """
@@ -1937,19 +1937,19 @@ async def _tool_similar_pads(
                 }
 
         # Streamed exact fallback: per-pad centroid accumulators,
-        # one cursor batch of JSONB embeddings in RAM at a time.
+        # one cursor batch of embedding_vec values in RAM at a time.
         accumulators: dict[UUID, CentroidAccumulator] = {}
         titles: dict[UUID, str] = {}
         async for row in PadEmbedding.stream_owner_embeddings(
             session, user_id, workspace_id=scope
         ):
-            if row.embedding:
+            if row.embedding_vec:
                 accumulator = accumulators.get(row.pad_id)
                 if accumulator is None:
                     accumulator = accumulators[row.pad_id] = (
                         CentroidAccumulator()
                     )
-                accumulator.add(row.embedding)
+                accumulator.add(row.embedding_vec)
                 titles[row.pad_id] = row.display_name
         centroids = {
             pad_id: accumulator.centroid()

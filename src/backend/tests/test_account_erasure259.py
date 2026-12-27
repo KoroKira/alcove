@@ -131,7 +131,7 @@ def env():
                 {"id": uuid4().hex, "p": PAD_PERSONAL.hex})
             await conn.execute(text(
                 "INSERT INTO pad_ws.pad_embeddings (id, pad_id, chunk_index, "
-                "chunk_text, embedding) VALUES (:id, :p, 0, :t, '[]')"),
+                "chunk_text) VALUES (:id, :p, 0, :t)"),
                 {"id": uuid4().hex, "p": PAD_PERSONAL.hex, "t": SECRET})
             root = uuid4()
             await conn.execute(text(

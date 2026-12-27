@@ -224,7 +224,7 @@ async def test_graph_and_backlinks_match_legacy_scan(integration_session):
                         ("eta", vec(0.0, 1.0))):
         integration_session.add(PadEmbedding(
             pad_id=ids[key], chunk_index=0, chunk_text="x",
-            embedding=vector, embedding_vec=vector,
+            embedding_vec=vector,
         ))
     await integration_session.commit()
     graph = await get_knowledge_graph(
@@ -238,11 +238,12 @@ async def test_graph_and_backlinks_match_legacy_scan(integration_session):
     }
     assert semantic[0]["score"] >= 0.68
 
-    # A chunk without a pgvector copy (wrong dimension) switches the
-    # whole semantic enrichment back to the exact legacy JSONB path.
+    # A chunk without a vector (wrong dimension at write time) switches
+    # the semantic enrichment to the streamed embedding_vec path, which
+    # skips that chunk and keeps the same edges.
     integration_session.add(PadEmbedding(
         pad_id=ids["nonstring"], chunk_index=0, chunk_text="x",
-        embedding=[1.0, 0.0, 0.0], embedding_vec=None,
+        embedding_vec=None,
     ))
     await integration_session.commit()
     graph = await get_knowledge_graph(

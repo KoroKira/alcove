@@ -29,9 +29,6 @@ try:
     DEMO_RESET_INTERVAL_HOURS = float(os.getenv("ALCOVE_DEMO_RESET_INTERVAL_HOURS", "6"))
 except ValueError:
     DEMO_RESET_INTERVAL_HOURS = 6.0
-# pgvector RAG read path (Phase C). Default OFF: reads keep the JSONB/numpy
-# path; writes always dual-write JSONB + vector(768). Rollback = flag off.
-RAG_PGVECTOR = os.getenv("RAG_PGVECTOR", "false").lower() == "true"
 EMBEDDING_DIM = 768
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
 DEV_FRONTEND_URL = os.getenv("DEV_FRONTEND_URL", "http://localhost:3003")

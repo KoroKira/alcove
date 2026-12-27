@@ -465,11 +465,11 @@ async def test_similar_pads_sql_centroids_and_streamed_fallback(
     assert {p.title for p in pads} == {"Cible", "Proche", "Loin"}
     assert fingerprint[0] == 3
 
-    # A chunk with no pgvector copy forces the streamed exact path,
-    # with the same winner.
+    # A chunk with no vector (wrong dimension at write time) forces
+    # the streamed path over embedding_vec, with the same winner.
     session.add(PadEmbedding(
         pad_id=far.id, chunk_index=1, chunk_text="anomalie",
-        embedding=[0.0, 1.0], embedding_vec=None,
+        embedding_vec=None,
     ))
     await session.commit()
     result = await _tool_similar_pads(

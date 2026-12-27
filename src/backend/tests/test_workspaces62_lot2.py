@@ -300,7 +300,7 @@ async def test_scoped_reads_isolate_workspaces(integration_session):
     ]:
         integration_session.add(PadEmbedding(
             pad_id=pid, chunk_index=0, chunk_text=f"chunk {title}",
-            embedding=[0.1, 0.2, 0.3],
+            embedding_vec=[0.1, 0.2, 0.3] + [0.0] * 765,
         ))
     await integration_session.commit()
     mine = {pad_a, pad_b, pad_legacy}
@@ -316,10 +316,20 @@ async def test_scoped_reads_isolate_workspaces(integration_session):
     assert {UUID(r["pad_id"]) for r in results} & mine == {pad_a}
     results = await query.search(owner, "ws62 needle")
     assert {UUID(r["pad_id"]) for r in results} & mine == mine
-    # RAG chunks scoped the same way.
-    rows = await PadEmbedding.get_all_for_owner(integration_session, owner, ws_b)
+    # RAG chunks scoped the same way, on the pgvector KNN path and on
+    # its streamed fallback (#26: both read embedding_vec; the old
+    # get_all_for_owner loader they replace is gone).
+    probe = [0.1, 0.2, 0.3] + [0.0] * 765
+    rows = await PadEmbedding.knn(
+        integration_session, owner, probe, 50, workspace_id=ws_b)
     assert {r.pad_id for r in rows} & mine == {pad_b}
-    rows = await PadEmbedding.get_all_for_owner(integration_session, owner)
+    rows = await PadEmbedding.knn(integration_session, owner, probe, 50)
+    assert {r.pad_id for r in rows} & mine == mine
+    rows = [r async for r in PadEmbedding.stream_for_owner(
+        integration_session, owner, ws_b)]
+    assert {r.pad_id for r in rows} & mine == {pad_b}
+    rows = [r async for r in PadEmbedding.stream_for_owner(
+        integration_session, owner)]
     assert {r.pad_id for r in rows} & mine == mine
     # MCP read tools scoped; unscoped unchanged.
     listed = await mcp._tool_list_pads(

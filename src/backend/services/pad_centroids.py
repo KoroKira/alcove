@@ -14,10 +14,11 @@ Now:
   source_url, updated_at) -- ``data`` is never selected;
 * centroids average in SQL over ``embedding_vec``
   (``PadEmbedding.pad_centroids``), one bounded row per pad;
-* when a chunk has no pgvector copy (wrong dimension at write time)
-  or the dialect is not PostgreSQL, the exact legacy JSONB centroid
-  is rebuilt from a server-side cursor, accumulated per pad batch by
-  batch (``CentroidAccumulator``) -- bounded memory, same values.
+* when a chunk has no vector (wrong dimension at write time) or the
+  dialect is not PostgreSQL, the centroid is rebuilt from a
+  server-side cursor over the same ``embedding_vec`` column,
+  accumulated per pad batch by batch (``CentroidAccumulator``) --
+  bounded memory, same values.
 """
 
 from __future__ import annotations
@@ -88,8 +89,8 @@ async def centroids_for_pads(session: AsyncSession, pad_ids,
     """Unit-norm centroid per pad id (str keys, as similarity expects).
 
     SQL ``avg(embedding_vec)`` when every chunk in scope has a
-    pgvector copy; otherwise the streamed JSONB accumulation, which
-    reproduces the legacy ``centroid(all chunk vectors)`` exactly.
+    vector; otherwise the streamed embedding_vec accumulation (NULL
+    vectors skipped), i.e. ``centroid(all chunk vectors)``.
     Pads with no chunk, or a zero centroid, are absent -- same as
     the legacy dict.
     """
@@ -116,7 +117,7 @@ async def centroids_for_pads(session: AsyncSession, pad_ids,
         accumulator = accumulators.get(key)
         if accumulator is None:
             accumulator = accumulators[key] = CentroidAccumulator()
-        accumulator.add(row.embedding)
+        accumulator.add(row.embedding_vec)
     centroids = {}
     for key, accumulator in accumulators.items():
         centre = accumulator.centroid()

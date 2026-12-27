@@ -16,7 +16,7 @@ For search:
 
 `/related-pads` never needed Ollama (pure cosine over existing
 embeddings); since the 2026-12-19 prod OOM it ranks through bounded
-pgvector KNN per target chunk instead of loading every chunk's JSONB
+pgvector KNN per target chunk instead of loading every chunk's
 embedding into the app process (see the related-pads section). The
 old streaming index-all and rag-chat endpoints were deleted; the
 client orchestrates their loop now."""
@@ -45,7 +45,6 @@ from application.errors import ResourceNotFoundError
 from application.pads import PadQueryService
 from application.workspaces import resolve_workspace_scope
 
-from config import RAG_PGVECTOR
 from database.models.embedding_model import EMBEDDING_DIM, valid_vector
 from error_logging import log_best_effort_failure
 from services.rag_indexer import extract_text_from_pad
@@ -445,7 +444,7 @@ def _rank_knn_batch(query_embedding, rows):
         return []
     scored = []
     for row in rows:
-        emb = row.embedding
+        emb = row.embedding_vec
         if not valid_vector(emb):
             continue
         rn = math.sqrt(sum(x * x for x in emb))
@@ -457,14 +456,15 @@ def _rank_knn_batch(query_embedding, rows):
 
 
 async def _knn_fallback_streamed(session, user_id, scope, query_embedding, top_k):
-    """Exact legacy KNN over streamed batches (bounded memory).
+    """Exact KNN over streamed embedding_vec batches (bounded memory).
 
-    Replaces get_all_for_owner + rank_rows, which materialised every
-    readable chunk's JSONB embedding and chunk_text in the app
-    process. Only the current top_k candidates are retained; winner
-    chunk texts are fetched afterwards by (pad_id, chunk_index),
-    at most top_k rows. Same readable/workspace boundary as the
-    pgvector path; O(library) CPU is the documented fallback price.
+    Fallback of /rag/knn when the pgvector query fails (operator
+    error, extension missing, non-PostgreSQL harness): ranking the
+    same column in Python keeps the chat's sources instead of a 500.
+    Only the current top_k candidates are retained; winner chunk
+    texts are fetched afterwards by (pad_id, chunk_index), at most
+    top_k rows. Same readable/workspace boundary as the pgvector
+    path; O(library) CPU is the documented fallback price.
     """
     best: list = []
     batch: list = []
@@ -526,7 +526,7 @@ async def knn(
     top_k = _clamp_knn_top_k(body.top_k)
     scope = await _workspace_scope(session, user.id, body.workspace_id)
     semantic: list[dict] = []
-    if RAG_PGVECTOR:
+    try:
         rows = await PadEmbedding.knn(
             session, user.id, body.query_embedding,
             top_k * 4, workspace_id=scope,
@@ -537,7 +537,13 @@ async def knn(
              "match": "semantic"}
             for r in rows if r.score > body.min_score
         ][:top_k]
-    else:
+    except Exception:
+        # pgvector unavailable/broken at query time: same degradation
+        # as /related-pads -- exact streamed ranking over the same
+        # embedding_vec column instead of 500-ing the chat. Rollback
+        # first: a failed statement poisons the transaction.
+        log_best_effort_failure(logger, "rag_knn_pgvector")
+        await session.rollback()
         semantic = [
             {**r, "score": round(r["score"], 4)}
             for r in await _knn_fallback_streamed(
@@ -571,13 +577,13 @@ async def knn(
 #
 # Incident 2026-12-19 12:15 Paris: this endpoint OOM-killed the prod
 # container (cgroup 4 Gio, uvicorn anon-rss 4.12 Go, exit 137, 502s
-# until restart). It loaded *every* readable chunk's JSONB embedding
-# and chunk_text via PadEmbedding.get_all_for_owner (real library:
+# until restart). It loaded *every* readable chunk's embedding and
+# chunk_text via the since-removed get_all_for_owner (real library:
 # 33,969 chunks, 768 dims, ~26M floats, 82 Mo of text) and ranked in
 # pure Python. The ranking semantics are preserved, the memory shape
 # is not:
 #
-# * Primary path (RAG_PGVECTOR on, target has embedding_vec rows): one
+# * Primary path (target has embedding_vec rows): one
 #   pgvector KNN per target chunk vector, each returning at most
 #   _RELATED_CANDIDATES_PER_VECTOR small (pad_id, display_name, score)
 #   rows — never chunk_text, never a candidate embedding. Best score
@@ -595,8 +601,8 @@ async def knn(
 #   hundreds of nearer chunks of other pads; candidate chunks with
 #   embedding_vec NULL (wrong dimension at write time) are skipped,
 #   exactly like the /rag/knn pgvector path.
-# * Fallback (flag off, no pgvector copy of the target, or KNN error):
-#   the legacy JSONB ranking, but streamed in bounded batches
+# * Fallback (KNN error at query time): the exact ranking over the
+#   same embedding_vec column, streamed in bounded batches
 #   (PadEmbedding.stream_for_owner, no chunk_text) and ranked batch
 #   by batch in the threadpool. Exact max-pool, O(library) CPU,
 #   O(batch) memory — degraded latency, never an OOM.
@@ -673,7 +679,9 @@ def _rank_related(
     for row in candidate_rows:
         if row.pad_id == target_pad_id:
             continue
-        emb = row.embedding
+        emb = row.embedding_vec
+        if emb is None:
+            continue
         rn = math.sqrt(sum(x * x for x in emb))
         if rn == 0:
             continue
@@ -734,9 +742,8 @@ async def related_pads(
     scope = await _workspace_scope(session, user.id, body.workspace_id)
     top_k, per_vector_limit = _related_limits(body.top_k)
 
-    target_vectors, from_pgvector = await PadEmbedding.target_vectors(
-        session, pad_uuid, user.id,
-        limit=_RELATED_MAX_TARGET_VECTORS, prefer_vec=RAG_PGVECTOR,
+    target_vectors = await PadEmbedding.target_vectors(
+        session, pad_uuid, user.id, limit=_RELATED_MAX_TARGET_VECTORS,
     )
     if not target_vectors:
         return {"related": [], "reason": "not-indexed"}
@@ -749,26 +756,25 @@ async def related_pads(
         return {"related": [], "min_score": body.min_score}
 
     scored: Optional[list[tuple[float, UUID, str]]] = None
-    if from_pgvector:
-        try:
-            best: dict[UUID, tuple[float, str]] = {}
-            for vector in target_vectors:
-                rows = await PadEmbedding.related_knn(
-                    session, user.id, vector, per_vector_limit,
-                    exclude_pad_id=pad_uuid, workspace_id=scope,
-                )
-                _merge_related_rows(best, rows, pad_uuid)
-            scored = _sorted_related(best)
-        except Exception:
-            # pgvector unavailable/broken at query time: degrade to
-            # the exact streamed ranking instead of 500-ing the
-            # panel. Rollback first — a failed statement poisons
-            # the transaction for the fallback queries.
-            log_best_effort_failure(
-                logger, "related_pads_pgvector", pad_id=pad_uuid
+    try:
+        best: dict[UUID, tuple[float, str]] = {}
+        for vector in target_vectors:
+            rows = await PadEmbedding.related_knn(
+                session, user.id, vector, per_vector_limit,
+                exclude_pad_id=pad_uuid, workspace_id=scope,
             )
-            await session.rollback()
-            scored = None
+            _merge_related_rows(best, rows, pad_uuid)
+        scored = _sorted_related(best)
+    except Exception:
+        # pgvector unavailable/broken at query time: degrade to
+        # the exact streamed ranking instead of 500-ing the
+        # panel. Rollback first — a failed statement poisons
+        # the transaction for the fallback queries.
+        log_best_effort_failure(
+            logger, "related_pads_pgvector", pad_id=pad_uuid
+        )
+        await session.rollback()
+        scored = None
     if scored is None:
         scored = await _related_fallback_streamed(
             session, user.id, scope, target_vectors, pad_uuid

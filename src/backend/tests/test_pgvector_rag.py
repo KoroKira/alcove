@@ -1,4 +1,4 @@
-"""pgvector Phase C: flag default, dimension guard, dual-write, KNN SQL."""
+"""pgvector: single storage (#26), dimension guard, single write, KNN SQL."""
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
@@ -11,9 +11,13 @@ from database.models.embedding_model import PadEmbedding, valid_vector, vector_l
 V768 = [0.1] * 768
 
 
-def test_flag_off_by_default():
-    assert config.RAG_PGVECTOR is False
+def test_pgvector_is_the_only_embedding_storage():
+    """#26: no JSONB column, no read-path flag left to flip."""
     assert config.EMBEDDING_DIM == 768
+    assert not hasattr(config, "RAG_PGVECTOR")
+    columns = set(PadEmbedding.__table__.columns.keys())
+    assert "embedding_vec" in columns
+    assert "embedding" not in columns
 
 
 def test_valid_vector_dimension():
@@ -27,7 +31,7 @@ def test_vector_literal():
     assert vector_literal([1, -0.5]) == "[1.0,-0.5]"
 
 
-def test_dual_write_and_wrong_dim_skips_vector():
+def test_single_write_and_wrong_dim_keeps_text_without_vector(caplog):
     session = MagicMock()
     session.execute = AsyncMock()
     added = []
@@ -36,11 +40,11 @@ def test_dual_write_and_wrong_dim_skips_vector():
         (0, "ok", V768),
         (1, "bad dim", [0.1] * 10),
     ]))
-    assert added[0].embedding == V768
     assert list(added[0].embedding_vec) == V768
     assert added[0].embedding_model == config.EMBEDDING_MODEL
-    assert added[1].embedding == [0.1] * 10  # JSONB copy kept
+    assert added[1].chunk_text == "bad dim"  # text kept, re-embeddable
     assert added[1].embedding_vec is None    # never crashes indexing
+    assert "vector column skipped" in caplog.text
 
 
 def test_knn_statement_is_visibility_scoped_and_ordered():

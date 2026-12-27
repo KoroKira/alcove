@@ -102,8 +102,7 @@ async def test_purge_trashed_pad_removes_dependencies_only(integration_session):
     integration_session.add_all([
         PadVersion(pad_id=trashed.id, data={}, pad_type="document"),
         PadVersion(pad_id=sibling.id, data={}, pad_type="document"),
-        PadEmbedding(pad_id=trashed.id, chunk_index=0, chunk_text="x",
-                     embedding=[0.0]),
+        PadEmbedding(pad_id=trashed.id, chunk_index=0, chunk_text="x"),
         PadCommentStore(pad_id=trashed.id, author_id=ids["owner"], body="hi"),
         ShareLinkStore(
             owner_id=ids["owner"], pad_id=trashed.id,
