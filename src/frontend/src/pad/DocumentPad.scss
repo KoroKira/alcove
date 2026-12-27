@@ -616,6 +616,7 @@
 
     // KaTeX
     .katex-block {
+      display: block;
       text-align: center;
       margin: 1em 0;
       overflow-x: auto;
@@ -623,6 +624,7 @@
     .katex-error {
       color: var(--ap-red);
       font-size: 0.85em;
+      &--block { display: block; }
     }
 
     // Mermaid

@@ -61,11 +61,14 @@ function decodeHtmlEntities(html: string): string {
   });
 }
 
-/** Ids des titres rendus, alignés sur extractToc (même slug, même dédup). */
-export function addHeadingIds(html: string): string {
+/** Ids des titres rendus, alignés sur extractToc (même slug, même dédup).
+ *  `sourceText` rend au texte d'un titre ce que le rendu y a remplacé
+ *  par un jeton (formules : MATH_INLINE_n_END → `$x$`), pour slugifier
+ *  le même texte que le sommaire. */
+export function addHeadingIds(html: string, sourceText: (text: string) => string = t => t): string {
   const seen = new Map<string, number>();
   return html.replace(/<h([1-3])>([\s\S]*?)<\/h\1>/g, (_, level, content) => {
-    const text = cleanHeadingText(decodeHtmlEntities(String(content).replace(/<[^>]+>/g, '')));
+    const text = cleanHeadingText(sourceText(decodeHtmlEntities(String(content).replace(/<[^>]+>/g, ''))));
     return `<h${level} id="toc-${slugifyHeading(text, seen)}">${content}</h${level}>`;
   });
 }

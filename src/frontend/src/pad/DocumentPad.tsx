@@ -22,6 +22,7 @@ import { createManualSnapshot } from '../lib/manualSnapshot';
 import { downloadMarkdown, escapeHtmlText } from '../lib/exportUtils';
 import { previewDelayMs } from '../lib/previewDelay';
 import { addHeadingIds, extractToc } from '../lib/documentToc';
+import { deckToken, extractBlockWidgets, habitToken, maskCode, mermaidToken } from '../lib/documentBlocks';
 import {
   calloutPlaceholderEntries,
   mathPlaceholderEntries,
@@ -123,7 +124,8 @@ const CALLOUT_PATTERN = /^((?:>[ \t]?[^\n]*(?:\n|$))+)/gm;
 
 function extractCallouts(text: string, store: string[], labels: CalloutLabels = CALLOUT_LABELS_FR): string {
   return text.replace(CALLOUT_PATTERN, (block) => {
-    const match = block.match(/^>[ \t]*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]/im);
+    // GFM: only a marker on the quote's first line makes it a callout.
+    const match = block.match(/^>[ \t]*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]/i);
     if (!match) return block;
     const type = (match[1] ?? '').toUpperCase();
     const id = store.length;
@@ -142,7 +144,9 @@ function extractCallouts(text: string, store: string[], labels: CalloutLabels = 
       + `<div class="callout__title">${label}</div>`
       + `<div class="callout__body">${bodyHtml}</div></div>`
     );
-    return `CALLOUT_BLOCK_${id}_END\n`;
+    // Own paragraph: glued to a text line the token landed inside it
+    // and the callout div was restored inside a <p>.
+    return `\nCALLOUT_BLOCK_${id}_END\n\n`;
   });
 }
 
@@ -175,30 +179,44 @@ function loadKatex(): Promise<KatexModule> {
 function renderMath(tex: string, displayMode: boolean, raw: string): string {
   const cls = displayMode ? 'katex-block' : 'katex-inline';
   if (!katexModule) return `<span class="${cls} katex-pending">${escapeHtmlText(raw)}</span>`;
-  const tag = displayMode ? 'div' : 'span';
+  // A span (display: block in DocumentPad.scss), never a div: the token
+  // is restored wherever marked put it, often inside a <p>, and a div
+  // there split the paragraph (empty <p></p>, text left outside it).
   try {
-    return `<${tag} class="${cls}">${katexModule.renderToString(tex.trim(), { displayMode, throwOnError: false })}</${tag}>`;
+    return `<span class="${cls}">${katexModule.renderToString(tex.trim(), { displayMode, throwOnError: false })}</span>`;
   } catch {
-    return `<${tag} class="katex-error">${escapeHtmlText(raw)}</${tag}>`;
+    return `<span class="katex-error${displayMode ? ' katex-error--block' : ''}">${escapeHtmlText(raw)}</span>`;
   }
+}
+
+/** $$...$$ and $...$ to MATH_* tokens, code left literal. `sources`
+ *  keeps the raw TeX per id (heading ids are slugged from it). */
+function extractMath(text: string, mathBlocks: string[], sources: string[] = []): string {
+  const code = maskCode(text);
+  let p = code.text.replace(/\$\$([^\u0000]+?)\$\$/g, (raw, m: string) => {
+    const id = mathBlocks.length;
+    mathBlocks.push(renderMath(m, true, raw));
+    sources.push(raw);
+    return `MATH_BLOCK_${id}_END`;
+  });
+  p = p.replace(/\$([^$\n\u0000]{1,200}?)\$/g, (raw, m: string) => {
+    const id = mathBlocks.length;
+    mathBlocks.push(renderMath(m, false, raw));
+    sources.push(raw);
+    return `MATH_INLINE_${id}_END`;
+  });
+  return code.restore(p);
 }
 
 // Render markdown + KaTeX math (no transclusion / callouts — for transcluded content)
 const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLabels?: CalloutLabels): string => {
   if (!text) return '';
-  const callouts: string[] = [];
-  let p = extractCallouts(text, callouts, calloutLabels);
+  // Math before callouts: a formula inside a callout body becomes a
+  // token in the callout HTML, restored below.
   const mathBlocks: string[] = [];
-  p = p.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => {
-    const id = mathBlocks.length;
-    mathBlocks.push(renderMath(m, true, `$$${m}$$`));
-    return `MATH_BLOCK_${id}_END`;
-  });
-  p = p.replace(/\$([^$\n]{1,200}?)\$/g, (_, m) => {
-    const id = mathBlocks.length;
-    mathBlocks.push(renderMath(m, false, `$${m}$`));
-    return `MATH_INLINE_${id}_END`;
-  });
+  let p = extractMath(text, mathBlocks);
+  const callouts: string[] = [];
+  p = extractCallouts(p, callouts, calloutLabels);
   p = p.replace(/\[\[([^\]]+)\]\]/g, (_, name) => {
     const target = resolveWikiLink(name, tabs, sourceFolder);
     const { label } = parseWikiLink(name);
@@ -207,8 +225,9 @@ const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLa
       : `<span class="wikilink wikilink--missing">${label}</span>`;
   });
   let html = sanitizeMarkdownHtml(marked.parse(p, { async: false }) as string, { ADD_ATTR: ['data-pad-id', 'class', 'id'] });
-  html = restorePlaceholders(html, mathPlaceholderEntries(mathBlocks));
-  html = restorePlaceholders(html, calloutPlaceholderEntries(callouts));
+  const mathEntries = mathPlaceholderEntries(mathBlocks);
+  html = restorePlaceholders(html, mathEntries);
+  html = restorePlaceholders(html, calloutPlaceholderEntries(callouts.map(c => restorePlaceholders(c, mathEntries))));
   return html;
 };
 
@@ -217,65 +236,22 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
 
   // Block widgets (flashcard decks, habit items, mermaid diagrams)
   // become placeholder tokens that restorePlaceholders swaps back only
-  // when marked renders them as a paragraph of their own
-  // (`<p>TOKEN</p>`). Each token is therefore fenced by blank lines:
-  // glued to a neighbouring line it lands inside that line's paragraph
-  // and the raw token is shown instead of the widget (#443).
-  const blockToken = (token: string) => `\n\n${token}\n\n`;
+  // when marked renders them as a paragraph of their own (#443), read
+  // with their container prefix so a widget in a quote, callout or
+  // list item stays there; fenced code is masked meanwhile (see
+  // lib/documentBlocks).
+  const widgets = extractBlockWidgets(text);
+  const { mermaid: mermaidDiagrams, decks: flashDecks, habits: habitItems } = widgets;
 
-  // === Flashcards Q:/A: blocks (extract before markdown) ===
-  const flashDecks: { q: string; a: string }[][] = [];
-  let processed = text.replace(
-    /((?:^Q:[ \t]*[^\n]+\n^A:[ \t]*[^\n]+\n?)+)/gm,
-    (block) => {
-      const deckId = flashDecks.length;
-      const pairs = [...block.matchAll(/^Q:[ \t]*([^\n]+)\n^A:[ \t]*([^\n]+)/gm)]
-        .map(m => ({ q: (m[1] ?? '').trim(), a: (m[2] ?? '').trim() }));
-      if (pairs.length > 0) {
-        flashDecks.push(pairs);
-        return blockToken(`FLASHDECK_${deckId}_END`);
-      }
-      return block;
-    }
-  );
-
-  // === Habit tracker items (extract before markdown) ===
-  const habitItems: { name: string; done: boolean }[] = [];
-  processed = processed.replace(
-    /^- \[([ x])\] (.+?) :: habit[ \t]*$/gm,
-    (_, checked, name) => {
-      const id = habitItems.length;
-      habitItems.push({ name: name.trim(), done: checked === 'x' });
-      return blockToken(`HABIT_ITEM_${id}_END`);
-    }
-  );
-
-  // === Mermaid diagrams (extract before markdown processing) ===
-  const mermaidDiagrams: string[] = [];
-  processed = processed.replace(/```mermaid\n([\s\S]*?)```/g, (_, diagram) => {
-    const id = mermaidDiagrams.length;
-    mermaidDiagrams.push(diagram.trim());
-    return blockToken(`MERMAID_PLACEHOLDER_${id}`);
-  });
+  // === Block and inline math (before callouts: math in a callout body
+  // is restored inside the callout HTML) ===
+  const mathBlocks: string[] = [];
+  const mathSources: string[] = [];
+  let processed = widgets.restoreCode(extractMath(widgets.text, mathBlocks, mathSources));
 
   // === Callouts ===
   const callouts: string[] = [];
   processed = extractCallouts(processed, callouts, calloutLabels);
-
-  // === Block math $$...$$ ===
-  const mathBlocks: string[] = [];
-  processed = processed.replace(/\$\$([\s\S]+?)\$\$/g, (_, math) => {
-    const id = mathBlocks.length;
-    mathBlocks.push(renderMath(math, true, `$$${math}$$`));
-    return `MATH_BLOCK_${id}_END`;
-  });
-
-  // === Inline math $...$ ===
-  processed = processed.replace(/\$([^$\n]{1,200}?)\$/g, (_, math) => {
-    const id = mathBlocks.length;
-    mathBlocks.push(renderMath(math, false, `$${math}$`));
-    return `MATH_INLINE_${id}_END`;
-  });
 
   // === Transclusion ![[name]] ===
   processed = processed.replace(/!\[\[([^\]]+)\]\]/g, (_, name) => {
@@ -303,8 +279,11 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
   // Render markdown
   let html = marked.parse(processed, { async: false }) as string;
 
-  // Add heading IDs for TOC
-  html = addHeadingIds(html);
+  // Add heading IDs for TOC, slugged from the math source like the
+  // outline (extractToc reads the markdown), not from the token.
+  html = addHeadingIds(html, (heading) => heading.replace(
+    /MATH_(?:BLOCK|INLINE)_(\d+)_END/g, (token, id: string) => mathSources[Number(id)] ?? token,
+  ));
 
   // Sanitize
   html = sanitizeMarkdownHtml(html, {
@@ -315,7 +294,8 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
   // Restore math in one pass (see lib/previewPlaceholders: the old
   // per-item full-string replaces were O(items x html) and dominated
   // the cost of opening a large document).
-  html = restorePlaceholders(html, mathPlaceholderEntries(mathBlocks));
+  const mathEntries = mathPlaceholderEntries(mathBlocks);
+  html = restorePlaceholders(html, mathEntries);
 
   // Restore transclusions
   Object.entries(transcluded).forEach(([padId, transcludedContent]) => {
@@ -329,25 +309,30 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
 
   // Restore callouts, mermaid placeholders, flashcard decks and
   // habit items in one pass (same single-pass restore as math above).
-  const blockEntries = calloutPlaceholderEntries(callouts);
+  // Restored HTML is never rescanned, so widgets and math inside a
+  // callout body are restored in the callout HTML first.
+  const blockEntries = new Map<string, string>();
   mermaidDiagrams.forEach((diagram, id) => {
     const encoded = btoa(unescape(encodeURIComponent(diagram)));
     blockEntries.set(
-      `MERMAID_PLACEHOLDER_${id}`,
+      mermaidToken(id),
       `<div class="mermaid-placeholder" data-diagram="${encoded}"></div>`,
     );
   });
   flashDecks.forEach((pairs, id) => {
     const encoded = encodeURIComponent(JSON.stringify(pairs));
-    blockEntries.set(`FLASHDECK_${id}_END`, `<div class="flashdeck" data-deck="${encoded}"></div>`);
+    blockEntries.set(deckToken(id), `<div class="flashdeck" data-deck="${encoded}"></div>`);
   });
   habitItems.forEach(({ name, done }, id) => {
     const encoded = encodeURIComponent(name);
     blockEntries.set(
-      `HABIT_ITEM_${id}_END`,
+      habitToken(id),
       `<div class="habit-item" data-habit="${encoded}" data-done="${done ? '1' : '0'}"></div>`,
     );
   });
+  const innerEntries = new Map([...mathEntries, ...blockEntries]);
+  calloutPlaceholderEntries(callouts.map(c => restorePlaceholders(c, innerEntries)))
+    .forEach((block, token) => blockEntries.set(token, block));
   html = restorePlaceholders(html, blockEntries);
 
   return html;
