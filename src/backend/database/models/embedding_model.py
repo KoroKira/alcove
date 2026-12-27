@@ -253,10 +253,46 @@ class PadEmbedding(Base, BaseModel):
         cls, session: AsyncSession, owner_id: UUID, query_vec, limit: int,
         workspace_id=None,
     ):
-        """pgvector KNN over readable chunks; score = cosine similarity."""
-        return (await session.execute(
+        """pgvector KNN over readable chunks; score = cosine similarity.
+
+        Best first: the relaxed-order iterative scan (see
+        ``_widen_hnsw_scan``) may return near-ties slightly out of
+        order, so the bounded page is re-sorted on the exact score.
+        """
+        await cls._widen_hnsw_scan(session, limit)
+        rows = (await session.execute(
             cls._knn_stmt(owner_id, query_vec, limit, workspace_id=workspace_id)
         )).all()
+        return sorted(rows, key=lambda row: row.score, reverse=True)
+
+    @staticmethod
+    async def _widen_hnsw_scan(session: AsyncSession, limit: int) -> None:
+        """Make the HNSW scan honour ``limit`` under the readable filter.
+
+        Every KNN here filters (readable/workspace, deleted pads) after
+        the index. With pgvector's defaults the index hands back at
+        most ``ef_search`` (40) candidates and stops: a caller whose
+        40 nearest chunks belong to other users gets an empty page
+        although it has readable matches (measured 2026-12-27 on the
+        pinned 0.8.7: 200 foreign chunks nearer than the owner's one
+        -> ``knn(limit=10)`` returned []), and any ``limit`` above 40
+        is silently cut to 40. ``ef_search`` is raised to the limit
+        (capped at pgvector's 1000) and relaxed-order iterative scan
+        keeps walking the graph until enough rows pass the filter
+        (bounded by ``hnsw.max_scan_tuples``). Both are
+        transaction-local ``set_config``, so no other query on the
+        connection is affected; on a pgvector too old to know them
+        they are inert placeholder GUCs. Before #26 the default exact
+        JSONB path hid this (``RAG_PGVECTOR`` off).
+        """
+        await session.execute(
+            select(
+                func.set_config(
+                    "hnsw.ef_search", str(max(40, min(limit, 1000))), True
+                ),
+                func.set_config("hnsw.iterative_scan", "relaxed_order", True),
+            )
+        )
 
     @classmethod
     async def related_knn(
@@ -270,26 +306,11 @@ class PadEmbedding(Base, BaseModel):
         panel only needs pad id, name and score) -- detoasting text
         for hundreds of candidate chunks is exactly the memory shape
         that OOM-killed prod on 2026-12-19. ``limit`` here is far
-        above the HNSW default ``ef_search`` (40): without raising it
-        for this transaction the index scan silently under-returns,
-        and with the readable/workspace filter applied after the
-        index, relaxed-order iterative scan (pgvector >= 0.8, the
-        prod pin) keeps recall honest instead of returning a short
-        filtered page. Both are transaction-local ``set_config`` so
-        no other query on the connection is affected; on a pgvector
-        too old to know them they are inert placeholder GUCs.
+        above the HNSW default ``ef_search`` (40), see
+        ``_widen_hnsw_scan``; order does not matter, the caller
+        max-pools per pad.
         """
-        if limit > 40:
-            await session.execute(
-                select(
-                    func.set_config(
-                        "hnsw.ef_search", str(min(limit, 1000)), True
-                    ),
-                    func.set_config(
-                        "hnsw.iterative_scan", "relaxed_order", True
-                    ),
-                )
-            )
+        await cls._widen_hnsw_scan(session, limit)
         return (await session.execute(
             cls._knn_stmt(
                 owner_id, query_vec, limit, workspace_id=workspace_id,
@@ -538,7 +559,10 @@ class PadEmbedding(Base, BaseModel):
         cls, session, owner_id, query_vec, filters, limit=200, workspace_id=None
     ):
         """Top semantic chunks for hybrid search; caller keeps best per pad
-        and fuses with the unchanged lexical ranking."""
+        and fuses with the unchanged lexical ranking (order irrelevant).
+        ``limit`` (200) is far above the HNSW default page, see
+        ``_widen_hnsw_scan``."""
+        await cls._widen_hnsw_scan(session, limit)
         return (await session.execute(
             cls._knn_stmt(
                 owner_id, query_vec, limit, tuple(filters),

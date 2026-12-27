@@ -93,3 +93,83 @@ async def test_pgvector_knn_visibility_and_order(integration_session):
         "'ix_pad_embeddings_embedding_vec_hnsw'"
     ))).scalar_one_or_none()
     assert idx == 1
+
+
+def test_every_knn_widens_the_hnsw_scan_before_querying():
+    """knn / related_knn / semantic_top_chunks all set ef_search and the
+    iterative scan first: the readable filter runs after the index."""
+    async def run():
+        for call, limit in (
+            (lambda s: PadEmbedding.knn(s, uuid4(), V768, 10), 10),
+            (lambda s: PadEmbedding.related_knn(
+                s, uuid4(), V768, 250, exclude_pad_id=uuid4()), 250),
+            (lambda s: PadEmbedding.semantic_top_chunks(
+                s, uuid4(), V768, [], limit=5000), 1000),
+        ):
+            session = MagicMock()
+            session.execute = AsyncMock(return_value=MagicMock(
+                all=MagicMock(return_value=[])))
+            await call(session)
+            first = session.execute.await_args_list[0].args[0]
+            sql = str(first.compile(compile_kwargs={"literal_binds": True}))
+            assert "hnsw.ef_search" in sql and f"'{max(40, limit)}'" in sql
+            assert "hnsw.iterative_scan" in sql and "relaxed_order" in sql
+            assert session.execute.await_count == 2
+    asyncio.run(run())
+
+
+@pytest.mark.integration
+async def test_pgvector_knn_not_starved_by_unreadable_neighbours(
+    integration_session,
+):
+    """Regression (#26): 200 foreign private chunks nearer than the
+    caller's only chunk used to fill the default 40-candidate HNSW page,
+    so the readable filter left knn() empty. Dense, distinct vectors
+    (the realistic shape for an ANN index), foreign rows never leak."""
+    import math
+    import random
+
+    from database.models.pad_model import PadStore
+    from database.models.user_model import UserStore
+
+    rnd = random.Random(26)
+
+    def unit(v):
+        norm = math.sqrt(sum(x * x for x in v))
+        return [x / norm for x in v]
+
+    query = unit([rnd.gauss(0, 1) for _ in range(768)])
+
+    def around(noise):
+        return unit([x + rnd.gauss(0, noise) for x in query])
+
+    s = integration_session
+    suffix = uuid4().hex[:8]
+    owner = UserStore(id=uuid4(), username=f"pgv-starve-o-{suffix}",
+                      email=f"pgv-starve-o-{suffix}@example.test")
+    other = UserStore(id=uuid4(), username=f"pgv-starve-x-{suffix}",
+                      email=f"pgv-starve-x-{suffix}@example.test")
+    s.add_all([owner, other])
+    await s.flush()
+    mine = PadStore(id=uuid4(), owner_id=owner.id, display_name="mine",
+                    data={}, sharing_policy="private", whitelist=[])
+    foreign = [
+        PadStore(id=uuid4(), owner_id=other.id, display_name=f"f{i}",
+                 data={}, sharing_policy="private", whitelist=[])
+        for i in range(200)
+    ]
+    s.add_all([mine, *foreign])
+    await s.flush()
+    for pad in foreign:
+        await PadEmbedding.upsert_chunks(
+            s, pad.id, [(0, "foreign", around(0.02))])
+    await PadEmbedding.upsert_chunks(s, mine.id, [(0, "mine", around(0.2))])
+    await s.flush()
+
+    rows = await PadEmbedding.knn(s, owner.id, query, 10)
+    assert [r.chunk_text for r in rows] == ["mine"]
+    rows = await PadEmbedding.knn(s, other.id, query, 150)
+    assert len(rows) == 150
+    assert {r.chunk_text for r in rows} == {"foreign"}
+    scores = [r.score for r in rows]
+    assert scores == sorted(scores, reverse=True)
