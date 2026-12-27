@@ -3,12 +3,23 @@
 import re
 from types import SimpleNamespace
 
+from services.hybrid_search import accent_regex, fold
 from services.rag_indexer import extract_text_from_pad
+
+
+# Match before excerpt slicing removes the line structure. Keep metadata
+# searchable, but never put it in the displayed snippet.
+_HEADER = re.compile(
+    r"\A\s*(?:---[ \t]*\r?\n(?=[\w.-]+:).*?^---[ \t]*\r?$"
+    r"|title:[^\n]*\ntags:[^\n]*\n(?:[ \t]*-[^\n]*\n)*createdAt:[^\n]*)\s*",
+    re.MULTILINE | re.DOTALL,
+)
 
 
 def match_pad(pad_type: str, data, display_name: str, query: str):
     """Return a title/content match and small excerpts for one pad."""
     data = data if isinstance(data, dict) else {}
+    needle = re.compile(accent_regex(fold(query)), re.IGNORECASE)
     matches = []
     if pad_type == "canvas":
         elements = data.get("elements", [])
@@ -20,7 +31,7 @@ def match_pad(pad_type: str, data, display_name: str, query: str):
                 text = element.get("text", "")
                 if not text and isinstance(label, dict):
                     text = label.get("text", "")
-                if isinstance(text, str) and query in text.lower():
+                if isinstance(text, str) and needle.search(text):
                     matches.append({
                         "element_id": element.get("id", ""),
                         "text": text[:60],
@@ -30,8 +41,13 @@ def match_pad(pad_type: str, data, display_name: str, query: str):
                         break
     else:
         content = extract_text_from_pad(SimpleNamespace(pad_type=pad_type, data=data))
-        idx = content.lower().find(query)
-        if idx != -1:
+        hit = needle.search(content)
+        if hit:
+            idx = hit.start()
+            header = _HEADER.match(content) if pad_type == "document" else None
+            if header:
+                content = content[header.end():]
+                idx = max(0, idx - header.end())
             # Snap the window to word boundaries: a raw idx-40 cut used
             # to start excerpts mid-word ("s Passer chez le primeur…").
             start = max(0, idx - 40)
@@ -55,7 +71,7 @@ def match_pad(pad_type: str, data, display_name: str, query: str):
                 "excerpt": excerpt,
             })
 
-    name_match = query in (display_name or "").lower()
+    name_match = needle.search(display_name or "") is not None
     if name_match or matches:
         return name_match, matches
     return None

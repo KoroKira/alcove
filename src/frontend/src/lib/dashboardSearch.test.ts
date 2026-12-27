@@ -98,3 +98,13 @@ describe('highlightParts', () => {
     ]);
   });
 });
+
+it('matches accents both ways without treating markup as a pattern', () => {
+  expect(titleMatchesQuery('Reunión', 'réunion')).toBe(true);
+  expect(titleMatchesQuery('Reunion', 'Réunion')).toBe(true);
+  expect(titleMatchesQuery('Réunion', '<img>')).toBe(false);
+});
+
+it('highlights accented text without changing its spelling', () => {
+  expect(highlightParts('Reunión', 'réunion')).toEqual([{ text: 'Reunión', match: true }]);
+});

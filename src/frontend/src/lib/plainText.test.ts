@@ -35,3 +35,11 @@ describe('cleanSnippet', () => {
     expect(cleanSnippet('## \n---\n')).toBe('');
   });
 });
+
+it('drops only leading metadata before formatting an excerpt', () => {
+  const fields = 'title: "<img>"\ntags: [<script>]\ncreatedAt: Thu Jul 10 2025';
+  for (const header of [fields, `---\n${fields}\n---`]) {
+    expect(cleanSnippet(header + '\n\n## Corps utile')).toBe('Corps utile');
+  }
+  expect(cleanSnippet('title: exemple')).toBe('title: exemple');
+});

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Dashboard from './Dashboard';
 import { clearPadLibraryCache } from '../lib/padLibrary';
 import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
@@ -16,6 +16,8 @@ vi.mock('react-i18next', () => ({
 
 const apiFetch = vi.fn();
 const apiSearch = vi.fn();
+const aiSearch = vi.fn();
+vi.mock('../lib/rag', () => ({ searchRag: (...args: unknown[]) => aiSearch(...args) }));
 vi.mock('../api/client', () => ({
   apiFetch: (...args: unknown[]) => apiFetch(...args),
   apiV1: { search: (...args: unknown[]) => apiSearch(...args) },
@@ -480,5 +482,74 @@ describe('Dashboard bounded previews', () => {
     // The empty filter is a server page now; previews stay bounded
     // to rendered cards and never ask for the global empty list.
     expect(previewUrls.every(u => !u.includes('include_empty'))).toBe(true);
+  });
+});
+
+describe('Dashboard active query', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockDashboardApi();
+    apiSearch.mockReset().mockResolvedValue([]);
+  });
+
+  it('hides the old page while typing and restores it on clear', async () => {
+    renderDashboard([tab({ title: 'Courses' })]);
+    await screen.findAllByText('Courses');
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'reunion' } });
+    expect(screen.queryAllByText('Courses')).toHaveLength(0);
+    fireEvent.change(input, { target: { value: '' } });
+    await screen.findAllByText('Courses');
+  });
+
+  it('does not present the entire page during AI debounce', async () => {
+    localStorage.setItem('alcove-search-mode', 'ai');
+    renderDashboard([tab({ title: 'Courses' })]);
+    await screen.findAllByText('Courses');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'reunion' } });
+    expect(screen.queryAllByText('Courses')).toHaveLength(0);
+  });
+
+  it('does not show an empty state alongside a body result', async () => {
+    apiSearch.mockResolvedValue([{ pad_id: 'pad-1', matches: [{ excerpt: 'réunion' }] }]);
+    renderDashboard([tab()]);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'reunion' } });
+    await screen.findByText('dashboard.contentMatch');
+    expect(screen.queryByText('search.noResults')).toBeNull();
+  });
+
+  it('ignores a late AI answer after another query succeeds', async () => {
+    localStorage.setItem('alcove-search-mode', 'ai');
+    let finish!: (value: unknown) => void;
+    aiSearch.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValueOnce([{ pad_id: 'new' }]);
+    renderDashboard([tab({ id: 'old', title: 'Courses' }), tab({ id: 'new', title: 'Projet' })]);
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'ancienne' } });
+    await waitFor(() => expect(aiSearch).toHaveBeenCalledTimes(1));
+    fireEvent.change(input, { target: { value: 'actuelle' } });
+    await screen.findByText('Projet');
+    await act(async () => finish([{ pad_id: 'old' }]));
+    expect(screen.queryByText('Courses')).toBeNull();
+    expect(screen.getByText('Projet')).toBeInTheDocument();
+  });
+
+  it('reports a failed text lookup without claiming zero results', async () => {
+    apiSearch.mockRejectedValue(new Error('offline'));
+    renderDashboard([tab()]);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'absent' } });
+    await screen.findByText('command.searchUnavailable');
+    expect(screen.queryByText('search.noResults')).toBeNull();
+  });
+
+  it('starts the preview at the body and keeps the literal title', async () => {
+    const saved = previewsPayload.previews['doc-1'];
+    try {
+      previewsPayload.previews['doc-1'] = '---\ntitle: "<script>"\ntags: [x]\n---\n\n## Corps utile';
+      renderDashboard([tab({ id: 'doc-1', title: '<img onerror=x>' })]);
+      await screen.findAllByText('Corps utile');
+      expect(document.querySelector('.dashboard__card-title')?.textContent).toContain('<img onerror=x>');
+      expect(document.querySelector('.dashboard__card-title img')).toBeNull();
+    } finally { previewsPayload.previews['doc-1'] = saved; }
   });
 });

@@ -1,3 +1,4 @@
+import { withoutFrontmatter } from '../lib/plainText';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -16,6 +17,7 @@ import {
   contentHitsByPad,
   highlightParts,
   matchesTextQuery,
+  titleMatchesQuery,
   type ContentHit,
 } from '../lib/dashboardSearch';
 import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
@@ -75,7 +77,7 @@ type StatusFilter = 'all' | 'ready' | 'empty' | 'saved';
  *  strip HTML comments, callout blockquotes, markdown markers and
  *  emoji noise, then clip to a miniature-sized line. */
 const cleanCardPreview = (value: unknown): string => {
-  const cleaned = String(value || '')
+  const cleaned = withoutFrontmatter(String(value || ''))
     // Retire les commentaires HTML (blocs alcove:video etc.)
     .replace(/<!--[\s\S]*?-->/g, '')
     // Retire les callouts blockquote entiers (>...) — souvent la
@@ -223,7 +225,10 @@ const Dashboard: React.FC<Props> = ({
     () => (localStorage.getItem('alcove-search-mode') as 'text' | 'ai') || 'text',
   );
   const isPhone = useIsPhone();
-  const [aiHits, setAiHits] = useState<Set<string> | null>(null);
+  const searchKey = JSON.stringify([workspaceScope, searchMode, query.trim()]);
+  const [aiAnswer, setAiAnswer] = useState<{ key: string; hits: Set<string>; failed?: boolean } | null>(null);
+  const aiHits = aiAnswer?.key === searchKey ? aiAnswer.hits : null;
+  const semantic = searchMode === 'ai' && query.trim().length >= 3;
   const [aiSearching, setAiSearching] = useState(false);
   useEffect(() => {
     localStorage.setItem('alcove-search-mode', searchMode);
@@ -233,26 +238,28 @@ const Dashboard: React.FC<Props> = ({
   // où le résultat arrive juste après la pause de frappe.
   useEffect(() => {
     if (searchMode !== 'ai' || query.trim().length < 3) {
-      setAiHits(null);
+      setAiAnswer(null);
       setAiSearching(false);
       return;
     }
     const q = query.trim();
+    let cancelled = false;
     setAiSearching(true);
     const handle = setTimeout(async () => {
       try {
         const { searchRag } = await import('../lib/rag');
         const results = await searchRag(q, 30, { workspaceId: workspaceScope });
-        setAiHits(new Set(results.map(r => r.pad_id)));
+        if (!cancelled) setAiAnswer({ key: searchKey, hits: new Set(results.map(r => r.pad_id)) });
       } catch {
-        setAiHits(new Set());
+        if (cancelled) return;
+        setAiAnswer({ key: searchKey, hits: new Set(), failed: true });
         toast({ message: t('dashboard.aiSearchError'), tone: 'error' });
       } finally {
-        setAiSearching(false);
+        if (!cancelled) setAiSearching(false);
       }
     }, 350);
-    return () => clearTimeout(handle);
-  }, [query, searchMode, workspaceScope]);
+    return () => { cancelled = true; clearTimeout(handle); };
+  }, [query, searchMode, workspaceScope, searchKey]);
 
   // Text mode = titles (instant, local) + full text (debounced, the same
   // workspace-scoped /api/v1/search endpoint Cmd+K uses, so no new
@@ -266,9 +273,9 @@ const Dashboard: React.FC<Props> = ({
   // Hits are tagged with the query they answer: a previous query's
   // hits must never widen the current query's results.
   const [contentAnswer, setContentAnswer] = useState<
-    { q: string; hits: Map<string, ContentHit> } | null
+    { key: string; hits: Map<string, ContentHit> } | null
   >(null);
-  const contentHits = contentAnswer && contentAnswer.q === query.trim()
+  const contentHits = contentAnswer && contentAnswer.key === searchKey
     ? contentAnswer.hits
     : null;
   const [contentSearching, setContentSearching] = useState(false);
@@ -290,7 +297,7 @@ const Dashboard: React.FC<Props> = ({
       apiV1.search(q, 100, workspaceScope, { signal: controller.signal, retries: 0 })
         .then(results => {
           if (requestId === contentRequestRef.current) {
-            setContentAnswer({ q, hits: contentHitsByPad(results) });
+            setContentAnswer({ key: searchKey, hits: contentHitsByPad(results) });
           }
         })
         .catch(error => {
@@ -298,7 +305,7 @@ const Dashboard: React.FC<Props> = ({
           if ((error as { name?: string })?.name === 'AbortError') return;
           // Title results stay visible; the empty state says the
           // content search is unavailable instead of lying "no results".
-          setContentAnswer({ q, hits: new Map() });
+          setContentAnswer({ key: searchKey, hits: new Map() });
           setContentError(true);
         })
         .finally(() => {
@@ -309,7 +316,7 @@ const Dashboard: React.FC<Props> = ({
       clearTimeout(handle);
       controller.abort();
     };
-  }, [query, searchMode, workspaceScope]);
+  }, [query, searchMode, workspaceScope, searchKey]);
 
   useEffect(() => {
     // No autofocus on phones: it pops the virtual keyboard over the
@@ -369,21 +376,23 @@ const Dashboard: React.FC<Props> = ({
       ? { ...filterParams, ids: aiIds, limit: 150, withTotal: true }
       : {
           ...filterParams,
-          titleQuery: searchMode === 'text' && query.trim() ? query.trim() : null,
+          titleQuery: query.trim() || null,
           limit: 150,
           withTotal: true,
         },
-    activeView === 'pads',
+    activeView === 'pads' && (!semantic || !!aiHits?.size),
   );
   // Full-text hit summaries, with the same SQL filters, merged
   // after the title matches below.
-  const [contentTabs, setContentTabs] = useState<Tab[]>([]);
+  const [bodyPage, setBodyPage] = useState<{ key: string; items: Tab[]; failed?: boolean } | null>(null);
   const contentHitIds = contentHits ? [...contentHits.keys()] : [];
   const contentKey = contentHitIds.join(',');
   const filterKey = JSON.stringify(filterParams);
+  const bodyKey = JSON.stringify([searchKey, contentKey, filterKey]);
+  const contentTabs = bodyPage?.key === bodyKey ? bodyPage.items : [];
   useEffect(() => {
     if (!contentKey) {
-      setContentTabs([]);
+      setBodyPage(null);
       return;
     }
     let cancelled = false;
@@ -392,10 +401,10 @@ const Dashboard: React.FC<Props> = ({
       ids: contentKey.split(','),
       limit: 200,
     })
-      .then(result => { if (!cancelled) setContentTabs(result.items); })
-      .catch(() => { if (!cancelled) setContentTabs([]); });
+      .then(result => { if (!cancelled) setBodyPage({ key: bodyKey, items: result.items }); })
+      .catch(() => { if (!cancelled) setBodyPage({ key: bodyKey, items: [], failed: true }); });
     return () => { cancelled = true; };
-  }, [contentKey, filterKey]);
+  }, [contentKey, filterKey, bodyKey]);
 
   const fallbackTabs = workspaceScope
     ? tabs.filter(tab => !tab.workspaceId || tab.workspaceId === workspaceScope)
@@ -406,25 +415,25 @@ const Dashboard: React.FC<Props> = ({
     && (folderFilter === 'all' || (folderFilter === '__none' ? !tab.folder : tab.folder === folderFilter))
     && (!activeTag || (tab.tags || []).includes(activeTag))
     && (statusFilter !== 'saved' || (tab.tags || []).includes('read-later'));
-  const filtered = pageItems
-    ? pageItems.filter(matchesClientFilters)
-    : fallbackTabs.filter(tab =>
-        matchesClientFilters(tab)
-        && (!query.trim()
-          || (searchMode === 'ai' && aiHits
-            ? aiHits.has(tab.id)
-            : matchesTextQuery(tab, query, contentHits))));
+  // A retained page can belong to a previous query, including after failure.
+  const filtered = (pageItems ?? fallbackTabs).filter(tab =>
+    matchesClientFilters(tab) && (!query.trim() || (semantic
+      ? aiHits?.has(tab.id)
+      : pageItems ? titleMatchesQuery(tab.title, query) : matchesTextQuery(tab, query, contentHits))));
+  const searchPending = semantic ? !aiHits : contentSearching || (!!contentKey && bodyPage?.key !== bodyKey);
+  const searchFailed = semantic ? aiAnswer?.key === searchKey && aiAnswer.failed
+    : contentError || (bodyPage?.key === bodyKey && bodyPage.failed);
   // While text-searching, title matches lead (they are the obvious
   // hits); content-only hits follow in the chosen sort order.
   const ranked = searchMode === 'text' && query.trim() && pageItems
     ? [
         ...filtered,
         ...overlayKnownTabs(contentTabs, tabs).filter(
-          tab => !filtered.some(shown => shown.id === tab.id),
+          tab => matchesClientFilters(tab) && !filtered.some(shown => shown.id === tab.id),
         ),
       ]
     : filtered;
-  const resultTotal = pageItems
+  const resultTotal = pageItems && !(query.trim() && (page.isLoading || filtered.length !== pageItems.length))
     ? Math.max(page.total ?? ranked.length, ranked.length)
     : ranked.length;
 
@@ -1118,12 +1127,12 @@ const Dashboard: React.FC<Props> = ({
                   <div className="dashboard__grid dashboard__grid--resume">{resumeTabs.map(tab => renderCard(tab, 'resume'))}</div>
                 </section>
               )}
-              {(isLoadingTabs || page.isLoading) && filtered.length === 0 && (
+              {(isLoadingTabs || page.isLoading) && ranked.length === 0 && (
                 <div className="dashboard__grid" aria-busy="true">
                   {[0, 1, 2, 3, 4, 5].map(i => <Skeleton key={i} height={168} />)}
                 </div>
               )}
-              {!isLoadingTabs && !page.isLoading && filtered.length === 0 && (
+              {!isLoadingTabs && !page.isLoading && ranked.length === 0 && (
                 workspaceFiltered && !query && (summary?.total ?? resultTotal) === 0 ? (
                   <EmptyState
                     icon={<Layers size={20} />}
@@ -1141,10 +1150,8 @@ const Dashboard: React.FC<Props> = ({
                 ) : (
                   <EmptyState
                     icon={<Search size={20} />}
-                    title={contentSearching ? t('search.loading') : t('search.noResults')}
-                    description={contentError
-                      ? t('command.searchUnavailable')
-                      : query ? t('dashboard.quotedQuery', { query }) : undefined}
+                    title={searchPending ? t('search.loading') : searchFailed ? t('command.searchUnavailable') : t('search.noResults')}
+                    description={query ? t('dashboard.quotedQuery', { query }) : undefined}
                     action={query ? <Button variant="ghost" size="sm" onClick={() => setQuery('')}>{t('dashboard.clearSearch')}</Button> : undefined}
                   />
                 )
@@ -1165,7 +1172,7 @@ const Dashboard: React.FC<Props> = ({
                   {visibleRanked.map(tab => renderCard(tab))}
                 </div>
               )}
-              {(page.hasMore || (!pageItems && ranked.length > visibleRanked.length)) && (
+              {(!(query.trim() && (page.isLoading || searchPending || !ranked.length)) && (page.hasMore || (!pageItems && ranked.length > visibleRanked.length))) && (
                 <div className="dashboard__show-more">
                   <Button variant="ghost" size="sm" onClick={() => { if (pageItems) void page.loadMore(); else setFallbackVisible(count => count + 150); }} disabled={page.isLoadingMore}>
                     {t('dashboard.showMore', { count: Math.max(0, resultTotal - visibleRanked.length) })}

@@ -30,6 +30,7 @@ from domain.pad import Pad, PadSummaryDict
 from domain.pad_schema import PadContent, note_legacy_deviation
 from domain.user import User
 from domain.folder_names import normalize_folder_names
+from services.hybrid_search import accent_like_patterns, accent_regex, fold
 from services.pad_preview import build_pad_summary
 from services.pad_search import (
     like_pattern,
@@ -308,7 +309,6 @@ def live_data_text_condition(terms, *, fallback=False):
     rechecks recompute lower() per pattern, which explodes when the
     candidate set is huge).
     """
-    from services.hybrid_search import accent_like_patterns, accent_regex
 
     if fallback:
         data_text = cast(PadStore.data, String)
@@ -1235,14 +1235,10 @@ class PadQueryService:
         elif status is not None:
             raise ValueError(f"Unknown pad page status: {status}")
         if title_query:
-            escaped = (
-                title_query.strip().lower()
-                .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            )
-            if escaped:
+            if title_query.strip():
                 conditions.append(
-                    func.lower(PadStore.display_name).like(
-                        f"%{escaped}%", escape="\\"
+                    func.pad_ws.fold_chunk_text(PadStore.display_name).like(
+                        func.pad_ws.fold_chunk_text(like_pattern(title_query.strip())), escape="\\"
                     )
                 )
         if title_exact is not None:
@@ -1760,21 +1756,26 @@ class PadQueryService:
                     user_id, query, limit, workspace_id
                 )
 
-        pattern = like_pattern(query)
         readable = self.readable_filter(user_id, workspace_id)
         if await self._search_text_materialized():
             return await self._search_materialized(
-                readable, pattern, query, limit
+                readable, query, limit
             )
-        return await self._search_legacy(readable, pattern, query, limit)
+        return await self._search_legacy(readable, query, limit)
 
     @staticmethod
-    def _search_like(pattern, search_column, name_column):
-        """Candidate condition: search text or title contains query."""
-        return or_(
-            search_column.like(pattern, escape="\\"),
-            func.lower(name_column).like(pattern, escape="\\"),
-        )
+    def _search_like(query, search_column, name_column):
+        """Keep indexed LIKE candidates bounded, verify the full term in match_pad."""
+        term = fold(query)
+        patterns = accent_like_patterns(term, cap=32)
+        if patterns is None:
+            # Even a vowel-heavy word can have an inexpensive indexed trigram.
+            windows = (accent_like_patterns(term[i:i + 3], cap=32)
+                       for i in range(len(term) - 2))
+            patterns = min((w for w in windows if w), key=len, default=None)
+        content = (or_(*(search_column.like(p, escape="\\") for p in patterns))
+                   if patterns else search_column.op("~")(accent_regex(term)))
+        return or_(content, func.lower(name_column).op("~")(accent_regex(term)))
 
     async def _search_text_materialized(self) -> bool:
         """True when every pad carries the materialized search text.
@@ -1797,9 +1798,9 @@ class PadQueryService:
         )
         return row.first() is None
 
-    async def _search_materialized(self, readable, pattern, query, limit):
+    async def _search_materialized(self, readable, query, limit):
         like = self._search_like(
-            pattern, PadStore.search_text, PadStore.display_name
+            query, PadStore.search_text, PadStore.display_name
         )
         # Bounded probe (scale lot 2026-12-19): fetching every
         # candidate id is O(matches) transfer. One row past the cap
@@ -1817,9 +1818,9 @@ class PadQueryService:
             return await self._verify_ordered_candidate_ids(
                 readable, [row[0] for row in rows], query, limit
             )
-        return await self._search_dense(readable, pattern, query, limit)
+        return await self._search_dense(readable, query, limit)
 
-    async def _search_legacy(self, readable, pattern, query, limit):
+    async def _search_legacy(self, readable, query, limit):
         """Safe query, unmaterialized search_text: expression prefilter.
 
         Same candidate condition as the historical legacy path
@@ -1832,7 +1833,7 @@ class PadQueryService:
         the limit cut are unchanged.
         """
         like = self._search_like(
-            pattern, search_text_expression(), PadStore.display_name
+            query, search_text_expression(), PadStore.display_name
         )
         return await self._search_keyset(
             readable, like, query, limit,
@@ -1878,7 +1879,7 @@ class PadQueryService:
                 break
         return results
 
-    async def _search_dense(self, readable, pattern, query, limit):
+    async def _search_dense(self, readable, query, limit):
         """Dense-term path: keyset batches over search_text in SQL.
 
         The previous implementation listed every readable id, then
@@ -1893,8 +1894,8 @@ class PadQueryService:
         library, only with the batches actually inspected.
         """
         condition = or_(
-            func.strpos(PadStore.search_text, query) > 0,
-            func.lower(PadStore.display_name).like(pattern, escape="\\"),
+            PadStore.search_text.op("~")(accent_regex(fold(query))),
+            func.lower(PadStore.display_name).op("~")(accent_regex(fold(query))),
         )
         return await self._search_keyset(
             readable, condition, query, limit,
@@ -1929,11 +1930,9 @@ class PadQueryService:
             else:
                 search_column = search_text_expression()
             condition = or_(
-                func.lower(PadStore.display_name).like(
-                    like_pattern(query), escape="\\"
-                ),
+                func.lower(PadStore.display_name).op("~")(accent_regex(fold(query))),
                 and_(*[
-                    search_column.like(like_pattern(fragment), escape="\\")
+                    search_column.op("~")(accent_regex(fold(fragment)))
                     for fragment in fragments
                 ]),
             )
