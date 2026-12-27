@@ -138,3 +138,46 @@ async def test_backfill_indexes_only_pads_without_any_chunk(integration_session,
     assert await chunks(indexed.id) == ["ancien"]          # existing index untouched
     async with factory() as s:
         assert (await s.get(PadStore, missing.id)).data == {"content": "référentiel waam"}   # pad unchanged
+
+
+@pytest.mark.parametrize("vector", [None, [0.5]])
+async def test_purge_during_embedding_skips_pad(tmp_path, monkeypatch, vector):
+    from sqlalchemy import JSON, Column, Boolean, String, Uuid, delete, select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.orm import declarative_base
+
+    import database.models as models
+
+    # SQLite-compatible mapping for PostgreSQL array columns. Both sessions
+    # use real SQL and independent connections to the same temporary file.
+    class Pad(declarative_base()):
+        __tablename__ = "pads"
+        id = Column(Uuid, primary_key=True)
+        pad_type = Column(String)
+        data = Column(JSON)
+        deleted_at = Column(String)
+        content_terms = Column(JSON)
+        content_terms_computed = Column(Boolean, default=False)
+
+    monkeypatch.setattr(models, "PadStore", Pad)
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'race.db'}")
+    factory = async_sessionmaker(engine)
+    pad_id = uuid4()
+
+    async def purge(text, client):
+        async with factory.begin() as other:
+            result = await other.execute(delete(Pad).where(Pad.id == pad_id))
+            assert result.rowcount == 1
+        return vector
+
+    monkeypatch.setattr(indexing, "embed", purge)
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Pad.metadata.create_all)
+        async with factory.begin() as session:
+            session.add(Pad(id=pad_id, pad_type="document", data={"content": "alpha beta"}))
+        assert await indexing.index_pad(pad_id, factory) == "skipped"
+        async with factory() as session:
+            assert await session.scalar(select(Pad.id)) is None
+    finally:
+        await engine.dispose()
