@@ -479,8 +479,26 @@ class Session:
                 }
                 session_data['events'].append(event)
                 
-                # Update session with new event
-                return await self.set(session_id, session_data, session_data.get('expires_in', 3600))
+                key = f"session:{session_id}"
+                try:
+                    ttl_ms = await self.redis_client.pttl(key)
+                except Exception:
+                    ttl_ms = None
+
+                if ttl_ms in (-2, 0):
+                    return False
+                if ttl_ms is None or ttl_ms == -1:
+                    expiry = (
+                        session_data.get('refresh_expires_in')
+                        or session_data.get('expires_in')
+                        or 3600
+                    )
+                    ttl_ms = expiry * 1000
+
+                # XX also guards against revocation between PTTL and SET.
+                return bool(await self.redis_client.set(
+                    key, json.dumps(session_data), px=ttl_ms, xx=True
+                ))
             return False
         except Exception:
             logger.exception("Error tracking event %s", event_type)

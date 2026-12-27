@@ -195,6 +195,8 @@ internationalisation and agent tooling, merged PR by PR with green CI.
 
 ### Fixed
 
+- Fixed a session expiry bug that could sign users out after about five
+  minutes of inactivity following login, even with a valid refresh token.
 - LaTeX rendering made asynchronous (subprocess with 30 s timeout + kill) so
   it no longer blocks the event loop.
 - Gitea CI brought to green for the first time in the repo's history
