@@ -249,7 +249,11 @@ const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLa
   return html;
 };
 
-const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {}, sourceFolder?: string, calloutLabels?: CalloutLabels): string => {
+// Transclusion targets whose fetch failed (non-2xx or network), with
+// the message shown in place of the embed: never an endless "loading".
+interface TransclusionFailures { ids: ReadonlySet<string>; label: string; }
+
+const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {}, sourceFolder?: string, calloutLabels?: CalloutLabels, failures?: TransclusionFailures): string => {
   if (!text) return '';
 
   // Block widgets (flashcard decks, habit items, mermaid diagrams)
@@ -276,10 +280,15 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
     const target = resolveWikiLink(name, tabs, sourceFolder);
     const { label } = parseWikiLink(name);
     const transcludedContent = target ? transcluded[target.id] : undefined;
-    if (target && transcludedContent) {
+    // Loaded (an empty target pad included) → embed; failed → message;
+    // otherwise still loading.
+    if (target && transcludedContent !== undefined) {
       const targetFolder = tabs.find(tab => tab.id === target.id)?.folder;
       const inner = renderInner(transcludedContent, tabs, targetFolder, calloutLabels);
       return `<TRANSCLUSION_${target.id}_START>${inner}</TRANSCLUSION_${target.id}_END>`;
+    }
+    if (target && failures?.ids.has(target.id)) {
+      return `<span class="transclusion transclusion--error">↗ ${label} — ${failures.label}</span>`;
     }
     if (target) return `<span class="transclusion transclusion--loading">↗ ${label}…</span>`;
     return `<span class="transclusion transclusion--missing">![[${label}]]</span>`;
@@ -320,9 +329,15 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
     const target = tabs.find(t => t.id === padId);
     if (!target) return;
     const inner = renderInner(transcludedContent, tabs, target.folder, calloutLabels);
-    const block = `<div class="transclusion"><div class="transclusion__header"><span class="transclusion__arrow">↗</span><span class="transclusion__title" data-pad-id="${padId}">${target.title}</span></div><div class="transclusion__body">${inner}</div></div>`;
+    // Title is user-controlled, injected after sanitization: escape it.
+    const block = `<div class="transclusion"><div class="transclusion__header"><span class="transclusion__arrow">↗</span><span class="transclusion__title" data-pad-id="${padId}">${escapeHtmlText(target.title)}</span></div><div class="transclusion__body">${inner}</div></div>`;
     html = html.replace(new RegExp(`<p>\\s*<TRANSCLUSION_${padId}_START>[\\s\\S]*?</TRANSCLUSION_${padId}_END>\\s*</p>`, 'g'), block);
     html = html.replace(new RegExp(`<TRANSCLUSION_${padId}_START>[\\s\\S]*?</TRANSCLUSION_${padId}_END>`, 'g'), block);
+    // marked + sanitizer escape the unknown marker tag when the inner
+    // HTML is block-level: match the escaped form too, otherwise a
+    // successful transclusion shows its raw markers instead of the embed.
+    html = html.replace(new RegExp(`<p>\\s*&lt;TRANSCLUSION_${padId}_START&gt;[\\s\\S]*?&lt;/TRANSCLUSION_${padId}_END&gt;\\s*</p>`, 'g'), block);
+    html = html.replace(new RegExp(`&lt;TRANSCLUSION_${padId}_START&gt;[\\s\\S]*?&lt;/TRANSCLUSION_${padId}_END&gt;`, 'g'), block);
   });
 
   // Restore callouts, mermaid placeholders, flashcard decks and
@@ -453,6 +468,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [backlinks, setBacklinks] = useState<Backlink[]>([]);
+  const [backlinksFailed, setBacklinksFailed] = useState(false);
   // Backlinks keyboard navigation (#33): one Tab stop for the whole
   // list (the last focused backlink, else the first), arrows walk it.
   const [rovingBacklinkId, setRovingBacklinkId] = useState<string | null>(null);
@@ -494,6 +510,12 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const [regenBusy, setRegenBusy] = useState(false);
   const [regenProgress, setRegenProgress] = useState<string | null>(null);
   const [transcluded, setTranscluded] = useState<Transcluded>({});
+  // Targets not in `transcluded` yet: fetch in flight, or failed.
+  const [transclusionFetch, setTransclusionFetch] = useState<Record<string, 'loading' | 'error'>>({});
+  const transclusionFailures = useMemo(() => ({
+    ids: new Set(Object.keys(transclusionFetch).filter(id => transclusionFetch[id] === 'error')),
+    label: t('documentPad.transclusionFailed'),
+  }), [transclusionFetch, t]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [versionRestoring, setVersionRestoring] = useState(false);
   const restoreStartContent = useRef<string | null>(null);
@@ -640,12 +662,19 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     const targets = findTransclusionTargets(previewContent, tabs, sourceFolder);
     if (targets.length === 0) return;
     targets.forEach(target => {
-      if (transcluded[target.id] !== undefined) return;
-      setTranscluded(prev => ({ ...prev, [target.id]: '' }));
+      if (transcluded[target.id] !== undefined || transclusionFetch[target.id]) return;
+      setTransclusionFetch(prev => ({ ...prev, [target.id]: 'loading' }));
+      // A refused (403), failed (500) or unreachable target shows an
+      // error in the embed instead of loading forever; no automatic
+      // retry (reopening the pad tries again).
       apiFetch(`/api/pad/${target.id}`)
-        .then(r => r.json())
-        .then(d => setTranscluded(prev => ({ ...prev, [target.id]: d.content || '' })))
-        .catch(() => setTranscluded(prev => ({ ...prev, [target.id]: '' })));
+        .then(async r => {
+          if (!r.ok) throw new Error(`transclusion ${target.id}: ${r.status}`);
+          const d = await r.json();
+          setTranscluded(prev => ({ ...prev, [target.id]: d?.content || '' }));
+          setTransclusionFetch(prev => { const next = { ...prev }; delete next[target.id]; return next; });
+        })
+        .catch(() => setTransclusionFetch(prev => ({ ...prev, [target.id]: 'error' })));
     });
   }, [previewContent, tabs, sourceFolder]);
 
@@ -662,7 +691,9 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     contentRef.current = '';
     persistedContent.current = '';
     setBacklinks([]);
+    setBacklinksFailed(false);
     setTranscluded({});
+    setTransclusionFetch({});
     setRecoveryDraft(null);
     setDraftStorageFailed(false);
     lastUpdatedAt.current = null;
@@ -671,7 +702,12 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         if (!r.ok) throw new Error(t('documentPad.loadFailedStatus', { status: r.status }));
         return r.json();
       }),
-      isLatex ? Promise.resolve({ backlinks: [] }) : apiFetch(`/api/pad/${padId}/backlinks`).then(r => r.json()).catch(() => ({ backlinks: [] })),
+      // A backlinks failure must not block the document, but it is
+      // told apart from "no backlinks" (failed: true → message).
+      isLatex ? Promise.resolve({ backlinks: [] }) : apiFetch(`/api/pad/${padId}/backlinks`).then(async r => {
+        if (!r.ok) throw new Error(`backlinks: ${r.status}`);
+        return r.json();
+      }).catch(() => ({ backlinks: [], failed: true })),
     ])
       .then(([padData, blData]) => {
         if (!active) return;
@@ -691,6 +727,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         if (!loaded && isLatex && !pendingContent) scheduleSave(latexDefault(t));
         setSaveStatus('saved');
         setBacklinks(blData?.backlinks || []);
+        setBacklinksFailed(Boolean((blData as { failed?: boolean } | undefined)?.failed));
         setVideoBundle((padData?.video as StoredVideoBundle | undefined) ?? null);
         // onContentChange only otherwise fires on edits (handleChange) — without this,
         // opening a pad and immediately using an AI action (tags, summary) would send
@@ -1169,10 +1206,11 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       WARNING: t('documentPad.calloutWarning'), IMPORTANT: t('documentPad.calloutImportant'),
       CAUTION: t('documentPad.calloutCaution'),
     },
+    transclusionFailures,
     // mathReady: re-render once KaTeX lands (renderContent reads the
     // module cache filled by loadKatex).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [previewContent, viewMode, tabs, transcluded, sourceFolder, t, videoMeta, mathReady]);
+  ), [previewContent, viewMode, tabs, transcluded, transclusionFailures, sourceFolder, t, videoMeta, mathReady]);
   const monacoTheme = (theme === 'light' || !globalThemeDark) ? 'light' : 'vs-dark';
 
   // ── Anchor highlights: Monaco decorations (source) ─────────────────
@@ -1604,6 +1642,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         WARNING: t('documentPad.calloutWarning'), IMPORTANT: t('documentPad.calloutImportant'),
         CAUTION: t('documentPad.calloutCaution'),
       },
+      transclusionFailures,
     );
     const tab = tabs.find(tab => tab.id === padId);
     const title = tab?.title || 'Document';
@@ -2180,6 +2219,14 @@ ${exportHtml}
                   className="document-pad__preview"
                   dangerouslySetInnerHTML={{ __html: renderedHtml }}
                 />
+                {backlinksFailed && (
+                  <div className="document-pad__backlinks document-pad__backlinks--error" role="status">
+                    <div className="document-pad__backlinks-title">
+                      <Link size={13} />
+                      {t('documentPad.backlinksFailed')}
+                    </div>
+                  </div>
+                )}
                 {backlinks.length > 0 && (
                   <div className="document-pad__backlinks">
                     <div className="document-pad__backlinks-title">

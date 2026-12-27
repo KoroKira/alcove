@@ -873,6 +873,8 @@
     "exportMdFailed": "Der Markdown-Download ist nicht gestartet. Versuche es erneut oder kopiere den Dokumentinhalt.",
     "exportPdfBlocked": "Der PDF-Export wurde vom Browser blockiert. Erlaube Pop-ups für Alcove und versuche es erneut.",
     "exportPdfFailed": "PDF konnte nicht vorbereitet werden. Versuche es erneut oder exportiere das Dokument als Markdown.",
+    "transclusionFailed": "dieses Pad kann nicht angezeigt werden (Zugriff verweigert oder Netzwerkfehler)",
+    "backlinksFailed": "Eingehende Links nicht verfügbar: Laden fehlgeschlagen",
     "conflictStatus": "Anderswo geändert — Lösung nötig",
     "restoreBlockedDraft": "Stelle den lokalen Entwurf wieder her oder verwerfe ihn, bevor du eine Version wiederherstellst.",
     "restoreBlockedSaving": "Warte, bis das Speichern fertig ist, bevor du eine Version wiederherstellst.",
