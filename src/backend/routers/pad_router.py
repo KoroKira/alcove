@@ -1056,8 +1056,8 @@ async def _graph_semantic_edges(session, accessible_ids, seen):
     SQL centroids (avg of the first six chunk vectors per pad) into
     a float32 matrix row by row -- never a dict of Python float
     lists for the whole library. If any chunk in scope has no
-    pgvector copy, the exact legacy JSONB centroid is rebuilt from
-    a streamed cursor, accumulating per-pad sums batch by batch
+    vector (or off PostgreSQL), the centroid is rebuilt from a
+    streamed embedding_vec cursor, accumulating per-pad sums batch by batch
     (``chunk_text``/``data`` never selected either way).
     """
     from database.models.embedding_model import PadEmbedding
@@ -1086,7 +1086,7 @@ async def _graph_semantic_edges(session, accessible_ids, seen):
     async for row in PadEmbedding.stream_pad_embeddings(
         session, accessible_ids, 6
     ):
-        embedding = row.embedding
+        embedding = row.embedding_vec
         if not isinstance(embedding, list) or not embedding:
             continue
         entry = sums.get(row.pad_id)
@@ -1225,12 +1225,9 @@ async def get_knowledge_graph(
     # pgvector column (avg(embedding_vec), binary transfer), where
     # the legacy path shipped every chunk's JSONB vector to Python
     # (measured 2026-12-19: 6,051 rows, 62 M JSON characters, ~2.1 s
-    # of detoast alone). Centroid values are the float32 pgvector
-    # copies of the same vectors, so scores can differ from the
-    # JSONB path by ~1e-7, far below the 3-decimal rounding and the
-    # 0.68 threshold granularity. If any chunk in scope has no
-    # pgvector copy (wrong dimension at write time), the exact
-    # legacy JSONB path runs instead.
+    # of detoast alone; that column is gone since f97c0ffee020). If
+    # any chunk in scope has no vector (wrong dimension at write
+    # time), the streamed path over embedding_vec runs instead.
     indexed_nodes = 0
     try:
         from database.models.embedding_model import PadEmbedding
@@ -1247,8 +1244,8 @@ async def get_knowledge_graph(
         # edges (any pad/embedding change misses), computed under a
         # process-wide semaphore, and the pairwise step itself runs
         # in row blocks (see _semantic_edges_from_matrix) instead of
-        # a full N x N matrix. The anomaly fallback streams JSONB
-        # embeddings batch by batch instead of materialising them.
+        # a full N x N matrix. The anomaly fallback streams
+        # embedding_vec batch by batch instead of materialising them.
         emb_fingerprint = await PadEmbedding.embedding_fingerprint(
             session, accessible_ids, 6
         )
@@ -2334,7 +2331,7 @@ async def _owner_pads_and_centroids(
     """Owner pads + centroid embedding per pad (#122), capped scan.
 
     Lot C: metadata projection only (``data`` never selected) and
-    SQL centroids with a streamed JSONB fallback -- see
+    SQL centroids with a streamed embedding_vec fallback -- see
     services.pad_centroids. Same boundary/cap/order as before.
     """
     from services.pad_centroids import centroids_for_pads, load_owner_pads

@@ -32,10 +32,50 @@ async def integration_engine(integration_database_url: str) -> AsyncIterator[Asy
     engine = create_async_engine(integration_database_url, poolclass=NullPool)
     try:
         async with engine.connect() as connection:
-            await connection.exec_driver_sql("SELECT 1")
+            started_at = (
+                await connection.exec_driver_sql("SELECT now()")
+            ).scalar_one()
         yield engine
+        await _purge_test_embeddings(engine, started_at)
     finally:
         await engine.dispose()
+
+
+async def _purge_test_embeddings(engine: AsyncEngine, started_at) -> None:
+    """Drop the chunk embeddings this test committed, then VACUUM.
+
+    The integration job runs every test against one shared database.
+    Since #26 every RAG read (/rag/knn, /related-pads, graph, MCP
+    similar) goes through the approximate HNSW index, and the tests'
+    synthetic vectors are degenerate on purpose (one-hot directions,
+    a 200-chunk pad of identical vectors): left behind, a few hundred
+    exact duplicates of the same two directions fragment the HNSW
+    graph so badly that even a strict iterative scan cannot reach a
+    later test's rows (CI 2026-12-27: 4 KNN/related/graph tests red in
+    the full suite, green alone). Each test now leaves pad_embeddings
+    as it found it; VACUUM lets pgvector unlink the dead elements from
+    the graph instead of keeping them as navigation nodes. Rows seeded
+    before the suite (prepare-existing-db, checked again by the
+    post-test backfill/restore steps) predate ``started_at``.
+    """
+    from database.models.embedding_model import PadEmbedding
+
+    table = PadEmbedding.__table__
+    qualified = f"{table.schema}.{table.name}"
+    async with engine.connect() as connection:
+        connection = await connection.execution_options(
+            isolation_level="AUTOCOMMIT"
+        )
+        exists = (await connection.exec_driver_sql(
+            f"SELECT to_regclass('{qualified}')"
+        )).scalar_one()
+        if exists is None:  # a migration test dropped the schema
+            return
+        deleted = await connection.execute(
+            table.delete().where(table.c.created_at >= started_at)
+        )
+        if deleted.rowcount:
+            await connection.exec_driver_sql(f"VACUUM {qualified}")
 
 
 @pytest.fixture

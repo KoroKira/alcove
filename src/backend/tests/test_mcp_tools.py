@@ -9,6 +9,11 @@ import pytest
 import routers.mcp_router as mcp
 
 
+def _v768(*head):
+    """768-dim vector (the only shape embedding_vec stores, #26)."""
+    return list(head) + [0.0] * (768 - len(head))
+
+
 # ── catalogue / policy (no database) ────────────────────────────────────────
 
 def test_no_tool_can_delete_and_only_edit_pad_changes_existing_text():
@@ -407,11 +412,11 @@ async def test_semantic_search_is_used_when_an_index_exists(integration_session,
     from database.models.embedding_model import PadEmbedding
     owner = await _user(integration_session, "o")
     pad = await _pad(integration_session, owner, "Note IA", "document", {"content": "RAG local"})
-    integration_session.add(PadEmbedding(pad_id=pad.id, chunk_index=0, chunk_text="RAG local", embedding=[1.0, 0.0]))
+    integration_session.add(PadEmbedding(pad_id=pad.id, chunk_index=0, chunk_text="RAG local", embedding_vec=_v768(1.0, 0.0)))
     await integration_session.commit()
 
     async def embedding(*_a, **_k):
-        return [1.0, 0.0]
+        return _v768(1.0, 0.0)
     monkeypatch.setattr(mcp, "_embed_query", embedding)
     found = await mcp._tool_search_pads({"query": "recherche"}, owner, integration_session)
     assert found["mode"] == "hybrid" and found["degraded"] is False
@@ -426,18 +431,18 @@ async def test_hybrid_search_surfaces_titled_notes_over_bulk_import_and_filters(
         manual = await _pad(integration_session, owner, f"FM {i} — Field Manual", "document",
                             {"content": "generic procedures"}, folder="Vault", tags=["field-manual-vault"])
         integration_session.add(PadEmbedding(pad_id=manual.id, chunk_index=0,
-                                             chunk_text="generic maintenance procedures", embedding=[1.0, 0.0]))
+                                             chunk_text="generic maintenance procedures", embedding_vec=_v768(1.0, 0.0)))
     ref = await _pad(integration_session, owner, "Référentiel DED/WAAM v2", "document",
                      {"content": "dépôt direct"}, tags=["waam", "ded"])
     integration_session.add(PadEmbedding(pad_id=ref.id, chunk_index=0,
-                                         chunk_text="Wire arc additive manufacturing", embedding=[0.6, 0.8]))
+                                         chunk_text="Wire arc additive manufacturing", embedding_vec=_v768(0.6, 0.8)))
     unindexed = await _pad(integration_session, owner, "WAAM — idées", "document", {"content": "x"})
     secret = await _pad(integration_session, other, "Référentiel WAAM secret", "document", {"content": "x"})
-    integration_session.add(PadEmbedding(pad_id=secret.id, chunk_index=0, chunk_text="WAAM DED", embedding=[1.0, 0.0]))
+    integration_session.add(PadEmbedding(pad_id=secret.id, chunk_index=0, chunk_text="WAAM DED", embedding_vec=_v768(1.0, 0.0)))
     await integration_session.commit()
 
     async def embedding(*_a, **_k):
-        return [1.0, 0.0]
+        return _v768(1.0, 0.0)
     monkeypatch.setattr(mcp, "_embed_query", embedding)
     search = lambda **kw: mcp._tool_search_pads({"query": "WAAM DED référentiel", **kw}, owner, integration_session)
 

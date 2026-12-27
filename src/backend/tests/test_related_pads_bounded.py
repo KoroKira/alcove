@@ -4,9 +4,11 @@ The endpoint used to load every readable chunk's JSONB embedding and
 chunk_text into the app process (33,969 chunks / ~26M floats on the
 real library; cgroup 4 Gio, exit 137). It now ranks through bounded
 pgvector KNN per (sampled) target chunk, with an exact streamed
-legacy fallback. These tests pin: the bounds, max-pool equivalence
-with the legacy ranking, target exclusion, owner/workspace scope,
-provenance, and that the unbounded loader is never called.
+fallback over the same embedding_vec column when the KNN errors (the
+JSONB column itself is gone since #26). These tests pin: the bounds,
+max-pool equivalence with the exact ranking, target exclusion,
+owner/workspace scope, provenance, and that the primary path never
+scans the library.
 """
 
 import math
@@ -59,7 +61,7 @@ def test_merge_related_rows_matches_legacy_max_pool():
     ]
     legacy = _rank_related(
         targets,
-        [SimpleNamespace(pad_id=p, display_name=n, embedding=e)
+        [SimpleNamespace(pad_id=p, display_name=n, embedding_vec=e)
          for p, n, e in chunks],
         target_id,
     )
@@ -104,7 +106,7 @@ def test_stream_statement_never_selects_chunk_text():
     sql = str(PadEmbedding._stream_stmt(uuid4()).compile(
         compile_kwargs={"literal_binds": False}))
     assert "chunk_text" not in sql
-    assert "embedding" in sql
+    assert "embedding_vec" in sql
 
 
 async def test_fallback_streamed_merges_across_batches(monkeypatch):
@@ -113,16 +115,16 @@ async def test_fallback_streamed_merges_across_batches(monkeypatch):
 
     target_id, pad_a, pad_b = uuid4(), uuid4(), uuid4()
     rows = [
-        SimpleNamespace(pad_id=pad_a, display_name="A", embedding=[0.0, 1.0])
+        SimpleNamespace(pad_id=pad_a, display_name="A", embedding_vec=[0.0, 1.0])
         for _ in range(600)
     ]
     # The winning chunks sit in the last streamed batch.
     rows.append(SimpleNamespace(
-        pad_id=pad_b, display_name="B", embedding=[0.8, 0.6]))
+        pad_id=pad_b, display_name="B", embedding_vec=[0.8, 0.6]))
     rows.append(SimpleNamespace(
-        pad_id=pad_a, display_name="A", embedding=[1.0, 0.0]))
+        pad_id=pad_a, display_name="A", embedding_vec=[1.0, 0.0]))
     rows.append(SimpleNamespace(
-        pad_id=target_id, display_name="self", embedding=[1.0, 0.0]))
+        pad_id=target_id, display_name="self", embedding_vec=[1.0, 0.0]))
 
     async def fake_stream(session, owner_id, workspace_id=None, batch_size=256):
         assert batch_size <= 256
@@ -210,16 +212,10 @@ async def test_related_pads_pgvector_equivalence_scope_provenance(
     import routers.ai.rag as rag
     from database.models.embedding_model import PadEmbedding
 
-    monkeypatch.setattr(rag, "RAG_PGVECTOR", True)
-
-    async def forbidden(*args, **kwargs):
-        raise AssertionError("get_all_for_owner must not be called")
-
-    monkeypatch.setattr(PadEmbedding, "get_all_for_owner", forbidden)
     owner, ws1, _ws2, pads = await _fixture(integration_session)
     user = SimpleNamespace(id=owner)
 
-    # Legacy expected ranking over the same rows, computed in the
+    # Exact expected ranking over the same rows, computed in the
     # test only (small fixture; production must never load it all).
     legacy_rows = [
         row async for row in PadEmbedding.stream_for_owner(
@@ -228,6 +224,11 @@ async def test_related_pads_pgvector_equivalence_scope_provenance(
     legacy = rag._rank_related(
         [_vec((0, 1.0)), _vec((1, 1.0))], legacy_rows, pads["target"])
     legacy_top = [pid for s, pid, _n in legacy[:5] if s >= 0.35]
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("library scan must not run on the pgvector path")
+
+    monkeypatch.setattr(PadEmbedding, "stream_for_owner", forbidden)
 
     result = await rag.related_pads(
         rag.RelatedPadsRequest(pad_id=str(pads["target"])),
@@ -275,7 +276,6 @@ async def test_related_pads_target_sampling_and_knn_bounds(
     from database.models.pad_model import PadStore
     from database.models.user_model import UserStore
 
-    monkeypatch.setattr(rag, "RAG_PGVECTOR", True)
     suffix = uuid4().hex[:8]
     owner, target, candidate = uuid4(), uuid4(), uuid4()
     integration_session.add(UserStore(
@@ -327,8 +327,7 @@ async def test_related_pads_fallback_when_pgvector_errors(
     import routers.ai.rag as rag
     from database.models.embedding_model import PadEmbedding
 
-    monkeypatch.setattr(rag, "RAG_PGVECTOR", True)
-    owner, _ws1, _ws2, pads = await _fixture(integration_session)
+    owner, ws1, _ws2, pads = await _fixture(integration_session)
 
     async def boom(*args, **kwargs):
         raise RuntimeError("pgvector unavailable (simulated)")
@@ -340,49 +339,72 @@ async def test_related_pads_fallback_when_pgvector_errors(
     )
     assert [r["pad_id"] for r in result["related"]] == [
         str(pads["a"]), str(pads["b"]), str(pads["c"])]
+    # The streamed fallback keeps the workspace scope and never sees
+    # the foreign pad either.
+    scoped = await rag.related_pads(
+        rag.RelatedPadsRequest(
+            pad_id=str(pads["target"]), workspace_id=ws1),
+        SimpleNamespace(id=owner), integration_session,
+    )
+    assert [r["pad_id"] for r in scoped["related"]] == [
+        str(pads["a"]), str(pads["b"])]
 
 
 @pytest.mark.integration
-async def test_related_pads_legacy_fallback_wrong_dim_vectors(
+async def test_related_pads_streamed_fallback_batches_and_wrong_dim(
     integration_session, monkeypatch
 ):
-    """Flag off / NULL embedding_vec: exact streamed ranking, no bulk load."""
+    """KNN error: exact streamed ranking over embedding_vec, batched.
+
+    Chunks indexed with a wrong-dimension vector keep their text with
+    embedding_vec NULL: skipped as candidates, and a target made only
+    of them is ``not-indexed`` (nothing to compare since #26).
+    """
     import routers.ai.rag as rag
     from database.models.embedding_model import PadEmbedding
     from database.models.pad_model import PadStore
     from database.models.user_model import UserStore
 
-    monkeypatch.setattr(rag, "RAG_PGVECTOR", False)
-
-    async def forbidden(*args, **kwargs):
-        raise AssertionError("get_all_for_owner must not be called")
-
-    monkeypatch.setattr(PadEmbedding, "get_all_for_owner", forbidden)
     suffix = uuid4().hex[:8]
-    owner, target, near, far = uuid4(), uuid4(), uuid4(), uuid4()
+    owner, target, near, far, bad, bad_target = (
+        uuid4(), uuid4(), uuid4(), uuid4(), uuid4(), uuid4())
     integration_session.add(UserStore(
-        id=owner, username=f"rel-legacy-{suffix}",
-        email=f"rel-legacy-{suffix}@example.test"))
-    for pid, name in [(target, "t"), (near, "near"), (far, "far")]:
+        id=owner, username=f"rel-stream-{suffix}",
+        email=f"rel-stream-{suffix}@example.test"))
+    for pid, name in [(target, "t"), (near, "near"), (far, "far"),
+                      (bad, "bad"), (bad_target, "bad target")]:
         integration_session.add(PadStore(
             id=pid, owner_id=owner, display_name=f"rel {name} {suffix}",
             data={"content": name}, sharing_policy="private",
             whitelist=[], pad_type="document", tags=[]))
     await integration_session.flush()
-    # 2-dim vectors: embedding_vec stays NULL, as in the pre-existing
-    # owner-scope integration test.
     await PadEmbedding.upsert_chunks(
-        integration_session, target, [(0, "t", [1.0, 0.0])])
+        integration_session, target, [(0, "t", _vec((0, 1.0)))])
+    # > one fallback batch (256) so the server-side cursor pages.
     await PadEmbedding.upsert_chunks(integration_session, near, [
-        (i, f"n{i}", [0.0, 1.0]) for i in range(300)
-    ] + [(300, "best", [0.99, 0.01])])
+        (i, f"n{i}", _vec((1, 1.0))) for i in range(300)
+    ] + [(300, "best", _vec((0, 0.99), (1, 0.01)))])
     await PadEmbedding.upsert_chunks(
-        integration_session, far, [(0, "f", [0.8, 0.6])])
+        integration_session, far, [(0, "f", _vec((0, 0.8), (1, 0.6)))])
+    await PadEmbedding.upsert_chunks(
+        integration_session, bad, [(0, "bad", [1.0, 0.0])])
+    await PadEmbedding.upsert_chunks(
+        integration_session, bad_target, [(0, "bad t", [1.0, 0.0])])
     await integration_session.commit()
 
+    async def boom(*args, **kwargs):
+        raise RuntimeError("pgvector unavailable (simulated)")
+
+    monkeypatch.setattr(PadEmbedding, "related_knn", boom)
     result = await rag.related_pads(
         rag.RelatedPadsRequest(pad_id=str(target)),
         SimpleNamespace(id=owner), integration_session,
     )
     assert [r["pad_id"] for r in result["related"]] == [str(near), str(far)]
     assert result["related"][0]["score"] == pytest.approx(1.0, abs=0.002)
+
+    not_indexed = await rag.related_pads(
+        rag.RelatedPadsRequest(pad_id=str(bad_target)),
+        SimpleNamespace(id=owner), integration_session,
+    )
+    assert not_indexed == {"related": [], "reason": "not-indexed"}

@@ -52,7 +52,7 @@ async def _pad(session, owner, name, folder=None, tags=None, deleted=False):
 def _chunk(session, pad_id, index, text, embedding_vec=None):
     from database.models.embedding_model import PadEmbedding
     session.add(PadEmbedding(pad_id=pad_id, chunk_index=index,
-                             chunk_text=text, embedding=[1.0, 0.0],
+                             chunk_text=text,
                              embedding_vec=embedding_vec))
 
 
@@ -187,7 +187,6 @@ async def test_prefiltered_search_pgvector_semantic_unchanged(
     async def embedding(*_a, **_k):
         return vec
     monkeypatch.setattr(mcp, "_embed_query", embedding)
-    monkeypatch.setattr("config.RAG_PGVECTOR", True)
 
     args = {"query": "motcleunique", "top_k": 20}
     try:

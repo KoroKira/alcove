@@ -46,7 +46,8 @@ async def _pad(session, owner, name, deleted=False):
 def _chunk(session, pad_id, index, text):
     from database.models.embedding_model import PadEmbedding
     session.add(PadEmbedding(pad_id=pad_id, chunk_index=index,
-                             chunk_text=text, embedding=[1.0, 0.0]))
+                             chunk_text=text,
+                             embedding_vec=[1.0, 0.0] + [0.0] * 766))
 
 
 async def _lexical(session, user_id, query):

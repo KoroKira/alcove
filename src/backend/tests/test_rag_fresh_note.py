@@ -79,7 +79,7 @@ async def _audit_workspace(session, owner):
         {"id": "c", "title": "Todo", "cards": [{"id": "1", "title": "Nouvelle carte"}]}]})
     session.add(PadEmbedding(
         pad_id=kanban.id, chunk_index=0, chunk_text="Todo Nouvelle carte",
-        embedding=[0.51, math.sqrt(1 - 0.51 ** 2)]))
+        embedding_vec=[0.51, math.sqrt(1 - 0.51 ** 2)] + [0.0] * 766))
     fresh = await _pad(session, owner, "New document", "document", {"content": FRESH_TEXT})
     await session.commit()
     return kanban, fresh
@@ -93,7 +93,7 @@ async def test_mcp_search_finds_fresh_unindexed_note_and_excludes_kanban(
     kanban, fresh = await _audit_workspace(integration_session, owner)
 
     async def embedding(*_a, **_k):
-        return [1.0, 0.0]
+        return [1.0, 0.0] + [0.0] * 766
     monkeypatch.setattr(mcp, "_embed_query", embedding)
 
     found = await mcp._tool_search_pads({"query": QUESTION}, owner, integration_session)

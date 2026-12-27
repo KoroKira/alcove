@@ -343,7 +343,7 @@ write_env_file() {
     # scripts/setup.sh creates the client and replaces this without printing it.
     printf 'OIDC_CLIENT_SECRET=CHANGE_ME_GENERATED_BY_SETUP\n'
     printf 'OLLAMA_DEFAULT_MODEL=llama3.2\n'
-    printf 'MCP_OAUTH_ENABLED=false\nRAG_PGVECTOR=false\n'
+    printf 'MCP_OAUTH_ENABLED=false\n'
   } > "$tmp"
   chmod 600 "$tmp"
   mv "$tmp" "$ENV_FILE"

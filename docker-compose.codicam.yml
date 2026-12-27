@@ -173,9 +173,6 @@ services:
       ALCOVE_RATE_LIMIT_AUTH_PER_MINUTE: ${ALCOVE_RATE_LIMIT_AUTH_PER_MINUTE:-}
       ALCOVE_RATE_LIMIT_API_PER_MINUTE: ${ALCOVE_RATE_LIMIT_API_PER_MINUTE:-}
       ALCOVE_RATE_LIMIT_GENERAL_PER_MINUTE: ${ALCOVE_RATE_LIMIT_GENERAL_PER_MINUTE:-}
-      # Explicitly off until pgvector activation (migration + backfill);
-      # flip via the central .env, not by editing this file in a release.
-      RAG_PGVECTOR: "${RAG_PGVECTOR:-false}"
       # LaTeX compiles in the isolated sidecar below, never in the pad
       # image (issue #109). LATEX_ENABLED=false in the central .env is
       # the kill switch; the code honours it.

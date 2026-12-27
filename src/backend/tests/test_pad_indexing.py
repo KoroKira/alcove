@@ -115,7 +115,7 @@ async def test_backfill_indexes_only_pads_without_any_chunk(integration_session,
                        data={"content": "nouveau texte"}, sharing_policy="private", whitelist=[])
     integration_session.add_all([missing, indexed])
     await integration_session.flush()
-    integration_session.add(PadEmbedding(pad_id=indexed.id, chunk_index=0, chunk_text="ancien", embedding=[0.0, 1.0]))
+    integration_session.add(PadEmbedding(pad_id=indexed.id, chunk_index=0, chunk_text="ancien", embedding_vec=[0.0, 1.0] + [0.0] * 766))
     await integration_session.commit()
     factory = async_sessionmaker(integration_engine, expire_on_commit=False)
 
