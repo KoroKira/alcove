@@ -146,7 +146,7 @@ function AppInner() {
 
   const {
     tabs,
-    folders,
+    folders, foldersTotal, foldersCursor, foldersLoading, foldersFailed, loadMoreFolders,
     selectedTabId,
     isLoading: isLoadingTabs,
     createNewPadAsync,
@@ -889,6 +889,7 @@ function AppInner() {
         workspaceFiltered={workspaceFiltered}
         onShowAllWorkspaces={() => setWorkspaceScope(null)}
         folders={folders}
+        folderPage={{ foldersTotal, foldersCursor, foldersLoading, foldersFailed, loadMoreFolders }}
         selectedTabId={selectedTabId ?? ''}
         isAuthenticated={isAuthenticated ?? false}
         isCreatingPad={isCreatingPad}

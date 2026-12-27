@@ -141,6 +141,8 @@
   },
   "dashboard": {
     "title": "Espace de travail",
+    "moreItems": "Afficher plus",
+    "moreFailed": "Impossible de charger la suite.",
     "showMore": "Afficher plus ({{count}} restants)",
     "recentPads": "Pads récents",
     "templates": "Templates",

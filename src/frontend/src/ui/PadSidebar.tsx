@@ -95,6 +95,13 @@ interface PadSidebarProps {
   workspaceFiltered?: boolean | undefined;
   onShowAllWorkspaces?: (() => void) | undefined;
   folders?: string[] | undefined;
+  folderPage?: {
+    foldersTotal: number;
+    foldersCursor: string | null;
+    foldersLoading: boolean;
+    foldersFailed: boolean;
+    loadMoreFolders: () => void;
+  };
   selectedTabId: string;
   isAuthenticated: boolean;
   isCreatingPad: boolean;
@@ -168,6 +175,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   workspaceFiltered = false,
   onShowAllWorkspaces,
   folders = [],
+  folderPage,
   selectedTabId,
   isAuthenticated,
   isCreatingPad,
@@ -1182,6 +1190,15 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
               </div>
             );
           })}
+          {folderPage?.foldersCursor && (
+            <div>
+              {folderPage.foldersFailed && <span role="alert">{t('dashboard.moreFailed')}</span>}
+              <button type="button" disabled={folderPage.foldersLoading} onClick={folderPage.loadMoreFolders}>
+                {folderPage.foldersLoading ? t('editor.loading') :
+                  t('dashboard.showMore', { count: folderPage.foldersTotal - folders.length })}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

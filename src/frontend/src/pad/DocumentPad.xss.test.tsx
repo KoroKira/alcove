@@ -38,7 +38,7 @@ describe('DocumentPad stored XSS (#434)', () => {
       `- [ ] ${habitPayload} :: habit`,
     ].join('\n');
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.endsWith('/backlinks')) return response({ backlinks: [] });
+      if (url.includes('/backlinks?limit=100')) return response({ backlinks: [] });
       return response({ content, updated_at: 'version-1' });
     }));
     const { container } = render(<DocumentPad padId="xss-document" />);

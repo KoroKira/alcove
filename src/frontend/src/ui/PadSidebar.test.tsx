@@ -499,6 +499,14 @@ describe('PadSidebar folder rename/delete', () => {
     );
   }
 
+  it('offers the next explicit folder page', () => {
+    const loadMoreFolders = vi.fn();
+    renderSidebar({ folders: ['A'], folderPage: { foldersTotal: 3, foldersCursor: 'abc',
+      foldersLoading: false, foldersFailed: false, loadMoreFolders } });
+    fireEvent.click(screen.getByText('dashboard.showMore'));
+    expect(loadMoreFolders).toHaveBeenCalledOnce();
+  });
+
   it('renames an own folder inline', async () => {
     const onRenameFolder = vi.fn(async () => ({}));
     renderSidebar({

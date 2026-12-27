@@ -141,6 +141,8 @@
   },
   "dashboard": {
     "title": "Espacio de trabajo",
+    "moreItems": "Mostrar más",
+    "moreFailed": "No se pudieron cargar más elementos.",
     "showMore": "Mostrar más ({{count}} restantes)",
     "recentPads": "Pads recientes",
     "templates": "Plantillas",

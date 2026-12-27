@@ -1,3 +1,4 @@
+import { appendUnique, pageUrl, type ListPage } from '../lib/listPage';
 import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 // Monaco (2.76 MB raw) is a separate lazy chunk behind
@@ -543,6 +544,26 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [backlinks, setBacklinks] = useState<Backlink[]>([]);
   const [backlinksFailed, setBacklinksFailed] = useState(false);
+  const [linkPage, setLinkPage] = useState<ListPage | null>(null);
+  const [loadingLinks, setLoadingLinks] = useState(false);
+  const linkGeneration = useRef(0);
+  const loadMoreLinks = async () => {
+    const generation = linkGeneration.current;
+    setLoadingLinks(true);
+    setBacklinksFailed(false);
+    try {
+      const response = await apiFetch(pageUrl(`/api/pad/${padId}/backlinks`, linkPage?.next_cursor));
+      if (!response.ok) throw new Error(String(response.status));
+      const page: ListPage & { backlinks: Backlink[] } = await response.json();
+      if (generation !== linkGeneration.current) return;
+      setBacklinks(old => appendUnique(old, page.backlinks, item => item.id));
+      setLinkPage(page);
+    } catch {
+      if (generation === linkGeneration.current) setBacklinksFailed(true);
+    } finally {
+      if (generation === linkGeneration.current) setLoadingLinks(false);
+    }
+  };
   // Backlinks keyboard navigation (#33): one Tab stop for the whole
   // list (the last focused backlink, else the first), arrows walk it.
   const [rovingBacklinkId, setRovingBacklinkId] = useState<string | null>(null);
@@ -833,6 +854,9 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     setContent('');
     contentRef.current = '';
     persistedContent.current = '';
+    linkGeneration.current++;
+    setLinkPage(null);
+    setLoadingLinks(false);
     setBacklinks([]);
     setBacklinksFailed(false);
     setTranscluded({});
@@ -848,7 +872,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       }),
       // A backlinks failure must not block the document, but it is
       // told apart from "no backlinks" (failed: true → message).
-      isLatex ? Promise.resolve({ backlinks: [] }) : apiFetch(`/api/pad/${padId}/backlinks`).then(async r => {
+      isLatex ? Promise.resolve({ backlinks: [] }) : apiFetch(pageUrl(`/api/pad/${padId}/backlinks`)).then(async r => {
         if (!r.ok) throw new Error(`backlinks: ${r.status}`);
         return r.json();
       }).catch(() => ({ backlinks: [], failed: true })),
@@ -870,6 +894,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         if (!loaded && pendingContent) scheduleSave(pendingContent);
         if (!loaded && isLatex && !pendingContent) scheduleSave(latexDefault(t));
         setSaveStatus('saved');
+        setLinkPage(blData);
         setBacklinks(blData?.backlinks || []);
         setBacklinksFailed(Boolean((blData as { failed?: boolean } | undefined)?.failed));
         setVideoBundle((padData?.video as StoredVideoBundle | undefined) ?? null);
@@ -2425,7 +2450,7 @@ ${exportHtml}
                   <div className="document-pad__backlinks document-pad__backlinks--error" role="status">
                     <div className="document-pad__backlinks-title">
                       <Link size={13} />
-                      {t('documentPad.backlinksFailed')}
+                      {t(backlinks.length ? 'dashboard.moreFailed' : 'documentPad.backlinksFailed')}
                     </div>
                   </div>
                 )}
@@ -2433,7 +2458,7 @@ ${exportHtml}
                   <div className="document-pad__backlinks">
                     <div className="document-pad__backlinks-title">
                       <Link size={13} />
-                      {t('editor.backlinks', { count: backlinks.length })}
+                      {t('editor.backlinks', { count: linkPage?.total ?? (linkPage?.has_more ? `${backlinks.length}+` : backlinks.length) })}
                     </div>
                     <div className="document-pad__backlinks-list" onKeyDown={onBacklinksKeyDown}>
                       {backlinks.map(bl => (
@@ -2448,6 +2473,11 @@ ${exportHtml}
                         </Button>
                       ))}
                     </div>
+                    {linkPage?.has_more && (
+                      <button type="button" disabled={loadingLinks} onClick={loadMoreLinks}>
+                        {t(loadingLinks ? 'editor.loading' : 'dashboard.moreItems')}
+                      </button>
+                    )}
                   </div>
                 )}
               </>

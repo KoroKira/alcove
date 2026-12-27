@@ -29,7 +29,7 @@ const TOKEN_RE = /HABIT_ITEM_\d|FLASHDECK_\d|MERMAID_PLACEHOLDER_\d/;
 
 async function renderPreview(content: string, padId: string) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    if (url.endsWith('/backlinks')) return response({ backlinks: [] });
+    if (url.includes('/backlinks?limit=100')) return response({ backlinks: [] });
     return response({ content, updated_at: 'version-1' });
   }));
   const { container } = render(<DocumentPad padId={padId} />);
