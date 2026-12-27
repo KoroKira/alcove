@@ -47,6 +47,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of at the 30 s periodic check, and a revoked API token
   can no longer write through an already-open socket.
 
+### Changed
+
+- **pgvector is the only embedding storage** (#26): indexing writes
+  each chunk vector once, to `embedding_vec`; `/rag/knn` always asks
+  pgvector first and, if that query fails, degrades to an exact
+  streamed ranking over the same column (as `/related-pads` already
+  did) instead of returning an error. A chunk whose vector has the
+  wrong dimension keeps its text with no vector (skipped by search,
+  re-embedded on the next indexing pass), as before.
+
+### Removed
+
+- **Legacy JSONB `pad_embeddings.embedding` column** (#26, migration
+  `f97c0ffee020`): the upgrade first backfills `embedding_vec` from it
+  where still missing (768-dimension arrays only), reports the rows
+  left without a vector, then drops it. The downgrade re-adds the
+  column from `embedding_vec`; wrong-dimension JSONB vectors (0 in
+  production on 2026-12-27) are not recoverable. `chunk_text` is
+  untouched.
+- **`RAG_PGVECTOR` flag**: no longer read; remove it from `.env`
+  files at leisure (an existing value is ignored).
+- **`scripts/backfill-pgvector.py`**: the migration does the backfill.
+
 ## [1.1.0] - 2026-12-23
 
 Alcove now works end to end in French, English and Spanish: sign-in,

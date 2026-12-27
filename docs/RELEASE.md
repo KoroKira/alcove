@@ -81,8 +81,8 @@ backup, and a ready rollback — and zero data loss.**
 - [ ] Login works end-to-end (OIDC/Keycloak) — test with the dummy demo
       account, never with personal credentials.
 - [ ] Canvas opens and syncs; demo writes are rejected (`403`).
-- [ ] pgvector state sane (`RAG_PGVECTOR`, vector count, no `NULL`
-      embeddings) when the release touches RAG.
+- [ ] pgvector state sane (vector count, no `NULL` `embedding_vec`)
+      when the release touches RAG.
 - [ ] Landing, app and demo hostnames answer `200` (demo may `307`).
 
 ## Rollback
