@@ -688,6 +688,32 @@
 
 .pad-sidebar__folder-icon { color: var(--ap-yellow); flex-shrink: 0; opacity: 0.85; }
 
+/* Folder share: icon-only on desktop; on a phone the button widens to a
+   40px labelled target so sharing a folder is discoverable by touch. */
+.pad-sidebar__folder-share-label { display: none; }
+@media (max-width: 768px) {
+  .pad-sidebar__folder-header .pad-sidebar__folder-share {
+    flex-shrink: 0;
+    gap: 4px;
+    width: auto;
+    min-width: 40px;
+    height: 40px;
+    padding: 0 6px;
+    color: var(--ap-text1);
+    svg { color: var(--ap-accent); }
+  }
+  /* Keep the folder name readable next to the wider share button:
+     the toggle keeps a floor width and the count badge steps aside. */
+  .pad-sidebar__folder-toggle { flex: 1 0 88px; min-width: 88px; }
+  .pad-sidebar__folder-toggle > :last-child { display: none; }
+  .pad-sidebar__folder-share-label {
+    display: inline;
+    font-size: var(--ap-text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
 .pad-sidebar__folder-name {
   flex: 1;
   text-align: left;

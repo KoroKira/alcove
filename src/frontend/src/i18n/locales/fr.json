@@ -135,6 +135,7 @@
     "deleteConfirm": "Voulez-vous vraiment supprimer « {{name}} » ?",
     "leaveConfirm": "Voulez-vous vraiment quitter « {{name}} » ? Il sera retiré de votre liste de pads ouverts.",
     "share": "Partager…",
+    "shareUnavailable": "Indisponible pour l'instant",
     "newDrawingInFolder": "Page de dessin vierge dans « {{folder}} »",
     "newDocumentInFolder": "Nouveau document dans « {{folder}} »"
   },
@@ -2500,7 +2501,8 @@
     },
     "settings": {
       "title": "Réglages de l'espace",
-      "manageLabel": "Gérer {{name}}",
+      "manageLabel": "Partage et accès : gérer {{name}}",
+      "shareShort": "Partage",
       "nameLabel": "Nom de l'espace",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "À quoi sert cet espace ?",

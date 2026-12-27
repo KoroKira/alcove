@@ -255,6 +255,7 @@
     "deleteConfirm": "确定要删除“{{name}}”吗？",
     "leaveConfirm": "确定要离开“{{name}}”吗？它将从你的打开列表中移除。",
     "share": "分享…",
+    "shareUnavailable": "暂时不可用",
     "newDrawingInFolder": "在“{{folder}}”中新建空白绘图页",
     "newDocumentInFolder": "在“{{folder}}”中新建文档"
   },
@@ -2500,7 +2501,8 @@
     },
     "settings": {
       "title": "工作区设置",
-      "manageLabel": "管理 {{name}}",
+      "manageLabel": "分享与访问：管理 {{name}}",
+      "shareShort": "分享",
       "nameLabel": "工作区名称",
       "descriptionLabel": "描述",
       "descriptionPlaceholder": "这个工作区是做什么用的？",

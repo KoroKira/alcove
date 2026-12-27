@@ -135,6 +135,7 @@
     "deleteConfirm": "Are you sure you want to delete \"{{name}}\"?",
     "leaveConfirm": "Are you sure you want to leave \"{{name}}\"? This will remove it from your list of open pads.",
     "share": "Share…",
+    "shareUnavailable": "Unavailable right now",
     "newDrawingInFolder": "Blank drawing page in “{{folder}}”",
     "newDocumentInFolder": "New document in “{{folder}}”"
   },
@@ -2500,7 +2501,8 @@
     },
     "settings": {
       "title": "Workspace settings",
-      "manageLabel": "Manage {{name}}",
+      "manageLabel": "Sharing and access: manage {{name}}",
+      "shareShort": "Sharing",
       "nameLabel": "Workspace name",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "What is this workspace for?",

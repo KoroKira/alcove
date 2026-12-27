@@ -119,6 +119,21 @@
   left: 0.5rem;
 }
 
+/* Disabled entry (#453: share right unknown): readable secondary text,
+   no hover feedback, a second line says why it is unavailable. */
+.context-menu-item--disabled,
+.context-menu-item--disabled:hover {
+  color: var(--ap-text2);
+  background-color: transparent;
+  cursor: not-allowed;
+}
+
+.context-menu-item__hint {
+  display: block;
+  font-size: 0.75rem;
+  white-space: normal;
+}
+
 /* Inline rename / tags form — replaces window.prompt() */
 .tab-context-menu form {
   padding: 0.4rem;

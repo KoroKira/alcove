@@ -330,6 +330,9 @@ function AppInner() {
       title={selectedTab.title}
       padType={selectedTab.padType ?? ''}
       onOpenFiles={() => setSidebarCollapsed(false)}
+      padId={selectedTab.id}
+      ownerId={selectedTab.ownerId}
+      {...(user?.id !== undefined ? { currentUserId: user.id } : {})}
     />
   ) : null;
   // Structured pads mount lazily like the canvas (perf lot

@@ -290,6 +290,11 @@ const WorkspaceSwitcher: React.FC<{ collapsed?: boolean }> = ({ collapsed = fals
                 onClick={() => { setOpen(false); setSettingsFor(ws); }}
               >
                 <Settings size={14} aria-hidden="true" />
+                {/* Visible label: the members/access dialog is where a
+                    workspace is shared, an unlabelled gear hid it. */}
+                <span className="ws-switcher__gear-label" aria-hidden="true">
+                  {t("workspaces.settings.shareShort")}
+                </span>
               </button>
             </div>
           ))}
