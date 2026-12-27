@@ -94,3 +94,23 @@ describe('MCP connections', () => {
   });
 
 });
+
+it('copies the complete displayed endpoint including /mcp', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  setup();
+  fireEvent.click(await screen.findByText('contextMenu.copyUrl'));
+  expect(writeText).toHaveBeenCalledWith('https://alcove.example/mcp');
+});
+
+it('renders a wrapping, labelled URL and copies it on a phone', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  setup();
+  const url = await screen.findByLabelText('mcpConnections.endpointLabel');
+  expect(url.tagName).toBe('OUTPUT');
+  expect(url.textContent).toBe('https://alcove.example/mcp');
+  fireEvent.click(screen.getByText('contextMenu.copyUrl'));
+  expect(writeText).toHaveBeenCalledWith(url.textContent);
+});

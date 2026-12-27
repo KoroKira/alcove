@@ -792,3 +792,36 @@
   }
   .graph-path__clear { color: var(--ap-text2); font-weight: 400; margin-left: auto; }
 }
+
+@media (max-width: 768px) {
+  .graph-theme-bar ~ .graph-zoom,
+  .graph-themes ~ .graph-zoom {
+    flex-direction: row;
+    button + button { border-top: 0; border-left: 1px solid var(--ap-bg2); }
+  }
+  .graph-theme-bar {
+    top: 64px;
+    max-height: calc(100% - 132px);
+    overflow-y: auto;
+    button { min-height: 44px; }
+    &__hint { display: block; overflow-wrap: anywhere; }
+  }
+  .graph-themes {
+    top: 64px;
+    max-height: calc(100% - 132px);
+    padding: 12px;
+    overflow-wrap: anywhere;
+    p { white-space: normal; }
+    &__list li { width: 100%; }
+    &__list button { min-height: 44px; align-items: center; }
+    &__list button:first-child {
+      flex: 1;
+      min-width: 0;
+      justify-content: space-between;
+      white-space: normal;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    &__pin { min-width: 40px; flex-shrink: 0; }
+  }
+}

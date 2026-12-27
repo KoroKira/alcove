@@ -702,10 +702,18 @@
     color: var(--ap-text1);
     svg { color: var(--ap-accent); }
   }
-  /* Keep the folder name readable next to the wider share button:
-     the toggle keeps a floor width and the count badge steps aside. */
-  .pad-sidebar__folder-toggle { flex: 1 0 88px; min-width: 88px; }
-  .pad-sidebar__folder-toggle > :last-child { display: none; }
+  .pad-sidebar__folder-header {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    > button { min-width: 40px; min-height: 40px; }
+  }
+  .pad-sidebar__folder-toggle { flex-basis: 100%; max-width: 100%; }
+  .pad-sidebar__folder-toggle > :last-child { flex-shrink: 0; }
+  .pad-sidebar__item--more {
+    min-height: 44px;
+    height: auto;
+    .pad-sidebar__item-title { white-space: normal; overflow-wrap: anywhere; }
+  }
   .pad-sidebar__folder-share-label {
     display: inline;
     font-size: var(--ap-text-xs);
@@ -823,15 +831,20 @@ h2.pad-sidebar__section-label { margin: 0; }
     .pad-sidebar__account-row .pad-sidebar__nav-item { min-height: 44px; }
     .pad-sidebar__section-header { padding-top: 8px; }
     .pad-sidebar__tags {
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      overflow-y: hidden;
-      max-height: none;
+      flex-wrap: wrap;
+      max-height: 96px;
+      overflow-y: auto;
       padding-bottom: 8px;
-      scrollbar-width: none;
     }
-    .pad-sidebar__tags::-webkit-scrollbar { display: none; }
-    .pad-sidebar__tag { flex-shrink: 0; min-width: 44px; justify-content: center; }
+    .pad-sidebar__tag {
+      min-width: 44px;
+      min-height: 44px;
+      max-width: 100%;
+      align-items: center;
+      justify-content: center;
+    }
+    .pad-sidebar__tag-name { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+    .pad-sidebar__tag-count { flex-shrink: 0; }
     .pad-sidebar__bottom { padding: 4px 10px calc(6px + env(safe-area-inset-bottom)); }
     .pad-sidebar__tools button { min-height: 44px; }
   }

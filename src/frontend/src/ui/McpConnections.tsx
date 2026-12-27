@@ -1,3 +1,4 @@
+import { useIsPhone } from '../hooks/useIsPhone';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api/client';
@@ -56,6 +57,7 @@ async function withFallback<T>(promise: Promise<T>, fallback: string): Promise<T
 export default function McpConnections() {
   const { t, i18n } = useTranslation();
   const id = useId();
+  const isPhone = useIsPhone();
   const [endpoint, setEndpoint] = useState('');
   const [oauthReady, setOauthReady] = useState(false);
   const [keys, setKeys] = useState<McpKey[]>([]);
@@ -263,8 +265,10 @@ export default function McpConnections() {
     {loading ? <p role="status">{t('mcpConnections.loading')}</p> : !ready ? <button type="button" onClick={() => setLoadAttempt(attempt => attempt + 1)}>{t('mcpConnections.reload')}</button> : <>
       {endpoint && <>
         <label htmlFor={`${id}-endpoint`}>{t('mcpConnections.endpointLabel')}</label>
-        <div className="mcp-connections__row">
-          <input id={`${id}-endpoint`} value={endpoint} readOnly />
+        <div className="mcp-connections__row mcp-connections__endpoint">
+          {isPhone
+            ? <output id={`${id}-endpoint`}>{endpoint}</output>
+            : <input id={`${id}-endpoint`} value={endpoint} readOnly />}
           <button type="button" onClick={() => void copy(endpoint, t('mcpConnections.urlCopied'))}>{t('contextMenu.copyUrl')}</button>
         </div>
         <p>{oauthReady ? t('mcpConnections.oauthHint') : t('mcpConnections.keyHint')} <a href="https://github.com/KoroKira/alcove/blob/main/docs/MCP.md" target="_blank" rel="noreferrer">{t('mcpConnections.guideLink')}</a></p>
