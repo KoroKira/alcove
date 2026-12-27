@@ -314,6 +314,31 @@ body {
   &:focus-visible { outline: 2px solid #534ab7; outline-offset: 2px; }
 }
 
+/* Phone (mobile render audit 2026-12-27): the labelled pill covered
+   the document text. Icon-only 44px round matte violet button (the
+   full label stays its aria-label), and the document's last block gets
+   enough bottom padding to scroll clear of it. */
+@media (max-width: 768px) {
+  .comments-toggle {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: #534ab7;
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+
+    &__label { display: none; }
+    &:hover { background: #4a42a5; }
+    &:focus-visible { outline-color: #afa9ec; }
+  }
+  :root:has(.comments-toggle) .document-pad__preview-wrap > :last-child {
+    padding-bottom: calc(16px + 44px + 16px);
+  }
+}
+
 /* Cmd+N direct (#347): rename card for the blank document created
    without the template dialog. Same matte surface as the drawing
    page rename, flat violet accent, no glow/gradient. */

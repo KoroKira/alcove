@@ -16,3 +16,17 @@ export const MARKDOWN_ALLOWED_URI_REGEXP =
 export function sanitizeMarkdownHtml(html: string, config: Config = {}): string {
   return DOMPurify.sanitize(html, { ...config, ALLOWED_URI_REGEXP: MARKDOWN_ALLOWED_URI_REGEXP });
 }
+
+/**
+ * Mermaid output before it reaches the preview. securityLevel 'strict'
+ * already encodes label HTML; this is the second barrier (no script, no
+ * on* handler, no javascript: href) while keeping what a diagram needs:
+ * SVG, its <style>, and the HTML labels inside <foreignObject>.
+ */
+export function sanitizeMermaidSvg(svg: string): string {
+  return DOMPurify.sanitize(svg, {
+    USE_PROFILES: { svg: true, svgFilters: true, html: true },
+    ADD_TAGS: ['foreignObject', 'style'],
+    HTML_INTEGRATION_POINTS: { foreignobject: true },
+  });
+}
