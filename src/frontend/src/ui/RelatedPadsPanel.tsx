@@ -6,10 +6,11 @@
  * cosine score is shown, neighbours below the threshold are not invented,
  * and the not-indexed / no-neighbour states say so plainly.
  */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link2, ChevronDown, ChevronRight } from 'lucide-react';
 import type { RelatedPad } from '../hooks/useRelatedPads';
+import { useIsPhone } from '../hooks/useIsPhone';
 import './RelatedPadsPanel.scss';
 
 interface Props {
@@ -20,7 +21,14 @@ interface Props {
 
 export default function RelatedPadsPanel({ related, notIndexed, onSelectPad }: Props) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(true);
+  // Open on desktop; on a phone (<= 768px) the five neighbours or the
+  // indexing hint took the top of the screen above the document (mobile
+  // audit 2026-12-27), so it starts folded to its header there. Follows
+  // the breakpoint until the user toggles it.
+  const isPhone = useIsPhone();
+  const [userOpen, setUserOpen] = useState<boolean | null>(null);
+  const open = userOpen ?? !isPhone;
+  const bodyId = useId();
 
   if (related === null) return null; // loading: stay silent, no layout jump tease
 
@@ -28,8 +36,9 @@ export default function RelatedPadsPanel({ related, notIndexed, onSelectPad }: P
     <section className="related-panel" aria-label={t('documentPad.linkedContext')}>
       <button
         className="related-panel__header"
-        onClick={() => setOpen(o => !o)}
+        onClick={() => setUserOpen(!open)}
         aria-expanded={open}
+        aria-controls={bodyId}
       >
         <Link2 size={13} />
         <span>{t('documentPad.linkedContext')}</span>
@@ -40,7 +49,7 @@ export default function RelatedPadsPanel({ related, notIndexed, onSelectPad }: P
       </button>
       {open && (
         related.length > 0 ? (
-          <ul className="related-panel__list">
+          <ul id={bodyId} className="related-panel__list">
             {related.map(r => (
               <li key={r.pad_id}>
                 <button
@@ -66,7 +75,7 @@ export default function RelatedPadsPanel({ related, notIndexed, onSelectPad }: P
             ))}
           </ul>
         ) : (
-          <p className="related-panel__empty">
+          <p id={bodyId} className="related-panel__empty">
             {notIndexed ? t('documentPad.relatedHint') : t('documentPad.relatedNone')}
           </p>
         )

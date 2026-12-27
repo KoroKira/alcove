@@ -105,5 +105,16 @@
 
     &__source { display: none; }
     &__bar { width: 36px; }
+
+    /* Mobile render audit 2026-12-27: folded by default (component),
+       one compact 44px header row, and once opened a bounded list that
+       scrolls on its own so the document stays on screen. */
+    &__header { min-height: 44px; padding: 0 12px; }
+    &__list {
+      max-height: 40vh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    &__item { min-height: 44px; }
   }
 }
