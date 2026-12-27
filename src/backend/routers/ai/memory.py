@@ -31,6 +31,7 @@ from dependencies import UserSession, require_auth
 from database.database import get_session
 from database.models.pad_model import PadStore
 from database.models.version_model import PadVersion
+from routers.pad_save import save_active_pad
 
 
 router = APIRouter()
@@ -263,7 +264,7 @@ async def write_memory(
         new_content = old_content.rstrip() + sep + new_body + "\n"
 
     pad.data = {"content": new_content, "format": "markdown"}
-    await pad.save(session)
+    await save_active_pad(pad, session)
     return {
         "ok": True,
         "pad_id": str(pad.id),

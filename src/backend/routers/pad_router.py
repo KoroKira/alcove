@@ -34,6 +34,7 @@ from domain.json_types import JsonValue
 from domain.pad import Pad, PadDict, PadSummaryDict
 from domain.pad_schema import PadContent
 from domain.user import User
+from routers.pad_save import save_active_pad
 from application.errors import ResourceNotFoundError
 from application.pads import pad_content
 from application.workspaces import resolve_workspace_scope
@@ -734,7 +735,7 @@ async def create_new_pad(
         if req.source_url and req.source_url.strip().lower().startswith(("http://", "https://")):
             # Pad.save() deliberately never writes source_url from the domain
             # object (stale-cache guard); a brand-new pad has no stale cache,
-            # so set it on the store row that save() merges.
+            # so set it on the store row as an explicit change.
             pad.source_url = req.source_url.strip()
             pad._store.source_url = pad.source_url
         if pad_type == "canvas":
@@ -774,7 +775,7 @@ async def create_new_pad(
         if isinstance(pad.data, dict):
             from domain.pad_schema import stamp_schema_version
             pad.data = stamp_schema_version(pad.data)
-        await pad.save(session)
+        await save_active_pad(pad, session)
         _schedule_indexing(pad.id)
         schedule_pad_event(pad.owner_id, "pad.created", pad)
         return pad.to_dict()
@@ -833,7 +834,7 @@ async def duplicate_pad(
     if isinstance(pad.data, dict):
         from domain.pad_schema import stamp_schema_version
         pad.data = stamp_schema_version(pad.data)
-    await pad.save(session)
+    await save_active_pad(pad, session)
     _schedule_indexing(pad.id)
     schedule_pad_event(pad.owner_id, "pad.created", pad)
     return pad.to_dict()
@@ -993,7 +994,7 @@ async def get_or_create_daily_pad(
         pad = await Pad.create(session=session, owner_id=user.id, display_name=title, created_via="session")
         pad.pad_type = "document"
         pad.data = {"content": template, "format": "markdown"}
-        await pad.save(session)
+        await save_active_pad(pad, session)
         schedule_pad_event(pad.owner_id, "pad.created", pad)
 
     return pad.to_dict()
@@ -2785,8 +2786,7 @@ async def restore_version(
     # Snapshot current state before restore
     await PadVersion.create(session, pad_id=pad_id, data=pad.data, pad_type=pad.pad_type, reason='pre-restore')
     pad.data = version.data
-    await pad.cache()
-    await pad.save(session)
+    await save_active_pad(pad, session)
     _schedule_indexing(pad.id)
     return {"ok": True}
 

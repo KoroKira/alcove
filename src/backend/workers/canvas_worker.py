@@ -10,6 +10,7 @@ from typing import Dict, Any, List, Optional, Tuple, Set
 from uuid import UUID
 
 from database.database import async_session
+from database.models.pad_model import PadNoLongerActive
 from domain.json_types import JsonObject
 from domain.pad import Pad
 from domain.pad_schema import PadDataValidationError, enforce_pad_data
@@ -674,7 +675,7 @@ class CanvasWorker:
                     pad = await Pad.get_by_id(session, pad_id)
 
                     if not pad:
-                        logger.warning("Pad %s not found, skipping save", pad_id)
+                        logger.debug("Pad %s not found, skipping save", pad_id)
                         self._drop_state(pad_id)
                         return False
 
@@ -683,7 +684,11 @@ class CanvasWorker:
                         self._drop_state(pad_id)
                         return False
 
-                    await pad.save(session)
+                    try:
+                        await pad.save(session)
+                    except PadNoLongerActive:
+                        self._drop_state(pad_id)
+                        return False
                     await self._sync_to_local(pad)
                     await self._maybe_snapshot(session, pad)
             except Exception as e:

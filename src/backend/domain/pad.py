@@ -319,36 +319,29 @@ class Pad:
         # endpoints /card-meta et /video-meta via des UPDATE SQL ciblés.
         # NE PAS les écraser ici — un Pad chargé du cache Redis peut avoir
         # ces champs à None sans que ça veuille dire "on efface".
-        self._store.updated_at = datetime.now()
         self._store = await self._store.save(session)
 
-        # Mirror the freshly-committed timestamp back onto the domain object
-        # before caching, otherwise Redis (and any subsequent GET that hits
-        # cache) serves a stale updated_at — which breaks optimistic-concurrency
-        # baselines and can also confuse "last edited" UI badges.
-        self.updated_at = self._store.updated_at
+        # Cache the returned metadata too (e.g. a concurrent workspace move).
+        fresh = Pad.from_store(self._store, self._redis)
+        for field in ("updated_at", "display_name", "sharing_policy", "whitelist",
+                      "theme", "is_scratch", "pad_type", "tags", "folder",
+                      "workspace_id", "created_via", "thumbnail_url", "source_url"):
+            setattr(self, field, getattr(fresh, field))
 
         await self.cache()
         return self
 
     async def _targeted_update(self, session: AsyncSession, **column_values: Any) -> None:
-        """Persist only the given columns via a raw SQL UPDATE, bypassing
-        `_store.save()`'s full-object merge.
+        """Persist only the given columns via a raw SQL UPDATE.
 
-        `PadStore.save()` (called by the generic `Pad.save()`) does
-        `session.merge(self._store)`, which writes *every* column currently
-        held in memory — including `data`. A `Pad` built via `get_by_id()`
-        may have come straight from the Redis cache, whose `data` snapshot
-        can lag behind the DB if a concurrent edit landed after that cache
-        entry was written. Renaming, toggling sharing, or editing the
-        whitelist/tags on such a stale instance would silently roll the
-        pad's content back to that lagging snapshot — the exact failure
-        reported as "AI rename deleted my pad's content": the rename itself
-        never touched the content, but the full-object save that carried it
-        did. Restricting the UPDATE to the named columns makes that
-        impossible regardless of cache staleness, and `invalidate_cache()`
-        (delete, not overwrite) ensures the next read falls through to the
-        DB instead of re-caching a value that might itself be stale.
+        A Pad built via get_by_id() may have come straight from the
+        Redis cache, whose data snapshot can lag behind the DB if a
+        concurrent edit landed after that cache entry was written.
+        Renaming, toggling sharing, or editing the whitelist/tags must
+        never roll the pad content back to that lagging snapshot (the
+        exact failure reported as "AI rename deleted my pad content"),
+        so metadata-only edits write only their own columns and then
+        invalidate the cache instead of re-caching a stale value.
         """
         stmt = sa_update(PadStore).where(PadStore.id == self.id).values(**column_values)
         await session.execute(stmt)
