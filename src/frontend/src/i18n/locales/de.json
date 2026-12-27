@@ -135,6 +135,7 @@
     "deleteConfirm": "Möchtest du „{{name}}“ wirklich löschen?",
     "leaveConfirm": "Möchtest du „{{name}}“ wirklich verlassen? Es wird aus deiner Liste offener Pads entfernt.",
     "share": "Teilen…",
+    "shareUnavailable": "Derzeit nicht verfügbar",
     "newDrawingInFolder": "Leere Zeichenseite in „{{folder}}“",
     "newDocumentInFolder": "Neues Dokument in „{{folder}}“"
   },
@@ -2500,7 +2501,8 @@
     },
     "settings": {
       "title": "Arbeitsbereich-Einstellungen",
-      "manageLabel": "{{name}} verwalten",
+      "manageLabel": "Teilen und Zugriff: {{name}} verwalten",
+      "shareShort": "Teilen",
       "nameLabel": "Name des Arbeitsbereichs",
       "descriptionLabel": "Beschreibung",
       "descriptionPlaceholder": "Wofür ist dieser Arbeitsbereich?",

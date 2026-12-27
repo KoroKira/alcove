@@ -4,7 +4,8 @@ import i18n from '../i18n';
 import clsx from 'clsx';
 
 import './TabContextMenu.scss';
-import { apiFetch, apiV1 } from '../api/client';
+import { apiFetch } from '../api/client';
+import { usePadShareRight } from '../hooks/usePadShareRight';
 import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
 import { useConfirm, useToast } from './primitives';
 import ShareDialog from './ShareDialog';
@@ -22,6 +23,10 @@ interface Action {
   predicate?: () => boolean;
   checked?: (appState: Partial<AppState>) => boolean;
   dangerous?: boolean;
+  /** Shown but never actionable (#453: share right unknown). */
+  disabled?: boolean;
+  /** Secondary line under the label, part of the accessible name. */
+  hint?: string;
 }
 
 interface ContextMenuProps {
@@ -77,11 +82,6 @@ interface TabContextMenuProps {
   onNewDocumentInFolder?: () => void;
   onDuplicate?: (padId: string, displayName: string) => void;
 }
-
-// my-role answers cached briefly per pad: opening the menu twice in a
-// row must not refetch, but a role change shows up within a minute.
-const shareRoleCache = new Map<string, { canShare: boolean; at: number }>();
-const SHARE_ROLE_TTL_MS = 60_000;
 
 // Popover component
 const Popover: React.FC<{
@@ -218,6 +218,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({
               key={idx}
               data-testid={actionName}
               onClick={() => {
+                if (item.disabled) return;
                 const intercept = interceptActions?.[actionName];
                 if (intercept) { intercept(); return; }
 
@@ -233,12 +234,18 @@ const ContextMenu: React.FC<ContextMenuProps> = ({
               <button
                 type="button"
                 role="menuitem"
+                disabled={item.disabled}
+                aria-disabled={item.disabled || undefined}
                 className={clsx("context-menu-item", {
                   dangerous: item.dangerous || actionName === "deleteSelectedElements",
                   checkmark: item.checked && item.checked({}),
+                  "context-menu-item--disabled": item.disabled,
                 })}
               >
-                <div className="context-menu-item__label">{label}</div>
+                <div className="context-menu-item__label">
+                  {label}
+                  {item.hint && <span className="context-menu-item__hint">{item.hint}</span>}
+                </div>
                 <kbd className="context-menu-item__shortcut"></kbd>
               </button>
             </li>
@@ -414,27 +421,16 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
   const [shareOpen, setShareOpen] = useState(false);
   // Admins (non-owners) manage sharing too (#63). Owners know it
   // synchronously; everyone else resolves through my-role, failing
-  // closed (no entry) while loading or on error.
-  const [resolvedCanShare, setResolvedCanShare] = useState(false);
-  useEffect(() => {
-    if (isOwner || canShareProp !== undefined) return;
-    const cacheKey = `${currentUserId ?? ''}:${padId}`;
-    const cached = shareRoleCache.get(cacheKey);
-    if (cached && Date.now() - cached.at < SHARE_ROLE_TTL_MS) {
-      setResolvedCanShare(cached.canShare);
-      return;
-    }
-    let cancelled = false;
-    apiV1.myPadRole(padId)
-      .then(({ role }) => {
-        const canShare = role === 'admin' || role === 'owner';
-        shareRoleCache.set(cacheKey, { canShare, at: Date.now() });
-        if (!cancelled) setResolvedCanShare(canShare);
-      })
-      .catch(() => { if (!cancelled) setResolvedCanShare(false); });
-    return () => { cancelled = true; };
-  }, [isOwner, canShareProp, padId, currentUserId]);
-  const canShare = Boolean(isOwner) || (canShareProp ?? resolvedCanShare);
+  // closed: no entry while loading or for a confirmed non-admin role,
+  // and (#453) a disabled entry with an "unavailable" mention when
+  // my-role fails, so the missing Share is explained, never clickable.
+  const shareRight = usePadShareRight({
+    padId,
+    currentUserId,
+    ownerId: tabOwnerId,
+    known: canShareProp,
+  });
+  const canShare = shareRight === 'allowed';
   const [editValue, setEditValue] = useState('');
   const editInputRef = useRef<HTMLInputElement>(null);
   // Element focused when the menu opened (sidebar row / kebab): the
@@ -531,6 +527,15 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
     menuItemsResult.push({
       name: 'toggleSharingPolicy',
       label: isPadPublic ? t('contextMenu.setPrivate') : t('contextMenu.setPublic'),
+    });
+  } else if (shareRight === 'error') {
+    // #453: right unknown (my-role failed). Loading keeps the entry
+    // absent: a disabled flash would mislead the usual viewer case.
+    menuItemsResult.push({
+      name: 'sharePadUnavailable',
+      label: t('contextMenu.share'),
+      hint: t('contextMenu.shareUnavailable'),
+      disabled: true,
     });
   }
 

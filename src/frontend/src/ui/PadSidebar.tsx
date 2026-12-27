@@ -1079,12 +1079,17 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                       <Plus size={12} />
                     </IconButton>
                   )}
+                  {/* Phone: the label shows next to the icon (CSS) so
+                      folder sharing is discoverable; desktop keeps the
+                      icon-only button. Same visibility as before. */}
                   <IconButton
                     size="sm"
+                    className="pad-sidebar__folder-share"
                     label={t('sidebar.shareFolder', { folder: row.folder })}
                     onClick={() => setShareFolder(row.folder)}
                   >
-                    <Share2 size={12} />
+                    <Share2 size={12} aria-hidden="true" />
+                    <span className="pad-sidebar__folder-share-label" aria-hidden="true">{t('workspaces.settings.shareShort')}</span>
                   </IconButton>
                   {onRenameFolder && isOwnFolder && (
                     <IconButton

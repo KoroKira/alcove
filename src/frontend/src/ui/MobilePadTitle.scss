@@ -9,14 +9,27 @@
   .mobile-pad-title {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 6px;
     flex: 0 0 auto;
     min-height: 46px;
-    padding: calc(6px + env(safe-area-inset-top)) 14px 6px;
-    border: 0;
+    padding: env(safe-area-inset-top) 8px 0 0;
     border-bottom: 1px solid color-mix(in srgb, var(--ap-text0) 10%, transparent);
     background: var(--ap-sidebar-bg, var(--ap-bg0));
     color: var(--ap-text0);
+  }
+
+  /* Title + file drawer opener: takes the remaining width. */
+  .mobile-pad-title__files {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 46px;
+    padding: 6px 6px 6px 14px;
+    border: 0;
+    background: transparent;
+    color: inherit;
     font: inherit;
     text-align: left;
     cursor: pointer;
@@ -27,6 +40,48 @@
       outline: 2px solid var(--ap-accent);
       outline-offset: -2px;
     }
+  }
+
+  /* Share (iPhone feedback): icon + visible label, 40px touch target,
+     matte with a violet border, no glow/gradient. */
+  .mobile-pad-title__share {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    min-height: 40px;
+    min-width: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--ap-accent, #534ab7);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ap-text0);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    svg { color: var(--ap-accent, #534ab7); }
+    &:active:not(:disabled) { background: var(--ap-bg1); }
+    &:focus-visible {
+      outline: 2px solid var(--ap-accent);
+      outline-offset: 2px;
+    }
+    &:disabled {
+      border-color: var(--ap-bg3);
+      color: var(--ap-text2);
+      cursor: not-allowed;
+      svg { color: var(--ap-text2); }
+    }
+  }
+
+  .mobile-pad-title__share-hint {
+    flex: 0 1 auto;
+    max-width: 30vw;
+    color: var(--ap-text2);
+    font-size: 11px;
+    line-height: 1.2;
   }
 
   /* Discreet arch motif: flat violet rounded-top bar. */

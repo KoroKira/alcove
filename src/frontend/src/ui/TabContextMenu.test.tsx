@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import TabContextMenu from './TabContextMenu';
 import { ToastProvider } from './primitives';
@@ -88,5 +88,46 @@ describe('TabContextMenu create in folder (#346)', () => {
     setup({ onNewDrawing: vi.fn() });
     expect(screen.getByText('create.blankDrawing')).toBeInTheDocument();
     expect(screen.queryByText(/contextMenu\.newDrawingInFolder/)).toBeNull();
+  });
+});
+
+describe('TabContextMenu share entry when my-role fails (#453)', () => {
+  it('shows a disabled Share entry with an unavailable mention, never opening the dialog', async () => {
+    const onClose = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('boom', { status: 500 })));
+    setup({ padId: 'pad-error', onClose });
+    const item = await screen.findByRole('menuitem', { name: /contextMenu\.share.*contextMenu\.shareUnavailable/ });
+    expect(item).toBeDisabled();
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('contextMenu.shareUnavailable')).toBeInTheDocument();
+    // Policy toggle stays hidden: only the explanation is shown.
+    expect(screen.queryByText('contextMenu.setPublic')).toBeNull();
+    fireEvent.click(item);
+    fireEvent.click(screen.getByTestId('sharePadUnavailable'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('keeps the entry absent while my-role is loading', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    setup({ padId: 'pad-loading' });
+    expect(await screen.findByText('contextMenu.leave')).toBeInTheDocument();
+    expect(screen.queryByText('contextMenu.share')).toBeNull();
+    expect(screen.queryByText('contextMenu.shareUnavailable')).toBeNull();
+  });
+
+  it('keeps Share absent (no unavailable mention) for a confirmed viewer', async () => {
+    const json = vi.fn(async () => ({ pad_id: 'pad-viewer-2', role: 'viewer' }));
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      const response = new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+      response.json = json;
+      return response;
+    }));
+    setup({ padId: 'pad-viewer-2' });
+    // The answer has really been read before asserting the absence.
+    await waitFor(() => expect(json).toHaveBeenCalled());
+    await new Promise(r => setTimeout(r, 0));
+    expect(screen.queryByText('contextMenu.share')).toBeNull();
+    expect(screen.queryByText('contextMenu.shareUnavailable')).toBeNull();
   });
 });

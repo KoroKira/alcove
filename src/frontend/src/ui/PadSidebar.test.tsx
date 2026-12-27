@@ -543,6 +543,15 @@ describe('PadSidebar folder rename/delete', () => {
     // Sharing management stays available for that folder.
     expect(screen.getByRole('button', { name: 'sidebar.shareFolder' })).toBeInTheDocument();
   });
+
+  it('carries a text label in the folder share button (shown on phones by CSS)', () => {
+    renderSidebar({ tabs: [tab({ folder: 'Maker' })], folders: ['Maker'] });
+    const share = screen.getByRole('button', { name: 'sidebar.shareFolder' });
+    // Accessible name unchanged; the visible label is the share word.
+    const label = share.querySelector('.pad-sidebar__folder-share-label');
+    expect(label).toHaveTextContent('workspaces.settings.shareShort');
+    expect(share).toHaveClass('pad-sidebar__folder-share');
+  });
 });
 
 describe('PadSidebar create in folder (#346)', () => {

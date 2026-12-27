@@ -131,6 +131,14 @@ describe("WorkspaceSwitcher (#62 lot 1)", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });
 
+  it("the settings entry says sharing visibly, not only through an icon", async () => {
+    mockFetch();
+    render(<WorkspaceSwitcher />);
+    fireEvent.click(await screen.findByRole("button", { name: /workspaces\.switcherLabel/ }));
+    const gear = await screen.findByRole("button", { name: /settings\.manageLabel:Personnel/ });
+    expect(gear).toHaveTextContent("workspaces.settings.shareShort");
+  });
+
   it("gear opens workspace settings and a rename reflects in the menu", async () => {
     mockFetch();
     render(<WorkspaceSwitcher />);
