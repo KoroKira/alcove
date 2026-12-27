@@ -34,7 +34,7 @@ import ListenButton from '../ui/ListenButton';
 import RelatedPadsPanel from '../ui/RelatedPadsPanel';
 import ProvenanceLine from '../ui/ProvenanceLine';
 import { Button, Dialog, EmptyState, IconButton, Input, Menu, Skeleton, useConfirm, useToast, type MenuItem } from '../ui/primitives';
-import { apiFetch } from '../api/client';
+import { apiFetch, apiV1, type PadRole } from '../api/client';
 import {
   anchorFromPreviewSelection, buildAnchor, plainQuote, resolveAnchor,
   type AnchorResolution, type TextAnchor,
@@ -112,6 +112,24 @@ interface AnchoredThread {
 }
 
 type ViewMode = 'edit' | 'split' | 'preview';
+
+// Roles that may write a pad (server: PadAction.WRITE = editor and up).
+const WRITE_ROLES: ReadonlySet<PadRole> = new Set<PadRole>(['owner', 'admin', 'editor']);
+
+/** Read-only for the signed-in user: an explicit my-role answer below
+ * editor (viewer, commenter, no grant = public read), or a public pad
+ * not owned by them (public is read-only for non-owners server-side).
+ * An unknown/failed answer stays editable: the server still refuses
+ * the write, and owners/editors must never lose their editor on a
+ * transient my-role error. */
+export const isReadOnlyRole = (role: PadRole | null | undefined, sharingPolicy?: string): boolean => {
+  if (role === undefined) return false;
+  if (role !== 'owner' && sharingPolicy === 'public') return true;
+  return role === null || !WRITE_ROLES.has(role);
+};
+
+// Overflow-menu entries that write the pad: dropped for a reader.
+const READER_HIDDEN_MENU_IDS: ReadonlySet<string> = new Set(['vim', 'snapshot', 'clip']);
 
 const SAVE_DEBOUNCE_MS = 800;
 
@@ -389,9 +407,32 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   // Phone audit (#117): split view halves an already narrow screen into two
   // unreadable columns, so narrow viewports start in preview (reading) and
   // the user can switch to edit/split explicitly.
-  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+  const [requestedViewMode, setViewMode] = useState<ViewMode>(() =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? 'preview' : 'split',
   );
+  // Effective role on this pad (#63 my-role): a reader (viewer,
+  // commenter, public non-owner) gets the reading view only — no
+  // edit/split tabs, no editable source, no misleading "Saved" — since
+  // the server refuses their write (403). Keyed by pad so a pad switch
+  // never inherits the previous pad's answer.
+  const [padRole, setPadRole] = useState<{ padId: string; role: PadRole | null } | null>(null);
+  const readOnly = isReadOnlyRole(
+    padRole?.padId === padId ? padRole.role : undefined,
+    currentTab?.sharingPolicy,
+  );
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
+  useEffect(() => {
+    let cancelled = false;
+    apiV1.myPadRole(padId)
+      .then(answer => {
+        if (cancelled || !answer || !('role' in answer)) return;
+        setPadRole({ padId, role: answer.role });
+      })
+      .catch(() => { /* unknown role: keep the editor, server enforces */ });
+    return () => { cancelled = true; };
+  }, [padId]);
+  const viewMode: ViewMode = readOnly ? 'preview' : requestedViewMode;
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved' | 'conflict'>('saved');
   const [recoveryDraft, setRecoveryDraft] = useState<LocalDocumentDraft | null>(null);
   const [draftStorageFailed, setDraftStorageFailed] = useState(false);
@@ -741,6 +782,9 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
 
   // Debounced auto-save
   const scheduleSave = useCallback((text: string) => {
+    // A reader cannot write (403): never queue a save nor flag the
+    // document "unsaved" for them.
+    if (readOnlyRef.current) return;
     setDraftStorageFailed(!writeLocalDocumentDraft(padId, text, lastUpdatedAt.current));
     setSaveStatus('unsaved');
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -800,7 +844,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   }, [padId, isLatex]);
 
   useRetryOnReconnect(
-    saveStatus === 'unsaved' && !recoveryDraft && !conflictResolving,
+    !readOnly && saveStatus === 'unsaved' && !recoveryDraft && !conflictResolving,
     () => scheduleSave(contentRef.current),
   );
 
@@ -1644,7 +1688,9 @@ ${exportHtml}
     : saveStatus === 'unsaved' ? t('editor.unsaved')
     : saveStatus === 'conflict' ? t('documentPad.conflictStatus')
     : t('editor.saved');
-  const restoreBlockedReason = recoveryDraft
+  const restoreBlockedReason = readOnly
+    ? t('guest.readOnly')
+    : recoveryDraft
     ? t('documentPad.restoreBlockedDraft')
     : saveStatus !== 'saved' || saveTimer.current
       ? t('documentPad.restoreBlockedSaving')
@@ -1670,7 +1716,7 @@ ${exportHtml}
     : snapshotStatus === 'saved' ? t('editor.snapshotSaved')
     : snapshotStatus === 'error' ? t('editor.snapshotFailed')
     : null;
-  const secondaryMenuItems: MenuItem[] = [
+  const allSecondaryMenuItems: MenuItem[] = [
     { id: 'vim', label: vimMode ? t('documentPad.vimDisable') : t('documentPad.vimEnable'),
       icon: <Terminal size={14} />, onSelect: toggleVim },
     { id: 'history', label: t('editor.history'), icon: <History size={14} />,
@@ -1691,6 +1737,9 @@ ${exportHtml}
     ...(onPresent ? [{ id: 'present', label: t('canvas.presentation'),
       icon: <Play size={14} />, onSelect: onPresent }] : []),
   ];
+  const secondaryMenuItems = readOnly
+    ? allSecondaryMenuItems.filter(item => !READER_HIDDEN_MENU_IDS.has(item.id))
+    : allSecondaryMenuItems;
   const saveStatusControl = (
     <>
       <span className={`document-pad__status document-pad__status--${saveStatus}`}>{statusLabel}</span>
@@ -1729,7 +1778,7 @@ ${exportHtml}
 
   return (
     <div ref={containerRef} className={`document-pad document-pad--${theme}${focusMode ? ' document-pad--focus' : ''}`}>
-      {recoveryDraft && (
+      {!readOnly && recoveryDraft && (
         <div className="document-pad__recovery" role="status">
           <span>{t('documentPad.recoveryFound')}</span>
           <div className="document-pad__recovery-actions">
@@ -1738,7 +1787,7 @@ ${exportHtml}
           </div>
         </div>
       )}
-      {saveStatus === 'conflict' && (
+      {!readOnly && saveStatus === 'conflict' && (
         <div className="document-pad__recovery" role="status">
           <span>{t('documentPad.conflictOtherVersion')}</span>
           <div className="document-pad__recovery-actions">
@@ -1749,13 +1798,16 @@ ${exportHtml}
           {conflictResolutionError && <span className="document-pad__recovery-error" role="alert">{conflictResolutionError}</span>}
         </div>
       )}
-      {draftStorageFailed && saveStatus !== 'saved' && (
+      {!readOnly && draftStorageFailed && saveStatus !== 'saved' && (
         <div className="document-pad__recovery-error" role="alert">
           {t('documentPad.draftStorageFailed')}
         </div>
       )}
       {!focusMode && (
       <div className="document-pad__toolbar" inert={versionRestoring}>
+        {readOnly ? (
+          <span className="document-pad__status document-pad__read-only" role="status">{t('guest.readOnly')}</span>
+        ) : (
         <div className="document-pad__view-btns">
           {(['edit', 'split', 'preview'] as ViewMode[]).map(mode => (
             <Button variant="ghost" size="sm"
@@ -1768,6 +1820,7 @@ ${exportHtml}
             </Button>
           ))}
         </div>
+        )}
         <div className="document-pad__toolbar-right">
           {isLatex ? (
             <>
@@ -1784,7 +1837,7 @@ ${exportHtml}
                   {latexStatus === 'compiling' ? t('documentPad.compiling') : latexStatus === 'ok' ? t('documentPad.pdfReady') : t('documentPad.error')}
                 </span>
               )}
-              {saveStatusControl}
+              {!readOnly && saveStatusControl}
               <IconButton size="sm" label={t('editor.focus')} className="document-pad__toolbar-btn" onClick={onToggleFocus}>
                 <Maximize2 size={14} />
               </IconButton>
@@ -1831,6 +1884,7 @@ ${exportHtml}
                   className="document-pad__overflow-menu"
                 />
               ) : (<>
+              {!readOnly && (
               <IconButton size="sm" label={vimMode ? t('documentPad.vimDisable') : t('documentPad.vimEnable')}
                 className={`document-pad__toolbar-btn${vimMode ? ' active' : ''}`}
                 onClick={toggleVim}
@@ -1838,6 +1892,7 @@ ${exportHtml}
               >
                 <Terminal size={14} />
               </IconButton>
+              )}
               <IconButton size="sm" label={t('editor.history')} className="document-pad__toolbar-btn" onClick={() => setHistoryOpen(v => !v)} aria-expanded={historyOpen}>
                 <History size={14} />
               </IconButton>
@@ -1852,6 +1907,7 @@ ${exportHtml}
                   <ExternalLink size={14} /> {t('documentPad.source')}
                 </a>
               )}
+              {!readOnly && (<>
               <IconButton size="sm" label={snapshotBlockedReason || (snapshotStatus === 'saving' ? t('editor.snapshotSaving') : t('editor.snapshot'))}
                 className="document-pad__toolbar-btn"
                 onClick={manualSnapshot}
@@ -1862,6 +1918,7 @@ ${exportHtml}
               <IconButton size="sm" label={t('editor.clipTitle')} className="document-pad__toolbar-btn" onClick={() => setClipOpen(true)} disabled={clipping}>
                 <Globe size={14} />{clipping ? '…' : ''}
               </IconButton>
+              </>)}
               <Button variant="ghost" size="sm" className="document-pad__toolbar-btn" onClick={exportMarkdown} title={t('editor.exportMd')} aria-label={t('editor.exportMd')}>
                 <Download size={14} /> .md
               </Button>
@@ -1884,7 +1941,7 @@ ${exportHtml}
                   {snapshotMessage}
                 </span>
               )}
-              {saveStatusControl}
+              {!readOnly && saveStatusControl}
               {onPresent && !compactToolbar && (
                 <IconButton size="sm" label={t('canvas.presentation')} className="document-pad__toolbar-btn" onClick={onPresent}>
                   <Play size={14} />
