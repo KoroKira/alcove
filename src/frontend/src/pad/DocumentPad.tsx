@@ -9,7 +9,8 @@ import { lazyWithRetry } from '../lib/lazyWithRetry';
 
 const Editor = lazyWithRetry(() => import('./MonacoEditorPane'), 'MonacoEditorPane');
 import { marked } from 'marked';
-import { sanitizeMarkdownHtml } from '../lib/markdownSanitize';
+import { sanitizeMarkdownHtml, sanitizeMermaidSvg } from '../lib/markdownSanitize';
+import { mermaidThemeVariables } from '../lib/mermaidTheme';
 import { editorFontSize } from '../lib/visualViewport';
 import { Link, History, Bookmark, Download, FileText, List, Maximize2, Minimize2, BookOpen, Save, Play, Globe, Terminal, ExternalLink, MessageSquare, MoreHorizontal } from 'lucide-react';
 import { useRelatedPads } from '../hooks/useRelatedPads';
@@ -23,6 +24,7 @@ import { downloadMarkdown, escapeHtmlText } from '../lib/exportUtils';
 import { previewDelayMs } from '../lib/previewDelay';
 import { addHeadingIds, extractToc } from '../lib/documentToc';
 import { deckToken, extractBlockWidgets, habitToken, maskCode, mermaidToken } from '../lib/documentBlocks';
+import { extractLinks, linkLabelsIn } from '../lib/documentLinks';
 import {
   calloutPlaceholderEntries,
   mathPlaceholderEntries,
@@ -156,7 +158,7 @@ function extractCallouts(text: string, store: string[], labels: CalloutLabels = 
     const body = bodyLines.join('\n').trim();
     const label = labels[type] ?? CALLOUT_LABELS_FR[type];
     if (!label) return block;
-    const bodyHtml = sanitizeMarkdownHtml(marked.parse(body, { async: false }) as string);
+    const bodyHtml = wrapTables(sanitizeMarkdownHtml(marked.parse(body, { async: false }) as string));
     store.push(
       `<div class="callout callout--${type.toLowerCase()}">`
       + `<div class="callout__title">${label}</div>`
@@ -196,14 +198,20 @@ function loadKatex(): Promise<KatexModule> {
 }
 function renderMath(tex: string, displayMode: boolean, raw: string): string {
   const cls = displayMode ? 'katex-block' : 'katex-inline';
-  if (!katexModule) return `<span class="${cls} katex-pending">${escapeHtmlText(raw)}</span>`;
+  // Pending (KaTeX still loading) or failed: the TeX alone, escaped and
+  // styled as such, never the raw `$…$` / `$$…$$` delimiters (mobile
+  // audit 2026-12-27: they read as a rendering bug). `raw` stays the
+  // hover title so the source is still one glance away.
+  const pending = (state: string) =>
+    `<span class="${cls} ${state}" title="${escapeHtmlText(raw)}">${escapeHtmlText(tex.trim())}</span>`;
+  if (!katexModule) return pending('katex-pending');
   // A span (display: block in DocumentPad.scss), never a div: the token
   // is restored wherever marked put it, often inside a <p>, and a div
   // there split the paragraph (empty <p></p>, text left outside it).
   try {
     return `<span class="${cls}">${katexModule.renderToString(tex.trim(), { displayMode, throwOnError: false })}</span>`;
   } catch {
-    return `<span class="katex-error${displayMode ? ' katex-error--block' : ''}">${escapeHtmlText(raw)}</span>`;
+    return pending(`katex-error${displayMode ? ' katex-error--block' : ''}`);
   }
 }
 
@@ -226,26 +234,48 @@ function extractMath(text: string, mathBlocks: string[], sources: string[] = [])
   return code.restore(p);
 }
 
-// Render markdown + KaTeX math (no transclusion / callouts — for transcluded content)
+/** `[[name]]` as a link to the resolved pad (red when missing). Built
+ *  from escaped text: it is restored after sanitization. */
+function wikilinkHtml(name: string, tabs: Tab[], sourceFolder?: string): string {
+  const target = resolveWikiLink(name, tabs, sourceFolder);
+  const label = escapeHtmlText(parseWikiLink(name).label);
+  return target
+    ? `<a class="wikilink wikilink--found" data-pad-id="${escapeHtmlText(target.id)}">${label}</a>`
+    : `<span class="wikilink wikilink--missing">${label}</span>`;
+}
+
+const wikiLabel = (name: string) => parseWikiLink(name).label;
+
+/** Markdown tables in a horizontal scroll box (mobile audit 2026-12-27:
+ *  `display: block` on the table itself broke its geometry and cut the
+ *  columns on a 390px screen). Applied to sanitized HTML. */
+function wrapTables(html: string): string {
+  if (!html.includes('<table')) return html;
+  return html
+    .replace(/<table\b/g, '<div class="table-scroll" tabindex="0"><table')
+    .replace(/<\/table>/g, '</table></div>');
+}
+
+// Render markdown + KaTeX math (callouts, links; no nested embedding — for transcluded content)
 const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLabels?: CalloutLabels): string => {
   if (!text) return '';
   // Math before callouts: a formula inside a callout body becomes a
   // token in the callout HTML, restored below.
   const mathBlocks: string[] = [];
   let p = extractMath(text, mathBlocks);
+  // Code stays literal; a transclusion inside embedded content is shown
+  // as a link (no recursive embedding), never as "!label".
+  const links = extractLinks(p, {
+    link: name => wikilinkHtml(name, tabs, sourceFolder),
+    embed: name => ({ html: wikilinkHtml(name, tabs, sourceFolder), block: false }),
+  }, wikiLabel);
+  p = links.text;
   const callouts: string[] = [];
   p = extractCallouts(p, callouts, calloutLabels);
-  p = p.replace(/\[\[([^\]]+)\]\]/g, (_, name) => {
-    const target = resolveWikiLink(name, tabs, sourceFolder);
-    const { label } = parseWikiLink(name);
-    return target
-      ? `<a class="wikilink wikilink--found" data-pad-id="${target.id}">${label}</a>`
-      : `<span class="wikilink wikilink--missing">${label}</span>`;
-  });
-  let html = sanitizeMarkdownHtml(marked.parse(p, { async: false }) as string, { ADD_ATTR: ['data-pad-id', 'class', 'id'] });
-  const mathEntries = mathPlaceholderEntries(mathBlocks);
-  html = restorePlaceholders(html, mathEntries);
-  html = restorePlaceholders(html, calloutPlaceholderEntries(callouts.map(c => restorePlaceholders(c, mathEntries))));
+  let html = wrapTables(sanitizeMarkdownHtml(marked.parse(p, { async: false }) as string, { ADD_ATTR: ['data-pad-id', 'class', 'id'] }));
+  const entries = new Map([...mathPlaceholderEntries(mathBlocks), ...links.entries]);
+  html = restorePlaceholders(html, entries);
+  html = restorePlaceholders(html, calloutPlaceholderEntries(callouts.map(c => restorePlaceholders(c, entries))));
   return html;
 };
 
@@ -271,48 +301,52 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
   const mathSources: string[] = [];
   let processed = widgets.restoreCode(extractMath(widgets.text, mathBlocks, mathSources));
 
+  // === Transclusions ![[name]] and wikilinks [[name]] (before
+  // callouts: a link in a callout body is a token restored in the
+  // callout HTML). Code is left literal, labels are escaped, and the
+  // embeds are restored after sanitization (see lib/documentLinks).
+  const embeds = new Map<string, string>();
+  const links = extractLinks(processed, {
+    link: name => wikilinkHtml(name, tabs, sourceFolder),
+    embed: (name) => {
+      const target = resolveWikiLink(name, tabs, sourceFolder);
+      const label = escapeHtmlText(parseWikiLink(name).label);
+      const transcludedContent = target ? transcluded[target.id] : undefined;
+      // Loaded (an empty target pad included) → embed; failed → message;
+      // otherwise still loading.
+      if (target && transcludedContent !== undefined) {
+        let block = embeds.get(target.id);
+        if (block === undefined) {
+          const tab = tabs.find(candidate => candidate.id === target.id);
+          const inner = renderInner(transcludedContent, tabs, tab?.folder, calloutLabels);
+          // Title is user-controlled, injected after sanitization: escape it.
+          const padId = escapeHtmlText(target.id);
+          block = `<div class="transclusion"><div class="transclusion__header"><span class="transclusion__arrow">↗</span><span class="transclusion__title" data-pad-id="${padId}">${escapeHtmlText(tab?.title ?? target.title)}</span></div><div class="transclusion__body">${inner}</div></div>`;
+          embeds.set(target.id, block);
+        }
+        return { html: block, block: true };
+      }
+      if (target && failures?.ids.has(target.id)) {
+        return { html: `<span class="transclusion transclusion--error">↗ ${label} — ${escapeHtmlText(failures.label)}</span>`, block: false };
+      }
+      if (target) return { html: `<span class="transclusion transclusion--loading">↗ ${label}…</span>`, block: false };
+      return { html: `<span class="transclusion transclusion--missing">![[${label}]]</span>`, block: false };
+    },
+  }, wikiLabel);
+  processed = links.text;
+
   // === Callouts ===
   const callouts: string[] = [];
   processed = extractCallouts(processed, callouts, calloutLabels);
-
-  // === Transclusion ![[name]] ===
-  processed = processed.replace(/!\[\[([^\]]+)\]\]/g, (_, name) => {
-    const target = resolveWikiLink(name, tabs, sourceFolder);
-    const { label } = parseWikiLink(name);
-    const transcludedContent = target ? transcluded[target.id] : undefined;
-    // Loaded (an empty target pad included) → embed; failed → message;
-    // otherwise still loading.
-    if (target && transcludedContent !== undefined) {
-      // Placeholder token, restored after sanitization below: embedding
-      // the inner HTML here let marked/sanitizer mangle the marker tag
-      // (raw <TRANSCLUSION_...> shown) whenever the target started with
-      // block HTML such as a heading.
-      return `\n\nTRANSCLUSION_PLACEHOLDER_${target.id}\n\n`;
-    }
-    if (target && failures?.ids.has(target.id)) {
-      return `<span class="transclusion transclusion--error">↗ ${label} — ${failures.label}</span>`;
-    }
-    if (target) return `<span class="transclusion transclusion--loading">↗ ${label}…</span>`;
-    return `<span class="transclusion transclusion--missing">![[${label}]]</span>`;
-  });
-
-  // === Wikilinks [[name]] ===
-  processed = processed.replace(/\[\[([^\]]+)\]\]/g, (_, name) => {
-    const target = resolveWikiLink(name, tabs, sourceFolder);
-    const { label } = parseWikiLink(name);
-    return target
-      ? `<a class="wikilink wikilink--found" data-pad-id="${target.id}">${label}</a>`
-      : `<span class="wikilink wikilink--missing">${label}</span>`;
-  });
 
   // Render markdown
   let html = marked.parse(processed, { async: false }) as string;
 
   // Add heading IDs for TOC, slugged from the math source like the
   // outline (extractToc reads the markdown), not from the token.
-  html = addHeadingIds(html, (heading) => heading.replace(
+  html = addHeadingIds(html, (heading) => linkLabelsIn(heading.replace(
     /MATH_(?:BLOCK|INLINE)_(\d+)_END/g, (token, id: string) => mathSources[Number(id)] ?? token,
-  ));
+  ), links.labels));
 
   // Sanitize
   html = sanitizeMarkdownHtml(html, {
@@ -320,23 +354,13 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
     FORCE_BODY: false,
   });
 
-  // Restore math in one pass (see lib/previewPlaceholders: the old
-  // per-item full-string replaces were O(items x html) and dominated
-  // the cost of opening a large document).
-  const mathEntries = mathPlaceholderEntries(mathBlocks);
-  html = restorePlaceholders(html, mathEntries);
+  html = wrapTables(html);
 
-  // Restore transclusions
-  Object.entries(transcluded).forEach(([padId, transcludedContent]) => {
-    const target = tabs.find(t => t.id === padId);
-    if (!target) return;
-    const inner = renderInner(transcludedContent, tabs, target.folder, calloutLabels);
-    // Title is user-controlled, injected after sanitization: escape it.
-    const block = `<div class="transclusion"><div class="transclusion__header"><span class="transclusion__arrow">↗</span><span class="transclusion__title" data-pad-id="${padId}">${escapeHtmlText(target.title)}</span></div><div class="transclusion__body">${inner}</div></div>`;
-    const token = `TRANSCLUSION_PLACEHOLDER_${padId}`;
-    html = html.replace(new RegExp(`<p>\\s*${token}\\s*</p>`, 'g'), () => block);
-    html = html.split(token).join(block);
-  });
+  // Restore math, links and embeds in one pass (see
+  // lib/previewPlaceholders: the old per-item full-string replaces were
+  // O(items x html) and dominated the cost of opening a large document).
+  const mathEntries = new Map([...mathPlaceholderEntries(mathBlocks), ...links.entries]);
+  html = restorePlaceholders(html, mathEntries);
 
   // Restore callouts, mermaid placeholders, flashcard decks and
   // habit items in one pass (same single-pass restore as math above).
@@ -1462,14 +1486,25 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   useEffect(() => {
     const el = previewRef.current;
     if (!el) return;
-    const placeholders = el.querySelectorAll<HTMLElement>('.mermaid-placeholder:not(.mermaid-rendered)');
+    // Every diagram, rendered ones included: a theme switch keeps the
+    // preview HTML (no new placeholders) but must recolour the diagrams.
+    const placeholders = el.querySelectorAll<HTMLElement>('.mermaid-placeholder');
     if (placeholders.length === 0) return;
     // Lazy mermaid (perf lot 2026-12-19): ~140 KB gzip core that only
     // documents with ```mermaid fences need.
     let cancelled = false;
     void import('mermaid').then(({ default: mermaid }) => {
       if (cancelled) return;
-      mermaid.initialize({ startOnLoad: false, theme: theme === 'light' ? 'default' : 'dark', securityLevel: 'loose' });
+      // Same rule as the editor (monacoTheme): the pad theme is dark by
+      // default, so following it alone drew black boxes on a light UI
+      // (mobile audit 2026-12-27). 'strict' encodes HTML in labels and
+      // disables click handlers; the SVG is sanitized on top of that.
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'strict',
+        theme: 'base',
+        themeVariables: mermaidThemeVariables(theme !== 'light' && globalThemeDark),
+      });
       placeholders.forEach(async (node, idx) => {
       const encoded = node.getAttribute('data-diagram') || '';
       if (!encoded) return;
@@ -1477,7 +1512,12 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         const diagram = decodeURIComponent(escape(atob(encoded)));
         const id = `mermaid-${Date.now()}-${idx}`;
         const { svg } = await mermaid.render(id, diagram);
-        node.innerHTML = svg;
+        if (cancelled) return;
+        node.innerHTML = sanitizeMermaidSvg(svg);
+        // Natural width, read by the phone CSS: the diagram scrolls
+        // sideways in its box instead of shrinking to unreadable text.
+        const naturalWidth = node.querySelector('svg')?.style.maxWidth;
+        if (naturalWidth) node.style.setProperty('--mermaid-natural-width', naturalWidth);
         node.classList.add('mermaid-rendered');
       } catch (e) {
         node.innerHTML = `<pre class="mermaid-error">${escapeHtmlText(e instanceof Error ? e.message : String(e))}</pre>`;
@@ -1485,7 +1525,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       });
     }).catch(() => undefined);
     return () => { cancelled = true; };
-  }, [renderedHtml, theme]);
+  }, [renderedHtml, theme, globalThemeDark]);
 
   // Render habit tracker widgets after preview HTML changes
   useEffect(() => {
@@ -1512,13 +1552,16 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         return `<div class="habit-tracker__dot${done ? ' habit-tracker__dot--done' : ''}${isToday ? ' habit-tracker__dot--today' : ''}" title="${d}"></div>`;
       }).join('');
 
-      node.innerHTML = `
+      // One .habit-tracker box (label + 7 days): without this wrapper
+      // the box/flex CSS never applied and the checkbox and dots sat
+      // loose under the label (mobile audit 2026-12-27).
+      node.innerHTML = `<div class="habit-tracker">
         <label class="habit-tracker__label">
           <input class="habit-tracker__check" type="checkbox" ${todayDone ? 'checked' : ''} data-habit-name="${encodeURIComponent(name)}" data-habit-date="${todayStr}" />
           <span class="habit-tracker__name">${escapeHtmlText(name)}</span>
         </label>
         <div class="habit-tracker__grid">${dots}</div>
-      `;
+      </div>`;
 
       node.querySelector<HTMLInputElement>('.habit-tracker__check')?.addEventListener('change', (e) => {
         const input = e.target as HTMLInputElement;

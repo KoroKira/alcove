@@ -1,3 +1,4 @@
+import { maskCode } from './documentBlocks';
 import type { Tab } from '../hooks/usePadTabs';
 
 export interface ParsedWikiLink {
@@ -63,7 +64,8 @@ export function resolveWikiLink(
 /** Resolve the document pads needed to render all transclusions in content. */
 export function findTransclusionTargets(content: string, tabs: Tab[], sourceFolder?: string): Tab[] {
   const targets = new Map<string, Tab>();
-  for (const match of content.matchAll(/!\[\[([^\]]+)\]\]/g)) {
+  // Code is shown literally, never embedded (the guide's `![[nom-du-pad]]`).
+  for (const match of maskCode(content).text.matchAll(/!\[\[([^\]]+)\]\]/g)) {
     const target = resolveWikiLink(match[1] ?? '', tabs, sourceFolder);
     if (target) {
       const tab = tabs.find(candidate => candidate.id === target.id);

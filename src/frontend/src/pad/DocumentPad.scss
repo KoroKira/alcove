@@ -619,7 +619,29 @@
       &--caution { border-color: var(--ap-red); background: rgba(var(--ap-red-rgb),0.07); .callout__title { color: var(--ap-red); background: rgba(var(--ap-red-rgb),0.12); } }
     }
 
+    // Markdown tables sit in a scroll box (renderContent wrapTables):
+    // the table keeps its own geometry, the box scrolls sideways.
+    .table-scroll {
+      max-width: 100%;
+      margin: 1em 0;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      -webkit-overflow-scrolling: touch;
+      > table { margin: 0; }
+      &:focus-visible { outline: 2px solid #534ab7; outline-offset: 2px; }
+    }
+
     // KaTeX
+    .katex-pending {
+      font-family: "JetBrains Mono", "Fira Code", monospace;
+      font-size: 0.88em;
+      color: var(--ap-text2);
+      background: rgba(var(--ap-text0-rgb, 205, 214, 244), 0.06);
+      border-radius: var(--ap-radius-xs);
+      padding: 0 0.3em;
+      white-space: pre-wrap;
+    }
+    .katex-block.katex-pending { padding: 0.4em 0.6em; }
     .katex-block {
       display: block;
       text-align: center;
@@ -787,8 +809,10 @@
     width: 14px;
     height: 14px;
     border-radius: var(--ap-radius-xs);
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    /* From the UI text colour, so a day stays visible on a light UI as
+       on a dark one (white 8% vanished on light, mobile audit 12-27). */
+    background: rgba(var(--ap-text0-rgb, 205, 214, 244), 0.08);
+    border: 1px solid rgba(var(--ap-text0-rgb, 205, 214, 244), 0.38);
     cursor: default;
     transition: background 0.1s;
 
@@ -1032,12 +1056,36 @@
       h2 { font-size: 1.3em; }
       img { max-width: 100%; height: auto; }
       /* Wide markdown tables (461px measured) scroll inside their own
-         box instead of dragging the whole preview sideways. */
-      table {
-        display: block;
-        max-width: 100%;
+         .table-scroll box instead of dragging the whole preview
+         sideways; `display: block` on the table itself broke its
+         geometry (columns cut, mobile audit 2026-12-27). Cells stay on
+         one line; the cut column at the edge and a thin violet
+         scrollbar say there is more to the right. */
+      .table-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(83, 74, 183, 0.55) transparent;
+        padding-bottom: 4px;
+        th, td { white-space: nowrap; }
+      }
+      /* Diagrams keep their natural width (set by the renderer) and
+         scroll in their box rather than shrinking to unreadable text. */
+      .mermaid-placeholder {
+        justify-content: flex-start;
         overflow-x: auto;
+        overscroll-behavior-x: contain;
         -webkit-overflow-scrolling: touch;
+        svg {
+          max-width: none !important;
+          min-width: min(var(--mermaid-natural-width, 100%), 640px);
+        }
+      }
+      .habit-tracker {
+        flex-wrap: wrap;
+        row-gap: var(--ap-space-2);
+        &__label { min-height: 44px; flex-shrink: 1; min-width: 0; }
+        &__check { width: 22px; height: 22px; flex-shrink: 0; }
+        &__name { white-space: normal; }
+        &__grid { flex-wrap: wrap; }
       }
     }
     &--focus &__preview { padding: 24px 16px; }

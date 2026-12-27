@@ -172,7 +172,19 @@ function scan(text: string, widgets: boolean): BlockWidgets & { code: string[] }
         const prefix = question[1] ?? '';
         const pairs: FlashPair[] = [];
         let j = i;
+        const blankInContainer = (l: string | undefined) => l !== undefined && l.trim() === prefix.trim();
         while (j + 1 < lines.length) {
+          // Pairs separated by blank lines (same container) are one deck,
+          // as the guide, the link import and the AI write them: only a
+          // non-Q/A line (text, heading…) ends the deck.
+          if (pairs.length > 0 && blankInContainer(lines[j])) {
+            let k = j;
+            while (blankInContainer(lines[k])) k++;
+            const next = QUESTION_RE.exec(lines[k] ?? '');
+            const nextAnswer = (lines[k + 1] ?? '').startsWith(prefix) ? (lines[k + 1] ?? '').slice(prefix.length) : '';
+            if (!next || next[1] !== prefix || !ANSWER_RE.test(nextAnswer)) break;
+            j = k;
+          }
           const q = QUESTION_RE.exec(lines[j] ?? '');
           if (!q || q[1] !== prefix) break;
           const a = ANSWER_RE.exec((lines[j + 1] ?? '').startsWith(prefix) ? (lines[j + 1] ?? '').slice(prefix.length) : '');

@@ -20,13 +20,17 @@
  *   on a list marker line, kept in its list item), anything else is
  *   left untouched: never a token glued to text inside a paragraph;
  * - math tokens restore bare, keeping whatever paragraph wrapper
- *   marked put around them.
+ *   marked put around them;
+ * - wikilink tokens (DOCLINK) restore bare, inline in their text, and
+ *   embedded transclusions (DOCEMBED) replace their own paragraph, or
+ *   restore bare when marked kept them inside a list item or text
+ *   (lib/documentLinks).
  * A token with no entry is left as-is. Inserted HTML is never
  * rescanned, so a formula or callout body that happens to contain
  * placeholder-shaped text cannot be rewritten by a later item.
  */
 const PLACEHOLDER_RE =
-  /<p>(CALLOUT_BLOCK_\d+_END)<\/p>|<p>\s*(MERMAID_PLACEHOLDER_\d+|FLASHDECK_\d+_END|HABIT_ITEM_\d+_END)\s*<\/p>|<li>\s*(MERMAID_PLACEHOLDER_\d+|FLASHDECK_\d+_END|HABIT_ITEM_\d+_END)\s*<\/li>|(MATH_BLOCK_\d+_END|MATH_INLINE_\d+_END|CALLOUT_BLOCK_\d+_END)/g;
+  /<p>(CALLOUT_BLOCK_\d+_END)<\/p>|<p>\s*(MERMAID_PLACEHOLDER_\d+|FLASHDECK_\d+_END|HABIT_ITEM_\d+_END|DOCEMBED_\d+_END)\s*<\/p>|<li>\s*(MERMAID_PLACEHOLDER_\d+|FLASHDECK_\d+_END|HABIT_ITEM_\d+_END)\s*<\/li>|(MATH_BLOCK_\d+_END|MATH_INLINE_\d+_END|CALLOUT_BLOCK_\d+_END|DOCLINK_\d+_END|DOCEMBED_\d+_END)/g;
 
 export function restorePlaceholders(
   html: string,
