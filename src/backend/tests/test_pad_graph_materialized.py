@@ -240,7 +240,12 @@ async def test_graph_and_backlinks_match_legacy_scan(integration_session):
 
     # A chunk without a vector (wrong dimension at write time) switches
     # the semantic enrichment to the streamed embedding_vec path, which
-    # skips that chunk and keeps the same edges.
+    # skips that chunk and keeps the same edges. "nonstring" has no
+    # other chunk, so it has no vector at all and is not semantically
+    # indexed: 3 nodes, not 4. (The JSONB fallback used to count it
+    # from the legacy column; since #26 embedding_vec is the only
+    # storage and a NULL vector means "not indexed", like /rag/knn
+    # and /related-pads.)
     integration_session.add(PadEmbedding(
         pad_id=ids["nonstring"], chunk_index=0, chunk_text="x",
         embedding_vec=None,
@@ -249,6 +254,6 @@ async def test_graph_and_backlinks_match_legacy_scan(integration_session):
     graph = await get_knowledge_graph(
         user=user, session=integration_session, workspace_id=ws
     )
-    assert graph["indexed_nodes"] == 4
+    assert graph["indexed_nodes"] == 3
     semantic = [e for e in graph["edges"] if e.get("kind") == "semantic"]
     assert len(semantic) >= 1
