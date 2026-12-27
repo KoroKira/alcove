@@ -283,9 +283,11 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
     // Loaded (an empty target pad included) → embed; failed → message;
     // otherwise still loading.
     if (target && transcludedContent !== undefined) {
-      const targetFolder = tabs.find(tab => tab.id === target.id)?.folder;
-      const inner = renderInner(transcludedContent, tabs, targetFolder, calloutLabels);
-      return `<TRANSCLUSION_${target.id}_START>${inner}</TRANSCLUSION_${target.id}_END>`;
+      // Placeholder token, restored after sanitization below: embedding
+      // the inner HTML here let marked/sanitizer mangle the marker tag
+      // (raw <TRANSCLUSION_...> shown) whenever the target started with
+      // block HTML such as a heading.
+      return `\n\nTRANSCLUSION_PLACEHOLDER_${target.id}\n\n`;
     }
     if (target && failures?.ids.has(target.id)) {
       return `<span class="transclusion transclusion--error">↗ ${label} — ${failures.label}</span>`;
@@ -331,13 +333,9 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
     const inner = renderInner(transcludedContent, tabs, target.folder, calloutLabels);
     // Title is user-controlled, injected after sanitization: escape it.
     const block = `<div class="transclusion"><div class="transclusion__header"><span class="transclusion__arrow">↗</span><span class="transclusion__title" data-pad-id="${padId}">${escapeHtmlText(target.title)}</span></div><div class="transclusion__body">${inner}</div></div>`;
-    html = html.replace(new RegExp(`<p>\\s*<TRANSCLUSION_${padId}_START>[\\s\\S]*?</TRANSCLUSION_${padId}_END>\\s*</p>`, 'g'), block);
-    html = html.replace(new RegExp(`<TRANSCLUSION_${padId}_START>[\\s\\S]*?</TRANSCLUSION_${padId}_END>`, 'g'), block);
-    // marked + sanitizer escape the unknown marker tag when the inner
-    // HTML is block-level: match the escaped form too, otherwise a
-    // successful transclusion shows its raw markers instead of the embed.
-    html = html.replace(new RegExp(`<p>\\s*&lt;TRANSCLUSION_${padId}_START&gt;[\\s\\S]*?&lt;/TRANSCLUSION_${padId}_END&gt;\\s*</p>`, 'g'), block);
-    html = html.replace(new RegExp(`&lt;TRANSCLUSION_${padId}_START&gt;[\\s\\S]*?&lt;/TRANSCLUSION_${padId}_END&gt;`, 'g'), block);
+    const token = `TRANSCLUSION_PLACEHOLDER_${padId}`;
+    html = html.replace(new RegExp(`<p>\\s*${token}\\s*</p>`, 'g'), () => block);
+    html = html.split(token).join(block);
   });
 
   // Restore callouts, mermaid placeholders, flashcard decks and

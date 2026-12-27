@@ -81,10 +81,11 @@ describe('DocumentPad: a failed transclusion no longer loads forever', () => {
   });
 
   it('a successful transclusion renders the target content (non-regression)', async () => {
-    const { container } = renderPad(SOURCE, { target: () => response({ content: 'Contenu **cible**' }) });
+    const { container } = renderPad(SOURCE, { target: () => response({ content: '# Cible\n\nContenu **cible**' }) });
     await waitFor(() => expect(container.querySelector('.document-pad__preview .transclusion__body')?.textContent).toContain('Contenu cible'), { timeout: 5000 });
     expect(container.querySelector('.document-pad__preview .transclusion--error')).toBeNull();
     expect(container.querySelector('.document-pad__preview .transclusion--loading')).toBeNull();
+    expect(container.querySelector('.document-pad__preview')?.textContent).not.toContain('TRANSCLUSION');
   });
 
   it('an empty target pad renders an empty embed, not a loading chip', async () => {
