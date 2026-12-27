@@ -873,6 +873,8 @@
     "exportMdFailed": "La descarga en Markdown no se inició. Inténtalo de nuevo o copia el contenido del documento.",
     "exportPdfBlocked": "El navegador bloqueó la exportación a PDF. Permite las ventanas emergentes para Alcove e inténtalo de nuevo.",
     "exportPdfFailed": "No se pudo preparar el PDF. Inténtalo de nuevo o exporta el documento en Markdown.",
+    "transclusionFailed": "no se pudo mostrar este pad (acceso denegado o error de red)",
+    "backlinksFailed": "Enlaces entrantes no disponibles: la carga ha fallado",
     "conflictStatus": "Modificado en otro lugar: hay que resolverlo",
     "restoreBlockedDraft": "Recupera o descarta el borrador local antes de restaurar una versión.",
     "restoreBlockedSaving": "Espera a que termine el guardado antes de restaurar una versión.",

@@ -873,6 +873,8 @@
     "exportMdFailed": "Markdown 下载未启动。请重试，或复制文档内容。",
     "exportPdfBlocked": "PDF 导出被浏览器拦截。请允许 Alcove 的弹出窗口，然后重试。",
     "exportPdfFailed": "无法准备 PDF。请重试，或将文档导出为 Markdown。",
+    "transclusionFailed": "无法显示此 pad（无访问权限或网络错误）",
+    "backlinksFailed": "反向链接不可用：加载失败",
     "conflictStatus": "已在其他地方修改——需要处理",
     "restoreBlockedDraft": "恢复版本前，请先恢复或放弃本地草稿。",
     "restoreBlockedSaving": "请等保存完成后再恢复版本。",
