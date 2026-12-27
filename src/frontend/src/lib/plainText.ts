@@ -1,3 +1,14 @@
+/** Strip only leading metadata, before Markdown rules erase the delimiters. */
+export function withoutFrontmatter(raw: string): string {
+  const text = raw.trimStart();
+  const yaml = /^---[ \t]*\r?\n(?=[\w.-]+:)[\s\S]*?^---[ \t]*\r?$/m;
+  const header = text.startsWith('---') && yaml.exec(text);
+  if (header && header.index === 0) {
+    return text.slice(header[0].length).trimStart();
+  }
+  return text.replace(/^title:[^\n]*\ntags:[^\n]*\n(?:[ \t]*-[^\n]*\n)*createdAt:[^\n]*(?:\n|$)/, '').trimStart();
+}
+
 /**
  * Turn a raw Markdown excerpt into a clean one-line plain-text snippet.
  *
@@ -6,7 +17,7 @@
  * should read like prose: keep the words (and #tags), drop the syntax.
  */
 export function cleanSnippet(raw: string): string {
-  return raw
+  return withoutFrontmatter(raw)
     // Fenced code markers (keep the code words themselves).
     .replace(/^\s*```[^\n]*$/gm, ' ')
     // Images: keep the alt text, drop the URL.

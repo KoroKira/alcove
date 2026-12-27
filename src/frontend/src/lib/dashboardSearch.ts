@@ -37,11 +37,15 @@ export function contentHitsByPad(
   return hits;
 }
 
+function fold(value: string) {
+  return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+}
+
 /** Case-insensitive title match, same semantics as the old filter. */
 export function titleMatchesQuery(title: unknown, query: string): boolean {
-  const q = query.trim().toLowerCase();
+  const q = fold(query.trim());
   if (!q) return true;
-  return textValue(title).toLowerCase().includes(q);
+  return fold(textValue(title)).includes(q);
 }
 
 /**
@@ -74,17 +78,28 @@ export interface HighlightPart {
 export function highlightParts(text: string, query: string): HighlightPart[] {
   const q = query.trim();
   if (!q || !text) return [{ text, match: false }];
-  const haystack = text.toLowerCase();
-  const needle = q.toLowerCase();
+  const needle = fold(q);
+  if (!needle) return [{ text, match: false }];
+  // Keep the original UTF-16 offsets, including decomposed accents.
+  const offsets: number[] = [];
+  let haystack = '';
+  let offset = 0;
+  for (const char of text) {
+    const part = fold(char);
+    for (let i = 0; i < part.length; i++) offsets.push(offset);
+    haystack += part;
+    offset += char.length;
+  }
+  offsets.push(text.length);
   const parts: HighlightPart[] = [];
   let cursor = 0;
   for (;;) {
     const at = haystack.indexOf(needle, cursor);
     if (at === -1) break;
-    if (at > cursor) parts.push({ text: text.slice(cursor, at), match: false });
-    parts.push({ text: text.slice(at, at + needle.length), match: true });
+    if (at > cursor) parts.push({ text: text.slice(offsets[cursor], offsets[at]), match: false });
+    parts.push({ text: text.slice(offsets[at], offsets[at + needle.length]), match: true });
     cursor = at + needle.length;
   }
-  if (cursor < text.length) parts.push({ text: text.slice(cursor), match: false });
+  if (cursor < haystack.length) parts.push({ text: text.slice(offsets[cursor]), match: false });
   return parts.length > 0 ? parts : [{ text, match: false }];
 }

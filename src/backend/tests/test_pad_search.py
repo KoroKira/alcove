@@ -102,3 +102,27 @@ def test_excerpt_snaps_to_word_boundaries():
     first_word = excerpt[1:].split(" ")[0].strip(",.")
     assert first_word in data["content"].replace(",", " ").split()
     assert "zanzibar" in excerpt
+
+
+def test_reunion_accents_in_title_and_body():
+    for text, query in [('Reunión', 'reunion'), ('Reunion', 'réunion')]:
+        result = _match_pad('document', {'content': text}, text, query)
+        assert result and result[0] and result[1][0]['excerpt'] == text
+
+
+def test_reunion_sql_title_and_content_candidates():
+    from application.pads import PadQueryService
+    from database.models.pad_model import PadStore
+
+    title, = PadQueryService._page_filters(None, title_query='réunion')
+    assert 'fold_chunk_text' in str(title)
+    condition = PadQueryService._search_like('reunion', PadStore.search_text, PadStore.display_name)
+    patterns = list(condition.compile().params.values())
+    assert any('é' in pattern for pattern in patterns)
+    assert any('ó' in pattern for pattern in patterns)
+
+
+def test_recall_search_excerpt_starts_at_body_before_flattening():
+    for meta in ('---\ntitle: "<img>"\ntags: [x]\n---', 'title: X\ntags: [x]\ncreatedAt: Thu Jul 10 2025'):
+        result = _match_pad('document', {'content': meta + '\nCorps utile'}, 'X', 'utile')
+        assert result[1][0]['excerpt'] == 'Corps utile'
