@@ -181,6 +181,12 @@ async def test_graph_and_backlinks_match_legacy_scan(integration_session):
     )
     assert [b["id"] for b in zeta_links["backlinks"]] == [str(ids["alpha"]), str(ids["eta"])]
 
+    first = await get_backlinks(ids["zeta"], user, integration_session, limit=1)
+    assert first["has_more"] and first["total"] is None
+    last = await get_backlinks(ids["zeta"], user, integration_session, 1, first["next_cursor"])
+    assert first["backlinks"] + last["backlinks"] == zeta_links["backlinks"]
+    assert last["total"] == 2 and not last["has_more"]
+
     # Workspace scope narrows nodes/edges, never widens.
     scoped = await get_knowledge_graph(
         user=user, session=integration_session, workspace_id=ws2

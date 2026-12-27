@@ -985,7 +985,7 @@ class PadQueryService:
         )).scalar_one_or_none()
 
     async def list_backlink_candidate_rows(
-        self, user_id: UUID, pad_id: UUID, target_name: str
+        self, user_id: UUID, pad_id: UUID, target_name: str, *, after=None, batch_size=None
     ) -> List[dict]:
         """Document pads that could link to ``target_name`` (lowercased).
 
@@ -1002,13 +1002,14 @@ class PadQueryService:
         candidates and their groups are extracted from ``data``
         exactly as the graph projection did. A name with no safe
         fragment keeps every readable document as candidate, but on
-        this narrow projection only (no tags/content_terms/created).
+        this narrow projection only (no tags/content_terms).
         Order is the graph projection's (created_at, id).
         """
         fragment = backlink_fragment(target_name)
         stmt = (
             select(
                 PadStore.id,
+                PadStore.created_at,
                 PadStore.display_name,
                 PadStore.pad_type,
                 PadStore.wikilinks,
@@ -1021,6 +1022,10 @@ class PadQueryService:
             )
             .order_by(PadStore.created_at, PadStore.id)
         )
+        if after:
+            stmt = stmt.where(tuple_(PadStore.created_at, PadStore.id) > tuple_(*after))
+        if batch_size:
+            stmt = stmt.limit(batch_size)
         if fragment is not None:
             # array_to_string joins the groups; a fragment spanning
             # the separator can only add a false candidate, which the
