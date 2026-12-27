@@ -257,8 +257,14 @@ describe('callouts and math glued or nested', () => {
   it('renders math inside a callout', async () => {
     const { container, preview } = await renderPreview('> [!NOTE]\n> Aire $x^2$ ok', 'math-callout');
     await settle(preview, '.callout');
-    await waitFor(() => expect(container.querySelector('.callout__body .katex-inline')).not.toBeNull(), WAIT);
-    expect(container.querySelector('.callout__body')?.textContent).not.toContain('$x^2$');
+    // KaTeX is lazy-loaded: .katex-inline first appears as .katex-pending
+    // holding the raw source, then the preview re-renders once the module
+    // lands. Wait for the rendered state, not the placeholder (flake on
+    // push CI f55a4ef, twice, while the PR run had KaTeX already warm).
+    await waitFor(() => {
+      expect(container.querySelector('.callout__body .katex-inline:not(.katex-pending)')).not.toBeNull();
+      expect(container.querySelector('.callout__body')?.textContent).not.toContain('$x^2$');
+    }, WAIT);
   }, 15000);
 
   it('renders display math glued to text without breaking the paragraph', async () => {
