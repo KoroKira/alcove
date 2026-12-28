@@ -12,10 +12,15 @@ import { marked } from 'marked';
 import { sanitizeMarkdownHtml, sanitizeMermaidSvg } from '../lib/markdownSanitize';
 import { mermaidThemeVariables } from '../lib/mermaidTheme';
 import { editorFontSize } from '../lib/visualViewport';
-import { Link, History, Bookmark, Download, FileText, List, Maximize2, Minimize2, BookOpen, Save, Play, Globe, Terminal, ExternalLink, MessageSquare, MoreHorizontal } from 'lucide-react';
+import { Link, History, Bookmark, Download, FileText, List, Maximize2, Minimize2, BookOpen, Save, Play, Globe, Terminal, ExternalLink, MessageSquare, MoreHorizontal, Blocks } from 'lucide-react';
 import { useRelatedPads } from '../hooks/useRelatedPads';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { findTransclusionTargets, parseWikiLink, resolveWikiLink } from '../lib/wikilinks';
+import {
+  findSyncBlockRefs, syncBlockIdFromName, syncBlockSyntax,
+  type ResolvedSyncBlock,
+} from '../lib/syncBlocks';
+import SyncBlockDialog from './SyncBlockDialog';
 import { enqueueSerializedSave } from '../lib/saveQueue';
 import { saveDocumentAfterConflict } from '../lib/conflictSave';
 import { readVideoMeta, stripVideoMeta, parseTimestamp, replaceReportBody } from '../lib/videoMeta';
@@ -131,7 +136,7 @@ export const isReadOnlyRole = (role: PadRole | null | undefined, sharingPolicy?:
 };
 
 // Overflow-menu entries that write the pad: dropped for a reader.
-const READER_HIDDEN_MENU_IDS: ReadonlySet<string> = new Set(['vim', 'snapshot', 'clip']);
+const READER_HIDDEN_MENU_IDS: ReadonlySet<string> = new Set(['vim', 'snapshot', 'clip', 'sync-block']);
 
 const SAVE_DEBOUNCE_MS = 800;
 
@@ -257,7 +262,15 @@ function wrapTables(html: string): string {
 }
 
 // Render markdown + KaTeX math (callouts, links; no nested embedding — for transcluded content)
-const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLabels?: CalloutLabels): string => {
+interface SyncBlockLabels {
+  badge: string;
+  edit: string;
+  deleted: string;
+  unavailable: string;
+  loading: string;
+}
+
+const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLabels?: CalloutLabels, syncLabels?: SyncBlockLabels): string => {
   if (!text) return '';
   // Math before callouts: a formula inside a callout body becomes a
   // token in the callout HTML, restored below.
@@ -267,7 +280,17 @@ const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLa
   // as a link (no recursive embedding), never as "!label".
   const links = extractLinks(p, {
     link: name => wikilinkHtml(name, tabs, sourceFolder),
-    embed: name => ({ html: wikilinkHtml(name, tabs, sourceFolder), block: false }),
+    embed: name => {
+      // A sync block inside embedded content is shown as a chip, not
+      // expanded again: nesting can therefore never cycle.
+      if (syncBlockIdFromName(name)) {
+        return {
+          html: `<span class="sync-block sync-block--nested">${escapeHtmlText(syncLabels?.badge ?? '')}</span>`,
+          block: false,
+        };
+      }
+      return { html: wikilinkHtml(name, tabs, sourceFolder), block: false };
+    },
   }, wikiLabel);
   p = links.text;
   const callouts: string[] = [];
@@ -283,7 +306,7 @@ const renderInner = (text: string, tabs: Tab[], sourceFolder?: string, calloutLa
 // the message shown in place of the embed: never an endless "loading".
 interface TransclusionFailures { ids: ReadonlySet<string>; label: string; }
 
-const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {}, sourceFolder?: string, calloutLabels?: CalloutLabels, failures?: TransclusionFailures): string => {
+const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {}, sourceFolder?: string, calloutLabels?: CalloutLabels, failures?: TransclusionFailures, syncBlocks: Record<string, ResolvedSyncBlock> = {}, syncLabels?: SyncBlockLabels): string => {
   if (!text) return '';
 
   // Block widgets (flashcard decks, habit items, mermaid diagrams)
@@ -309,6 +332,34 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
   const links = extractLinks(processed, {
     link: name => wikilinkHtml(name, tabs, sourceFolder),
     embed: (name) => {
+      const syncId = syncBlockIdFromName(name);
+      if (syncId) {
+        const resolved = syncBlocks[syncId];
+        if (!resolved) {
+          return {
+            html: `<span class="sync-block sync-block--loading">${escapeHtmlText(syncLabels?.loading ?? '')}</span>`,
+            block: false,
+          };
+        }
+        if (resolved.status !== 'ok') {
+          const label = resolved.status === 'deleted'
+            ? syncLabels?.deleted : syncLabels?.unavailable;
+          return {
+            html: `<div class="sync-block sync-block--tombstone" role="note">${escapeHtmlText(label ?? '')}</div>`,
+            block: true,
+          };
+        }
+        let block = embeds.get(`sync:${syncId}`);
+        if (block === undefined) {
+          const inner = renderInner(resolved.content ?? '', tabs, sourceFolder, calloutLabels, syncLabels);
+          const editButton = resolved.can_write
+            ? `<button type="button" class="sync-block__edit" data-sync-edit="${escapeHtmlText(syncId)}">${escapeHtmlText(syncLabels?.edit ?? '')}</button>`
+            : '';
+          block = `<div class="sync-block"><div class="sync-block__header"><span class="sync-block__badge">${escapeHtmlText(syncLabels?.badge ?? '')}</span><span class="sync-block__title">${escapeHtmlText(resolved.title ?? '')}</span>${editButton}</div><div class="sync-block__body">${inner}</div></div>`;
+          embeds.set(`sync:${syncId}`, block);
+        }
+        return { html: block, block: true };
+      }
       const target = resolveWikiLink(name, tabs, sourceFolder);
       const label = escapeHtmlText(parseWikiLink(name).label);
       const transcludedContent = target ? transcluded[target.id] : undefined;
@@ -318,7 +369,7 @@ const renderContent = (text: string, tabs: Tab[], transcluded: Transcluded = {},
         let block = embeds.get(target.id);
         if (block === undefined) {
           const tab = tabs.find(candidate => candidate.id === target.id);
-          const inner = renderInner(transcludedContent, tabs, tab?.folder, calloutLabels);
+          const inner = renderInner(transcludedContent, tabs, tab?.folder, calloutLabels, syncLabels);
           // Title is user-controlled, injected after sanitization: escape it.
           const padId = escapeHtmlText(target.id);
           block = `<div class="transclusion"><div class="transclusion__header"><span class="transclusion__arrow">↗</span><span class="transclusion__title" data-pad-id="${padId}">${escapeHtmlText(tab?.title ?? target.title)}</span></div><div class="transclusion__body">${inner}</div></div>`;
@@ -538,6 +589,21 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     ids: new Set(Object.keys(transclusionFetch).filter(id => transclusionFetch[id] === 'error')),
     label: t('documentPad.transclusionFailed'),
   }), [transclusionFetch, t]);
+  // Synchronized blocks (#464): resolved server-side with the source
+  // pad's own rights; refreshed on focus and every 30 s while the
+  // document references at least one, so an edit elsewhere propagates
+  // to this display without reopening the pad.
+  const [syncBlocks, setSyncBlocks] = useState<Record<string, ResolvedSyncBlock>>({});
+  const [syncDialog, setSyncDialog] = useState<{ open: boolean; editId: string | null }>(
+    { open: false, editId: null },
+  );
+  const syncLabels = useMemo<SyncBlockLabels>(() => ({
+    badge: t('documentPad.syncBlock'),
+    edit: t('documentPad.syncEdit'),
+    deleted: t('documentPad.syncDeleted'),
+    unavailable: t('documentPad.syncUnavailable'),
+    loading: t('documentPad.syncLoading'),
+  }), [t]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [versionRestoring, setVersionRestoring] = useState(false);
   const restoreStartContent = useRef<string | null>(null);
@@ -700,6 +766,60 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     });
   }, [previewContent, tabs, sourceFolder]);
 
+  // Resolve synchronized blocks referenced by this document.
+  const syncRefsKey = findSyncBlockRefs(previewContent).join(',');
+  useEffect(() => {
+    const ids = syncRefsKey ? syncRefsKey.split(',') : [];
+    if (ids.length === 0) return;
+    let cancelled = false;
+    const resolve = () => {
+      apiFetch('/api/pad/sync-blocks/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ids: ids.slice(0, 50),
+          workspace_id: currentTab?.workspaceId ?? null,
+        }),
+      })
+        .then(async r => {
+          if (!r.ok) throw new Error(`sync-blocks resolve: ${r.status}`);
+          const data = await r.json();
+          if (cancelled) return;
+          const next: Record<string, ResolvedSyncBlock> = {};
+          for (const block of (data?.blocks ?? []) as ResolvedSyncBlock[]) {
+            next[block.id] = block;
+          }
+          // A failed resolve keeps the previous display; a successful
+          // one replaces it whole, so a revoked/deleted source turns
+          // into its tombstone instead of showing stale content.
+          setSyncBlocks(next);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setSyncBlocks(prev => {
+            const next = { ...prev };
+            for (const id of ids) {
+              if (!next[id]) next[id] = { id, status: 'unavailable' };
+            }
+            return next;
+          });
+        });
+    };
+    resolve();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') resolve();
+    }, 30_000);
+    window.addEventListener('focus', resolve);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener('focus', resolve);
+    };
+    // currentTab identity changes with the tab list; its workspace is
+    // the only input that matters here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncRefsKey, currentTab?.workspaceId]);
+
   // Load pad content + backlinks
   useEffect(() => {
     let active = true;
@@ -716,6 +836,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     setBacklinksFailed(false);
     setTranscluded({});
     setTransclusionFetch({});
+    setSyncBlocks({});
     setRecoveryDraft(null);
     setDraftStorageFailed(false);
     lastUpdatedAt.current = null;
@@ -1018,6 +1139,31 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     }
   }, [videoBundle, regenBusy, scheduleSave, onContentChange]);
 
+  // Insert a sync-block reference at the cursor (or append it when
+  // the editor is not mounted, e.g. preview-only reading).
+  const insertSyncBlock = useCallback((blockId: string) => {
+    const syntax = syncBlockSyntax(blockId);
+    const editor = monacoRef.current;
+    const pos = editor?.getPosition();
+    if (editor && pos) {
+      editor.executeEdits('sync-block-insert', [{
+        range: {
+          startLineNumber: pos.lineNumber, startColumn: pos.column,
+          endLineNumber: pos.lineNumber, endColumn: pos.column,
+        },
+        text: `\n\n${syntax}\n\n`,
+      }]);
+      editor.focus();
+      return;
+    }
+    setContent(prev => {
+      const next = `${prev}${prev.trim() ? '\n\n' : ''}${syntax}\n`;
+      contentRef.current = next;
+      scheduleSave(next);
+      return next;
+    });
+  }, [scheduleSave]);
+
   // Web clipper: fetch a URL server-side and append its content as Markdown
   const [clipping, setClipping] = useState(false);
   const [clipOpen, setClipOpen] = useState(false);
@@ -1092,6 +1238,12 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     const el = previewRef.current;
     if (!el) return;
     const handler = (e: MouseEvent) => {
+      const edit = (e.target as HTMLElement).closest('[data-sync-edit]');
+      if (edit) {
+        e.preventDefault();
+        setSyncDialog({ open: true, editId: edit.getAttribute('data-sync-edit') });
+        return;
+      }
       const target = (e.target as HTMLElement).closest('[data-pad-id]');
       if (target) {
         e.preventDefault();
@@ -1207,14 +1359,15 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   // target already loaded) contains math, then re-render the preview.
   useEffect(() => {
     const hasMath = previewContent.includes('$')
-      || Object.values(transcluded).some(text => text.includes('$'));
+      || Object.values(transcluded).some(text => text.includes('$'))
+      || Object.values(syncBlocks).some(block => (block.content ?? '').includes('$'));
     if (mathReady || !hasMath) return;
     let cancelled = false;
     loadKatex()
       .then(() => { if (!cancelled) setMathReady(true); })
       .catch(() => undefined);
     return () => { cancelled = true; };
-  }, [previewContent, transcluded, mathReady]);
+  }, [previewContent, transcluded, syncBlocks, mathReady]);
 
   // Memoized: renderContent runs marked + sanitization over the whole
   // document; unrelated state changes must not redo it. Edit-only mode
@@ -1228,11 +1381,11 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       WARNING: t('documentPad.calloutWarning'), IMPORTANT: t('documentPad.calloutImportant'),
       CAUTION: t('documentPad.calloutCaution'),
     },
-    transclusionFailures,
+    transclusionFailures, syncBlocks, syncLabels,
     // mathReady: re-render once KaTeX lands (renderContent reads the
     // module cache filled by loadKatex).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [previewContent, viewMode, tabs, transcluded, transclusionFailures, sourceFolder, t, videoMeta, mathReady]);
+  ), [previewContent, viewMode, tabs, transcluded, transclusionFailures, syncBlocks, syncLabels, sourceFolder, t, videoMeta, mathReady]);
   const monacoTheme = (theme === 'light' || !globalThemeDark) ? 'light' : 'vs-dark';
 
   // ── Anchor highlights: Monaco decorations (source) ─────────────────
@@ -1683,7 +1836,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         WARNING: t('documentPad.calloutWarning'), IMPORTANT: t('documentPad.calloutImportant'),
         CAUTION: t('documentPad.calloutCaution'),
       },
-      transclusionFailures,
+      transclusionFailures, syncBlocks, syncLabels,
     );
     const tab = tabs.find(tab => tab.id === padId);
     const title = tab?.title || 'Document';
@@ -1810,6 +1963,9 @@ ${exportHtml}
       onSelect: () => void manualSnapshot() },
     { id: 'clip', label: t('editor.clipTitle'), icon: <Globe size={14} />, disabled: clipping,
       onSelect: () => setClipOpen(true) },
+    { id: 'sync-block', label: t('documentPad.syncInsertTitle'),
+      icon: <Blocks size={14} />,
+      onSelect: () => setSyncDialog({ open: true, editId: null }) },
     { id: 'export-md', label: t('editor.exportMd'), icon: <Download size={14} />, onSelect: exportMarkdown },
     { id: 'export-pdf', label: t('editor.exportPdf'), icon: <FileText size={14} />, onSelect: exportPdf },
     { id: 'template', label: t('documentPad.saveAsTemplate'), icon: <Save size={14} />,
@@ -2317,6 +2473,14 @@ ${exportHtml}
           <Button loading={clipping} disabled={!clipValue.trim()} onClick={() => { setClipOpen(false); void clipUrl(clipValue); }}>{t('documentPad.import')}</Button>
         </div>
       </Dialog>
+      <SyncBlockDialog
+        open={syncDialog.open}
+        editId={syncDialog.editId}
+        workspaceId={currentTab?.workspaceId}
+        onClose={() => setSyncDialog({ open: false, editId: null })}
+        onInsert={insertSyncBlock}
+        onSaved={block => setSyncBlocks(prev => ({ ...prev, [block.id]: block }))}
+      />
       <Dialog open={templateOpen} onClose={() => setTemplateOpen(false)} title={t('documentPad.saveAsTemplate')}>
         <Input label={t('documentPad.templateName')} value={templateName} onChange={e => setTemplateName(e.target.value)} autoFocus />
         <div className="document-pad__dialog-actions">

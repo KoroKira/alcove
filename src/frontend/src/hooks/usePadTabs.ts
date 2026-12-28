@@ -43,7 +43,7 @@ export interface Tab {
     updatedAt: string;
     theme?: 'light' | 'dark';
     isScratch?: boolean;
-    padType?: 'canvas' | 'document' | 'kanban' | 'gantt' | 'latex' | 'database';
+    padType?: 'canvas' | 'document' | 'kanban' | 'gantt' | 'latex' | 'database' | 'sync_block';
     tags?: string[];
     folder?: string;
     // URL de la miniature affichée sur la carte Dashboard. Populée à
