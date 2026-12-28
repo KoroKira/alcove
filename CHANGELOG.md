@@ -18,6 +18,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Dated pad verification** (#465): an editor can attest a pad is
+  current, with a configurable expiry (30/90/180/365 days or none).
+  The status -- verified, expired, or needs review -- is derived
+  from the stored facts, so expiry needs no job; any content edit
+  (including through MCP) flips a verified pad to needs review,
+  with a bounded diff against the snapshot taken at verification
+  time. Dashboard cards carry a matte violet badge and the library
+  can be filtered by verification state; MCP and the v1 API read
+  the status but can never verify -- that gesture is human-only.
+
 - **Graph positions inside a theme** (#343): dragging a note in a
   theme view now keeps its place there -- on reload and on another
   device -- exactly like the whole-library graph already did. Each
