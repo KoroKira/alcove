@@ -23,6 +23,9 @@ class PadVersion(Base):
     PROTECTED_REASON_PREFIXES = (
         'mcp_', 'api_', 'archive_', 'pre-restore', 'agent:',
     )
+    # Verification snapshots (#465, reason ``verification``) are protected
+    # too: pads.verified_version_id points at them for the needs-review diff.
+    PROTECTED_REASONS = ('verification',)
 
     __tablename__ = 'pad_versions'
     __table_args__ = {'schema': 'pad_ws'}
@@ -57,10 +60,11 @@ class PadVersion(Base):
         )
         session.add(version)
         await session.flush()
-        protected = or_(*(
-            cls.snapshot_reason.startswith(prefix, autoescape=True)
-            for prefix in cls.PROTECTED_REASON_PREFIXES
-        ))
+        protected = or_(
+            *(cls.snapshot_reason.startswith(prefix, autoescape=True)
+              for prefix in cls.PROTECTED_REASON_PREFIXES),
+            cls.snapshot_reason.in_(cls.PROTECTED_REASONS),
+        )
         prunable = (cls.pad_id == pad_id) & ~protected
         count = (await session.execute(
             select(sa_func.count()).where(prunable))).scalar()

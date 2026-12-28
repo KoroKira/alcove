@@ -111,6 +111,14 @@ class PadStore(Base, BaseModel):
             "sharing_policy", text("updated_at DESC"), text("id DESC"),
             postgresql_where=text("deleted_at IS NULL"),
         ),
+        # Dated verification (#465): the verified/expired/needs-review
+        # search filter probes these two timestamps; partial on pads
+        # that were ever verified so the index stays tiny.
+        Index(
+            "ix_pads_verification_expiry",
+            "verification_expires_at", "verified_at",
+            postgresql_where=text("verified_at IS NOT NULL"),
+        ),
         Index(
             "ix_pads_owner_folder_updated_id",
             "owner_id", "folder", text("updated_at DESC"), text("id DESC"),
@@ -157,6 +165,33 @@ class PadStore(Base, BaseModel):
     # an MCP/API-token credential, "session" for a signed-in human.
     # NULL = unknown (pads predating the marking), never assumed human.
     created_via = Column(String(20), nullable=True, default=None)
+    # Dated verification (#465): a human editor attests the content
+    # is current, optionally until verification_expires_at. All NULL
+    # = never verified (legacy pads included), never backfilled.
+    # verified_version_id references the pad_versions snapshot taken
+    # at verification time (plain UUID, no FK: pad_versions already
+    # FKs pads, and a missing/pruned snapshot must degrade to "no
+    # reference", not block pad writes). verification_stale_at is
+    # stamped by the pads_verification_stale trigger below whenever
+    # `data` changes after verification: status becomes needs_review
+    # until a human re-verifies. Status itself is derived, never
+    # stored (application.pad_verification), so expiry needs no job.
+    verified_by_id = Column(
+        SQLUUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA_NAME}.users.id", ondelete="SET NULL"),
+        nullable=True, default=None,
+    )
+    verified_by_name = Column(String(200), nullable=True, default=None)
+    verified_at = Column(DateTime(timezone=True), nullable=True, default=None)
+    verification_expires_at = Column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
+    verified_version_id = Column(
+        SQLUUID(as_uuid=True), nullable=True, default=None
+    )
+    verification_stale_at = Column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
     # Dashboard preview projection, materialized (2026-12-19): the
     # first 1,200 chars of document content (leading whitespace
     # trimmed) and the first markdown / HTML image URL in the full
@@ -245,7 +280,8 @@ class PadStore(Base, BaseModel):
     # would both fail in async and invite loading the UserStore whose
     # pads collection must never be materialized implicitly.
     owner: Mapped["UserStore"] = relationship(
-        "UserStore", back_populates="pads", lazy="raise"
+        "UserStore", back_populates="pads", lazy="raise",
+        foreign_keys=[owner_id],  # verified_by_id (#465) is another FK to users
     )
 
     def __repr__(self) -> str:
@@ -557,6 +593,53 @@ _sa_event.listen(
     PadStore.__table__,
     "after_create",
     _DDL(_SEARCH_TEXT_COMPRESSION_SQL).execute_if(dialect="postgresql"),
+)
+
+
+# Verification staleness trigger (#465). Any content write -- REST,
+# MCP edit, canvas worker, API v1, restore -- flips a verified pad to
+# needs_review in the same statement, so no write path can forget to
+# invalidate. Only `data` counts: rename/tags/folder/theme are
+# metadata, the attested content is unchanged. A statement that also
+# moves verified_at (the verify action itself) is trusted as-is.
+# Declared as after_create DDL for fresh bootstraps; existing
+# databases get it from migration f465c0ffee021 (frozen copy there).
+# PostgreSQL only: SQLite harnesses exercise the derived-status logic
+# directly and stamp stale_at through the service helper in tests.
+_VERIFICATION_STALE_FUNCTION_SQL = r"""
+CREATE OR REPLACE FUNCTION pad_ws.pads_verification_stale() RETURNS trigger
+LANGUAGE plpgsql AS $func$
+BEGIN
+    IF OLD.verified_at IS NOT NULL
+       AND NEW.data IS DISTINCT FROM OLD.data
+       AND NEW.verified_at IS NOT DISTINCT FROM OLD.verified_at THEN
+        NEW.verification_stale_at := now();
+    END IF;
+    RETURN NEW;
+END;
+$func$
+"""
+
+_sa_event.listen(
+    PadStore.__table__,
+    "after_create",
+    _DDL(_VERIFICATION_STALE_FUNCTION_SQL).execute_if(dialect="postgresql"),
+)
+_sa_event.listen(
+    PadStore.__table__,
+    "after_create",
+    _DDL(
+        "DROP TRIGGER IF EXISTS pads_verification_stale ON pad_ws.pads"
+    ).execute_if(dialect="postgresql"),
+)
+_sa_event.listen(
+    PadStore.__table__,
+    "after_create",
+    _DDL(
+        "CREATE TRIGGER pads_verification_stale "
+        "BEFORE UPDATE OF data ON pad_ws.pads "
+        "FOR EACH ROW EXECUTE FUNCTION pad_ws.pads_verification_stale()"
+    ).execute_if(dialect="postgresql"),
 )
 
 

@@ -137,6 +137,8 @@ class SearchResultDict(TypedDict):
     pad_id: str
     pad_name: str
     name_match: bool
+    # Dated verification (#465) derived status, always present.
+    verification_status: str
     matches: List[SearchMatchDict]
 
 
@@ -195,6 +197,7 @@ def pad_summary(pad: Union[Pad, PadStore]) -> PadSummaryDict:
         "source_transform": raw.get("source_transform"),
         "ingested_at": raw.get("ingested_at"),
         "created_via": raw.get("created_via"),
+        "verification": raw.get("verification"),
         "workspace_id": raw.get("workspace_id"),
     }
 
@@ -1235,6 +1238,7 @@ class PadQueryService:
         title_query=None,
         title_exact=None,
         pad_ids=None,
+        verification=None,
     ) -> list:
         conditions = []
         if workspace_id is not None:
@@ -1273,6 +1277,10 @@ class PadQueryService:
             )
         if pad_ids is not None:
             conditions.append(PadStore.id.in_(pad_ids))
+        if verification is not None:
+            from application.pad_verification import verification_condition
+
+            conditions.append(verification_condition(verification))
         return conditions
 
     @staticmethod
@@ -1402,6 +1410,7 @@ class PadQueryService:
         title_query: Optional[str] = None,
         title_exact: Optional[str] = None,
         pad_ids: Optional[List[UUID]] = None,
+        verification: Optional[str] = None,
         sort: str = "updated",
         cursor: Optional[list] = None,
         limit: int = 100,
@@ -1456,6 +1465,11 @@ class PadQueryService:
                     PadStore.source_transform,
                     PadStore.ingested_at,
                     PadStore.created_via,
+                    PadStore.verified_by_name,
+                    PadStore.verified_at,
+                    PadStore.verification_expires_at,
+                    PadStore.verified_version_id,
+                    PadStore.verification_stale_at,
                     PadStore.workspace_id,
                 )
                 .where(PadStore.deleted_at.is_(None), condition, *filters)
@@ -1736,6 +1750,7 @@ class PadQueryService:
         query: str,
         limit: int = 50,
         workspace_id: Optional[UUID] = None,
+        verification: Optional[str] = None,
     ) -> List[SearchResultDict]:
         """Substring search, results identical to the legacy full scan.
 
@@ -1779,11 +1794,13 @@ class PadQueryService:
         if not prefilter_safe(query):
             async with _search_unsafe_semaphore:
                 return await self._search_unsafe(
-                    user_id, query, limit, workspace_id
+                    user_id, query, limit, workspace_id, verification
                 )
 
         readable = and_(
-            self.readable_filter(user_id, workspace_id),
+            self._readable_with_verification(
+                user_id, workspace_id, verification
+            ),
             not_sync_block_condition(),
         )
         if await self._search_text_materialized():
@@ -1931,7 +1948,20 @@ class PadQueryService:
             candidate_batch_size=SEARCH_DENSE_BATCH_SIZE,
         )
 
-    async def _search_unsafe(self, user_id, query, limit, workspace_id):
+    def _readable_with_verification(self, user_id, workspace_id, verification):
+        """Readable boundary, optionally narrowed to a verification
+        status (#465). The status condition is a plain AND on the
+        readable filter, so every search path keeps its bounds and
+        a pad the caller cannot read can never match through it."""
+        readable = self.readable_filter(user_id, workspace_id)
+        if verification is None:
+            return readable
+        from application.pad_verification import verification_condition
+
+        return and_(readable, verification_condition(verification))
+
+    async def _search_unsafe(self, user_id, query, limit, workspace_id,
+                             verification=None):
         """Bounded path for queries the trigram prefilter cannot prove.
 
         Candidate ids come from a search_text fragment prefilter
@@ -1951,7 +1981,9 @@ class PadQueryService:
         unchanged from the previous full-candidate-list version.
         """
         readable = and_(
-            self.readable_filter(user_id, workspace_id),
+            self._readable_with_verification(
+                user_id, workspace_id, verification
+            ),
             not_sync_block_condition(),
         )
         fragments = unsafe_prefilter_fragments(query)
@@ -2015,6 +2047,9 @@ class PadQueryService:
                     PadStore.id,
                     PadStore.display_name,
                     PadStore.pad_type,
+                    PadStore.verified_at,
+                    PadStore.verification_expires_at,
+                    PadStore.verification_stale_at,
                     case(
                         (and_(
                             PadStore.pad_type == "document",
@@ -2035,6 +2070,9 @@ class PadQueryService:
                     id=row.id,
                     display_name=row.display_name,
                     pad_type=row.pad_type,
+                    verified_at=row.verified_at,
+                    verification_expires_at=row.verification_expires_at,
+                    verification_stale_at=row.verification_stale_at,
                     data=({"content": row.content}
                           if row.pad_type == "document" else row.data),
                 )
@@ -2055,6 +2093,8 @@ class PadQueryService:
 
     @staticmethod
     def _verify_search_candidates(stores, query, limit):
+        from application.pad_verification import verification_status
+
         results = []
         for store in stores:
             pad_type = getattr(store, "pad_type", "canvas") or "canvas"
@@ -2066,6 +2106,7 @@ class PadQueryService:
                 "pad_id": str(store.id),
                 "pad_name": store.display_name,
                 "name_match": name_match,
+                "verification_status": verification_status(store),
                 "matches": matches,
             })
             if len(results) >= limit:

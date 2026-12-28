@@ -664,6 +664,7 @@ pads accessible to you.
 | ----------- | ------------------------------------------------ |
 | `q`         | Required, max 200 chars. Queries under 2 characters (after trimming) return `[]`. Case-insensitive substring match. |
 | `limit`     | Optional, 1–100, default 50.                     |
+| `verification` | Optional: `verified`, `expired` or `needs_review` — only pads whose dated verification (#465) is in that state. Each result carries `verification_status`. Read-only: verifying a pad is a human gesture in the app, no API token can do it. |
 
 ```bash
 curl -s "$ALCOVE_BASE_URL/api/v1/search?q=capteur&limit=10" \

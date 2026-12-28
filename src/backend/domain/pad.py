@@ -35,6 +35,7 @@ class PadSummaryDict(TypedDict):
     source_transform: Optional[str]
     ingested_at: Optional[str]
     created_via: Optional[str]
+    verification: Optional[dict]
     workspace_id: NotRequired[Optional[str]]
 
 
@@ -85,6 +86,11 @@ class Pad:
         ingested_at: Optional[datetime] = None,
         created_via: Optional[str] = None,
         workspace_id: Optional[UUID] = None,
+        verified_by_name: Optional[str] = None,
+        verified_at: Optional[datetime] = None,
+        verification_expires_at: Optional[datetime] = None,
+        verified_version_id: Optional[UUID] = None,
+        verification_stale_at: Optional[datetime] = None,
     ):
         self.id = id
         self.owner_id = owner_id
@@ -114,6 +120,17 @@ class Pad:
         self.created_via = created_via or None
         # #62 strict: the pad's single home workspace.
         self.workspace_id = workspace_id
+        # Dated verification (#465) facts, read-only here: written
+        # only by application.pad_verification targeted UPDATEs and
+        # the staleness trigger, never by save() -- a Redis-loaded
+        # Pad carries None and must not erase a verification. The
+        # authoritative read is the DB row (index page / verification
+        # endpoint), like provenance above.
+        self.verified_by_name = verified_by_name or None
+        self.verified_at = verified_at
+        self.verification_expires_at = verification_expires_at
+        self.verified_version_id = verified_version_id
+        self.verification_stale_at = verification_stale_at
 
     @classmethod
     async def create(
@@ -298,6 +315,11 @@ class Pad:
             ingested_at=getattr(store, 'ingested_at', None),
             created_via=getattr(store, 'created_via', None) or None,
             workspace_id=getattr(store, 'workspace_id', None),
+            verified_by_name=getattr(store, 'verified_by_name', None) or None,
+            verified_at=getattr(store, 'verified_at', None),
+            verification_expires_at=getattr(store, 'verification_expires_at', None),
+            verified_version_id=getattr(store, 'verified_version_id', None),
+            verification_stale_at=getattr(store, 'verification_stale_at', None),
         )
 
     async def save(self, session: AsyncSession) -> 'Pad':
@@ -325,7 +347,10 @@ class Pad:
         fresh = Pad.from_store(self._store, self._redis)
         for field in ("updated_at", "display_name", "sharing_policy", "whitelist",
                       "theme", "is_scratch", "pad_type", "tags", "folder",
-                      "workspace_id", "created_via", "thumbnail_url", "source_url"):
+                      "workspace_id", "created_via", "thumbnail_url", "source_url",
+                      "verified_by_name", "verified_at",
+                      "verification_expires_at", "verified_version_id",
+                      "verification_stale_at"):
             setattr(self, field, getattr(fresh, field))
 
         await self.cache()
