@@ -56,7 +56,12 @@ def owner_pads_projection_stmt(owner_id, workspace_id=None,
             PadStore.source_url,
             PadStore.updated_at,
         )
-        .where(PadStore.owner_id == owner_id, PadStore.deleted_at.is_(None))
+        .where(
+            PadStore.owner_id == owner_id,
+            PadStore.deleted_at.is_(None),
+            # #464: sync-block sources are not library pads.
+            PadStore.pad_type.is_distinct_from("sync_block"),
+        )
     )
     if workspace_id is not None:
         stmt = stmt.where(PadStore.workspace_id == workspace_id)

@@ -57,6 +57,10 @@ EXAMPLES = {
         "groupBy": None,
     },
     "dashboard": {"widgets": [{"id": "w-1", "type": "heatmap"}], "layout": None},
+    "sync_block": {
+        "content": "Texte partagé [[lien]]", "format": "markdown",
+        "sync_block": {"version": 1},
+    },
 }
 
 

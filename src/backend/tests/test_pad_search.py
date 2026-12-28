@@ -114,7 +114,12 @@ def test_reunion_sql_title_and_content_candidates():
     from application.pads import PadQueryService
     from database.models.pad_model import PadStore
 
-    title, = PadQueryService._page_filters(None, title_query='réunion')
+    # _page_filters also carries the sync-block library exclusion
+    # (#464); the title candidate filter is the fold_chunk_text one.
+    title = next(
+        f for f in PadQueryService._page_filters(None, title_query='réunion')
+        if 'fold_chunk_text' in str(f)
+    )
     assert 'fold_chunk_text' in str(title)
     condition = PadQueryService._search_like('reunion', PadStore.search_text, PadStore.display_name)
     patterns = list(condition.compile().params.values())

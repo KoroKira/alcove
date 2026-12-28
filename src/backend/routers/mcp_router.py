@@ -1395,10 +1395,15 @@ async def _search_candidates(
     chunk). Same scores, O(batch) memory; the scan stays O(library)
     CPU/transfer, which is why it remains a fallback.
     """
-    from application.pads import PadQueryService
+    from application.pads import PadQueryService, not_sync_block_condition
     from services.hybrid_search import PadCandidate
 
-    readable = [PadQueryService.readable_filter(user_id), *filters]
+    # #464: sync-block sources never surface in MCP search.
+    readable = [
+        PadQueryService.readable_filter(user_id),
+        not_sync_block_condition(),
+        *filters,
+    ]
     pads = (await session.execute(
         sa_select(PadStore.id, PadStore.display_name, PadStore.folder, PadStore.tags).where(*readable)
     )).all()
@@ -1796,7 +1801,7 @@ async def _tool_list_recent(
 ) -> ListRecentResult:
     limit = int(args.get("limit") or 20)
     limit = max(1, min(100, limit))
-    from application.pads import PadQueryService
+    from application.pads import PadQueryService, not_sync_block_condition
     scope = await _workspace_scope(args, user_id, session, bound_workspace_id)
     stmt = (
         sa_select(
@@ -1804,7 +1809,10 @@ async def _tool_list_recent(
             PadStore.tags, PadStore.updated_at, PadStore.source_url, PadStore.folder,
             PadStore.workspace_id,
         )
-        .where(PadQueryService.readable_filter(user_id, scope))
+        .where(
+            PadQueryService.readable_filter(user_id, scope),
+            not_sync_block_condition(),
+        )
         .order_by(PadStore.updated_at.desc())
         .limit(limit)
     )
@@ -1831,9 +1839,12 @@ async def _tool_list_pads(
     bound_workspace_id: Optional[UUID] = None,
 ) -> ListPadsResult:
     from sqlalchemy import func
-    from application.pads import PadQueryService
+    from application.pads import PadQueryService, not_sync_block_condition
     scope = await _workspace_scope(args, user_id, session, bound_workspace_id)
-    conditions = [PadQueryService.readable_filter(user_id, scope)]
+    conditions = [
+        PadQueryService.readable_filter(user_id, scope),
+        not_sync_block_condition(),
+    ]
     if "folder" in args:
         conditions.append(PadStore.folder == args["folder"])
     if "tag" in args:
@@ -1879,13 +1890,14 @@ async def _tool_workspace_overview(
     """
     from sqlalchemy import func
 
-    from application.pads import PadQueryService
+    from application.pads import PadQueryService, not_sync_block_condition
 
     scope = await _workspace_scope(args, user_id, session, bound_workspace_id)
     # Only the aggregated columns: selecting the entity would drag
     # ``data`` through the subquery for a counter.
     base = sa_select(PadStore.pad_type, PadStore.folder, PadStore.tags).where(
-        PadQueryService.readable_filter(user_id, scope)
+        PadQueryService.readable_filter(user_id, scope),
+        not_sync_block_condition(),
     ).subquery()
 
     type_value = func.coalesce(

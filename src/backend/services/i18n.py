@@ -844,6 +844,27 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
     "Redirection HTTP invalide": {"en": "Invalid HTTP redirect", "es": "Redirección HTTP no válida"},
     "Trop de redirections HTTP": {"en": "Too many HTTP redirects", "es": "Demasiadas redirecciones HTTP"},
     "En-tête de requête invalide": {"en": "Invalid request header", "es": "Cabecera de solicitud no válida"},
+    # Synchronized blocks (#464)
+    "title must contain between 1 and 100 characters": {
+        "fr": "Le titre doit contenir entre 1 et 100 caractères",
+        "es": "El título debe tener entre 1 y 100 caracteres",
+    },
+    "a sync block cannot embed itself": {
+        "fr": "Un bloc synchronisé ne peut pas s'embarquer lui-même",
+        "es": "Un bloque sincronizado no puede incrustarse a sí mismo",
+    },
+    "Sync block not found": {
+        "fr": "Bloc synchronisé introuvable",
+        "es": "Bloque sincronizado no encontrado",
+    },
+    "Not authorized to write this sync block": {
+        "fr": "Tu n'es pas autorisé à modifier ce bloc synchronisé",
+        "es": "No tienes permiso para modificar este bloque sincronizado",
+    },
+    "The sync block was modified by another session": {
+        "fr": "Le bloc synchronisé a été modifié par une autre session",
+        "es": "El bloque sincronizado fue modificado por otra sesión",
+    },
 }
 
 # Frequent f-string shapes: (anchored regex, {locale: replacement}).
@@ -998,6 +1019,14 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
     (re.compile(r"(?s)^Encodage de réponse non géré : (.+)$"), {
         "en": r"Unsupported response encoding: \g<1>",
         "es": r"Codificación de respuesta no admitida: \g<1>",
+    }),
+    (re.compile(r"(?s)^sync block content exceeds (.+) characters$"), {
+        "fr": r"Le contenu du bloc synchronisé dépasse \g<1> caractères",
+        "es": r"El contenido del bloque sincronizado supera los \g<1> caracteres",
+    }),
+    (re.compile(r"(?s)^at most (.+) sync blocks per resolve$"), {
+        "fr": r"\g<1> blocs synchronisés au plus par résolution",
+        "es": r"Máximo \g<1> bloques sincronizados por resolución",
     }),
 ]
 

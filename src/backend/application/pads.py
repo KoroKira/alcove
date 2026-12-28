@@ -27,7 +27,7 @@ from application.principal import Principal
 from database.models import FolderMemberStore, PadMemberStore, PadStore
 from database.pad_serialization import serialize_pad
 from domain.pad import Pad, PadSummaryDict
-from domain.pad_schema import PadContent, note_legacy_deviation
+from domain.pad_schema import SYNC_BLOCK_PAD_TYPE, PadContent, note_legacy_deviation
 from domain.user import User
 from domain.folder_names import normalize_folder_names
 from services.hybrid_search import accent_like_patterns, accent_regex, fold
@@ -38,6 +38,20 @@ from services.pad_search import (
     prefilter_safe,
     unsafe_prefilter_fragments,
 )
+
+def not_sync_block_condition():
+    """Library surfaces never list sync-block sources (#464).
+
+    They are reusable fragments embedded by reference, not pads in the
+    library: index, previews, graph, themes, counters and search all
+    exclude them. Explicit ``pad_type="sync_block"`` listings and the
+    dedicated sync-block endpoints remain the way to reach them.
+    """
+    return or_(
+        PadStore.pad_type.is_(None),
+        PadStore.pad_type != SYNC_BLOCK_PAD_TYPE,
+    )
+
 
 # Common-word search bounds (2026-12-19). The materialized
 # search_text candidate probe is attempted with a statement timeout:
@@ -196,7 +210,7 @@ def pad_content(pad: Pad, user_id: UUID) -> PadContent:
     updated_at = pad.updated_at.isoformat() if pad.updated_at else None
     raw = deepcopy(pad.data if isinstance(pad.data, dict) else {})
 
-    if pad.pad_type == "document":
+    if pad.pad_type in ("document", SYNC_BLOCK_PAD_TYPE):
         result = {
             "content": raw.get("content", ""),
             "format": raw.get("format", "markdown"),
@@ -466,6 +480,8 @@ class PadQueryService:
         )
         if pad_type is not None:
             stmt = stmt.where(PadStore.pad_type == pad_type)
+        else:
+            stmt = stmt.where(not_sync_block_condition())
         if not include_data:
             # Metadata-only listing (pad list / dashboard): never drag
             # the content column along. Measured 2026-12-18 on the
@@ -576,7 +592,10 @@ class PadQueryService:
                 # to the client as a cover, see services.pad_cover).
                 PadStore.source_url,
             )
-            .where(self.readable_filter(user_id, workspace_id))
+            .where(
+                self.readable_filter(user_id, workspace_id),
+                not_sync_block_condition(),
+            )
             .order_by(PadStore.created_at)
         )
         if pad_ids is not None:
@@ -658,6 +677,7 @@ class PadQueryService:
                 .where(
                     self.readable_filter(user_id, workspace_id),
                     or_(PadStore.pad_type.is_(None), PadStore.pad_type != "document"),
+                    not_sync_block_condition(),
                 )
                 .order_by(PadStore.created_at, PadStore.id)
                 .limit(batch)
@@ -749,6 +769,7 @@ class PadQueryService:
                     PadStore.tags if kind == "tag" else PadStore.content_terms
                 )
                 stmt = stmt.where(label == any_(column))
+        stmt = stmt.where(not_sync_block_condition())
         stmt = stmt.order_by(PadStore.created_at, PadStore.id)
         if limit is not None:
             # Bounded graph (scale lot 2026-12-19): the caller asks
@@ -822,8 +843,9 @@ class PadQueryService:
         cap = max(1, min(cap, 96))
         base = self._readable_theme_base(
             user_id,
-            [PadStore.workspace_id == workspace_id]
-            if workspace_id is not None else [],
+            [not_sync_block_condition()]
+            + ([PadStore.workspace_id == workspace_id]
+               if workspace_id is not None else []),
         )
 
         def _empty(column):
@@ -914,8 +936,9 @@ class PadQueryService:
             column = PadStore.tags if kind == "tag" else PadStore.content_terms
             readable_ids = self._readable_ids_union(
                 user_id,
-                [PadStore.workspace_id == workspace_id]
-                if workspace_id is not None else [],
+                [not_sync_block_condition()]
+                + ([PadStore.workspace_id == workspace_id]
+                   if workspace_id is not None else []),
             )
             stmt = (
                 select(func.count())
@@ -1224,6 +1247,8 @@ class PadQueryService:
             conditions.append(PadStore.folder == folder)
         if pad_type is not None:
             conditions.append(PadStore.pad_type == pad_type)
+        else:
+            conditions.append(not_sync_block_condition())
         if tag is not None:
             conditions.append(PadStore.tags.any(tag))
         if status == "saved":
@@ -1538,8 +1563,9 @@ class PadQueryService:
         cap = max(1, min(cap, 1000))
         readable_ids = self._readable_ids_union(
             user_id,
-            [PadStore.workspace_id == workspace_id]
-            if workspace_id is not None else [],
+            [not_sync_block_condition()]
+            + ([PadStore.workspace_id == workspace_id]
+               if workspace_id is not None else []),
         )
         # Only the aggregated columns: selecting the entity would
         # drag ``data`` through the subquery for a counter.
@@ -1756,7 +1782,10 @@ class PadQueryService:
                     user_id, query, limit, workspace_id
                 )
 
-        readable = self.readable_filter(user_id, workspace_id)
+        readable = and_(
+            self.readable_filter(user_id, workspace_id),
+            not_sync_block_condition(),
+        )
         if await self._search_text_materialized():
             return await self._search_materialized(
                 readable, query, limit
@@ -1921,7 +1950,10 @@ class PadQueryService:
         Ordering, match_pad() verification and the limit cut are
         unchanged from the previous full-candidate-list version.
         """
-        readable = self.readable_filter(user_id, workspace_id)
+        readable = and_(
+            self.readable_filter(user_id, workspace_id),
+            not_sync_block_condition(),
+        )
         fragments = unsafe_prefilter_fragments(query)
         condition = None
         if fragments:

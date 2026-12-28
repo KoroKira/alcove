@@ -25,6 +25,12 @@ def extract_text_from_pad(pad: PadStore) -> str:
     if not isinstance(data, dict):
         return ""
 
+    if pad_type == "sync_block":
+        # #464: a synced-block source is not a library pad; its text
+        # must never enter RAG chunks, content terms or MCP search.
+        # Hosts embed it by reference and resolve it with the source
+        # pad's own rights (application.sync_blocks).
+        return ""
     if pad_type == "document":
         return _text(data.get("content"))
     if pad_type == "latex":

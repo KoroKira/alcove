@@ -307,7 +307,10 @@ function AppInner() {
   // Derived pad-mode flags — declared here (before the canvas effect below) so
   // that effect can reference `isDocumentMode` without a temporal-dead-zone error.
   const selectedTab = tabs.find(t => t.id === selectedTabId);
-  const isDocumentMode = selectedTab?.padType === 'document';
+  // A sync-block source (#464) is not a library pad, but if one is
+  // ever selected directly it opens as the markdown document it is.
+  const isDocumentMode = selectedTab?.padType === 'document'
+    || selectedTab?.padType === 'sync_block';
   const isKanbanMode = selectedTab?.padType === 'kanban';
   const isGanttMode = selectedTab?.padType === 'gantt';
   const isLatexMode = selectedTab?.padType === 'latex';

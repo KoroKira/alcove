@@ -18,6 +18,10 @@ _HEADER = re.compile(
 
 def match_pad(pad_type: str, data, display_name: str, query: str):
     """Return a title/content match and small excerpts for one pad."""
+    if pad_type == "sync_block":
+        # #464: synced-block sources are excluded from search whole,
+        # title included (they are fragments, not library pads).
+        return None
     data = data if isinstance(data, dict) else {}
     needle = re.compile(accent_regex(fold(query)), re.IGNORECASE)
     matches = []

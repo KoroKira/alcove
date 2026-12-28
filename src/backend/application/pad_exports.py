@@ -194,7 +194,7 @@ class _ExportBuilder:
             envelope, ensure_ascii=False, indent=2, allow_nan=False
         )
 
-        if pad_type in {"document", "latex"}:
+        if pad_type in {"document", "latex", "sync_block"}:
             is_latex = pad_type == "latex" or format_name == "latex"
             extension = ".tex" if is_latex else ".md"
             if isinstance(data, dict):
