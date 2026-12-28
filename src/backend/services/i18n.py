@@ -431,6 +431,30 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "fr": "If-Match est requis pour modifier un pad",
         "es": "Se requiere If-Match para modificar un pad",
     },
+    "If-Match is required to archive a pad": {
+        "fr": "If-Match est requis pour archiver un pad",
+        "es": "Se requiere If-Match para archivar un pad",
+    },
+    "Only the pad owner can archive this pad": {
+        "fr": "Seul le propriétaire peut archiver ce pad",
+        "es": "Solo el propietario puede archivar este pad",
+    },
+    "Pad history is restricted to the owner and admins": {
+        "fr": "L'historique du pad est réservé au propriétaire et aux admins",
+        "es": "El historial del pad está reservado al propietario y a los administradores",
+    },
+    "Pad not found in archive": {
+        "fr": "Pad introuvable dans l'archive",
+        "es": "Pad no encontrado en el archivo",
+    },
+    "Version not found": {
+        "fr": "Version introuvable",
+        "es": "Versión no encontrada",
+    },
+    "This version has no restorable data": {
+        "fr": "Cette version n'a pas de données restaurables",
+        "es": "Esta versión no tiene datos restaurables",
+    },
     "Pad is not a Markdown document pad": {
         "fr": "Ce pad n'est pas un document Markdown",
         "es": "Este pad no es un documento Markdown",

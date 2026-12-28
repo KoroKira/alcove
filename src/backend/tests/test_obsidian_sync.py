@@ -97,7 +97,7 @@ class FakeWrites:
     def __init__(self):
         self.calls = []
 
-    async def update_data(self, principal, pad_id, data, expected_updated_at):
+    async def update_data(self, principal, pad_id, data, expected_updated_at, **kwargs):
         self.calls.append((principal, pad_id, data, expected_updated_at))
         return {"ok": True, "pad_id": str(pad_id),
                 "updated_at": "2026-12-15T09:00:00+00:00"}, False

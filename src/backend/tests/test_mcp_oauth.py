@@ -158,7 +158,8 @@ def test_oauth_read_catalog_and_write_denial(configured, monkeypatch):
     assert {item["name"] for item in tools} == {
         "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview",
         "review_queue", "similar_pads", "daily_digest", "read_pad_comments",
-        "list_workspaces", "check_proposal",
+        "list_workspaces", "check_proposal", "list_pad_versions",
+        "read_pad_version", "list_pad_sharing",
     }
     assert all(item["securitySchemes"] == [{"type": "oauth2", "scopes": ["alcove:read"]}] for item in tools)
     response = api.post("/mcp", headers=headers, json={"jsonrpc": "2.0", "id": 2, "method": "tools/call",

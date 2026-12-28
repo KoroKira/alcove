@@ -261,8 +261,8 @@ document fails CI. `session` means interactive browser session only
 | PATCH | `/api/v1/pads/{pad_id}` | `pads:write` |
 | POST | `/api/v1/pads/{pad_id}/archive` | `pads:write` |
 | POST | `/api/v1/pads/{pad_id}/restore-archive` | `pads:write` |
-| GET | `/api/v1/pads/{pad_id}/versions` | `pads:read` (owner/admin) |
-| GET | `/api/v1/pads/{pad_id}/versions/{version_id}` | `pads:read` (owner/admin) |
+| GET | `/api/v1/pads/{pad_id}/versions` | `pads:read` |
+| GET | `/api/v1/pads/{pad_id}/versions/{version_id}` | `pads:read` |
 | POST | `/api/v1/pads/{pad_id}/versions/{version_id}/restore` | `pads:write` |
 | GET | `/api/v1/pads/{pad_id}/members` | `pads:share` |
 | PUT | `/api/v1/pads/{pad_id}/members/{user_id}` | `pads:share` |
@@ -458,6 +458,28 @@ Rename is `PATCH /api/v1/pads/{pad_id}` with `{"display_name": "…"}`.
 Sharing visibility/revocation: `GET/PUT/DELETE …/members`,
 `PUT …/sharing`, `GET/POST …/share-links`,
 `DELETE /api/v1/share-links/{link_id}` (scope `pads:share`).
+
+### POST /api/v1/pads/{pad_id}/archive
+
+Owner only, `If-Match` required, body `{"confirm": true, "reason": "…"}`.
+Tombstone to trash; see History above.
+
+### POST /api/v1/pads/{pad_id}/restore-archive
+
+Owner only, body `{"confirm": true}`; content/history untouched.
+
+### GET /api/v1/pads/{pad_id}/versions
+
+Owner/admin only; immutable history metadata, newest first.
+
+### GET /api/v1/pads/{pad_id}/versions/{version_id}
+
+Owner/admin only; full historical data.
+
+### POST /api/v1/pads/{pad_id}/versions/{version_id}/restore
+
+`If-Match` required, body `{"confirm": true, "reason": "…"}`; current
+state is snapshotted first (`pre-restore`).
 
 ### PATCH /api/v1/pads/{pad_id}
 
