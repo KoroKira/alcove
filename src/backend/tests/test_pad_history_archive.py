@@ -282,3 +282,11 @@ async def test_rename_and_sharing_visibility_revocation(integration_session):
     with pytest.raises(ValueError, match="not found"):
         await mcp._tool_read_pad({"pad_id": str(pad.id)}, viewer,
                                  integration_session)
+
+
+def test_if_match_accepts_weak_etag_from_proxies():
+    from api.v1.router import _if_match
+    expected = datetime(2026, 12, 28, 10, 22, 2, tzinfo=timezone.utc)
+    assert _if_match('"2026-12-28T10:22:02+00:00"') == expected
+    assert _if_match('W/"2026-12-28T10:22:02+00:00"') == expected
+    assert _if_match("2026-12-28T10:22:02Z") == expected
