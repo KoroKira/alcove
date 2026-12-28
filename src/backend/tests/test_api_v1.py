@@ -48,7 +48,7 @@ class FakeService:
     async def get_pad_content(self, pad_id, user_id, workspace_id=None):
         raise PermissionDeniedError("Not authorized to access this pad")
 
-    async def search(self, user_id, query, limit=50, workspace_id=None):
+    async def search(self, user_id, query, limit=50, workspace_id=None, verification=None):
         return [{"pad_id": "pad-1", "pad_name": "Notes", "name_match": True, "matches": []}]
 
 

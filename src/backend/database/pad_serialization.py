@@ -47,7 +47,7 @@ class SerializedPad(TypedDict):
     created_via: Optional[str]
     # Dated verification (#465): derived status object, or None when
     # never verified. See application.pad_verification.
-    verification: Optional[dict]
+    verification: NotRequired[Optional[dict]]
     workspace_id: NotRequired[Optional[str]]
     data: NotRequired[Optional[JsonValue]]
     whitelist: NotRequired[List[str]]

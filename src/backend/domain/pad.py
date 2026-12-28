@@ -35,7 +35,9 @@ class PadSummaryDict(TypedDict):
     source_transform: Optional[str]
     ingested_at: Optional[str]
     created_via: Optional[str]
-    verification: Optional[dict]
+    # NotRequired: serialize_pad always emits it, manual PadDict
+    # constructors (template clone) may omit it = never verified.
+    verification: NotRequired[Optional[dict]]
     workspace_id: NotRequired[Optional[str]]
 
 

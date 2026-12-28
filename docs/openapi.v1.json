@@ -1840,6 +1840,27 @@
               ],
               "title": "Workspace Id"
             }
+          },
+          {
+            "name": "verification",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "verified",
+                    "expired",
+                    "needs_review"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Verification"
+            }
           }
         ],
         "responses": {
@@ -4239,6 +4260,16 @@
             ],
             "title": "Created Via"
           },
+          "verification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PadVerification"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "workspace_id": {
             "anyOf": [
               {
@@ -4259,6 +4290,81 @@
           "display_name"
         ],
         "title": "PadSummary"
+      },
+      "PadVerification": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "expired",
+              "needs_review"
+            ],
+            "title": "Status"
+          },
+          "verified_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By Name"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "stale_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale At"
+          },
+          "verified_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified Version Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "PadVerification",
+        "description": "Dated verification (#465), derived status; read-only on v1:\nverifying is a human session gesture, never an API-token one."
       },
       "PadVersionSummary": {
         "properties": {
@@ -4370,6 +4476,17 @@
           "name_match": {
             "type": "boolean",
             "title": "Name Match"
+          },
+          "verification_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Status"
           },
           "matches": {
             "items": {
