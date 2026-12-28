@@ -384,12 +384,12 @@ def test_migration_f98c_idempotent_sqlite():
     from sqlalchemy import create_engine, inspect, text as sa_text
 
     path = (Path(__file__).resolve().parents[1] / "migrations" / "versions"
-            / "f98c0ffee021_pad_attachment_chunks.py")
+            / "f466c0ffee022_pad_attachment_chunks.py")
     spec = importlib.util.spec_from_file_location("mig_f98c", path)
     mig = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mig)
-    assert mig.revision == "f98c0ffee021"
-    assert mig.down_revision == "f97c0ffee020"
+    assert mig.revision == "f466c0ffee022"
+    assert mig.down_revision == "f465c0ffee021"
 
     engine = create_engine("sqlite://")
     with engine.begin() as conn:

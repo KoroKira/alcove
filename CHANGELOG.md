@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   time. Dashboard cards carry a matte violet badge and the library
   can be filtered by verification state; MCP and the v1 API read
   the status but can never verify -- that gesture is human-only.
+- **Attachment search** (#466): the command palette now searches
+  inside PDF/DOCX attachments embedded in pads and shows each hit
+  with its citation (PDF page, DOCX section) and parent pad.
+  Extraction is local and bounded; a hit is visible exactly when
+  its parent pad is. See docs/ATTACHMENT_SEARCH.md.
 
 - **Graph positions inside a theme** (#343): dragging a note in a
   theme view now keeps its place there -- on reload and on another

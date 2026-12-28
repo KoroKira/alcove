@@ -35,7 +35,7 @@ class PadAttachmentChunkStore(Base):
         # Accent-folded substring search: pg_trgm GIN on the folded
         # text, same pattern as pads.search_text. Declared here so a
         # fresh create_all bootstrap gets it; migration
-        # f98c0ffee021 builds it on existing databases.
+        # f466c0ffee022 builds it on existing databases.
         Index(
             "ix_pad_attachment_chunks_folded_trgm",
             "text_folded",

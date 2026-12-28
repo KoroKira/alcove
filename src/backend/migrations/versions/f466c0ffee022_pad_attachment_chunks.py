@@ -1,7 +1,7 @@
 """Attachment search chunks: extracted PDF/DOCX text per pad (#466).
 
-Revision ID: f98c0ffee021
-Revises: f97c0ffee020
+Revision ID: f466c0ffee022
+Revises: f465c0ffee021
 
 One row per bounded chunk of an embedded PDF/DOCX attachment, tied
 to its parent pad (FK CASCADE). Search joins pads and applies the
@@ -20,8 +20,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-revision: str = "f98c0ffee021"
-down_revision: Union[str, Sequence[str], None] = "f97c0ffee020"
+revision: str = "f466c0ffee022"
+down_revision: Union[str, Sequence[str], None] = "f465c0ffee021"
 branch_labels = None
 depends_on = None
 

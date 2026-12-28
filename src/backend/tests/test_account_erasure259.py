@@ -28,7 +28,8 @@ from database.models import (
     IdempotencyRecordStore,
     InvitationRequestStore,
     InvitationStore, McpApiKey, NotificationPreferenceStore,
-    NotificationStore, PadCommentStore, PadEmbedding, PadMemberStore,
+    NotificationStore, PadAttachmentChunkStore, PadCommentStore,
+    PadEmbedding, PadMemberStore,
     PadVersion, ReviewEventStore, ShareLinkStore, WebhookDeliveryStore,
     WebhookStore, WorkspaceMemberStore, WorkspaceStore,
 )
@@ -57,7 +58,8 @@ PAD_COLS = (
 )
 LOOSE_MODELS = [
     WorkspaceStore, WorkspaceMemberStore, PadMemberStore, PadVersion,
-    PadEmbedding, PadCommentStore, ShareLinkStore, FolderMemberStore,
+    PadEmbedding, PadAttachmentChunkStore, PadCommentStore,
+    ShareLinkStore, FolderMemberStore,
     ApiTokenStore, McpApiKey, WebhookStore, WebhookDeliveryStore,
     NotificationStore, NotificationPreferenceStore, AIConversation,
     FlashcardStore, ReviewEventStore, IdempotencyRecordStore,
