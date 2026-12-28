@@ -24,6 +24,16 @@ MAX_CITATIONS = 5
 MAX_EXCERPT_CHARS = 320
 MIN_COVERAGE = 0.5
 MAX_ATTACHMENT_TERMS = 6
+# Question words carry no topic: counting "quel" toward coverage let
+# a stranger's unrelated pads answer a question whose distinctive
+# term they never contained (dummy proof 2026-12-28). They are
+# dropped before retrieval; long terms (>= 8 chars, identifiers,
+# names) become anchors a citation must actually contain.
+_QUESTION_WORDS = frozenset(
+    "quel quelle quels quelles comment pourquoi quand combien "
+    "what which where when why how who whom whose".split()
+)
+ANCHOR_MIN_LEN = 8
 
 _DATA_URI_RE = re.compile(r"data:[^\s)]{40,}")
 _WS_RE = re.compile(r"\s+")
@@ -96,6 +106,17 @@ def compose_answer(query: str, terms: dict, pad_hits: list, attachment_hits: lis
             "coverage": round(coverage, 4),
         })
 
+    anchors = {t: terms[t] for t in terms if len(t) >= ANCHOR_MIN_LEN}
+    if anchors:
+        from services.hybrid_search import matched_terms
+
+        candidates = [
+            c for c in candidates
+            if matched_terms(
+                f"{c['pad_name']} {c['attachment_name'] or ''} {c['excerpt']}",
+                anchors,
+            )
+        ]
     top = heapq.nlargest(MAX_CITATIONS, candidates, key=lambda c: c["coverage"])
     citations = [{"n": i + 1, **c} for i, c in enumerate(top)]
     return {
@@ -112,13 +133,18 @@ async def sourced_answer(session, user_id, query: str, workspace_id=None) -> dic
     from services.hybrid_search import query_terms
 
     query = (query or "").strip()[:500]
-    terms = query_terms(query)
+    terms = {t: v for t, v in query_terms(query).items()
+             if t not in _QUESTION_WORDS}
     if not terms:
         return compose_answer(query, terms, [], [])
 
     from routers.ai.rag import _lexical_matches
 
-    pad_hits = await _lexical_matches(session, user_id, workspace_id, query)
+    # Lexical half recomputes its terms from the text: hand it the
+    # question words already removed so coverage means the same
+    # thing on both sides.
+    pad_hits = await _lexical_matches(
+        session, user_id, workspace_id, " ".join(sorted(terms)))
 
     # Attachments: #466 search is substring-based, so probe the most
     # distinctive terms (longest first, bounded) and merge hits of

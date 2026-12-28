@@ -15,7 +15,9 @@ résultats habituels.
   synchronisés exclus) et pièces jointes PDF/DOCX de ces pads
   (#466, citation page/section, le pad parent décide des droits).
 - **Refus explicite** : si aucun passage ne couvre au moins la
-  moitié des termes de la question, le panneau dit que les sources
+  moitié des termes de la question (mots interrogatifs exclus, et
+  tout terme long distinctif doit figurer dans la citation), le
+  panneau dit que les sources
   sont insuffisantes au lieu de deviner.
 - **Borné** : 5 citations maximum, extraits ≤ 320 caractères,
   candidats bornés en amont (500 chunks / 50 pads côté lexical,

@@ -85,6 +85,7 @@ const CommandPalette: React.FC<Props> = ({
   // Sourced answer (#467), tagged with its query so a stale answer
   // never renders under a newer question.
   const [sourcedAnswer, setSourcedAnswer] = useState<{ q: string; answer: ApiSourcedAnswer } | null>(null);
+  const [answerFailedFor, setAnswerFailedFor] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState(false);
   const requestIdRef = useRef(0);
@@ -121,7 +122,10 @@ const CommandPalette: React.FC<Props> = ({
             if (requestId === requestIdRef.current) setSourcedAnswer({ q, answer });
           })
           .catch(() => {
-            if (requestId === requestIdRef.current) setSourcedAnswer(null);
+            if (requestId === requestIdRef.current) {
+              setSourcedAnswer(null);
+              setAnswerFailedFor(q);
+            }
           });
       } else {
         setSourcedAnswer(null);
@@ -392,6 +396,13 @@ const CommandPalette: React.FC<Props> = ({
           {items.length > 0 ? t('command.resultsCount', { count: items.length }) : ''}
         </div>
 
+        {q.length >= 2 && (q.split(/\s+/).length >= 2 || q.endsWith('?'))
+          && answerFailedFor !== q && (!sourcedAnswer || sourcedAnswer.q !== q) && (
+          <section className="command-palette__answer" aria-label={t('command.answerTitle')}>
+            <div className="command-palette__answer-title">{t('command.answerTitle')}</div>
+            <p className="command-palette__answer-insufficient" role="status">{t('search.loading')}</p>
+          </section>
+        )}
         {sourcedAnswer && sourcedAnswer.q === q && (
           <section className="command-palette__answer" aria-label={t('command.answerTitle')}>
             <div className="command-palette__answer-title">{t('command.answerTitle')}</div>
