@@ -2131,6 +2131,27 @@ async def search_pad_attachments(
     )
 
 
+@pad_router.get("/search/answer")
+async def search_sourced_answer(
+    q: str,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
+):
+    """Sourced Cmd+K answer (#467): extractive, citations only.
+
+    Passages come solely from pads the caller can read (lexical RAG
+    half) and their embedded PDF/DOCX attachments (#466); each
+    citation links back to its pad (page/section for attachments).
+    No LLM, no write: when no passage covers at least half the
+    query terms the status is "insufficient", never a guess.
+    """
+    from services.sourced_answer import sourced_answer
+
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    return await sourced_answer(session, user.id, q, workspace_id=scope)
+
+
 @pad_router.get("/trash")
 async def list_trashed_pads(
     user: UserSession = Depends(require_auth),

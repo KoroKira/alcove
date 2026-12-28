@@ -10,7 +10,7 @@ import { apiV1 } from '../api/client';
 // its initial query never resolved). Keep the real client, stub search only.
 vi.mock('../api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client')>();
-  return { ...actual, apiV1: { ...actual.apiV1, search: vi.fn().mockResolvedValue([]), searchAttachments: vi.fn().mockResolvedValue([]) } };
+  return { ...actual, apiV1: { ...actual.apiV1, search: vi.fn().mockResolvedValue([]), searchAttachments: vi.fn().mockResolvedValue([]), searchAnswer: vi.fn().mockResolvedValue({ status: 'insufficient', query: '', terms: [], citations: [] }) } };
 });
 
 const callbacks = {
@@ -369,5 +369,40 @@ describe('CommandPalette accent-insensitive title search', () => {
     expect(screen.queryByRole('option', { name: /Roadmap/ })).not.toBeInTheDocument();
     fireEvent.change(input, { target: { value: 'Équipe' } });
     expect(screen.getByRole('option', { name: /Réunion équipe/ })).toBeInTheDocument();
+  });
+});
+
+describe('CommandPalette sourced answer (#467)', () => {
+  it('shows cited passages for a question and opens the cited pad', async () => {
+    vi.mocked(apiV1.search).mockResolvedValue([]);
+    vi.mocked(apiV1.searchAnswer).mockResolvedValueOnce({
+      status: 'ok', query: 'code du portail ?', terms: ['code', 'portail'],
+      citations: [{
+        n: 1, kind: 'attachment', pad_id: 'p-maison', pad_name: 'Maison',
+        attachment_name: 'referentiel.pdf', page: 2, section: null,
+        excerpt: 'Le code du portail est 4213.', coverage: 1,
+      }],
+    });
+    const onSelectPad = vi.fn();
+    const onClose = vi.fn();
+    render(<CommandPalette tabs={[]} {...callbacks} onSelectPad={onSelectPad} onClose={onClose} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'code du portail ?' } });
+    const citation = await screen.findByRole('button', { name: /4213/ });
+    expect(citation.textContent).toContain('[1]');
+    expect(citation.textContent).toContain('referentiel.pdf');
+    expect(apiV1.searchAnswer).toHaveBeenCalledWith('code du portail ?', null);
+    fireEvent.click(citation);
+    expect(onSelectPad).toHaveBeenCalledWith('p-maison');
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('refuses explicitly when sources are insufficient', async () => {
+    vi.mocked(apiV1.search).mockResolvedValue([]);
+    vi.mocked(apiV1.searchAnswer).mockResolvedValueOnce({
+      status: 'insufficient', query: 'secret introuvable ?', terms: ['secret'], citations: [],
+    });
+    render(<CommandPalette tabs={[]} {...callbacks} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'secret introuvable ?' } });
+    expect(await screen.findByText('command.answerInsufficient')).toBeInTheDocument();
   });
 });

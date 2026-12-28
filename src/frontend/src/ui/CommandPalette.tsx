@@ -7,7 +7,7 @@ import {
 import { Tab } from '../hooks/usePadTabs';
 import { fuzzyFilter, fuzzyScore } from '../lib/fuzzy';
 import { cleanSnippet } from '../lib/plainText';
-import { apiV1, type ApiAttachmentSearchResult, type ApiSearchResult } from '../api/client';
+import { apiV1, type ApiAttachmentSearchResult, type ApiSearchResult, type ApiSourcedAnswer } from '../api/client';
 import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
 import { useIsPhone } from '../hooks/useIsPhone';
 import { fetchPadPage } from '../lib/padLibrary';
@@ -82,6 +82,9 @@ const CommandPalette: React.FC<Props> = ({
   // Full-text results (ex-⌘K SearchDialog): debounced, stale-response guarded.
   const [fullResults, setFullResults] = useState<ApiSearchResult[]>([]);
   const [attachmentResults, setAttachmentResults] = useState<ApiAttachmentSearchResult[]>([]);
+  // Sourced answer (#467), tagged with its query so a stale answer
+  // never renders under a newer question.
+  const [sourcedAnswer, setSourcedAnswer] = useState<{ q: string; answer: ApiSourcedAnswer } | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState(false);
   const requestIdRef = useRef(0);
@@ -92,6 +95,7 @@ const CommandPalette: React.FC<Props> = ({
     if (q.length < 2) {
       setFullResults([]);
       setAttachmentResults([]);
+      setSourcedAnswer(null);
       setSearching(false);
       setSearchError(false);
       return;
@@ -108,6 +112,20 @@ const CommandPalette: React.FC<Props> = ({
         .catch(() => {
           if (requestId === requestIdRef.current) setAttachmentResults([]);
         });
+      // Question-shaped queries (2+ words or "?") also get the
+      // sourced answer panel; single-word lookups stay a pure
+      // switcher. Failure hides the panel, never the results.
+      if (q.split(/\s+/).length >= 2 || q.endsWith('?')) {
+        apiV1.searchAnswer(q, workspaceScope)
+          .then(answer => {
+            if (requestId === requestIdRef.current) setSourcedAnswer({ q, answer });
+          })
+          .catch(() => {
+            if (requestId === requestIdRef.current) setSourcedAnswer(null);
+          });
+      } else {
+        setSourcedAnswer(null);
+      }
       apiV1.search(q, 50, workspaceScope)
         .then(next => {
           if (requestId === requestIdRef.current) setFullResults(next);
@@ -374,6 +392,44 @@ const CommandPalette: React.FC<Props> = ({
           {items.length > 0 ? t('command.resultsCount', { count: items.length }) : ''}
         </div>
 
+        {sourcedAnswer && sourcedAnswer.q === q && (
+          <section className="command-palette__answer" aria-label={t('command.answerTitle')}>
+            <div className="command-palette__answer-title">{t('command.answerTitle')}</div>
+            {sourcedAnswer.answer.status === 'insufficient' ? (
+              <p className="command-palette__answer-insufficient" role="status">
+                {t('command.answerInsufficient')}
+              </p>
+            ) : (
+              <ol className="command-palette__answer-list">
+                {sourcedAnswer.answer.citations.map(c => {
+                  const anchor = c.page != null
+                    ? t('search.attachmentPage', { page: c.page })
+                    : c.section
+                      ? t('search.attachmentSection', { section: c.section })
+                      : null;
+                  return (
+                    <li key={c.n}>
+                      <button
+                        type="button"
+                        className="command-palette__answer-citation"
+                        onClick={() => { onSelectPad(c.pad_id); onClose(); }}
+                      >
+                        <span className="command-palette__answer-n">[{c.n}]</span>
+                        <span className="command-palette__answer-body">
+                          <span className="command-palette__answer-excerpt">{cleanSnippet(c.excerpt)}</span>
+                          <span className="command-palette__answer-source">
+                            {c.attachment_name ? `${c.attachment_name} · ` : ''}{c.pad_name}
+                            {anchor ? ` · ${anchor}` : ''}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+        )}
         {searching && (
           <div className="command-palette__empty" role="status">{t('search.loading')}</div>
         )}

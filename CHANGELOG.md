@@ -18,6 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Sourced Cmd+K answers** (#467): asking a question in the command
+  palette shows an extractive answer composed only of passages from
+  pads you can read and their PDF/DOCX attachments, each with a
+  clickable citation (page/section for attachments). No LLM runs
+  server-side and nothing is written; when no passage covers at
+  least half the question terms, the palette says sources are
+  insufficient instead of guessing.
+
 - **Dated pad verification** (#465): an editor can attest a pad is
   current, with a configurable expiry (30/90/180/365 days or none).
   The status -- verified, expired, or needs review -- is derived

@@ -285,7 +285,9 @@
     "exportAll": "Exportar todo (ZIP)",
     "searchUnavailable": "La búsqueda no está disponible ahora. Inténtalo de nuevo.",
     "scratch": "Borrador",
-    "groupAttachments": "Archivos adjuntos"
+    "groupAttachments": "Archivos adjuntos",
+    "answerTitle": "Respuesta con fuentes",
+    "answerInsufficient": "No hay fuentes suficientes en los pads que puedes leer para responder a esta pregunta."
   },
   "history": {
     "title": "Versiones",
