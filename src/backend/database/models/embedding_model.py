@@ -125,11 +125,14 @@ class PadEmbedding(Base, BaseModel):
     @classmethod
     def _stream_stmt(cls, owner_id, workspace_id=None):
         from .pad_model import PadStore
-        from application.pads import PadQueryService
+        from application.pads import PadQueryService, not_sync_block_condition
         return (
             select(cls.pad_id, cls.chunk_index, cls.embedding_vec, PadStore.display_name)
             .join(PadStore, PadStore.id == cls.pad_id)
-            .where(PadQueryService.readable_filter(owner_id, workspace_id))
+            .where(
+                PadQueryService.readable_filter(owner_id, workspace_id),
+                not_sync_block_condition(),
+            )
         )
 
     @classmethod
@@ -227,7 +230,7 @@ class PadEmbedding(Base, BaseModel):
         *, exclude_pad_id=None, include_chunk_text=True,
     ):
         from .pad_model import PadStore
-        from application.pads import PadQueryService
+        from application.pads import PadQueryService, not_sync_block_condition
         distance = cls.embedding_vec.op("<=>", return_type=Float)(list(query_vec))
         columns = [cls.pad_id]
         if include_chunk_text:
@@ -235,6 +238,7 @@ class PadEmbedding(Base, BaseModel):
         columns += [PadStore.display_name, (1 - distance).label("score")]
         filters = [
             PadQueryService.readable_filter(owner_id, workspace_id),
+            not_sync_block_condition(),
             cls.embedding_vec.is_not(None),
             *extra_filters,
         ]

@@ -42,7 +42,7 @@ from database.database import get_session
 from database.models.pad_model import PadStore
 from database.models.embedding_model import PadEmbedding
 from application.errors import ResourceNotFoundError
-from application.pads import PadQueryService
+from application.pads import PadQueryService, not_sync_block_condition
 from application.workspaces import resolve_workspace_scope
 
 from database.models.embedding_model import EMBEDDING_DIM, valid_vector
@@ -85,6 +85,7 @@ async def indexable_text(
         sa_select(PadStore).where(
             PadStore.id == pid,
             PadQueryService.readable_filter(user.id),
+            not_sync_block_condition(),
         )
     )).scalar_one_or_none()
     if not pad:
@@ -153,7 +154,10 @@ async def indexable_list(
     the legacy unpaginated list.
     """
     scope = await _workspace_scope(session, user.id, workspace_id)
-    readable = PadQueryService.readable_filter(user.id, scope)
+    readable = sa_and(
+        PadQueryService.readable_filter(user.id, scope),
+        not_sync_block_condition(),
+    )
     total = (await session.execute(
         sa_select(sa_func.count()).select_from(PadStore).where(readable)
     )).scalar_one()
@@ -311,7 +315,10 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
     if not terms:
         return []
     patterns = [accent_regex(t) for t in terms]
-    readable = PadQueryService.readable_filter(user_id, scope)
+    readable = sa_and(
+        PadQueryService.readable_filter(user_id, scope),
+        not_sync_block_condition(),
+    )
     best: dict = {}
 
     def consider(pad_id, pad_name, text, title=""):

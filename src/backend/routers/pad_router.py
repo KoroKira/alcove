@@ -839,6 +839,124 @@ async def duplicate_pad(
     schedule_pad_event(pad.owner_id, "pad.created", pad)
     return pad.to_dict()
 
+
+# ── Synchronized blocks (#464) ──────────────────────────────────────
+# A sync block is a pad of type "sync_block" embedded by stable id
+# (![[sync:<uuid>]]) in any number of host documents. These routes are
+# declared before /{pad_id} so "sync-blocks" is never parsed as a pad
+# id. Rights are the source pad's own, resolved in
+# application.sync_blocks; an unreadable block is indistinguishable
+# from a missing one.
+
+class SyncBlockCreateRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    content: str = Field(default="", max_length=200_000)
+    # Home workspace (usually the host pad's); absent = active/default.
+    workspace_id: Optional[UUID] = None
+
+
+class SyncBlockUpdateRequest(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    content: Optional[str] = Field(default=None, max_length=200_000)
+    expected_updated_at: Optional[datetime] = None
+
+
+class SyncBlockResolveRequest(BaseModel):
+    ids: List[UUID] = Field(default_factory=list, max_length=50)
+    workspace_id: Optional[UUID] = None
+
+
+def _sync_block_http(error: Exception) -> HTTPException:
+    from application.errors import ApplicationError
+
+    if isinstance(error, ApplicationError):
+        return HTTPException(status_code=error.status_code, detail=error.message)
+    raise error
+
+
+@pad_router.get("/sync-blocks")
+async def list_sync_blocks_endpoint(
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
+):
+    """Readable sync blocks for the insertion picker (no content)."""
+    from application.sync_blocks import list_sync_blocks
+
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    return {"blocks": await list_sync_blocks(session, user.id, workspace_id=scope)}
+
+
+@pad_router.post("/sync-blocks")
+async def create_sync_block_endpoint(
+    body: SyncBlockCreateRequest,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    from application.sync_blocks import create_sync_block
+
+    try:
+        return await create_sync_block(
+            session, user.id,
+            title=body.title, content=body.content,
+            workspace_id=body.workspace_id,
+        )
+    except Exception as error:
+        raise _sync_block_http(error) from error
+
+
+@pad_router.post("/sync-blocks/resolve")
+async def resolve_sync_blocks_endpoint(
+    body: SyncBlockResolveRequest,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Resolve embeds for display; see application.sync_blocks."""
+    from application.sync_blocks import resolve_sync_blocks
+
+    scope = await _workspace_scope(session, user.id, body.workspace_id)
+    try:
+        blocks = await resolve_sync_blocks(
+            session, user.id, body.ids, workspace_id=scope,
+        )
+    except Exception as error:
+        raise _sync_block_http(error) from error
+    return {"blocks": blocks}
+
+
+@pad_router.get("/sync-blocks/{block_id}")
+async def get_sync_block_endpoint(
+    block_id: UUID,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    from application.sync_blocks import get_sync_block_detail
+
+    try:
+        return await get_sync_block_detail(session, user.id, block_id)
+    except Exception as error:
+        raise _sync_block_http(error) from error
+
+
+@pad_router.put("/sync-blocks/{block_id}")
+async def update_sync_block_endpoint(
+    block_id: UUID,
+    body: SyncBlockUpdateRequest,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    from application.sync_blocks import update_sync_block
+
+    try:
+        return await update_sync_block(
+            session, user.id, block_id,
+            title=body.title, content=body.content,
+            expected_updated_at=body.expected_updated_at,
+        )
+    except Exception as error:
+        raise _sync_block_http(error) from error
+
+
 @pad_router.get("/index")
 async def list_pad_index(
     user: UserSession = Depends(require_auth),
@@ -2426,10 +2544,12 @@ async def get_pad(
     try:
         pad, user = pad_access
 
-        # Update the user's last selected pad
-        user_obj = await User.get_by_id(session, user.id)
-        if user_obj:
-            await user_obj.set_last_selected_pad(session, pad.id)
+        # Update the user's last selected pad (never a sync-block
+        # source: it is not a library pad and must not reopen as one).
+        if getattr(pad, "pad_type", None) != "sync_block":
+            user_obj = await User.get_by_id(session, user.id)
+            if user_obj:
+                await user_obj.set_last_selected_pad(session, pad.id)
 
         return pad_content(pad, user.id)
     except Exception as e:
@@ -2820,7 +2940,7 @@ async def save_doc_content(
     # Auto-snapshot every time content changes significantly (>50 chars diff)
     if abs(len(doc.content) - len(old_content)) > 50 or (old_content and not doc.content):
         try:
-            await PadVersion.create(session, pad_id=pad.id, data=pad.data, pad_type='document', reason='auto')
+            await PadVersion.create(session, pad_id=pad.id, data=pad.data, pad_type=pad.pad_type or 'document', reason='auto')
         except Exception:
             log_best_effort_failure(logger, "auto_snapshot", pad_id=pad.id)
     # Sync to local disk as .md file

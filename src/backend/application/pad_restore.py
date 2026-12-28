@@ -45,7 +45,7 @@ FLASHCARDS_EXPORT_SCHEMA = "alcove.flashcards-export/v1"
 # the reserved dashboard type from domain.pad_schema). Anything else would
 # restore as an unopenable pad, so it is a hard per-pad error.
 KNOWN_PAD_TYPES = frozenset(
-    {"canvas", "document", "kanban", "gantt", "latex", "database", "dashboard"}
+    {"canvas", "document", "kanban", "gantt", "latex", "database", "dashboard", "sync_block"}
 )
 
 # Caps. The upload itself is bounded at the router/middleware layer

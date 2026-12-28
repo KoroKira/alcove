@@ -35,7 +35,7 @@ from services.webhooks import pad_snapshot, schedule_pad_event
 
 logger = logging.getLogger(__name__)
 
-VALID_PAD_TYPES = {"canvas", "document", "kanban", "gantt", "latex", "database"}
+VALID_PAD_TYPES = {"canvas", "document", "kanban", "gantt", "latex", "database", "sync_block"}
 MAX_DATA_BYTES = 2_000_000
 
 
@@ -109,6 +109,12 @@ def _initial_data(
     seeded columns."""
     if pad_type == "document":
         return {"content": content or "", "format": "markdown"}
+    if pad_type == "sync_block":
+        return {
+            "content": content or "",
+            "format": "markdown",
+            "sync_block": {"version": 1},
+        }
     if pad_type == "kanban":
         todo, doing, done = kanban_column_titles(locale)
         return {"columns": [

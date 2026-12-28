@@ -45,7 +45,10 @@ logger = logging.getLogger(__name__)
 #: that go through PadWriteService. Bump when a shape changes incompatibly.
 PAD_SCHEMA_VERSION = 1
 
-PadType = Literal["canvas", "document", "kanban", "gantt", "latex", "database", "dashboard"]
+# Synchronized-block source type (#464, application.sync_blocks).
+SYNC_BLOCK_PAD_TYPE = "sync_block"
+
+PadType = Literal["canvas", "document", "kanban", "gantt", "latex", "database", "dashboard", "sync_block"]
 
 #: Cap on reported issues so a pathological payload cannot produce a
 #: megabyte error message / log line. The count stays exact in logs.
@@ -99,6 +102,18 @@ class CanvasData(_Tolerant):
 class DocumentData(_Tolerant):
     content: str = ""
     format: Literal["markdown", "latex"] = "markdown"
+
+
+class SyncBlockData(_Tolerant):
+    """Synchronized-block source (#464): markdown fragment + marker.
+
+    The pad_type itself is the type; ``sync_block`` carries the marker
+    version so a future shape change stays detectable in stored data.
+    """
+
+    content: str = ""
+    format: Literal["markdown"] = "markdown"
+    sync_block: Optional[JsonObject] = None
 
 
 class KanbanCard(_Tolerant):
@@ -204,6 +219,7 @@ PAD_DATA_MODELS: Dict[str, Type[_Tolerant]] = {
     "latex": LatexData,
     "database": DatabaseData,
     "dashboard": DashboardData,
+    "sync_block": SyncBlockData,
 }
 
 
