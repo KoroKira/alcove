@@ -233,7 +233,10 @@
     "textTooltip": "Búsqueda de texto en títulos y contenido de las notas.",
     "aiTooltip": "Búsqueda semántica: entiende el significado, no solo las palabras clave. Ideal para consultas difusas o multilingües.",
     "text": "Texto",
-    "ai": "IA"
+    "ai": "IA",
+    "attachmentPage": "pág. {{page}}",
+    "attachmentSection": "§ {{section}}",
+    "attachmentInPad": "en {{pad}}"
   },
   "command": {
     "placeholder": "Buscar o ejecutar un comando…",
@@ -281,7 +284,8 @@
     "settings": "Ajustes y restauración",
     "exportAll": "Exportar todo (ZIP)",
     "searchUnavailable": "La búsqueda no está disponible ahora. Inténtalo de nuevo.",
-    "scratch": "Borrador"
+    "scratch": "Borrador",
+    "groupAttachments": "Archivos adjuntos"
   },
   "history": {
     "title": "Versiones",

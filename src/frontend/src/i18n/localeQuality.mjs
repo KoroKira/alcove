@@ -53,6 +53,8 @@ export const IDENTICAL_TO_EN_ALLOWLIST = {
   // Pure format strings (placeholders and symbols only)
   '{{current}} / {{total}} — {{label}}': '*',
   '{{answered}} · {{correct}} ✓': '*', '“{{query}}”': ['zh-CN'],
+  // Attachment citation anchors (#466): page/section format strings
+  'p. {{page}}': ['fr'], '§ {{section}}': '*', 'in {{pad}}': ['de'],
   // Cognates and established loanwords, per locale
   Accents: ['fr'], Admin: ['fr', 'de', 'es'], Agent: '*', Architecture: ['fr'],
   Assistant: ['fr'], Auto: ['fr', 'de', 'es'], Board: ['fr', 'de'],

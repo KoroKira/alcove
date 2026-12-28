@@ -224,7 +224,8 @@
     "settings": "设置与恢复",
     "exportAll": "导出全部 (ZIP)",
     "searchUnavailable": "搜索暂时不可用，请重试。",
-    "scratch": "草稿"
+    "scratch": "草稿",
+    "groupAttachments": "附件"
   },
   "contextMenu": {
     "addTags": "添加标签…",
@@ -476,7 +477,10 @@
     "placeholder": "在 pad 中搜索…",
     "placeholderShort": "搜索…",
     "text": "文本",
-    "textTooltip": "在笔记标题和内容中进行文本搜索。"
+    "textTooltip": "在笔记标题和内容中进行文本搜索。",
+    "attachmentPage": "第 {{page}} 页",
+    "attachmentSection": "§ {{section}}",
+    "attachmentInPad": "位于 {{pad}}"
   },
   "sidebar": {
     "addFromLink": "从链接添加",

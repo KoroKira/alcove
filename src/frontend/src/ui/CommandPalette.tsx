@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next';
 import {
   Search, FileText, CalendarDays, Network,
   Grid2X2, Grid3X3, Plus, Columns3, GanttChart, Zap, Upload, BookOpen, LifeBuoy, Link2, Telescope, Table2, Sigma, Pencil, Keyboard,
-  User, Settings, Archive, PenLine } from 'lucide-react';
+  User, Settings, Archive, PenLine, Paperclip } from 'lucide-react';
 import { Tab } from '../hooks/usePadTabs';
 import { fuzzyFilter, fuzzyScore } from '../lib/fuzzy';
 import { cleanSnippet } from '../lib/plainText';
-import { apiV1, type ApiSearchResult } from '../api/client';
+import { apiV1, type ApiAttachmentSearchResult, type ApiSearchResult } from '../api/client';
 import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
 import { useIsPhone } from '../hooks/useIsPhone';
 import { fetchPadPage } from '../lib/padLibrary';
@@ -81,6 +81,7 @@ const CommandPalette: React.FC<Props> = ({
 
   // Full-text results (ex-⌘K SearchDialog): debounced, stale-response guarded.
   const [fullResults, setFullResults] = useState<ApiSearchResult[]>([]);
+  const [attachmentResults, setAttachmentResults] = useState<ApiAttachmentSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState(false);
   const requestIdRef = useRef(0);
@@ -90,6 +91,7 @@ const CommandPalette: React.FC<Props> = ({
     const requestId = ++requestIdRef.current;
     if (q.length < 2) {
       setFullResults([]);
+      setAttachmentResults([]);
       setSearching(false);
       setSearchError(false);
       return;
@@ -97,6 +99,15 @@ const CommandPalette: React.FC<Props> = ({
     setSearching(true);
     setSearchError(false);
     const timer = setTimeout(() => {
+      // Attachment hits (#466) ride along but never block pad
+      // results: a failure there just shows no attachment group.
+      apiV1.searchAttachments(q, 20, workspaceScope)
+        .then(next => {
+          if (requestId === requestIdRef.current) setAttachmentResults(next);
+        })
+        .catch(() => {
+          if (requestId === requestIdRef.current) setAttachmentResults([]);
+        });
       apiV1.search(q, 50, workspaceScope)
         .then(next => {
           if (requestId === requestIdRef.current) setFullResults(next);
@@ -220,6 +231,7 @@ const CommandPalette: React.FC<Props> = ({
     | { kind: 'cmd'; cmd: Command }
     | { kind: 'pad'; tab: Tab }
     | { kind: 'result'; result: ApiSearchResult }
+    | { kind: 'attachment'; result: ApiAttachmentSearchResult }
     | { kind: 'create'; padType: 'document' | 'canvas' };
   const cmdItems: Item[] = matchedCommands.map(c => ({ kind: 'cmd' as const, cmd: c }));
   const padItems: Item[] = matchedPads.map(t => ({ kind: 'pad' as const, tab: t }));
@@ -236,6 +248,9 @@ const CommandPalette: React.FC<Props> = ({
   const createTitle = q.slice(0, 100).trimEnd();
   const hasExactTitle = exactTitleFor === q.toLowerCase()
     || candidateTabs.some(tab => tab.title.trim().toLowerCase() === q.toLowerCase());
+  const attachmentItems: Item[] = (q.length >= 2 ? attachmentResults : [])
+    .slice(0, 8)
+    .map(r => ({ kind: 'attachment' as const, result: r }));
   const createItems: Item[] = createTitle && !hasExactTitle
     ? [
         ...(onCreatePadWithTitle ? [{ kind: 'create' as const, padType: 'document' as const }] : []),
@@ -243,7 +258,7 @@ const CommandPalette: React.FC<Props> = ({
       ]
     : [];
   const items: Item[] = q
-    ? [...padItems, ...resultItems, ...cmdItems, ...createItems]
+    ? [...padItems, ...resultItems, ...attachmentItems, ...cmdItems, ...createItems]
     : [...cmdItems, ...padItems];
 
   useEffect(() => { setActiveIndex(0); }, [query]);
@@ -378,6 +393,7 @@ const CommandPalette: React.FC<Props> = ({
                 <div id={labelId} className="command-palette__group-label">
                   {group.kind === 'cmd' ? t('command.groupCommands')
                     : group.kind === 'result' ? t('command.groupResults')
+                    : group.kind === 'attachment' ? t('command.groupAttachments')
                     : group.kind === 'create' ? t('command.groupCreate')
                     : t('command.groupPads')}
                 </div>
@@ -424,6 +440,28 @@ const CommandPalette: React.FC<Props> = ({
                         <span className="command-palette__item-label">{cmd.label}</span>
                         <span className="command-palette__item-meta">
                           {cmd.kbd && <Kbd>{cmd.kbd}</Kbd>}
+                        </span>
+                      </button>
+                    );
+                  }
+                  if (item.kind === 'attachment') {
+                    const r = item.result;
+                    const anchor = r.page != null
+                      ? t('search.attachmentPage', { page: r.page })
+                      : r.section
+                        ? t('search.attachmentSection', { section: r.section })
+                        : t('search.attachmentInPad', { pad: r.pad_name });
+                    return (
+                      <button key={`${r.pad_id}-${r.attachment_name}-${r.page ?? r.section ?? ''}-${r.excerpt}`}
+                        {...common} onClick={() => { onSelectPad(r.source_pad_id); onClose(); }}>
+                        <span className="command-palette__item-icon command-palette__item-icon--attachment"><Paperclip size={15} /></span>
+                        <span className="command-palette__item-label">
+                          {r.attachment_name}
+                          <span className="command-palette__item-excerpt">{cleanSnippet(r.excerpt)}</span>
+                        </span>
+                        <span className="command-palette__item-meta">
+                          <span className="command-palette__item-badge command-palette__item-badge--attachment">{anchor}</span>
+                          <span className="command-palette__item-kbd">{r.pad_name}</span>
                         </span>
                       </button>
                     );

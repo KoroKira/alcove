@@ -233,7 +233,10 @@
     "textTooltip": "Text search across note titles and content.",
     "aiTooltip": "Semantic search — understands meaning, not just keywords. Best for fuzzy or multilingual queries.",
     "text": "Text",
-    "ai": "AI"
+    "ai": "AI",
+    "attachmentPage": "p. {{page}}",
+    "attachmentSection": "§ {{section}}",
+    "attachmentInPad": "in {{pad}}"
   },
   "command": {
     "placeholder": "Search or run a command…",
@@ -281,7 +284,8 @@
     "settings": "Settings and restore",
     "exportAll": "Export all (ZIP)",
     "searchUnavailable": "Search is unavailable right now. Try again.",
-    "scratch": "Scratch"
+    "scratch": "Scratch",
+    "groupAttachments": "Attachments"
   },
   "history": {
     "title": "Versions",

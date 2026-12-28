@@ -233,7 +233,10 @@
     "textTooltip": "Recherche textuelle dans les titres et le contenu des notes.",
     "aiTooltip": "Recherche sémantique — comprend le sens, pas juste les mots-clés. Pratique pour les requêtes floues ou multilingues.",
     "text": "Texte",
-    "ai": "IA"
+    "ai": "IA",
+    "attachmentPage": "p. {{page}}",
+    "attachmentSection": "§ {{section}}",
+    "attachmentInPad": "dans {{pad}}"
   },
   "command": {
     "placeholder": "Rechercher ou lancer une commande…",
@@ -281,7 +284,8 @@
     "settings": "Réglages et restauration",
     "exportAll": "Tout exporter (ZIP)",
     "searchUnavailable": "Recherche indisponible pour le moment. Réessaie.",
-    "scratch": "Scratch"
+    "scratch": "Scratch",
+    "groupAttachments": "Pièces jointes"
   },
   "history": {
     "title": "Versions",

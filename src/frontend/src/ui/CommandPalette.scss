@@ -188,3 +188,14 @@
   .command-palette__item-badge { display: none; }
   .command-palette__item-label { min-width: 0; }
 }
+
+/* Attachment hits (#466): matte violet paperclip + citation badge
+   (accent2 family, no glow/gradient), same register as create. */
+.command-palette__item-icon--attachment { color: var(--ap-accent2); }
+.command-palette__item-badge--attachment {
+  background: color-mix(in srgb, var(--ap-accent2) 14%, transparent);
+  border-color: color-mix(in srgb, var(--ap-accent2) 35%, transparent);
+  color: var(--ap-accent2);
+  text-transform: none;
+  letter-spacing: 0;
+}

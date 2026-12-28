@@ -10,7 +10,7 @@ import { apiV1 } from '../api/client';
 // its initial query never resolved). Keep the real client, stub search only.
 vi.mock('../api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client')>();
-  return { ...actual, apiV1: { ...actual.apiV1, search: vi.fn().mockResolvedValue([]) } };
+  return { ...actual, apiV1: { ...actual.apiV1, search: vi.fn().mockResolvedValue([]), searchAttachments: vi.fn().mockResolvedValue([]) } };
 });
 
 const callbacks = {
@@ -169,6 +169,35 @@ describe('CommandPalette unified ⌘K full-text search', () => {
     await waitFor(() => expect(apiV1.search).toHaveBeenCalledWith('marmotte', 50, null));
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onSelectPad).toHaveBeenCalledWith('p-hidden');
+    expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('CommandPalette attachment search (#466)', () => {
+  it('shows PDF hits with page citation and opens the parent pad', async () => {
+    vi.mocked(apiV1.search).mockResolvedValue([]);
+    vi.mocked(apiV1.searchAttachments).mockResolvedValueOnce([
+      {
+        pad_id: 'p-parent',
+        pad_name: 'Notes fabrication',
+        attachment_name: 'rapport.pdf',
+        mime: 'application/pdf',
+        page: 2,
+        section: null,
+        excerpt: 'le parametre zanzibar regle la fusion',
+        source_pad_id: 'p-parent',
+      },
+    ]);
+    const onSelectPad = vi.fn();
+    const onClose = vi.fn();
+    render(<CommandPalette tabs={[]} {...callbacks} onSelectPad={onSelectPad} onClose={onClose} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'zanzibar' } });
+    const option = await screen.findByRole('option', { name: /rapport\.pdf/ });
+    expect(option.textContent).toContain('zanzibar');
+    expect(option.textContent).toContain('Notes fabrication');
+    expect(apiV1.searchAttachments).toHaveBeenCalledWith('zanzibar', 20, null);
+    fireEvent.click(option);
+    expect(onSelectPad).toHaveBeenCalledWith('p-parent');
     expect(onClose).toHaveBeenCalled();
   });
 });
