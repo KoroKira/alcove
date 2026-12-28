@@ -20,7 +20,15 @@ La connexion donne accès aux pads du compte authentifié, jamais à ceux d'un a
 | `write_note` | Créer un nouveau document, avec tags, dossier (`folder`) et workspace (`workspace_id`) facultatifs | Écriture, opt-in |
 | `append_to_pad` | Ajouter du texte à la fin d'un document existant | Écriture, opt-in |
 | `edit_pad` | Remplacements exacts et uniques, `confirm: true`, version précédente conservée | Écriture, opt-in |
-| `organize_pad` | Classer un pad : dossier, ajout de tags et/ou déplacement vers un workspace (`workspace_id`) (métadonnées seulement : jamais le contenu, aucun tag retiré ; contrôle `expected_updated_at`) | Écriture, opt-in |
+| `organize_pad` | Renommer (`display_name`), classer : dossier, ajout de tags et/ou déplacement vers un workspace (`workspace_id`) (métadonnées seulement : jamais le contenu, aucun tag retiré ; contrôle `expected_updated_at`) | Écriture, opt-in |
+| `replace_pad` | Remplacer TOUT le contenu Markdown d'un document existant (ex. version dé-identifiée) : `pad_id`, `content` (non vide, ≤ 1 Mo), `expected_updated_at`, `confirm: true`, `reason` optionnel ; version précédente immuable conservée | Écriture, opt-in |
+| `archive_pad` | Archiver un pad possédé = tombstone corbeille récupérable, jamais une purge : `pad_id`, `expected_updated_at`, `confirm: true`, `reason` optionnel | Écriture, opt-in |
+| `restore_archived_pad` | Sortir un pad de l'archive/corbeille, contenu et historique intacts : `pad_id`, `confirm: true` | Écriture, opt-in |
+| `list_pad_versions` | Historique immuable (id, date, auteur, raison), propriétaire/admin seulement | Lecture |
+| `read_pad_version` | Lire une version + diff unifié vs contenu actuel, propriétaire/admin seulement | Lecture |
+| `restore_pad_version` | Restaurer une version (état actuel d'abord snapshoté `pre-restore`) : `pad_id`, `version_id`, `expected_updated_at`, `confirm: true` | Écriture, opt-in |
+| `list_pad_sharing` | Qui a accès : politique, membres directs/hérités dossier, liens de partage (métadonnées, jamais les tokens), propriétaire/admin | Lecture |
+| `revoke_pad_sharing` | Révoquer : exactement un de `user_id`, `share_link_id`, `all: true` (membres directs non-propriétaire + liens + politique privée ; hérités dossier signalés, inchangés), `confirm: true` | Écriture, opt-in |
 | `check_proposal` | Suivre une écriture en attente d'approbation humaine (`proposal_id`) | Lecture |
 
 **Un pad = un workspace, strict** (décision du 2026-12-16, issue #62) :
@@ -48,8 +56,16 @@ l'accès de la clé ; passer en rôle lecteur retire son écriture. Une
 clé sans liaison garde le comportement historique (tous les pads
 lisibles). Les jetons OAuth ne sont pas liés à un workspace.
 
-Il n'existe **aucun outil de suppression ni de réécriture** : un agent ne peut
-ni effacer ni remplacer du contenu. `append_to_pad` exige le `updated_at` obtenu
+Il n'existe **aucun outil de purge définitive** : `archive_pad` est un
+tombstone récupérable (corbeille), la purge reste un geste du propriétaire
+connecté dans Alcove. Toute écriture de contenu (`edit_pad`, `replace_pad`,
+`append_to_pad`, restauration, archivage) snapshot d'abord l'état précédent
+dans un historique immuable façon git (auteur, horodatage, `reason`,
+jamais élagué pour les raisons `mcp_`/`api_`/`archive_`/`pre-restore`) ;
+les anciennes versions — qui peuvent contenir du contenu pré-dé-identification —
+ne sont lisibles que par le propriétaire/admin, jamais par les lecteurs/éditeurs
+du pad courant, et un pad archivé sort de la recherche, du graphe et des listes.
+`append_to_pad` exige le `updated_at` obtenu
 par `read_pad` : si le pad a changé entre-temps, l'appel échoue avec un conflit
 et l'agent doit relire avant de réessayer. Il fonctionne seulement sur les
 documents et respecte les droits du compte (un simple lecteur d'un pad partagé
@@ -58,8 +74,9 @@ d'écriture **et** un argument `confirm` explicite.
 
 ### Écritures idempotentes : réessayer sans doublon (#264)
 
-Les quatre outils d'écriture (`write_note`, `append_to_pad`, `edit_pad`,
-`organize_pad`) acceptent un argument optionnel `idempotency_key`
+Les outils d'écriture (`write_note`, `append_to_pad`, `edit_pad`,
+`organize_pad`, `replace_pad`, `archive_pad`, `restore_archived_pad`,
+`restore_pad_version`, `revoke_pad_sharing`) acceptent un argument optionnel `idempotency_key`
 (1 à 200 caractères ; un en-tête HTTP `Idempotency-Key` est aussi
 accepté, l'argument prime). Le client génère une clé fraîche (UUID)
 par opération logique et, après une erreur réseau ou un timeout,

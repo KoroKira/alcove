@@ -542,8 +542,8 @@ class ObsidianSyncService:
         data["content"] = content
         data["format"] = "markdown"
         payload, _ = await self.writes.update_data(
-            principal, pad.id, data, pad.updated_at
-        )
+            principal, pad.id, data, pad.updated_at,
+            version_reason="api_obsidian_push")
         updated_at = payload.get("updated_at")
         entry = manifest_entry(pad, content)
         entry["version"] = updated_at

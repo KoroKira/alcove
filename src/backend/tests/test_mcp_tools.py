@@ -16,15 +16,15 @@ def _v768(*head):
 
 # ── catalogue / policy (no database) ────────────────────────────────────────
 
-def test_no_tool_can_delete_and_only_edit_pad_changes_existing_text():
+def test_no_tool_can_delete_and_history_tools_are_versioned():
     for tool in mcp._TOOLS:
         assert not any(word in tool["name"] for word in ("delete", "remove", "destroy", "purge", "clear", "overwrite"))
         assert tool["annotations"]["destructiveHint"] is (tool["name"] in mcp._VERSIONED_EDIT_TOOLS)
-    assert mcp._VERSIONED_EDIT_TOOLS == {"edit_pad"}
+    assert mcp._VERSIONED_EDIT_TOOLS == {"edit_pad", "replace_pad", "archive_pad", "restore_pad_version"}
     edit = next(tool for tool in mcp._TOOLS if tool["name"] == "edit_pad")
     assert {"confirm", "expected_updated_at"} <= set(edit["inputSchema"]["required"])
     assert edit["inputSchema"]["properties"]["confirm"]["const"] is True
-    assert mcp._READ_TOOLS.isdisjoint({"write_note", "append_to_pad", "edit_pad", "organize_pad"})
+    assert mcp._READ_TOOLS.isdisjoint({"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version"})
     assert "daily_digest" in mcp._READ_TOOLS  # morning nudge, never a write
     assert set(mcp._TOOL_HANDLERS) == {tool["name"] for tool in mcp._TOOLS}  # no hidden handler
 

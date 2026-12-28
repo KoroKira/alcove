@@ -24,7 +24,7 @@ def test_only_write_tools_accept_an_idempotency_key():
         has_key = "idempotency_key" in tool["inputSchema"]["properties"]
         assert has_key is (tool["name"] in mcp._WRITE_TOOLS), tool["name"]
         assert "idempotency_key" not in tool["inputSchema"].get("required", [])
-    assert mcp._WRITE_TOOLS == {"write_note", "append_to_pad", "edit_pad", "organize_pad"}
+    assert mcp._WRITE_TOOLS == {"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing"}
     assert mcp._WRITE_TOOLS.isdisjoint(mcp._READ_TOOLS)
 
 
@@ -271,7 +271,7 @@ async def test_append_edit_organize_retries_do_not_double_apply(
     assert _result(await mcp_dispatch("edit_pad", edit, owner=owner, key_id=key_id)) == edited
     versions = (await integration_session.execute(
         select(PadVersion).where(PadVersion.pad_id == pad_id))).scalars().all()
-    assert len(versions) == 1  # no second protected snapshot on replay
+    assert len(versions) == 2  # append + edit snapshots; no second snapshot on replay
 
     integration_session.expire_all()
     current = await mcp._tool_read_pad({"pad_id": str(pad_id)}, owner, integration_session)

@@ -259,6 +259,11 @@ document fails CI. `session` means interactive browser session only
 | GET | `/api/v1/pads/{pad_id}/content` | `pads:read` |
 | PUT | `/api/v1/pads/{pad_id}/content` | `pads:write` |
 | PATCH | `/api/v1/pads/{pad_id}` | `pads:write` |
+| POST | `/api/v1/pads/{pad_id}/archive` | `pads:write` |
+| POST | `/api/v1/pads/{pad_id}/restore-archive` | `pads:write` |
+| GET | `/api/v1/pads/{pad_id}/versions` | `pads:read` (owner/admin) |
+| GET | `/api/v1/pads/{pad_id}/versions/{version_id}` | `pads:read` (owner/admin) |
+| POST | `/api/v1/pads/{pad_id}/versions/{version_id}/restore` | `pads:write` |
 | GET | `/api/v1/pads/{pad_id}/members` | `pads:share` |
 | PUT | `/api/v1/pads/{pad_id}/members/{user_id}` | `pads:share` |
 | DELETE | `/api/v1/pads/{pad_id}/members/{user_id}` | `pads:share` |
@@ -434,6 +439,25 @@ curl -s -X PUT "$ALCOVE_BASE_URL/api/v1/pads/$PAD_ID/content" \
   -H "If-Match: $ETAG" \
   -d '{"data": {"content": "# Idées\n\n- scanner de briques\n", "format": "markdown"}}'
 ```
+
+### History, archive, restore (git-like)
+
+Every content write (`PUT …/content`, capture append, Obsidian push,
+MCP edit/replace) first snapshots the previous data as an immutable
+version (author, timestamp, optional `reason` in the PUT body, never
+pruned); the response carries `previous_version_id`.
+`POST …/archive` with `{"confirm": true, "reason": "…"}` and `If-Match`
+moves an owned pad to trash (tombstone: content + history intact,
+out of search/graph/lists, recoverable via `POST …/restore-archive`
+with `{"confirm": true}`); permanent purge is not in the API.
+`GET …/versions` / `GET …/versions/{id}` are owner/admin-only (old
+versions may hold pre-de-identification content).
+`POST …/versions/{id}/restore` with `{"confirm": true}` and `If-Match`
+restores a version after snapshotting the current state.
+Rename is `PATCH /api/v1/pads/{pad_id}` with `{"display_name": "…"}`.
+Sharing visibility/revocation: `GET/PUT/DELETE …/members`,
+`PUT …/sharing`, `GET/POST …/share-links`,
+`DELETE /api/v1/share-links/{link_id}` (scope `pads:share`).
 
 ### PATCH /api/v1/pads/{pad_id}
 

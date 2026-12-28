@@ -2752,7 +2752,9 @@ async def list_versions(
 async def get_version(
     pad_id: UUID,
     version_id: UUID,
-    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_access),
+    # Owner/admin only: an old version may hold pre-de-identification
+    # content that current viewers/editors must no longer see.
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_owner),
     session: AsyncSession = Depends(get_session)
 ) -> PadVersionFullDict:
     """Get full data for a specific version."""
@@ -2781,7 +2783,7 @@ async def restore_version(
     if not version:
         raise HTTPException(status_code=404, detail="Version not found")
     # Snapshot current state before restore
-    await PadVersion.create(session, pad_id=pad_id, data=pad.data, pad_type=pad.pad_type, reason='pre-restore')
+    await PadVersion.create(session, pad_id=pad_id, data=pad.data, pad_type=pad.pad_type, reason='pre-restore', author_id=pad_access[1].id, author_type='session')
     pad.data = version.data
     await save_active_pad(pad, session)
     _schedule_indexing(pad.id)
@@ -2796,7 +2798,7 @@ async def manual_snapshot(
 ) -> SnapshotResponse:
     """Manually save a named version snapshot."""
     pad, _ = pad_access
-    v = await PadVersion.create(session, pad_id=pad_id, data=pad.data, pad_type=pad.pad_type, reason='manual')
+    v = await PadVersion.create(session, pad_id=pad_id, data=pad.data, pad_type=pad.pad_type, reason='manual', author_id=pad_access[1].id, author_type='session')
     return {"id": str(v.id), "created_at": v.created_at.isoformat()}
 
 

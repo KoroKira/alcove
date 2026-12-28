@@ -82,7 +82,30 @@ async def _executor(session: AsyncSession, row: AgentWriteProposalStore) -> dict
             principal, UUID(args["pad_id"]), args["data"],
             _parse_dt(args.get("expected_updated_at")),
             args.get("idempotency_key"),
+            version_reason="api_replace_content",
+            reason_detail=args.get("reason"),
         )
+        return payload
+    if row.operation in ("archive_pad", "restore_archive", "restore_pad_version"):
+        from application.pad_writes import PadWriteService
+        service = PadWriteService(session)
+        if row.operation == "archive_pad":
+            payload, _ = await service.archive_pad(
+                principal, UUID(args["pad_id"]),
+                _parse_dt(args.get("expected_updated_at")),
+                reason_detail=args.get("reason"),
+                idempotency_key=args.get("idempotency_key"))
+            return payload
+        if row.operation == "restore_archive":
+            payload, _ = await service.restore_archived_pad(
+                principal, UUID(args["pad_id"]),
+                idempotency_key=args.get("idempotency_key"))
+            return payload
+        payload, _ = await service.restore_pad_version(
+            principal, UUID(args["pad_id"]), UUID(args["version_id"]),
+            _parse_dt(args.get("expected_updated_at")),
+            reason_detail=args.get("reason"),
+            idempotency_key=args.get("idempotency_key"))
         return payload
     if row.operation == "update_pad_metadata":
         from application.pad_writes import PadWriteService
