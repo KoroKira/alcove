@@ -200,6 +200,10 @@ def _if_match(value: str | None) -> datetime:
     if not value:
         raise _http_error(PreconditionRequiredError("If-Match is required for pad writes"))
     raw = value.strip()
+    # Proxies (nginx/Cloudflare) may weaken our strong ETag to W/"...";
+    # accept it back verbatim as If-Match (prod proof 2026-12-28).
+    if raw.startswith("W/"):
+        raw = raw[2:].strip()
     if raw == "*":
         raise _http_error(ValidationError("If-Match '*' is not accepted for pad writes"))
     if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
