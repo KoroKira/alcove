@@ -94,3 +94,15 @@ def test_endpoint_glue_merges_attachment_term_coverage(monkeypatch):
 def test_no_content_terms_refuses_without_retrieval():
     out = asyncio.run(sourced_answer(None, uuid4(), "le la les ?"))
     assert out["status"] == "insufficient" and out["citations"] == []
+
+
+def test_anchor_term_must_be_in_citation():
+    terms = {"code": ("code",), "portail": ("portail",),
+             "zanzibarmy7": ("zanzibarmy7",)}
+    generic = pad_hit(0.66, "Le code du portail est ailleurs.")
+    anchored = pad_hit(0.66, "Le code du portail zanzibarmy7 est 4213.")
+    out = compose_answer("code portail zanzibarmy7 ?", terms,
+                         [generic, anchored], [])
+    assert [c["excerpt"] for c in out["citations"]] == [anchored["chunk_text"]]
+    only_generic = compose_answer("x", terms, [generic], [])
+    assert only_generic["status"] == "insufficient"
