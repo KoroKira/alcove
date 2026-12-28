@@ -4,12 +4,12 @@
 # with scripts/regen-requirements-lock.sh; the Dockerfile and CI install
 # from the lock with --require-hashes (issue #112).
 
-fastapi==0.168.0
+fastapi==0.168.4
 # Direct dependency: backend TypedDict/NotRequired/Required come from
 # typing_extensions (pydantic rejects typing.TypedDict on Python < 3.12;
 # the production image runs 3.11). Do not rely on the transitive copy.
 typing_extensions==4.16.0
-uvicorn[standard]==0.57.0
+uvicorn[standard]==0.58.0
 httpx==0.29.0
 jinja2==3.1.6
 asyncpg==0.32.0
@@ -19,20 +19,20 @@ requests==2.34.2
 sqlalchemy==2.1.10
 alembic==1.20.1
 greenlet==3.5.6
-posthog==8.17.1
+posthog==8.20.1
 redis==8.2.1
 # Single PostgreSQL driver: asyncpg (SQLAlchemy async + Alembic async env).
-python-multipart==0.0.34
+python-multipart==0.0.37
 websockets==17.4
 cryptography==51.0.1
 
 # Ingestion / RAG pipeline
-pypdf==7.4.0
+pypdf==7.4.2
 pypdfium2==5.15.2
 Pillow==13.0.0
 yt-dlp==2026.12.12
 faster-whisper==1.2.1
-numpy==2.4.6
+numpy==2.5.5
 # Unified document → Markdown conversion (docx, pptx, xlsx, epub, html, csv, json).
 markitdown[docx,xlsx,pptx]==0.1.7
 
