@@ -285,7 +285,9 @@
     "exportAll": "Tout exporter (ZIP)",
     "searchUnavailable": "Recherche indisponible pour le moment. Réessaie.",
     "scratch": "Scratch",
-    "groupAttachments": "Pièces jointes"
+    "groupAttachments": "Pièces jointes",
+    "answerTitle": "Réponse sourcée",
+    "answerInsufficient": "Sources insuffisantes dans tes pads lisibles pour répondre à cette question."
   },
   "history": {
     "title": "Versions",

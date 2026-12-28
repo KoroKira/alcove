@@ -341,6 +341,26 @@ export interface ApiAttachmentSearchResult {
   source_pad_id: string;
 }
 
+/** Extractive sourced answer (#467): passages + clickable citations,
+ * or an explicit "insufficient" when no readable source covers the
+ * question. No generated prose: excerpts are the answer. */
+export interface ApiSourcedAnswer {
+  status: 'ok' | 'insufficient';
+  query: string;
+  terms: string[];
+  citations: Array<{
+    n: number;
+    kind: 'pad' | 'attachment';
+    pad_id: string;
+    pad_name: string;
+    attachment_name: string | null;
+    page: number | null;
+    section: string | null;
+    excerpt: string;
+    coverage: number;
+  }>;
+}
+
 export type ApiTokenScope =
   | 'me:read'
   | 'pads:read'
@@ -519,6 +539,13 @@ export const apiV1 = {
   searchAttachments: (query: string, limit = 20, workspaceId?: string | null, options?: ApiRequestOptions) =>
     api.get<ApiAttachmentSearchResult[]>(
       `/api/pad/search/attachments?q=${encodeURIComponent(query)}&limit=${limit}${workspaceId ? `&workspace_id=${encodeURIComponent(workspaceId)}` : ''}`,
+      options,
+    ),
+  // Sourced answer (#467): same read boundary as search; a failure
+  // there must never block plain results, callers catch and hide it.
+  searchAnswer: (query: string, workspaceId?: string | null, options?: ApiRequestOptions) =>
+    api.get<ApiSourcedAnswer>(
+      `/api/pad/search/answer?q=${encodeURIComponent(query)}${workspaceId ? `&workspace_id=${encodeURIComponent(workspaceId)}` : ''}`,
       options,
     ),
   // Zero-friction capture (bookmarklet page, share target). Session or a

@@ -225,7 +225,9 @@
     "exportAll": "导出全部 (ZIP)",
     "searchUnavailable": "搜索暂时不可用，请重试。",
     "scratch": "草稿",
-    "groupAttachments": "附件"
+    "groupAttachments": "附件",
+    "answerTitle": "有出处的回答",
+    "answerInsufficient": "你可读的 pad 中没有足够的来源来回答这个问题。"
   },
   "contextMenu": {
     "addTags": "添加标签…",
