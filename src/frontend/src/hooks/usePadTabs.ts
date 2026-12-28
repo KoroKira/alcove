@@ -5,6 +5,7 @@ import { apiFetch } from '../api/client';
 import { getWorkspaceScope } from '../lib/workspaceScope';
 import { textList } from '../lib/textValue';
 import { fetchPadPage, notifyLibraryChanged, tabFromSummary } from '../lib/padLibrary';
+import type { PadVerification } from '../lib/padVerification';
 import { useToast } from '../ui/primitives';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
@@ -61,6 +62,8 @@ export interface Tab {
     sourceTransform?: string;
     ingestedAt?: string;
     createdVia?: string;
+    // Dated verification (#465), absent = never verified.
+    verification?: PadVerification;
     // #62 strict: the pad's single home workspace.
     workspaceId?: string;
 }

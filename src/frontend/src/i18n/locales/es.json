@@ -2278,6 +2278,29 @@
       "manual": "manual"
     }
   },
+  "verification": {
+    "status": {
+      "unverified": "Sin verificar",
+      "verified": "Verificado",
+      "expired": "Verificación caducada",
+      "needs_review": "Por revisar"
+    },
+    "by": "por {{name}}",
+    "expiresOn": "caduca el {{date}}",
+    "verify": "Verificar",
+    "reverify": "Volver a verificar",
+    "clear": "Quitar",
+    "expiryLabel": "Periodo de validez",
+    "expiryNone": "Sin caducidad",
+    "expiryDays_one": "{{count}} día",
+    "expiryDays_other": "{{count}} días",
+    "diffSinceVerified": "Cambios desde la verificación",
+    "changedKeys": "Secciones modificadas: {{keys}}",
+    "diffTruncated": "Diff truncado.",
+    "failed": "Error, inténtalo de nuevo.",
+    "filterLabel": "Verificación",
+    "filterAll": "Todos los estados"
+  },
   "notifications": {
     "title": "Notificaciones",
     "bellUnread": "Notificaciones ({{count}} sin leer)",

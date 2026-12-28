@@ -463,6 +463,11 @@
     gap: 6px;
   }
 
+  &__card-verification {
+    display: flex;
+    min-width: 0;
+  }
+
   &__card-title {
     // Sans-serif tool density (anti-slop): no editorial serif titles.
     font-size: var(--ap-text-base);

@@ -2278,6 +2278,29 @@
       "manual": "manuel"
     }
   },
+  "verification": {
+    "status": {
+      "unverified": "Non vérifié",
+      "verified": "Vérifié",
+      "expired": "Vérification expirée",
+      "needs_review": "À revérifier"
+    },
+    "by": "par {{name}}",
+    "expiresOn": "expire le {{date}}",
+    "verify": "Vérifier",
+    "reverify": "Revérifier",
+    "clear": "Retirer",
+    "expiryLabel": "Durée de validité",
+    "expiryNone": "Sans expiration",
+    "expiryDays_one": "{{count}} jour",
+    "expiryDays_other": "{{count}} jours",
+    "diffSinceVerified": "Changements depuis la vérification",
+    "changedKeys": "Sections modifiées : {{keys}}",
+    "diffTruncated": "Diff tronqué.",
+    "failed": "Échec, réessayer.",
+    "filterLabel": "Vérification",
+    "filterAll": "Toutes les vérifications"
+  },
   "notifications": {
     "title": "Notifications",
     "bellUnread": "Notifications ({{count}} non lues)",
