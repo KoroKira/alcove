@@ -89,7 +89,7 @@ vi.mock('../api/client', () => ({
     post: vi.fn(async () => ({})),
     put: vi.fn(async () => ({})),
   },
-  apiV1: { listTokens: vi.fn(async () => []), search: vi.fn(async () => []), myPadRole: vi.fn(async () => ({})) },
+  apiV1: { listTokens: vi.fn(async () => []), search: vi.fn(async () => []), searchAttachments: vi.fn(async () => []), myPadRole: vi.fn(async () => ({})) },
 }));
 
 vi.mock('../ui/primitives', async importOriginal => {

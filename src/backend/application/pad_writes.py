@@ -800,6 +800,10 @@ class PadWriteService:
         """Keep semantic search current for writes that have no browser to index them."""
         from services.pad_indexing import schedule_pad_indexing
         schedule_pad_indexing(pad_id)
+        # Attachment text (#466) is local extraction, independent of
+        # Ollama: schedule it alongside, never inside, semantic indexing.
+        from services.attachment_search import schedule_attachment_indexing
+        schedule_attachment_indexing(pad_id)
 
     async def _invalidate_cache(self, pad_id: UUID) -> None:
         try:

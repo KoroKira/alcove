@@ -37,6 +37,7 @@ from database.models.conversation_model import AIConversation
 from database.models.embedding_model import PadEmbedding
 from database.models.flashcard_model import FlashcardStore
 from database.models.notification_model import NotificationStore
+from database.models.pad_attachment_chunk_model import PadAttachmentChunkStore
 from database.models.pad_comment_model import PadCommentStore
 from database.models.pad_member_model import PadMemberStore
 from database.models.pad_model import PadStore
@@ -90,6 +91,7 @@ async def purge_trashed_pad(
     for label, model in (
         ("versions", PadVersion),
         ("embeddings", PadEmbedding),
+        ("attachment_chunks", PadAttachmentChunkStore),
         ("comments", PadCommentStore),
         ("members", PadMemberStore),
         ("share_links", ShareLinkStore),

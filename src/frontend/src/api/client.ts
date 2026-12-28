@@ -328,6 +328,19 @@ export interface ApiSearchResult {
   matches: Array<{ element_id: string; text: string; excerpt: string }>;
 }
 
+/** One hit inside an embedded PDF/DOCX attachment (#466). */
+export interface ApiAttachmentSearchResult {
+  pad_id: string;
+  pad_name: string;
+  attachment_name: string;
+  mime: string;
+  /** PDF page (1-based) or DOCX heading section: the citation anchor. */
+  page: number | null;
+  section: string | null;
+  excerpt: string;
+  source_pad_id: string;
+}
+
 export type ApiTokenScope =
   | 'me:read'
   | 'pads:read'
@@ -499,6 +512,13 @@ export const apiV1 = {
   search: (query: string, limit = 50, workspaceId?: string | null, options?: ApiRequestOptions) =>
     api.get<ApiSearchResult[]>(
       `${v1}/search?q=${encodeURIComponent(query)}&limit=${limit}${workspaceId ? `&workspace_id=${encodeURIComponent(workspaceId)}` : ''}`,
+      options,
+    ),
+  // Attachment text search (#466): session endpoint, same read
+  // boundary as pad search, hits carry page/section citations.
+  searchAttachments: (query: string, limit = 20, workspaceId?: string | null, options?: ApiRequestOptions) =>
+    api.get<ApiAttachmentSearchResult[]>(
+      `/api/pad/search/attachments?q=${encodeURIComponent(query)}&limit=${limit}${workspaceId ? `&workspace_id=${encodeURIComponent(workspaceId)}` : ''}`,
       options,
     ),
   // Zero-friction capture (bookmarklet page, share target). Session or a

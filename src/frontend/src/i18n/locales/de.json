@@ -233,7 +233,10 @@
     "textTooltip": "Textsuche in Titeln und Inhalten der Notizen.",
     "aiTooltip": "Semantische Suche: versteht die Bedeutung, nicht nur die Stichwörter. Ideal für unscharfe oder mehrsprachige Anfragen.",
     "text": "Text",
-    "ai": "KI"
+    "ai": "KI",
+    "attachmentPage": "S. {{page}}",
+    "attachmentSection": "§ {{section}}",
+    "attachmentInPad": "in {{pad}}"
   },
   "command": {
     "placeholder": "Suchen oder Befehl ausführen…",
@@ -281,7 +284,8 @@
     "settings": "Einstellungen und Wiederherstellung",
     "exportAll": "Alles exportieren (ZIP)",
     "searchUnavailable": "Suche ist gerade nicht verfügbar. Versuche es erneut.",
-    "scratch": "Scratch"
+    "scratch": "Scratch",
+    "groupAttachments": "Anhänge"
   },
   "history": {
     "title": "Versionen",
