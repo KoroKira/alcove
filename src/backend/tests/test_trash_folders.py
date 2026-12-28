@@ -78,6 +78,7 @@ async def test_purge_trashed_pad_removes_dependencies_only(integration_session):
     from database.models.embedding_model import PadEmbedding
     from database.models.flashcard_model import FlashcardStore
     from database.models.notification_model import NotificationStore
+    from database.models.pad_attachment_chunk_model import PadAttachmentChunkStore
     from database.models.pad_comment_model import PadCommentStore
     from database.models.pad_member_model import PadMemberStore
     from database.models.sharing_model import ShareLinkStore
@@ -103,6 +104,10 @@ async def test_purge_trashed_pad_removes_dependencies_only(integration_session):
         PadVersion(pad_id=trashed.id, data={}, pad_type="document"),
         PadVersion(pad_id=sibling.id, data={}, pad_type="document"),
         PadEmbedding(pad_id=trashed.id, chunk_index=0, chunk_text="x"),
+        PadAttachmentChunkStore(
+            id=uuid4(), pad_id=trashed.id, attachment_key="a" * 64,
+            attachment_name="rapport.pdf", mime="application/pdf", page=1,
+            chunk_index=0, text="zanzibar", text_folded="zanzibar"),
         PadCommentStore(pad_id=trashed.id, author_id=ids["owner"], body="hi"),
         ShareLinkStore(
             owner_id=ids["owner"], pad_id=trashed.id,
@@ -125,6 +130,7 @@ async def test_purge_trashed_pad_removes_dependencies_only(integration_session):
     assert result["display_name"] == "trashed"
     assert result["versions"] == 1
     assert result["embeddings"] == 1
+    assert result["attachment_chunks"] == 1
     assert result["comments"] == 1
     assert result["members"] == 1
     assert result["share_links"] == 1

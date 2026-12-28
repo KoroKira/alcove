@@ -2608,6 +2608,8 @@ async def _tool_write_note(
 
     from services.pad_indexing import schedule_pad_indexing
     schedule_pad_indexing(pad.id)
+    from services.attachment_search import schedule_attachment_indexing
+    schedule_attachment_indexing(pad.id)
 
     from services.webhooks import pad_snapshot, schedule_pad_event
     snapshot = pad_snapshot(pad)

@@ -59,6 +59,7 @@ from database.models.notification_model import (
     NotificationPreferenceStore,
     NotificationStore,
 )
+from database.models.pad_attachment_chunk_model import PadAttachmentChunkStore
 from database.models.pad_comment_model import PadCommentStore
 from database.models.pad_member_model import PadMemberStore
 from database.models.pad_model import PadStore
@@ -239,6 +240,9 @@ async def erase_account(session: AsyncSession, user_id: UUID) -> dict[str, Any]:
             session, PadEmbedding, PadEmbedding.pad_id.in_(ids))
         report["versions_deleted"] = await _delete(
             session, PadVersion, PadVersion.pad_id.in_(ids))
+        report["attachment_chunks_deleted"] = await _delete(
+            session, PadAttachmentChunkStore,
+            PadAttachmentChunkStore.pad_id.in_(ids))
         await _delete(session, PadCommentStore,
                       PadCommentStore.pad_id.in_(ids))
         await _delete(session, ShareLinkStore,

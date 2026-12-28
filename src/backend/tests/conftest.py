@@ -138,3 +138,5 @@ def _no_background_indexing(monkeypatch):
     """Tests opt in to server-side indexing explicitly; never spawn stray tasks."""
     import services.pad_indexing as pad_indexing
     monkeypatch.setattr(pad_indexing, "ENABLED", False)
+    import services.attachment_search as attachment_search
+    monkeypatch.setattr(attachment_search, "ENABLED", False)

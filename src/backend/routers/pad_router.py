@@ -84,6 +84,8 @@ def _schedule_indexing(pad_id) -> None:
     try:
         from services.pad_indexing import schedule_pad_indexing
         schedule_pad_indexing(pad_id)
+        from services.attachment_search import schedule_attachment_indexing
+        schedule_attachment_indexing(pad_id)
     except Exception:
         logger.warning("Could not schedule indexing for pad %s", pad_id, exc_info=True)
 
@@ -2106,6 +2108,29 @@ async def search_pads(
     )
 
 
+@pad_router.get("/search/attachments")
+async def search_pad_attachments(
+    q: str,
+    limit: int = 20,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    workspace_id: Optional[UUID] = None,
+):
+    """Search inside embedded PDF/DOCX attachments (#466).
+
+    Same read boundary as pad search (the parent pad decides who
+    sees a chunk, trash excluded); each hit carries its citation
+    anchor -- PDF page or DOCX section -- and the parent pad as
+    source. Bounded: at most 50 hits, short excerpts only.
+    """
+    from services.attachment_search import search_attachments
+
+    scope = await _workspace_scope(session, user.id, workspace_id)
+    return await search_attachments(
+        session, user.id, q, limit=limit, workspace_id=scope
+    )
+
+
 @pad_router.get("/trash")
 async def list_trashed_pads(
     user: UserSession = Depends(require_auth),
@@ -2617,6 +2642,7 @@ async def restore_pad(
         log_best_effort_failure(logger, "restore_cache_invalidate", pad_id=pad_id)
 
     schedule_pad_event(store.owner_id, "pad.updated", store)
+    _schedule_indexing(pad_id)
     return pad_summary(store)
 
 @pad_router.delete("/{pad_id}/permanent")
