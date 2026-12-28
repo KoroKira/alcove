@@ -313,7 +313,7 @@ async def execute_rows_with_parallel_scan(session, stmt, workers):
     return rows
 
 
-def live_data_text_condition(terms, *, fallback=False):
+def live_data_text_condition(terms, *, fallback=False, materialized=False):
     """SQL prefilter: pads whose raw data may contain any query term.
 
     Accent-insensitive superset of the exact-word check callers run in
@@ -325,12 +325,26 @@ def live_data_text_condition(terms, *, fallback=False):
     ``fallback`` form for when the indexed attempt times out (variant
     rechecks recompute lower() per pattern, which explodes when the
     candidate set is huge).
+
+    ``materialized=True`` (#467 perf lot, 2026-12-28) reads the
+    already-lowered ``PadStore.search_text`` column instead of
+    re-deriving ``search_text_expression()`` (CASE + jsonb ->> +
+    lower()) for every one of the OR'd accent variants: measured on a
+    6,000-pad / 30,000-chunk synthetic library, the live expression
+    turned this prefilter into a ~4.9 s sequential scan (the same
+    expensive CASE expression recomputed once per accent-variant LIKE,
+    for every row) that blew the caller's statement timeout on every
+    single call. The column holds the exact same value the trigger
+    (``pads_search_text_refresh``) keeps in sync, so this is the same
+    condition, only cheaper -- never pass True unless every pad in
+    scope already has it (callers check once, same pattern as the
+    chunk_text_folded guard below).
     """
 
     if fallback:
         data_text = cast(PadStore.data, String)
         return or_(*[data_text.op("~*")(accent_regex(t)) for t in terms])
-    data_text = search_text_expression()
+    data_text = PadStore.search_text if materialized else search_text_expression()
     conditions = []
     for term in terms:
         patterns = accent_like_patterns(term)
