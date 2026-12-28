@@ -413,11 +413,27 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
             sa_select(PadStore.id, PadStore.display_name,
                       PadStore.pad_type, PadStore.data)
             .where(readable, or_(
-                live_data_text_condition(terms, fallback=fallback),
+                live_data_text_condition(
+                    terms, fallback=fallback,
+                    materialized=not fallback and pad_text_materialized),
                 *[PadStore.display_name.op("~*")(p) for p in patterns]))
             .order_by(PadStore.updated_at.desc())
             .limit(50)
         )
+
+    # search_text materialization guard, same pattern as the chunk
+    # half above: one NULL anywhere keeps the live expression
+    # (ix_pads_search_text_null is a partial index, so this stays
+    # index-only and instant once backfilled). Without it the indexed
+    # attempt re-derives the CASE + jsonb ->> + lower() expression once
+    # per accent-variant LIKE for every row -- measured turning this
+    # prefilter into a seq scan that blew the 1500 ms timeout on every
+    # call on a 6,000-pad synthetic library (#467 perf lot, 2026-12-28).
+    pad_text_materialized = (await session.execute(
+        sa_select(PadStore.id)
+        .where(PadStore.search_text.is_(None))
+        .limit(1)
+    )).first() is None
 
     # Bounded indexed attempt, legacy regex scan as fallback (see
     # live_data_text_condition).
