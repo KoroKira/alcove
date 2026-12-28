@@ -1,6 +1,7 @@
 import { apiFetch } from '../api/client';
 import { textList, textValue } from './textValue';
 import type { Tab } from '../hooks/usePadTabs';
+import { verificationFromWire, type VerificationStatus } from './padVerification';
 
 /**
  * Paginated library reads (boot paginé, 2026-12-20).
@@ -31,6 +32,7 @@ export interface PadPageParams {
   padType?: string | null;
   tag?: string | null;
   status?: 'saved' | 'empty' | 'ready' | null;
+  verification?: Exclude<VerificationStatus, 'unverified'> | null;
   titleQuery?: string | null;
   titleExact?: string | null;
   ids?: string[] | null;
@@ -75,11 +77,20 @@ interface PadSummaryWire {
   source_transform?: string;
   ingested_at?: string;
   created_via?: string;
+  verification?: {
+    status?: string;
+    verified_by_name?: string | null;
+    verified_at?: string | null;
+    expires_at?: string | null;
+    stale_at?: string | null;
+    verified_version_id?: string | null;
+  } | null;
   workspace_id?: string;
 }
 
 /** One wire summary -> the Tab shape every surface already renders. */
 export function tabFromSummary(pad: PadSummaryWire): Tab {
+  const verification = verificationFromWire(pad.verification);
   return {
     id: pad.id,
     title: textValue(pad.display_name, 'Sans titre'),
@@ -99,6 +110,7 @@ export function tabFromSummary(pad: PadSummaryWire): Tab {
     ...(pad.source_transform ? { sourceTransform: pad.source_transform } : {}),
     ...(pad.ingested_at ? { ingestedAt: pad.ingested_at } : {}),
     ...(pad.created_via ? { createdVia: pad.created_via } : {}),
+    ...(verification ? { verification } : {}),
     ...(pad.workspace_id ? { workspaceId: pad.workspace_id } : {}),
   };
 }
@@ -127,6 +139,7 @@ function pageUrl(params: PadPageParams): string {
   if (params.padType) q.set('pad_type', params.padType);
   if (params.tag) q.set('tag', params.tag);
   if (params.status) q.set('status', params.status);
+  if (params.verification) q.set('verification', params.verification);
   if (params.titleQuery) q.set('title_query', params.titleQuery);
   if (params.titleExact) q.set('title_exact', params.titleExact);
   if (params.ids) q.set('ids', params.ids.join(','));

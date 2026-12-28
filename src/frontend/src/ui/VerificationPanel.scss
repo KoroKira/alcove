@@ -1,0 +1,52 @@
+/* Verification strip (#465): one wrapping row, matte violet tint
+   like the provenance line; actions wrap under the badge on phones
+   instead of squeezing, touch targets keep the primitive heights. */
+.verification-panel {
+  padding: 6px var(--ap-space-4);
+  border-bottom: 1px solid var(--ap-bg2);
+  background: color-mix(in srgb, var(--ap-accent) 4%, var(--ap-bg1));
+  font-size: var(--ap-text-xs);
+  color: var(--ap-text2);
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+
+  &__none { color: var(--ap-text2); }
+  &__meta { white-space: nowrap; }
+  &__error { color: var(--ap-accent); font-weight: 600; }
+
+  &__actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  &__diff {
+    margin-top: 6px;
+
+    summary { cursor: pointer; color: var(--ap-accent); }
+
+    pre {
+      margin: 6px 0 0;
+      padding: 8px;
+      max-height: 240px;
+      overflow: auto;
+      border: 1px solid var(--ap-bg2);
+      border-radius: var(--ap-radius-sm, 6px);
+      background: var(--ap-bg1);
+      font-size: var(--ap-text-xs);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  }
+
+  @media (max-width: 640px) {
+    &__actions { margin-left: 0; }
+  }
+}

@@ -2278,6 +2278,29 @@
       "manual": "手动"
     }
   },
+  "verification": {
+    "status": {
+      "unverified": "未核实",
+      "verified": "已核实",
+      "expired": "核实已过期",
+      "needs_review": "需要复核"
+    },
+    "by": "由 {{name}}",
+    "expiresOn": "于 {{date}} 过期",
+    "verify": "核实",
+    "reverify": "重新核实",
+    "clear": "移除",
+    "expiryLabel": "有效期",
+    "expiryNone": "永不过期",
+    "expiryDays_one": "{{count}} 天",
+    "expiryDays_other": "{{count}} 天",
+    "diffSinceVerified": "自核实以来的更改",
+    "changedKeys": "已更改的部分：{{keys}}",
+    "diffTruncated": "差异已截断。",
+    "failed": "失败，请重试。",
+    "filterLabel": "核实状态",
+    "filterAll": "全部核实状态"
+  },
   "notifications": {
     "title": "通知",
     "bellUnread": "通知（{{count}} 条未读）",

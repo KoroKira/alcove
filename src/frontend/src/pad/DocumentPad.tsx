@@ -40,6 +40,7 @@ import VideoEmbed, { VideoEmbedHandle } from '../ui/VideoEmbed';
 import ListenButton from '../ui/ListenButton';
 import RelatedPadsPanel from '../ui/RelatedPadsPanel';
 import ProvenanceLine from '../ui/ProvenanceLine';
+import VerificationPanel from '../ui/VerificationPanel';
 import { Button, Dialog, EmptyState, IconButton, Input, Menu, Skeleton, useConfirm, useToast, type MenuItem } from '../ui/primitives';
 import { apiFetch, apiV1, type PadRole } from '../api/client';
 import {
@@ -2190,6 +2191,10 @@ ${exportHtml}
           )}
         </div>
       </div>
+      )}
+
+      {!focusMode && (
+        <VerificationPanel padId={padId} readOnly={readOnly} />
       )}
 
       {!focusMode && currentTab && (

@@ -28,6 +28,7 @@ import MorningDigest from './MorningDigest';
 import { compareText, textList } from '../lib/textValue';
 import { prefetchPadEditor } from '../lib/prefetchPad';
 import ProvenanceLine, { hasProvenance } from './ProvenanceLine';
+import VerificationBadge from './VerificationBadge';
 import { fetchPadPage, overlayKnownTabs } from '../lib/padLibrary';
 import { useLibrarySummary, usePadLibraryPage } from '../hooks/usePadLibrary';
 
@@ -72,6 +73,7 @@ type PadSummary =
   | { kind: 'latex'; lines: string[] }
   | { kind: 'database'; total: number; columns: string[]; rows: string[][] };
 type StatusFilter = 'all' | 'ready' | 'empty' | 'saved';
+type VerificationFilter = 'all' | 'verified' | 'expired' | 'needs_review';
 
 /** Card excerpt cleaning, unchanged from the whole-library fetch era:
  *  strip HTML comments, callout blockquotes, markdown markers and
@@ -196,6 +198,7 @@ const Dashboard: React.FC<Props> = ({
   const [typeFilter, setTypeFilter] = useState('all');
   const [folderFilter, setFolderFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialView === 'favorites' ? 'saved' : 'all');
+  const [verificationFilter, setVerificationFilter] = useState<VerificationFilter>('all');
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('grid');
   const [tagsExpanded, setTagsExpanded] = useState(false);
   // Phone dashboard (issue #117): filters + tag chips collapse behind a
@@ -368,6 +371,7 @@ const Dashboard: React.FC<Props> = ({
     padType: typeFilter === 'all' ? null : typeFilter,
     tag: activeTag,
     status: statusFilter === 'all' ? null : statusFilter,
+    verification: verificationFilter === 'all' ? null : verificationFilter,
     sort: sortKey,
   } as const;
   const aiIds = searchMode === 'ai' && aiHits ? [...aiHits] : null;
@@ -414,7 +418,8 @@ const Dashboard: React.FC<Props> = ({
     (typeFilter === 'all' || (tab.padType || 'canvas') === typeFilter)
     && (folderFilter === 'all' || (folderFilter === '__none' ? !tab.folder : tab.folder === folderFilter))
     && (!activeTag || (tab.tags || []).includes(activeTag))
-    && (statusFilter !== 'saved' || (tab.tags || []).includes('read-later'));
+    && (statusFilter !== 'saved' || (tab.tags || []).includes('read-later'))
+    && (verificationFilter === 'all' || tab.verification?.status === verificationFilter);
   // A retained page can belong to a previous query, including after failure.
   const filtered = (pageItems ?? fallbackTabs).filter(tab =>
     matchesClientFilters(tab) && (!query.trim() || (semantic
@@ -449,7 +454,7 @@ const Dashboard: React.FC<Props> = ({
   // Resume row: saved-and-ready first, then recent ready, three
   // cards -- two bounded server pages instead of a library scan.
   const resumeVisible = !query && typeFilter === 'all' && folderFilter === 'all'
-    && statusFilter === 'all' && !activeTag;
+    && statusFilter === 'all' && verificationFilter === 'all' && !activeTag;
   const resumeSaved = usePadLibraryPage(
     { workspaceId: workspaceScope, tag: 'read-later', status: 'ready', sort: 'updated', limit: 3 },
     activeView === 'pads' && resumeVisible,
@@ -905,6 +910,11 @@ const Dashboard: React.FC<Props> = ({
               )}
             </div>
           )}
+          {tab.verification && (
+            <div className="dashboard__card-verification">
+              <VerificationBadge verification={tab.verification} />
+            </div>
+          )}
           <div className="dashboard__card-title">
             {searchMode === 'text' && query.trim()
               ? highlightParts(tab.title, query).map((part, i) =>
@@ -1058,7 +1068,7 @@ const Dashboard: React.FC<Props> = ({
                 <IconButton
                   size="sm"
                   label={t('dashboard.filter')}
-                  className={`dashboard__filters-toggle${filtersOpen ? ' active' : ''}${(typeFilter !== 'all' || folderFilter !== 'all' || statusFilter !== 'all' || activeTag) ? ' has-active' : ''}`}
+                  className={`dashboard__filters-toggle${filtersOpen ? ' active' : ''}${(typeFilter !== 'all' || folderFilter !== 'all' || statusFilter !== 'all' || verificationFilter !== 'all' || activeTag) ? ' has-active' : ''}`}
                   onClick={() => setFiltersOpen(v => !v)}
                   aria-expanded={filtersOpen}
                 ><SlidersHorizontal size={14} /></IconButton>
@@ -1087,7 +1097,13 @@ const Dashboard: React.FC<Props> = ({
                 { value: 'empty', label: t('dashboard.filterStatusEmpty') },
                 { value: 'saved', label: t('dashboard.filterStatusSaved') },
               ]} />
-              {(typeFilter !== 'all' || folderFilter !== 'all' || statusFilter !== 'all' || activeTag) && <Button variant="ghost" size="sm" onClick={() => { setTypeFilter('all'); setFolderFilter('all'); setStatusFilter('all'); setActiveTag(null); }}>{t('dashboard.resetFilters')}</Button>}
+              <Select size="sm" value={verificationFilter} onChange={value => setVerificationFilter(value as VerificationFilter)} aria-label={t('verification.filterLabel')} options={[
+                { value: 'all', label: t('verification.filterAll') },
+                { value: 'verified', label: t('verification.status.verified') },
+                { value: 'expired', label: t('verification.status.expired') },
+                { value: 'needs_review', label: t('verification.status.needs_review') },
+              ]} />
+              {(typeFilter !== 'all' || folderFilter !== 'all' || statusFilter !== 'all' || verificationFilter !== 'all' || activeTag) && <Button variant="ghost" size="sm" onClick={() => { setTypeFilter('all'); setFolderFilter('all'); setStatusFilter('all'); setVerificationFilter('all'); setActiveTag(null); }}>{t('dashboard.resetFilters')}</Button>}
             </div>
             {tagList.length > 0 && (
               <div className="dashboard__tag-filter">
@@ -1114,14 +1130,14 @@ const Dashboard: React.FC<Props> = ({
               {t('dashboard.resultsCount', { count: resultTotal })}
             </div>
             <div className="dashboard__library" ref={libraryRef} onKeyDown={onLibraryKeyDown} onFocusCapture={onLibraryFocusCapture}>
-              {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && !activeTag && (
+              {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && verificationFilter === 'all' && !activeTag && (
                 <MorningDigest
                   onSelectPad={handleSelect}
                   onOpenFolder={folder => setFolderFilter(folder)}
                   {...(onStartReview ? { onStartReview } : {})}
                 />
               )}
-              {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && !activeTag && resumeTabs.length > 0 && (
+              {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && verificationFilter === 'all' && !activeTag && resumeTabs.length > 0 && (
                 <section className="dashboard__resume">
                   <div className="dashboard__resume-head"><span><Clock3 size={15} /> {t('dashboard.resumeTitle')}</span><small>{t('dashboard.resumeSubtitle')}</small></div>
                   <div className="dashboard__grid dashboard__grid--resume">{resumeTabs.map(tab => renderCard(tab, 'resume'))}</div>

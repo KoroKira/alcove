@@ -969,6 +969,7 @@ async def list_pad_index(
     title_query: Optional[str] = None,
     title_exact: Optional[str] = None,
     ids: Optional[str] = None,
+    verification: Optional[str] = None,
     sort: str = "updated",
     cursor: Optional[str] = None,
     limit: int = 100,
@@ -989,6 +990,10 @@ async def list_pad_index(
         raise HTTPException(400, "Invalid sort")
     if status is not None and status not in ("saved", "empty", "ready"):
         raise HTTPException(400, "Invalid status")
+    if verification is not None and verification not in (
+        "verified", "expired", "needs_review"
+    ):
+        raise HTTPException(400, "Invalid verification filter")
     pad_ids = None
     if ids is not None:
         pad_ids = []
@@ -1019,6 +1024,7 @@ async def list_pad_index(
         title_query=title_query,
         title_exact=title_exact,
         pad_ids=pad_ids,
+        verification=verification,
         sort=sort,
         cursor=parsed,
         limit=limit,
@@ -2082,6 +2088,7 @@ async def search_pads(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
     workspace_id: Optional[UUID] = None,
+    verification: Optional[str] = None,
 ):
     """Full-text search across all pad types and their user-authored text.
 
@@ -2089,8 +2096,14 @@ async def search_pads(
     currently-open tabs), using the same text extraction rules as RAG.
     """
     from application.pads import PadQueryService
+    if verification is not None and verification not in (
+        "verified", "expired", "needs_review"
+    ):
+        raise HTTPException(400, "Invalid verification filter")
     scope = await _workspace_scope(session, user.id, workspace_id)
-    return await PadQueryService(session).search(user.id, q, workspace_id=scope)
+    return await PadQueryService(session).search(
+        user.id, q, workspace_id=scope, verification=verification
+    )
 
 
 @pad_router.get("/trash")
@@ -2921,6 +2934,110 @@ async def manual_snapshot(
     v = await PadVersion.create(session, pad_id=pad_id, data=pad.data, pad_type=pad.pad_type, reason='manual', author_id=pad_access[1].id, author_type='session')
     return {"id": str(v.id), "created_at": v.created_at.isoformat()}
 
+
+
+class VerificationRequest(BaseModel):
+    """Configurable expiry (#465): days from now, an explicit date,
+    or neither for no expiry. Both at once is a 422."""
+
+    expires_in_days: Optional[int] = Field(default=None, ge=1, le=3650)
+    expires_at: Optional[datetime] = None
+
+
+async def _verification_payload(session: AsyncSession, pad_id: UUID) -> dict:
+    """Fresh DB read (never the Redis snapshot) + bounded diff
+    against the verified snapshot when one is referenced."""
+    from application.pad_verification import (
+        verification_dict, verification_diff, verification_status,
+    )
+
+    store = await PadStore.get_by_id(session, pad_id)
+    if store is None:
+        raise HTTPException(status_code=404, detail="Pad not found")
+    payload = {
+        "pad_id": str(pad_id),
+        "status": verification_status(store),
+        "verification": verification_dict(store),
+        "diff": None,
+    }
+    if store.verified_version_id is not None:
+        version_data = (await session.execute(
+            sa_select(PadVersion.data).where(
+                PadVersion.id == store.verified_version_id,
+                PadVersion.pad_id == pad_id,
+            )
+        )).scalar_one_or_none()
+        if version_data is not None:
+            payload["diff"] = verification_diff(store.data, version_data)
+    return payload
+
+
+@pad_router.get("/{pad_id}/verification")
+async def get_verification(
+    pad_id: UUID,
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_access),
+    session: AsyncSession = Depends(get_session),
+):
+    """Verification status of a pad (read access, #465).
+
+    Includes the bounded diff against the verified snapshot so a
+    needs_review pad shows exactly what changed since attestation.
+    """
+    return await _verification_payload(session, pad_id)
+
+
+@pad_router.put("/{pad_id}/verification")
+async def put_verification(
+    pad_id: UUID,
+    body: VerificationRequest,
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_write),
+    session: AsyncSession = Depends(get_session),
+):
+    """Verify a pad as current (editor and above, #465).
+
+    Session-only by construction (require_auth cookie): API tokens
+    and MCP agents have no route to this gesture and can never
+    verify their own output. Re-verifying refreshes the attestation
+    and clears needs_review/expired.
+    """
+    from application.pad_verification import resolve_expiry, verify_pad
+
+    pad, user = pad_access
+    try:
+        expires_at = resolve_expiry(
+            expires_in_days=body.expires_in_days, expires_at=body.expires_at
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    try:
+        await verify_pad(
+            session, pad_id, user_id=user.id,
+            user_name=user.name or user.username, expires_at=expires_at,
+        )
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Pad not found") from None
+    await pad.invalidate_cache()
+    schedule_pad_event(pad.owner_id, "pad.updated", pad)
+    return await _verification_payload(session, pad_id)
+
+
+@pad_router.delete("/{pad_id}/verification")
+async def delete_verification(
+    pad_id: UUID,
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_write),
+    session: AsyncSession = Depends(get_session),
+):
+    """Clear a pad's verification (editor and above, #465)."""
+    from application.pad_verification import clear_verification
+
+    pad, _user = pad_access
+    try:
+        await clear_verification(session, pad_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Pad not found") from None
+    await pad.invalidate_cache()
+    schedule_pad_event(pad.owner_id, "pad.updated", pad)
+    return await _verification_payload(session, pad_id)
 
 @pad_router.put("/{pad_id}/doc")
 async def save_doc_content(

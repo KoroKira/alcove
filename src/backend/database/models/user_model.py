@@ -102,6 +102,9 @@ class UserStore(Base, BaseModel):
     # row is deleted, without loading the collection first.
     pads: Mapped[List["PadStore"]] = relationship(
         "PadStore",
+        # Explicit FK: pads.verified_by_id (#465) is a second FK to
+        # users, the ownership path must stay unambiguous.
+        foreign_keys="PadStore.owner_id",
         back_populates="owner",
         cascade="all, delete-orphan",
         passive_deletes=True,

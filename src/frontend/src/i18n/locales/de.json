@@ -2278,6 +2278,29 @@
       "manual": "manuell"
     }
   },
+  "verification": {
+    "status": {
+      "unverified": "Nicht geprüft",
+      "verified": "Geprüft",
+      "expired": "Prüfung abgelaufen",
+      "needs_review": "Erneut prüfen"
+    },
+    "by": "von {{name}}",
+    "expiresOn": "läuft ab am {{date}}",
+    "verify": "Prüfen",
+    "reverify": "Erneut prüfen",
+    "clear": "Entfernen",
+    "expiryLabel": "Gültigkeitsdauer",
+    "expiryNone": "Ohne Ablauf",
+    "expiryDays_one": "{{count}} Tag",
+    "expiryDays_other": "{{count}} Tage",
+    "diffSinceVerified": "Änderungen seit der Prüfung",
+    "changedKeys": "Geänderte Bereiche: {{keys}}",
+    "diffTruncated": "Diff gekürzt.",
+    "failed": "Fehlgeschlagen, erneut versuchen.",
+    "filterLabel": "Prüfung",
+    "filterAll": "Alle Prüfzustände"
+  },
   "notifications": {
     "title": "Benachrichtigungen",
     "bellUnread": "Benachrichtigungen ({{count}} ungelesen)",

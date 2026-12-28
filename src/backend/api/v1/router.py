@@ -1,7 +1,7 @@
 """Versioned HTTP boundary for external and browser clients."""
 
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
@@ -967,9 +967,14 @@ async def search_pads(
     user: Principal = Depends(require_v1_scope("search:read")),
     service: PadQueryService = Depends(get_pad_query_service),
     workspace_id: UUID | None = Query(default=None),
+    verification: Literal["verified", "expired", "needs_review"] | None = Query(default=None),
 ):
+    # Read-only filter (#465): an API token may hunt expired pads,
+    # it may never verify one (no v1/MCP write route exists).
     scope = await _workspace_scope(service, user, workspace_id)
-    return await service.search(user.id, q, limit=limit, workspace_id=scope)
+    return await service.search(
+        user.id, q, limit=limit, workspace_id=scope, verification=verification
+    )
 
 
 @v1_router.post("/tokens", response_model=ApiTokenCreatedResponse, status_code=status.HTTP_201_CREATED)

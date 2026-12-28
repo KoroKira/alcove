@@ -662,7 +662,9 @@ async def test_list_recent_limits_sql_and_returns_newest_first(args, expected):
         conn.execute(text("ATTACH DATABASE ':memory:' AS pad_ws"))
         conn.execute(text(
             "CREATE TABLE pad_ws.pads (id, display_name, pad_type, tags, "
-            "updated_at, source_url, folder, workspace_id, sharing_policy)"
+            "updated_at, source_url, folder, workspace_id, sharing_policy, "
+            "verified_by_name, verified_at, verification_expires_at, "
+            "verified_version_id, verification_stale_at)"
         ))
         conn.execute(text(
             "INSERT INTO pad_ws.pads (id, display_name, updated_at, sharing_policy) "

@@ -11,6 +11,18 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class PadVerification(StrictModel):
+    """Dated verification (#465), derived status; read-only on v1:
+    verifying is a human session gesture, never an API-token one."""
+
+    status: Literal["verified", "expired", "needs_review"]
+    verified_by_name: Optional[str] = None
+    verified_at: Optional[str] = None
+    expires_at: Optional[str] = None
+    stale_at: Optional[str] = None
+    verified_version_id: Optional[str] = None
+
+
 class PadSummary(StrictModel):
     id: str
     owner_id: str
@@ -30,6 +42,7 @@ class PadSummary(StrictModel):
     source_transform: Optional[str] = None
     ingested_at: Optional[str] = None
     created_via: Optional[str] = None
+    verification: Optional[PadVerification] = None
     workspace_id: Optional[str] = None
 
 
@@ -69,6 +82,7 @@ class SearchResult(StrictModel):
     pad_id: str
     pad_name: str
     name_match: bool
+    verification_status: Optional[str] = None
     matches: List[SearchMatch] = Field(default_factory=list)
 
 

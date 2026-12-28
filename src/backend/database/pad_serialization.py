@@ -45,10 +45,19 @@ class SerializedPad(TypedDict):
     source_transform: Optional[str]
     ingested_at: Optional[str]
     created_via: Optional[str]
+    # Dated verification (#465): derived status object, or None when
+    # never verified. See application.pad_verification.
+    verification: NotRequired[Optional[dict]]
     workspace_id: NotRequired[Optional[str]]
     data: NotRequired[Optional[JsonValue]]
     whitelist: NotRequired[List[str]]
     worker_id: NotRequired[Optional[str]]
+
+
+def _verification(obj: Any) -> Optional[dict]:
+    from application.pad_verification import verification_dict
+
+    return verification_dict(obj)
 
 
 def _iso(value: Any) -> Optional[str]:
@@ -134,6 +143,10 @@ def serialize_pad(obj: Any, *, include_data: bool = False,
         "ingested_at": _iso(getattr(obj, "ingested_at", None)),
         # Creation channel (#255): "agent" | "session" | None (unknown).
         "created_via": getattr(obj, "created_via", None) or None,
+        # Dated verification (#465), derived from the stored facts.
+        # Local import: application.pad_verification imports PadStore,
+        # which must not import this module at load time.
+        "verification": _verification(obj),
         # #62 strict: the pad's single home workspace (None only on
         # pre-strict rows not yet repaired).
         "workspace_id": (str(obj.workspace_id) if getattr(obj, "workspace_id", None) else None),

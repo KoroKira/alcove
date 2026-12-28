@@ -361,6 +361,7 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
     "invalid pad_id": {"fr": "pad_id invalide", "es": "pad_id no válido"},
     "Invalid sort": {"fr": "Tri invalide", "es": "Orden no válido"},
     "Invalid status": {"fr": "Statut invalide", "es": "Estado no válido"},
+    "Invalid verification filter": {"fr": "Filtre de vérification invalide", "es": "Filtro de verificación no válido"},
     "Too many pad ids (max 200)": {
         "fr": "Trop d'identifiants de pad (max 200)",
         "es": "Demasiados identificadores de pad (máx. 200)",

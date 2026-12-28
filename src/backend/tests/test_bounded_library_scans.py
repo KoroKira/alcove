@@ -193,7 +193,7 @@ async def test_unsafe_search_matches_brute_force(integration_session):
             name_match, matches = matched
             expected.append({
                 "pad_id": str(pad.id), "pad_name": name,
-                "name_match": name_match, "matches": matches,
+                "name_match": name_match, "verification_status": "unverified", "matches": matches,
             })
             if len(expected) >= limit:
                 break

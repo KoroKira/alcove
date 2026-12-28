@@ -150,7 +150,7 @@ async def test_search_matches_legacy_full_scan(integration_session):
             name_match, matches = matched
             expected.append({
                 "pad_id": str(pad.id), "pad_name": name,
-                "name_match": name_match, "matches": matches,
+                "name_match": name_match, "verification_status": "unverified", "matches": matches,
             })
             if len(expected) >= limit:
                 break
@@ -277,7 +277,7 @@ async def test_search_materialized_paths_match_legacy(
             name_match, matches = matched
             expected.append({
                 "pad_id": str(pad.id), "pad_name": name,
-                "name_match": name_match, "matches": matches,
+                "name_match": name_match, "verification_status": "unverified", "matches": matches,
             })
             if len(expected) >= limit:
                 break

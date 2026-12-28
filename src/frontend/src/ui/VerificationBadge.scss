@@ -1,0 +1,33 @@
+/* Matte violet verification chip (#465). Radius token, never a pill;
+   status is read from icon + label + date, colour only reinforces. */
+.verification-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--ap-accent) 45%, transparent);
+  border-radius: var(--ap-radius-sm, 6px);
+  background: color-mix(in srgb, var(--ap-accent) 12%, var(--ap-bg1));
+  color: var(--ap-accent);
+  font-size: var(--ap-text-xs);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  svg { flex: none; }
+  span { overflow: hidden; text-overflow: ellipsis; }
+
+  &--expired {
+    border-style: dashed;
+    background: transparent;
+    color: var(--ap-text2);
+  }
+
+  &--needs_review {
+    border-color: var(--ap-accent);
+    background: color-mix(in srgb, var(--ap-accent) 22%, var(--ap-bg1));
+    font-weight: 600;
+  }
+}
