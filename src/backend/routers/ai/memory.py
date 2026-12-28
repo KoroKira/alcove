@@ -248,7 +248,8 @@ async def write_memory(
     try:
         await PadVersion.create(
             session, pad_id=pad.id, data=pad.data, pad_type="document",
-            reason=f"agent:{body.op}:{(body.reason or '')[:60]}",
+            reason=f"agent:{body.op}", author_id=user.id,
+            author_type="session", reason_detail=body.reason,
         )
     except Exception:
         # Snapshot failure shouldn't block a memory write, but must be visible.

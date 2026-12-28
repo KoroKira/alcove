@@ -89,11 +89,36 @@ class CreatePadRequest(StrictModel):
     workspace_id: Optional[UUID] = None
 
 
+class PadArchiveRequest(StrictModel):
+    # Archive is a recoverable tombstone (trash), never a purge.
+    confirm: Literal[True]
+    reason: Optional[StrictStr] = Field(default=None, max_length=500)
+
+
+class PadRestoreVersionRequest(StrictModel):
+    confirm: Literal[True]
+    reason: Optional[StrictStr] = Field(default=None, max_length=500)
+
+
+class PadVersionSummary(StrictModel):
+    id: str
+    pad_id: str
+    pad_type: str
+    snapshot_reason: str
+    author_id: Optional[str] = None
+    author_type: Optional[str] = None
+    reason: Optional[str] = None
+    created_at: Optional[str] = None
+
+
 class PadDataUpdateRequest(StrictModel):
     # Free-form pad content (JSON object); per-type shape is enforced
     # by domain.pad_schema.enforce_pad_data in PadWriteService (422 on
     # new deviations, legacy deviations tolerated), not here.
     data: PadContent
+    # Stored in the pad's immutable history/audit with the snapshot of
+    # the previous content (git-like); data, never an instruction.
+    reason: Optional[StrictStr] = Field(default=None, max_length=500)
 
 
 class PadMetadataUpdateRequest(StrictModel):

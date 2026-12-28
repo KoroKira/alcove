@@ -23,6 +23,7 @@ from application.membership import MembershipService
 from application.notifications import notify, publish
 from application.principal import Principal
 from database.models import IdempotencyRecordStore, PadStore
+from database.models.version_model import PadVersion
 from database.pad_serialization import serialize_pad
 from domain.pad_schema import (
     PadDataValidationError,
@@ -165,6 +166,31 @@ class PadWriteService:
             raise ResourceNotFoundError("Pad not found")
         if not await authorize(self.session, principal, pad, PadAction.WRITE):
             raise PermissionDeniedError("Not authorized to write this pad")
+
+
+    async def _snapshot_previous(self, principal, pad, reason, reason_detail=None):
+        """Immutable git-like snapshot of the pad's current data.
+
+        Folded into the caller's transaction (commit=False): the write
+        and its previous version land together or not at all.
+        """
+        return await PadVersion.create(
+            self.session, pad.id, pad.data,
+            pad_type=pad.pad_type or "canvas", reason=reason,
+            author_id=principal.id,
+            author_type=("api_token" if principal.is_api_token else "session"),
+            reason_detail=reason_detail, commit=False,
+        )
+
+    async def _require_history_access(self, principal, pad):
+        """Old versions may hold pre-de-identification content: only
+        owner/admin (PadAction.SHARE) may list/read/restore them, even
+        when viewers/editors can read the current pad."""
+        if principal.workspace_id is not None and pad.workspace_id != principal.workspace_id:
+            raise ResourceNotFoundError("Pad not found")
+        if not await authorize(self.session, principal, pad, PadAction.SHARE):
+            raise PermissionDeniedError(
+                "Pad history is restricted to the owner and admins")
 
     async def _idempotency(
         self,
@@ -382,6 +408,8 @@ class PadWriteService:
         data = stamp_schema_version(data)
         _check_size(data)
 
+        previous_version = await self._snapshot_previous(
+            principal, pad, "api_capture_append")
         expected_updated_at = pad.updated_at
         updated_at = datetime.now(timezone.utc)
         result = await self.session.execute(
@@ -390,8 +418,10 @@ class PadWriteService:
             .values(data=data, updated_at=updated_at)
         )
         if result.rowcount == 0:
+            pad_id_local = pad.id
+            await self.session.rollback()
             current = (await self.session.execute(
-                select(PadStore.updated_at).where(PadStore.id == pad.id)
+                select(PadStore.updated_at).where(PadStore.id == pad_id_local)
             )).scalar_one_or_none()
             raise ConflictError(
                 "The pad was modified by another client",
@@ -409,7 +439,8 @@ class PadWriteService:
             action="pad.capture.appended",
             resource_type="pad",
             resource_id=pad.id,
-            metadata={"idempotent": idempotency_key is not None},
+            metadata={"idempotent": idempotency_key is not None,
+                      "previous_version_id": str(previous_version.id)},
         )
         notification = None
         if principal.is_api_token:
@@ -436,7 +467,15 @@ class PadWriteService:
         data: dict[str, Any],
         expected_updated_at: Optional[datetime],
         idempotency_key: Optional[str] = None,
+        version_reason: str = "api_update",
+        reason_detail: Optional[str] = None,
     ) -> tuple[dict[str, Any], bool]:
+        """Replace pad data, snapshotting the previous data first.
+
+        Git-like history (2026-12-28): no API/MCP write ever destroys
+        the previous content; the snapshot is protected from pruning
+        and carries author + reason. Identical data snapshots nothing.
+        """
         if expected_updated_at is None:
             raise PreconditionRequiredError("If-Match is required for pad writes")
         if not isinstance(data, dict):
@@ -457,6 +496,16 @@ class PadWriteService:
         if replay is not None:
             return replay, True
 
+        if pad.updated_at != expected_updated_at:
+            raise ConflictError(
+                "The pad was modified by another client",
+                details={"server_updated_at": (
+                    pad.updated_at.isoformat() if pad.updated_at else None)},
+            )
+        previous_version = None
+        if pad.data != data:
+            previous_version = await self._snapshot_previous(
+                principal, pad, version_reason, reason_detail)
         updated_at = datetime.now(timezone.utc)
         result = await self.session.execute(
             update(PadStore)
@@ -464,14 +513,19 @@ class PadWriteService:
             .values(data=data, updated_at=updated_at)
         )
         if result.rowcount == 0:
+            pad_id_local = pad.id
+            await self.session.rollback()
             current = (await self.session.execute(
-                select(PadStore.updated_at).where(PadStore.id == pad.id)
+                select(PadStore.updated_at).where(PadStore.id == pad_id_local)
             )).scalar_one_or_none()
             raise ConflictError(
                 "The pad was modified by another client",
                 details={"server_updated_at": current.isoformat() if current else None},
             )
-        response = {"ok": True, "pad_id": str(pad.id), "updated_at": updated_at.isoformat()}
+        response = {"ok": True, "pad_id": str(pad.id),
+                    "updated_at": updated_at.isoformat(),
+                    "previous_version_id": (
+                        str(previous_version.id) if previous_version else None)}
         if record:
             record.response = response
             record.resource_id = pad.id
@@ -481,7 +535,10 @@ class PadWriteService:
             action="pad.data.updated",
             resource_type="pad",
             resource_id=pad.id,
-            metadata={"idempotent": idempotency_key is not None},
+            metadata={"idempotent": idempotency_key is not None,
+                      "previous_version_id": response["previous_version_id"],
+                      "version_reason": version_reason,
+                      "reason": (str(reason_detail)[:500] if reason_detail else None)},
         )
         notification = None
         if principal.is_api_token:
@@ -602,6 +659,135 @@ class PadWriteService:
         snapshot["updated_at"] = updated_at.isoformat()
         schedule_pad_event(pad.owner_id, "pad.updated", snapshot)
         return response, False
+
+
+    async def archive_pad(self, principal, pad_id, expected_updated_at,
+                          reason_detail=None, idempotency_key=None):
+        """Archive = tombstone to trash (owner only), never a purge.
+
+        Content + full version history stay intact and recoverable;
+        the pad leaves every readable surface (search/graph/RAG/list
+        filter deleted_at). A protected pre-archive snapshot is taken
+        in the same transaction. Permanent purge stays session-only.
+        """
+        if expected_updated_at is None:
+            raise PreconditionRequiredError("If-Match is required to archive a pad")
+        payload = {"pad_id": str(pad_id),
+                   "expected_updated_at": expected_updated_at.isoformat()}
+        record, replay = await self._idempotency(
+            principal, "pad.archive", idempotency_key, payload)
+        if replay is not None:
+            return replay, True
+        pad = await self._get_pad(pad_id)
+        if principal.workspace_id is not None and pad.workspace_id != principal.workspace_id:
+            raise ResourceNotFoundError("Pad not found")
+        if not await authorize(self.session, principal, pad, PadAction.DELETE):
+            raise PermissionDeniedError("Only the pad owner can archive this pad")
+        if pad.updated_at != expected_updated_at:
+            raise ConflictError("The pad was modified by another client")
+        version = await self._snapshot_previous(
+            principal, pad, "archive_pad", reason_detail)
+        now = datetime.now(timezone.utc)
+        result = await self.session.execute(
+            update(PadStore)
+            .where(PadStore.id == pad.id, PadStore.deleted_at.is_(None),
+                   PadStore.updated_at == expected_updated_at)
+            .values(deleted_at=now, updated_at=now))
+        if result.rowcount == 0:
+            await self.session.rollback()
+            raise ConflictError("The pad was modified by another client")
+        response = {"ok": True, "pad_id": str(pad.id), "archived": True,
+                    "deleted_at": now.isoformat(),
+                    "updated_at": now.isoformat(),
+                    "previous_version_id": str(version.id)}
+        if record:
+            record.response = response
+            record.resource_id = pad.id
+        await record_audit(
+            self.session, principal, action="pad.archived",
+            resource_type="pad", resource_id=pad.id,
+            metadata={"previous_version_id": str(version.id),
+                      "reason": (str(reason_detail)[:500] if reason_detail else None)})
+        await self.session.commit()
+        await self._invalidate_cache(pad.id)
+        schedule_pad_event(pad.owner_id, "pad.deleted", pad_snapshot(pad))
+        return response, False
+
+    async def restore_archived_pad(self, principal, pad_id,
+                                   idempotency_key=None):
+        """Bring an archived pad back, content/history untouched (owner)."""
+        payload = {"pad_id": str(pad_id)}
+        record, replay = await self._idempotency(
+            principal, "pad.restore_archive", idempotency_key, payload)
+        if replay is not None:
+            return replay, True
+        pad = (await self.session.execute(
+            select(PadStore).where(PadStore.id == pad_id,
+                                   PadStore.deleted_at.is_not(None))
+        )).scalar_one_or_none()
+        if not pad or pad.owner_id != principal.id:
+            raise ResourceNotFoundError("Pad not found in archive")
+        if principal.workspace_id is not None and pad.workspace_id != principal.workspace_id:
+            raise ResourceNotFoundError("Pad not found in archive")
+        now = datetime.now(timezone.utc)
+        result = await self.session.execute(
+            update(PadStore)
+            .where(PadStore.id == pad.id, PadStore.deleted_at.is_not(None))
+            .values(deleted_at=None, updated_at=now))
+        if result.rowcount == 0:
+            await self.session.rollback()
+            raise ResourceNotFoundError("Pad not found in archive")
+        response = {"ok": True, "pad_id": str(pad.id), "archived": False,
+                    "updated_at": now.isoformat()}
+        if record:
+            record.response = response
+            record.resource_id = pad.id
+        await record_audit(
+            self.session, principal, action="pad.restored_from_archive",
+            resource_type="pad", resource_id=pad.id, metadata={})
+        await self.session.commit()
+        await self._invalidate_cache(pad.id)
+        self._reindex(pad.id)
+        schedule_pad_event(pad.owner_id, "pad.updated", pad_snapshot(pad))
+        return response, False
+
+    async def _get_pad_any_state(self, pad_id):
+        pad = (await self.session.execute(
+            select(PadStore).where(PadStore.id == pad_id)
+        )).scalar_one_or_none()
+        if not pad:
+            raise ResourceNotFoundError("Pad not found")
+        return pad
+
+    async def list_pad_versions(self, principal, pad_id, limit=50):
+        pad = await self._get_pad_any_state(pad_id)
+        await self._require_history_access(principal, pad)
+        return await PadVersion.list_for_pad(
+            self.session, pad_id, limit=max(1, min(int(limit), 200)))
+
+    async def get_pad_version(self, principal, pad_id, version_id):
+        pad = await self._get_pad_any_state(pad_id)
+        await self._require_history_access(principal, pad)
+        version = (await self.session.execute(
+            select(PadVersion).where(PadVersion.id == version_id,
+                                     PadVersion.pad_id == pad_id)
+        )).scalar_one_or_none()
+        if not version:
+            raise ResourceNotFoundError("Version not found")
+        return version
+
+    async def restore_pad_version(self, principal, pad_id, version_id,
+                                  expected_updated_at, reason_detail=None,
+                                  idempotency_key=None):
+        """Restore an old version; current data is snapshotted first
+        (pre-restore, protected) so restoring never destroys history."""
+        version = await self.get_pad_version(principal, pad_id, version_id)
+        if not isinstance(version.data, dict):
+            raise ValidationError("This version has no restorable data")
+        return await self.update_data(
+            principal, pad_id, dict(version.data), expected_updated_at,
+            idempotency_key, version_reason="pre-restore",
+            reason_detail=reason_detail or f"restore version {version_id}")
 
     @staticmethod
     def _reindex(pad_id: UUID) -> None:

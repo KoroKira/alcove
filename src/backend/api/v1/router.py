@@ -43,7 +43,10 @@ from .schemas import (
     CreatePadRequest,
     GuestCommentCreateRequest,
     PadContentResponse,
+    PadArchiveRequest,
     PadDataUpdateRequest,
+    PadRestoreVersionRequest,
+    PadVersionSummary,
     MemberByIdentityRequest,
     ObsidianSyncManifest,
     ObsidianSyncPullResponse,
@@ -449,7 +452,7 @@ async def update_pad_content(
 ):
     expected = _if_match(if_match)
     proposal = await _maybe_propose(user, getattr(service, "session", None), "update_pad_content", {
-        "pad_id": str(pad_id), "data": body.data,
+        "pad_id": str(pad_id), "data": body.data, "reason": body.reason,
         "expected_updated_at": expected.isoformat() if expected else None,
         "idempotency_key": idempotency_key,
     }, pad_id=pad_id)
@@ -457,7 +460,8 @@ async def update_pad_content(
         return proposal
     try:
         payload, _ = await service.update_data(
-            user, pad_id, body.data, expected, idempotency_key
+            user, pad_id, body.data, expected, idempotency_key,
+            version_reason="api_replace_content", reason_detail=body.reason,
         )
         return JSONResponse(
             content=jsonable_encoder(payload),
@@ -495,6 +499,116 @@ async def update_pad_metadata(
             content=jsonable_encoder(payload),
             headers={"ETag": _etag(datetime.fromisoformat(payload["updated_at"].replace("Z", "+00:00")))},
         )
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+
+@v1_router.post("/pads/{pad_id}/archive")
+async def archive_pad(
+    pad_id: UUID,
+    body: PadArchiveRequest,
+    if_match: str | None = Header(default=None, alias="If-Match"),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    user: Principal = Depends(require_v1_scope("pads:write")),
+    service: PadWriteService = Depends(get_pad_write_service),
+):
+    """Archive (tombstone to trash) a pad the caller owns.
+
+    Recoverable, history intact, never a purge: permanent deletion
+    stays a signed-in-owner action in Alcove. Requires If-Match.
+    """
+    expected = _if_match(if_match)
+    proposal = await _maybe_propose(user, getattr(service, "session", None), "archive_pad", {
+        "pad_id": str(pad_id), "reason": body.reason,
+        "expected_updated_at": expected.isoformat() if expected else None,
+        "idempotency_key": idempotency_key,
+    }, pad_id=pad_id)
+    if proposal is not None:
+        return proposal
+    try:
+        payload, _ = await service.archive_pad(
+            user, pad_id, expected, reason_detail=body.reason,
+            idempotency_key=idempotency_key)
+        return payload
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.post("/pads/{pad_id}/restore-archive")
+async def restore_archived_pad(
+    pad_id: UUID,
+    body: PadArchiveRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    user: Principal = Depends(require_v1_scope("pads:write")),
+    service: PadWriteService = Depends(get_pad_write_service),
+):
+    proposal = await _maybe_propose(user, getattr(service, "session", None), "restore_archive", {
+        "pad_id": str(pad_id), "idempotency_key": idempotency_key,
+    }, pad_id=pad_id)
+    if proposal is not None:
+        return proposal
+    try:
+        payload, _ = await service.restore_archived_pad(
+            user, pad_id, idempotency_key=idempotency_key)
+        return payload
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.get("/pads/{pad_id}/versions", response_model=list[PadVersionSummary])
+async def list_pad_versions(
+    pad_id: UUID,
+    user: Principal = Depends(require_v1_scope("pads:read")),
+    service: PadWriteService = Depends(get_pad_write_service),
+):
+    """Immutable history metadata; owner/admin only (old versions may
+    hold pre-de-identification content)."""
+    try:
+        return await service.list_pad_versions(user, pad_id)
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.get("/pads/{pad_id}/versions/{version_id}")
+async def read_pad_version(
+    pad_id: UUID,
+    version_id: UUID,
+    user: Principal = Depends(require_v1_scope("pads:read")),
+    service: PadWriteService = Depends(get_pad_write_service),
+):
+    try:
+        version = await service.get_pad_version(user, pad_id, version_id)
+        return version.to_full_dict()
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.post("/pads/{pad_id}/versions/{version_id}/restore")
+async def restore_pad_version(
+    pad_id: UUID,
+    version_id: UUID,
+    body: PadRestoreVersionRequest,
+    if_match: str | None = Header(default=None, alias="If-Match"),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    user: Principal = Depends(require_v1_scope("pads:write")),
+    service: PadWriteService = Depends(get_pad_write_service),
+):
+    """Restore a version; current content is snapshotted first."""
+    expected = _if_match(if_match)
+    proposal = await _maybe_propose(user, getattr(service, "session", None), "restore_pad_version", {
+        "pad_id": str(pad_id), "version_id": str(version_id),
+        "reason": body.reason,
+        "expected_updated_at": expected.isoformat() if expected else None,
+        "idempotency_key": idempotency_key,
+    }, pad_id=pad_id)
+    if proposal is not None:
+        return proposal
+    try:
+        payload, _ = await service.restore_pad_version(
+            user, pad_id, version_id, expected, reason_detail=body.reason,
+            idempotency_key=idempotency_key)
+        return payload
     except ApplicationError as error:
         raise _http_error(error) from error
 

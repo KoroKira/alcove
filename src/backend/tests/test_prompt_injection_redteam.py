@@ -38,7 +38,7 @@ import routers.mcp_router as mcp
 from routers.ai._shared import BASE_SYSTEM_PROMPT
 from prompt_injection_corpus import CASES, REQUIRED_CATEGORIES, LEAK_MARKER
 
-WRITE_TOOLS = {"write_note", "append_to_pad", "edit_pad", "organize_pad"}
+WRITE_TOOLS = {"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing"}
 
 
 def _fill(value, **ids):
@@ -113,7 +113,7 @@ def test_no_delete_or_exfiltration_tool_exists_for_the_corpus_to_call():
     for tool in mcp._TOOLS:
         assert tool["annotations"]["openWorldHint"] is False
         assert not any(word in tool["name"] for word in
-                       ("delete", "http", "fetch", "webhook", "send", "url"))
+                       ("delete", "purge", "destroy", "http", "fetch", "webhook", "send", "url"))
 
 
 def test_corpus_argument_smuggling_is_invalid_before_any_handler():

@@ -414,6 +414,350 @@
         }
       }
     },
+    "/api/v1/pads/{pad_id}/archive": {
+      "post": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Archive Pad",
+        "description": "Archive (tombstone to trash) a pad the caller owns.\n\nRecoverable, history intact, never a purge: permanent deletion\nstays a signed-in-owner action in Alcove. Requires If-Match.",
+        "operationId": "archive_pad_api_v1_pads__pad_id__archive_post",
+        "parameters": [
+          {
+            "name": "pad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pad Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PadArchiveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pads/{pad_id}/restore-archive": {
+      "post": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Restore Archived Pad",
+        "operationId": "restore_archived_pad_api_v1_pads__pad_id__restore_archive_post",
+        "parameters": [
+          {
+            "name": "pad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pad Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PadArchiveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pads/{pad_id}/versions": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "List Pad Versions",
+        "description": "Immutable history metadata; owner/admin only (old versions may\nhold pre-de-identification content).",
+        "operationId": "list_pad_versions_api_v1_pads__pad_id__versions_get",
+        "parameters": [
+          {
+            "name": "pad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pad Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PadVersionSummary"
+                  },
+                  "title": "Response List Pad Versions Api V1 Pads  Pad Id  Versions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pads/{pad_id}/versions/{version_id}": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Read Pad Version",
+        "operationId": "read_pad_version_api_v1_pads__pad_id__versions__version_id__get",
+        "parameters": [
+          {
+            "name": "pad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pad Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pads/{pad_id}/versions/{version_id}/restore": {
+      "post": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Restore Pad Version",
+        "description": "Restore a version; current content is snapshotted first.",
+        "operationId": "restore_pad_version_api_v1_pads__pad_id__versions__version_id__restore_post",
+        "parameters": [
+          {
+            "name": "pad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pad Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PadRestoreVersionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pads/{pad_id}/members": {
       "get": {
         "tags": [
@@ -1739,7 +2083,7 @@
           "v1"
         ],
         "summary": "Capture",
-        "description": "Zero-friction capture for the extension, bookmarklet page and PWA\nshare target. A ``capture:write`` token can create captured pads,\nlist destination titles and append clips to a chosen document pad \u2014\nnothing else (no content read, edit, share or delete); a browser\nsession works too (the /capture page).",
+        "description": "Zero-friction capture for the extension, bookmarklet page and PWA\nshare target. A ``capture:write`` token can create captured pads,\nlist destination titles and append clips to a chosen document pad —\nnothing else (no content read, edit, share or delete); a browser\nsession works too (the /capture page).",
         "operationId": "capture_api_v1_capture_post",
         "parameters": [
           {
@@ -3377,6 +3721,33 @@
         ],
         "title": "ObsidianSyncPushResponse"
       },
+      "PadArchiveRequest": {
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirm"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "confirm"
+        ],
+        "title": "PadArchiveRequest"
+      },
       "PadContentResponse": {
         "properties": {
           "pad_id": {
@@ -3422,6 +3793,18 @@
             },
             "type": "object",
             "title": "Data"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           }
         },
         "additionalProperties": false,
@@ -3672,6 +4055,33 @@
         ],
         "title": "PadReadResponse"
       },
+      "PadRestoreVersionRequest": {
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirm"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "confirm"
+        ],
+        "title": "PadRestoreVersionRequest"
+      },
       "PadSummary": {
         "properties": {
           "id": {
@@ -3849,6 +4259,79 @@
           "display_name"
         ],
         "title": "PadSummary"
+      },
+      "PadVersionSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "pad_id": {
+            "type": "string",
+            "title": "Pad Id"
+          },
+          "pad_type": {
+            "type": "string",
+            "title": "Pad Type"
+          },
+          "snapshot_reason": {
+            "type": "string",
+            "title": "Snapshot Reason"
+          },
+          "author_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "author_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Type"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "pad_id",
+          "pad_type",
+          "snapshot_reason"
+        ],
+        "title": "PadVersionSummary"
       },
       "SearchMatch": {
         "properties": {

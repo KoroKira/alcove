@@ -80,6 +80,9 @@ async def test_list_for_pad_metadata_shape_order_and_limit(env):
         "pad_id": str(PAD),
         "pad_type": "document",
         "snapshot_reason": expected[0][3],
+        "author_id": None,
+        "author_type": None,
+        "reason": None,
         "created_at": "2026-12-23T00:54:00+00:00",
     }
     assert all("data" not in h for h in history)
