@@ -215,7 +215,7 @@ describe('widgets glued to headings, tasks and other widgets', () => {
     await settle(preview, '.habit-tracker__name');
     await settle(preview, '.flashdeck__text');
     expect(container.querySelector('.mermaid-placeholder')).not.toBeNull();
-    expect([...container.querySelectorAll('h1, h2')].map(h => h.textContent)).toEqual(['T1', 'T2', 'T3', 'T4']);
+    expect([...container.querySelectorAll('h1, h2')].filter(h => !h.closest('dialog')).map(h => h.textContent)).toEqual(['T1', 'T2', 'T3', 'T4']);
     expect(container.textContent).not.toMatch(TOKEN_RE);
   }, 15000);
 

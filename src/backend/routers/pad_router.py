@@ -3126,7 +3126,7 @@ async def listen_sources(
     )
     columns = [PadStore.id, PadStore.display_name]
     if body.source == "document":
-        columns.append(sa_func.substr(PadStore.data["content"].astext, 1, 50_001))
+        columns.append(sa_func.substr(PadStore.data["content"].as_string(), 1, 50_001))
     elif body.source == "summary":
         columns.append(latest)
     else:

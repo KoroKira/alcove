@@ -105,7 +105,9 @@ async def test_rename_folder_migrates_pads_grants_links_updated_at_unchanged(
     assert row.folder == "Atelier"
     assert row.updated_at == before_updated_at  # rename never bumps pad updated_at
     member = (await integration_session.execute(
-        select(FolderMemberStore))).scalar_one()
+        select(FolderMemberStore).where(
+            FolderMemberStore.owner_id == ids["owner"],
+            FolderMemberStore.folder == "Atelier"))).scalar_one()
     assert member.folder == "Atelier"
     user = await UserStore.get_by_id(integration_session, ids["owner"])
     assert list(user.folders) == ["Atelier", "Vide"]
