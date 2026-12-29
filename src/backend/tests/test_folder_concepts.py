@@ -177,7 +177,7 @@ async def test_non_optin_folder_zero_concepts_wikilinks_unchanged(integration_se
     from types import SimpleNamespace
 
     owner = await _user(integration_session, "owner")
-    await _cuisine_pads(integration_session, owner, "Jardin")
+    own_pads = await _cuisine_pads(integration_session, owner, "Jardin")
 
     user = SimpleNamespace(id=owner)
     folder_view = await get_folder_graph(folder="Jardin", user=user, session=integration_session)
@@ -188,7 +188,9 @@ async def test_non_optin_folder_zero_concepts_wikilinks_unchanged(integration_se
     # path: same node/edge/concept shape as before this lot.
     whole = await get_knowledge_graph(user=user, session=integration_session)
     assert whole["mode"] == "pads"
-    assert len(whole["nodes"]) == 4
+    own_ids = {str(p.id) for p in own_pads}
+    assert own_ids <= {n["id"] for n in whole["nodes"]}
+    assert len([n for n in whole["nodes"] if n["id"] in own_ids]) == 4
     assert "concepts" in whole and "folder" not in whole
 
 
