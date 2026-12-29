@@ -262,7 +262,7 @@ def _placeholders(value):
 
 def test_all_templates_have_en_es_content_variants():
     templates = load_templates()
-    assert len(templates) == 7
+    assert len(templates) == 8
     for tpl in templates:
         assert set(tpl.get("data_i18n", {})) == {"en", "es"}, tpl["id"]
         for locale in ("en", "es"):

@@ -1068,6 +1068,10 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
         "fr": r"Au moins \g<1> octets, maximum \g<2>",
         "es": r"Al menos \g<1> bytes, máximo \g<2>",
     }),
+    (re.compile(r"(?s)^Missing required variable\(s\): (.+)$"), {
+        "fr": r"Variable(s) requise(s) manquante(s) : \g<1>",
+        "es": r"Falta(n) variable(s) requerida(s): \g<1>",
+    }),
 ]
 
 

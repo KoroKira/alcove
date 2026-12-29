@@ -21,22 +21,40 @@ the community can submit one by PR without touching code. Each file:
 locales (en/es for the shipped templates). Locales without a
 variant fall back to the French content.
 
-Cloning deep-copies the data, substitutes ``{{today}}`` / ``{{today+14d}}``
-/ ``{{today-7d}}`` placeholders (so Gantt dates and due dates start at
-clone time, not at authoring time) and regenerates every internal ``id``
-(and references to it: dependencies, groupBy, database cell keys, field
-ids) so a clone never shares identity with the template or another clone.
+Cloning deep-copies the data, regenerates every internal ``id`` (and
+references to it: dependencies, groupBy, database cell keys, field ids)
+*before* substituting any placeholder, then substitutes ``{{...}}``
+placeholders in every string, single pass (issue #469):
+
+- built-ins, always available: ``{{date}}``/``{{today}}`` (ISO day of the
+  clone), ``{{today+14d}}``/``{{today-7d}}`` (ISO day offset from clone
+  day), ``{{heure}}``/``{{time}}`` (``HH:MM`` server-local time of the
+  clone), ``{{titre}}``/``{{title}}`` (the created pad's title). A
+  variable supplied by the caller can never override a built-in.
+- named variables, declared optionally in the template's ``variables``
+  list (name/label/required/default/placeholder, see
+  ``templates_data/README.md``) or simply used in the content without
+  being declared (then exposed with ``label = name``, not required).
+  Resolution order: caller-supplied value, else the declared default,
+  else the placeholder is left as literal text.
+- ``{{ nom }}`` (surrounding spaces) is equivalent to ``{{nom}}``.
+
+Every substituted value (and the pad title) is HTML-escaped first, so a
+variable value can never inject markup into the stored pad content. A
+value that is itself e.g. the literal text ``{{date}}`` is never
+rescanned: substitution is one pass over the original template text.
 Nothing is written back to the template files.
 """
 
 from __future__ import annotations
 
 import copy
+import html
 import json
 import logging
 import re
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
@@ -49,8 +67,17 @@ CATEGORIES = ("project", "study", "research", "productivity", "personal")
 PAD_TYPES = ("canvas", "document", "kanban", "gantt", "latex", "database")
 LOCALES = ("fr", "en", "de", "es", "zh-CN")
 
+# Built-in placeholder names (and their aliases); a declared or supplied
+# variable can never use one of these names (validate_template rejects
+# it, and materialize ignores a supplied value for one).
+BUILTIN_VARIABLE_NAMES = frozenset({"date", "today", "heure", "time", "titre", "title"})
+
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,63}$")
-_DATE_PLACEHOLDER_RE = re.compile(r"\{\{today(?:([+-])(\d{1,4})d)?\}\}")
+# A variable name: a letter (accented letters allowed) then letters,
+# digits, underscore or hyphen.
+VARIABLE_NAME_RE = re.compile(r"^[^\W\d_][\w-]*$", re.UNICODE)
+_PLACEHOLDER_RE = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
+_DATE_OFFSET_RE = re.compile(r"^today([+-])(\d{1,4})d$")
 
 
 class TemplateError(ValueError):
@@ -122,7 +149,61 @@ def validate_template(raw: Any, source: str = "<template>") -> dict:
             f"{source}: flashcards_i18n must map locales to "
             "question/answer lists matching flashcards"
         )
+    _validate_variables(raw.get("variables", []), source)
     return raw
+
+
+def _is_localized_label(value: Any) -> bool:
+    """A declared-variable label: a plain string, or a locale dict with
+    at least fr+en (same rule as template title/description)."""
+    if isinstance(value, str) and value.strip():
+        return True
+    return (
+        isinstance(value, dict)
+        and bool(_localized(value, "fr"))
+        and bool(_localized(value, "en"))
+    )
+
+
+def _is_localized_opt(value: Any) -> bool:
+    """A declared-variable default/placeholder: a string, or a locale
+    dict of strings; empty values are fine (e.g. an empty default)."""
+    if isinstance(value, str):
+        return True
+    return isinstance(value, dict) and all(isinstance(v, str) for v in value.values())
+
+
+def _validate_variables(variables: Any, source: str) -> None:
+    if not isinstance(variables, list):
+        raise TemplateError(f"{source}: variables must be a list")
+    seen: set[str] = set()
+    for i, decl in enumerate(variables):
+        if not isinstance(decl, dict):
+            raise TemplateError(f"{source}: variables[{i}] must be an object")
+        name = decl.get("name")
+        if not isinstance(name, str) or not VARIABLE_NAME_RE.match(name):
+            raise TemplateError(f"{source}: variables[{i}].name is not a valid name")
+        if name in BUILTIN_VARIABLE_NAMES:
+            raise TemplateError(
+                f"{source}: variables[{i}].name '{name}' is a built-in, "
+                "it cannot be declared"
+            )
+        if name in seen:
+            raise TemplateError(f"{source}: duplicate variable name '{name}'")
+        seen.add(name)
+        if not _is_localized_label(decl.get("label")):
+            raise TemplateError(
+                f"{source}: variables[{i}].label must be a string or an "
+                "object with at least fr and en"
+            )
+        if "required" in decl and not isinstance(decl["required"], bool):
+            raise TemplateError(f"{source}: variables[{i}].required must be a bool")
+        for field in ("default", "placeholder"):
+            if field in decl and not _is_localized_opt(decl[field]):
+                raise TemplateError(
+                    f"{source}: variables[{i}].{field} must be a string or "
+                    "a localized object"
+                )
 
 
 @lru_cache(maxsize=1)
@@ -175,11 +256,81 @@ def localized_flashcards(tpl: dict, locale: str = "fr") -> list[dict]:
     return tpl.get("flashcards", [])
 
 
+def localized_title(tpl: dict, locale: str = "fr") -> str:
+    """The template's own title in ``locale`` — the default pad title
+    when the caller does not supply one, and the ``{{titre}}`` value."""
+    return _localized(tpl.get("title"), locale)
+
+
+def _localized_opt(value: Any, locale: str) -> str:
+    if isinstance(value, dict):
+        return _localized(value, locale)
+    return str(value or "")
+
+
+def _scan_variable_names(value: Any, names: list[str], seen: set[str]) -> None:
+    """Collect placeholder names used in ``value`` (recursively), in
+    first-appearance order, skipping built-ins and date-offset forms."""
+    if isinstance(value, str):
+        for match in _PLACEHOLDER_RE.finditer(value):
+            inner = match.group(1)
+            if inner in BUILTIN_VARIABLE_NAMES or _DATE_OFFSET_RE.match(inner):
+                continue
+            if not VARIABLE_NAME_RE.match(inner):
+                continue
+            if inner not in seen:
+                seen.add(inner)
+                names.append(inner)
+    elif isinstance(value, list):
+        for item in value:
+            _scan_variable_names(item, names, seen)
+    elif isinstance(value, dict):
+        for item in value.values():
+            _scan_variable_names(item, names, seen)
+
+
+def discover_variable_names(tpl: dict, locale: str = "fr") -> list[str]:
+    """Variable names used in the template's localized content that are
+    not already declared in ``variables`` — exposed with ``label = name``."""
+    declared = {d["name"] for d in tpl.get("variables", []) or []}
+    names: list[str] = []
+    seen = set(declared)
+    _scan_variable_names(localized_data(tpl, locale), names, seen)
+    for card in localized_flashcards(tpl, locale):
+        _scan_variable_names(card.get("question", ""), names, seen)
+        _scan_variable_names(card.get("answer", ""), names, seen)
+    return names
+
+
+def public_variables(tpl: dict, locale: str = "fr") -> list[dict]:
+    """Declared variables (localized) followed by undeclared ones found
+    in the content, in order of appearance. Built-ins are never listed."""
+    out = []
+    for decl in tpl.get("variables", []) or []:
+        out.append({
+            "name": decl["name"],
+            "label": _localized_opt(decl.get("label"), locale) or decl["name"],
+            "required": bool(decl.get("required", False)),
+            "default": _localized_opt(decl.get("default"), locale),
+            "placeholder": _localized_opt(decl.get("placeholder"), locale),
+        })
+    for name in discover_variable_names(tpl, locale):
+        out.append({
+            "name": name, "label": name, "required": False,
+            "default": "", "placeholder": "",
+        })
+    return out
+
+
 def preview_lines(tpl: dict, locale: str = "fr", limit: int = 5) -> list[str]:
     """Real-content miniature lines for the gallery card (anti-slop:
     show what is actually inside, not a decorative tile), in the
-    same locale the clone would materialise."""
-    data = localized_data(tpl, locale)
+    same locale the clone would materialise, with placeholders resolved
+    to representative preview text instead of raw ``{{...}}``."""
+    preview_values = _preview_substitution_values(tpl, locale)
+    data = substitute_template_variables(
+        copy.deepcopy(localized_data(tpl, locale)), preview_values
+    )
     lines: list[str] = []
     pad_type = tpl.get("pad_type")
     if pad_type == "document":
@@ -222,8 +373,31 @@ def preview_lines(tpl: dict, locale: str = "fr", limit: int = 5) -> list[str]:
             if isinstance(e, dict) and e.get("type") == "text" and e.get("text")
         )
     for card in localized_flashcards(tpl, locale)[:2]:
-        lines.append(f"? {card['question']}")
+        question = substitute_template_variables(card["question"], preview_values)
+        lines.append(f"? {question}")
     return [line[:90] for line in lines if line.strip()][:limit]
+
+
+def _preview_substitution_values(tpl: dict, locale: str) -> dict[str, str]:
+    """Placeholder values for the gallery preview: real-looking built-ins,
+    and for named variables the default or ``[Label]`` — never a raw
+    ``{{...}}`` placeholder shown to the user browsing the gallery."""
+    today_iso = date.today().isoformat()
+    now_str = datetime.now().strftime("%H:%M")
+    title = localized_title(tpl, locale)
+    values: dict[str, str] = {
+        "date": today_iso, "today": today_iso,
+        "heure": now_str, "time": now_str,
+        "titre": title, "title": title,
+    }
+    for decl in tpl.get("variables", []) or []:
+        default = _localized_opt(decl.get("default"), locale)
+        if default:
+            values[decl["name"]] = default
+        else:
+            label = _localized_opt(decl.get("label"), locale) or decl["name"]
+            values[decl["name"]] = f"[{label}]"
+    return values
 
 
 def public_template(tpl: dict, locale: str = "fr") -> dict:
@@ -237,23 +411,108 @@ def public_template(tpl: dict, locale: str = "fr") -> dict:
         "tags": list(tpl.get("tags", [])),
         "preview": preview_lines(tpl, locale),
         "flashcard_count": len(tpl.get("flashcards", [])),
+        "variables": public_variables(tpl, locale),
     }
 
 
-def _substitute_dates(value: Any, today: date) -> Any:
+def substitute_template_variables(value: Any, values: dict[str, str]) -> Any:
+    """Replace every ``{{name}}`` placeholder in ``value`` (recursively,
+    strings/lists/dicts) with ``values[name]``, a single pass over the
+    original text: a substituted value is never itself rescanned, and a
+    placeholder with no entry in ``values`` is left exactly as written.
+    ``{{today+Nd}}`` / ``{{today-Nd}}`` are computed from ``values["date"]``."""
     if isinstance(value, str):
         def repl(match: re.Match) -> str:
-            sign, days = match.group(1), match.group(2)
-            offset = int(days) if days else 0
-            if sign == "-":
-                offset = -offset
-            return (today + timedelta(days=offset)).isoformat()
-        return _DATE_PLACEHOLDER_RE.sub(repl, value)
+            inner = match.group(1)
+            offset = _DATE_OFFSET_RE.match(inner)
+            if offset and "date" in values:
+                sign, days = offset.group(1), offset.group(2)
+                delta = int(days)
+                if sign == "-":
+                    delta = -delta
+                base = date.fromisoformat(values["date"])
+                return (base + timedelta(days=delta)).isoformat()
+            if inner in values:
+                return values[inner]
+            return match.group(0)
+        return _PLACEHOLDER_RE.sub(repl, value)
     if isinstance(value, list):
-        return [_substitute_dates(v, today) for v in value]
+        return [substitute_template_variables(v, values) for v in value]
     if isinstance(value, dict):
-        return {k: _substitute_dates(v, today) for k, v in value.items()}
+        return {k: substitute_template_variables(v, values) for k, v in value.items()}
     return value
+
+
+def resolve_substitution_values(
+    tpl: dict,
+    locale: str = "fr",
+    *,
+    today: Optional[date] = None,
+    now: Optional[datetime] = None,
+    title: Optional[str] = None,
+    variables: Optional[dict[str, str]] = None,
+) -> dict[str, str]:
+    """The ``name -> escaped value`` map a clone substitutes with.
+
+    Caller-supplied values and the resolved title are HTML-escaped so a
+    variable can never inject markup into the stored pad content;
+    declared defaults are shipped template content and are not (same
+    trust level as the rest of ``data``). Built-ins are resolved last,
+    so a supplied value can never override one (e.g. ``{"date": "x"}``
+    is ignored for ``{{date}}``).
+    """
+    today = today or date.today()
+    now = now or datetime.now()
+    resolved_title = (title or "").strip() or localized_title(tpl, locale)
+
+    values: dict[str, str] = {}
+    for decl in tpl.get("variables", []) or []:
+        default = _localized_opt(decl.get("default"), locale)
+        if default:
+            # Shipped template content, same trust level as the rest of
+            # `data` — not escaped, so e.g. an apostrophe in a default
+            # ("Aujourd'hui") is not turned into an HTML entity.
+            values[decl["name"]] = default
+    for name, value in (variables or {}).items():
+        if name in BUILTIN_VARIABLE_NAMES or not VARIABLE_NAME_RE.match(name):
+            continue
+        if value:
+            values[name] = html.escape(str(value), quote=True)
+
+    today_iso = today.isoformat()
+    title_html = html.escape(resolved_title, quote=True)
+    values.update({
+        "date": today_iso, "today": today_iso,
+        "heure": now.strftime("%H:%M"), "time": now.strftime("%H:%M"),
+        "titre": title_html, "title": title_html,
+    })
+    return values
+
+
+def find_unresolved_variables(value: Any) -> list[str]:
+    """Names still present as a literal ``{{name}}`` placeholder in
+    materialized ``value`` (data or flashcard text) — i.e. no value and
+    no default were available for them. Built-ins and date-offset forms
+    are always resolved, so they never appear here."""
+    found: set[str] = set()
+
+    def scan(v: Any) -> None:
+        if isinstance(v, str):
+            for match in _PLACEHOLDER_RE.finditer(v):
+                inner = match.group(1)
+                if inner in BUILTIN_VARIABLE_NAMES or _DATE_OFFSET_RE.match(inner):
+                    continue
+                if VARIABLE_NAME_RE.match(inner):
+                    found.add(inner)
+        elif isinstance(v, list):
+            for item in v:
+                scan(item)
+        elif isinstance(v, dict):
+            for item in v.values():
+                scan(item)
+
+    scan(value)
+    return sorted(found)
 
 
 def _collect_ids(value: Any, found: set[str]) -> None:
@@ -281,17 +540,29 @@ def _remap_ids(value: Any, mapping: dict[str, str]) -> Any:
 
 
 def materialize(
-    tpl: dict, locale: str = "fr", today: Optional[date] = None
+    tpl: dict,
+    locale: str = "fr",
+    today: Optional[date] = None,
+    variables: Optional[dict[str, str]] = None,
+    title: Optional[str] = None,
+    now: Optional[datetime] = None,
 ) -> dict:
     """A fresh, fully independent copy of the template's pad content.
 
-    Deep copy of the ``locale`` variant (French fallback) + date
-    substitution + id regeneration. Mutating the result can never
-    affect the template or another clone.
+    Deep copy of the ``locale`` variant (French fallback), id
+    regeneration, *then* placeholder substitution (built-ins + named
+    ``variables``) — in that order, so a supplied variable value that
+    happens to equal one of the template's own internal ids is never
+    swept up by the id remap, which only ever sees the original,
+    unsubstituted template ids. Mutating the result can never affect
+    the template or another clone.
     """
-    today = today or date.today()
-    data = _substitute_dates(copy.deepcopy(localized_data(tpl, locale)), today)
+    data = copy.deepcopy(localized_data(tpl, locale))
     ids: set[str] = set()
     _collect_ids(data, ids)
     mapping = {old: f"{old}-{uuid.uuid4().hex[:8]}" for old in ids}
-    return _remap_ids(data, mapping)
+    data = _remap_ids(data, mapping)
+    values = resolve_substitution_values(
+        tpl, locale, today=today, now=now, title=title, variables=variables
+    )
+    return substitute_template_variables(data, values)

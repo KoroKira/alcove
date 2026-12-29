@@ -1,0 +1,84 @@
+{
+  "id": "compte-rendu",
+  "category": "productivity",
+  "pad_type": "document",
+  "title": {
+    "fr": "Compte rendu de réunion",
+    "en": "Meeting minutes",
+    "de": "Besprechungsprotokoll",
+    "es": "Acta de reunión",
+    "zh-CN": "会议纪要"
+  },
+  "description": {
+    "fr": "Sujet, participants, lieu et date remplis automatiquement : décisions et actions à noter pendant la réunion.",
+    "en": "Subject, participants, location and date filled in automatically: decisions and action items to note during the meeting.",
+    "de": "Thema, Teilnehmer, Ort und Datum werden automatisch ausgefüllt: Entscheidungen und Maßnahmen während der Besprechung notieren.",
+    "es": "Asunto, participantes, lugar y fecha se rellenan automáticamente: decisiones y acciones que anotar durante la reunión.",
+    "zh-CN": "主题、参会人、地点和日期自动填写：会议期间记录决定事项和行动项。"
+  },
+  "tags": [
+    "réunion",
+    "compte-rendu"
+  ],
+  "variables": [
+    {
+      "name": "sujet",
+      "label": { "fr": "Sujet", "en": "Subject", "de": "Thema", "es": "Asunto", "zh-CN": "主题" },
+      "required": true,
+      "default": "",
+      "placeholder": {
+        "fr": "Point hebdomadaire",
+        "en": "Weekly sync",
+        "de": "Wöchentliches Update",
+        "es": "Reunión semanal",
+        "zh-CN": "每周例会"
+      }
+    },
+    {
+      "name": "participants",
+      "label": { "fr": "Participants", "en": "Participants", "de": "Teilnehmer", "es": "Participantes", "zh-CN": "参会人" },
+      "required": false,
+      "default": "",
+      "placeholder": {
+        "fr": "Noms séparés par des virgules",
+        "en": "Names, comma-separated",
+        "de": "Namen, durch Komma getrennt",
+        "es": "Nombres separados por comas",
+        "zh-CN": "姓名，用逗号分隔"
+      }
+    },
+    {
+      "name": "lieu",
+      "label": { "fr": "Lieu", "en": "Location", "de": "Ort", "es": "Lugar", "zh-CN": "地点" },
+      "required": false,
+      "default": {
+        "fr": "Visioconférence",
+        "en": "Video call",
+        "de": "Videoanruf",
+        "es": "Videollamada",
+        "zh-CN": "视频会议"
+      },
+      "placeholder": {
+        "fr": "Salle, visioconférence…",
+        "en": "Room, video call…",
+        "de": "Raum, Videoanruf…",
+        "es": "Sala, videollamada…",
+        "zh-CN": "会议室、视频会议…"
+      }
+    }
+  ],
+  "data": {
+    "format": "markdown",
+    "content": "# {{titre}}\n\n**Sujet** : {{sujet}}  \n**Date** : {{date}} à {{heure}}  \n**Lieu** : {{lieu}}  \n**Participants** : {{participants}}\n\n## Ordre du jour\n1. \n2. \n3. \n\n## Décisions\n- \n\n## Actions\n| Action | Responsable | Échéance |\n|--------|-------------|----------|\n|        |             |          |\n\n## Prochaine réunion\n- Date : \n- Sujet : \n"
+  },
+  "data_i18n": {
+    "en": {
+      "format": "markdown",
+      "content": "# {{titre}}\n\n**Subject**: {{sujet}}  \n**Date**: {{date}} at {{heure}}  \n**Location**: {{lieu}}  \n**Participants**: {{participants}}\n\n## Agenda\n1. \n2. \n3. \n\n## Decisions\n- \n\n## Action items\n| Action | Owner | Due |\n|--------|-------|-----|\n|        |       |     |\n\n## Next meeting\n- Date: \n- Subject: \n"
+    },
+    "es": {
+      "format": "markdown",
+      "content": "# {{titre}}\n\n**Asunto**: {{sujet}}  \n**Fecha**: {{date}} a las {{heure}}  \n**Lugar**: {{lieu}}  \n**Participantes**: {{participants}}\n\n## Orden del día\n1. \n2. \n3. \n\n## Decisiones\n- \n\n## Acciones\n| Acción | Responsable | Fecha límite |\n|--------|-------------|--------------|\n|        |             |              |\n\n## Próxima reunión\n- Fecha: \n- Asunto: \n"
+    }
+  }
+}

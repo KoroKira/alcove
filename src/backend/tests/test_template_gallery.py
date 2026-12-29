@@ -8,12 +8,12 @@ stub's recorded arguments).
 """
 
 import json
-from datetime import date
+from datetime import date, datetime
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from dependencies import require_auth
@@ -21,11 +21,16 @@ from domain.pad_schema import validate_pad_data
 from routers import templates_router as router_module
 from services.template_gallery import (
     TEMPLATES_DIR,
+    TemplateError,
+    discover_variable_names,
+    find_unresolved_variables,
     get_template,
     load_templates,
     materialize,
     preview_lines,
     public_template,
+    resolve_substitution_values,
+    substitute_template_variables,
     validate_template,
 )
 
@@ -94,6 +99,135 @@ def test_materialize_database_cell_keys_follow_column_ids():
     assert data["groupBy"] in col_ids
     for row in data["rows"]:
         assert set(row["cells"]) <= col_ids
+
+
+# ── Template variables (#469) ───────────────────────────────────────
+
+def test_substitute_builtins_aliases_and_optional_spaces():
+    today = date(2026, 12, 15)
+    now = datetime(2026, 12, 15, 9, 30)
+    values = resolve_substitution_values(
+        {"title": {"fr": "Pad"}}, today=today, now=now, title="Mon pad",
+    )
+    text = "{{date}}/{{today}} {{heure}}/{{time}} {{ titre }}/{{title}}"
+    assert substitute_template_variables(text, values) == (
+        "2026-12-15/2026-12-15 09:30/09:30 Mon pad/Mon pad"
+    )
+
+
+def test_substitute_date_offsets_use_the_clone_day():
+    values = resolve_substitution_values({}, today=date(2026, 12, 15))
+    assert substitute_template_variables("{{today+14d}}", values) == "2026-12-29"
+    assert substitute_template_variables("{{today-7d}}", values) == "2026-12-08"
+
+
+def test_named_variable_provided_default_and_discovery():
+    tpl = {
+        "variables": [
+            {"name": "sujet", "label": "Sujet", "required": True},
+            {"name": "lieu", "label": "Lieu", "default": "Aujourd'hui"},
+        ],
+        "data": {"content": "{{sujet}} — {{lieu}} — {{inconnue}}"},
+    }
+    values = resolve_substitution_values(tpl, variables={"sujet": "Roadmap"})
+    assert substitute_template_variables(tpl["data"]["content"], values) == (
+        "Roadmap — Aujourd'hui — {{inconnue}}"
+    )
+    # A declared default is shipped template content, not a user value:
+    # not HTML-escaped (the apostrophe above would otherwise become
+    # "&#x27;" and corrupt authored text).
+    assert "&#x27;" not in values["lieu"]
+    # Discovered (undeclared) name, not re-listed as declared.
+    assert discover_variable_names(tpl) == ["inconnue"]
+
+
+def test_public_template_exposes_declared_then_discovered_variables():
+    tpl = get_template("compte-rendu")
+    assert tpl is not None
+    meta = public_template(tpl, "en")
+    by_name = {v["name"]: v for v in meta["variables"]}
+    assert by_name["sujet"]["required"] is True
+    assert by_name["sujet"]["label"] == "Subject"
+    assert by_name["lieu"]["default"] == "Video call"
+    # Built-ins never appear in the declared/discovered list.
+    assert set(by_name) & {"date", "today", "heure", "time", "titre", "title"} == set()
+
+
+def test_unknown_placeholder_left_literal():
+    values = resolve_substitution_values({})
+    assert substitute_template_variables("{{nope}}", values) == "{{nope}}"
+
+
+def test_single_pass_substituted_value_is_never_rescanned():
+    tpl = {"variables": [{"name": "sujet", "label": "Sujet"}]}
+    values = resolve_substitution_values(tpl, variables={"sujet": "{{date}}"})
+    # The provided value is itself placeholder-shaped text; it is
+    # inserted as-is, not interpreted as a second round of templating.
+    assert substitute_template_variables("{{sujet}}", values) == "{{date}}"
+
+
+def test_builtin_not_overridable_by_supplied_variable():
+    values = resolve_substitution_values(
+        {}, today=date(2026, 12, 15), variables={"date": "pirate"},
+    )
+    assert substitute_template_variables("{{date}}", values) == "2026-12-15"
+
+
+def test_materialize_variable_equal_to_old_internal_id_stays_literal():
+    tpl = get_template("project-gantt")
+    an_old_id = "task-cadrage"
+    assert any(t["id"] == an_old_id for t in tpl["data"]["tasks"])
+    tpl = {
+        **tpl,
+        "variables": [{"name": "note", "label": "Note"}],
+        "data": {**tpl["data"], "note_field": "{{note}}"},
+    }
+    data = materialize(tpl, variables={"note": an_old_id})
+    # The supplied value equals a pre-regeneration id: the id remap ran
+    # on the pristine data before this value was ever inserted, so it
+    # is never caught up in the remap.
+    assert data["note_field"] == an_old_id
+    assert an_old_id not in {t["id"] for t in data["tasks"]}
+
+
+def test_find_unresolved_variables_excludes_builtins_and_resolved_names():
+    values = resolve_substitution_values(
+        {"variables": [{"name": "sujet", "label": "Sujet"}]},
+        variables={"sujet": "Roadmap"},
+    )
+    data = substitute_template_variables(
+        "{{sujet}} {{date}} {{autre}}", values,
+    )
+    assert find_unresolved_variables(data) == ["autre"]
+
+
+def test_validate_template_rejects_bad_variable_declarations():
+    base = {
+        "id": "test-template", "category": "productivity", "pad_type": "document",
+        "title": {"fr": "T", "en": "T"}, "description": {"fr": "D", "en": "D"},
+        "data": {"content": "x"},
+    }
+    with pytest.raises(TemplateError):
+        validate_template({**base, "variables": [{"name": "date", "label": "D"}]})
+    with pytest.raises(TemplateError):
+        validate_template({**base, "variables": [{"name": "1abc", "label": "D"}]})
+    with pytest.raises(TemplateError):
+        validate_template({**base, "variables": [
+            {"name": "sujet", "label": "A"}, {"name": "sujet", "label": "B"},
+        ]})
+    with pytest.raises(TemplateError):
+        validate_template({**base, "variables": [{"name": "sujet"}]})  # no label
+    # Valid: accented letter start, hyphen/underscore/digits after.
+    validate_template({**base, "variables": [{"name": "numéro-2_bis", "label": "L"}]})
+
+
+def test_compte_rendu_template_is_valid_and_preview_has_no_braces():
+    tpl = get_template("compte-rendu")
+    assert tpl is not None
+    for locale in ("fr", "en", "es", "de", "zh-CN"):
+        assert validate_pad_data(tpl["pad_type"], materialize(tpl, locale)) == []
+        for line in preview_lines(tpl, locale):
+            assert "{{" not in line and "}}" not in line
 
 
 class _FakePad:
@@ -210,3 +344,91 @@ def test_clone_flashcards_land_in_caller_queue(client):
         assert str(card.pad_id) == body["pad"]["id"]
         assert card.state == "new"
         assert card.origin == "import"
+
+
+# ── Clone with variables (#469) ─────────────────────────────────────
+
+def test_clone_required_variable_missing_422_no_pad_created(client):
+    created_before = router_module.Pad.created
+    resp = client.post(
+        "/api/templates/compte-rendu/clone",
+        json={"locale": "fr", "variables": {}},
+    )
+    assert resp.status_code == 422
+    assert "sujet" in resp.json()["detail"]
+    assert router_module.Pad.created is created_before  # no pad created
+
+
+def test_clone_with_title_and_variables_fills_pad(client):
+    resp = client.post(
+        "/api/templates/compte-rendu/clone",
+        json={
+            "locale": "fr",
+            "title": "Sync produit",
+            "variables": {"sujet": "Roadmap Q1", "participants": "Alex, Sam"},
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["unresolved_variables"] == []
+    pad = body["pad"]
+    assert pad["display_name"] == "Sync produit"
+    content = pad["data"]["content"]
+    assert "Sync produit" in content  # {{titre}}
+    assert "Roadmap Q1" in content  # {{sujet}}
+    assert "Alex, Sam" in content  # {{participants}}
+    assert "Visioconférence" in content  # {{lieu}} declared default
+
+
+def test_clone_unresolved_optional_variable_reported(client):
+    resp = client.post(
+        "/api/templates/compte-rendu/clone",
+        json={"locale": "fr", "variables": {"sujet": "Roadmap"}},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    # "participants" has no default and no supplied value.
+    assert body["unresolved_variables"] == ["participants"]
+    assert "{{participants}}" in body["pad"]["data"]["content"]
+
+
+def test_clone_escapes_html_in_variable_value_and_title(client):
+    resp = client.post(
+        "/api/templates/compte-rendu/clone",
+        json={
+            "locale": "fr",
+            "title": "<script>alert(1)</script>",
+            "variables": {
+                "sujet": "<img src=x onerror=alert(1)>",
+                "participants": "ok",
+            },
+        },
+    )
+    assert resp.status_code == 200
+    content = resp.json()["pad"]["data"]["content"]
+    assert "<script>" not in content
+    assert "<img" not in content
+    assert "&lt;script&gt;" in content
+    assert "&lt;img src=x onerror=alert(1)&gt;" in content
+
+
+def test_clone_rejects_invalid_variable_name(client):
+    resp = client.post(
+        "/api/templates/compte-rendu/clone",
+        json={"locale": "fr", "variables": {"1bad-name": "x", "sujet": "Roadmap"}},
+    )
+    assert resp.status_code == 422
+
+
+def test_clone_requires_auth():
+    async def _unauthenticated():
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    app = FastAPI()
+    app.include_router(router_module.templates_router)
+    app.dependency_overrides[require_auth] = _unauthenticated
+    with TestClient(app) as unauth_client:
+        resp = unauth_client.post(
+            "/api/templates/project-kanban/clone", json={"locale": "fr"}
+        )
+    assert resp.status_code == 401
