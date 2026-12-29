@@ -8,7 +8,9 @@ Two endpoints, both authenticated and owner-scoped:
 * ``POST /api/pad/restore`` — apply: same validation, then one transaction
   inserting every pad with a fresh UUID owned by the importer. Nothing is
   overwritten or deleted; restoring twice creates copies and says so in
-  the report. Any failure rolls the whole restore back.
+  the report. Any failure rolls the whole restore back. Internal
+  ``![[sync:<id>]]`` references between restored pads (#505) are rewritten
+  to the fresh ids so embeds keep resolving after the round-trip.
 
 The public demo's read-only guard blocks both POSTs like every other
 mutation (services/demo_mode.py), so the demo cannot be restored into.
@@ -26,7 +28,11 @@ from sqlalchemy import select as sa_select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from application.pad_restore import RestorePlan, parse_restore_archive
+from application.pad_restore import (
+    RestorePlan,
+    parse_restore_archive,
+    remap_sync_block_refs,
+)
 from database.database import get_session
 from database.models import PadStore
 from dependencies import UserSession, require_auth
@@ -186,16 +192,19 @@ async def _restore_archive_impl(
     pads_to_restore = [pad for pad in plan.pads if include_trash or not pad.trashed]
     skipped_trash = len(plan.pads) - len(pads_to_restore)
 
-    id_map: dict[str, Any] = {}
+    # Built fully up front (not incrementally) so a sync block referenced
+    # later in the archive still gets a remapped ref on the host pad that
+    # comes before it in iteration order.
+    id_map: dict[str, Any] = {pad.old_id: uuid4() for pad in pads_to_restore}
+    sync_id_map = {old: str(new) for old, new in id_map.items()}
     try:
         for pad in pads_to_restore:
-            new_id = uuid4()
-            id_map[pad.old_id] = new_id
+            new_id = id_map[pad.old_id]
             store = PadStore(
                 id=new_id,
                 owner_id=real_user.id,
                 display_name=pad.display_name,
-                data=pad.data,
+                data=remap_sync_block_refs(pad.data, sync_id_map),
                 pad_type=pad.pad_type,
                 folder=pad.folder,
                 tags=pad.tags,

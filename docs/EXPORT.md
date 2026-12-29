@@ -61,6 +61,34 @@ The envelopes are the restore source of truth: each one carries the pad's
 metadata (name, type, folder, tags, timestamps) and its original `data`
 verbatim, so embedded `data:` attachments survive the round-trip inside
 the pad data; the Markdown/LaTeX/Excalidraw files also open anywhere.
+Internal `![[sync:<id>]]` references between restored pads are rewritten
+to the fresh ids (built before any pad is written, so order never
+matters) so a synced block still resolves after the round-trip; legacy
+`[[title]]` wikilinks need no such remap since they resolve by
+title/folder, both of which are preserved verbatim.
+
+## Round-trip proof (#505)
+
+`tests/test_export_roundtrip_proof.py` exports a dummy workspace (nested
+folder, tags, a title wikilink, a synced block and its host, an embedded
+image and a non-image attachment) and diffs every field of the resulting
+`RestorePlan` against the source, hash-verifying each attachment's bytes
+rather than just checking a file exists. It needs no database and runs on
+every targeted test pass. `tests/test_export_roundtrip_db.py`
+(`@pytest.mark.integration`, real Postgres, same skip-without-
+`TEST_DATABASE_URL` convention as every other integration test here) goes
+further: it actually inserts the restored pads under a different owner
+and diffs what Postgres holds, plus the cross-workspace / cross-account
+non-leak checks for both export and restore.
+
+**Known, undisputed loss**: pad version history (`pad_versions`) is never
+part of the whole-user export (only the scoped folder export at
+`GET /v1/folders/export.zip?include_versions=true` writes a `versions/`
+entry at all) and restore never reads a `versions/` entry even when one
+is present — there is no restore path for history today. This is a
+documented limitation, not a silent one: the integration test above
+asserts the loss explicitly rather than hiding it behind a passing
+round-trip.
 
 ## Moving a whole instance
 

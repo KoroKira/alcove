@@ -24,6 +24,16 @@ manifest + envelope schema checked before any write. Attachments embedded
 as ``data:`` URIs already live inside the envelope ``data`` verbatim, so the
 extracted ``attachments/`` files need no separate handling; external
 attachment URLs stay as-is in the data (never fetched).
+
+Internal links (#505): a sync block is referenced from a host pad's
+``data`` by stable id, as ``![[sync:<uuid>]]`` (``application.sync_blocks``).
+Because every restored pad gets a fresh id, the router rewrites every such
+reference through :func:`remap_sync_block_refs` before the pad is written,
+using the full old-id -> new-id map built for this restore. A reference to
+a source pad that is not part of the archive being restored is left
+untouched (it already resolved to the ``unavailable`` tombstone before the
+restore and still does after). Legacy ``[[title]]`` wikilinks need no such
+remap: they resolve by title/folder, both preserved verbatim.
 """
 
 from __future__ import annotations
@@ -31,6 +41,7 @@ from __future__ import annotations
 import io
 import json
 import math
+import re
 import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -177,6 +188,37 @@ class RestorePlan:
             "errors": [issue.to_dict() for issue in self.errors],
             "warnings": [issue.to_dict() for issue in self.warnings],
         }
+
+
+# Kept in sync with application.sync_blocks._SYNC_REF_RE (same
+# ![[sync:<uuid>]] syntax); duplicated here so this module stays
+# import-light (no DB models, no SQLAlchemy) as its docstring promises.
+_SYNC_REF_RE = re.compile(
+    r"!\[\[sync:([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+    r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\]\]"
+)
+
+
+def remap_sync_block_refs(data: Any, id_map: dict[str, str]) -> Any:
+    """Rewrite every ``![[sync:<old-id>]]`` ref anywhere in ``data``.
+
+    ``id_map`` is ``{old archive id (lowercase str): new id (str)}`` for
+    every pad restored together with this one. Walks the whole structure
+    (bounded by the per-envelope size cap already enforced at parse time),
+    since the reference can sit inside a document body, a kanban card, or
+    any other nested text field.
+    """
+    if isinstance(data, dict):
+        return {key: remap_sync_block_refs(value, id_map) for key, value in data.items()}
+    if isinstance(data, list):
+        return [remap_sync_block_refs(item, id_map) for item in data]
+    if isinstance(data, str) and "![[sync:" in data:
+        def _sub(match: "re.Match[str]") -> str:
+            new_id = id_map.get(match.group(1).lower())
+            return f"![[sync:{new_id}]]" if new_id else match.group(0)
+
+        return _SYNC_REF_RE.sub(_sub, data)
+    return data
 
 
 def _parse_dt(value: Any) -> Optional[datetime]:
