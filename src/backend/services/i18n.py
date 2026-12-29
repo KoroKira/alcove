@@ -1029,6 +1029,14 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
         "fr": r"\g<1> blocs synchronisés au plus par résolution",
         "es": r"Máximo \g<1> bloques sincronizados por resolución",
     }),
+    (re.compile(r"(?s)^operations must contain between 1 and (.+) items$"), {
+        "fr": r"operations doit contenir entre 1 et \g<1> éléments",
+        "es": r"operations debe contener entre 1 y \g<1> elementos",
+    }),
+    (re.compile(r"(?s)^Combined content/data of this batch exceeds (.+) bytes$"), {
+        "fr": r"Le contenu/les données combinés de ce lot dépassent \g<1> octets",
+        "es": r"El contenido o los datos combinados de este lote superan \g<1> bytes",
+    }),
 ]
 
 

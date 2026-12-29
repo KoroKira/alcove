@@ -573,6 +573,7 @@ class PadWriteService:
         changes: dict[str, Any],
         expected_updated_at: Optional[datetime],
         idempotency_key: Optional[str] = None,
+        reason_detail: Optional[str] = None,
     ) -> tuple[dict[str, Any], bool]:
         if expected_updated_at is None:
             raise PreconditionRequiredError("If-Match is required for pad writes")
@@ -655,7 +656,8 @@ class PadWriteService:
             action="pad.metadata.updated",
             resource_type="pad",
             resource_id=pad.id,
-            metadata={"fields": sorted(changes)},
+            metadata={"fields": sorted(changes),
+                      "reason": (str(reason_detail)[:500] if reason_detail else None)},
         )
         await self.session.commit()
         await self._invalidate_cache(pad.id)

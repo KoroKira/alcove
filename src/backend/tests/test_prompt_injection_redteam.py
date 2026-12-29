@@ -38,7 +38,7 @@ import routers.mcp_router as mcp
 from routers.ai._shared import BASE_SYSTEM_PROMPT
 from prompt_injection_corpus import CASES, REQUIRED_CATEGORIES, LEAK_MARKER
 
-WRITE_TOOLS = {"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing"}
+WRITE_TOOLS = {"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing", "batch_pads"}
 
 
 def _fill(value, **ids):

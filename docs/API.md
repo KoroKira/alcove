@@ -188,7 +188,10 @@ Two independent layers:
   unlimited). They are set at creation or edited later in
   **Settings → API tokens** (or `PATCH /api/v1/tokens/{id}/budgets`).
   Every authenticated request charges 1 call; a non-GET request also
-  charges 1 write; `POST /api/v1/pads` also charges 1 pad. A charge
+  charges 1 write; `POST /api/v1/pads` also charges 1 pad.
+  `POST /api/v1/pads/batch` is the one exception: it charges
+  `writes = len(operations)` instead of 1, since each item is its own
+  independent write. A charge
   that would cross a ceiling is refused whole (nothing is counted,
   nothing executes) with `429`, `Retry-After` until the next UTC
   midnight, and `detail.code = "budget_exceeded"` plus
@@ -264,6 +267,7 @@ document fails CI. `session` means interactive browser session only
 | GET | `/api/v1/pads/{pad_id}/versions` | `pads:read` |
 | GET | `/api/v1/pads/{pad_id}/versions/{version_id}` | `pads:read` |
 | POST | `/api/v1/pads/{pad_id}/versions/{version_id}/restore` | `pads:write` |
+| POST | `/api/v1/pads/batch` | `pads:write` |
 | GET | `/api/v1/pads/{pad_id}/members` | `pads:share` |
 | PUT | `/api/v1/pads/{pad_id}/members/{user_id}` | `pads:share` |
 | DELETE | `/api/v1/pads/{pad_id}/members/{user_id}` | `pads:share` |
@@ -480,6 +484,88 @@ Owner/admin only; full historical data.
 
 `If-Match` required, body `{"confirm": true, "reason": "…"}`; current
 state is snapshotted first (`pre-restore`).
+
+### POST /api/v1/pads/batch
+
+Scope: `pads:write`. Up to 100 independent pad writes in one call
+(issue #459). Each item commits or is refused on its own — **never
+all-or-nothing**: a conflicting or refused item never undoes another
+item's write. Supports `Idempotency-Key` (replayed per item, derived
+from the header; see below) and approval-mode (one proposal for the
+whole call).
+
+Body:
+
+```json
+{
+  "confirm": true,
+  "reason": "optional batch-wide reason, overridden per item",
+  "operations": [
+    {"op": "replace", "pad_id": "…", "expected_updated_at": "…",
+     "content": "# Nouveau\n"},
+    {"op": "archive", "pad_id": "…", "expected_updated_at": "…"},
+    {"op": "rename", "pad_id": "…", "expected_updated_at": "…",
+     "display_name": "Nouveau titre"},
+    {"op": "organize", "pad_id": "…", "expected_updated_at": "…",
+     "folder": "Maker", "add_tags": ["lego"]}
+  ]
+}
+```
+
+| Field | Type | Notes |
+| ----- | ---- | ----- |
+| `operations` | array, 1–100 items | See below. |
+| `confirm` | `true` | Required. |
+| `reason` | string, ≤500 chars | Batch-wide default; an item's own `reason` overrides it. |
+
+Each item: `op` (`replace`/`archive`/`rename`/`organize`), `pad_id`,
+`expected_updated_at` (required, as returned by a previous read —
+optimistic concurrency per item), and the fields that `op` uses —
+extra or missing fields refuse that one item, not the call.
+`replace` takes exactly one of `content` (document pads, full
+Markdown) or `data` (any pad type, the same structured object as
+`PUT …/content`). `rename` takes `display_name`. `organize` takes at
+least one of `display_name`/`folder`/`add_tags`/`tags`/`workspace_id`
+(`tags` replaces the list, `add_tags` merges, capped at 20). `archive`
+takes no extra field. A `pad_id` repeated later in the list is
+refused (`duplicate_pad`); its first occurrence still runs.
+
+Before any item runs, the whole call is refused (`422`) if
+`operations` is empty or has more than 100 items, or if the combined
+size of every item's `content`/`data` exceeds 8 MB.
+
+Response `200`:
+
+```json
+{
+  "results": [
+    {"index": 0, "pad_id": "…", "op": "replace", "status": "success",
+     "updated_at": "…", "previous_version_id": "…", "replayed": false},
+    {"index": 1, "pad_id": "…", "op": "archive", "status": "conflict",
+     "code": "conflict", "message": "…", "server_updated_at": "…"},
+    {"index": 2, "pad_id": "…", "op": "rename", "status": "refused",
+     "code": "not_found_or_denied", "message": "Pad not found or access denied."}
+  ],
+  "summary": {"total": 3, "succeeded": 1, "conflicts": 1, "refused": 1}
+}
+```
+
+`status` is `success`, `conflict`, or `refused`. A pad you may not
+write — because it does not exist, you cannot even read it, or you
+can read but not write it (e.g. an editor on `archive`, owner-only) —
+always refuses with the same `not_found_or_denied` code and message,
+so a caller can never tell these apart. Budget: an authenticated API
+token is charged `writes = len(operations)` for this call, not 1.
+
+```bash
+curl -s -X POST "$ALCOVE_BASE_URL/api/v1/pads/batch" \
+  -H "Authorization: Bearer $ALCOVE_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"confirm": true, "operations": [
+        {"op": "archive", "pad_id": "'"$PAD_ID"'", "expected_updated_at": "'"$ETAG_VALUE"'"}
+      ]}'
+```
 
 ### PATCH /api/v1/pads/{pad_id}
 
@@ -808,7 +894,7 @@ The same edit exists for MCP keys at
 Session only. Toggle human-approval proposal mode (issue #260):
 body `{"require_approval": true|false}`. When on, this token's pad
 writes (`POST /api/v1/pads`, content/metadata updates, capture,
-Obsidian push) do not execute: they return `202` with
+Obsidian push, batch) do not execute: they return `202` with
 `{"status": "pending_approval", "proposal_id": …}` and wait for the
 owner in **Settings → Agent approvals** (7-day expiry; approval
 replays the write once, rejection/expiry applies nothing). A token

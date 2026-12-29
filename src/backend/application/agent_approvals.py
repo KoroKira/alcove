@@ -107,6 +107,11 @@ def build_preview(
         put("after", args.get("data") or {})
     elif operation == "update_pad_metadata":
         put("after", args.get("changes") or {})
+    elif operation == "batch_pads":
+        ops = args.get("operations") or []
+        preview["item_count"] = len(ops)
+        preview["ops"] = sorted({str(o.get("op")) for o in ops if isinstance(o, dict)})
+        put("after", {"pad_ids": [str(o.get("pad_id")) for o in ops if isinstance(o, dict)]})
     elif operation == "capture":
         preview["title"] = str(args.get("title") or args.get("url") or "")
         put("after", args.get("text") or args.get("url") or "")

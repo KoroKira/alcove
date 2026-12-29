@@ -141,6 +141,13 @@ async def _executor(session: AsyncSession, row: AgentWriteProposalStore) -> dict
         return await ObsidianSyncService(session).push(
             principal, UUID(args["pad_id"]),
             content=args["content"], base_hash=args["base_hash"])
+    if row.operation == "batch_pads":
+        from application.pad_batch import batch_pads
+
+        return await batch_pads(
+            session, principal, args.get("operations") or [],
+            reason=args.get("reason"),
+            idempotency_key=args.get("idempotency_key"), source="api")
     raise ValueError(f"unknown operation: {row.operation}")
 
 
