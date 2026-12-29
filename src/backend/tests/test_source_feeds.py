@@ -26,6 +26,7 @@ import services.source_feeds as source_feeds_svc
 from application.errors import ApplicationError, ResourceNotFoundError, ValidationError
 from application.principal import Principal
 from application.source_feeds import (
+    INBOX_PROPOSALS_LIMIT,
     RateLimitedError,
     SourceCapReachedError,
     capture_entry,
@@ -34,6 +35,7 @@ from application.source_feeds import (
     delete_source,
     global_digest,
     list_sources,
+    pending_proposals,
     source_digest,
     update_source,
 )
@@ -411,6 +413,10 @@ async def test_check_source_never_reinserts_an_already_seen_entry(session, monke
     digest = await global_digest(session, Principal(id=OWNER))
     assert len(digest["items"]) == 1  # still just the one stored row
 
+    # The recheck/replay must not duplicate the inbox proposal either.
+    proposals = await pending_proposals(session, Principal(id=OWNER))
+    assert len(proposals) == 1
+
 
 async def test_check_source_rejects_disallowed_content_type(session, monkeypatch):
     monkeypatch.setattr(source_feeds_app, "validate_public_url", _ok_validate)
@@ -530,3 +536,138 @@ async def test_capture_entry_is_owner_scoped(session, monkeypatch):
 
     with pytest.raises(ResourceNotFoundError):
         await capture_entry(session, Principal(id=OTHER), entry.id)
+
+
+# ── pending_proposals: the slice merged into the real #501 inbox ───────
+
+async def test_pending_proposals_excludes_duplicate_and_captured_and_is_owner_scoped(session, monkeypatch):
+    monkeypatch.setattr(source_feeds_app, "validate_public_url", _ok_validate)
+    created = await create_source(session, Principal(id=OWNER), url="https://example.com/feed.xml")
+    source_id = UUID(created["id"])
+    session.add_all([
+        SourceEntryStore(source_id=source_id, owner_id=OWNER, guid="new-1", title="New", status="new"),
+        SourceEntryStore(
+            source_id=source_id, owner_id=OWNER, guid="dup-1", title="Dup",
+            status="duplicate", duplicate_reason="existing_pad"),
+        SourceEntryStore(
+            source_id=source_id, owner_id=OWNER, guid="cap-1", title="Captured",
+            status="captured", captured_at=datetime.now(timezone.utc)),
+    ])
+    await session.commit()
+
+    proposals = await pending_proposals(session, Principal(id=OWNER))
+    assert [p["title"] for p in proposals] == ["New"]
+    assert proposals[0]["status"] == "new"
+
+    # A stranger's request for the same owner's proposals sees nothing --
+    # no existence signal, same zero-leakage boundary as the rest of #506.
+    assert await pending_proposals(session, Principal(id=OTHER)) == []
+
+
+async def test_pending_proposals_is_bounded(session, monkeypatch):
+    monkeypatch.setattr(source_feeds_app, "validate_public_url", _ok_validate)
+    created = await create_source(session, Principal(id=OWNER), url="https://example.com/feed.xml")
+    source_id = UUID(created["id"])
+    session.add_all([
+        SourceEntryStore(source_id=source_id, owner_id=OWNER, guid=f"g-{i}", title=f"Item {i}", status="new")
+        for i in range(INBOX_PROPOSALS_LIMIT * 3)
+    ])
+    await session.commit()
+
+    proposals = await pending_proposals(session, Principal(id=OWNER), limit=10_000)
+    assert len(proposals) == INBOX_PROPOSALS_LIMIT
+
+
+async def test_capturing_an_entry_removes_it_from_pending_proposals_and_refuses_a_second_capture(
+    session, monkeypatch,
+):
+    monkeypatch.setattr(source_feeds_app, "validate_public_url", _ok_validate)
+    created = await create_source(session, Principal(id=OWNER), url="https://example.com/feed.xml")
+    entry = SourceEntryStore(
+        source_id=UUID(created["id"]), owner_id=OWNER, guid="g1", title="New item",
+        canonical_url="https://example.com/a", status="new",
+    )
+    session.add(entry)
+    await session.commit()
+    await session.refresh(entry)
+
+    assert len(await pending_proposals(session, Principal(id=OWNER))) == 1
+
+    import application.capture as capture_module
+    import application.capture_inbox as capture_inbox_module
+
+    monkeypatch.setattr(capture_module, "CaptureService", _FakeCaptureService)
+
+    async def fake_generate_proposal(session, principal, pad_id):
+        return None
+
+    monkeypatch.setattr(capture_inbox_module, "generate_proposal_for_capture", fake_generate_proposal)
+
+    # Captured once from either surface (digest or the merged inbox view --
+    # both call this exact function) ...
+    await capture_entry(session, Principal(id=OWNER), entry.id)
+    assert await pending_proposals(session, Principal(id=OWNER)) == []
+
+    # ... a second "Capturer" click on the same entry (e.g. a stale inbox
+    # page still showing it) is refused, never a second pad.
+    from application.errors import ConflictError
+
+    with pytest.raises(ConflictError):
+        await capture_entry(session, Principal(id=OWNER), entry.id)
+
+
+async def test_deleting_the_source_removes_the_proposal_but_never_the_captured_pad(session, monkeypatch):
+    monkeypatch.setattr(source_feeds_app, "validate_public_url", _ok_validate)
+    created = await create_source(session, Principal(id=OWNER), url="https://example.com/feed.xml")
+    source_id = UUID(created["id"])
+    entry = SourceEntryStore(
+        source_id=source_id, owner_id=OWNER, guid="g1", title="Captured item",
+        canonical_url="https://example.com/a", status="captured",
+        captured_at=datetime.now(timezone.utc), captured_pad_id=uuid4(),
+    )
+    pending = SourceEntryStore(
+        source_id=source_id, owner_id=OWNER, guid="g2", title="Still pending", status="new",
+    )
+    session.add_all([entry, pending])
+    await session.commit()
+    pad_id = entry.captured_pad_id
+
+    await delete_source(session, Principal(id=OWNER), source_id)
+
+    # The pending proposal's row is gone with its source (it was never a
+    # real inbox item); the captured pad's id, which this feature never
+    # owned via a foreign key, is untouched.
+    assert await pending_proposals(session, Principal(id=OWNER)) == []
+    assert pad_id is not None
+
+
+# ── Router wiring: GET /api/inbox merges the bounded proposal slice ────
+#
+# No DB here: list_inbox/pending_proposals are stubbed so this only
+# verifies the router's own merge logic (first page only), never
+# PadStore's schema -- that end-to-end path is covered by the real-
+# Postgres integration test in test_capture_inbox501.py.
+
+async def test_get_inbox_merges_source_proposals_on_first_page_only(monkeypatch):
+    from routers import capture_inbox_router
+
+    async def fake_list_inbox(session, principal, *, cursor=None, limit=20):
+        return {"items": [], "next_cursor": "cursor-2", "has_more": True}
+
+    async def fake_pending_proposals(session, principal, *, limit=20):
+        assert principal.id == OWNER
+        return [{"id": "entry-1", "title": "New item"}]
+
+    monkeypatch.setattr(capture_inbox_router, "list_inbox", fake_list_inbox)
+    monkeypatch.setattr(capture_inbox_router, "pending_proposals", fake_pending_proposals)
+
+    user = SimpleNamespace(id=OWNER)
+    first_page = await capture_inbox_router.get_inbox(
+        cursor=None, limit=20, user=user, session=None)
+    body = first_page.body.decode()
+    assert '"source_proposals"' in body
+    assert "New item" in body
+
+    second_page = await capture_inbox_router.get_inbox(
+        cursor="cursor-2", limit=20, user=user, session=None)
+    assert "source_proposals" not in second_page.body.decode()

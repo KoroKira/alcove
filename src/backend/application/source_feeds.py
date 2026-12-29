@@ -1,12 +1,23 @@
-"""Followed sources (#506): CRUD, manual check, bounded digest.
+"""Followed sources (#506): CRUD, manual check, bounded digest, inbox.
 
 A source is an opt-in RSS/Atom feed the owner follows by URL -- no
 platform scraping, no external account. A disabled source is never
 fetched (checked at creation/update time, enforced again by the
 periodic poller's own query, see ``services.source_feeds``). Deleting
 a source removes only its own rows (cascade on ``source_entries``);
-it never touches pads or the capture inbox (#501) -- those were never
-written by this feature.
+it never touches pads or any already-captured capture-inbox (#501)
+item -- those were never written by this feature and carry no FK back
+to the source.
+
+A non-duplicate entry is a "proposal to validate": :func:`pending_proposals`
+surfaces it, bounded, inside the real capture inbox (``GET /api/inbox``,
+see ``routers.capture_inbox_router``) rather than only in this feature's
+own settings digest, so the owner sees it where every other capture
+lands. Nothing here ever creates a pad by itself -- :func:`capture_entry`
+is the one explicit gesture ("Capturer"), reachable equally from the
+digest screen or from the inbox, and it is idempotent (an already
+captured or already duplicate entry refuses a second capture), so an
+entry can never be captured twice nor show up twice.
 
 Strictly owner-scoped throughout: every lookup filters on
 ``owner_id == principal.id``, so a stranger's request for someone
@@ -42,6 +53,9 @@ from services.source_feeds import (
 
 MAX_SOURCE_URL_CHARS = 2048
 MAX_SOURCE_LABEL_CHARS = 120
+# How many "new" entries the capture inbox (#501) shows at once: a small,
+# fixed slice of the bounded digest, never the whole digest history.
+INBOX_PROPOSALS_LIMIT = 20
 
 
 class RateLimitedError(ApplicationError):
@@ -238,6 +252,29 @@ async def source_digest(
         "source": _serialize_source(source),
         "items": [_serialize_entry(row, source_label=source_label) for row in rows],
     }
+
+
+async def pending_proposals(
+    session: AsyncSession, principal: Principal, *, limit: int = INBOX_PROPOSALS_LIMIT,
+) -> list[dict]:
+    """Non-duplicate entries awaiting a "Capturer" gesture, owner-scoped.
+
+    Merged into the capture inbox (#501, ``GET /api/inbox``) as a small
+    bounded slice: a duplicate or already-captured entry never appears
+    here, so an entry leaves this list exactly once, the moment it is
+    captured (or the moment its source is deleted). Never a query
+    proportional to the library -- a single indexed, limited select on
+    ``source_entries``.
+    """
+    limit = max(1, min(int(limit), INBOX_PROPOSALS_LIMIT))
+    rows = (await session.execute(
+        select(SourceEntryStore, SourceFeedStore.label, SourceFeedStore.url)
+        .join(SourceFeedStore, SourceFeedStore.id == SourceEntryStore.source_id)
+        .where(SourceEntryStore.owner_id == principal.id, SourceEntryStore.status == "new")
+        .order_by(SourceEntryStore.created_at.desc())
+        .limit(limit)
+    )).all()
+    return [_serialize_entry(entry, source_label=label or url) for entry, label, url in rows]
 
 
 async def capture_entry(

@@ -169,6 +169,40 @@
     font-style: italic;
     margin: 4px 0 0;
   }
+
+  // Followed-source proposals (#506): a small, separately bounded slice,
+  // not part of the pad list/keyset pagination above.
+  &__source-proposals {
+    border-bottom: 1px solid rgba(83, 74, 183, 0.15);
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+  }
+  &__source-proposals-title {
+    color: var(--ap-text1);
+    font-size: 12px;
+    font-weight: 700;
+    margin: 0 0 8px;
+  }
+  &__source-proposal-actions {
+    align-items: center;
+    display: flex;
+    gap: 10px;
+    margin-top: 6px;
+    a { color: #534ab7; font-size: 12px; font-weight: 600; }
+    button {
+      background: rgba(83, 74, 183, 0.12);
+      border: 1px solid rgba(83, 74, 183, 0.35);
+      border-radius: var(--ap-radius-md, 10px);
+      color: #534ab7;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      min-height: 44px;
+      padding: 4px 12px;
+      &:hover:not(:disabled) { background: rgba(83, 74, 183, 0.2); }
+      &:disabled { cursor: not-allowed; opacity: 0.5; }
+    }
+  }
 }
 
 /* Phone (#117): bounded card, toolbar stacks instead of squeezing six

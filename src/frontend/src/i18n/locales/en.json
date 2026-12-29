@@ -3097,6 +3097,8 @@
   "captureInbox": {
     "title": "Capture inbox",
     "subtitle": "Review what came in and apply folder and tags in one gesture",
+    "sourceProposalsTitle": "From followed sources",
+    "sourceProposalFrom": "From {{source}}",
     "loading": "Loading…",
     "loadError": "Could not load your inbox",
     "errorGeneric": "Something went wrong",

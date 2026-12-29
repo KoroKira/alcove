@@ -3097,6 +3097,8 @@
   "captureInbox": {
     "title": "Boîte de réception",
     "subtitle": "Relis ce qui vient d'arriver et applique dossier et tags en un geste",
+    "sourceProposalsTitle": "Depuis les sources suivies",
+    "sourceProposalFrom": "Depuis {{source}}",
     "loading": "Chargement…",
     "loadError": "Impossible de charger ta boîte de réception",
     "errorGeneric": "Une erreur est survenue",

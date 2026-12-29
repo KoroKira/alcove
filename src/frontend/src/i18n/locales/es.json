@@ -3097,6 +3097,8 @@
   "captureInbox": {
     "title": "Bandeja de entrada",
     "subtitle": "Revisa lo que ha llegado y aplica carpeta y etiquetas de un gesto",
+    "sourceProposalsTitle": "Desde las fuentes seguidas",
+    "sourceProposalFrom": "Desde {{source}}",
     "loading": "Cargando…",
     "loadError": "No se pudo cargar tu bandeja de entrada",
     "errorGeneric": "Algo salió mal",

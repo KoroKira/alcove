@@ -3097,6 +3097,8 @@
   "captureInbox": {
     "title": "采集收件箱",
     "subtitle": "查看新采集的内容，一键应用文件夹和标签",
+    "sourceProposalsTitle": "来自关注的来源",
+    "sourceProposalFrom": "来自 {{source}}",
     "loading": "正在加载…",
     "loadError": "无法加载你的收件箱",
     "errorGeneric": "出现错误",

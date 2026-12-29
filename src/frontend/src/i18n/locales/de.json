@@ -3097,6 +3097,8 @@
   "captureInbox": {
     "title": "Posteingang",
     "subtitle": "Prüfe neue Erfassungen und wende Ordner und Tags in einer Geste an",
+    "sourceProposalsTitle": "Aus verfolgten Quellen",
+    "sourceProposalFrom": "Von {{source}}",
     "loading": "Wird geladen…",
     "loadError": "Dein Posteingang konnte nicht geladen werden",
     "errorGeneric": "Etwas ist schiefgelaufen",
