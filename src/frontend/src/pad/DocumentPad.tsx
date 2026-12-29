@@ -1148,7 +1148,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
    * new report body into the current markdown (preserves the user's own
    * `## Notes`, Flashcards, and source-note wikilink). */
   const regenerateReport = useCallback(async () => {
-    if (!videoBundle || !videoBundle.transcript_segments?.length || regenBusy) return;
+    if (readOnlyRef.current || !videoBundle || !videoBundle.transcript_segments?.length || regenBusy) return;
     setRegenBusy(true);
     setRegenProgress(t('documentPad.regenStarting'));
     try {
@@ -1169,6 +1169,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         else if (e.kind === 'document') report = e.content || '';
         else if (e.kind === 'error') regenError = e.error || 'regen failed';
       });
+      if (readOnlyRef.current || padIdRef.current !== padId) return;
       if (regenError && !report) throw new Error(regenError);
       if (!report) throw new Error(t('documentPad.regenEmptyReport'));
       // Splice: keep the video-meta comment + header + user's ## Notes block.
@@ -1186,7 +1187,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       // Clear the progress line after a beat so the button label reverts.
       setTimeout(() => setRegenProgress(null), 1500);
     }
-  }, [videoBundle, regenBusy, scheduleSave, onContentChange]);
+  }, [padId, videoBundle, regenBusy, scheduleSave, onContentChange]);
 
   // Insert a sync-block reference at the cursor (or append it when
   // the editor is not mounted, e.g. preview-only reading).
@@ -2497,7 +2498,7 @@ ${exportHtml}
                     <VideoEmbed
                       ref={videoRef}
                       meta={videoMeta}
-                      {...(videoBundle?.transcript_segments?.length ? { onRegenerate: regenerateReport } : {})}
+                      {...(!readOnly && videoBundle?.transcript_segments?.length ? { onRegenerate: regenerateReport } : {})}
                       regenerateBusy={regenBusy}
                       regenerateProgress={regenProgress}
                     />
