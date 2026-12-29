@@ -6,7 +6,7 @@
     "shuffle": "随机搭配",
     "upload": "上传图片",
     "auto": "恢复自动模式",
-    "invalid": "请选择不超过 5 MB 的 JPEG、PNG 或 WebP 图片。",
+    "invalid": "请选择不超过 4 MB 的 JPEG、PNG 或 WebP 图片。",
     "error": "无法更新横幅，请重试。",
     "motifs": {
       "arcs": "圆弧",

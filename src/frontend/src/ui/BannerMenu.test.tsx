@@ -17,7 +17,7 @@ it('validates uploads and applies only successful responses', async () => {
   const input = document.querySelector('input[type=file]')!;
   for (const file of [
     new File(['abc'], 'bad.txt', { type: 'text/plain' }),
-    new File([new Uint8Array(5242881)], 'big.png', { type: 'image/png' }),
+    new File([new Uint8Array(4194305)], 'big.png', { type: 'image/png' }),
   ]) {
     fireEvent.change(input, { target: { files: [file] } });
     expect(screen.getByRole('alert')).toHaveTextContent('banner.invalid');

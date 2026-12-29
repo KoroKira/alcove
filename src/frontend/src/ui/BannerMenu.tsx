@@ -36,7 +36,7 @@ export function BannerMenu({ id, title, banner, x, y, onChange, onClose }: {
 
   async function save(change: Change | File | null) {
     if (busy) return;
-    if (change instanceof File && (!types.includes(change.type) || change.size > 5 * 1024 * 1024)) {
+    if (change instanceof File && (!types.includes(change.type) || change.size > 4 * 1024 * 1024)) {
       setError(t('banner.invalid'));
       return;
     }

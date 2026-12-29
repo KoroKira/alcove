@@ -6,7 +6,7 @@
     "shuffle": "Shuffle",
     "upload": "Upload image",
     "auto": "Reset to automatic",
-    "invalid": "Choose a JPEG, PNG or WebP image up to 5 MB.",
+    "invalid": "Choose a JPEG, PNG or WebP image up to 4 MB.",
     "error": "Could not update the banner. Try again.",
     "motifs": {
       "arcs": "Arcs",

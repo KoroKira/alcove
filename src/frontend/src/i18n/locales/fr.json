@@ -6,7 +6,7 @@
     "shuffle": "Mélanger",
     "upload": "Importer une image",
     "auto": "Revenir au mode automatique",
-    "invalid": "Choisissez une image JPEG, PNG ou WebP de 5 Mo maximum.",
+    "invalid": "Choisissez une image JPEG, PNG ou WebP de 4 Mo maximum.",
     "error": "Impossible de modifier la bannière. Réessayez.",
     "motifs": {
       "arcs": "Arcs de cercle",

@@ -6,7 +6,7 @@
     "shuffle": "Zufällig mischen",
     "upload": "Bild hochladen",
     "auto": "Automatik wiederherstellen",
-    "invalid": "Wähle ein JPEG-, PNG- oder WebP-Bild mit maximal 5 MB aus.",
+    "invalid": "Wähle ein JPEG-, PNG- oder WebP-Bild mit maximal 4 MB aus.",
     "error": "Das Banner konnte nicht aktualisiert werden. Versuche es erneut.",
     "motifs": {
       "arcs": "Bögen",
