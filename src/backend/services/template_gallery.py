@@ -397,6 +397,10 @@ def _preview_substitution_values(tpl: dict, locale: str) -> dict[str, str]:
         else:
             label = _localized_opt(decl.get("label"), locale) or decl["name"]
             values[decl["name"]] = f"[{label}]"
+    # Undeclared variables discovered in the content get the same
+    # treatment, so the preview never shows a raw placeholder.
+    for name in discover_variable_names(tpl, locale):
+        values.setdefault(name, f"[{name}]")
     return values
 
 

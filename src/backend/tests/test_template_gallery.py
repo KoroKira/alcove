@@ -432,3 +432,20 @@ def test_clone_requires_auth():
             "/api/templates/project-kanban/clone", json={"locale": "fr"}
         )
     assert resp.status_code == 401
+
+
+def test_clone_literal_placeholder_in_value_not_unresolved(client):
+    # A supplied value that literally contains {{foo}} is user text:
+    # single-pass substitution keeps it, and it must not be reported
+    # as an unresolved template variable.
+    resp = client.post(
+        "/api/templates/compte-rendu/clone",
+        json={
+            "locale": "fr",
+            "variables": {"sujet": "{{foo}}", "participants": "Alex"},
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["unresolved_variables"] == []
+    assert "{{foo}}" in body["pad"]["data"]["content"]

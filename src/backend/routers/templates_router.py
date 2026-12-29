@@ -37,7 +37,7 @@ from services import fsrs
 from services.i18n import resolve_locale
 from services.template_gallery import (
     VARIABLE_NAME_RE,
-    find_unresolved_variables,
+    public_variables,
     get_template,
     load_templates,
     localized_flashcards,
@@ -159,13 +159,18 @@ async def clone_template(
     values = resolve_substitution_values(
         tpl, locale, variables=body.variables, title=resolved_title
     )
+    # Unresolved = placeholders the template uses with no supplied value
+    # and no default. Computed from the template, not by rescanning the
+    # materialized content: a supplied value that literally contains
+    # e.g. "{{foo}}" is user text, not an unresolved placeholder.
+    unresolved = sorted(
+        var["name"] for var in public_variables(tpl, locale)
+        if var["name"] not in values
+    )
     flashcards_created = 0
-    unresolved: set[str] = set(find_unresolved_variables(data))
     for card in localized_flashcards(tpl, locale):
         question = substitute_template_variables(card["question"], values).strip()
         answer = substitute_template_variables(card["answer"], values).strip()
-        unresolved.update(find_unresolved_variables(question))
-        unresolved.update(find_unresolved_variables(answer))
         session.add(FlashcardStore(
             owner_id=user.id,
             pad_id=pad.id,
@@ -190,6 +195,6 @@ async def clone_template(
     return CloneTemplateResponse(
         template_id=template_id,
         flashcards_created=flashcards_created,
-        unresolved_variables=sorted(unresolved),
+        unresolved_variables=unresolved,
         pad=pad.to_dict(),
     )
