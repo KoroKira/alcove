@@ -1119,6 +1119,122 @@
         }
       }
     },
+    "/api/v1/folders/rename": {
+      "post": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Rename Folder Route",
+        "description": "Rename one of the caller's folders everywhere it is referenced (#461).\n\nA body, not a path segment: folder names may contain ``/`` and\nspaces. Folders are flat and global to the owner (no hierarchy,\nso no \"move\"); a workspace-bound token is refused like a\nnonexistent folder, never allowed to reach another workspace's\npads through a folder name.",
+        "operationId": "rename_folder_route_api_v1_folders_rename_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderRenameRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/folders/delete": {
+      "post": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Delete Folder Route",
+        "description": "Delete one of the caller's folders (#461).\n\nPads move to the root (never deleted); the folder's own members\nand share links are revoked, direct per-pad grants are untouched.",
+        "operationId": "delete_folder_route_api_v1_folders_delete_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/folders/{folder}/members": {
       "get": {
         "tags": [
@@ -2162,7 +2278,7 @@
           "v1"
         ],
         "summary": "Capture",
-        "description": "Zero-friction capture for the extension, bookmarklet page and PWA\nshare target. A ``capture:write`` token can create captured pads,\nlist destination titles and append clips to a chosen document pad —\nnothing else (no content read, edit, share or delete); a browser\nsession works too (the /capture page).",
+        "description": "Zero-friction capture for the extension, bookmarklet page and PWA\nshare target. A ``capture:write`` token can create captured pads,\nlist destination titles and append clips to a chosen document pad \u2014\nnothing else (no content read, edit, share or delete); a browser\nsession works too (the /capture page).",
         "operationId": "capture_api_v1_capture_post",
         "parameters": [
           {
@@ -3722,6 +3838,83 @@
           "results"
         ],
         "title": "ExactSearchResponse"
+      },
+      "FolderDeleteRequest": {
+        "properties": {
+          "folder": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Folder"
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirm"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "folder",
+          "confirm"
+        ],
+        "title": "FolderDeleteRequest",
+        "description": "POST /folders/delete (#461): pads move to the root, folder\ngrants/links are revoked, no pad is ever deleted."
+      },
+      "FolderRenameRequest": {
+        "properties": {
+          "folder": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Folder"
+          },
+          "new_name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "New Name"
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirm"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "folder",
+          "new_name",
+          "confirm"
+        ],
+        "title": "FolderRenameRequest",
+        "description": "POST /folders/rename (#461): a body, not a path segment, because\nfolder names may contain ``/`` and spaces."
       },
       "GuestCommentCreateRequest": {
         "properties": {

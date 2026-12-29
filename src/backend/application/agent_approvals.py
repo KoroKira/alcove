@@ -112,6 +112,10 @@ def build_preview(
         preview["item_count"] = len(ops)
         preview["ops"] = sorted({str(o.get("op")) for o in ops if isinstance(o, dict)})
         put("after", {"pad_ids": [str(o.get("pad_id")) for o in ops if isinstance(o, dict)]})
+    elif operation in ("rename_folder", "delete_folder"):
+        preview["folder"] = str(args.get("folder") or "")
+        if operation == "rename_folder":
+            preview["new_name"] = str(args.get("new_name") or "")
     elif operation == "capture":
         preview["title"] = str(args.get("title") or args.get("url") or "")
         put("after", args.get("text") or args.get("url") or "")

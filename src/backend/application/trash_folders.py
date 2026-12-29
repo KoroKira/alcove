@@ -183,7 +183,8 @@ def _resolve_existing(known: set[str], folder: str) -> Optional[str]:
 
 
 async def rename_folder(
-    session: AsyncSession, principal: Principal, folder: str, new_name: str
+    session: AsyncSession, principal: Principal, folder: str, new_name: str,
+    *, commit: bool = True, reason: Optional[str] = None,
 ) -> dict[str, Any]:
     """Rename one of the owner's folders everywhere it is referenced."""
     target = normalize_folder_name(new_name)
@@ -243,9 +244,11 @@ async def rename_folder(
             "pads_moved": pads.rowcount or 0,
             "folder_members_moved": members.rowcount or 0,
             "share_links_moved": links.rowcount or 0,
+            "reason": (str(reason)[:500] if reason else None),
         },
     )
-    await session.commit()
+    if commit:
+        await session.commit()
     return {
         "folders": folders,
         "folder": target,
@@ -258,7 +261,8 @@ async def rename_folder(
 
 
 async def delete_folder(
-    session: AsyncSession, principal: Principal, folder: str
+    session: AsyncSession, principal: Principal, folder: str,
+    *, commit: bool = True, reason: Optional[str] = None,
 ) -> dict[str, Any]:
     """Delete one of the owner's folders; its pads move to the root.
 
@@ -303,9 +307,11 @@ async def delete_folder(
             "pads_moved_to_root": pads.rowcount or 0,
             "folder_members_revoked": members.rowcount or 0,
             "share_links_revoked": links.rowcount or 0,
+            "reason": (str(reason)[:500] if reason else None),
         },
     )
-    await session.commit()
+    if commit:
+        await session.commit()
     return {
         "folders": folders,
         "folder": current,

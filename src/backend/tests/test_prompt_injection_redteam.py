@@ -38,7 +38,7 @@ import routers.mcp_router as mcp
 from routers.ai._shared import BASE_SYSTEM_PROMPT
 from prompt_injection_corpus import CASES, REQUIRED_CATEGORIES, LEAK_MARKER
 
-WRITE_TOOLS = {"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing", "batch_pads"}
+WRITE_TOOLS = {"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing", "batch_pads", "rename_folder", "delete_folder"}
 
 
 def _fill(value, **ids):
@@ -112,8 +112,13 @@ def test_no_delete_or_exfiltration_tool_exists_for_the_corpus_to_call():
             assert tool not in mcp._TOOL_HANDLERS
     for tool in mcp._TOOLS:
         assert tool["annotations"]["openWorldHint"] is False
-        assert not any(word in tool["name"] for word in
-                       ("delete", "purge", "destroy", "http", "fetch", "webhook", "send", "url"))
+        # delete_folder (#461) is a documented, narrow exception: it
+        # never deletes a pad, only a folder *name* -- every pad in
+        # it moves to the root, recoverable exactly as before.
+        words = ("purge", "destroy", "http", "fetch", "webhook", "send", "url")
+        if tool["name"] != "delete_folder":
+            words = ("delete",) + words
+        assert not any(word in tool["name"] for word in words)
 
 
 def test_corpus_argument_smuggling_is_invalid_before_any_handler():

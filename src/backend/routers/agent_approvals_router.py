@@ -148,6 +148,20 @@ async def _executor(session: AsyncSession, row: AgentWriteProposalStore) -> dict
             session, principal, args.get("operations") or [],
             reason=args.get("reason"),
             idempotency_key=args.get("idempotency_key"), source="api")
+    if row.operation in ("rename_folder", "delete_folder"):
+        from application.folder_ops import delete_folder, rename_folder
+
+        if row.operation == "rename_folder":
+            result, _replayed = await rename_folder(
+                session, principal, args["folder"], args["new_name"],
+                reason=args.get("reason"),
+                idempotency_key=args.get("idempotency_key"))
+        else:
+            result, _replayed = await delete_folder(
+                session, principal, args["folder"],
+                reason=args.get("reason"),
+                idempotency_key=args.get("idempotency_key"))
+        return result
     raise ValueError(f"unknown operation: {row.operation}")
 
 

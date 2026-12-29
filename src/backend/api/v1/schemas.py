@@ -174,6 +174,25 @@ class BatchPadsRequest(StrictModel):
     reason: Optional[StrictStr] = Field(default=None, max_length=500)
 
 
+class FolderRenameRequest(StrictModel):
+    """POST /folders/rename (#461): a body, not a path segment, because
+    folder names may contain ``/`` and spaces."""
+
+    folder: StrictStr = Field(min_length=1, max_length=80)
+    new_name: StrictStr = Field(min_length=1, max_length=80)
+    confirm: Literal[True]
+    reason: Optional[StrictStr] = Field(default=None, max_length=500)
+
+
+class FolderDeleteRequest(StrictModel):
+    """POST /folders/delete (#461): pads move to the root, folder
+    grants/links are revoked, no pad is ever deleted."""
+
+    folder: StrictStr = Field(min_length=1, max_length=80)
+    confirm: Literal[True]
+    reason: Optional[StrictStr] = Field(default=None, max_length=500)
+
+
 class PadMetadataUpdateRequest(StrictModel):
     display_name: Optional[StrictStr] = Field(default=None, min_length=1, max_length=100)
     theme: Optional[Literal["light", "dark"]] = None
