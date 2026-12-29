@@ -319,6 +319,7 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
     },
     "Cover busy": {"fr": "Couverture occupée", "es": "Portada ocupada"},
     "Cover not available": {"fr": "Couverture indisponible", "es": "Portada no disponible"},
+    "Banner not available": {"fr": "Bannière indisponible", "es": "Banner no disponible"},
     "Un export est déjà en cours, réessayez dans quelques instants": {
         "en": "An export is already in progress, please try again in a few moments",
         "es": "Ya hay una exportación en curso, inténtalo de nuevo en unos instantes",
