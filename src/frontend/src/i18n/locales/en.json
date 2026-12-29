@@ -1,4 +1,27 @@
 {
+  "oral507": {
+    "start": "Oral exam",
+    "loading": "Loading cards…",
+    "failed": "Could not load cards.",
+    "empty": "No due cards with a source passage. Keep quiz questions to review them here.",
+    "summary": "{{total}} cards graded · {{again}} to review again",
+    "quit": "End session",
+    "back": "Back to cards",
+    "blank": "missing word",
+    "replay": "Replay · local synthetic voice",
+    "noVoice": "No local voice available. Read the question on screen.",
+    "write": "Type or edit my answer",
+    "stop": "Cancel dictation",
+    "dictate": "Dictate on this device",
+    "noMic": "Local dictation unavailable. Type your answer.",
+    "micError": "Dictation interrupted. Check your microphone or type your answer.",
+    "correct": "Show correction",
+    "expected": "Expected answer",
+    "source": "Open source document",
+    "next": "Next",
+    "stale": "Already reviewed. Leave this session to refresh the queue.",
+    "validate": "Compare answers and choose a rating to save the review."
+  },
   "listenQueue": {
     "title": "Listening queue",
     "document": "Document",

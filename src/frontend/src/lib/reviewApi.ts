@@ -117,9 +117,13 @@ export async function saveCards(cards: CardToSave[]): Promise<{ cards: ReviewCar
   return data;
 }
 
-export async function gradeCard(id: string, rating: Rating): Promise<ReviewCard> {
+export function fetchOralQueue(signal: AbortSignal) {
+  return api.get<{ cards: ReviewCard[] }>(`/api/review/oral?today=${today()}`, { signal });
+}
+
+export async function gradeCard(id: string, rating: Rating, expectedReps?: number): Promise<ReviewCard> {
   const data = await api.post<{ card: ReviewCard }>(`/api/review/cards/${id}/grade`, {
-    body: { rating, today: today() },
+    body: { rating, today: today(), expected_reps: expectedReps },
   });
   notifyQueueChanged();
   return data.card;

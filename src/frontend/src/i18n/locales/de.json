@@ -1,4 +1,27 @@
 {
+  "oral507": {
+    "start": "Mündliche Prüfung",
+    "loading": "Karten werden geladen…",
+    "failed": "Karten konnten nicht geladen werden.",
+    "empty": "Keine fälligen Karten mit Quellenangabe. Übernimm Quizfragen zur Wiederholung.",
+    "summary": "{{total}} Karten bewertet · {{again}} erneut üben",
+    "quit": "Prüfung abbrechen",
+    "back": "Zurück zu den Karten",
+    "blank": "fehlendes Wort",
+    "replay": "Erneut abspielen · lokale synthetische Stimme",
+    "noVoice": "Keine lokale Stimme verfügbar. Lies die Frage auf dem Bildschirm.",
+    "write": "Antwort schreiben oder bearbeiten",
+    "stop": "Diktat abbrechen",
+    "dictate": "Auf diesem Gerät diktieren",
+    "noMic": "Lokales Diktat nicht verfügbar. Tippe deine Antwort ein.",
+    "micError": "Diktat unterbrochen. Prüfe das Mikrofon oder tippe deine Antwort ein.",
+    "correct": "Auflösung anzeigen",
+    "expected": "Erwartete Antwort",
+    "source": "Quelldokument öffnen",
+    "next": "Weiter",
+    "stale": "Bereits bewertet. Verlasse die Prüfung, um die Liste zu aktualisieren.",
+    "validate": "Vergleiche die Antworten und speichere die Wiederholung mit einer Bewertung."
+  },
   "listenQueue": {
     "title": "Wiedergabeliste",
     "document": "Dokument",
