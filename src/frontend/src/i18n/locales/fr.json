@@ -1,4 +1,24 @@
 {
+  "chatFilters": {
+    "scope": "Mes pads · création (UTC)",
+    "since": "Depuis",
+    "until": "Jusqu’au",
+    "kind": "Source",
+    "tag": "Étiquette",
+    "folder": "Dossier",
+    "all": "Tout",
+    "document": "Document",
+    "canvas": "Dessin",
+    "kanban": "Kanban",
+    "gantt": "Gantt",
+    "latex": "LaTeX",
+    "database": "Base de données",
+    "attachment": "PDF / DOCX",
+    "empty": "Rien dans ce périmètre. Aucune source ne permet de répondre.",
+    "save": "Enregistrer dans un pad privé",
+    "open": "Ouvrir le pad",
+    "retry": "Échec de sauvegarde · Réessayer"
+  },
   "nav": {
     "main": "Navigation principale",
     "home": "Accueil",

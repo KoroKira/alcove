@@ -127,7 +127,7 @@ def compose_answer(query: str, terms: dict, pad_hits: list, attachment_hits: lis
     }
 
 
-async def sourced_answer(session, user_id, query: str, workspace_id=None) -> dict:
+async def sourced_answer(session, user_id, query: str, workspace_id=None, *, filters=None) -> dict:
     """Retrieve (readable pads + attachments only) and compose."""
     from services.attachment_search import search_attachments
     from services.hybrid_search import query_terms
@@ -143,8 +143,13 @@ async def sourced_answer(session, user_id, query: str, workspace_id=None) -> dic
     # Lexical half recomputes its terms from the text: hand it the
     # question words already removed so coverage means the same
     # thing on both sides.
-    pad_hits = await _lexical_matches(
-        session, user_id, workspace_id, " ".join(sorted(terms)))
+    options = {"predicate": filters.predicate(user_id)} if filters else {}
+    pad_hits = []
+    if not filters or filters.kind != "attachment":
+        pad_hits = await _lexical_matches(
+            session, user_id, workspace_id, " ".join(sorted(terms)), **options)
+    if filters and filters.kind and filters.kind != "attachment":
+        return compose_answer(query, terms, pad_hits, [])
 
     # Attachments: #466 search is substring-based, so probe the most
     # distinctive terms (longest first, bounded) and merge hits of
@@ -152,8 +157,10 @@ async def sourced_answer(session, user_id, query: str, workspace_id=None) -> dic
     probe_terms = sorted(terms, key=len, reverse=True)[:MAX_ATTACHMENT_TERMS]
     merged: dict = {}
     for term in probe_terms:
+        if filters and len(term) < 3:
+            continue
         for hit in await search_attachments(
-            session, user_id, term, limit=8, workspace_id=workspace_id
+            session, user_id, term, limit=8, workspace_id=workspace_id, **options
         ):
             key = (hit["pad_id"], hit["attachment_name"], hit["page"],
                    hit["section"])

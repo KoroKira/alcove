@@ -229,3 +229,37 @@ describe('RAG answer evidence prompt', () => {
     expect(chunks[0]).toContain('aucune source dans tes notes');
   });
 });
+
+describe('filtered chat #492', () => {
+  afterEach(restoreRagTestMocks);
+
+  it('refuses without fanout, embeddings or completion when the scope is empty', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({ status: 'insufficient', citations: [] }),
+    );
+    const onChunk = vi.fn();
+    const scope = { filters: { tag: 'Lab', folder: 'Notes', since: '2026-01-01' }, empty: 'Rien dans ce périmètre.' };
+    await agenticRagChat('local', 'Quel code ?', { onChunk }, { scope });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/pad/search/answer');
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      question: 'Quel code ?', filters: scope.filters,
+    });
+    expect(onChunk).toHaveBeenCalledWith(scope.empty);
+    expect(oneShotLocalOllama).not.toHaveBeenCalled();
+    expect(streamLocalOllamaChat).not.toHaveBeenCalled();
+  });
+
+  it('keeps the numbered excerpt and PDF page from Cmd+K', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ status: 'ok', citations: [
+      { n: 1, pad_id: 'p1', pad_name: 'Lab', attachment_name: 'Notes.pdf', page: 5, excerpt: 'Code 4213', coverage: 1 },
+    ] }));
+    const onSources = vi.fn();
+    await agenticRagChat('local', 'Quel code ?', { onSources, onChunk: vi.fn() },
+      { scope: { filters: { kind: 'attachment' }, empty: 'Aucun' } });
+    expect(onSources).toHaveBeenCalledWith([expect.objectContaining({
+      n: 1, pad_id: 'p1', pad_name: 'Lab · Notes.pdf · p. 5', chunk_text: 'Code 4213',
+    })]);
+    expect(streamLocalOllamaChat).toHaveBeenCalledOnce();
+  });
+});

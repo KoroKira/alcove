@@ -11,7 +11,7 @@
  */
 
 import { getOllamaUrl, streamLocalOllamaChat, oneShotLocalOllama } from '../hooks/useOllama';
-import { apiFetch } from '../api/client';
+import { apiFetch, type ApiSourcedAnswer } from '../api/client';
 
 export const EMBED_MODEL_DEFAULT = 'nomic-embed-text';
 const CHUNK_SIZE = 400;      // words
@@ -475,12 +475,29 @@ function exactMarkerAnswer(
   return null;
 }
 
+export type ChatScope = Partial<Record<'since' | 'until' | 'kind' | 'tag' | 'folder', string>>;
+
+async function filteredSources(question: string, filters: ChatScope, signal?: AbortSignal): Promise<AgenticSource[]> {
+  const response = await apiFetch('/api/pad/search/answer', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, filters }), ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) throw new Error(`Chat retrieval (${response.status})`);
+  const result: ApiSourcedAnswer = await response.json();
+  return result.citations.map(c => ({
+    n: c.n, pad_id: c.pad_id, score: c.coverage, chunk_text: c.excerpt,
+    pad_name: [c.pad_name, c.attachment_name, c.page ? 'p. ' + c.page : c.section].filter(Boolean).join(' · '),
+    timestamp_seconds: null, timestamp_label: null,
+  }));
+}
+
 export async function agenticRagChat(
   chatModel: string,
   question: string,
   callbacks: AgenticCallbacks,
   opts: {
     topKPerSubquery?: number; lang?: 'fr' | 'en'; embedModel?: string; signal?: AbortSignal;
+    scope?: { filters: ChatScope; empty: string };
     /** Active persona's system-prompt addendum (chantier #17) — appended
      * after the memory preamble, before the citation/answering rules. */
     personaInstructions?: string;
@@ -488,76 +505,86 @@ export async function agenticRagChat(
 ): Promise<void> {
   const { topKPerSubquery = 5, lang = 'fr', embedModel = EMBED_MODEL_DEFAULT, signal, personaInstructions } = opts;
 
-  const steps: AgenticStep[] = [
-    { id: 'fanout', label: lang === 'fr' ? 'Décomposition de la question' : 'Decomposing the question', status: 'pending' },
-    { id: 'retrieval', label: lang === 'fr' ? 'Recherche sémantique' : 'Semantic search', status: 'pending' },
-  ];
-  callbacks.onSteps?.(steps);
-
-  // 1. Fanout ---------------------------------------------------------------
-  const queries = await fanoutSubqueries(chatModel, question, lang, signal);
-  callbacks.onSubqueries?.(queries);
-  const fanoutStep = steps[0];
-  if (fanoutStep) steps[0] = {
-    ...fanoutStep, status: 'done',
-    detail: lang === 'fr' ? `${queries.length} sous-requêtes` : `${queries.length} sub-queries`,
-  };
-  callbacks.onSteps?.([...steps]);
-
-  // 2. Retrieve per sub-query in parallel, union+dedup by (pad_id, chunk_text).
-  // Chunk index isn't exposed by /rag/knn today so we key on the text — for a
-  // single owner that's unique in practice (same text under two different
-  // indexes is a duplicate we'd want to drop anyway).
-  const perQuery = await Promise.all(queries.map(async (q, i) => {
-    try {
-      const vec = await embedText(q, embedModel);
-      const r = await apiFetch('/api/ai/rag/knn', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-        // Exact-word retrieval only for the original question (queries[0]):
-        // it reaches fresh notes not embedded yet, without paying a lexical
-        // scan per generated sub-query.
-        body: JSON.stringify({
-          query_embedding: vec, top_k: topKPerSubquery,
-          ...(i === 0 ? { query: question } : {}),
-        }),
-        ...(signal ? { signal } : {}),
-      });
-      if (!r.ok) return [] as RagMatch[];
-      return (await r.json()).results as RagMatch[] || [];
-    } catch { return [] as RagMatch[]; }
-  }));
-
-  const best = new Map<string, { score: number; match: RagMatch }>();
-  for (const matches of perQuery) {
-    for (const m of matches) {
-      const key = `${m.pad_id}::${m.chunk_text.slice(0, 100)}`;
-      const cur = best.get(key);
-      if (!cur || m.score > cur.score) best.set(key, { score: m.score, match: m });
+  let sources: AgenticSource[];
+  if (opts.scope) {
+    sources = await filteredSources(question, opts.scope.filters, signal);
+    callbacks.onSources?.(sources);
+    if (!sources.length) {
+      callbacks.onChunk(opts.scope.empty);
+      return;
     }
-  }
-  const selected = Array.from(best.values())
-    .sort((a, b) => b.score - a.score)
-    .slice(0, AGENTIC_MAX_SOURCES);
+  } else {
+    const steps: AgenticStep[] = [
+      { id: 'fanout', label: lang === 'fr' ? 'Décomposition de la question' : 'Decomposing the question', status: 'pending' },
+      { id: 'retrieval', label: lang === 'fr' ? 'Recherche sémantique' : 'Semantic search', status: 'pending' },
+    ];
+    callbacks.onSteps?.(steps);
 
-  const sources: AgenticSource[] = selected.map(({ score, match }, i) => {
-    const { seconds, label } = extractTimestamp(match.chunk_text);
-    return {
-      n: i + 1,
-      pad_id: match.pad_id,
-      pad_name: match.pad_name,
-      chunk_text: match.chunk_text,
-      score,
-      timestamp_seconds: seconds,
-      timestamp_label: label,
+    // 1. Fanout ---------------------------------------------------------------
+    const queries = await fanoutSubqueries(chatModel, question, lang, signal);
+    callbacks.onSubqueries?.(queries);
+    const fanoutStep = steps[0];
+    if (fanoutStep) steps[0] = {
+      ...fanoutStep, status: 'done',
+      detail: lang === 'fr' ? `${queries.length} sous-requêtes` : `${queries.length} sub-queries`,
     };
-  });
-  callbacks.onSources?.(sources);
-  const retrievalStep = steps[1];
-  if (retrievalStep) steps[1] = {
-    ...retrievalStep, status: 'done',
-    detail: lang === 'fr' ? `${sources.length} sources trouvées` : `${sources.length} sources found`,
-  };
-  callbacks.onSteps?.([...steps]);
+    callbacks.onSteps?.([...steps]);
+
+    // 2. Retrieve per sub-query in parallel, union+dedup by (pad_id, chunk_text).
+    // Chunk index isn't exposed by /rag/knn today so we key on the text — for a
+    // single owner that's unique in practice (same text under two different
+    // indexes is a duplicate we'd want to drop anyway).
+    const perQuery = await Promise.all(queries.map(async (q, i) => {
+      try {
+        const vec = await embedText(q, embedModel);
+        const r = await apiFetch('/api/ai/rag/knn', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+          // Exact-word retrieval only for the original question (queries[0]):
+          // it reaches fresh notes not embedded yet, without paying a lexical
+          // scan per generated sub-query.
+          body: JSON.stringify({
+            query_embedding: vec, top_k: topKPerSubquery,
+            ...(i === 0 ? { query: question } : {}),
+          }),
+          ...(signal ? { signal } : {}),
+        });
+        if (!r.ok) return [] as RagMatch[];
+        return (await r.json()).results as RagMatch[] || [];
+      } catch { return [] as RagMatch[]; }
+    }));
+
+    const best = new Map<string, { score: number; match: RagMatch }>();
+    for (const matches of perQuery) {
+      for (const m of matches) {
+        const key = `${m.pad_id}::${m.chunk_text.slice(0, 100)}`;
+        const cur = best.get(key);
+        if (!cur || m.score > cur.score) best.set(key, { score: m.score, match: m });
+      }
+    }
+    const selected = Array.from(best.values())
+      .sort((a, b) => b.score - a.score)
+      .slice(0, AGENTIC_MAX_SOURCES);
+
+    sources = selected.map(({ score, match }, i) => {
+      const { seconds, label } = extractTimestamp(match.chunk_text);
+      return {
+        n: i + 1,
+        pad_id: match.pad_id,
+        pad_name: match.pad_name,
+        chunk_text: match.chunk_text,
+        score,
+        timestamp_seconds: seconds,
+        timestamp_label: label,
+      };
+    });
+    callbacks.onSources?.(sources);
+    const retrievalStep = steps[1];
+    if (retrievalStep) steps[1] = {
+      ...retrievalStep, status: 'done',
+      detail: lang === 'fr' ? `${sources.length} sources trouvées` : `${sources.length} sources found`,
+    };
+    callbacks.onSteps?.([...steps]);
+  }
 
   const exactMarker = exactMarkerAnswer(question, sources, lang);
   if (exactMarker) {
@@ -568,7 +595,9 @@ export async function agenticRagChat(
   // 3. Memory preamble (best-effort)
   const { fetchChatPreamble } = await import('../hooks/useOllama');
   let memPrefix = '';
-  try { memPrefix = (await fetchChatPreamble()).system; } catch { /* offline preamble is fine */ }
+  if (!opts.scope) {
+    try { memPrefix = (await fetchChatPreamble()).system; } catch { /* offline preamble is fine */ }
+  }
   if (memPrefix) memPrefix = memPrefix.trim() + '\n\n';
   if (personaInstructions?.trim()) {
     memPrefix += `Instructions de la persona active :\n${personaInstructions.trim().slice(0, 2000)}\n\n`;

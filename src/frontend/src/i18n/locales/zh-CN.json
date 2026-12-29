@@ -1,4 +1,24 @@
 {
+  "chatFilters": {
+    "scope": "我的笔记 · 创建时间（UTC）",
+    "since": "开始日期",
+    "until": "结束日期",
+    "kind": "来源",
+    "tag": "标签",
+    "folder": "文件夹",
+    "all": "全部",
+    "document": "文档",
+    "canvas": "画布",
+    "kanban": "看板",
+    "gantt": "甘特图",
+    "latex": "LaTeX",
+    "database": "数据库",
+    "attachment": "PDF / DOCX",
+    "empty": "此范围内没有来源。无法回答。",
+    "save": "保存到私人笔记",
+    "open": "打开笔记",
+    "retry": "保存失败 · 重试"
+  },
   "nav": {
     "main": "主导航",
     "home": "首页",

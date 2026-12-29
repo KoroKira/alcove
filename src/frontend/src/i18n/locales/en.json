@@ -1,4 +1,24 @@
 {
+  "chatFilters": {
+    "scope": "My pads · created (UTC)",
+    "since": "From",
+    "until": "Through",
+    "kind": "Source",
+    "tag": "Tag",
+    "folder": "Folder",
+    "all": "All",
+    "document": "Document",
+    "canvas": "Canvas",
+    "kanban": "Kanban",
+    "gantt": "Gantt",
+    "latex": "LaTeX",
+    "database": "Database",
+    "attachment": "PDF or DOCX",
+    "empty": "Nothing in this scope. No source supports an answer.",
+    "save": "Save to a private pad",
+    "open": "Open pad",
+    "retry": "Save failed · Retry"
+  },
   "nav": {
     "main": "Main navigation",
     "home": "Home",

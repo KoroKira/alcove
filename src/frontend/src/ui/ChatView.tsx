@@ -16,8 +16,10 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Plus, MessageSquare, Trash2, Pencil, Search } from 'lucide-react';
 import { useOllamaModels, isEmbeddingModel, pickChatModel } from '../hooks/useOllama';
-import { agenticRagChat } from '../lib/rag';
-import { Message, newAiProvenance, serializeMessageForPersistence, aiProvenanceMarkdown } from '../lib/chatTypes';
+import { ChatFilters } from './ChatFilters';
+import { saveChatPad } from '../lib/saveChatPad';
+import { type ChatScope, agenticRagChat } from '../lib/rag';
+import { Message, newAiProvenance, serializeMessageForPersistence } from '../lib/chatTypes';
 import { markMessageReviewed } from '../lib/aiReview';
 import { compareText, textValue } from '../lib/textValue';
 import { getActivePersonaInstructions } from '../lib/personas';
@@ -92,6 +94,7 @@ export default function ChatView({ onClose }: Props) {
   const [activeTitle, setActiveTitle] = useState<string>(t('ai.convNew'));
   const [messages, setMessages] = useState<Message[]>([]);
   const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState<ChatScope>({});
   const [streaming, setStreaming] = useState(false);
   const [historyFilter, setHistoryFilter] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -231,7 +234,8 @@ export default function ChatView({ onClose }: Props) {
     setQuery('');
     setMessages(prev => [...prev, { role: 'user', content: q }]);
     setStreaming(true);
-    const provenance = newAiProvenance(model);
+    const scope = Object.keys(filters).length ? { filters, empty: t('chatFilters.empty') } : undefined;
+    const provenance = { ...newAiProvenance(model), ...(scope ? { filters } : {}) };
     setMessages(prev => [...prev, {
       role: 'assistant', content: '', sources: [], subqueries: [], followups: [], provenance,
     }]);
@@ -255,7 +259,7 @@ export default function ChatView({ onClose }: Props) {
         onSources: (items) => patchLast({ sources: items }),
         onChunk: (chunk) => coalescer.push(chunk),
         onFollowups: (items) => patchLast({ followups: items }),
-      }, { lang, signal: ctrl.signal, personaInstructions: getActivePersonaInstructions() });
+      }, { lang, ...(scope ? { scope } : {}), signal: ctrl.signal, personaInstructions: getActivePersonaInstructions() });
       coalescer.flushNow();
       patchLast({ provenance: { ...provenance, generatedAt: new Date().toISOString() } });
     } catch (e) {
@@ -267,7 +271,7 @@ export default function ChatView({ onClose }: Props) {
       setStreaming(false);
       abortRef.current = null;
     }
-  }, [query, streaming, model, lang, t]);
+  }, [query, streaming, model, lang, t, filters]);
 
   const sendRef = useRef(send);
   sendRef.current = send;
@@ -278,30 +282,8 @@ export default function ChatView({ onClose }: Props) {
     const idx = current.indexOf(msg);
     const prev = idx > 0 ? current[idx - 1] : null;
     const question = prev?.role === 'user' ? prev.content : '';
-    const now = new Date().toISOString().slice(0, 10);
-    const title = question ? question.slice(0, 60) + (question.length > 60 ? '…' : '') : t('ai.chatTitle', { date: now });
-    const parts: string[] = [];
-    if (question) parts.push(`# ${title}\n\n> ${question}\n`);
-    parts.push(msg.content.trim());
-    parts.push(aiProvenanceMarkdown(msg));
-    if (msg.sources && msg.sources.length) {
-      parts.push(`\n\n---\n\n## ${t('ai.notebookSources')}\n`);
-      msg.sources.forEach((s, i) => {
-        const label = `[[${s.pad_name}]]`;
-        const ts = s.timestamp_label ? ` — ▶ ${s.timestamp_label}` : '';
-        const excerpt = (s.chunk_text || '').replace(/\n/g, '\n> ');
-        parts.push(`${s.n ?? i + 1}. ${label}${ts}\n\n> ${excerpt}\n`);
-      });
-    }
-    try {
-      const resp = await apiFetch('/api/pad/new', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pad_type: 'document', display_name: title, content: parts.join('\n') }),
-      });
-      const data = await resp.json();
-      if (data?.id) window.open(`/pad/${data.id}`, '_blank');
-    } catch { /* noise not worth wiring a toast for this button */ }
-  }, [t]);
+    return saveChatPad(question, msg);
+  }, []);
 
   const filteredConvs = historyFilter.trim()
     ? conversations.filter(c => c.title.toLowerCase().includes(historyFilter.toLowerCase()))
@@ -397,7 +379,7 @@ export default function ChatView({ onClose }: Props) {
           )}
           {messages.map((msg, i) => (
             <ChatMessage
-              key={i}
+              key={msg.provenance?.generationId ?? i}
               msg={msg}
               index={i}
               isLast={i === messages.length - 1}
@@ -410,10 +392,12 @@ export default function ChatView({ onClose }: Props) {
           <div ref={bottomRef} />
         </div>
 
+        <ChatFilters value={filters} change={setFilters} />
         <div className="chatview-main__input-area">
           <textarea
             ref={inputRef}
             className="chatview-main__input"
+            maxLength={500}
             placeholder={t('ai.ragInputPlaceholder')}
             value={query}
             onChange={e => setQuery(e.target.value)}

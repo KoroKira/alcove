@@ -36,3 +36,13 @@ describe('ChatMessage citation trust', () => {
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 });
+
+it('offers a private pad only for a settled answer with valid citations', () => {
+  const { rerender } = render(<ChatMessage {...base} streaming msg={msg('Code [[1]]')} />);
+  const button = () => screen.queryByRole('button', { name: /chatFilters.save|pad privé/i });
+  expect(button()).toBeNull();
+  rerender(<ChatMessage {...base} msg={msg('Code [[7]]')} />);
+  expect(button()).toBeNull();
+  rerender(<ChatMessage {...base} msg={msg('Code [[1]]')} />);
+  expect(button()).toBeEnabled();
+});
