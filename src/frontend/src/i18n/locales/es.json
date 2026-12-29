@@ -1,4 +1,20 @@
 {
+  "listenQueue": {
+    "title": "Cola de escucha",
+    "document": "Documento",
+    "summary": "Resumen breve",
+    "empty": "Añade un documento o su resumen guardado para empezar.",
+    "full": "La cola admite hasta 50 elementos.",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "up": "Subir",
+    "down": "Bajar",
+    "remove": "Quitar",
+    "error": "No se pudo reproducir. Inténtalo de nuevo.",
+    "voice": "No hay una voz local disponible para este idioma.",
+    "storage": "No se puede guardar la posición en este dispositivo.",
+    "truncated": "Solo se leerán los primeros 50000 caracteres."
+  },
   "highlights": {
     "title": "Resaltados",
     "add": "Resaltar",

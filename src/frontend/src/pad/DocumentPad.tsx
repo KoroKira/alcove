@@ -2169,6 +2169,7 @@ ${exportHtml}
               )}
               {wordCount > 0 && viewMode !== 'edit' && (
                 <ListenButton
+                  {...(!isLatex ? { padId } : {})}
                   getText={() => previewRef.current?.innerText ?? ''}
                   lang={i18n.language}
                 />

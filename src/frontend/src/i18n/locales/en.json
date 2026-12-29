@@ -1,4 +1,20 @@
 {
+  "listenQueue": {
+    "title": "Listening queue",
+    "document": "Document",
+    "summary": "Short summary",
+    "empty": "Add a document or its saved summary to start.",
+    "full": "The queue is limited to 50 items.",
+    "previous": "Previous",
+    "next": "Next",
+    "up": "Move up",
+    "down": "Move down",
+    "remove": "Remove",
+    "error": "Playback failed. Try again.",
+    "voice": "No local voice available for this language.",
+    "storage": "Cannot save your position on this device.",
+    "truncated": "Only the first 50000 characters will be read."
+  },
   "highlights": {
     "title": "Highlights",
     "add": "Highlight",

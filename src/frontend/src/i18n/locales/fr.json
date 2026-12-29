@@ -1,4 +1,20 @@
 {
+  "listenQueue": {
+    "title": "File d’écoute",
+    "document": "Document",
+    "summary": "Résumé court",
+    "empty": "Ajoutez un document ou son résumé enregistré pour commencer.",
+    "full": "La file est limitée à 50 éléments.",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "up": "Monter",
+    "down": "Descendre",
+    "remove": "Retirer",
+    "error": "Lecture impossible. Réessayez.",
+    "voice": "Aucune voix locale disponible pour cette langue.",
+    "storage": "La position ne peut pas être enregistrée sur cet appareil.",
+    "truncated": "Lecture limitée aux 50000 premiers caractères."
+  },
   "highlights": {
     "title": "Surlignages",
     "add": "Surligner",

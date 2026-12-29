@@ -6,6 +6,7 @@ import type { CloneStarterOptions, StarterTemplate } from './ui/TemplateGallery'
 import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
 
 // Hooks
+import ListenQueueDialog from './ui/ListenQueueDialog';
 import { useAuthStatus } from "./hooks/useAuthStatus";
 import { usePadTabs } from "./hooks/usePadTabs";
 import { useCallbackRefState } from "./hooks/useCallbackRefState";
@@ -870,6 +871,7 @@ function AppInner() {
 
   return (
     <>
+      {isAuthenticated && user?.id && <ListenQueueDialog key={user.id} user={user.id} />}
       {/* Skip link: first tab stop, jumps past the sidebar (dozens of
           stops) straight to the pad content. Visible only on focus. */}
       <a className="skip-link" href="#main-content">{t('nav.skipToContent')}</a>
