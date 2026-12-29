@@ -2244,6 +2244,17 @@
     "moved": "Rangé",
     "moveError": "Déplacement impossible, réessaie."
   },
+  "staleKnowledge": {
+    "title": "À revérifier",
+    "summary": "Expirés · {{expired}} — Jamais vérifiés et inactifs depuis {{days}} jours ou plus · {{old}}",
+    "expired": "Vérification expirée",
+    "unverified": "Dernière modification",
+    "verify": "Vérifier pour {{days}} j",
+    "snooze": "Reporter de {{days}} j",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "error": "Actualisation impossible. Rechargez la page."
+  },
   "digest": {
     "title": "Ce matin",
     "subtitle": "Cartes dues et dossiers qui refont surface, à ton rythme",

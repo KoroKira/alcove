@@ -2244,6 +2244,17 @@
     "moved": "Clasificado",
     "moveError": "No se pudo mover."
   },
+  "staleKnowledge": {
+    "title": "Volver a verificar",
+    "summary": "Caducados · {{expired}} — Sin verificar e inactivos durante {{days}} días o más · {{old}}",
+    "expired": "Verificación caducada",
+    "unverified": "Última edición",
+    "verify": "Verificar por {{days}} días",
+    "snooze": "Posponer {{days}} días",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "error": "No se pudo actualizar. Recarga la página."
+  },
   "digest": {
     "title": "Esta mañana",
     "subtitle": "Tarjetas pendientes y carpetas que reaparecen, a tu ritmo",

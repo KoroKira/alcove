@@ -2244,6 +2244,17 @@
     "moved": "Filed",
     "moveError": "Move failed, try again."
   },
+  "staleKnowledge": {
+    "title": "Review again",
+    "summary": "Expired · {{expired}} — Never verified and inactive for {{days}}+ days · {{old}}",
+    "expired": "Verification expired",
+    "unverified": "Last edited",
+    "verify": "Verify for {{days}} days",
+    "snooze": "Defer {{days}} days",
+    "previous": "Previous",
+    "next": "Next",
+    "error": "Could not refresh. Reload the page."
+  },
   "digest": {
     "title": "This morning",
     "subtitle": "Due cards and folders resurfacing, at your pace",

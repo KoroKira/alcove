@@ -363,6 +363,7 @@ class ReviewQueueResult(TypedDict):
 class DailyDigestArgs(TypedDict, total=False):
     card_limit: int
     folder_limit: int
+    stale_offset: int
 
 
 class DigestDueCard(TypedDict):
@@ -398,6 +399,7 @@ class DormantFolder(TypedDict):
 
 
 class DailyDigestResult(TypedDict):
+    stale_knowledge: dict
     today: int
     generated_at: str
     review: DigestReview
@@ -690,6 +692,8 @@ _TOOLS.extend([
     {
         "name": "daily_digest",
         "description": (
+            "stale_knowledge lists owned expired or never verified (90 days inactive) "
+            "pads oldest first, three per page. Advance stale_offset by three. "
             "Morning digest, read-only: FSRS cards due today (count, "
             "this week's load, first due questions with source pad) "
             "plus dormant folders resurfacing (untouched 14+ days, "
@@ -706,6 +710,7 @@ _TOOLS.extend([
             "type": "object",
             "properties": {
                 "card_limit": {"type": "integer", "default": 5, "minimum": 1, "maximum": 50},
+                "stale_offset": {"type": "integer", "minimum": 0, "maximum": 2147483647},
                 "folder_limit": {"type": "integer", "default": 3, "minimum": 1, "maximum": 10},
             },
         },
@@ -1233,7 +1238,8 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
         return "limit" not in args or (type(args["limit"]) is int and 1 <= args["limit"] <= 50)
     if name == "daily_digest":
         return (
-            ("card_limit" not in args or (type(args["card_limit"]) is int and 1 <= args["card_limit"] <= 50))
+            ("stale_offset" not in args or (type(args["stale_offset"]) is int and 0 <= args["stale_offset"] <= 2147483647))
+            and ("card_limit" not in args or (type(args["card_limit"]) is int and 1 <= args["card_limit"] <= 50))
             and ("folder_limit" not in args or (type(args["folder_limit"]) is int and 1 <= args["folder_limit"] <= 10))
         )
     if name == "similar_pads":
@@ -2251,6 +2257,7 @@ async def _tool_daily_digest(
         session, user_id, _fsrs_today(),
         card_limit=int(args.get("card_limit") or 5),
         folder_limit=int(args.get("folder_limit") or 3),
+        stale_offset=args.get("stale_offset", 0),
         workspace_id=bound_workspace_id,
     )
 

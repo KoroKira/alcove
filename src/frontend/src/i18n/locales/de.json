@@ -2244,6 +2244,17 @@
     "moved": "Abgelegt",
     "moveError": "Verschieben fehlgeschlagen."
   },
+  "staleKnowledge": {
+    "title": "Erneut prüfen",
+    "summary": "Abgelaufen · {{expired}} — Nie geprüft und seit mindestens {{days}} Tagen inaktiv · {{old}}",
+    "expired": "Prüfung abgelaufen",
+    "unverified": "Zuletzt bearbeitet",
+    "verify": "Für {{days}} Tage bestätigen",
+    "snooze": "{{days}} Tage verschieben",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "error": "Aktualisierung fehlgeschlagen. Seite neu laden."
+  },
   "digest": {
     "title": "Heute Morgen",
     "subtitle": "Fällige Karten und Ordner, die wieder auftauchen, in deinem Tempo",

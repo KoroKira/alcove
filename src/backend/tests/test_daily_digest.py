@@ -25,6 +25,7 @@ from routers.review_router import review_router
 
 OWNER = uuid4()
 OTHER = uuid4()
+SECRET_PAD = uuid4()
 TODAY = 20_000
 NOW = datetime.now(timezone.utc)
 
@@ -45,6 +46,11 @@ def client():
     async def setup():
         async with engine.begin() as conn:
             await conn.execute(text("ATTACH DATABASE ':memory:' AS pad_ws"))
+            from database.models.audit_event_model import AuditEventStore
+            columns = ", ".join(f'"{c.name}"' for c in AuditEventStore.__table__.columns
+                                if c.name != "created_at")
+            await conn.execute(text(f"CREATE TABLE pad_ws.audit_events ({columns}, "
+                                    "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"))
             pad_cols = ", ".join(f'"{c.name}"' for c in PadStore.__table__.columns)
             await conn.execute(text(f"CREATE TABLE pad_ws.pads ({pad_cols})"))
             await conn.run_sync(
@@ -64,7 +70,7 @@ def client():
                         " :scratch, :deleted, :updated)"
                     ),
                     {
-                        "id": uuid4().hex, "owner": owner.hex, "name": name,
+                        "id": (SECRET_PAD if owner == OTHER else uuid4()).hex, "owner": owner.hex, "name": name,
                         "folder": folder, "scratch": scratch,
                         "deleted": deleted, "updated": _days_ago(updated_days_ago),
                     },
@@ -81,7 +87,13 @@ def client():
             await pad("Brouillon", "Thermo", 90, scratch=1)
             await pad("Jeté", "Corbeille", 90, deleted=_days_ago(2))
             await pad("Secret", "Thermo", 90, owner=OTHER)
-            await pad("Sans dossier", None, 90)
+            await pad("Sans dossier", None, 100)
+            await conn.execute(text("UPDATE pad_ws.pads SET updated_at=:old WHERE "
+                                    "display_name IN ('Secret','Jeté','Brouillon')"),
+                               {"old": _days_ago(300)})
+            await conn.execute(text("UPDATE pad_ws.pads SET verified_at=:verified, "
+                                    "verification_expires_at=:expiry WHERE display_name='Entropie'"),
+                               {"verified": _days_ago(60), "expiry": _days_ago(10)})
 
     asyncio.run(setup())
 
@@ -195,3 +207,31 @@ def test_digest_queries_are_bounded_aggregates():
     assert ".limit(card_limit)" in source
     assert ".limit(_PADS_PER_FOLDER)" in source
     assert "20000" not in source
+
+
+def test_stale_owner_pagination_and_report(client):
+    url = "/api/review/stale"
+    queue = client.get(url).json()
+    assert queue == client.get("/api/review/digest").json()["stale_knowledge"]
+    assert client.post(f"{url}/{SECRET_PAD}/snooze").status_code == 404
+    assert "Secret" not in str(queue)
+    assert queue["expired"] == queue["unverified"] == 1
+    assert [r["title"] for r in queue["items"]] == ["Sans dossier", "Entropie"]
+    assert client.get(url + "?offset=1").json()["items"] == queue["items"][1:]
+    assert client.get(url + "?offset=-1").status_code == 422
+    action = f"{url}/{queue['items'][0]['pad_id']}/snooze"
+    assert client.post(action).json() == {"days": 7}
+    assert client.post(action).status_code == 404
+    assert client.get(url).json()["unverified"] == 0
+
+
+def test_agent_digest_read_only():
+    from routers import mcp_router as mcp
+
+    assert mcp._valid_tool_arguments("daily_digest", {"stale_offset": 3})
+    for args in ({"verify": True}, {"snooze": 1}, {"stale_offset": -1},
+                 {"stale_offset": True}):
+        assert not mcp._valid_tool_arguments("daily_digest", args)
+    for name in ("verify_pad", "snooze_review"):
+        assert name not in mcp._TOOL_HANDLERS
+        assert not mcp._valid_tool_arguments(name, {"pad_id": str(uuid4())})
