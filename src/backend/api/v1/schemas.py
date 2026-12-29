@@ -363,7 +363,10 @@ class CaptureRequest(StrictModel):
     """Zero-friction capture payload: send a url, a text, a screenshot,
     or a combination.
 
-    With only ``url`` the server fetches and extracts the page (same
+    With ``source="share-target"``, create a new pad from text or a link
+    without fetching it (100 title characters, 4000 text characters,
+    19 tags maximum; no kind, screenshot or destination_pad_id).
+    Otherwise, with only ``url`` the server fetches and extracts the page (same
     pipeline as /api/ingest/web). With ``text`` (a selection, cleaned
     page text, a shared snippet) or ``screenshot`` nothing is fetched
     and the content is kept as sent. ``destination_pad_id`` appends the

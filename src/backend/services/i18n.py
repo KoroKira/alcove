@@ -486,6 +486,22 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "fr": "La section capturée ne doit pas être vide",
         "es": "La sección capturada no debe estar vacía",
     },
+    "invalid shared HTTP(S) URL": {
+        "fr": "L’URL partagée doit être une adresse HTTP ou HTTPS valide sans identifiants",
+        "es": "La URL compartida debe ser una dirección HTTP o HTTPS válida sin credenciales",
+    },
+    "share target only creates new text or link pads": {
+        "fr": "Le partage permet uniquement de créer un nouveau pad à partir de texte ou d’un lien",
+        "es": "Al compartir solo se puede crear un pad nuevo a partir de texto o de un enlace",
+    },
+    "shared content exceeds the capture limits": {
+        "fr": "Le contenu partagé dépasse les limites de capture",
+        "es": "El contenido compartido supera los límites de captura",
+    },
+    "unsupported shared content": {
+        "fr": "Ce type de contenu partagé n’est pas pris en charge",
+        "es": "Este tipo de contenido compartido no es compatible",
+    },
     "kind must be selection, page, screenshot or note": {
         "fr": "kind doit valoir selection, page, screenshot ou note",
         "es": "kind debe ser selection, page, screenshot o note",
