@@ -22,19 +22,17 @@ MOTIFS: frozenset[str] = frozenset({
     "rayures", "constellation",
 })
 
-# Short, matte palette names. Hex values are the reference the
-# frontend reuses verbatim: two are the Alcove brand violets, the rest
-# are muted neutrals/accents chosen to stay legible under the light
-# text a banner motif is drawn with, none saturated or bright.
+# The six palette slugs and background hexes are the frontend's
+# visually proven set (lib/padBanner.ts), matched byte-for-byte:
+# "violet" is the Alcove brand primary, the rest are muted violet
+# family variants. The frontend owns the ink/accent tones per palette.
 PALETTE_HEX: dict[str, str] = {
-    "violet": "#534AB7",   # brand primary
-    "lilas": "#AFA9EC",    # brand secondary
-    "ardoise": "#4B5565",  # muted blue-grey
-    "brume": "#C7CDD6",    # pale cool grey
-    "sauge": "#7A9485",    # muted sage green
-    "argile": "#B2704D",   # muted terracotta
-    "encre": "#2E2A4A",    # dark muted indigo
-    "poudre": "#D9A6A0",   # dusty rose
+    "violet": "#534AB7",
+    "iris": "#494678",
+    "prune": "#654565",
+    "indigo": "#354878",
+    "brume": "#ACABCA",
+    "lilas": "#BBAED6",
 }
 PALETTES: frozenset[str] = frozenset(PALETTE_HEX)
 

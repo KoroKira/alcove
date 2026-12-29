@@ -36,10 +36,16 @@ def test_motifs_and_palettes_are_closed_and_hex_valid():
         "arcs", "points", "diagonales", "vagues", "cercles", "losanges",
         "rayures", "constellation",
     }
-    assert 6 <= len(PALETTES) <= 8
+    # Exact frontend set (lib/padBanner.ts), slugs and backgrounds.
+    assert PALETTE_HEX == {
+        "violet": "#534AB7",
+        "iris": "#494678",
+        "prune": "#654565",
+        "indigo": "#354878",
+        "brume": "#ACABCA",
+        "lilas": "#BBAED6",
+    }
     assert PALETTES == set(PALETTE_HEX)
-    assert PALETTE_HEX["violet"] == "#534AB7"
-    assert PALETTE_HEX["lilas"] == "#AFA9EC"
     for name, hexcode in PALETTE_HEX.items():
         assert hexcode.startswith("#") and len(hexcode) == 7
         int(hexcode[1:], 16)  # valid hex
@@ -58,6 +64,8 @@ def test_banner_patch_payload_rejects_unknown_enum_values():
         BannerPatchPayload(mode="generated", motif="spirals")
     with pytest.raises(ValidationError):
         BannerPatchPayload(mode="generated", palette="neon")
+    with pytest.raises(ValidationError):
+        BannerPatchPayload(mode="generated", palette="ardoise")
     ok = BannerPatchPayload(mode="generated", motif="arcs", palette="violet")
     assert ok.motif == "arcs" and ok.palette == "violet"
 
@@ -448,7 +456,7 @@ async def test_previews_banners_shape_bounded_no_data_uri(integration_session):
         session=integration_session,
     )
     await set_pad_banner(
-        BannerPatchPayload(mode="generated", motif="cercles", palette="sauge"),
+        BannerPatchPayload(mode="generated", motif="cercles", palette="prune"),
         pad_access=access_generated, session=integration_session,
     )
 
@@ -466,7 +474,7 @@ async def test_previews_banners_shape_bounded_no_data_uri(integration_session):
 
     generated = banners[str(generated_pad.id)]
     assert generated == {
-        "kind": "generated", "motif": "cercles", "palette": "sauge",
+        "kind": "generated", "motif": "cercles", "palette": "prune",
         "seed_salt": 0, "can_edit": True,
     }
 
@@ -490,7 +498,7 @@ async def test_shuffle_changes_seed_salt_keeps_motif_palette(integration_session
         pad.id, user=SimpleNamespace(id=owner), session=integration_session,
     )
     first = await set_pad_banner(
-        BannerPatchPayload(mode="generated", motif="vagues", palette="encre"),
+        BannerPatchPayload(mode="generated", motif="vagues", palette="indigo"),
         pad_access=access, session=integration_session,
     )
     assert first["seed_salt"] == 0
@@ -500,7 +508,7 @@ async def test_shuffle_changes_seed_salt_keeps_motif_palette(integration_session
         pad_access=access, session=integration_session,
     )
     assert shuffled["seed_salt"] != 0
-    assert shuffled["motif"] == "vagues" and shuffled["palette"] == "encre"
+    assert shuffled["motif"] == "vagues" and shuffled["palette"] == "indigo"
 
     again = await set_pad_banner(
         BannerPatchPayload(mode="generated", shuffle=True),
