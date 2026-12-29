@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   X, Send, FileText, Tag, Pencil, Bot, Settings,
   Search, Link, Zap, ArrowDownToLine, Loader, ChevronDown, ChevronUp, Workflow,
-  MessageSquare, Plus, Trash2, Brain, Check, HelpCircle, Users,
+  MessageSquare, Plus, Trash2, Brain, Check, HelpCircle, Users, Quote,
 } from 'lucide-react';
 import { useOllamaModels, streamLocalOllamaChat, fetchChatPreamble, isEmbeddingModel, pickChatModel } from '../hooks/useOllama';
 import {
@@ -52,6 +52,7 @@ interface Props {
   padTitles?: string[];
   onSuggestTags?: (tags: string[]) => void;
   onInsertContent?: (content: string) => void;
+  onOpenCitedSummary?: () => void;
 }
 
 type PanelMode = 'chat' | 'rag' | 'memory';
@@ -64,6 +65,7 @@ const MAX_CHAT_PAD_CONTEXT_CHARS = 6000;
 
 export default function AIPanel({
   onClose, padId, docContext, padTitle, padTitles = [], onSuggestTags, onInsertContent,
+  onOpenCitedSummary,
 }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith('fr') ? 'fr' : 'en';
@@ -859,6 +861,11 @@ export default function AIPanel({
                   <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={handleSuggestLinks} disabled={streaming || suggestingLinks}>
                     {suggestingLinks ? <Loader size={12} className="ai-spin" /> : <Link size={12} />} {t('ai.suggestLinks')}
                   </Button>
+                  {onOpenCitedSummary && (
+                    <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={onOpenCitedSummary} disabled={streaming}>
+                      <Quote size={12} /> {t('ai.citedSummary')}
+                    </Button>
+                  )}
                   {onInsertContent && (
                     <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={handleGenerateFlashcards} disabled={streaming || generatingFlashcards}>
                       {generatingFlashcards ? <Loader size={12} className="ai-spin" /> : <Zap size={12} />} {t('ai.generateFlashcards')}

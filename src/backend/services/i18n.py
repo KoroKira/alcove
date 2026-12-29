@@ -320,6 +320,18 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
     "Cover busy": {"fr": "Couverture occupée", "es": "Portada ocupada"},
     "Cover not available": {"fr": "Couverture indisponible", "es": "Portada no disponible"},
     "Banner not available": {"fr": "Bannière indisponible", "es": "Banner no disponible"},
+    "Cited summary is only available for document pads": {
+        "fr": "Le résumé cité n'est disponible que pour les pads document",
+        "es": "El resumen citado solo está disponible para pads de tipo documento",
+    },
+    "Summary version not found": {
+        "fr": "Version de résumé introuvable",
+        "es": "Versión del resumen no encontrada",
+    },
+    "Another summary was generated concurrently; retry": {
+        "fr": "Un autre résumé a été généré en même temps ; réessaie",
+        "es": "Se generó otro resumen al mismo tiempo; vuelve a intentarlo",
+    },
     "Un export est déjà en cours, réessayez dans quelques instants": {
         "en": "An export is already in progress, please try again in a few moments",
         "es": "Ya hay una exportación en curso, inténtalo de nuevo en unos instantes",
