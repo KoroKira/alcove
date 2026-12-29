@@ -654,7 +654,8 @@
     "automaticSuggestion": "Sugerencia automática, sin IA generativa",
     "suggestedByAi": "IA",
     "modelsReadError": "No se pudieron leer los modelos de IA ({{status}})",
-    "noGenerationModel": "No hay ningún modelo de generación instalado (solo un modelo de embedding)."
+    "noGenerationModel": "No hay ningún modelo de generación instalado (solo un modelo de embedding).",
+    "citedSummary": "Resumen citado"
   },
   "offline": "Sin conexión: los pads ya abiertos siguen legibles, los cambios no se guardarán hasta que vuelva la red.",
   "gantt": {
@@ -2694,5 +2695,26 @@
     "fromTemplateHint": "Opcional: página de dibujo, documento o pad inicial",
     "renameNewDocument": "Nombre del nuevo documento",
     "renameNewDocumentHint": "Enter para confirmar · Esc para conservar este nombre y escribir"
+  },
+  "citedSummary": {
+    "title": "Resumen citado",
+    "subtitle": "Cada punto cita un pasaje exacto de la fuente.",
+    "generate": "Generar",
+    "regenerate": "Regenerar",
+    "generating": "Generando…",
+    "shortLabel": "Resumen breve",
+    "detailedLabel": "Resumen detallado",
+    "coverage": "{{cited}}/{{total}} puntos citados",
+    "rejectedNotice": "{{count}} punto(s) descartado(s): no se encontró una cita literal en la fuente.",
+    "ollamaUnavailable": "Ollama local no está disponible. Inicia Ollama y vuelve a intentarlo.",
+    "insufficient": "No se encontró ninguna cita verificable: no se generó ningún resumen.",
+    "modelLabel": "Modelo: {{model}}",
+    "generatedAt": "Generado el {{date}}",
+    "openPassage": "Ver el pasaje",
+    "orphanNotice": "Pasaje no encontrado: el documento ha cambiado desde entonces.",
+    "historyLabel": "Historial",
+    "emptyState": "Aún no hay ningún resumen.",
+    "close": "Cerrar",
+    "noContent": "Abre un documento para generar su resumen."
   }
 }

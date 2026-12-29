@@ -654,7 +654,8 @@
     "automaticSuggestion": "Automatic suggestion, no generative AI",
     "suggestedByAi": "AI",
     "modelsReadError": "Could not read the AI models ({{status}})",
-    "noGenerationModel": "No generation model is installed (only an embedding model)."
+    "noGenerationModel": "No generation model is installed (only an embedding model).",
+    "citedSummary": "Cited summary"
   },
   "offline": "Offline: previously opened pads stay readable, changes won't be saved until you're back online.",
   "gantt": {
@@ -2694,5 +2695,26 @@
     "fromTemplateHint": "Optional: drawing page, document or starter pad",
     "renameNewDocument": "Name of the new document",
     "renameNewDocumentHint": "Enter to confirm · Esc to keep this name and write"
+  },
+  "citedSummary": {
+    "title": "Cited summary",
+    "subtitle": "Every bullet quotes an exact passage from the source.",
+    "generate": "Generate",
+    "regenerate": "Regenerate",
+    "generating": "Generating…",
+    "shortLabel": "Short summary",
+    "detailedLabel": "Detailed summary",
+    "coverage": "{{cited}}/{{total}} bullets cited",
+    "rejectedNotice": "{{count}} bullet(s) dropped: no verbatim quote found in the source.",
+    "ollamaUnavailable": "Local Ollama is unreachable. Start Ollama, then try again.",
+    "insufficient": "No verifiable quote was found: no summary was generated.",
+    "modelLabel": "Model: {{model}}",
+    "generatedAt": "Generated on {{date}}",
+    "openPassage": "View the passage",
+    "orphanNotice": "Passage not found: the document has changed since.",
+    "historyLabel": "History",
+    "emptyState": "No summary yet.",
+    "close": "Close",
+    "noContent": "Open a document to generate its summary."
   }
 }

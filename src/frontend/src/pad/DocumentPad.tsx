@@ -106,6 +106,9 @@ interface Props {
   onRequestCommentAnchor?: (anchor: TextAnchor) => void;
   /** Highlight click: open this thread in the comments panel. */
   onOpenCommentThread?: (threadId: string) => void;
+  /** Cited summary (#489): reveal a citation's source passage in the
+   * editor, same drift-tolerant resolution as a comment anchor. */
+  locateCitationRequest?: { anchor: TextAnchor; nonce: number } | null;
   /** Bump to refetch anchored threads (panel mutations). */
   commentsVersion?: number;
   /** Panel quote click: reveal the anchored passage. */
@@ -466,7 +469,7 @@ ${t('documentPad.latexWelcome')}
 \\end{document}
 `;
 
-const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark = true, format = 'markdown', tabs = [], onSelectPad, focusMode = false, onToggleFocus, onPresent, pendingContent, onContentLoaded, onContentChange, contentToAppend, onContentAppended, sourceUrl, onRequestCommentAnchor, onOpenCommentThread, commentsVersion = 0, locateThreadRequest, onAnchorOrphansChange }) => {
+const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark = true, format = 'markdown', tabs = [], onSelectPad, focusMode = false, onToggleFocus, onPresent, pendingContent, onContentLoaded, onContentChange, contentToAppend, onContentAppended, sourceUrl, onRequestCommentAnchor, onOpenCommentThread, commentsVersion = 0, locateThreadRequest, onAnchorOrphansChange, locateCitationRequest }) => {
   const currentTab = tabs.find(tab => tab.id === padId);
   const sourceFolder = currentTab ? currentTab.folder ?? '' : undefined;
   const isLatex = format === 'latex';
@@ -1593,6 +1596,33 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       editor.focus();
     }
   }, [locateThreadRequest, viewMode]);
+
+  // ── Cited summary panel citation click -> reveal the passage (#489) ──
+  // Same drift-tolerant resolution as comment anchors (resolveAnchor):
+  // "orphan" (document edited since generation) is reported as such,
+  // never a highlight faked onto unrelated text. No mark to prefer
+  // here (citations aren't rendered inline), so this always goes
+  // straight to Monaco; a no-op when it isn't mounted in this view mode.
+  const lastCitationNonceRef = useRef(0);
+  useEffect(() => {
+    if (!locateCitationRequest
+      || locateCitationRequest.nonce === lastCitationNonceRef.current) return;
+    lastCitationNonceRef.current = locateCitationRequest.nonce;
+    const resolution = resolveAnchor(content, locateCitationRequest.anchor);
+    if (resolution.status === 'orphan') return;
+    const editor = monacoRef.current;
+    const model = editor?.getModel();
+    if (!editor || !model) return;
+    const startPos = model.getPositionAt(resolution.start);
+    const endPos = model.getPositionAt(resolution.end);
+    const monacoRange = {
+      startLineNumber: startPos.lineNumber, startColumn: startPos.column,
+      endLineNumber: endPos.lineNumber, endColumn: endPos.column,
+    };
+    editor.revealRangeInCenter(monacoRange);
+    editor.setSelection(monacoRange);
+    editor.focus();
+  }, [locateCitationRequest, content]);
 
   // Wire `[MM:SS]` / `[H:MM:SS]` timestamps in the rendered preview to seek
   // the embedded video. We walk the DOM text nodes (not innerHTML.replace)

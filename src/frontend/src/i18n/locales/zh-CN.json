@@ -154,7 +154,8 @@
     "automaticSuggestion": "自动建议，非生成式 AI",
     "suggestedByAi": "AI",
     "modelsReadError": "无法读取 AI 模型（{{status}}）",
-    "noGenerationModel": "未安装生成模型（只有一个嵌入模型）。"
+    "noGenerationModel": "未安装生成模型（只有一个嵌入模型）。",
+    "citedSummary": "引用摘要"
   },
   "auth": {
     "signIn": "登录",
@@ -2694,5 +2695,26 @@
     "fromTemplateHint": "可选：绘图页、文档或入门 pad",
     "renameNewDocument": "新文档的名称",
     "renameNewDocumentHint": "按 Enter 确认 · 按 Esc 保留此名称并开始写作"
+  },
+  "citedSummary": {
+    "title": "引用摘要",
+    "subtitle": "每条要点都引用来源中的原文段落。",
+    "generate": "生成",
+    "regenerate": "重新生成",
+    "generating": "正在生成…",
+    "shortLabel": "简要摘要",
+    "detailedLabel": "详细摘要",
+    "coverage": "已引用 {{cited}}/{{total}} 条要点",
+    "rejectedNotice": "{{count}} 条要点已被丢弃：未在来源中找到逐字引用。",
+    "ollamaUnavailable": "本地 Ollama 无法连接。请先启动 Ollama，然后重试。",
+    "insufficient": "未找到可验证的引用：未生成任何摘要。",
+    "modelLabel": "模型：{{model}}",
+    "generatedAt": "生成于 {{date}}",
+    "openPassage": "查看原文段落",
+    "orphanNotice": "未找到该段落：文档此后已发生变化。",
+    "historyLabel": "历史记录",
+    "emptyState": "暂时没有摘要。",
+    "close": "关闭",
+    "noContent": "打开一个文档以生成其摘要。"
   }
 }

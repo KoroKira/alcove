@@ -654,7 +654,8 @@
     "automaticSuggestion": "Suggestion automatique, sans IA générative",
     "suggestedByAi": "IA",
     "modelsReadError": "Impossible de lire les modèles IA ({{status}})",
-    "noGenerationModel": "Aucun modèle de génération n'est installé (seulement un modèle d'embedding)."
+    "noGenerationModel": "Aucun modèle de génération n'est installé (seulement un modèle d'embedding).",
+    "citedSummary": "Résumé cité"
   },
   "offline": "Hors ligne : les pads déjà ouverts restent lisibles, les modifications ne seront pas enregistrées avant le retour du réseau.",
   "gantt": {
@@ -2694,5 +2695,26 @@
     "fromTemplateHint": "Optionnel : page de dessin, document ou pad de démarrage",
     "renameNewDocument": "Nom du nouveau document",
     "renameNewDocumentHint": "Entrée pour valider · Échap pour garder ce nom et écrire"
+  },
+  "citedSummary": {
+    "title": "Résumé cité",
+    "subtitle": "Chaque puce cite un passage exact de la source.",
+    "generate": "Générer",
+    "regenerate": "Régénérer",
+    "generating": "Génération en cours…",
+    "shortLabel": "Résumé court",
+    "detailedLabel": "Résumé détaillé",
+    "coverage": "{{cited}}/{{total}} puces citées",
+    "rejectedNotice": "{{count}} puce(s) écartée(s) : citation introuvable dans la source.",
+    "ollamaUnavailable": "Ollama local est injoignable. Lance Ollama, puis réessaie.",
+    "insufficient": "Aucune citation vérifiable trouvée : aucun résumé n'a été généré.",
+    "modelLabel": "Modèle : {{model}}",
+    "generatedAt": "Généré le {{date}}",
+    "openPassage": "Voir le passage",
+    "orphanNotice": "Passage introuvable : le document a changé depuis.",
+    "historyLabel": "Historique",
+    "emptyState": "Aucun résumé pour l'instant.",
+    "close": "Fermer le résumé cité",
+    "noContent": "Ouvre un document pour générer son résumé."
   }
 }

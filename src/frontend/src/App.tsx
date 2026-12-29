@@ -67,6 +67,7 @@ const SplitDocPanel = lazyWithRetry(() => import('./ui/SplitDocPanel'), 'SplitDo
 const ChatView = lazyWithRetry(() => import('./ui/ChatView'), 'ChatView');
 const AIPanel = lazyWithRetry(() => import('./ui/AIPanel'), 'AIPanel');
 const CommentsPanel = lazyWithRetry(() => import('./ui/CommentsPanel'), 'CommentsPanel');
+const CitedSummaryPanel = lazyWithRetry(() => import('./ui/CitedSummaryPanel'), 'CitedSummaryPanel');
 const QuickCapture = lazyWithRetry(() => import('./ui/QuickCapture'), 'QuickCapture');
 const ObsidianImport = lazyWithRetry(() => import('./ui/ObsidianImport'), 'ObsidianImport');
 const RecallImport = lazyWithRetry(() => import('./ui/RecallImport'), 'RecallImport');
@@ -255,6 +256,14 @@ function AppInner() {
     padId: string; threadId: string; nonce: number;
   } | null>(null);
   const [commentsVersion, setCommentsVersion] = useState(0);
+  // Cited summary (#489): its own panel, and a passage-reveal request
+  // shaped like a comment TextAnchor so DocumentPad can resolve and
+  // reveal a citation the same drift-tolerant way it already does for
+  // comment anchors.
+  const [citedSummaryOpen, setCitedSummaryOpen] = useState(false);
+  const [locateCitation, setLocateCitation] = useState<{
+    padId: string; anchor: TextAnchor; nonce: number;
+  } | null>(null);
   const [aiDocContent, setAiDocContent] = useState<string | undefined>(undefined);
   const [aiContentToInsert, setAiContentToInsert] = useState<string | null>(null);
   const [pendingDocContent, setPendingDocContent] = useState<string | null>(null);
@@ -1088,6 +1097,11 @@ function AppInner() {
                   ? { threadId: locateThread.threadId, nonce: locateThread.nonce }
                   : null
               }
+              locateCitationRequest={
+                locateCitation && locateCitation.padId === selectedTabId
+                  ? { anchor: locateCitation.anchor, nonce: locateCitation.nonce }
+                  : null
+              }
               onAnchorOrphansChange={(threadIds) => {
                 if (selectedTabId) setOrphanAnchors({ padId: selectedTabId, threadIds });
               }}
@@ -1212,7 +1226,26 @@ function AppInner() {
             ? { onSuggestTags: (tags: string[]) => updateTags({ padId: selectedTabId, tags }) }
             : {})}
           {...(isDocumentMode ? { onInsertContent: (content: string) => setAiContentToInsert(content) } : {})}
+          {...(isDocumentMode && selectedTabId
+            ? { onOpenCitedSummary: () => { setAiOpen(false); setCitedSummaryOpen(true); } }
+            : {})}
         /></Suspense>
+      )}
+
+      {/* ── Cited summary (#489): its own panel, sibling to comments ── */}
+      {citedSummaryOpen && isAuthenticated && isDocumentMode && selectedTabId && (
+        <Suspense fallback={null}>
+          <CitedSummaryPanel
+            padId={selectedTabId}
+            docContext={aiDocContent ?? ''}
+            onClose={() => setCitedSummaryOpen(false)}
+            onLocateCitation={(citation) => setLocateCitation({
+              padId: selectedTabId,
+              anchor: { quote: citation.quote, prefix: citation.prefix, suffix: citation.suffix, start: citation.start, end: citation.end },
+              nonce: Date.now(),
+            })}
+          />
+        </Suspense>
       )}
 
       {/* ── Pad comments (#73): floating toggle + thread panel ──

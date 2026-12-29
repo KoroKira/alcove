@@ -654,7 +654,8 @@
     "automaticSuggestion": "Automatischer Vorschlag, keine generative KI",
     "suggestedByAi": "KI",
     "modelsReadError": "KI-Modelle konnten nicht gelesen werden ({{status}})",
-    "noGenerationModel": "Kein Generierungsmodell installiert (nur ein Embedding-Modell)."
+    "noGenerationModel": "Kein Generierungsmodell installiert (nur ein Embedding-Modell).",
+    "citedSummary": "Zitierte Zusammenfassung"
   },
   "offline": "Offline: Bereits geöffnete Pads bleiben lesbar, Änderungen werden erst nach der Wiederverbindung gespeichert.",
   "gantt": {
@@ -2694,5 +2695,26 @@
     "fromTemplateHint": "Optional: Zeichenseite, Dokument oder Starter-Pad",
     "renameNewDocument": "Name des neuen Dokuments",
     "renameNewDocumentHint": "Enter zum Bestätigen · Esc, um diesen Namen zu behalten und zu schreiben"
+  },
+  "citedSummary": {
+    "title": "Zitierte Zusammenfassung",
+    "subtitle": "Jeder Punkt zitiert eine exakte Textstelle aus der Quelle.",
+    "generate": "Erstellen",
+    "regenerate": "Neu erstellen",
+    "generating": "Wird erstellt…",
+    "shortLabel": "Kurzfassung",
+    "detailedLabel": "Ausführliche Zusammenfassung",
+    "coverage": "{{cited}}/{{total}} Punkte belegt",
+    "rejectedNotice": "{{count}} Punkt(e) verworfen: kein wörtliches Zitat in der Quelle gefunden.",
+    "ollamaUnavailable": "Das lokale Ollama ist nicht erreichbar. Starte Ollama und versuche es erneut.",
+    "insufficient": "Kein überprüfbares Zitat gefunden: es wurde keine Zusammenfassung erstellt.",
+    "modelLabel": "Modell: {{model}}",
+    "generatedAt": "Erstellt am {{date}}",
+    "openPassage": "Textstelle ansehen",
+    "orphanNotice": "Textstelle nicht gefunden: das Dokument hat sich seitdem geändert.",
+    "historyLabel": "Verlauf",
+    "emptyState": "Noch keine Zusammenfassung.",
+    "close": "Schließen",
+    "noContent": "Öffne ein Dokument, um dessen Zusammenfassung zu erstellen."
   }
 }
