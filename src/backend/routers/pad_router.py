@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 from typing_extensions import NotRequired, TypedDict
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
 from routers import list_page
 from sqlalchemy import tuple_, func as sa_func, type_coerce, update as sa_update, select as sa_select, text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,6 +47,7 @@ from services.i18n import (
     resolve_locale,
 )
 from services.webhooks import schedule_pad_event
+from services.pad_banner import MOTIFS, PALETTES, banner_payload
 
 pad_router = APIRouter()
 
@@ -193,6 +194,16 @@ class PreviewsResponse(TypedDict):
     # (kanban/gantt/canvas/latex/database), keyed by pad id. Shape per
     # kind is owned by services.pad_preview.build_pad_summary.
     summaries: Dict[str, Dict[str, JsonValue]]
+    # Card banner per requested pad (contract #2): kind
+    # 'custom'/'generated'/'auto' plus the fields that apply to that
+    # kind only, and can_edit. Same readable boundary as the rest of
+    # this payload -- a pad the caller cannot read has no entry here
+    # either. Bounded ?ids= form only (<=PREVIEWS_MAX_IDS, the
+    # dashboard's own contract): the legacy no-ids form ships `{}`
+    # rather than widening this field past its bound -- see
+    # get_document_previews. A pad absent from `banners` renders the
+    # client's deterministic 'auto' look, so `{}` is a safe fallback.
+    banners: Dict[str, Dict[str, JsonValue]]
     # Only present when ?include_empty=1: ids of every readable empty
     # pad in scope, so a bounded (?ids=) caller still gets the global
     # empty/ready filter without every excerpt. See get_document_previews.
@@ -225,6 +236,35 @@ PREVIEWS_LEGACY_MAX_ROWS = 1000
 # says whether more exist; below the cap the response is unchanged
 # apart from the new flag.
 PREVIEWS_EMPTY_MAX_ROWS = 1000
+
+
+async def _compute_can_edit(session: AsyncSession, user, pad_ids: list) -> Dict[str, bool]:
+    """``can_edit`` per pad id for the previews ``banners`` field.
+
+    One SELECT for the (owner_id, folder, sharing_policy) triple
+    ``authorize_many`` needs, then its own batched grant lookups
+    (direct, folder, legacy-whitelist existence -- at most three more
+    SELECTs whatever ``len(pad_ids)`` is, never one query per pad).
+    Measured 2026-12-29 (SQLite harness, 200 ids mixing owner/direct
+    grant/folder grant/no grant): 4 SQL statements total for the
+    whole batch, constant regardless of ``len(pad_ids)`` up to the
+    ≤200 bound this is always called with (banners is bounded-?ids=
+    only, see get_document_previews) -- the timing in that harness
+    is not representative of real PostgreSQL network latency, only
+    the statement count is.
+    """
+    if not pad_ids:
+        return {}
+    from application.authorization import PadAction, authorize_many
+
+    resource_rows = (await session.execute(
+        sa_select(
+            PadStore.id, PadStore.owner_id, PadStore.folder,
+            PadStore.sharing_policy,
+        ).where(PadStore.id.in_(pad_ids))
+    )).all()
+    allowed = await authorize_many(session, user, resource_rows, PadAction.WRITE)
+    return {str(row.id): ok for row, ok in zip(resource_rows, allowed)}
 
 
 def _parse_preview_ids(ids: Optional[str]) -> Optional[List[UUID]]:
@@ -1932,6 +1972,16 @@ async def get_document_previews(
     could not already open. Documents keep their text excerpt;
     kanban/gantt/canvas/latex/database get a structured summary of
     their real content (services.pad_preview) for the dashboard card.
+
+    ``banners`` (card banner lot, 2026-12-29) is populated only for
+    the bounded ``?ids=`` form, matching the dashboard's own contract
+    (Dashboard.tsx always calls previews with ``?ids=``, never the
+    legacy form) and the field's own ≤PREVIEWS_MAX_IDS bound: the
+    legacy no-ids form can return up to PREVIEWS_LEGACY_MAX_ROWS
+    (1000) rows, past that bound, so it ships ``banners: {}`` rather
+    than silently widening it. A pad missing from ``banners`` renders
+    the client's deterministic 'auto' look, so an empty map there is
+    a safe fallback, never a missing card.
     """
     from application.pads import PadQueryService
     from services.pad_preview import build_pad_summary
@@ -1993,9 +2043,37 @@ async def get_document_previews(
 
             if derived_cover_page(candidates, row.get("source_url")) is not None:
                 images[pad_id] = f"/api/pad/{pad_id}/cover"
+    # Banners (contract #2): bounded to the ?ids= form only, exactly
+    # like the dashboard's own contract (Dashboard.tsx only ever calls
+    # previews with ?ids=, at most PREVIEWS_MAX_IDS). The legacy
+    # no-ids form can return up to PREVIEWS_LEGACY_MAX_ROWS (1000)
+    # rows -- past the contract's ≤200 bound for this field -- so it
+    # ships no banner data at all rather than silently widening the
+    # bound; the client already renders the deterministic 'auto' look
+    # for any pad absent from `banners`, so this is a safe fallback,
+    # never a missing card.
+    banners: Dict[str, Dict[str, JsonValue]] = {}
+    if pad_ids is not None:
+        from database.models.pad_banner_model import PadBannerStore
+
+        row_ids = [row["id"] for row in rows]
+        banner_rows: Dict[UUID, PadBannerStore] = {}
+        if row_ids:
+            found = await session.execute(
+                sa_select(PadBannerStore).where(PadBannerStore.pad_id.in_(row_ids))
+            )
+            for banner_row in found.scalars():
+                banner_rows[banner_row.pad_id] = banner_row
+        can_edit_map = await _compute_can_edit(session, user, row_ids)
+        banners = {
+            str(pad_id): banner_payload(
+                pad_id, banner_rows.get(pad_id), can_edit_map.get(str(pad_id), False)
+            )
+            for pad_id in row_ids
+        }
     payload: PreviewsResponse = {
         "previews": previews, "images": images, "empty": empty,
-        "summaries": summaries, "truncated": truncated,
+        "summaries": summaries, "truncated": truncated, "banners": banners,
     }
     if include_empty:
         empty_ids, empty_truncated = await service.list_accessible_empty_pad_ids(
@@ -2089,6 +2167,206 @@ async def get_pad_cover(
     if if_none_match == etag:
         return Response(status_code=304, headers=cache_headers)
     return Response(content=jpeg, media_type="image/jpeg", headers=cache_headers)
+
+
+class BannerPatchPayload(BaseModel):
+    """PATCH /{pad_id}/banner body (contract #3).
+
+    ``mode='auto'`` resets to the generated-on-the-client default
+    (motif/palette/shuffle are ignored); ``mode='generated'`` picks an
+    explicit motif/palette, keeping whichever is omitted at its
+    stored value (or null if there was none). ``shuffle`` draws a new
+    ``seed_salt`` even when motif/palette are both omitted.
+    """
+    mode: str
+    motif: Optional[str] = None
+    palette: Optional[str] = None
+    shuffle: bool = False
+
+    @field_validator("mode")
+    @classmethod
+    def _validate_mode(cls, value: str) -> str:
+        if value not in ("auto", "generated"):
+            raise ValueError("mode must be 'auto' or 'generated'")
+        return value
+
+    @field_validator("motif")
+    @classmethod
+    def _validate_motif(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and value not in MOTIFS:
+            raise ValueError(f"motif must be one of {sorted(MOTIFS)}")
+        return value
+
+    @field_validator("palette")
+    @classmethod
+    def _validate_palette(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and value not in PALETTES:
+            raise ValueError(f"palette must be one of {sorted(PALETTES)}")
+        return value
+
+
+@pad_router.patch("/{pad_id}/banner")
+async def set_pad_banner(
+    body: BannerPatchPayload,
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_write),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Set the card banner to auto (reset) or an explicit generated look.
+
+    require_pad_write: editor and above may write; viewer is 403.
+    Never touches ``pads`` (the banner lives in its own additive
+    table), so ``pads.updated_at`` -- the optimistic-concurrency token
+    a structured editor may be holding -- is never disturbed by this
+    endpoint, with no pin needed (contrast /card-meta and /thumbnail,
+    which update columns on ``pads`` itself and must pin it).
+    """
+    from database.models.pad_banner_model import PadBannerStore
+
+    pad, user = pad_access
+    row = await session.get(PadBannerStore, pad.id)
+
+    if body.mode == "auto":
+        # Reset = delete the row, exactly like DELETE below: absence
+        # of a row is the 'auto' kind everywhere this table is read.
+        if row is not None:
+            await session.delete(row)
+            await session.commit()
+        return {"ok": True, **banner_payload(pad.id, None, True)}
+
+    import random
+
+    if row is None:
+        row = PadBannerStore(pad_id=pad.id, mode="generated", seed_salt=0)
+        session.add(row)
+    else:
+        # Switching from custom clears the image: a generated banner
+        # never carries image bytes (documented in contract #3).
+        row.image = None
+        row.image_mime = None
+        row.image_hash = None
+    row.mode = "generated"
+    if body.motif is not None:
+        row.motif = body.motif
+    if body.palette is not None:
+        row.palette = body.palette
+    if body.shuffle:
+        row.seed_salt = random.randint(1, 2_147_483_647)
+    row.updated_by = user.id
+    await session.commit()
+    return {"ok": True, **banner_payload(pad.id, row, True)}
+
+
+@pad_router.put("/{pad_id}/banner/image")
+async def set_pad_banner_image(
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_write),
+    session: AsyncSession = Depends(get_session),
+    file: UploadFile = File(...),
+) -> dict:
+    """Upload a custom card banner image (contract #3/#7).
+
+    The request body is already bounded to the default 4 MiB tier by
+    RequestBodyCapMiddleware (this path is not one of the upload
+    exceptions in services/upload_cap.py, so it falls under
+    ALCOVE_MAX_REQUEST_BYTES). Validation/re-encoding happens in
+    services.pad_banner.process_banner_upload: the bytes stored are
+    always our own re-encode, never the upload, so a spoofed format
+    or a polyglot cannot survive. Same no-pin rationale as the PATCH
+    endpoint above -- ``pads`` is never touched.
+    """
+    from database.models.pad_banner_model import PadBannerStore
+    from services.pad_banner import BannerImageError, process_banner_upload
+
+    pad, user = pad_access
+    data = await file.read()
+    try:
+        encoded, mime, digest = await run_in_threadpool(
+            process_banner_upload, data
+        )
+    except BannerImageError as exc:
+        raise HTTPException(exc.status_code, exc.detail) from None
+
+    row = await session.get(PadBannerStore, pad.id)
+    if row is None:
+        row = PadBannerStore(pad_id=pad.id, mode="custom", seed_salt=0)
+        session.add(row)
+    row.mode = "custom"
+    row.image = encoded
+    row.image_mime = mime
+    row.image_hash = digest
+    row.motif = None
+    row.palette = None
+    row.updated_by = user.id
+    await session.commit()
+    return {"ok": True, **banner_payload(pad.id, row, True)}
+
+
+@pad_router.delete("/{pad_id}/banner")
+async def delete_pad_banner(
+    pad_access: Tuple[Pad, UserSession] = Depends(require_pad_write),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Reset the card banner to auto (contract #3): same as PATCH mode=auto."""
+    from database.models.pad_banner_model import PadBannerStore
+
+    pad, _user = pad_access
+    row = await session.get(PadBannerStore, pad.id)
+    if row is not None:
+        await session.delete(row)
+        await session.commit()
+    return {"ok": True, **banner_payload(pad.id, None, True)}
+
+
+@pad_router.get("/{pad_id}/banner/image")
+async def get_pad_banner_image(
+    pad_id: UUID,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    v: Optional[str] = None,
+    if_none_match: str | None = Header(default=None),
+):
+    """Serve a custom card banner image (contract #4).
+
+    Same readable boundary as /cover: a pad the caller cannot read,
+    an unknown pad, and a pad with no custom banner are the exact
+    same plain 404, so neither existence nor ownership leaks. ``v``
+    is a pure cache-busting token (the hash in the URL) and is never
+    inspected server-side; ETag/If-None-Match is the real
+    revalidation path.
+    """
+    import hashlib
+
+    from fastapi.responses import Response
+
+    from application.pads import PadQueryService
+    from database.models.pad_banner_model import PadBannerStore
+
+    stmt = (
+        sa_select(
+            PadBannerStore.image, PadBannerStore.image_mime,
+            PadBannerStore.image_hash,
+        )
+        .select_from(PadStore)
+        .join(PadBannerStore, PadBannerStore.pad_id == PadStore.id)
+        .where(PadStore.id == pad_id)
+        .where(PadQueryService(session).readable_filter(user.id))
+    )
+    row = (await session.execute(stmt)).first()
+    if row is None or row.image is None:
+        raise HTTPException(404, "Banner not available")
+    digest = row.image_hash or hashlib.sha256(row.image).hexdigest()
+    etag = '"' + digest[:32] + '"'
+    headers = {
+        "Cache-Control": "private, max-age=86400",
+        "ETag": etag,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox",
+    }
+    if if_none_match == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(
+        content=row.image, media_type=row.image_mime or "image/jpeg",
+        headers=headers,
+    )
 
 
 @pad_router.get("/search")
