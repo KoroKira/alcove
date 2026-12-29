@@ -13,7 +13,8 @@ from typing import Dict, List, Optional, Tuple
 from typing_extensions import NotRequired, TypedDict
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from sqlalchemy import func as sa_func, type_coerce, update as sa_update, select as sa_select, text as sa_text
+from routers import list_page
+from sqlalchemy import tuple_, func as sa_func, type_coerce, update as sa_update, select as sa_select, text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
@@ -264,7 +265,13 @@ class TrashedPad(TypedDict):
     deleted_at: Optional[str]
 
 
-class TrashResponse(TypedDict):
+class PageMetadata(TypedDict):
+    total: Optional[int]
+    has_more: bool
+    next_cursor: Optional[str]
+
+
+class TrashResponse(PageMetadata):
     pads: List[TrashedPad]
 
 
@@ -279,7 +286,7 @@ class Backlink(TypedDict):
     pad_type: str
 
 
-class BacklinksResponse(TypedDict):
+class BacklinksResponse(PageMetadata):
     backlinks: List[Backlink]
 
 
@@ -2157,6 +2164,8 @@ async def list_trashed_pads(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
     workspace_id: Optional[UUID] = None,
+    limit: list_page.Limit = None,
+    cursor: Optional[str] = None,
 ) -> TrashResponse:
     """List only the authenticated owner's trashed pads, without their contents."""
     scope = await _workspace_scope(session, user.id, workspace_id)
@@ -2172,19 +2181,28 @@ async def list_trashed_pads(
     ).where(PadStore.owner_id == user.id, PadStore.deleted_at.is_not(None))
     if scope is not None:
         stmt = stmt.where(PadStore.workspace_id == scope)
-    stmt = stmt.order_by(PadStore.deleted_at.desc())
+    tag = f"trash/{user.id}/{scope}"
+    _, after = list_page.decode(cursor, tag, limit)
+    total = None
+    if limit:
+        total = (await session.execute(stmt.with_only_columns(sa_func.count()))).scalar_one()
+    if after:
+        stmt = stmt.where(tuple_(PadStore.deleted_at, PadStore.id) < tuple_(*after))
+    # id breaks ties deterministically for simultaneous deletions, including legacy reads.
+    stmt = stmt.order_by(PadStore.deleted_at.desc(), PadStore.id.desc())
+    if limit:
+        stmt = stmt.limit(limit + 1)
     rows = (await session.execute(stmt)).all()
-    return {
-        "pads": [
-            {
-                "id": str(row.id),
-                "display_name": row.display_name,
-                "pad_type": row.pad_type,
-                "deleted_at": row.deleted_at.isoformat() if row.deleted_at else None,
-            }
-            for row in rows
-        ]
-    }
+    token = None
+    if limit and len(rows) > limit:
+        rows = rows[:limit]
+        token = list_page.encode(tag, limit, (rows[-1].deleted_at, rows[-1].id))
+    pads = [
+        {"id": str(row.id), "display_name": row.display_name, "pad_type": row.pad_type,
+         "deleted_at": row.deleted_at.isoformat()}
+        for row in rows
+    ]
+    return list_page.page("pads", pads, total if limit else len(rows), token)
 
 
 # Lot D: one whole-library export at a time per process. A second
@@ -2783,7 +2801,9 @@ async def remove_from_whitelist(
 async def get_backlinks(
     pad_id: UUID,
     user: UserSession = Depends(require_auth),
-    session: AsyncSession = Depends(get_session)
+    session: AsyncSession = Depends(get_session),
+    limit: list_page.Limit = None,
+    cursor: Optional[str] = None,
 ) -> BacklinksResponse:
     """Return all pads that link to this pad via [[wikilinks]]."""
     from application.pads import PadQueryService
@@ -2803,119 +2823,57 @@ async def get_backlinks(
     pattern = re.compile(r"\[\[" + re.escape(target_name) + r"\]\]", re.IGNORECASE)
     backlinks: List[Backlink] = []
 
-    if "[" in target_name or "]" in target_name:
-        # A bracket in the target name can match literally in
-        # content ([[a]b]]) while never appearing as a wikilink
-        # group (groups cannot contain ]), so the stored groups
-        # cannot decide this rare case (17 such names on the real
-        # library). The exact legacy pattern stays the authority,
-        # but candidates are prefiltered in SQL on the materialized
-        # search_text (2026-12-19 robustness lot: this used to load
-        # the full `data` of every readable document pad) and
-        # verified in batches off the event loop.
-        from sqlalchemy import and_ as _and
-
+    tag = f"backlinks/{user.id}/{pad_id}"
+    previous, after = list_page.decode(cursor, tag, limit)
+    # Brackets can match literal content absent from the stored groups.
+    literal = "[" in target_name or "]" in target_name
+    batch_size = 20 if literal else (256 if limit else None)
+    if literal:
         from application.pads import search_text_expression
-        from database.models.pad_model import PadStore as _PadStore
         from services.pad_search import like_pattern, unsafe_prefilter_fragments
 
-        service = PadQueryService(session)
-        literal = f"[[{target_name}]]"
-        fragments = unsafe_prefilter_fragments(literal)
-        # A literal with no trustworthy fragment (only separators
-        # and brackets, e.g. "[[ ]]") keeps a bounded streaming
-        # scan over readable document ids, batch by batch.
+        stmt = sa_select(
+            PadStore.id, PadStore.created_at, PadStore.display_name, PadStore.pad_type, PadStore.data
+        ).where(service.readable_filter(user.id), PadStore.id != pad_id,
+                PadStore.pad_type == "document").order_by(PadStore.created_at, PadStore.id)
+        fragments = unsafe_prefilter_fragments(f"[[{target_name}]]")
         if fragments:
-            if await service._search_text_materialized():
-                search_column = _PadStore.search_text
-            else:
-                search_column = search_text_expression()
-            prefilter = _and(*[
-                search_column.like(like_pattern(fragment), escape="\\")
-                for fragment in fragments
-            ])
-            candidate_ids = list((await session.execute(
-                sa_select(_PadStore.id).where(
-                    PadQueryService.readable_filter(user.id),
-                    _PadStore.pad_type == "document",
-                    prefilter,
-                ).order_by(_PadStore.created_at, _PadStore.id)
-            )).scalars().all())
-            batches = [
-                candidate_ids[start:start + 20]
-                for start in range(0, len(candidate_ids), 20)
-            ]
+            column = PadStore.search_text if await service._search_text_materialized() else search_text_expression()
+            for fragment in fragments:
+                stmt = stmt.where(column.like(like_pattern(fragment), escape="\\"))
+
+    def matches(row):
+        if literal:
+            data = row["data"]
+            content = data.get("content") if isinstance(data, dict) else None
+            return isinstance(content, str) and pattern.search(content)
+        # Reconstruct groups to preserve every re.IGNORECASE folding.
+        return any(pattern.search(f"[[{group}]]") for group in row["wikilinks"])
+
+    last_match = None
+    while True:
+        if literal:
+            query = stmt.limit(batch_size)
+            if after:
+                query = query.where(tuple_(PadStore.created_at, PadStore.id) > tuple_(*after))
+            rows = (await session.execute(query)).mappings().all()
         else:
-            batches = None  # streamed below
+            rows = await service.list_backlink_candidate_rows(
+                user.id, pad_id, target_name, after=after, batch_size=batch_size
+            )
+        for row in rows:
+            if not (await run_in_threadpool(matches, row) if literal else matches(row)):
+                continue
+            if limit and len(backlinks) == limit:
+                token = list_page.encode(tag, previous + limit, last_match)
+                return list_page.page("backlinks", backlinks, None, token)
+            last_match = (row["created_at"], row["id"])
+            backlinks.append({"id": str(row["id"]), "display_name": row["display_name"],
+                              "pad_type": row["pad_type"] or "canvas"})
+        if not batch_size or len(rows) < batch_size:
+            return list_page.page("backlinks", backlinks, previous + len(backlinks))
+        after = (rows[-1]["created_at"], rows[-1]["id"])
 
-        async def verify_batch(batch_ids):
-            rows = (await session.execute(
-                sa_select(
-                    _PadStore.id, _PadStore.display_name,
-                    _PadStore.pad_type, _PadStore.data,
-                ).where(_PadStore.id.in_(batch_ids))
-            )).all()
-            by_id = {row.id: row for row in rows}
-
-            def scan():
-                found = []
-                for row_id in batch_ids:
-                    row = by_id.get(row_id)
-                    if row is None or row_id == pad_id:
-                        continue
-                    data = row.data
-                    content = (
-                        data.get("content", "")
-                        if isinstance(data, dict) else ""
-                    )
-                    if (
-                        isinstance(content, str) and content
-                        and pattern.search(content)
-                    ):
-                        found.append({
-                            "id": str(row_id),
-                            "display_name": row.display_name,
-                            "pad_type": row.pad_type or "canvas",
-                        })
-                return found
-
-            return await run_in_threadpool(scan)
-
-        if batches is not None:
-            for batch_ids in batches:
-                backlinks.extend(await verify_batch(batch_ids))
-        else:
-            offset = 0
-            while True:
-                batch_ids = list((await session.execute(
-                    sa_select(_PadStore.id).where(
-                        PadQueryService.readable_filter(user.id),
-                        _PadStore.pad_type == "document",
-                    ).order_by(_PadStore.created_at, _PadStore.id)
-                    .offset(offset).limit(20)
-                )).scalars().all())
-                if not batch_ids:
-                    break
-                offset += len(batch_ids)
-                backlinks.extend(await verify_batch(batch_ids))
-        return {"backlinks": backlinks}
-
-    rows = await service.list_backlink_candidate_rows(
-        user.id, pad_id, target_name
-    )
-    for r in rows:
-        # The legacy matcher stays the authority: run its exact
-        # pattern over each stored group, reconstructed as the
-        # [[...]] it came from. That preserves re.IGNORECASE folding
-        # exactly, including exotic cases lower() would miss.
-        if any(pattern.search(f"[[{group}]]") for group in r["wikilinks"]):
-            backlinks.append({
-                "id": str(r["id"]),
-                "display_name": r["display_name"],
-                "pad_type": r["pad_type"] or "canvas",
-            })
-
-    return {"backlinks": backlinks}
 
 @pad_router.get("/{pad_id}/versions")
 async def list_versions(

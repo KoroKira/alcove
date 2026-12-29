@@ -141,6 +141,8 @@
   },
   "dashboard": {
     "title": "Workspace",
+    "moreItems": "Show more",
+    "moreFailed": "Could not load more items.",
     "showMore": "Show more ({{count}} remaining)",
     "recentPads": "Recent pads",
     "templates": "Templates",

@@ -35,7 +35,7 @@ const TABS = [tab('source-pad', 'Source'), tab('target-pad', 'Cible')];
 
 function renderPad(content: string, routes: { backlinks?: () => Reply; target?: () => Reply }) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    if (url.endsWith('/backlinks')) return routes.backlinks ? routes.backlinks() : response({ backlinks: [] });
+    if (url.includes('/backlinks?limit=100')) return routes.backlinks ? routes.backlinks() : response({ backlinks: [] });
     if (url.includes('/target-pad') && routes.target) return routes.target();
     if (url.endsWith('/my-role')) return response({ role: 'owner' });
     return response({ content, updated_at: 'version-1' });

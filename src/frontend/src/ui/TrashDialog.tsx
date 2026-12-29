@@ -1,3 +1,4 @@
+import { appendUnique, pageUrl, type ListPage } from '../lib/listPage';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCcw, Trash2, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -22,6 +23,8 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const [pads, setPads] = useState<TrashedPad[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
+  const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [restoringId, setRestoringId] = useState<string | null>(null);
@@ -35,12 +38,15 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
   // button while rows remain.
   const pendingFocusRef = useRef<number | null>(null);
 
-  const load = useCallback(async (signal?: AbortSignal) => {
+  const load = useCallback(async (signal?: AbortSignal, after?: string | null) => {
     setLoading(true);
     setError('');
     try {
-      const body = await api.get<{ pads?: TrashedPad[] }>('/api/pad/trash', { signal, retries: 0 });
-      setPads(Array.isArray(body.pads) ? body.pads : []);
+      const body = await api.get<ListPage & { pads: TrashedPad[] }>(pageUrl('/api/pad/trash', after), { signal, retries: 0 });
+      if (signal?.aborted) return;
+      setPads(old => appendUnique(after ? old : [], body.pads, pad => pad.id));
+      setTotal(body.total ?? body.pads.length);
+      setCursor(body.has_more ? body.next_cursor : null);
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') return;
       setError(t('sidebar.trashLoadError'));
@@ -100,6 +106,7 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
     try {
       await api.post(`/api/pad/${pad.id}/restore`);
       pendingFocusRef.current = pads.findIndex(item => item.id === pad.id);
+      setTotal(value => value === null ? null : value - 1);
       setPads(current => current.filter(item => item.id !== pad.id));
       setAnnouncement(t('sidebar.trashRestored', { name: pad.display_name }));
       await queryClient.invalidateQueries({ queryKey: ['padTabs'] });
@@ -127,6 +134,7 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
     try {
       await api.delete(`/api/pad/${pad.id}/permanent`);
       pendingFocusRef.current = pads.findIndex(item => item.id === pad.id);
+      setTotal(value => value === null ? null : value - 1);
       setPads(current => current.filter(item => item.id !== pad.id));
       setAnnouncement(t('sidebar.trashPurged', { name: pad.display_name }));
       await queryClient.invalidateQueries({ queryKey: ['padTabs'] });
@@ -178,7 +186,7 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
         <header className="trash-dialog__header">
           <div className="trash-dialog__heading">
             <Trash2 size={18} aria-hidden="true" />
-            <h2 id="trash-dialog-title">{t('sidebar.trashTitle')}</h2>
+            <h2 id="trash-dialog-title">{t('sidebar.trashTitle')}{total !== null && ` (${total})`}</h2>
           </div>
           <button ref={closeRef} className="trash-dialog__close" type="button" onClick={onClose} aria-label={t('common.close')}>
             <X size={17} />
@@ -191,13 +199,13 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
           {!loading && error ? (
             <div className="trash-dialog__error" role="alert">
               <span>{error}</span>
-              <button type="button" onClick={() => void load()}>{t('sidebar.trashRetry')}</button>
+              <button type="button" onClick={() => void load(undefined, cursor)}>{t('sidebar.trashRetry')}</button>
             </div>
           ) : null}
-          {!loading && !error && pads.length === 0 ? (
+          {!loading && !error && total === 0 ? (
             <p className="trash-dialog__status">{t('sidebar.trashEmpty')}</p>
           ) : null}
-          {!loading && pads.length > 0 ? (
+          {pads.length > 0 ? (
             <ul className="trash-dialog__list" onKeyDown={onListKeyDown}>
               {pads.map(pad => (
                 // tabIndex -1: reachable with the arrow keys above, no
@@ -213,7 +221,7 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
                       className="trash-dialog__restore"
                       type="button"
                       onClick={() => void restore(pad)}
-                      disabled={restoringId !== null || purgingId !== null}
+                      disabled={loading || restoringId !== null || purgingId !== null}
                       aria-label={`${t('sidebar.trashRestore')} ${pad.display_name}`}
                       title={t('sidebar.trashRestore')}
                     >
@@ -224,7 +232,7 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
                       className="trash-dialog__purge"
                       type="button"
                       onClick={() => void purge(pad)}
-                      disabled={restoringId !== null || purgingId !== null}
+                      disabled={loading || restoringId !== null || purgingId !== null}
                       aria-label={`${t('sidebar.trashPurge')} ${pad.display_name}`}
                       title={t('sidebar.trashPurge')}
                     >
@@ -236,6 +244,12 @@ const TrashDialog: React.FC<Props> = ({ onClose }) => {
               ))}
             </ul>
           ) : null}
+          {cursor && total !== null && !error && (
+            <button type="button" disabled={loading || !!restoringId || !!purgingId}
+              onClick={() => void load(undefined, cursor)}>
+              {t('dashboard.showMore', { count: total - pads.length })}
+            </button>
+          )}
         </div>
         <footer className="trash-dialog__footer">{t('sidebar.trashRetention')}</footer>
       </section>

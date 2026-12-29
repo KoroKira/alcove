@@ -1,3 +1,4 @@
+from routers import list_page
 import os
 import json
 from uuid import UUID
@@ -128,10 +129,15 @@ async def get_user_info(
         # Get user's pad metadata
         pads = await User.get_open_pads(session, user.id)
     
+    folder_data = folder_page(user_obj._store.folders if user_obj and user_obj._store else [],
+                              user.id, 100 if slim else None)
     user_data = {
         **token_data,
         "pads": pads,
-        "folders": normalize_folder_names(user_obj._store.folders) if user_obj and user_obj._store else [],
+        "folders": folder_data["folders"],
+        "folders_total": folder_data["total"],
+        "folders_has_more": folder_data["has_more"],
+        "folders_next_cursor": folder_data["next_cursor"],
         "last_selected_pad": str(user_obj.last_selected_pad) if user_obj and user_obj.last_selected_pad else None
     }
     
@@ -141,6 +147,28 @@ async def get_user_info(
         posthog.set(distinct_id=user.id, properties=telemetry)
     
     return user_data
+
+
+def folder_page(raw, user_id, limit=None, cursor=None):
+    scope = f"folders/{user_id}"
+    start, _ = list_page.decode(cursor, scope, limit, folders=True)
+    names = normalize_folder_names(raw)
+    end = start + limit if limit else len(names)
+    token = list_page.encode(scope, end) if end < len(names) else None
+    return list_page.page("folders", names[start:end], len(names), token)
+
+
+@users_router.get("/folders")
+async def list_folders(
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+    limit: list_page.Limit = None,
+    cursor: str | None = None,
+):
+    store = await UserStore.get_by_id(session, user.id)
+    if not store:
+        raise HTTPException(404, "User not found")
+    return folder_page(store.folders, user.id, limit, cursor)
 
 
 @users_router.post("/folders")

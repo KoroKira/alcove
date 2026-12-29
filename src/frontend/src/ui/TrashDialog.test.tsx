@@ -38,6 +38,21 @@ function renderDialog(onClose = vi.fn()) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('TrashDialog', () => {
+  it('keeps the first page on failure and retries the cursor without duplicates', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ pads: [trashedPad], total: 2, has_more: true, next_cursor: 'abc' }) })
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ pads: [trashedPad, { ...trashedPad, id: '2', display_name: 'Suite' }], total: 2 }) });
+    vi.stubGlobal('fetch', fetch);
+    renderDialog();
+    expect(await screen.findByText('sidebar.trashTitle (2)')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('dashboard.showMore'));
+    fireEvent.click(await screen.findByText('sidebar.trashRetry'));
+    expect(await screen.findByText('Suite')).toBeInTheDocument();
+    expect(screen.getAllByText(trashedPad.display_name)).toHaveLength(1);
+    expect(String(fetch.mock.calls[2]?.[0])).toContain('limit=100&cursor=abc');
+  });
+
   it('lists an isolated trashed pad and removes it after successful restore', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => ({ pads: [trashedPad] }) })

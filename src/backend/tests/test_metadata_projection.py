@@ -57,6 +57,7 @@ def test_trash_list_does_not_select_content_column():
         list_trashed_pads(SimpleNamespace(id=uuid.uuid4()), session)
     )
     assert result == {
+        "total": 1, "has_more": False, "next_cursor": None,
         "pads": [
             {
                 "id": str(pad_id),

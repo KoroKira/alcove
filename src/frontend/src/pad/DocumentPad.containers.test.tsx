@@ -29,7 +29,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clea
 
 async function renderPreview(content: string, padId: string) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    if (url.endsWith('/backlinks')) return response({ backlinks: [] });
+    if (url.includes('/backlinks?limit=100')) return response({ backlinks: [] });
     return response({ content, updated_at: 'version-1' });
   }));
   const { container } = render(<DocumentPad padId={padId} />);

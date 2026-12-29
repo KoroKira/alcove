@@ -697,6 +697,8 @@
   }
 
   &__backlinks-list {
+    max-height: 32vh;
+    overflow-y: auto;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;

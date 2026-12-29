@@ -435,3 +435,31 @@ describe('usePadTabs folder creation (#346)', () => {
     queryClient.clear();
   });
 });
+
+it('retries folder pagination, folds duplicates and keeps dotless i distinct', async () => {
+  let failed = false;
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.startsWith('/api/users/me')) return response({
+      pads: [existingPad], folders: ['Straße', 'i'], folders_total: 4,
+      folders_has_more: true, folders_next_cursor: 'abc',
+    });
+    if (url === '/api/users/folders?limit=100&cursor=abc') {
+      if (!failed) {
+        failed = true;
+        return response({}, 500);
+      }
+      return response({ folders: ['STRASSE', 'ı', 'B'], total: 4, has_more: false });
+    }
+    return response({ items: [existingPad], has_more: false });
+  }));
+  const { wrapper } = makeWrapper();
+  const { result } = renderHook(() => usePadTabs(true), { wrapper });
+  await waitFor(() => expect(result.current.foldersCursor).toBe('abc'));
+  await act(async () => result.current.loadMoreFolders());
+  expect(result.current.foldersFailed).toBe(true);
+  await act(async () => result.current.loadMoreFolders());
+  await waitFor(() => expect(result.current.foldersCursor).toBeNull());
+  expect(result.current.folders).toEqual(['Straße', 'i', 'ı', 'B']);
+  expect(result.current.foldersFailed).toBe(false);
+});

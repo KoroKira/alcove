@@ -141,6 +141,8 @@
   },
   "dashboard": {
     "title": "Arbeitsbereich",
+    "moreItems": "Mehr anzeigen",
+    "moreFailed": "Weitere Einträge konnten nicht geladen werden.",
     "showMore": "Mehr anzeigen ({{count}} übrig)",
     "recentPads": "Aktuelle Pads",
     "templates": "Vorlagen",

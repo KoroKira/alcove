@@ -1,3 +1,4 @@
+import { appendUnique, pageUrl, type ListPage } from '../lib/listPage';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect, useRef } from 'react';
 import { capture } from "../lib/posthog";
@@ -72,6 +73,8 @@ interface PadResponse {
     tabs: Tab[];
     activeTabId: string;
     folders?: string[];
+    foldersTotal?: number;
+    foldersCursor?: string | null;
 }
 
 interface UserResponse {
@@ -84,6 +87,9 @@ interface UserResponse {
     roles: string[];
     last_selected_pad: string | null;
     folders?: string[];
+    folders_total?: number;
+    folders_next_cursor?: string | null;
+    folders_has_more?: boolean;
     pads: {
         id: string;
         display_name: string;
@@ -150,6 +156,8 @@ const fetchUserPads = async (): Promise<PadResponse> => {
         tabs,
         activeTabId,
         folders: textList(userData.folders),
+        foldersTotal: userData.folders_total ?? userData.folders?.length ?? 0,
+        foldersCursor: userData.folders_has_more ? userData.folders_next_cursor ?? null : null,
     };
 };
 
@@ -319,6 +327,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             queryClient.setQueryData<PadResponse>(['padTabs'], (old) => {
                 const newTabs = old ? [...old.tabs, tempTab] : [tempTab];
                 return {
+                    ...old,
                     tabs: newTabs,
                     activeTabId: old?.activeTabId || tempTab.id, // Keep old active or use new if first
                     folders: old?.folders ?? [],
@@ -352,6 +361,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
                     newTabs.push(newlyCreatedTab);
                 }
                 return {
+                    ...old,
                     tabs: newTabs,
                     activeTabId: old.activeTabId === context?.tempTabId ? newlyCreatedTab.id : old.activeTabId,
                     folders: old.folders ?? [],
@@ -450,6 +460,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
                 }
 
                 return {
+                    ...old,
                     tabs: newTabs,
                     activeTabId: newSelectedTabId,
                 };
@@ -570,6 +581,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
                 }
 
                 return {
+                    ...old,
                     tabs: newTabs,
                     activeTabId: newSelectedTabId,
                 };
@@ -719,6 +731,34 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             notifyLibraryChanged(); },
     });
 
+    const [foldersLoading, setFoldersLoading] = useState(false);
+    const [foldersFailed, setFoldersFailed] = useState(false);
+    const loadMoreFolders = async () => {
+        const cursor = data?.foldersCursor;
+        if (!cursor || foldersLoading) return;
+        setFoldersLoading(true);
+        setFoldersFailed(false);
+        try {
+            const response = await apiFetch(pageUrl('/api/users/folders', cursor));
+            if (!response.ok) throw new Error(String(response.status));
+            const page: ListPage & { folders: string[] } = await response.json();
+            queryClient.setQueryData<PadResponse>(['padTabs'], old => {
+                if (!old || old.foldersCursor !== cursor) return old;
+                const folders = appendUnique(old.folders ?? [], page.folders,
+                    // Fold per code point to avoid contextual final sigma. Dotless i
+                    // stays distinct in Python casefold, and both sharp S forms expand.
+                    name => Array.from(name, ch => ch === 'ı' ? ch :
+                        ch.toLowerCase().toUpperCase().toLowerCase()).join(''));
+                return { ...old, folders, foldersTotal: page.total ?? folders.length,
+                    foldersCursor: page.has_more ? page.next_cursor : null };
+            });
+        } catch {
+            setFoldersFailed(true);
+        } finally {
+            setFoldersLoading(false);
+        }
+    };
+
     const createFolderMutation = useMutation<{ folders: string[] }, Error, string>({
         mutationFn: async (name) => {
             const res = await apiFetch('/api/users/folders', {
@@ -729,7 +769,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             return res.json();
         },
         onSuccess: ({ folders }) => {
-            queryClient.setQueryData<PadResponse>(['padTabs'], old => old ? { ...old, folders } : old);
+            queryClient.setQueryData<PadResponse>(['padTabs'], old => old ? { ...old, folders, foldersTotal: folders.length, foldersCursor: null } : old);
             notifyLibraryChanged();
         },
     });
@@ -757,7 +797,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
     };
     const onFolderSuccess = ({ folders }: { folders: string[] }) => {
         queryClient.setQueryData<PadResponse>(['padTabs'],
-            old => old ? { ...old, folders } : old);
+            old => old ? { ...old, folders, foldersTotal: folders.length, foldersCursor: null } : old);
         queryClient.invalidateQueries({ queryKey: ['padTabs'] });
             notifyLibraryChanged();
     };
@@ -800,6 +840,7 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
             if (!old) return { tabs: [dailyTab], activeTabId: dailyTab.id, folders: [] };
             const existing = old.tabs.find(t => t.id === dailyTab.id);
             return {
+                ...old,
                 tabs: existing ? old.tabs : [...old.tabs, dailyTab],
                 activeTabId: old.activeTabId,
                 folders: old.folders ?? [],
@@ -813,6 +854,9 @@ export const usePadTabs = (isAuthenticated?: boolean) => {
     return {
         tabs: data?.tabs ?? [],
         folders: data?.folders ?? [],
+        foldersTotal: data?.foldersTotal ?? data?.folders?.length ?? 0,
+        foldersCursor: data?.foldersCursor ?? null,
+        foldersLoading, foldersFailed, loadMoreFolders,
         selectedTabId: selectedTabId || data?.activeTabId || '',
         isLoading,
         error,

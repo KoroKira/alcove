@@ -16,7 +16,7 @@ vi.mock('mermaid', () => ({ default: { initialize: vi.fn(), run: vi.fn() } }));
 vi.mock('../lib/slashCommands', () => ({ registerSlashCommands: vi.fn() }));
 vi.mock('../hooks/useRelatedPads', () => ({ useRelatedPads: () => ({ related: [], notIndexed: false }) }));
 vi.mock('../ui/ListenButton', () => ({ default: () => null }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'fr' } }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, opts?: { count?: unknown }) => key === "editor.backlinks" ? String(opts?.count) : key, i18n: { language: 'fr' } }) }));
 
 const backlinks = [
   { id: 'pad-a', display_name: 'Alpha', pad_type: 'document' },
@@ -31,7 +31,7 @@ function response(body: unknown): Response {
 
 async function renderPad() {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    if (url.endsWith('/backlinks')) return response({ backlinks });
+    if (url.includes('/backlinks?limit=100')) return response({ backlinks });
     return response({ content: 'Linked document', updated_at: 'version-1' });
   }));
   const onSelectPad = vi.fn();
@@ -125,4 +125,19 @@ describe('DocumentPad backlinks keyboard navigation (#33)', () => {
     expect(onSelectPad).toHaveBeenLastCalledWith('pad-d');
     expect(onSelectPad).toHaveBeenCalledTimes(2);
   });
+});
+
+it('shows a lower bound until the last page and appends unique links', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('cursor=abc')) return response({ backlinks, total: 4, has_more: false });
+    if (url.includes('backlinks?limit=100')) return response({ backlinks: backlinks.slice(0, 2), total: null, has_more: true, next_cursor: 'abc' });
+    return response({ content: 'Linked document' });
+  }));
+  render(<DocumentPad padId="target-pad" />);
+  expect(await screen.findByText('2+')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('dashboard.moreItems'));
+  expect(await screen.findByText('Delta')).toBeInTheDocument();
+  expect(screen.getAllByText('Alpha')).toHaveLength(1);
+  expect(screen.getByText('4')).toBeInTheDocument();
+  expect(screen.queryByText('dashboard.moreItems')).toBeNull();
 });

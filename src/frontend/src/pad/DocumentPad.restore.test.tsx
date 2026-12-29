@@ -26,7 +26,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clea
 describe('DocumentPad restored revision', () => {
   it('provides a translated accessible name for the Markdown editor', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.endsWith('/backlinks')) return response({ backlinks: [] });
+      if (url.includes('/backlinks?limit=100')) return response({ backlinks: [] });
       return response({ content: 'Accessible document', updated_at: 'version-1' });
     }));
     render(<DocumentPad padId="accessible-document" />);
@@ -44,7 +44,7 @@ describe('DocumentPad restored revision', () => {
   it('retries an unsaved document after network reconnection', async () => {
     let attempts = 0;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.endsWith('/backlinks')) return response({ backlinks: [] });
+      if (url.includes('/backlinks?limit=100')) return response({ backlinks: [] });
       if (init?.method === 'PUT') {
         attempts += 1;
         if (attempts === 1) throw new Error('offline');
@@ -70,7 +70,7 @@ describe('DocumentPad restored revision', () => {
     let serverContent = 'Original document';
     const saves: Array<{ content: string; expected_updated_at: string }> = [];
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.endsWith('/backlinks')) return response({ backlinks: [] });
+      if (url.includes('/backlinks?limit=100')) return response({ backlinks: [] });
       if (init?.method === 'PUT') {
         const body = JSON.parse(String(init.body));
         saves.push(body);
@@ -97,7 +97,7 @@ describe('DocumentPad restored revision', () => {
     let serverContent = 'Original document';
     const saves: Array<{ content: string; expected_updated_at: string }> = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.endsWith('/backlinks')) return response({ backlinks: [] });
+      if (url.includes('/backlinks?limit=100')) return response({ backlinks: [] });
       if (init?.method === 'PUT') {
         const body = JSON.parse(String(init.body));
         saves.push(body);
@@ -119,7 +119,7 @@ describe('DocumentPad restored revision', () => {
     let restored = false;
     const onContentChange = vi.fn();
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.endsWith('/backlinks')) return response({ backlinks: [] });
+      if (url.includes('/backlinks?limit=100')) return response({ backlinks: [] });
       if (url.endsWith('/versions')) return response({ versions: [{ id: 'revision-1', pad_type: 'document', snapshot_reason: 'manual', created_at: '2026-10-22T12:00:00Z' }] });
       if (url.endsWith('/restore')) { restored = true; return response({ success: true }); }
       if (init?.method === 'PUT') return response({ updated_at: '2026-10-24T00:03:00Z' });
@@ -143,7 +143,7 @@ describe('DocumentPad restored revision', () => {
   });
 
   it('makes a blocked PDF popup an actionable, announced error', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => response(url.endsWith('/backlinks') ? { backlinks: [] } : { content: 'Isolated export', updated_at: '2026-10-24T00:01:00Z' })));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => response(url.includes('/backlinks?limit=100') ? { backlinks: [] } : { content: 'Isolated export', updated_at: '2026-10-24T00:01:00Z' })));
     vi.spyOn(window, 'open').mockReturnValue(null);
     render(<DocumentPad padId="isolated-export" />);
     await screen.findByDisplayValue('Isolated export');
@@ -155,7 +155,7 @@ describe('DocumentPad restored revision', () => {
     let finishRestore!: (value: Response) => void;
     const pendingRestore = new Promise<Response>(resolve => { finishRestore = resolve; });
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.endsWith('/backlinks')) return response({ backlinks: [] });
+      if (url.includes('/backlinks?limit=100')) return response({ backlinks: [] });
       if (url.endsWith('/versions')) return response({ versions: [{ id: 'revision-1', pad_type: 'document', snapshot_reason: 'manual', created_at: '2026-10-22T12:00:00Z' }] });
       if (url.endsWith('/restore')) return pendingRestore;
       return response({ content: 'Isolated document', updated_at: '2026-10-24T00:01:00Z' });
@@ -172,7 +172,7 @@ describe('DocumentPad restored revision', () => {
   });
 
   it('keeps secondary toolbar actions inline on a wide panel', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => response(url.endsWith('/backlinks') ? { backlinks: [] } : { content: 'Wide document', updated_at: 'version-1' })));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => response(url.includes('/backlinks?limit=100') ? { backlinks: [] } : { content: 'Wide document', updated_at: 'version-1' })));
     render(<DocumentPad padId="wide-document" onPresent={() => {}} />);
     await screen.findByDisplayValue('Wide document');
     expect(screen.queryByRole('button', { name: 'documentPad.moreActions' })).not.toBeInTheDocument();
@@ -186,7 +186,7 @@ describe('DocumentPad restored revision', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
       { width: 500, height: 600, top: 0, left: 0, right: 500, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect,
     );
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => response(url.endsWith('/backlinks') ? { backlinks: [] } : { content: 'Narrow document', updated_at: 'version-1' })));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => response(url.includes('/backlinks?limit=100') ? { backlinks: [] } : { content: 'Narrow document', updated_at: 'version-1' })));
     const onPresent = vi.fn();
     render(<DocumentPad padId="narrow-document" onPresent={onPresent} sourceUrl="https://example.com/source" />);
     await screen.findByDisplayValue('Narrow document');

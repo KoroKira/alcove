@@ -23,7 +23,7 @@ function response(body: unknown): Response {
 
 function stubPad(role: string | null) {
   const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
-    if (url.endsWith('/backlinks')) return response({ backlinks: [] });
+    if (url.includes('/backlinks?limit=100')) return response({ backlinks: [] });
     if (url.endsWith('/my-role')) return response({ pad_id: 'shared-pad', role });
     if (url.endsWith('/comments')) return response({ comments: [] });
     return response({ content: '# Partagé\n\nTexte du pad.', updated_at: 'version-1' });
