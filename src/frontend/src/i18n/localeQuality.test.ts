@@ -49,9 +49,9 @@ function rulesFor(locales: FlatLocales, locale: string, key: string) {
 }
 
 describe('i18n quality gate', () => {
-  it("passes on the shipped locales (2480 keys each)", () => {
+  it("passes on the shipped locales (2498 keys each)", () => {
     for (const flat of Object.values(realLocales)) {
-      expect(Object.keys(flat)).toHaveLength(2480);
+      expect(Object.keys(flat)).toHaveLength(2498);
     }
     expect(checkLocales(realLocales)).toEqual([]);
   });
