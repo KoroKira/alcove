@@ -36,3 +36,13 @@ it('validates uploads and applies only successful responses', async () => {
   await waitFor(() => expect(change).toHaveBeenCalledWith({ kind: 'auto', can_edit: true }));
   expect(request).toHaveBeenLastCalledWith('/api/pad/abc/banner', { method: 'DELETE' });
 });
+
+it('shows eight generated patterns even when the current banner is an image', () => {
+  render(<BannerMenu id="abc" title="Notes" banner={{ kind: 'custom', url: '/cover.jpg', can_edit: true }}
+    x={0} y={0} onClose={vi.fn()} />);
+  expect(screen.getByRole('menu', { name: 'banner.edit — Notes' })).toBeInTheDocument();
+  const grid = screen.getByRole('group', { name: 'banner.motifGroup' });
+  expect(grid.querySelectorAll('svg')).toHaveLength(8);
+  expect(grid.querySelector('img')).toBeNull();
+  expect(screen.getByRole('group', { name: 'banner.paletteGroup' })).toBeInTheDocument();
+});

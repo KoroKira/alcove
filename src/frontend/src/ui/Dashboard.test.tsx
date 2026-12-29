@@ -562,7 +562,7 @@ describe('card banners', () => {
     const { container } = renderDashboard([tab({ id: 'doc-1' })], true);
     await screen.findAllByText(/Le vrai texte/);
     expect(container.querySelector('.pad-banner svg')).toBeTruthy();
-    expect(screen.queryByLabelText('banner.edit')).toBeNull();
+    expect(screen.queryByLabelText(/^banner\.edit/)).toBeNull();
   });
 
   it('reflects sidebar changes while hiding read-only and demo controls', async () => {
@@ -571,11 +571,11 @@ describe('card banners', () => {
     const banner = { kind: 'custom' as const, can_edit: false, url: '/new.jpg' };
     act(() => announceBanner('doc-1', banner));
     expect(container.querySelector('.pad-banner img')).toHaveAttribute('src', '/new.jpg');
-    expect(screen.queryByLabelText('banner.edit')).toBeNull();
+    expect(screen.queryByLabelText(/^banner\.edit/)).toBeNull();
     rerender(<Dashboard tabs={currentTabs} selectedTabId="" onSelectPad={vi.fn()} onUnifiedAdd={vi.fn()}
       onClose={vi.fn()} bannerEditing={false} />);
     act(() => announceBanner('doc-1', { ...banner, can_edit: true }));
-    expect(screen.queryByLabelText('banner.edit')).toBeNull();
+    expect(screen.queryByLabelText(/^banner\.edit/)).toBeNull();
   });
 
   it('edits locally, falls back on image error and keeps focus on Escape', async () => {
@@ -587,7 +587,7 @@ describe('card banners', () => {
       return original(url);
     });
     const { container } = renderDashboard([tab()], true);
-    const trigger = (await screen.findAllByLabelText('banner.edit'))[0]!;
+    const trigger = (await screen.findAllByLabelText('banner.edit — Ma note'))[0]!;
     fireEvent.error(container.querySelector('.pad-banner img')!);
     expect(container.querySelector('.pad-banner svg')).toBeTruthy();
     trigger.focus();

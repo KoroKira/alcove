@@ -1,6 +1,8 @@
 {
   "banner": {
     "edit": "编辑横幅",
+    "motifGroup": "图案",
+    "paletteGroup": "配色方案",
     "shuffle": "随机搭配",
     "upload": "上传图片",
     "auto": "恢复自动模式",

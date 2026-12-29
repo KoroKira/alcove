@@ -1,6 +1,8 @@
 {
   "banner": {
     "edit": "Modifier la bannière",
+    "motifGroup": "Motifs",
+    "paletteGroup": "Palettes de couleurs",
     "shuffle": "Mélanger",
     "upload": "Importer une image",
     "auto": "Revenir au mode automatique",

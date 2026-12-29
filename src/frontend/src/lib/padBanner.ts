@@ -53,6 +53,11 @@ export function patternFor(id: string, title: string, options: Partial<Banner> =
   const palette = options.palette && paletteNames.includes(options.palette) ? options.palette : defaultPalette;
   const [background, ink, accent] = palettes[palette];
   const angle = random(13) - 6;
+  // Shift the whole pattern by up to half a period. Small variations in
+  // spacing keep pads with the same phase visually distinct.
+  const phase = motif === 'rayures' ? random(31) - 15
+    : motif === 'diagonales' ? random(38) - 19
+    : motif === 'vagues' ? random(14) - 7 : 0;
   // Paths in a 320 × 96 viewport. Extend stripes past the edges for rotation.
   const paths = Array.from({ length: motif === 'points' ? 32 : 12 }, (_, i) => {
     const x = (i % 8) * 44 + random(24);
@@ -65,11 +70,11 @@ export function patternFor(id: string, title: string, options: Partial<Banner> =
     switch (motif) {
       case 'arcs': return line(`M${x-r} ${y}a${r} ${r} 0 0 1 ${2*r} 0`, 5 + random(9));
       case 'points': return { d: circle(3 + random(6), Math.floor(i/8)*24 + random(15)), fill: color };
-      case 'diagonales': return line(`M${i*38-80} 125l75 -155`, r/2);
-      case 'vagues': return line(`M-20 ${i*14-30}q45 ${r} 90 0t90 0t90 0t90 0`, 3 + random(5));
+      case 'diagonales': return line(`M${i * 38 - 80 + phase + x % 9 - 4} 125l75 -155`, r/2);
+      case 'vagues': return line(`M-20 ${i * 14 - 30 + phase + y % 5 - 2}q45 ${r} 90 0t90 0t90 0t90 0`, 3 + random(5));
       case 'cercles': return { d: circle(r), fill: color };
       case 'losanges': return { d: `M${x} ${y-r}l${r} ${r} -${r} ${r} -${r} -${r}Z`, fill: color };
-      case 'rayures': return line(`M${i*31-10} -30v155`, r/2);
+      case 'rayures': return line(`M${i * 31 - 10 + phase + x % 9 - 4} -30v155`, r/2);
       case 'constellation': return line(`M${x} ${y}l${r} ${random(72)-36} 34 ${random(60)-30}${circle(3)}`, 2);
     }
   });

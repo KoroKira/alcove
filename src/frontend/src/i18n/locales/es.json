@@ -1,6 +1,8 @@
 {
   "banner": {
     "edit": "Editar portada",
+    "motifGroup": "Patrones",
+    "paletteGroup": "Paletas de colores",
     "shuffle": "Mezclar",
     "upload": "Subir imagen",
     "auto": "Volver al modo automático",

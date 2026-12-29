@@ -1,6 +1,8 @@
 {
   "banner": {
     "edit": "Banner bearbeiten",
+    "motifGroup": "Muster",
+    "paletteGroup": "Farbpaletten",
     "shuffle": "Zufällig mischen",
     "upload": "Bild hochladen",
     "auto": "Automatik wiederherstellen",

@@ -66,19 +66,19 @@ export function BannerMenu({ id, title, banner, x, y, onChange, onClose }: {
   }
 
   return createPortal(
-    <div ref={menu} className="banner-menu" role="menu" aria-label={t('banner.edit')} aria-busy={busy}
+    <div ref={menu} className="banner-menu" role="menu" aria-label={`${t('banner.edit')} — ${title}`} aria-busy={busy}
       style={{ left: `clamp(8px, ${x}px, 100vw - 304px)`, top: `clamp(8px, ${y}px, 100dvh - 448px)` }}>
       <button type="button" role="menuitem" onClick={() => save({ shuffle: true })}>{t('banner.shuffle')}</button>
-      <div className="banner-menu__grid" role="group">
+      <div className="banner-menu__grid" role="group" aria-label={t('banner.motifGroup')}>
         {motifs.map(value => (
           <button key={value} type="button" role="menuitemradio" aria-checked={value === motif}
             aria-label={t(`banner.motifs.${value}`)} title={t(`banner.motifs.${value}`)}
             onClick={() => save({ motif: value })}>
-            <PadBanner id={id} title={title} banner={{ ...banner, motif: value }} />
+            <PadBanner id={id} title={title} banner={{ kind: 'generated', motif: value, palette, seed_salt: banner.seed_salt ?? '' }} />
           </button>
         ))}
       </div>
-      <div className="banner-menu__colors" role="group">
+      <div className="banner-menu__colors" role="group" aria-label={t('banner.paletteGroup')}>
         {paletteNames.map(value => (
           <button key={value} type="button" role="menuitemradio" aria-checked={value === palette}
             aria-label={t(`banner.palettes.${value}`)} title={t(`banner.palettes.${value}`)}

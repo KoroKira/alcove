@@ -303,7 +303,7 @@
     // Skip layout/paint of off-screen cards (150 rendered at a
     // time); intrinsic size approximates thumb 80px + body.
     content-visibility: auto;
-    contain-intrinsic-size: auto 190px;
+    contain-intrinsic-size: auto 166px;
 
     &:hover {
       border-color: color-mix(in srgb, rgb(var(--card-tint)) 45%, transparent);

@@ -1,6 +1,8 @@
 {
   "banner": {
     "edit": "Edit banner",
+    "motifGroup": "Patterns",
+    "paletteGroup": "Color palettes",
     "shuffle": "Shuffle",
     "upload": "Upload image",
     "auto": "Reset to automatic",

@@ -18,6 +18,15 @@ describe('pad banner', () => {
     expect(signatures.size).toBeGreaterThan(195);
   });
 
+  it.each(motifs)('varies %s geometry independently of color, stroke width and rotation', motif => {
+    const signatures = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      const { paths } = patternFor(String(i), 'Name', { motif, palette: 'violet' });
+      signatures.add(paths.map(path => path.d).join('|'));
+    }
+    expect(signatures.size).toBeGreaterThan(195);
+  });
+
   it.each(motifs)('respects %s and every palette', motif => {
     for (const palette of paletteNames) {
       expect(patternFor('id', '', { motif, palette })).toMatchObject({ motif, palette });

@@ -892,7 +892,7 @@ const Dashboard: React.FC<Props> = ({
           {(tab.tags || []).includes('read-later') && <span className="dashboard__card-saved" title={t('dashboard.savedBadgeTitle')}><Bookmark size={13} fill="currentColor" /></span>}
         </div>
         {bannerEditing && banner?.can_edit && (
-          <button type="button" className="dashboard__banner-edit" aria-label={t('banner.edit')}
+          <button type="button" className="dashboard__banner-edit" aria-label={`${t('banner.edit')} — ${tab.title}`}
             aria-haspopup="menu" onClick={event => {
               event.stopPropagation();
               const rect = event.currentTarget.getBoundingClientRect();
