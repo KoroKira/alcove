@@ -1,6 +1,6 @@
 """Capture inbox (#501): pending-triage flag + governed suggestion agent.
 
-Revision ID: f470c0ffee026
+Revision ID: f501c0ffee501
 Revises: f469c0ffee025
 
 2026-12-29 capture inbox lot. Additive only:
@@ -36,7 +36,7 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-revision: str = "f470c0ffee026"
+revision: str = "f501c0ffee501"
 down_revision: Union[str, Sequence[str], None] = "f469c0ffee025"
 branch_labels = None
 depends_on = None
