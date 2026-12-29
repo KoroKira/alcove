@@ -1,4 +1,14 @@
 {
+  "reader": {
+    "source": "Lesequelle",
+    "document": "Zum Pad",
+    "smaller": "Schrift verkleinern",
+    "larger": "Schrift vergrößern",
+    "reset": "Anfang",
+    "syncError": "Lesestand nicht verfügbar",
+    "bookError": "EPUB fehlt oder ist unlesbar",
+    "tooLarge": "Die Datei überschreitet das Pad-Limit (2 MB nach der Kodierung)."
+  },
   "highlights": {
     "title": "Markierungen",
     "add": "Markieren",
@@ -2802,7 +2812,7 @@
     "gantt": "Gantt",
     "latex": "LaTeX",
     "database": "Datenbank",
-    "attachment": "PDF / DOCX",
+    "attachment": "PDF / DOCX / EPUB",
     "empty": "Keine passende Quelle in diesem Bereich. Eine Antwort ist nicht möglich.",
     "save": "In privatem Pad speichern",
     "open": "Pad öffnen",

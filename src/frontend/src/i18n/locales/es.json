@@ -1,4 +1,14 @@
 {
+  "reader": {
+    "source": "Fuente de lectura",
+    "document": "Volver al pad",
+    "smaller": "Reducir el texto",
+    "larger": "Ampliar el texto",
+    "reset": "Inicio",
+    "syncError": "Sincronización de lectura no disponible",
+    "bookError": "EPUB ilegible o ausente",
+    "tooLarge": "El archivo supera el límite del pad (2 MB tras la codificación)."
+  },
   "highlights": {
     "title": "Resaltados",
     "add": "Resaltar",
@@ -2802,7 +2812,7 @@
     "gantt": "Gantt",
     "latex": "LaTeX",
     "database": "Base de datos",
-    "attachment": "PDF / DOCX",
+    "attachment": "PDF / DOCX / EPUB",
     "empty": "Nada en este ámbito. No hay fuentes para responder.",
     "save": "Guardar en un pad privado",
     "open": "Abrir pad",

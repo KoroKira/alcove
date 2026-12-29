@@ -1,4 +1,14 @@
 {
+  "reader": {
+    "source": "Source de lecture",
+    "document": "Retour au pad",
+    "smaller": "Réduire le texte",
+    "larger": "Agrandir le texte",
+    "reset": "Début",
+    "syncError": "Reprise indisponible",
+    "bookError": "EPUB illisible ou absent",
+    "tooLarge": "Ce fichier dépasse la limite du pad (2 Mo après encodage)."
+  },
   "highlights": {
     "title": "Surlignages",
     "add": "Surligner",
@@ -2802,7 +2812,7 @@
     "gantt": "Gantt",
     "latex": "LaTeX",
     "database": "Base de données",
-    "attachment": "PDF / DOCX",
+    "attachment": "PDF / DOCX / EPUB",
     "empty": "Rien dans ce périmètre. Aucune source ne permet de répondre.",
     "save": "Enregistrer dans un pad privé",
     "open": "Ouvrir le pad",

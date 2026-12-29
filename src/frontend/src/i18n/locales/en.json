@@ -1,4 +1,14 @@
 {
+  "reader": {
+    "source": "Reading source",
+    "document": "Back to pad",
+    "smaller": "Decrease text size",
+    "larger": "Increase text size",
+    "reset": "Start",
+    "syncError": "Reading sync unavailable",
+    "bookError": "Unreadable or missing EPUB",
+    "tooLarge": "This file exceeds the pad limit (2 MB after encoding)."
+  },
   "highlights": {
     "title": "Highlights",
     "add": "Highlight",
@@ -2802,7 +2812,7 @@
     "gantt": "Gantt",
     "latex": "LaTeX",
     "database": "Database",
-    "attachment": "PDF or DOCX",
+    "attachment": "PDF, DOCX or EPUB",
     "empty": "Nothing in this scope. No source supports an answer.",
     "save": "Save to a private pad",
     "open": "Open pad",

@@ -1,4 +1,14 @@
 {
+  "reader": {
+    "source": "阅读来源",
+    "document": "返回文档",
+    "smaller": "缩小字号",
+    "larger": "增大字号",
+    "reset": "回到开头",
+    "syncError": "阅读进度同步不可用",
+    "bookError": "EPUB 文件不存在或无法读取",
+    "tooLarge": "文件超出文档大小限制（编码后 2 MB）。"
+  },
   "highlights": {
     "title": "高亮标记",
     "add": "高亮",
@@ -2802,7 +2812,7 @@
     "gantt": "甘特图",
     "latex": "LaTeX",
     "database": "数据库",
-    "attachment": "PDF / DOCX",
+    "attachment": "PDF / DOCX / EPUB",
     "empty": "此范围内没有来源。无法回答。",
     "save": "保存到私人笔记",
     "open": "打开笔记",
