@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Search } from 'lucide-react';
 import { CANVAS_TEMPLATES, type CanvasTemplate } from '../constants/templates';
@@ -12,6 +12,16 @@ import './TemplateGallery.scss';
 
 type Category = 'all' | 'starter' | 'canvas' | 'document' | 'mine';
 
+/** A named placeholder the starter's content uses (issue #469): declared
+ * in the template JSON, or discovered in its content with label = name. */
+export interface StarterTemplateVariable {
+  name: string;
+  label: string;
+  required: boolean;
+  default: string;
+  placeholder: string;
+}
+
 /** Starter pad from GET /api/templates (issue #57): plain-data template
  * cloned server-side into a private pad owned by the user. */
 export interface StarterTemplate {
@@ -23,13 +33,23 @@ export interface StarterTemplate {
   tags: string[];
   preview: string[];
   flashcard_count: number;
+  variables?: StarterTemplateVariable[];
+}
+
+/** Options for a starter clone with a title and/or named variables
+ * filled in (issue #469); omitted entirely for a plain one-click clone. */
+export interface CloneStarterOptions {
+  title?: string;
+  variables?: Record<string, string>;
 }
 
 interface Props {
   onCreateCanvasTemplate?: ((template: CanvasTemplate) => void) | undefined;
   onCreateDocumentTemplate?: ((template: DocumentTemplate) => void) | undefined;
   onCreateUserTemplate?: ((template: UserDocTemplate) => void) | undefined;
-  onCloneStarterTemplate?: ((template: StarterTemplate) => Promise<void>) | undefined;
+  onCloneStarterTemplate?:
+    | ((template: StarterTemplate, options?: CloneStarterOptions) => Promise<void>)
+    | undefined;
 }
 
 /**
@@ -48,6 +68,11 @@ const TemplateGallery: React.FC<Props> = ({
   const [startersError, setStartersError] = useState(false);
   const [cloningId, setCloningId] = useState<string | null>(null);
   const [cloneError, setCloneError] = useState(false);
+  const [openFormId, setOpenFormId] = useState<string | null>(null);
+  const [formTitle, setFormTitle] = useState('');
+  const [formValues, setFormValues] = useState<Record<string, string>>({});
+  const [formMissing, setFormMissing] = useState<Set<string>>(new Set());
+  const firstFieldRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,16 +86,60 @@ const TemplateGallery: React.FC<Props> = ({
     return () => { cancelled = true; };
   }, [i18n.language]);
 
-  const cloneStarter = async (tpl: StarterTemplate) => {
+  const cloneStarter = async (tpl: StarterTemplate, options?: CloneStarterOptions) => {
     if (cloningId) return;
     setCloningId(tpl.id);
     setCloneError(false);
     try {
-      await onCloneStarterTemplate?.(tpl);
+      // Omit the second argument entirely for a plain one-click clone
+      // (no variables): callers that only handle the simple case keep
+      // working unchanged.
+      if (options) await onCloneStarterTemplate?.(tpl, options);
+      else await onCloneStarterTemplate?.(tpl);
+      setOpenFormId(null);
     } catch {
       setCloneError(true);
     } finally {
       setCloningId(null);
+    }
+  };
+
+  const openStarterForm = (tpl: StarterTemplate) => {
+    setOpenFormId(tpl.id);
+    setFormTitle('');
+    setFormMissing(new Set());
+    const defaults: Record<string, string> = {};
+    for (const v of tpl.variables ?? []) defaults[v.name] = v.default;
+    setFormValues(defaults);
+  };
+
+  const closeStarterForm = () => setOpenFormId(null);
+
+  useEffect(() => {
+    if (openFormId) firstFieldRef.current?.focus();
+  }, [openFormId]);
+
+  const submitStarterForm = (tpl: StarterTemplate) => {
+    const missing = new Set(
+      (tpl.variables ?? [])
+        .filter(v => v.required && !(formValues[v.name] ?? '').trim())
+        .map(v => v.name),
+    );
+    if (missing.size > 0) {
+      setFormMissing(missing);
+      return;
+    }
+    const title = formTitle.trim();
+    const variables = Object.fromEntries(
+      Object.entries(formValues).filter(([, v]) => v.trim() !== ''),
+    );
+    void cloneStarter(tpl, { ...(title ? { title } : {}), variables });
+  };
+
+  const onStarterFormKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      closeStarterForm();
     }
   };
 
@@ -110,7 +179,9 @@ const TemplateGallery: React.FC<Props> = ({
      only; creation stays on Enter/Space. ArrowDown in the search
      field enters the grid, ArrowUp from the first row returns. */
   const galleryCards = (root: HTMLElement) =>
-    Array.from(root.querySelectorAll<HTMLButtonElement>('.tpl-gallery__card:not(:disabled)'));
+    Array.from(root.querySelectorAll<HTMLButtonElement>(
+      '.tpl-gallery__card:not(:disabled):not(.tpl-gallery__card--form)',
+    ));
   const onGalleryKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const root = e.currentTarget;
     const target = e.target as HTMLElement;
@@ -168,33 +239,80 @@ const TemplateGallery: React.FC<Props> = ({
       ) : (
         <div className="tpl-gallery__grid">
           {starterList.map(tpl => (
-            <button
-              key={tpl.id}
-              className="tpl-gallery__card"
-              disabled={cloningId !== null}
-              aria-busy={cloningId === tpl.id}
-              onClick={() => void cloneStarter(tpl)}
-            >
-              <span className="tpl-preview tpl-preview--md" aria-hidden="true">
-                {tpl.preview.slice(0, 3).map((line, i) => (
-                  <span key={i} className={i === 0 ? 'tpl-preview__line tpl-preview__line--head' : 'tpl-preview__line'}>
-                    {line}
+            openFormId === tpl.id ? (
+              <div
+                key={tpl.id}
+                className="tpl-gallery__card tpl-gallery__card--form"
+                role="group"
+                aria-label={tpl.title}
+                onKeyDown={onStarterFormKeyDown}
+              >
+                <span className="tpl-gallery__name">{tpl.title}</span>
+                <form
+                  noValidate
+                  onSubmit={e => { e.preventDefault(); submitStarterForm(tpl); }}
+                >
+                  <Input
+                    ref={firstFieldRef}
+                    label={t('templates.cloneTitleLabel')}
+                    placeholder={tpl.title}
+                    value={formTitle}
+                    onChange={e => setFormTitle(e.target.value)}
+                  />
+                  {(tpl.variables ?? []).map(v => (
+                    <Input
+                      key={v.name}
+                      label={v.required ? `${v.label} *` : v.label}
+                      required={v.required}
+                      placeholder={v.placeholder || undefined}
+                      value={formValues[v.name] ?? ''}
+                      onChange={e => setFormValues(prev => ({ ...prev, [v.name]: e.target.value }))}
+                      {...(formMissing.has(v.name) ? { error: t('templates.cloneRequiredError') } : {})}
+                    />
+                  ))}
+                  <p className="tpl-gallery__hint">{t('templates.cloneAutoHint')}</p>
+                  <span className="tpl-gallery__formActions">
+                    <Button type="button" variant="ghost" size="sm" onClick={closeStarterForm}>
+                      {t('templates.cloneCancel')}
+                    </Button>
+                    <Button type="submit" size="sm" disabled={cloningId !== null} aria-busy={cloningId === tpl.id}>
+                      {cloningId === tpl.id ? t('templates.cloning') : t('templates.cloneSubmit')}
+                    </Button>
                   </span>
-                ))}
-              </span>
-              <span className="tpl-gallery__name">{tpl.title}</span>
-              <span className="tpl-gallery__desc">{tpl.description}</span>
-              <span className="tpl-gallery__meta">
-                <Badge>{t(`templates.category_${tpl.category}`)}</Badge>
-                <Badge>{t(`templates.padType_${tpl.pad_type}`)}</Badge>
-                {tpl.flashcard_count > 0 && (
-                  <Badge>{t('templates.flashcardCount', { count: tpl.flashcard_count })}</Badge>
-                )}
-              </span>
-              <span className="tpl-gallery__clone">
-                {cloningId === tpl.id ? t('templates.cloning') : t('templates.clone')}
-              </span>
-            </button>
+                </form>
+              </div>
+            ) : (
+              <button
+                key={tpl.id}
+                className="tpl-gallery__card"
+                disabled={cloningId !== null}
+                aria-busy={cloningId === tpl.id}
+                onClick={() => {
+                  if ((tpl.variables ?? []).length > 0) openStarterForm(tpl);
+                  else void cloneStarter(tpl);
+                }}
+              >
+                <span className="tpl-preview tpl-preview--md" aria-hidden="true">
+                  {tpl.preview.slice(0, 3).map((line, i) => (
+                    <span key={i} className={i === 0 ? 'tpl-preview__line tpl-preview__line--head' : 'tpl-preview__line'}>
+                      {line}
+                    </span>
+                  ))}
+                </span>
+                <span className="tpl-gallery__name">{tpl.title}</span>
+                <span className="tpl-gallery__desc">{tpl.description}</span>
+                <span className="tpl-gallery__meta">
+                  <Badge>{t(`templates.category_${tpl.category}`)}</Badge>
+                  <Badge>{t(`templates.padType_${tpl.pad_type}`)}</Badge>
+                  {tpl.flashcard_count > 0 && (
+                    <Badge>{t('templates.flashcardCount', { count: tpl.flashcard_count })}</Badge>
+                  )}
+                </span>
+                <span className="tpl-gallery__clone">
+                  {cloningId === tpl.id ? t('templates.cloning') : t('templates.clone')}
+                </span>
+              </button>
+            )
           ))}
         </div>
       ),

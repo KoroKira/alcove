@@ -1,4 +1,4 @@
-"""Starter-pad template gallery API (issue #57).
+"""Starter-pad template gallery API (issue #57, variables #469).
 
 - ``GET  /api/templates?locale=fr``        gallery listing (metadata +
   real-content preview lines; the full template data stays server-side)
@@ -7,6 +7,15 @@
   Template flashcards land in the caller's FSRS queue, provenance = the
   cloned pad. Demo/read-only mode blocks the POST at the middleware
   boundary like every other write (services/demo_mode.py).
+
+Clone body (#469, all optional): ``title`` names the created pad
+(falls back to the template's own localized title), ``variables`` fills
+in the template's named placeholders (built-ins ``date``/``heure``/
+``titre`` are always computed server-side, see
+``services/template_gallery.py``). A missing *required* declared
+variable is rejected with 422 before any pad is created; any
+placeholder left unresolved (no value, no default) is reported back in
+``unresolved_variables`` rather than failing the clone.
 """
 
 from __future__ import annotations
@@ -15,7 +24,7 @@ import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.database import get_session
@@ -27,11 +36,16 @@ from routers.pad_save import save_active_pad
 from services import fsrs
 from services.i18n import resolve_locale
 from services.template_gallery import (
+    VARIABLE_NAME_RE,
+    public_variables,
     get_template,
     load_templates,
     localized_flashcards,
+    localized_title,
     materialize,
     public_template,
+    resolve_substitution_values,
+    substitute_template_variables,
 )
 from services.webhooks import schedule_pad_event
 
@@ -39,14 +53,43 @@ logger = logging.getLogger(__name__)
 
 templates_router = APIRouter(prefix="/api/templates", tags=["templates"])
 
+MAX_VARIABLES = 50
+MAX_VARIABLE_VALUE_LENGTH = 1000
+
 
 class CloneTemplateRequest(BaseModel):
     locale: str = Field(default="fr", max_length=12)
+    title: Optional[str] = Field(default=None, max_length=200)
+    variables: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("title")
+    @classmethod
+    def _strip_title(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped or None
+
+    @field_validator("variables")
+    @classmethod
+    def _check_variables(cls, value: dict[str, str]) -> dict[str, str]:
+        if len(value) > MAX_VARIABLES:
+            raise ValueError(f"too many variables (max {MAX_VARIABLES})")
+        for name, text in value.items():
+            if not VARIABLE_NAME_RE.match(name):
+                raise ValueError(f"invalid variable name: {name!r}")
+            if len(text) > MAX_VARIABLE_VALUE_LENGTH:
+                raise ValueError(
+                    f"variable {name!r} value too long "
+                    f"(max {MAX_VARIABLE_VALUE_LENGTH} characters)"
+                )
+        return value
 
 
 class CloneTemplateResponse(BaseModel):
     template_id: str
     flashcards_created: int
+    unresolved_variables: list[str]
     pad: PadDict
 
 
@@ -70,10 +113,24 @@ async def clone_template(
     tpl = get_template(template_id)
     if tpl is None:
         raise HTTPException(status_code=404, detail="Template not found")
-    locale = resolve_locale(body.locale if body else None)
-    meta = public_template(tpl, locale)
+    body = body or CloneTemplateRequest()
+    locale = resolve_locale(body.locale)
 
-    data = stamp_schema_version(materialize(tpl, locale))
+    missing = [
+        decl["name"] for decl in tpl.get("variables", []) or []
+        if decl.get("required") and not body.variables.get(decl["name"], "").strip()
+    ]
+    if missing:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Missing required variable(s): {', '.join(missing)}",
+        )
+
+    resolved_title = (body.title or localized_title(tpl, locale))[:200] or template_id
+
+    data = stamp_schema_version(
+        materialize(tpl, locale, variables=body.variables, title=resolved_title)
+    )
     warnings = validate_pad_data(tpl["pad_type"], data)
     if warnings:
         # Shipped templates are test-validated; a warning here means a
@@ -85,7 +142,7 @@ async def clone_template(
     pad = await Pad.create(
         session=session,
         owner_id=user.id,
-        display_name=meta["title"][:200] or template_id,
+        display_name=resolved_title,
         created_via="session",
     )
     pad.pad_type = tpl["pad_type"]
@@ -99,16 +156,29 @@ async def clone_template(
     pad.whitelist = []
     await save_active_pad(pad, session)
 
+    values = resolve_substitution_values(
+        tpl, locale, variables=body.variables, title=resolved_title
+    )
+    # Unresolved = placeholders the template uses with no supplied value
+    # and no default. Computed from the template, not by rescanning the
+    # materialized content: a supplied value that literally contains
+    # e.g. "{{foo}}" is user text, not an unresolved placeholder.
+    unresolved = sorted(
+        var["name"] for var in public_variables(tpl, locale)
+        if var["name"] not in values
+    )
     flashcards_created = 0
     for card in localized_flashcards(tpl, locale):
+        question = substitute_template_variables(card["question"], values).strip()
+        answer = substitute_template_variables(card["answer"], values).strip()
         session.add(FlashcardStore(
             owner_id=user.id,
             pad_id=pad.id,
             pad_title=pad.display_name[:200],
-            question=card["question"].strip(),
-            answer=card["answer"].strip(),
+            question=question,
+            answer=answer,
             origin="import",
-            dedupe_key=dedupe_key(card["question"], pad.id),
+            dedupe_key=dedupe_key(question, pad.id),
             due_day=fsrs.today(),
             stability=0.0,
             difficulty=0.0,
@@ -125,5 +195,6 @@ async def clone_template(
     return CloneTemplateResponse(
         template_id=template_id,
         flashcards_created=flashcards_created,
+        unresolved_variables=unresolved,
         pad=pad.to_dict(),
     )
