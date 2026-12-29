@@ -1014,6 +1014,8 @@ async def list_pad_index(
     folder: Optional[str] = None,
     pad_type: Optional[str] = None,
     tag: Optional[str] = None,
+    tags: Optional[str] = None,
+    tags_match: str = "any",
     status: Optional[str] = None,
     title_query: Optional[str] = None,
     title_exact: Optional[str] = None,
@@ -1032,6 +1034,10 @@ async def list_pad_index(
     filters (folder incl. ``__none``, type, tag, saved/empty/
     ready, title substring/exact, explicit ids) evaluated in SQL.
     ``with_total=1`` adds the filtered total (one aggregate).
+
+    ``tags`` (#491, comma-separated, at most 20) narrows further on
+    top of the legacy single-``tag`` filter; ``tags_match`` picks
+    ``any`` (at least one, default) or ``all`` (every one) of them.
     """
     from application.pads import PadQueryService
 
@@ -1043,6 +1049,15 @@ async def list_pad_index(
         "verified", "expired", "needs_review"
     ):
         raise HTTPException(400, "Invalid verification filter")
+    if tags_match not in ("any", "all"):
+        raise HTTPException(400, "tags_match must be 'any' or 'all'")
+    tag_list = None
+    if tags is not None:
+        tag_list = [t.strip().lstrip("#")[:50] for t in tags.split(",") if t.strip()]
+        if not tag_list:
+            tag_list = None
+        elif len(tag_list) > 20:
+            raise HTTPException(422, "Too many tags (max 20)")
     pad_ids = None
     if ids is not None:
         pad_ids = []
@@ -1069,6 +1084,8 @@ async def list_pad_index(
         folder=folder,
         pad_type=pad_type,
         tag=tag,
+        tags=tag_list,
+        tags_match=tags_match,
         status=status,
         title_query=title_query,
         title_exact=title_exact,

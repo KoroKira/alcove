@@ -421,6 +421,31 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "fr": "tags doit être une liste de 20 éléments au plus",
         "es": "tags debe ser una lista de 20 elementos como máximo",
     },
+    # Tag control (#491)
+    "Tag merge operation not found": {
+        "fr": "Opération de fusion de tags introuvable",
+        "es": "Operación de fusión de etiquetas no encontrada",
+    },
+    "Tag rule not found": {
+        "fr": "Règle de tag introuvable",
+        "es": "Regla de etiqueta no encontrada",
+    },
+    "Too many tags (max 20)": {
+        "fr": "Trop de tags (20 maximum)",
+        "es": "Demasiadas etiquetas (máximo 20)",
+    },
+    "match_value must be a non-empty string": {
+        "fr": "match_value doit être une chaîne non vide",
+        "es": "match_value debe ser una cadena no vacía",
+    },
+    "source_tag and target_tag must differ": {
+        "fr": "source_tag et target_tag doivent être différents",
+        "es": "source_tag y target_tag deben ser diferentes",
+    },
+    "tags_match must be 'any' or 'all'": {
+        "fr": "tags_match doit valoir 'any' ou 'all'",
+        "es": "tags_match debe ser 'any' o 'all'",
+    },
     "theme must be 'light', 'dark', or null": {
         "fr": "theme doit valoir 'light', 'dark' ou null",
         "es": "theme debe ser 'light', 'dark' o nulo",
@@ -1036,6 +1061,27 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
     (re.compile(r"(?s)^slug must be one of (.+)$"), {
         "fr": r"slug doit être l'un de \g<1>",
         "es": r"slug debe ser uno de \g<1>",
+    }),
+    # Tag control (#491)
+    (re.compile(r"(?s)^(.+) must be a non-empty string of at most (.+) characters$"), {
+        "fr": r"\g<1> doit être une chaîne non vide d'au plus \g<2> caractères",
+        "es": r"\g<1> debe ser una cadena no vacía de como máximo \g<2> caracteres",
+    }),
+    (re.compile(r"(?s)^'(.+)' is reserved and cannot be used as (.+)$"), {
+        "fr": r"'\g<1>' est réservé et ne peut pas être utilisé comme \g<2>",
+        "es": r"'\g<1>' está reservado y no se puede usar como \g<2>",
+    }),
+    (re.compile(r"(?s)^At most (.+) favorite tags are kept; unpin one first$"), {
+        "fr": r"\g<1> tags favoris au plus sont conservés ; désépingle-en un d'abord",
+        "es": r"Como máximo \g<1> etiquetas favoritas se conservan; primero quita una",
+    }),
+    (re.compile(r"(?s)^At most (.+) rules are kept per user$"), {
+        "fr": r"\g<1> règles au plus sont conservées par utilisateur",
+        "es": r"Como máximo \g<1> reglas se conservan por usuario",
+    }),
+    (re.compile(r"(?s)^match_type must be one of (.+)$"), {
+        "fr": r"match_type doit être l'un de \g<1>",
+        "es": r"match_type debe ser uno de \g<1>",
     }),
     (re.compile(r"(?s)^Encodage de réponse non géré : (.+)$"), {
         "en": r"Unsupported response encoding: \g<1>",

@@ -1253,6 +1253,8 @@ class PadQueryService:
         folder=None,
         pad_type=None,
         tag=None,
+        tags=None,
+        tags_match="any",
         status=None,
         title_query=None,
         title_exact=None,
@@ -1274,6 +1276,16 @@ class PadQueryService:
             conditions.append(not_sync_block_condition())
         if tag is not None:
             conditions.append(PadStore.tags.any(tag))
+        if tags:
+            if tags_match not in ("any", "all"):
+                raise ValueError("tags_match must be 'any' or 'all'")
+            # #491: any = at least one of the listed tags, all = every
+            # one of them. Both evaluate on the materialised tags
+            # column (GIN-indexed), never in Python.
+            if tags_match == "all":
+                conditions.append(and_(*(PadStore.tags.any(t) for t in tags)))
+            else:
+                conditions.append(or_(*(PadStore.tags.any(t) for t in tags)))
         if status == "saved":
             conditions.append(PadStore.tags.any("read-later"))
         elif status == "empty":
@@ -1425,6 +1437,8 @@ class PadQueryService:
         folder: Optional[str] = None,
         pad_type: Optional[str] = None,
         tag: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+        tags_match: str = "any",
         status: Optional[str] = None,
         title_query: Optional[str] = None,
         title_exact: Optional[str] = None,
@@ -1460,8 +1474,8 @@ class PadQueryService:
         keys, directions = self._page_sort(sort)
         filters = self._page_filters(
             workspace_id=workspace_id, folder=folder, pad_type=pad_type,
-            tag=tag, status=status, title_query=title_query,
-            title_exact=title_exact, pad_ids=pad_ids,
+            tag=tag, tags=tags, tags_match=tags_match, status=status,
+            title_query=title_query, title_exact=title_exact, pad_ids=pad_ids,
         )
         def branch(condition, window, join=None):
             stmt = (
