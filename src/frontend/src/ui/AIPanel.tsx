@@ -16,7 +16,7 @@ import { saveChatPad } from '../lib/saveChatPad';
 import { type ChatScope, indexAll, indexPad, agenticRagChat } from '../lib/rag';
 import { Message, filterThinkBlocks, renderChatContent, newAiProvenance, serializeMessageForPersistence, aiProvenanceMarkdown, aiOutputProvenanceMarkdown, type AiProvenance } from '../lib/chatTypes';
 import { markMessageReviewed } from '../lib/aiReview';
-import { getActivePersonaInstructions } from '../lib/personas';
+import { getActivePersona } from '../lib/personas';
 import { createChunkCoalescer } from '../lib/streamCoalesce';
 import ChatMessage from './ChatMessage';
 import { AiInteractionNotice, AiOutputMark, AiProvenanceLine } from './AiTransparency';
@@ -606,7 +606,13 @@ export default function AIPanel({
     setRagMessages(prev => [...prev, { role: 'user', content: q }]);
     setRagStreaming(true);
     const scope = Object.keys(filters).length ? { filters, empty: t('chatFilters.empty') } : undefined;
-    const provenance = { ...newAiProvenance(model), ...(scope ? { filters } : {}) };
+    // Active persona stamped onto the provenance (#504) so it stays
+    // visible after reload and travels into the saved pad (#492).
+    const persona = getActivePersona();
+    const provenance = {
+      ...newAiProvenance(model), ...(scope ? { filters } : {}),
+      personaId: persona.id, personaName: persona.name,
+    };
     setRagMessages(prev => [...prev, {
       role: 'assistant', content: '', sources: [], subqueries: [], followups: [], provenance,
     }]);
@@ -639,7 +645,7 @@ export default function AIPanel({
         onSources: (items) => patchLast({ sources: items }),
         onChunk: (chunk) => coalescer.push(chunk),
         onFollowups: (items) => patchLast({ followups: items }),
-      }, { lang, ...(scope ? { scope } : {}), personaInstructions: getActivePersonaInstructions() });
+      }, { lang, ...(scope ? { scope } : {}), personaInstructions: persona.instructions });
       coalescer.flushNow();
       patchLast({ provenance: { ...provenance, generatedAt: new Date().toISOString() } });
     } catch (e) {

@@ -5,7 +5,8 @@
  * - AiInteractionNotice: always-visible banner saying the user is talking
  *   to an AI, which model answers, and that answers must be reviewed.
  * - AiProvenanceLine: per-answer marking under each assistant message —
- *   generated-by-AI label, model/provider, timestamp, cited-source count,
+ *   generated-by-AI label, model/provider, timestamp, active persona
+ *   (#504, defaults to "Default" when unrecorded), cited-source count,
  *   generation id and the traceable human-review state when known, with
  *   a mark/unmark action when the caller can persist it.
  * - AiOutputMark: the same discreet line for non-chat generated outputs.
@@ -53,6 +54,11 @@ function provenanceParts(
   }
   const when = formatWhen(prov?.generatedAt, language);
   if (when) parts.push(when);
+  // Persona (#504): only stated when actually recorded — most non-chat
+  // generated outputs (flashcards, quiz, suggested tags…) never set one,
+  // so inferring "Default" here would claim knowledge the client doesn't
+  // have, unlike the chat-specific AiProvenanceLine below.
+  if (prov?.personaName) parts.push(t('ai.provenancePersona', { persona: prov.personaName }));
   if (prov?.generationId) {
     parts.push(t('ai.provenanceId', { id: prov.generationId.slice(0, 8) }));
   }
@@ -92,6 +98,9 @@ export function AiProvenanceLine({ msg, onMarkReviewed }: {
   }
   const when = formatWhen(prov?.generatedAt, i18n.language);
   if (when) parts.push(when);
+  // Persona used for this answer (#504), visible in the conversation
+  // itself: absent personaName = the Default persona (no addendum).
+  if (prov) parts.push(t('ai.provenancePersona', { persona: prov.personaName || t('ai.personaDefaultName') }));
   if (msg.sources && msg.sources.length > 0) {
     parts.push(t('ai.provenanceSources', { count: msg.sources.length }));
   }
