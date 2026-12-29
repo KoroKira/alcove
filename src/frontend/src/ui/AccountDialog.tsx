@@ -6,6 +6,7 @@ import { useGravatarUrl } from "../lib/gravatar";
 import "./AccountDialog.scss";
 import McpConnections from './McpConnections';
 import Webhooks from './Webhooks';
+import Sources from './Sources';
 
 // Hooks
 import { useAuthStatus } from "../hooks/useAuthStatus";
@@ -48,6 +49,7 @@ const AccountDialog: React.FC<AccountDialogProps> = ({
       )}
       {profile && !isLoading && !isError && <McpConnections />}
       {profile && !isLoading && !isError && <Webhooks />}
+      {profile && !isLoading && !isError && <Sources />}
       
       {profile && !isLoading && !isError && (
         <div className="account-dialog__profile">
