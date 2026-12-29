@@ -263,3 +263,63 @@ describe('filtered chat #492', () => {
     expect(streamLocalOllamaChat).toHaveBeenCalledOnce();
   });
 });
+
+// #504: a persona's instructions are an addendum appended to the system
+// prompt, never a way to change what the sourced chat (#467/#492) returns
+// as citations, nor to bypass the deterministic no-source refusal. Same
+// dummy question, Default persona vs Socratic Tutor persona — required
+// proof from the issue.
+describe('personas #504 — never widen scope, fabricate a source, or skip the refusal', () => {
+  afterEach(restoreRagTestMocks);
+
+  const SOCRATIC_INSTRUCTIONS =
+    "Ne donne jamais la réponse directement, pose des questions pour guider l'utilisateur.";
+  const scope = { filters: { tag: 'Lab' }, empty: 'Aucune source dans ce périmètre.' };
+  const question = 'Quel est le code ?';
+
+  it('returns identical citations for the same dummy question under Default and Socratic Tutor', async () => {
+    const citationPayload = { status: 'ok', citations: [
+      { n: 1, pad_id: 'p1', pad_name: 'Lab', excerpt: 'Code 4213', coverage: 1 },
+    ] };
+    // A Response body can only be read once: a fresh one each call, not
+    // mockResolvedValue's single shared instance, since this runs twice.
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(citationPayload));
+
+    const defaultSources: unknown[] = [];
+    await agenticRagChat('local', question, { onSources: items => defaultSources.push(items), onChunk: vi.fn() },
+      { scope, personaInstructions: '' });
+
+    const socraticSources: unknown[] = [];
+    await agenticRagChat('local', question, { onSources: items => socraticSources.push(items), onChunk: vi.fn() },
+      { scope, personaInstructions: SOCRATIC_INSTRUCTIONS });
+
+    expect(socraticSources).toEqual(defaultSources);
+    expect(defaultSources).toEqual([[expect.objectContaining({ n: 1, pad_id: 'p1', chunk_text: 'Code 4213' })]]);
+
+    // The persona addendum does reach the system prompt (so the model can
+    // apply its style), but strictly before — never instead of — the
+    // sourcing/citation rules, which still name the same numbered source.
+    const lastCall = vi.mocked(streamLocalOllamaChat).mock.calls.at(-1)!;
+    const system = lastCall[1][0]!.content;
+    expect(system).toContain(SOCRATIC_INSTRUCTIONS);
+    expect(system).toContain('EXCLUSIVEMENT sur les sections EXTRAIT');
+    expect(system.indexOf(SOCRATIC_INSTRUCTIONS)).toBeLessThan(system.indexOf('EXCLUSIVEMENT sur les sections EXTRAIT'));
+  });
+
+  it('refuses identically with no source under Default and Socratic Tutor, without ever calling the model', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => Response.json({ status: 'insufficient', citations: [] }));
+
+    const defaultChunks: string[] = [];
+    await agenticRagChat('local', question, { onChunk: c => defaultChunks.push(c) },
+      { scope, personaInstructions: '' });
+
+    const socraticChunks: string[] = [];
+    await agenticRagChat('local', question, { onChunk: c => socraticChunks.push(c) },
+      { scope, personaInstructions: SOCRATIC_INSTRUCTIONS });
+
+    expect(socraticChunks).toEqual(defaultChunks);
+    expect(defaultChunks).toEqual([scope.empty]);
+    expect(streamLocalOllamaChat).not.toHaveBeenCalled();
+  });
+});

@@ -61,7 +61,7 @@ PAD_COLS = (
     "whitelist JSON, theme VARCHAR, is_scratch BOOLEAN, pad_type VARCHAR, "
     "tags JSON, folder VARCHAR, thumbnail_url TEXT, source_url TEXT, "
     "source_type VARCHAR, source_author VARCHAR, source_transform VARCHAR, "
-    "ingested_at DATETIME, created_via VARCHAR(20), preview_prefix TEXT, preview_image_md TEXT, preview_image_html TEXT, preview_computed BOOLEAN, wikilinks TEXT, wikilinks_computed BOOLEAN, content_terms TEXT, content_terms_computed BOOLEAN, deleted_at DATETIME, workspace_id CHAR(32), verified_by_id CHAR(32), verified_by_name VARCHAR, verified_at DATETIME, verification_expires_at DATETIME, verified_version_id CHAR(32), verification_stale_at DATETIME"
+    "ingested_at DATETIME, created_via VARCHAR(20), preview_prefix TEXT, preview_image_md TEXT, preview_image_html TEXT, preview_computed BOOLEAN, wikilinks TEXT, wikilinks_computed BOOLEAN, content_terms TEXT, content_terms_computed BOOLEAN, deleted_at DATETIME, workspace_id CHAR(32), verified_by_id CHAR(32), verified_by_name VARCHAR, verified_at DATETIME, verification_expires_at DATETIME, verified_version_id CHAR(32), verification_stale_at DATETIME, inbox_captured BOOLEAN, inbox_triaged_at DATETIME, inbox_proposal_id CHAR(32)"
 )
 
 

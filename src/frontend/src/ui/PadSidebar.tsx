@@ -44,6 +44,8 @@ import {
   Settings,
   Archive,
   Globe,
+  Sparkles,
+  Inbox,
 } from 'lucide-react';
 import { LANGUAGES, normalizeLang, preloadLanguage, setLanguage, type LangCode } from '../i18n';
 import { useDueFlashcards } from '../hooks/useDueFlashcards';
@@ -150,6 +152,10 @@ interface PadSidebarProps {
   onReviewDashboard?: (() => void) | undefined;
   onLibraryHealth?: (() => void) | undefined;
   onTagControl?: (() => void) | undefined;
+  /** #498: opens the per-folder concept graph panel for this folder
+      (opt-in, hide gesture, explainable passages). */
+  onFolderConcepts?: ((folder: string) => void) | undefined;
+  onCaptureInbox?: (() => void) | undefined;
   onNewLatex?: (() => void) | undefined;
 }
 
@@ -217,6 +223,8 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   onReviewDashboard,
   onLibraryHealth,
   onTagControl,
+  onFolderConcepts,
+  onCaptureInbox,
 }) => {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
@@ -1103,6 +1111,15 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                     <Share2 size={12} aria-hidden="true" />
                     <span className="pad-sidebar__folder-share-label" aria-hidden="true">{t('workspaces.settings.shareShort')}</span>
                   </IconButton>
+                  {onFolderConcepts && isOwnFolder && (
+                    <IconButton
+                      size="sm"
+                      label={t('sidebar.folderConcepts', { folder: row.folder })}
+                      onClick={() => onFolderConcepts(row.folder)}
+                    >
+                      <Sparkles size={12} />
+                    </IconButton>
+                  )}
                   {onRenameFolder && isOwnFolder && (
                     <IconButton
                       size="sm"
@@ -1279,6 +1296,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           {onReviewDashboard && <button role="menuitem" onClick={() => { onReviewDashboard(); setToolsOpen(false); }}><GraduationCap size={15} />{t('sidebar.review')}</button>}
           {onLibraryHealth && <button role="menuitem" onClick={() => { onLibraryHealth(); setToolsOpen(false); }}><Copy size={15} />{t('sidebar.libraryHealth')}</button>}
           {onTagControl && <button role="menuitem" onClick={() => { onTagControl(); setToolsOpen(false); }}><Hash size={15} />{t('sidebar.tagControl')}</button>}
+          {onCaptureInbox && <button role="menuitem" onClick={() => { onCaptureInbox(); setToolsOpen(false); }}><Inbox size={15} />{t('sidebar.captureInbox')}</button>}
           <button
             role="menuitem"
             aria-expanded={languageOpen}

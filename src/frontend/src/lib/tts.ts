@@ -28,6 +28,10 @@ let chunks: string[] = [];
 let chunkIndex = 0;
 let currentLang = 'fr';
 let rate = 1;
+let generation = 0;
+let finished: (() => void) | undefined;
+let failed: (() => void) | undefined;
+let voice: SpeechSynthesisVoice | undefined;
 
 function progress(): TTSProgress {
   return { chunk: currentState === 'idle' ? 0 : chunkIndex + 1, total: chunks.length, rate };
@@ -88,7 +92,7 @@ export function chunkForSpeech(text: string, maxLen = 180): string[] {
   for (const raw of sentences) {
     let sentence = raw.trim();
     while (sentence.length > maxLen) {
-      const cut = Math.max(sentence.lastIndexOf(', ', maxLen), sentence.lastIndexOf(' ', maxLen));
+      const cut = Math.max(sentence.lastIndexOf(', ', maxLen - 1), sentence.lastIndexOf(' ', maxLen));
       const at = cut > 40 ? cut + 1 : maxLen;
       flush();
       out.push(sentence.slice(0, at).trim());
@@ -101,47 +105,59 @@ export function chunkForSpeech(text: string, maxLen = 180): string[] {
   return out.filter(Boolean);
 }
 
-function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
-  const voices = window.speechSynthesis.getVoices();
-  const prefix = lang.slice(0, 2);
-  const matching = voices.filter(v => v.lang.toLowerCase().startsWith(prefix));
-  return matching.find(v => v.localService) ?? matching[0] ?? voices[0];
+export function localVoice(lang: string) {
+  return window.speechSynthesis.getVoices().find(v =>
+    v.localService && v.lang.slice(0, 2).toLowerCase() === lang.slice(0, 2).toLowerCase());
 }
 
 function speakChunk(index: number): void {
   const text = chunks[index];
   if (text === undefined) {
-    chunks = [];
-    chunkIndex = 0;
-    setState('idle');
+    const done = finished;
+    stopTTS();
+    done?.();
     return;
   }
   chunkIndex = index;
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = ({ fr: 'fr-FR', en: 'en-US', de: 'de-DE', es: 'es-ES', zh: 'zh-CN' } as Record<string, string>)[currentLang.slice(0, 2)] ?? 'fr-FR';
-  const voice = pickVoice(utterance.lang);
+  const token = ++generation;
   if (voice) utterance.voice = voice;
   utterance.rate = rate;
-  utterance.onstart = () => setState('playing');
-  const advance = () => {
-    if (chunks[index] === text && currentState !== 'idle') speakChunk(index + 1);
+  utterance.onend = () => {
+    if (token === generation) speakChunk(index + 1);
   };
-  utterance.onend = advance;
-  utterance.onerror = advance;
+  utterance.onerror = () => {
+    if (token !== generation) return;
+    const error = failed;
+    stopTTS();
+    error?.();
+  };
   window.speechSynthesis.speak(utterance);
   notify();
 }
 
 /** Start reading `text` aloud. Cancels any utterance already in progress. */
-export function speak(text: string, lang = 'fr'): void {
-  if (!isTTSSupported()) return;
+export function speak(text: string, lang = 'fr', options: {
+  start?: number;
+  done?: () => void;
+  error?: () => void;
+  voice?: SpeechSynthesisVoice;
+} = {}): boolean {
+  if (!isTTSSupported()) return false;
+  const local = options.voice ?? localVoice(lang);
   const next = chunkForSpeech(text);
-  if (!next.length) return;
-  window.speechSynthesis.cancel();
+  if (!local || !next.length) return false;
+  stopTTS();
+  voice = local;
+  finished = options.done;
+  failed = options.error;
   chunks = next;
   currentLang = lang;
-  setState('playing');
-  speakChunk(0);
+  currentState = 'playing';
+  window.speechSynthesis.resume();
+  speakChunk((options.start ?? 0) < next.length ? options.start ?? 0 : 0);
+  return true;
 }
 
 export function pauseTTS(): void {
@@ -158,6 +174,8 @@ export function resumeTTS(): void {
 
 export function stopTTS(): void {
   if (!isTTSSupported()) return;
+  ++generation;
+  finished = failed = undefined;
   chunks = [];
   chunkIndex = 0;
   window.speechSynthesis.cancel();
@@ -174,6 +192,7 @@ export function setTTSRate(next: number): void {
   }
   const wasPaused = currentState === 'paused';
   const index = chunkIndex;
+  ++generation;
   window.speechSynthesis.cancel();
   setState('playing');
   speakChunk(index);

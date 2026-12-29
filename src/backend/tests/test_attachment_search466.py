@@ -408,3 +408,117 @@ def test_migration_f98c_idempotent_sqlite():
             mig.downgrade()
             assert "pad_attachment_chunks" not in inspect(conn).get_table_names(
                 schema="pad_ws")
+
+
+def epub499(extra=None, chapter=None):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        archive.writestr("META-INF/container.xml", '<container><rootfile full-path="OPS/book.opf"/></container>')
+        archive.writestr("OPS/book.opf", '''<package><manifest>
+            <item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>
+            <item id="b" href="b.xhtml" media-type="application/xhtml+xml"/>
+            </manifest><spine><itemref idref="b"/><itemref idref="a"/></spine></package>''')
+        archive.writestr("OPS/a.xhtml", chapter or '<html><body><h1>Voyage</h1><p>Zanzibar</p><script>hidden</script></body></html>')
+        archive.writestr("OPS/b.xhtml", '<html><body>Intro</body></html>')
+        if extra:
+            archive.writestr(extra, "unsafe")
+    return out.getvalue()
+
+
+def test_epub_bounds_and_hostile_xml(monkeypatch):
+    from services import epub
+
+    def extract(raw):
+        return att.extract_sections(att.AttachmentSource("a.epub", att.EPUB_MIME, raw, "dummy"))
+
+    assert not extract(epub499("../evil"))
+    assert not extract(epub499(chapter='<!DOCTYPE x [<!ENTITY x SYSTEM "file:///dummy">]><body>&x;</body>'))
+    assert not extract(b"PK\x03\x04broken")
+    assert not extract(b"x" * (att.MAX_ATTACHMENT_BYTES + 1))
+    monkeypatch.setattr(epub, "MAX_SECTIONS", 1)
+    assert len(extract(epub499())) == 1
+    monkeypatch.setattr(att, "MAX_CHARS_PER_ATTACHMENT", 3)
+    assert extract(epub499())[0].text == "Int"
+    monkeypatch.setattr(epub, "MAX_EXPANDED", 20)
+    assert not extract(epub499())
+
+
+def test_reader_epub_rights_and_resume(factory, monkeypatch):
+    from types import SimpleNamespace
+    from fastapi import HTTPException, Response
+    from cache import RedisClient
+    import importlib
+    from services.sourced_answer import sourced_answer
+    from services.chat_filters import ChatFilters
+    module = importlib.import_module("routers.pad_router")
+
+    class Store(dict):
+        async def mget(self, *keys):
+            return [self.get(k) for k in keys]
+
+        async def mset(self, values):
+            self.update(values)
+
+    store = Store()
+
+    async def get_store():
+        return store
+
+    monkeypatch.setattr(RedisClient, "get_instance", get_store)
+
+    async def scenario():
+        pid = await add_pad(factory, content=f"[book.epub]({data_uri(att.EPUB_MIME, epub499())})")
+        await grant(factory, pid, VIEWER)
+        await att.index_pad_attachments(pid, session_factory=factory)
+        async with factory() as session:
+            hits = await att.search_attachments(session, VIEWER, "zanzibar")
+            assert hits[0]["section"] == "2 · Voyage"
+            assert "hidden" not in hits[0]["excerpt"]
+            answer = await sourced_answer(session, OWNER, "zanzibar", filters=ChatFilters(kind="attachment"))
+            assert answer["citations"][0]["section"] == "2 · Voyage"
+            assert not await att.search_attachments(session, STRANGER, "zanzibar")
+            for target in (pid, uuid4()):
+                with pytest.raises(HTTPException) as exc:
+                    await module._reader_access(target, Response(), SimpleNamespace(id=STRANGER), session)
+                assert (exc.value.status_code, exc.value.detail) == (404, "Not found")
+            for uid in (OWNER, VIEWER):
+                assert await module._reader_access(pid, Response(), SimpleNamespace(id=uid), session) == uid
+            books = await module.reader_epub(pid, "", VIEWER, session)
+            key = books[0]["key"]
+            assert (await module.reader_epub(pid, key, VIEWER, session))[1].section == "2 · Voyage"
+            for uid, block, size in [(OWNER, 1, 24), (VIEWER, 0, 14)]:
+                await module.save_reader_position(pid, module.ReaderPosition(
+                    block=block, fraction=.37, book=key, size=size), uid)
+            saved = await module.reader_position(pid, OWNER)
+            assert (saved.block, saved.fraction, saved.size, saved.book) == (1, .37, 24, key)
+            assert (await module.reader_position(pid, VIEWER)).size == 14
+            await module.save_reader_position(pid, module.ReaderPosition(), OWNER)
+            assert (await module.reader_position(pid, OWNER)).model_dump() == dict(block=0, fraction=0, size=24, book="")
+    run(scenario())
+
+def test_reader_http_stranger_indistinguishable_from_missing(factory, monkeypatch):
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+    from routers.pad_router import pad_router, require_auth, get_session
+    from cache import RedisClient
+
+    async def forbidden():
+        pytest.fail("No bookmark access before authorization")
+
+    monkeypatch.setattr(RedisClient, "get_instance", forbidden)
+    app = FastAPI()
+    app.include_router(pad_router)
+    app.dependency_overrides[require_auth] = lambda: SimpleNamespace(id=STRANGER)
+
+    async def scenario():
+        pid = await add_pad(factory, content=f"[secret.epub]({data_uri(att.EPUB_MIME, epub499())})")
+        async with factory() as session, AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            app.dependency_overrides[get_session] = lambda: session
+            for target in (pid, uuid4()):
+                path = f"/{target}/reader"
+                for response in (await client.get(path), await client.put(path, json={"block": 7}),
+                                 await client.get(path + "/epub"), await client.get(path + "/epub?book=abc")):
+                    assert response.status_code == 404
+                    assert response.json() == {"detail": "Not found"}
+    run(scenario())

@@ -6,6 +6,7 @@ import type { CloneStarterOptions, StarterTemplate } from './ui/TemplateGallery'
 import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
 
 // Hooks
+import ListenQueueDialog from './ui/ListenQueueDialog';
 import { useAuthStatus } from "./hooks/useAuthStatus";
 import { usePadTabs } from "./hooks/usePadTabs";
 import { useCallbackRefState } from "./hooks/useCallbackRefState";
@@ -68,6 +69,7 @@ const ChatView = lazyWithRetry(() => import('./ui/ChatView'), 'ChatView');
 const AIPanel = lazyWithRetry(() => import('./ui/AIPanel'), 'AIPanel');
 const CommentsPanel = lazyWithRetry(() => import('./ui/CommentsPanel'), 'CommentsPanel');
 const CitedSummaryPanel = lazyWithRetry(() => import('./ui/CitedSummaryPanel'), 'CitedSummaryPanel');
+const FolderCompilePanel = lazyWithRetry(() => import('./ui/FolderCompilePanel'), 'FolderCompilePanel');
 const QuickCapture = lazyWithRetry(() => import('./ui/QuickCapture'), 'QuickCapture');
 const ObsidianImport = lazyWithRetry(() => import('./ui/ObsidianImport'), 'ObsidianImport');
 const RecallImport = lazyWithRetry(() => import('./ui/RecallImport'), 'RecallImport');
@@ -79,6 +81,8 @@ const FlashcardStudio = lazyWithRetry(() => import('./ui/FlashcardStudio'), 'Fla
 const ReviewDashboard = lazyWithRetry(() => import('./ui/ReviewDashboard'), 'ReviewDashboard');
 const LibraryHealth = lazyWithRetry(() => import('./ui/LibraryHealth'), 'LibraryHealth');
 const TagControl = lazyWithRetry(() => import('./ui/TagControl'), 'TagControl');
+const FolderConceptPanel = lazyWithRetry(() => import('./ui/FolderConceptPanel'), 'FolderConceptPanel');
+const CaptureInbox = lazyWithRetry(() => import('./ui/CaptureInbox'), 'CaptureInbox');
 const shouldShowOnboarding = () => !localStorage.getItem('alcove_onboarded');
 const Onboarding = lazyWithRetry(() => import('./ui/Onboarding'), 'Onboarding');
 const UnifiedAddModal = lazyWithRetry(() => import('./ui/UnifiedAddModal'), 'UnifiedAddModal');
@@ -262,6 +266,10 @@ function AppInner() {
   // reveal a citation the same drift-tolerant way it already does for
   // comment anchors.
   const [citedSummaryOpen, setCitedSummaryOpen] = useState(false);
+  // Folder compiler (#500): its own panel, not pad-scoped -- opened
+  // from the dashboard's folder filter with that folder pre-selected.
+  const [folderCompileOpen, setFolderCompileOpen] = useState(false);
+  const [folderCompileFolder, setFolderCompileFolder] = useState<string | undefined>(undefined);
   const [locateCitation, setLocateCitation] = useState<{
     padId: string; anchor: TextAnchor; nonce: number;
   } | null>(null);
@@ -295,6 +303,9 @@ function AppInner() {
   const [reviewDashboardOpen, setReviewDashboardOpen] = useState(false);
   const [libraryHealthOpen, setLibraryHealthOpen] = useState(false);
   const [tagControlOpen, setTagControlOpen] = useState(false);
+  // #498: the folder whose concept graph panel is open, or null.
+  const [folderConceptsFolder, setFolderConceptsFolder] = useState<string | null>(null);
+  const [captureInboxOpen, setCaptureInboxOpen] = useState(false);
   const [unifiedAddOpen, setUnifiedAddOpen] = useState(false);
   const [currentThemeId, setCurrentThemeId] = useState(() => loadSavedTheme().id ?? DEFAULT_THEME_ID);
   const activeTheme = resolveTheme(currentThemeId);
@@ -870,6 +881,7 @@ function AppInner() {
 
   return (
     <>
+      {isAuthenticated && user?.id && <ListenQueueDialog key={user.id} user={user.id} />}
       {/* Skip link: first tab stop, jumps past the sidebar (dozens of
           stops) straight to the pad content. Visible only on focus. */}
       <a className="skip-link" href="#main-content">{t('nav.skipToContent')}</a>
@@ -950,6 +962,8 @@ function AppInner() {
         onReviewDashboard={() => setReviewDashboardOpen(true)}
         onLibraryHealth={() => setLibraryHealthOpen(true)}
         onTagControl={() => setTagControlOpen(true)}
+        onFolderConcepts={(folder) => setFolderConceptsFolder(folder)}
+        onCaptureInbox={() => setCaptureInboxOpen(true)}
         onNewLatex={() => createNewLatex()}
       />}
 
@@ -1254,6 +1268,17 @@ function AppInner() {
         </Suspense>
       )}
 
+      {/* ── Folder compiler (#500): not pad-scoped, its own panel ── */}
+      {folderCompileOpen && isAuthenticated && (
+        <Suspense fallback={null}>
+          <FolderCompilePanel
+            initialFolder={folderCompileFolder}
+            onClose={() => setFolderCompileOpen(false)}
+            onSelectPad={(padId) => { selectTab(padId); setFolderCompileOpen(false); requestPadFocus(padId); }}
+          />
+        </Suspense>
+      )}
+
       {/* ── Pad comments (#73): floating toggle + thread panel ──
           The toggle is fixed bottom-right, so it must only show while
           the pad itself is the visible surface. Over the Assistant it
@@ -1378,6 +1403,7 @@ function AppInner() {
           onCreateUserTemplate={(tpl) => { recordCreation('dashboard', 'document'); handleSelectUserTemplate(tpl); }}
           onCloneStarterTemplate={(template, options) => { recordCreation('dashboard', 'template'); return handleCloneStarterTemplate(template, options); }}
           onStartReview={() => { setDashboardOpen(false); setFlashcardStudioOpen(true); }}
+          onOpenFolderCompile={(folder) => { setFolderCompileFolder(folder); setFolderCompileOpen(true); setDashboardOpen(false); }}
           onClose={() => setDashboardOpen(false)}
         />
       )}
@@ -1504,6 +1530,22 @@ function AppInner() {
       {tagControlOpen && (
         <Suspense fallback={null}><TagControl
           onClose={() => setTagControlOpen(false)}
+        /></Suspense>
+      )}
+
+      {/* ── Per-folder concept graph: opt-in, passages, hide (#498) ── */}
+      {folderConceptsFolder !== null && (
+        <Suspense fallback={null}><FolderConceptPanel
+          folder={folderConceptsFolder}
+          onClose={() => setFolderConceptsFolder(null)}
+          onSelectPad={(id) => { setFolderConceptsFolder(null); selectPadAndCloseGlobalViews(id); }}
+        /></Suspense>
+      )}
+
+      {/* ── Capture inbox: triage agent proposals, grouped validation (#501) ── */}
+      {captureInboxOpen && (
+        <Suspense fallback={null}><CaptureInbox
+          onClose={() => setCaptureInboxOpen(false)}
         /></Suspense>
       )}
 

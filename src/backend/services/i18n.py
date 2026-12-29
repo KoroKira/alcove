@@ -201,6 +201,8 @@ def database_defaults(locale: object = None) -> dict[str, str]:
 ERROR_MESSAGES: dict[str, dict[str, str]] = {
     # Generic / framework / middleware
     "Not Found": {"fr": "Introuvable", "es": "No encontrado"},
+    "Not found": {"fr": "Introuvable", "es": "No encontrado"},
+    "Suggestion unavailable": {"fr": "Suggestion indisponible", "es": "Sugerencia no disponible"},
     "Review has changed": {"fr": "La revue a changé", "es": "La revisión ha cambiado"},
     "Review item not found": {"fr": "Élément de revue introuvable", "es": "Elemento de revisión no encontrado"},
     "Small Markdown notes only": {"fr": "Petites notes Markdown uniquement", "es": "Solo notas Markdown pequeñas"},
@@ -526,6 +528,14 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "fr": "La section capturée ne doit pas être vide",
         "es": "La sección capturada no debe estar vacía",
     },
+    "Invalid inbox page cursor": {
+        "fr": "Curseur de page de la boîte de réception invalide",
+        "es": "Cursor de página de la bandeja de entrada no válido",
+    },
+    "action must be 'approve' or 'reject'": {
+        "fr": "action doit être 'approve' ou 'reject'",
+        "es": "action debe ser 'approve' o 'reject'",
+    },
     "invalid shared HTTP(S) URL": {
         "fr": "L’URL partagée doit être une adresse HTTP ou HTTPS valide sans identifiants",
         "es": "La URL compartida debe ser una dirección HTTP o HTTPS válida sin credenciales",
@@ -675,6 +685,11 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "es": "El nombre de la carpeta debe tener entre 1 y 80 caracteres",
     },
     "Folder not found": {"fr": "Dossier introuvable", "es": "Carpeta no encontrada"},
+    "Concept label is required": {
+        "fr": "Un libellé de concept est requis",
+        "es": "Se requiere una etiqueta de concepto",
+    },
+    "Concept not found": {"fr": "Concept introuvable", "es": "Concepto no encontrado"},
     "Invalid sharing policy": {"fr": "Politique de partage invalide", "es": "Política de uso compartido no válida"},
     "No user with that username or email": {
         "fr": "Aucun utilisateur avec ce nom d'utilisateur ou cet e-mail",
@@ -957,6 +972,19 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "fr": "Le dossier a changé pendant l'export, réessaie",
         "es": "La carpeta cambió durante la exportación, inténtalo de nuevo",
     },
+    # Folder compiler (#500)
+    "Plan must have at least one section": {
+        "fr": "Le plan doit comporter au moins une section",
+        "es": "El plan debe tener al menos una sección",
+    },
+    "Compilation version not found": {
+        "fr": "Version de compilation introuvable",
+        "es": "Versión de compilación no encontrada",
+    },
+    "Another compilation was generated concurrently; retry": {
+        "fr": "Une autre compilation a été générée en parallèle, réessaie",
+        "es": "Se generó otra compilación en paralelo, inténtalo de nuevo",
+    },
 
 }
 
@@ -971,6 +999,10 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
     (re.compile(r"(?s)^At most (.+) pad ids per previews request$"), {
         "fr": r"Au plus \g<1> identifiants de pad par requête d'aperçus",
         "es": r"Como máximo \g<1> identificadores de pad por solicitud de vistas previas",
+    }),
+    (re.compile(r"(?s)^At most (.+) plan sections$"), {
+        "fr": r"Au plus \g<1> sections de plan",
+        "es": r"Como máximo \g<1> secciones de plan",
     }),
     (re.compile(
         r"(?s)^Attachment validation failed; nothing was written\. "
@@ -1031,6 +1063,14 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
     (re.compile(r"(?s)^Folder name must be at most (.+) characters$"), {
         "fr": r"Le nom du dossier doit faire \g<1> caractères au plus",
         "es": r"El nombre de la carpeta debe tener \g<1> caracteres como máximo",
+    }),
+    (re.compile(r"(?s)^Concept label must be at most (.+) characters$"), {
+        "fr": r"Le libellé du concept doit faire \g<1> caractères au plus",
+        "es": r"La etiqueta del concepto debe tener \g<1> caracteres como máximo",
+    }),
+    (re.compile(r"(?s)^At most (.+) hidden concepts per folder$"), {
+        "fr": r"\g<1> concepts masqués au plus par dossier",
+        "es": r"Como máximo \g<1> conceptos ocultos por carpeta",
     }),
     # Longer shape first: the short one would also match it.
     (re.compile(r"(?s)^Format non supporté : (.+)\. Formats acceptés : PDF, (.+)\.$"), {

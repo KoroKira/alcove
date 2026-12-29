@@ -94,7 +94,7 @@ async def get_cited_summary_source(
     from -- avoids a second GET /api/pad/{id} just for this."""
     pad, _user = pad_access
     content = _document_content(pad)
-    return {"content": content[:MAX_SOURCE_CHARS]}
+    return {"content": content[:MAX_SOURCE_CHARS], "title": pad.display_name, "id": str(pad.id), "truncated": len(content) > MAX_SOURCE_CHARS}
 
 
 @router.get("/{pad_id}")

@@ -9,14 +9,14 @@ import math
 import re
 from uuid import UUID
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Tuple
+from typing import Literal, Dict, List, Optional, Tuple
 from typing_extensions import NotRequired, TypedDict
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Response, UploadFile
 from routers import list_page
 from sqlalchemy import tuple_, func as sa_func, type_coerce, update as sa_update, select as sa_select, text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.concurrency import run_in_threadpool
 import numpy as np
 
@@ -1518,6 +1518,178 @@ async def get_knowledge_graph(
                 if theme_filter is not None else None
             )}
 
+# ── Folder concept graph (#498) ─────────────────────────────────────
+# Opt-in, folder-scoped layer over the existing deterministic content
+# concepts (#341/#343, services.content_terms): computed and returned
+# only for a folder whose owner turned it on
+# (application.folder_concepts), strictly over that owner's own pads
+# in that folder. The node/edge projection below is the same small
+# wikilink graph as GET /graph, just filtered to one (owner, folder)
+# pair; GET /graph itself is untouched by any of this code, so its
+# response stays byte-identical to before (#498 "graphe wikilinks
+# inchangé par défaut").
+
+
+class FolderGraphNode(TypedDict):
+    id: str
+    label: str
+    type: str
+    is_scratch: bool
+    created_at: Optional[str]
+    tags: List[str]
+
+
+class FolderGraphResponse(TypedDict):
+    folder: str
+    enabled: bool
+    nodes: List[FolderGraphNode]
+    edges: List[GraphEdge]
+    concepts: List[GraphConcept]
+    hidden: List[str]
+    truncated: bool
+    limit: int
+
+
+@pad_router.get("/graph/folder")
+async def get_folder_graph(
+    folder: str,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+) -> FolderGraphResponse:
+    """One owner's own folder: its pads, their wikilinks, and -- only
+    if this folder opted in -- its content concepts (#498). Own
+    folders only (``PadQueryService.list_owner_folder_graph_rows``): a
+    folder owned by someone else is indistinguishable from an empty
+    one of the caller's own, so nothing about it leaks.
+    """
+    from application.errors import ApplicationError
+    from application.folder_concepts import (
+        FOLDER_CONCEPT_PAD_CAP,
+        clean_folder_name,
+        get_folder_concept_setting,
+        list_hidden_concepts,
+    )
+    from application.pads import PadQueryService
+    from services.content_terms import aggregate_content_concepts
+
+    try:
+        name = clean_folder_name(folder)
+    except ApplicationError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)
+    rows = await PadQueryService(session).list_owner_folder_graph_rows(
+        user.id, name, limit=FOLDER_CONCEPT_PAD_CAP + 1,
+    )
+    truncated = len(rows) > FOLDER_CONCEPT_PAD_CAP
+    rows = rows[:FOLDER_CONCEPT_PAD_CAP]
+
+    nodes: List[FolderGraphNode] = [{
+        "id": str(r["id"]), "label": r["display_name"],
+        "type": r["pad_type"] or "canvas", "is_scratch": bool(r["is_scratch"]),
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "tags": list(r["tags"] or []),
+    } for r in rows]
+    name_to_id = {(r["display_name"] or "").lower(): str(r["id"]) for r in rows}
+    edges: List[GraphEdge] = []
+    seen = set()
+    for r in rows:
+        if r["pad_type"] != "document":
+            continue
+        src = str(r["id"])
+        for target in r["wikilinks"]:
+            tgt = name_to_id.get(target.lower())
+            if tgt and tgt != src and (src, tgt) not in seen:
+                seen.add((src, tgt))
+                edges.append({"from": src, "to": tgt})
+
+    setting = await get_folder_concept_setting(session, user.id, name)
+    hidden = await list_hidden_concepts(session, user.id, name)
+    concepts: List[GraphConcept] = []
+    if setting["enabled"]:
+        try:
+            tag_labels = {
+                str(tag).lstrip("#") for r in rows for tag in (r.get("tags") or [])
+            }
+            hidden_set = set(hidden)
+            all_concepts = await run_in_threadpool(
+                aggregate_content_concepts, rows, exclude_labels=tag_labels,
+            )
+            concepts = [c for c in all_concepts if c["label"] not in hidden_set]
+        except Exception:
+            log_best_effort_failure(logger, "folder_content_concepts")
+
+    return {
+        "folder": name, "enabled": setting["enabled"], "nodes": nodes,
+        "edges": edges, "concepts": concepts, "hidden": hidden,
+        "truncated": truncated, "limit": FOLDER_CONCEPT_PAD_CAP,
+    }
+
+
+@pad_router.get("/graph/folder/concepts/passages")
+async def get_folder_concept_passages(
+    folder: str,
+    label: str,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Explainable passage(s) for one folder concept (#498): the
+    excerpt(s) that make the concept exist, never a black box.
+    404 when the folder's opt-in is off or the label is not a current
+    concept -- same answer either way, nothing distinguishes them.
+    """
+    from application.errors import ApplicationError
+    from application.folder_concepts import concept_passages
+
+    try:
+        result = await concept_passages(session, user.id, folder, label)
+    except ApplicationError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)
+    if result is None:
+        raise HTTPException(404, "Concept not found")
+    return result
+
+
+class FolderConceptHiddenIn(BaseModel):
+    folder: str
+    label: str
+    hidden: bool
+
+
+@pad_router.get("/graph/folder/concepts/hidden")
+async def get_folder_concept_hidden(
+    folder: str,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    from application.errors import ApplicationError
+    from application.folder_concepts import list_hidden_concepts
+
+    try:
+        return {"hidden": await list_hidden_concepts(session, user.id, folder)}
+    except ApplicationError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)
+
+
+@pad_router.put("/graph/folder/concepts/hidden")
+async def put_folder_concept_hidden(
+    body: FolderConceptHiddenIn,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Hide/unhide one concept for this folder (#498 "masquage en un
+    geste"): persistent, own-scoped, never deletes pads or wikilinks.
+    """
+    from application.errors import ApplicationError
+    from application.folder_concepts import set_concept_hidden
+
+    try:
+        hidden = await set_concept_hidden(
+            session, user.id, body.folder, body.label, body.hidden
+        )
+    except ApplicationError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)
+    return {"hidden": hidden}
+
+
 # ── Graph pins (#343 tranche 2 + theme drill-down) ──────────────────
 # Positions the user gave pads by dragging them on the graph, stored
 # per user and per graph scope so the same map comes back on reload
@@ -2421,7 +2593,7 @@ async def search_pad_attachments(
     session: AsyncSession = Depends(get_session),
     workspace_id: Optional[UUID] = None,
 ):
-    """Search inside embedded PDF/DOCX attachments (#466).
+    """Search inside embedded PDF/DOCX/EPUB attachments (#466).
 
     Same read boundary as pad search (the parent pad decides who
     sees a chunk, trash excluded); each hit carries its citation
@@ -2458,7 +2630,7 @@ async def search_sourced_answer(
     """Sourced Cmd+K answer (#467): extractive, citations only.
 
     Passages come solely from pads the caller can read (lexical RAG
-    half) and their embedded PDF/DOCX attachments (#466); each
+    half) and their embedded PDF/DOCX/EPUB attachments (#466); each
     citation links back to its pad (page/section for attachments).
     No LLM, no write: when no passage covers at least half the
     query terms the status is "insufficient", never a guess.
@@ -2920,6 +3092,123 @@ async def pad_cluster_suggestions(
         session, user.id, scope, "clusters", suggest_clusters
     )
     return {"clusters": clusters, "scanned": scanned}
+
+
+class ListenRequest(BaseModel):
+    # Up to 50 entries plus the open document for the add controls.
+    ids: list[UUID] = Field(min_length=1, max_length=51)
+    source: Literal["document", "summary"] | None = None
+
+    @model_validator(mode="after")
+    def single_source(self):
+        if self.source and len(self.ids) != 1:
+            raise ValueError("Only one playback source per request")
+        return self
+
+
+@pad_router.post("/listen")
+async def listen_sources(
+    body: ListenRequest,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Resolve owned documents without changing last selection or generating audio.
+
+    Missing, trashed and foreign IDs are uniformly omitted. Only the current
+    item can return text. Titles and summary availability are for display only.
+    """
+    from database.models.pad_cited_summary_model import PadCitedSummaryStore as Summary
+
+    latest = (
+        sa_select(Summary.short)
+        .where(Summary.pad_id == PadStore.id)
+        .order_by(Summary.version.desc()).limit(1).scalar_subquery()
+    )
+    columns = [PadStore.id, PadStore.display_name]
+    if body.source == "document":
+        columns.append(sa_func.substr(PadStore.data["content"].as_string(), 1, 50_001))
+    elif body.source == "summary":
+        columns.append(latest)
+    else:
+        columns.append(sa_func.jsonb_array_length(latest))
+    rows = await session.execute(sa_select(*columns).where(
+        PadStore.id.in_(body.ids), PadStore.owner_id == user.id,
+        PadStore.deleted_at.is_(None), PadStore.pad_type == "document",
+    ).limit(51))
+    items = {}
+    for pad_id, title, value in rows:
+        if not body.source:
+            items[str(pad_id)] = {"title": title[:160], "summary": bool(value)}
+            continue
+        if body.source == "summary":
+            value = ". ".join(b["text"] for b in (value or [])[:20])
+        if value:
+            items[str(pad_id)] = {"text": value[:50_000], "truncated": len(value) > 50_000}
+    return items
+class ReaderPosition(BaseModel):
+    block: int = Field(default=0, ge=0, le=1_000_000)
+    fraction: float = Field(default=0, ge=0, le=1)
+    book: str = Field(default="", pattern=r"^([a-f0-9]{64})?$")
+    size: int | None = Field(default=None, ge=14, le=28)
+
+
+async def _reader_access(pad_id: UUID, response: Response, user: UserSession = Depends(require_auth),
+                         session: AsyncSession = Depends(get_session)):
+    from application.authorization import authorize, PadAction
+
+    pad = (await session.execute(sa_select(
+        PadStore.id, PadStore.owner_id, PadStore.folder, PadStore.sharing_policy,
+        PadStore.whitelist, PadStore.workspace_id,
+    ).where(PadStore.id == pad_id, PadStore.deleted_at.is_(None)))).first()
+    if pad is None or not await authorize(session, user, pad, PadAction.READ):
+        raise HTTPException(404, "Not found")
+    response.headers["Cache-Control"] = "private, no-store"
+    return user.id
+
+
+@pad_router.get("/{pad_id}/reader", response_model=ReaderPosition)
+async def reader_position(pad_id: UUID, user_id: UUID = Depends(_reader_access)):
+    """Read only the caller's bookmark and account-wide font size."""
+    from cache import RedisClient
+
+    redis = await RedisClient.get_instance()
+    position, size = await redis.mget(f"reader:{user_id}:{pad_id}", f"reader:{user_id}:size")
+    return ReaderPosition(**json.loads(position or "{}"), size=int(size or 16))
+
+
+@pad_router.put("/{pad_id}/reader")
+async def save_reader_position(pad_id: UUID, body: ReaderPosition, user_id: UUID = Depends(_reader_access)):
+    """Zero block and fraction reset progress. Only explicit size changes update the preference."""
+    from cache import RedisClient
+
+    redis = await RedisClient.get_instance()
+    values = {f"reader:{user_id}:{pad_id}": body.model_dump_json(exclude={"size"})}
+    if body.size is not None:
+        values[f"reader:{user_id}:size"] = body.size
+    await redis.mset(values)
+    return {"ok": True}
+
+
+@pad_router.get("/{pad_id}/reader/epub")
+async def reader_epub(pad_id: UUID, book: str = Query("", max_length=64), user_id: UUID = Depends(_reader_access),
+                      session: AsyncSession = Depends(get_session)):
+    """List current EPUB attachments or read one by digest, in spine order."""
+    import asyncio
+    from services.attachment_search import discover_attachments, extract_sections, EPUB_MIME
+
+    pad = (await session.execute(sa_select(PadStore.pad_type, PadStore.data).where(
+        PadStore.id == pad_id, PadStore.deleted_at.is_(None)))).first()
+    if pad is None:
+        raise HTTPException(404, "Not found")
+    data = json.loads(pad.data) if isinstance(pad.data, str) else pad.data
+    sources = await asyncio.to_thread(discover_attachments, pad.pad_type, data)
+    books = [s for s in sources if s.mime == EPUB_MIME]
+    if not book:
+        return [{"key": s.sha256, "name": s.name} for s in books]
+    for source in books:
+        if source.sha256 == book:
+            return await asyncio.to_thread(extract_sections, source)
+    raise HTTPException(404, "Not found")
 
 
 @pad_router.get("/{pad_id}")

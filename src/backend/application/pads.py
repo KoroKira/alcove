@@ -832,6 +832,77 @@ class PadQueryService:
                 row["wikilinks"] = extracted.get(row["id"], [])
         return rows
 
+    async def list_owner_folder_graph_rows(
+        self,
+        owner_id: UUID,
+        folder: str,
+        *,
+        limit: Optional[int] = None,
+    ) -> List[dict]:
+        """Graph projection for one of ``owner_id``'s own folders (#498).
+
+        Strictly ``owner_id`` + exact ``folder`` name: folder names are
+        not globally unique (two different owners can each have a
+        folder literally named "Cuisine"), so this never widens to
+        another owner's same-named folder, nor to a pad merely shared
+        into this folder by someone else. The per-folder concept
+        opt-in is an owner-only personal setting in this lot (#498):
+        a folder's members do not yet see its concept layer, and
+        existence/opt-in/concepts are never readable through anyone
+        else's id. Same row shape and wikilink-fallback as
+        ``list_accessible_graph_rows``, so both feed the same node
+        builder. ``limit`` bounds the row count independent of the
+        folder's size; the caller asks for ``limit + 1`` to detect
+        truncation honestly without a second COUNT query.
+        """
+        stmt = (
+            select(
+                PadStore.id,
+                PadStore.display_name,
+                PadStore.pad_type,
+                PadStore.is_scratch,
+                PadStore.created_at,
+                PadStore.tags,
+                PadStore.wikilinks,
+                PadStore.wikilinks_computed,
+                PadStore.content_terms,
+            )
+            .where(
+                PadStore.owner_id == owner_id,
+                PadStore.folder == folder,
+                PadStore.deleted_at.is_(None),
+            )
+            .where(not_sync_block_condition())
+            .order_by(PadStore.created_at, PadStore.id)
+        )
+        if limit is not None:
+            stmt = stmt.limit(limit)
+        rows = [dict(row) for row in (await self.session.execute(stmt)).mappings().all()]
+        uncomputed = [
+            row for row in rows
+            if not row["wikilinks_computed"] and row["pad_type"] == "document"
+        ]
+        extracted: dict = {}
+        if uncomputed:
+            wikilink_re = re.compile(r"\[\[([^\]]+)\]\]")
+            data_rows = (await self.session.execute(
+                select(PadStore.id, PadStore.data).where(
+                    PadStore.id.in_([row["id"] for row in uncomputed])
+                )
+            )).all()
+            for pad_id, data in data_rows:
+                content = data.get("content") if isinstance(data, dict) else None
+                extracted[pad_id] = (
+                    wikilink_re.findall(content)
+                    if isinstance(content, str) else []
+                )
+        for row in rows:
+            if row.pop("wikilinks_computed"):
+                row["wikilinks"] = list(row["wikilinks"] or [])
+            else:
+                row["wikilinks"] = extracted.get(row["id"], [])
+        return rows
+
     async def graph_theme_overview(
         self,
         user_id: UUID,

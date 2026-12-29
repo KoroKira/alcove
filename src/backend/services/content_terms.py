@@ -391,6 +391,48 @@ def aggregate_content_concepts(
     ]
 
 
+def find_term_passages(
+    text: str,
+    label: str,
+    *,
+    max_passages: int = 2,
+    excerpt_radius: int = 90,
+) -> List[dict]:
+    """Up to ``max_passages`` excerpts of ``text`` that literally carry
+    ``label`` (#498 "quel passage?"): the folder concept layer must be
+    explainable, never a black box.
+
+    A folded/stemmed match (same ``fold_word``/``_stem`` as extraction
+    and aggregation), so it finds ``Fromages`` for the stored label
+    ``fromage``. Each excerpt is a bounded window (<= ``2 *
+    excerpt_radius`` characters) of the pad's own text around the
+    match, with the match's character ``position``. Pure, local,
+    deterministic; the scan itself is capped at ``MAX_SCAN_CHARS``
+    like extraction, so a huge pad still costs one bounded pass.
+    """
+    if not text or not label:
+        return []
+    scanned = text[:MAX_SCAN_CHARS]
+    passages: List[dict] = []
+    for match in re.finditer(r"\w+", scanned, re.UNICODE):
+        token = match.group(0)
+        if len(token) < 3:
+            continue
+        if _stem(fold_word(token)) != label:
+            continue
+        start = max(0, match.start() - excerpt_radius)
+        end = min(len(scanned), match.end() + excerpt_radius)
+        excerpt = scanned[start:end].strip()
+        if start > 0:
+            excerpt = "…" + excerpt
+        if end < len(scanned):
+            excerpt = excerpt + "…"
+        passages.append({"excerpt": excerpt, "position": match.start()})
+        if len(passages) >= max_passages:
+            break
+    return passages
+
+
 def concept_payload_bytes(concepts: Sequence[Mapping]) -> int:
     """Rough JSON size of a concepts payload, for budget tests."""
     import json

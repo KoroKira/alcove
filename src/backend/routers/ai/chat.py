@@ -40,6 +40,12 @@ class AiProvenance(BaseModel):
     provider: Optional[str] = Field(default=None, max_length=100)
     generatedAt: Optional[str] = Field(default=None, max_length=64)
     generationId: Optional[str] = Field(default=None, max_length=100)
+    # Active persona at generation time (#504): id for programmatic
+    # checks, name for display in the conversation and in a saved pad
+    # (#492). Absent means the Default persona (no system-prompt
+    # addendum) — true for every answer generated before #504 too.
+    personaId: Optional[str] = Field(default=None, max_length=100)
+    personaName: Optional[str] = Field(default=None, max_length=100)
     # Traceable human review (#255), server-stamped by the review-mark
     # endpoint; carried through persistence so a PUT round-trip of the
     # conversation never strips the trace.

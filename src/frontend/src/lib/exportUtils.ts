@@ -12,10 +12,14 @@ export function markdownFilename(title: string): string {
 }
 
 export function downloadMarkdown(content: string, title: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/markdown;charset=utf-8' }));
+  downloadText(content, markdownFilename(title), 'text/markdown');
+}
+
+export function downloadText(content: string, filename: string, mime: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type: mime + ';charset=utf-8' }));
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = markdownFilename(title);
+  anchor.download = filename;
   try {
     // Safari needs the download link to belong to the document.
     document.body.appendChild(anchor);

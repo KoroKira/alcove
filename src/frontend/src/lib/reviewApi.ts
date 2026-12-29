@@ -17,6 +17,23 @@ function notifyQueueChanged(): void {
   try { window.dispatchEvent(new Event(REVIEW_QUEUE_CHANGED_EVENT)); } catch { /* non-browser */ }
 }
 
+/** Quiz formats (#496): "open" is the original plain question/answer
+ *  card; the other three carry their structured payload in format_data. */
+export type QuizFormat = 'open' | 'qcm' | 'cloze' | 'matching';
+
+export interface QcmFormatData { options: string[]; correct_index: number }
+export interface ClozeFormatData { blank: string }
+export interface MatchingPair {
+  term: string;
+  definition: string;
+  pad_id: string | null;
+  pad_title: string | null;
+  highlight_id: string | null;
+  source_excerpt: string;
+}
+export interface MatchingFormatData { pairs: MatchingPair[] }
+export type FormatData = QcmFormatData | ClozeFormatData | MatchingFormatData | null;
+
 export interface ReviewCard {
   id: string;
   pad_id: string | null;
@@ -26,6 +43,8 @@ export interface ReviewCard {
   source_excerpt: string | null;
   source_timestamp_seconds: number | null;
   origin: string;
+  format: QuizFormat;
+  format_data: FormatData;
   /** AI provenance (#255); null = not recorded / not AI-generated. */
   ai_model: string | null;
   ai_generated_at: string | null;
@@ -50,6 +69,8 @@ export interface CardToSave {
   pad_title?: string | null;
   source_excerpt?: string | null;
   origin: 'extract' | 'generated' | 'quiz' | 'manual';
+  format?: QuizFormat;
+  format_data?: FormatData;
   /** Generation facts for AI origins, as known by the generating client. */
   ai_provenance?: {
     model?: string;
@@ -213,6 +234,51 @@ export function legacyFsrsState(
   } catch {
     return undefined;
   }
+}
+
+/** A not-yet-validated quiz question (#496): held client-side until
+ *  the user keeps or rejects it. Only a kept draft, posted through
+ *  `saveCards`, ever reaches the FSRS queue. */
+export interface DraftQuestion {
+  format: QuizFormat;
+  question: string;
+  answer: string;
+  pad_id: string | null;
+  pad_title: string | null;
+  highlight_id: string | null;
+  source_excerpt: string;
+  format_data: FormatData;
+}
+
+export interface QuizGenerateSources {
+  pad_ids?: string[];
+  highlight_ids?: string[];
+  tags?: string[];
+  formats?: QuizFormat[];
+  max_questions?: number;
+  lang?: string;
+}
+
+/** Deterministic multi-format quiz draft from highlights/tags/pads
+ *  (#496) -- read-only, no FSRS entry until the caller validates and
+ *  calls `saveCards` with the kept questions. */
+export async function generateQuiz(
+  sources: QuizGenerateSources,
+): Promise<{ questions: DraftQuestion[]; sources_used: number }> {
+  return api.post('/api/review/quiz/generate', { body: sources });
+}
+
+export function draftToCard(draft: DraftQuestion): CardToSave {
+  return {
+    question: draft.question,
+    answer: draft.answer,
+    pad_id: draft.pad_id,
+    pad_title: draft.pad_title,
+    source_excerpt: draft.source_excerpt,
+    origin: 'generated',
+    format: draft.format,
+    format_data: draft.format_data,
+  };
 }
 
 /** Mark (or unmark) an AI-generated card as human-reviewed (#255).

@@ -44,19 +44,28 @@ function serverCard(q: string, a: string, id: string) {
 }
 
 /** Fetch mock routing the review API like the real backend would. */
-function mockApi(decks: unknown, total = 0) {
+function mockApi(decks: unknown, total = 0, extra?: { highlights?: unknown; quizDraft?: unknown }) {
   const calls: { url: string; body?: unknown }[] = [];
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ url: String(url), body });
     if (String(url).includes('/api/ai/quiz/extract')) return jsonResponse(decks);
+    if (String(url).includes('/api/pad/highlights/search')) {
+      return jsonResponse(extra?.highlights ?? { items: [], more: false });
+    }
+    if (String(url).includes('/api/review/quiz/generate')) {
+      return jsonResponse(extra?.quizDraft ?? { questions: [], sources_used: 0 });
+    }
     if (String(url).includes('/api/review/queue')) {
       return jsonResponse({ cards: [], total, due: 0, today: TODAY });
     }
     if (String(url).includes('/api/review/cards') && init?.method === 'POST'
         && !String(url).includes('/grade')) {
-      const cards = (body.cards as { question: string; answer: string }[])
-        .map((c, i) => serverCard(c.question, c.answer, `srv-${i}`));
+      const cards = (body.cards as { question: string; answer: string; format?: string; format_data?: unknown }[])
+        .map((c, i) => ({
+          ...serverCard(c.question, c.answer, `srv-${i}`),
+          format: c.format ?? 'open', format_data: c.format_data ?? null,
+        }));
       return jsonResponse({ cards, created: cards.length, existing: 0 });
     }
     if (String(url).includes('/grade')) {
@@ -328,5 +337,89 @@ describe('FlashcardStudio', () => {
     await user.click(screen.getByRole('button', { name: /flashcardStudio.extractQa/ }));
 
     await waitFor(() => expect(screen.getByText(/flashcardStudio.noQaFound/)).toBeInTheDocument());
+  });
+
+  // Multi-format quiz generation (#496): source = a highlight, not a pad.
+  // Validation gate: nothing reaches the queue until the kept draft is
+  // explicitly saved; a card the user never confirms is simply never sent.
+  it('generates a multi-format draft from a highlight and only saves what is kept', async () => {
+    const calls = mockApi({ decks: [] }, 0, {
+      highlights: {
+        items: [{
+          id: 'hl-1', pad_id: 'pad-1', title: 'Doc A',
+          quote: "La thermodynamique étudie les transferts d'énergie.",
+          comment: '', mine: true, prefix: '', suffix: '', start: 0, end: 10,
+        }],
+        more: false,
+      },
+      quizDraft: {
+        questions: [{
+          format: 'qcm',
+          question: '(QCM) La ____ étudie les transferts.',
+          answer: 'thermodynamique',
+          pad_id: 'pad-1', pad_title: 'Doc A', highlight_id: 'hl-1',
+          source_excerpt: "La thermodynamique étudie les transferts d'énergie.",
+          format_data: { options: ['thermodynamique', 'biologie', 'chimie', 'physique'], correct_index: 0 },
+        }],
+        sources_used: 1,
+      },
+    });
+
+    const user = userEvent.setup();
+    render(<FlashcardStudio tabs={[]} onClose={noop} onSelectPad={noop} />);
+
+    await user.click(screen.getByRole('button', { name: /flashcardStudio.quizSourceHighlights/ }));
+    const highlightCheckbox = await screen.findByText(/thermodynamique/);
+    await user.click(highlightCheckbox.closest('label')!.querySelector('input')!);
+
+    await user.click(screen.getByRole('button', { name: /flashcardStudio.quizGenerate/ }));
+    expect(await screen.findByText(/flashcardStudio.keepTitle/)).toBeInTheDocument();
+    expect(screen.getByText('(QCM) La ____ étudie les transferts.')).toBeInTheDocument();
+    expect(screen.getByText('thermodynamique', { selector: 'li' })).toBeInTheDocument();
+
+    // Discard it instead of keeping it: no save call must follow.
+    const keepCheckbox = screen.getByRole('checkbox', { name: '(QCM) La ____ étudie les transferts.' });
+    await user.click(keepCheckbox); // uncheck
+    await user.click(screen.getByRole('button', { name: /flashcardStudio.discardAll/ }));
+    expect(calls.some(c => c.url.includes('/api/review/cards') && c.body)).toBe(false);
+  });
+
+  it('saves a kept multi-format draft with its format_data intact', async () => {
+    const calls = mockApi({ decks: [] }, 0, {
+      highlights: { items: [{
+        id: 'hl-1', pad_id: 'pad-1', title: 'Doc A',
+        quote: 'Un passage suffisamment long pour générer une question.',
+        comment: '', mine: true, prefix: '', suffix: '', start: 0, end: 10,
+      }], more: false },
+      quizDraft: {
+        questions: [{
+          format: 'cloze', question: 'Un ____ suffisamment long.', answer: 'passage',
+          pad_id: 'pad-1', pad_title: 'Doc A', highlight_id: 'hl-1',
+          source_excerpt: 'Un passage suffisamment long pour générer une question.',
+          format_data: { blank: 'passage' },
+        }],
+        sources_used: 1,
+      },
+    });
+
+    const user = userEvent.setup();
+    render(<FlashcardStudio tabs={[]} onClose={noop} onSelectPad={noop} />);
+    await user.click(screen.getByRole('button', { name: /flashcardStudio.quizSourceHighlights/ }));
+    const item = await screen.findByText(/passage suffisamment/);
+    await user.click(item.closest('label')!.querySelector('input')!);
+    await user.click(screen.getByRole('button', { name: /flashcardStudio.quizGenerate/ }));
+    await screen.findByText(/flashcardStudio.keepTitle/);
+    await user.click(screen.getByRole('button', { name: /flashcardStudio.addToQueue/ }));
+
+    const save = await waitFor(() => {
+      const found = calls.find(c => c.url.includes('/api/review/cards') && c.body
+        && (c.body as { cards?: unknown[] }).cards);
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    const saved = (save.body as { cards: { format?: string; format_data?: unknown; pad_id?: string }[] }).cards[0]!;
+    expect(saved.format).toBe('cloze');
+    expect(saved.format_data).toEqual({ blank: 'passage' });
+    expect(saved.pad_id).toBe('pad-1');
   });
 });

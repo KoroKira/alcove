@@ -290,6 +290,7 @@ document fails CI. `session` means interactive browser session only
 | POST | `/api/v1/search/exact` | `pads:read` |
 | POST | `/api/v1/capture` | `capture:write` |
 | GET | `/api/v1/capture/destinations` | `capture:write` |
+| GET | `/api/v1/browsing-index` | `pads:read` |
 | POST | `/api/v1/tokens` | `session` |
 | GET | `/api/v1/tokens` | `session` |
 | DELETE | `/api/v1/tokens/{token_id}` | `session` |
@@ -890,6 +891,14 @@ With `text` or `screenshot`, that content is kept as sent and `fetched`
 is `false`; a link embedded in shared text is promoted to `source_url`.
 Supports `Idempotency-Key` like pad creation (replay → `200`, same pad;
 the destination is part of the idempotency payload for appends).
+
+### GET /api/v1/browsing-index
+
+Scope: `pads:read`. Bounded local index for Augmented Browsing (#495):
+at most 48 own pads + 32 direct shares, 256 terms, 512 KiB. The
+extension matches page text locally in the browser; page content is
+never sent to the server. Manual refresh only, one-gesture erase in
+the extension.
 
 ### GET /api/v1/capture/destinations
 

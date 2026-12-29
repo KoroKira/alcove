@@ -36,6 +36,10 @@ from application.principal import Principal
 from database.models.conversation_model import AIConversation
 from database.models.embedding_model import PadEmbedding
 from database.models.flashcard_model import FlashcardStore
+from database.models.folder_concept_model import (
+    FolderConceptSettingStore,
+    GraphConceptHideStore,
+)
 from database.models.notification_model import NotificationStore
 from database.models.pad_attachment_chunk_model import PadAttachmentChunkStore
 from database.models.pad_comment_model import PadCommentStore
@@ -226,6 +230,26 @@ async def rename_folder(
         )
         .values(folder=target)
     )
+    # #498: the folder's concept opt-in and hidden-concept labels move
+    # with it, like every other folder-keyed table above. A rename
+    # onto an existing folder is already rejected (409) above, so
+    # there is never a (owner, target) row already in the way.
+    await session.execute(
+        sa_update(FolderConceptSettingStore)
+        .where(
+            FolderConceptSettingStore.owner_id == principal.id,
+            FolderConceptSettingStore.folder == current,
+        )
+        .values(folder=target)
+    )
+    await session.execute(
+        sa_update(GraphConceptHideStore)
+        .where(
+            GraphConceptHideStore.owner_id == principal.id,
+            GraphConceptHideStore.folder == current,
+        )
+        .values(folder=target)
+    )
     folders = [target if name == current else name for name in listed]
     if target not in folders:
         folders.append(target)
@@ -291,6 +315,21 @@ async def delete_folder(
         sa_delete(ShareLinkStore).where(
             ShareLinkStore.owner_id == principal.id,
             ShareLinkStore.folder == current,
+        )
+    )
+    # #498: a deleted folder's concept opt-in and hidden-concept
+    # labels go with it -- a vanished folder never leaves a dangling
+    # setting an old name could later resurrect.
+    await session.execute(
+        sa_delete(FolderConceptSettingStore).where(
+            FolderConceptSettingStore.owner_id == principal.id,
+            FolderConceptSettingStore.folder == current,
+        )
+    )
+    await session.execute(
+        sa_delete(GraphConceptHideStore).where(
+            GraphConceptHideStore.owner_id == principal.id,
+            GraphConceptHideStore.folder == current,
         )
     )
     folders = [name for name in listed if name != current]

@@ -1,9 +1,7 @@
 """Owner-only, browser-session review of a bounded window of notes (#493)."""
 import hashlib
 import json
-import re
 from datetime import datetime, timezone
-from decimal import Decimal
 from itertools import combinations
 from typing import Literal
 from uuid import UUID, uuid5
@@ -24,6 +22,7 @@ from database.models.sharing_model import FolderMemberStore as Grant, ShareLinkS
 from database.models.workspace_model import WorkspaceMemberStore as WorkspaceMember
 from database.models.version_model import PadVersion
 from dependencies import require_auth
+from services.field_conflict import conflict
 from services.similarity import DUPLICATE_THRESHOLD, cosine, normalize_centroid, normalize_title
 
 router = APIRouter(prefix="/consolidation")
@@ -129,13 +128,6 @@ def fingerprint(*pads):
     state = [(str(p.id), p.updated_at.timestamp(), p.deleted_at.timestamp() if p.deleted_at else None, p.display_name,
               str(p.workspace_id), p.data) for p in pads]
     return hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
-
-
-def conflict(a, b):
-    # Only an unambiguous single numeric field, not arbitrary differing prose.
-    pattern = r"([^:\n]{1,60}):[ \t]*(-?\d+(?:\.\d+)?)"
-    x, y = (re.fullmatch(pattern, s.strip()) for s in (a, b))
-    return bool(x and y and x[1].strip() == y[1].strip() and Decimal(x[2]) != Decimal(y[2]))
 
 
 def stale():

@@ -20,19 +20,24 @@ Demo/read-only mode rejects every mutation at the middleware boundary
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 from datetime import datetime, timezone
 from typing import List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
-from sqlalchemy import case, func, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field, StrictBool, field_validator
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from application.highlights import Highlights
+from application.pads import PadQueryService
 from database.database import get_session
 from database.models.flashcard_model import (
     AI_ORIGINS,
+    FORMATS,
     ORIGINS,
     FlashcardStore,
     ReviewEventStore,
@@ -40,7 +45,10 @@ from database.models.flashcard_model import (
 )
 from database.models.pad_model import PadStore
 from dependencies import UserSession, require_auth
-from services import fsrs
+from application.audit import record_audit
+from application.principal import Principal
+from routers.ai.generation import _extract_doc_content
+from services import fsrs, quiz_generator, weekly_debrief
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +56,16 @@ review_router = APIRouter(prefix="/api/review", tags=["review"])
 
 _MAX_BULK = 200
 _MAX_TEXT = 4000
+_MAX_FORMAT_DATA_CHARS = 8000
+
+# Quiz generation (#496): bounded regardless of library size -- a few
+# sources at a time, never a whole-library scan.
+_QUIZ_GEN_MAX_PAD_IDS = 10
+_QUIZ_GEN_MAX_HIGHLIGHT_IDS = 30
+_QUIZ_GEN_MAX_TAGS = 10
+_QUIZ_GEN_MAX_TAG_PADS = 10
+_QUIZ_GEN_MAX_EXCERPTS_PER_PAD = 6
+_QUIZ_GEN_MIN_EXCERPT_CHARS = 20
 
 
 class FsrsStateIn(BaseModel):
@@ -79,8 +97,22 @@ class CardIn(BaseModel):
     source_excerpt: Optional[str] = Field(default=None, max_length=_MAX_TEXT)
     source_timestamp_seconds: Optional[float] = Field(default=None, ge=0)
     origin: str = "manual"
+    # Quiz format (#496): "open" (default) or one of qcm/cloze/matching,
+    # whose structured payload (options/blank/pairs) travels in
+    # format_data -- see services/quiz_generator.DraftQuestion.to_dict.
+    format: str = "open"
+    format_data: Optional[dict] = None
     ai_provenance: Optional[AiProvenanceIn] = None
     fsrs: Optional[FsrsStateIn] = None
+
+    @field_validator("format_data")
+    @classmethod
+    def _bounded_format_data(cls, value: Optional[dict]) -> Optional[dict]:
+        if value is None:
+            return None
+        if len(json.dumps(value)) > _MAX_FORMAT_DATA_CHARS:
+            raise ValueError(f"format_data must serialize to at most {_MAX_FORMAT_DATA_CHARS} characters")
+        return value
 
 
 class CardsBulkIn(BaseModel):
@@ -223,6 +255,7 @@ async def _upsert_cards(
     for item, pad, key in prepared:
         card = existing.get(key)
         origin = item.origin if item.origin in ORIGINS else "manual"
+        card_format = item.format if item.format in FORMATS else "open"
         prov = item.ai_provenance if origin in AI_ORIGINS else None
         if card is not None and prov is not None:
             # A regenerated card that already exists keeps its schedule
@@ -251,6 +284,8 @@ async def _upsert_cards(
                 source_excerpt=item.source_excerpt,
                 source_timestamp_seconds=item.source_timestamp_seconds,
                 origin=origin,
+                format=card_format,
+                format_data=item.format_data if card_format != "open" else None,
                 ai_model=prov.model if prov else None,
                 ai_generated_at=prov.generated_at if prov else None,
                 ai_generation_id=prov.generation_id if prov else None,
@@ -577,6 +612,98 @@ async def get_digest(
     )
 
 
+class QuizGenerateIn(BaseModel):
+    """Sources to draw a multi-format quiz draft from (#496). At least
+    one of the three must be given; empty/unmatched sources just yield
+    no questions, never an error."""
+
+    pad_ids: List[UUID] = Field(default_factory=list, max_length=_QUIZ_GEN_MAX_PAD_IDS)
+    highlight_ids: List[UUID] = Field(default_factory=list, max_length=_QUIZ_GEN_MAX_HIGHLIGHT_IDS)
+    tags: List[str] = Field(default_factory=list, max_length=_QUIZ_GEN_MAX_TAGS)
+    formats: List[str] = Field(default_factory=lambda: list(quiz_generator.FORMATS))
+    max_questions: int = Field(default=10, ge=1, le=quiz_generator.MAX_QUESTIONS)
+    lang: Optional[str] = Field(default=None, max_length=5)
+
+
+def _split_excerpts(content: str, limit: int) -> List[str]:
+    """Paragraph-bounded excerpts, short fragments dropped, capped per
+    pad so one huge document cannot dominate (or blow up the cost of)
+    a generation call."""
+    paragraphs = (p.strip() for p in re.split(r"\n\s*\n", content or ""))
+    return [p for p in paragraphs if len(p) >= _QUIZ_GEN_MIN_EXCERPT_CHARS][:limit]
+
+
+@review_router.post("/quiz/generate")
+async def generate_quiz(
+    payload: QuizGenerateIn,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Deterministic multi-format quiz draft from highlights/tags/pads
+    (#496) -- no Ollama, no network, bounded sources and questions.
+
+    Read-only: this never touches ``flashcards``/FSRS. The draft is
+    held client-side until the user validates individual questions;
+    only ``POST /cards`` (with the kept ones) creates review-queue
+    entries. A rejected or never-submitted draft question leaves
+    nothing behind here.
+
+    Ownership/sharing is enforced per source: ``highlight_ids`` go
+    through :class:`Highlights.get_many` (same read boundary as the
+    highlights panel), ``tags``-matched pads use the same
+    ``include_public=False`` personal boundary tag-control itself uses
+    (#491 fix), and direct ``pad_ids`` require ownership, like the
+    existing ``/api/ai/quiz/extract``. Anything unreadable is silently
+    dropped from the batch, never reported as a distinguishable error.
+    """
+    items: List[quiz_generator.SourceItem] = []
+
+    if payload.highlight_ids:
+        for row in await Highlights(session).get_many(user, payload.highlight_ids):
+            text = (row.get("quote") or row.get("comment") or "").strip()
+            if text:
+                items.append(quiz_generator.SourceItem(
+                    text=text, pad_id=row["pad_id"], pad_title=row["title"],
+                    highlight_id=row["id"],
+                ))
+
+    pad_rows: List[PadStore] = []
+    seen_pad_ids: set = set()
+    if payload.pad_ids:
+        stmt = select(PadStore).where(
+            PadStore.id.in_(payload.pad_ids[:_QUIZ_GEN_MAX_PAD_IDS]),
+            PadStore.deleted_at.is_(None),
+            PadStore.owner_id == user.id,
+            PadStore.pad_type == "document",
+        )
+        pad_rows.extend((await session.execute(stmt)).scalars().all())
+    tags = [t.strip() for t in payload.tags[:_QUIZ_GEN_MAX_TAGS] if t.strip()]
+    if tags:
+        stmt = select(PadStore).where(
+            PadStore.deleted_at.is_(None),
+            PadStore.pad_type == "document",
+            PadQueryService.readable_filter(user.id, None, include_public=False),
+            or_(*(PadStore.tags.any(tag) for tag in tags)),
+        ).order_by(PadStore.updated_at.desc()).limit(_QUIZ_GEN_MAX_TAG_PADS)
+        pad_rows.extend((await session.execute(stmt)).scalars().all())
+
+    for row in pad_rows:
+        if row.id in seen_pad_ids:
+            continue
+        seen_pad_ids.add(row.id)
+        content = _extract_doc_content(row)
+        for excerpt in _split_excerpts(content, _QUIZ_GEN_MAX_EXCERPTS_PER_PAD):
+            items.append(quiz_generator.SourceItem(
+                text=excerpt, pad_id=row.id, pad_title=row.display_name,
+            ))
+
+    items = items[: quiz_generator.MAX_SOURCE_ITEMS]
+    drafts = quiz_generator.generate_questions(
+        items, formats=payload.formats, max_questions=payload.max_questions, lang=payload.lang,
+    )
+    return {"questions": [d.to_dict() for d in drafts], "sources_used": len(items)}
+
+
 @review_router.post("/quiz-results")
 async def save_quiz_results(
     payload: QuizResultsIn,
@@ -654,3 +781,50 @@ async def snooze_review(
                        resource_type="pad", resource_id=pad_id)
     await session.commit()
     return {"days": SNOOZE_DAYS}
+
+
+@review_router.get("/weekly")
+async def weekly(response: Response, user=Depends(require_auth), session=Depends(get_session)):
+    """Private, on-demand excerpts. Disabled accounts never read pad bodies."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return await weekly_debrief.build(session, user.id, datetime.now(timezone.utc))
+
+
+class WeeklyPreference(BaseModel):
+    enabled: StrictBool
+
+
+@review_router.post("/weekly")
+async def set_weekly(payload: WeeklyPreference, user=Depends(require_auth), session=Depends(get_session)):
+    event = await record_audit(
+        session, Principal(id=user.id), resource_type=weekly_debrief.RESOURCE,
+        resource_id=user.id, action="enable" if payload.enabled else "disable",
+    )
+    event.created_at = datetime.now(timezone.utc)
+    await session.commit()
+    return {"enabled": payload.enabled}
+
+
+class WeeklyDecision(BaseModel):
+    id: UUID
+    accept: StrictBool
+
+
+@review_router.post("/weekly/decision")
+async def decide_weekly(payload: WeeklyDecision, user=Depends(require_auth), session=Depends(get_session)):
+    # Rebuild from current ownership and consent. Never trust a client-supplied excerpt.
+    digest = await weekly_debrief.build(session, user.id, datetime.now(timezone.utc))
+    card = next((c for c in digest.get("cards", []) if c["id"] == payload.id), None)
+    if not card:
+        raise HTTPException(404, "Suggestion unavailable")
+    await record_audit(session, Principal(id=user.id), resource_type=weekly_debrief.RESOURCE,
+                       resource_id=payload.id, action="accept" if payload.accept else "reject")
+    if payload.accept:
+        source = card["source"]
+        await _upsert_cards(session, user.id, [CardIn(
+            question=card["question"], answer=card["answer"], origin="extract",
+            pad_id=source["pad"], source_excerpt=source["excerpt"],
+        )], _day(None))
+    else:
+        await session.commit()
+    return {"accepted": payload.accept}

@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ImagePlus, X, Plus, Search, Grid2X2, Layers, Link as LinkIcon, PenTool,
-  List, SlidersHorizontal, Clock3, Bookmark,
+  List, SlidersHorizontal, Clock3, Bookmark, FileStack,
 } from 'lucide-react';
 import { Tab } from '../hooks/usePadTabs';
 import { CanvasTemplate } from '../constants/templates';
@@ -25,6 +25,7 @@ import { useIsPhone } from '../hooks/useIsPhone';
 import { tabListKeyDown } from '../hooks/useTabListKeyboard';
 import { withWorkspaceScope } from '../lib/workspaceScope';
 import MorningDigest from './MorningDigest';
+import WeeklyDebrief from './WeeklyDebrief';
 import { compareText, textList } from '../lib/textValue';
 import { prefetchPadEditor } from '../lib/prefetchPad';
 import ProvenanceLine, { hasProvenance } from './ProvenanceLine';
@@ -63,6 +64,8 @@ interface Props {
   onCloneStarterTemplate?: (template: StarterTemplate, options?: CloneStarterOptions) => Promise<void>;
   /** Ouvre la session de révision (digest du matin). */
   onStartReview?: () => void;
+  /** Ouvre le compilateur de dossier (#500) sur le dossier filtré. */
+  onOpenFolderCompile?: (folder: string) => void;
   onClose: () => void;
 }
 
@@ -183,6 +186,7 @@ const Dashboard: React.FC<Props> = ({
   onCreateUserTemplate,
   onCloneStarterTemplate,
   onStartReview,
+  onOpenFolderCompile,
   onClose,
   leftOffset = 0,
 }) => {
@@ -1067,6 +1071,11 @@ const Dashboard: React.FC<Props> = ({
                 { value: 'needs_review', label: t('verification.status.needs_review') },
               ]} />
               {(typeFilter !== 'all' || folderFilter !== 'all' || statusFilter !== 'all' || verificationFilter !== 'all' || activeTag) && <Button variant="ghost" size="sm" onClick={() => { setTypeFilter('all'); setFolderFilter('all'); setStatusFilter('all'); setVerificationFilter('all'); setActiveTag(null); }}>{t('dashboard.resetFilters')}</Button>}
+              {onOpenFolderCompile && folderFilter !== 'all' && folderFilter !== '__none' && (
+                <Button variant="ghost" size="sm" onClick={() => onOpenFolderCompile(folderFilter)}>
+                  <FileStack size={14} aria-hidden="true" /> {t('folderCompile.openButton')}
+                </Button>
+              )}
             </div>
             {tagList.length > 0 && (
               <div className="dashboard__tag-filter">
@@ -1094,11 +1103,14 @@ const Dashboard: React.FC<Props> = ({
             </div>
             <div className="dashboard__library" ref={libraryRef} onKeyDown={onLibraryKeyDown} onFocusCapture={onLibraryFocusCapture}>
               {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && verificationFilter === 'all' && !activeTag && (
-                <MorningDigest
-                  onSelectPad={handleSelect}
-                  onOpenFolder={folder => setFolderFilter(folder)}
-                  {...(onStartReview ? { onStartReview } : {})}
-                />
+                <>
+                  <WeeklyDebrief onSelectPad={handleSelect} />
+                  <MorningDigest
+                    onSelectPad={handleSelect}
+                    onOpenFolder={folder => setFolderFilter(folder)}
+                    {...(onStartReview ? { onStartReview } : {})}
+                  />
+                </>
               )}
               {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && verificationFilter === 'all' && !activeTag && resumeTabs.length > 0 && (
                 <section className="dashboard__resume">
