@@ -33,6 +33,7 @@ from database.models.version_model import PadVersion
 from database.database import get_session
 from domain.json_types import JsonValue
 from services.chat_filters import FilteredQuestion
+from services.web_sourced_answer import WebSourcedQuestion
 from domain.pad import Pad, PadDict, PadSummaryDict
 from domain.pad_schema import PadContent
 from domain.user import User
@@ -2618,6 +2619,26 @@ async def filtered_chat_answer(
 
     scope = await _workspace_scope(session, user.id, None)
     return await sourced_answer(session, user.id, body.question, scope, filters=body.filters)
+
+
+@pad_router.post("/search/web-answer")
+async def filtered_web_answer(
+    body: WebSourcedQuestion,
+    user: UserSession = Depends(require_auth),
+):
+    """Web-sourced chat answer (#508): explicit user-supplied URLs only
+    (capped, see WebSourcedQuestion), fetched server-side through the
+    SSRF-hardened fetcher (services/web_source_fetch.py) -- no general
+    web search, no external API, no key, no account. Extractive and
+    cited like /search/answer: "insufficient" when no fetched passage
+    covers at least half the question's terms, never a guess. Owns no
+    pad data, so it carries no per-user read boundary to enforce.
+    """
+    from services.ai_admission import charge_user
+    from services.web_sourced_answer import web_sourced_answer
+
+    await charge_user(user.id)
+    return await web_sourced_answer(body.urls, body.question)
 
 
 @pad_router.get("/search/answer")
