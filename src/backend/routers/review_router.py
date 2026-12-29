@@ -121,6 +121,7 @@ class CardsBulkIn(BaseModel):
 
 
 class GradeIn(BaseModel):
+    expected_reps: Optional[int] = Field(default=None, ge=0)
     rating: int = Field(ge=1, le=4)
     today: Optional[int] = None
 
@@ -400,6 +401,30 @@ async def save_cards(
     }
 
 
+@review_router.get("/oral")
+async def oral_queue(
+    today: Optional[int] = None,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Only saved, due cards with a single accessible citation (#507)."""
+    stmt = (
+        select(FlashcardStore)
+        .join(PadStore, PadStore.id == FlashcardStore.pad_id)
+        .where(
+            FlashcardStore.owner_id == user.id,
+            PadStore.owner_id == user.id,
+            PadStore.deleted_at.is_(None),
+            FlashcardStore.due_day <= _day(today),
+            func.trim(FlashcardStore.source_excerpt) != "",
+            FlashcardStore.format != "matching",
+        )
+        .order_by(FlashcardStore.due_day, FlashcardStore.created_at, FlashcardStore.id)
+        .limit(20)
+    )
+    return {"cards": [card.to_dict() for card in (await session.scalars(stmt)).all()]}
+
+
 @review_router.post("/cards/{card_id}/grade")
 async def grade_card(
     card_id: UUID,
@@ -411,9 +436,13 @@ async def grade_card(
         FlashcardStore.id == card_id,
         FlashcardStore.owner_id == user.id,
     )
+    if payload.expected_reps is not None:
+        stmt = stmt.with_for_update()
     card = (await session.execute(stmt)).scalars().first()
     if card is None:
         raise HTTPException(status_code=404, detail="Card not found")
+    if payload.expected_reps is not None and card.reps != payload.expected_reps:
+        raise HTTPException(status_code=409, detail="Card already reviewed")
     _apply_grade(session, card, payload.rating, _day(payload.today))
     await session.commit()
     await session.refresh(card)

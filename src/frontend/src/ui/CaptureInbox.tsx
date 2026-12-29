@@ -10,8 +10,14 @@
  * "Dismiss" just remove the item from the inbox, they never touch the
  * pad. Every outcome (applied, rejected, dismissed, failed) is reported
  * per item, never as a single all-or-nothing result.
+ *
+ * The first page also carries a small, separately bounded list of
+ * followed-source proposals (#506): non-duplicate feed entries, not
+ * pads, shown with their provenance. "Capturer" is the one explicit
+ * gesture that turns one into a pad (same endpoint the Sources digest
+ * uses), so it can never be captured twice from either screen.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Inbox as InboxIcon, Copy as DuplicateIcon, Power } from 'lucide-react';
 import { api, ApiError } from '../api/client';
@@ -43,10 +49,20 @@ interface InboxItem {
   proposal: Proposal | null;
 }
 
+interface SourceProposal {
+  id: string;
+  source_id: string;
+  source_label: string | null;
+  title: string;
+  canonical_url: string | null;
+  discovered_at: string | null;
+}
+
 interface InboxPage {
   items: InboxItem[];
   next_cursor: string | null;
   has_more: boolean;
+  source_proposals?: SourceProposal[];
 }
 
 interface ResolveResult {
@@ -91,18 +107,23 @@ export default function CaptureInbox({ onClose }: Props) {
   const [agentBusy, setAgentBusy] = useState(false);
   const [agentError, setAgentError] = useState('');
 
-  const loadInbox = useCallback(() => {
+  const [sourceProposals, setSourceProposals] = useState<SourceProposal[]>([]);
+  const [captureBusyId, setCaptureBusyId] = useState<string | null>(null);
+  const [captureMessage, setCaptureMessage] = useState('');
+
+  useEffect(() => {
     setLoadError('');
     api.get<InboxPage>('/api/inbox?limit=20')
       .then(res => {
         setItems(res.items);
         setNextCursor(res.next_cursor);
         setHasMore(res.has_more);
+        setSourceProposals(res.source_proposals ?? []);
       })
       .catch(err => { setItems(null); setLoadError(errorMessage(err, t('captureInbox.loadError'))); });
-  }, [t]);
-
-  useEffect(() => { loadInbox(); }, [loadInbox]);
+    // t is stable enough here; this loads once, on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     api.get<AgentStatus>('/api/inbox/agent')
@@ -196,6 +217,20 @@ export default function CaptureInbox({ onClose }: Props) {
     }
   };
 
+  const captureProposal = async (proposal: SourceProposal) => {
+    setCaptureBusyId(proposal.id);
+    setCaptureMessage('');
+    try {
+      await api.post(`/api/sources/entries/${proposal.id}/capture`, { body: {} });
+      setSourceProposals(prev => prev.filter(p => p.id !== proposal.id));
+      setCaptureMessage(t('sourceFeeds.entryCaptured', { title: proposal.title }));
+    } catch (err) {
+      setCaptureMessage(errorMessage(err, t('sourceFeeds.entryCaptureFailed')));
+    } finally {
+      setCaptureBusyId(null);
+    }
+  };
+
   const sourceLabel = (source: string) =>
     source === 'capture' ? t('captureInbox.sourceCapture')
       : source === 'share-target' ? t('captureInbox.sourceShareTarget') : source;
@@ -245,6 +280,46 @@ export default function CaptureInbox({ onClose }: Props) {
             </>
           )}
         </div>
+
+        {sourceProposals.length > 0 && (
+          <div className="capture-inbox__source-proposals">
+            <p className="capture-inbox__source-proposals-title">{t('captureInbox.sourceProposalsTitle')}</p>
+            {captureMessage && <p className="capture-inbox__result">{captureMessage}</p>}
+            <ul className="capture-inbox__list">
+              {sourceProposals.map(proposal => (
+                <li key={proposal.id} className="capture-inbox__item capture-inbox__item--proposal">
+                  <div className="capture-inbox__item-body">
+                    <div className="capture-inbox__item-head">
+                      <strong>{proposal.title}</strong>
+                      {proposal.source_label && (
+                        <span className="capture-inbox__source">
+                          {t('captureInbox.sourceProposalFrom', { source: proposal.source_label })}
+                        </span>
+                      )}
+                      {proposal.discovered_at && (
+                        <span className="capture-inbox__date">{formatDate(proposal.discovered_at)}</span>
+                      )}
+                    </div>
+                    <div className="capture-inbox__source-proposal-actions">
+                      {proposal.canonical_url && (
+                        <a href={proposal.canonical_url} target="_blank" rel="noreferrer">
+                          {t('sourceFeeds.entryOpen')}
+                        </a>
+                      )}
+                      <button
+                        onClick={() => void captureProposal(proposal)}
+                        disabled={captureBusyId === proposal.id}
+                      >
+                        {captureBusyId === proposal.id
+                          ? t('sourceFeeds.entryCaptureBusy') : t('sourceFeeds.entryCapture')}
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {loadError && <p className="capture-inbox__error">{loadError}</p>}
         {!items && !loadError && <p className="capture-inbox__empty">{t('captureInbox.loading')}</p>}

@@ -1,0 +1,68 @@
+.answer-scope {
+  margin: 0 12px 6px;
+  padding: 6px 0;
+  border: 0;
+  font-size: 12px;
+
+  legend { font-weight: 600; }
+}
+
+.answer-scope__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+}
+
+.answer-scope__option {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  white-space: nowrap;
+}
+
+.web-sources {
+  margin-top: 6px;
+}
+
+.web-sources__label {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.web-sources__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  background: transparent;
+  border-radius: 6px;
+  color: inherit;
+  padding: 6px;
+  font: inherit;
+  resize: vertical;
+  &:focus-visible { outline: 2px solid #534ab7; }
+}
+
+.web-sources__hint {
+  margin-top: 3px;
+  opacity: 0.7;
+  font-size: 11px;
+}
+
+.web-sources__invalid {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  color: var(--ap-red);
+  font-size: 11px;
+}
+
+@media (max-width: 480px) {
+  .answer-scope__options { gap: 4px 8px; }
+  .web-sources__input { min-height: 64px; }
+}
+
+@media (max-height: 560px) {
+  .web-sources__input { min-height: 40px; }
+}

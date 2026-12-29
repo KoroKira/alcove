@@ -32,6 +32,7 @@ from .pad_cited_summary_model import PadCitedSummaryStore
 from .folder_concept_model import FolderConceptSettingStore, GraphConceptHideStore
 from .pad_folder_compilation_model import PadFolderCompilationStore
 from .capture_agent_model import CaptureAgentStore
+from .source_feed_model import SourceFeedStore, SourceEntryStore
 
 __all__ = [
     'Base',
@@ -70,6 +71,8 @@ __all__ = [
     'FolderConceptSettingStore',
     'GraphConceptHideStore',
     'CaptureAgentStore',
+    'SourceFeedStore',
+    'SourceEntryStore',
     'WORKSPACE_ROLES',
     'WorkspaceMemberStore',
     'WorkspaceStore',

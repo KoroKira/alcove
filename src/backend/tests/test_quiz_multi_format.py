@@ -303,3 +303,30 @@ def test_generate_quiz_resolves_tags_into_bounded_excerpts():
     body = asyncio.run(generate_quiz(payload, SimpleNamespace(id=OWNER), FakeSession()))
     assert body["sources_used"] == 1
     assert body["questions"][0]["pad_id"] == str(pad_id)
+
+
+def test_oral_due_owner_cap_and_grade_replay(env):
+    client, state = env
+    cards = [
+        {"question": f"Question {i}", "answer": "Réponse", "pad_id": str(OWNER_PAD),
+         "source_excerpt": "Passage témoin"}
+        for i in range(21)
+    ]
+    cards.insert(0, {"question": "Sans passage", "answer": "Non"})
+    assert client.post("/api/review/cards", json={"cards": cards, "today": TODAY}).is_success
+    url = f"/api/review/oral?today={TODAY}"
+    assert not client.get(f"/api/review/oral?today={TODAY - 1}").json()["cards"]
+    items = client.get(url).json()["cards"]
+    assert len(items) == 20
+    assert all(c["source_excerpt"] == "Passage témoin" and c["reps"] == 0 for c in items)
+    grade = f"/api/review/cards/{items[0]['id']}/grade"
+    body = {"rating": 3, "today": TODAY, "expected_reps": 0}
+    as_user(state, STRANGER)
+    assert client.get(url).json() == {"cards": []}
+    assert client.post(grade, json=body).status_code == 404
+    as_user(state, OWNER)
+    assert client.get(url).json()["cards"] == items
+    assert client.post(grade, json=body).json()["card"]["reps"] == 1
+    assert client.post(grade, json=body).status_code == 409
+    queue = client.get("/api/review/queue").json()["cards"]
+    assert sum(c["reps"] for c in queue) == 1

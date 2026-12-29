@@ -9,12 +9,14 @@ let agenticRagChat: RagModule['agenticRagChat'];
 let embedText: RagModule['embedText'];
 let indexAll: RagModule['indexAll'];
 let indexPad: RagModule['indexPad'];
+let webSourcedAnswer: RagModule['webSourcedAnswer'];
+let renderWebAnswerMarkdown: RagModule['renderWebAnswerMarkdown'];
 let oneShotLocalOllama: OllamaModule['oneShotLocalOllama'];
 let streamLocalOllamaChat: OllamaModule['streamLocalOllamaChat'];
 
 beforeAll(async () => {
   vi.resetModules();
-  ({ agenticRagChat, embedText, indexAll, indexPad } = await import('./rag'));
+  ({ agenticRagChat, embedText, indexAll, indexPad, webSourcedAnswer, renderWebAnswerMarkdown } = await import('./rag'));
   ({ oneShotLocalOllama, streamLocalOllamaChat } = await import('../hooks/useOllama'));
 });
 
@@ -321,5 +323,51 @@ describe('personas #504 — never widen scope, fabricate a source, or skip the r
     expect(socraticChunks).toEqual(defaultChunks);
     expect(defaultChunks).toEqual([scope.empty]);
     expect(streamLocalOllamaChat).not.toHaveBeenCalled();
+  });
+});
+
+// #508: explicit-URL web-sourced answers are extractive, never routed
+// through the LLM — webSourcedAnswer/renderWebAnswerMarkdown never touch
+// streamLocalOllamaChat/oneShotLocalOllama at all.
+describe('web-sourced chat #508', () => {
+  afterEach(restoreRagTestMocks);
+
+  it('posts the question and capped URLs to /api/pad/search/web-answer', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({ status: 'ok', query: 'q', terms: [], citations: [], sources: [] }),
+    );
+    const urls = Array.from({ length: 7 }, (_, i) => `https://example.test/${i}`);
+    await webSourcedAnswer('une question', urls);
+    expect(fetchMock).toHaveBeenCalledWith('/api/pad/search/web-answer', expect.objectContaining({
+      method: 'POST',
+    }));
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body.question).toBe('une question');
+    expect(body.urls).toHaveLength(5); // WEB_SOURCES_MAX_URLS
+    expect(oneShotLocalOllama).not.toHaveBeenCalled();
+    expect(streamLocalOllamaChat).not.toHaveBeenCalled();
+  });
+
+  it('throws on a non-ok response instead of silently refusing', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('error', { status: 500 }));
+    await expect(webSourcedAnswer('q', ['https://example.test/a'])).rejects.toThrow('500');
+  });
+
+  it('renders an explicit refusal with no generated prose when insufficient', () => {
+    const md = renderWebAnswerMarkdown({ status: 'insufficient', query: 'q', terms: [], citations: [], sources: [] });
+    expect(md).not.toContain('http');
+    expect(md.length).toBeGreaterThan(0);
+  });
+
+  it('renders each citation as a clickable link with its verbatim excerpt', () => {
+    const md = renderWebAnswerMarkdown({
+      status: 'ok', query: 'q', terms: [], sources: [],
+      citations: [{
+        n: 1, kind: 'web', url: 'https://example.test/a', title: 'Exemple',
+        accessed_at: '2026-12-29T10:00:00Z', excerpt: 'Le code du portail est 4213.', coverage: 1,
+      }],
+    });
+    expect(md).toContain('[Exemple](https://example.test/a)');
+    expect(md).toContain('Le code du portail est 4213.');
   });
 });

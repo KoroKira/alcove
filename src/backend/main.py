@@ -144,6 +144,18 @@ async def lifespan(app: FastAPI):
         if webhooks_enabled():
             webhook_poller_task = asyncio.create_task(run_delivery_poller())
 
+    # Followed sources (#506): periodic due-check poller, same shape as
+    # the webhook delivery poller above. Demo mode never fetches an
+    # external feed on the public instance's behalf.
+    source_poller_task = None
+    if not ALCOVE_DEMO_MODE:
+        import asyncio
+
+        from services.source_feeds import run_source_check_poller, source_feeds_enabled
+
+        if source_feeds_enabled():
+            source_poller_task = asyncio.create_task(run_source_check_poller())
+
     # Pads never indexed (written before server-side indexing, or while
     # Ollama was down) get their semantic chunks in the background.
     from services.pad_indexing import schedule_backfill
@@ -155,6 +167,8 @@ async def lifespan(app: FastAPI):
         demo_reset_task.cancel()
     if webhook_poller_task is not None:
         webhook_poller_task.cancel()
+    if source_poller_task is not None:
+        source_poller_task.cancel()
     await CanvasWorker.shutdown_instance()
     await RedisClient.close()
     await engine.dispose()
@@ -594,6 +608,8 @@ app.include_router(agent_journal_router)
 from routers.capture_inbox_router import capture_inbox_router
 app.include_router(capture_inbox_router)
 app.include_router(webhooks_router)
+from routers.source_feeds_router import source_feeds_router
+app.include_router(source_feeds_router)
 from api.v1.router import v1_router
 app.include_router(v1_router)
 from routers.ops_router import ops_router

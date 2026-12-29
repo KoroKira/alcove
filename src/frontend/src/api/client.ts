@@ -361,6 +361,32 @@ export interface ApiSourcedAnswer {
   }>;
 }
 
+/** Extractive web-sourced answer (#508): explicit user-supplied URLs,
+ * fetched server-side (SSRF-hardened), same insufficient/ok contract
+ * as ApiSourcedAnswer. `sources` lists every URL actually consulted
+ * (ok or not), independent of whether it produced a citation, so the
+ * caller always has full provenance to persist. */
+export interface ApiWebSourcedAnswer {
+  status: 'ok' | 'insufficient';
+  query: string;
+  terms: string[];
+  citations: Array<{
+    n: number;
+    kind: 'web';
+    url: string;
+    title: string;
+    accessed_at: string;
+    excerpt: string;
+    coverage: number;
+  }>;
+  sources: Array<{
+    url: string;
+    title: string;
+    accessed_at: string;
+    status: 'ok' | 'error';
+  }>;
+}
+
 export type ApiTokenScope =
   | 'me:read'
   | 'pads:read'

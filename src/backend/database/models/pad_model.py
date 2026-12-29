@@ -136,6 +136,13 @@ class PadStore(Base, BaseModel):
                 "inbox_captured AND inbox_triaged_at IS NULL AND deleted_at IS NULL"
             ),
         ),
+        # Followed sources (#506): duplicate detection probes exact
+        # source URLs per owner; migration f506 builds this index.
+        Index(
+            "ix_pads_owner_source_url",
+            "owner_id", "source_url",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
         {"schema": SCHEMA_NAME}
     )
 

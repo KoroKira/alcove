@@ -5,6 +5,14 @@ target, ``capture:write`` API token) lands here until the owner
 validates or dismisses it; nothing an agent credential can reach
 directly -- same boundary as agent approvals/journal (require_auth,
 no API-token path), since triaging is the owner's own gesture.
+
+The first page also carries a small, separately bounded
+``source_proposals`` list (#506): non-duplicate entries from followed
+RSS/Atom sources awaiting an explicit "Capturer" gesture
+(``POST /api/sources/entries/{id}/capture``). They are not pads, so
+they never enter the ``items``/keyset pagination above -- merged in
+once, on the first page only, so paging through older captures never
+repeats them.
 """
 
 from typing import Literal, Optional
@@ -26,6 +34,7 @@ from application.capture_inbox import (
 )
 from application.errors import ApplicationError
 from application.principal import Principal
+from application.source_feeds import pending_proposals
 from database.database import get_session
 from dependencies import UserSession, require_auth
 
@@ -57,6 +66,11 @@ async def get_inbox(
             session, Principal(id=user.id), cursor=cursor, limit=limit)
     except ApplicationError as error:
         raise _http_error(error) from None
+    if cursor is None:
+        result = {
+            **result,
+            "source_proposals": await pending_proposals(session, Principal(id=user.id)),
+        }
     return _private_json(result)
 
 
