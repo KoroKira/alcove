@@ -1,0 +1,29 @@
+.studio-open, .pad-studio button {
+  background: #534AB7;
+  color: white;
+  border: 0;
+  border-radius: 7px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font: inherit;
+  &:disabled { opacity: .65; }
+}
+.pad-studio {
+  color: #242238;
+  background: #faf9fd;
+  width: min(660px, 94vw);
+  max-height: 90dvh;
+  box-sizing: border-box;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border: 0;
+  border-radius: 14px;
+  padding: clamp(14px, 4vw, 28px);
+  &::backdrop { background: rgb(20 18 42 / 45%); }
+  header, .studio-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  header { justify-content: space-between; }
+  h2 { margin: 0; }
+  button { min-height: 44px; }
+  blockquote { margin: 16px 0; border-left: 3px solid #534AB7; padding: 8px 14px; background: white; }
+  strong { color: #534AB7; }
+}

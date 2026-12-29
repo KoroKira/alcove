@@ -142,9 +142,10 @@ export function speak(text: string, lang = 'fr', options: {
   start?: number;
   done?: () => void;
   error?: () => void;
+  voice?: SpeechSynthesisVoice;
 } = {}): boolean {
   if (!isTTSSupported()) return false;
-  const local = localVoice(lang);
+  const local = options.voice ?? localVoice(lang);
   const next = chunkForSpeech(text);
   if (!local || !next.length) return false;
   stopTTS();

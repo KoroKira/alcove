@@ -2900,5 +2900,25 @@
       "brume": "Brume",
       "lilas": "Lilas"
     }
+  },
+  "studio": {
+    "title": "Studio",
+    "close": "Fermer",
+    "loading": "Lecture du pad…",
+    "intro": "Introduction",
+    "key": "Point clé",
+    "end": "Conclusion",
+    "figures": "Chiffres",
+    "line": "Ligne",
+    "slides": "Diaporama",
+    "info": "Infographie",
+    "script": "Script",
+    "voice": "Aperçu audio · voix synthétique locale",
+    "play": "Écouter",
+    "stop": "Arrêter",
+    "noVoice": "Aucune voix locale disponible dans cette langue.",
+    "error": "Pad modifié ou indisponible. Rouvrez le Studio.",
+    "limit": "Version enregistrée · 20000 premiers caractères · 8 extraits maximum. Les lignes de plus de 260 caractères sont ignorées.",
+    "empty": "Aucun passage exploitable."
   }
 }

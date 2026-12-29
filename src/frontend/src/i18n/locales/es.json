@@ -2900,5 +2900,25 @@
       "brume": "Bruma",
       "lilas": "Lila"
     }
+  },
+  "studio": {
+    "title": "Estudio",
+    "close": "Cerrar",
+    "loading": "Leyendo el pad…",
+    "intro": "Introducción",
+    "key": "Punto clave",
+    "end": "Conclusión",
+    "figures": "Cifras",
+    "line": "Línea",
+    "slides": "Diapositivas",
+    "info": "Infografía",
+    "script": "Guion",
+    "voice": "Resumen de audio · voz sintética local",
+    "play": "Escuchar",
+    "stop": "Detener",
+    "noVoice": "No hay voz local disponible en este idioma.",
+    "error": "El pad cambió o no está disponible. Vuelve a abrir el Estudio.",
+    "limit": "Versión guardada · primeros 20000 caracteres · hasta 8 extractos. Se omiten las líneas de más de 260 caracteres.",
+    "empty": "No hay pasajes adecuados."
   }
 }
