@@ -880,6 +880,11 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "es": "El recuento regex superó el plazo máximo",
     },
 
+    "Folder changed during export, retry": {
+        "fr": "Le dossier a changé pendant l'export, réessaie",
+        "es": "La carpeta cambió durante la exportación, inténtalo de nuevo",
+    },
+
 }
 
 # Frequent f-string shapes: (anchored regex, {locale: replacement}).

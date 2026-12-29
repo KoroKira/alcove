@@ -276,6 +276,7 @@ document fails CI. `session` means interactive browser session only
 | GET | `/api/v1/pads/{pad_id}/my-role` | `pads:read` |
 | POST | `/api/v1/folders/rename` | `pads:write` |
 | POST | `/api/v1/folders/delete` | `pads:write` |
+| GET | `/api/v1/folders/export.zip` | `pads:read` |
 | GET | `/api/v1/folders/{folder}/members` | `pads:share` |
 | PUT | `/api/v1/folders/{folder}/members/{user_id}` | `pads:share` |
 | POST | `/api/v1/folders/{folder}/members/by-identity` | `pads:share` |
@@ -1053,7 +1054,7 @@ including titles. Python regex screening rejects nested repeats, backreferences
 and lookaround but cannot predict all costly patterns. Isolated regex counting
 has a five-second deadline (`regex_timeout`). Refusals return 422, never partial counts.
 
-## Folder ZIP
+### GET /api/v1/folders/export.zip — folder ZIP export
 
 `GET /api/v1/folders/export.zip?folder=Audit&include_trash=false&include_versions=false`
 requires `pads:read`. Only the caller’s own pads in that exact folder are included,
