@@ -2717,9 +2717,8 @@
     "fromTemplateHint": "Opcional: página de dibujo, documento o pad inicial",
     "renameNewDocument": "Nombre del nuevo documento",
     "renameNewDocumentHint": "Enter para confirmar · Esc para conservar este nombre y escribir"
-  }
-,
-    "tagsControl": {
+  },
+  "tagsControl": {
     "navLabel": "Etiquetas",
     "title": "Control de etiquetas",
     "subtitle": "Gestiona, fusiona y automatiza las etiquetas de tu biblioteca",
@@ -2776,5 +2775,25 @@
     "filterResult_one": "{{count}} pad coincide",
     "filterResult_other": "{{count}} pads coinciden",
     "errorGeneric": "Algo salió mal"
+  },
+  "chatFilters": {
+    "scope": "Mis pads · creación (UTC)",
+    "since": "Desde",
+    "until": "Hasta",
+    "kind": "Fuente",
+    "tag": "Etiqueta",
+    "folder": "Carpeta",
+    "all": "Todo",
+    "document": "Documento",
+    "canvas": "Página de dibujo",
+    "kanban": "Kanban",
+    "gantt": "Gantt",
+    "latex": "LaTeX",
+    "database": "Base de datos",
+    "attachment": "PDF / DOCX",
+    "empty": "Nada en este ámbito. No hay fuentes para responder.",
+    "save": "Guardar en un pad privado",
+    "open": "Abrir pad",
+    "retry": "Error al guardar · Reintentar"
   }
 }

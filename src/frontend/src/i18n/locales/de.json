@@ -2717,9 +2717,8 @@
     "fromTemplateHint": "Optional: Zeichenseite, Dokument oder Starter-Pad",
     "renameNewDocument": "Name des neuen Dokuments",
     "renameNewDocumentHint": "Enter zum Bestätigen · Esc, um diesen Namen zu behalten und zu schreiben"
-  }
-,
-    "tagsControl": {
+  },
+  "tagsControl": {
     "navLabel": "Tags",
     "title": "Tag-Verwaltung",
     "subtitle": "Tags deiner Bibliothek verwalten, zusammenführen und automatisieren",
@@ -2776,5 +2775,25 @@
     "filterResult_one": "{{count}} Pad passt",
     "filterResult_other": "{{count}} Pads passen",
     "errorGeneric": "Etwas ist schiefgelaufen"
+  },
+  "chatFilters": {
+    "scope": "Meine Pads · erstellt (UTC)",
+    "since": "Von",
+    "until": "Bis",
+    "kind": "Quelle",
+    "tag": "Schlagwort",
+    "folder": "Ordner",
+    "all": "Alle",
+    "document": "Dokument",
+    "canvas": "Zeichenseite",
+    "kanban": "Kanban",
+    "gantt": "Gantt",
+    "latex": "LaTeX",
+    "database": "Datenbank",
+    "attachment": "PDF / DOCX",
+    "empty": "Keine passende Quelle in diesem Bereich. Eine Antwort ist nicht möglich.",
+    "save": "In privatem Pad speichern",
+    "open": "Pad öffnen",
+    "retry": "Speichern fehlgeschlagen · Erneut versuchen"
   }
 }

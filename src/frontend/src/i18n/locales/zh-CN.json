@@ -2717,9 +2717,8 @@
     "fromTemplateHint": "可选：绘图页、文档或入门 pad",
     "renameNewDocument": "新文档的名称",
     "renameNewDocumentHint": "按 Enter 确认 · 按 Esc 保留此名称并开始写作"
-  }
-,
-    "tagsControl": {
+  },
+  "tagsControl": {
     "navLabel": "标签",
     "title": "标签管理",
     "subtitle": "管理、合并并自动化资料库中的标签",
@@ -2776,5 +2775,25 @@
     "filterResult_one": "{{count}} 个 pad 匹配",
     "filterResult_other": "{{count}} 个 pad 匹配",
     "errorGeneric": "出现错误"
+  },
+  "chatFilters": {
+    "scope": "我的笔记 · 创建时间（UTC）",
+    "since": "开始日期",
+    "until": "结束日期",
+    "kind": "来源",
+    "tag": "标签",
+    "folder": "文件夹",
+    "all": "全部",
+    "document": "文档",
+    "canvas": "绘图页",
+    "kanban": "看板",
+    "gantt": "甘特图",
+    "latex": "LaTeX",
+    "database": "数据库",
+    "attachment": "PDF / DOCX",
+    "empty": "此范围内没有来源。无法回答。",
+    "save": "保存到私人笔记",
+    "open": "打开笔记",
+    "retry": "保存失败 · 重试"
   }
 }

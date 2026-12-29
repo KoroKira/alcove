@@ -297,7 +297,7 @@ class KnnRequest(BaseModel):
     query: Optional[str] = Field(default=None, max_length=500)
 
 
-async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
+async def _lexical_matches(session, user_id, scope, query: str, *, predicate=None) -> list[dict]:
     """Exact-word matches over indexed chunks AND live pad text.
 
     The live-text half is what finds a note saved seconds ago: its embedding
@@ -314,11 +314,18 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
     terms = query_terms(query or "")
     if not terms:
         return []
-    patterns = [accent_regex(t) for t in terms]
+    # pg_trgm needs at least three characters. Keep the full set for
+    # coverage, including short words that cannot drive an index probe.
+    probes = [t for t in terms if predicate is None or len(t) >= 3]
+    if not probes:
+        return []
+    patterns = [accent_regex(t) for t in probes]
     readable = sa_and(
         PadQueryService.readable_filter(user_id, scope),
         not_sync_block_condition(),
     )
+    if predicate is not None:
+        readable = sa_and(readable, predicate)
     best: dict = {}
 
     def consider(pad_id, pad_name, text, title=""):
@@ -382,7 +389,7 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
                            .replace("_", "\\_") + "%",
                     escape="\\",
                 )
-                for t in terms
+                for t in probes
             ]))
         return stmt
 
@@ -390,7 +397,10 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
         len(t) >= 3 and t.isascii() for t in terms
     )
     chunk_rows = None
-    if indexable:
+    if predicate is not None:
+        # Filtered chat never retries with the legacy full-text scan.
+        chunk_rows = await _rows_timeout(session, chunk_stmt(True), 250) or []
+    elif indexable:
         unmaterialized = (await session.execute(
             sa_select(PadEmbedding.pad_id)
             .where(PadEmbedding.chunk_text_folded.is_(None))
@@ -409,14 +419,15 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
     )
 
     def pad_stmt(fallback):
+        title = sa_func.lower(PadStore.display_name) if predicate is not None else PadStore.display_name
         return (
             sa_select(PadStore.id, PadStore.display_name,
                       PadStore.pad_type, PadStore.data)
             .where(readable, or_(
                 live_data_text_condition(
-                    terms, fallback=fallback,
+                    probes, fallback=fallback,
                     materialized=not fallback and pad_text_materialized),
-                *[PadStore.display_name.op("~*")(p) for p in patterns]))
+                *[title.op("~*")(p) for p in patterns]))
             .order_by(PadStore.updated_at.desc())
             .limit(50)
         )
@@ -429,7 +440,7 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
     # per accent-variant LIKE for every row -- measured turning this
     # prefilter into a seq scan that blew the 1500 ms timeout on every
     # call on a 6,000-pad synthetic library (#467 perf lot, 2026-12-28).
-    pad_text_materialized = (await session.execute(
+    pad_text_materialized = predicate is not None or (await session.execute(
         sa_select(PadStore.id)
         .where(PadStore.search_text.is_(None))
         .limit(1)
@@ -439,7 +450,7 @@ async def _lexical_matches(session, user_id, scope, query: str) -> list[dict]:
     # live_data_text_condition).
     pad_rows = await execute_rows_with_timeout(session, pad_stmt(False), 1500)
     if pad_rows is None:
-        pad_rows = (await session.execute(pad_stmt(True))).all()
+        pad_rows = [] if predicate is not None else (await session.execute(pad_stmt(True))).all()
     for row in pad_rows:
         text = extract_text_from_pad(
             SimpleNamespace(pad_type=row.pad_type, data=row.data))

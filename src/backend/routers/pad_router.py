@@ -32,6 +32,7 @@ from database.models import PadStore
 from database.models.version_model import PadVersion
 from database.database import get_session
 from domain.json_types import JsonValue
+from services.chat_filters import FilteredQuestion
 from domain.pad import Pad, PadDict, PadSummaryDict
 from domain.pad_schema import PadContent
 from domain.user import User
@@ -2431,6 +2432,18 @@ async def search_pad_attachments(
     return await search_attachments(
         session, user.id, q, limit=limit, workspace_id=scope
     )
+
+
+@pad_router.post("/search/answer")
+async def filtered_chat_answer(
+    body: FilteredQuestion,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    from services.sourced_answer import sourced_answer
+
+    scope = await _workspace_scope(session, user.id, None)
+    return await sourced_answer(session, user.id, body.question, scope, filters=body.filters)
 
 
 @pad_router.get("/search/answer")

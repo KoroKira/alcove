@@ -2717,9 +2717,8 @@
     "fromTemplateHint": "Optionnel : page de dessin, document ou pad de démarrage",
     "renameNewDocument": "Nom du nouveau document",
     "renameNewDocumentHint": "Entrée pour valider · Échap pour garder ce nom et écrire"
-  }
-,
-    "tagsControl": {
+  },
+  "tagsControl": {
     "navLabel": "Tags",
     "title": "Contrôle des tags",
     "subtitle": "Gère, fusionne et automatise les tags de ta bibliothèque",
@@ -2776,5 +2775,25 @@
     "filterResult_one": "{{count}} pad correspond",
     "filterResult_other": "{{count}} pads correspondent",
     "errorGeneric": "Une erreur est survenue"
+  },
+  "chatFilters": {
+    "scope": "Mes pads · création (UTC)",
+    "since": "Depuis",
+    "until": "Jusqu’au",
+    "kind": "Source",
+    "tag": "Étiquette",
+    "folder": "Dossier",
+    "all": "Tout",
+    "document": "Document",
+    "canvas": "Page de dessin",
+    "kanban": "Kanban",
+    "gantt": "Gantt",
+    "latex": "LaTeX",
+    "database": "Base de données",
+    "attachment": "PDF / DOCX",
+    "empty": "Rien dans ce périmètre. Aucune source ne permet de répondre.",
+    "save": "Enregistrer dans un pad privé",
+    "open": "Ouvrir le pad",
+    "retry": "Échec de sauvegarde · Réessayer"
   }
 }

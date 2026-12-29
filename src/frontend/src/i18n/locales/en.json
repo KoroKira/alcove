@@ -2717,9 +2717,8 @@
     "fromTemplateHint": "Optional: drawing page, document or starter pad",
     "renameNewDocument": "Name of the new document",
     "renameNewDocumentHint": "Enter to confirm · Esc to keep this name and write"
-  }
-,
-    "tagsControl": {
+  },
+  "tagsControl": {
     "navLabel": "Tags",
     "title": "Tag control",
     "subtitle": "Review, merge and automate your library's tags",
@@ -2776,5 +2775,25 @@
     "filterResult_one": "{{count}} pad matches",
     "filterResult_other": "{{count}} pads match",
     "errorGeneric": "Something went wrong"
+  },
+  "chatFilters": {
+    "scope": "My pads · created (UTC)",
+    "since": "From",
+    "until": "Through",
+    "kind": "Source",
+    "tag": "Tag",
+    "folder": "Folder",
+    "all": "All",
+    "document": "Document",
+    "canvas": "Drawing page",
+    "kanban": "Kanban",
+    "gantt": "Gantt",
+    "latex": "LaTeX",
+    "database": "Database",
+    "attachment": "PDF or DOCX",
+    "empty": "Nothing in this scope. No source supports an answer.",
+    "save": "Save to a private pad",
+    "open": "Open pad",
+    "retry": "Save failed · Retry"
   }
 }

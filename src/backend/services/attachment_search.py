@@ -520,6 +520,7 @@ async def search_attachments(
     query: str,
     limit: int = 20,
     workspace_id: Optional[UUID] = None,
+    *, predicate=None,
 ) -> list[dict]:
     """Attachment chunks matching ``query`` in pads ``user_id`` reads.
 
@@ -570,6 +571,8 @@ async def search_attachments(
             Chunk.id,
         )
     )
+    if predicate is not None:
+        stmt = stmt.where(predicate)
     bind = session.get_bind()
     is_postgres = bind is not None and bind.dialect.name == "postgresql"
     if is_postgres:
@@ -578,7 +581,11 @@ async def search_attachments(
         stmt = stmt.where(
             PadQueryService.readable_filter(user_id, workspace_id)
         ).limit(limit)
-        rows = (await session.execute(stmt)).all()
+        if predicate is not None:
+            from application.pads import execute_rows_with_timeout
+            rows = await execute_rows_with_timeout(session, stmt, 300) or []
+        else:
+            rows = (await session.execute(stmt)).all()
     else:
         stmt = stmt.where(PadStore.deleted_at.is_(None))
         if workspace_id is not None:
