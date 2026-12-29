@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 from typing_extensions import NotRequired, TypedDict
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Response, UploadFile
 from routers import list_page
 from sqlalchemy import tuple_, func as sa_func, type_coerce, update as sa_update, select as sa_select, text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -2421,7 +2421,7 @@ async def search_pad_attachments(
     session: AsyncSession = Depends(get_session),
     workspace_id: Optional[UUID] = None,
 ):
-    """Search inside embedded PDF/DOCX attachments (#466).
+    """Search inside embedded PDF/DOCX/EPUB attachments (#466).
 
     Same read boundary as pad search (the parent pad decides who
     sees a chunk, trash excluded); each hit carries its citation
@@ -2458,7 +2458,7 @@ async def search_sourced_answer(
     """Sourced Cmd+K answer (#467): extractive, citations only.
 
     Passages come solely from pads the caller can read (lexical RAG
-    half) and their embedded PDF/DOCX attachments (#466); each
+    half) and their embedded PDF/DOCX/EPUB attachments (#466); each
     citation links back to its pad (page/section for attachments).
     No LLM, no write: when no passage covers at least half the
     query terms the status is "insufficient", never a guess.
@@ -2920,6 +2920,72 @@ async def pad_cluster_suggestions(
         session, user.id, scope, "clusters", suggest_clusters
     )
     return {"clusters": clusters, "scanned": scanned}
+
+
+class ReaderPosition(BaseModel):
+    block: int = Field(default=0, ge=0, le=1_000_000)
+    fraction: float = Field(default=0, ge=0, le=1)
+    book: str = Field(default="", pattern=r"^([a-f0-9]{64})?$")
+    size: int | None = Field(default=None, ge=14, le=28)
+
+
+async def _reader_access(pad_id: UUID, response: Response, user: UserSession = Depends(require_auth),
+                         session: AsyncSession = Depends(get_session)):
+    from application.authorization import authorize, PadAction
+
+    pad = (await session.execute(sa_select(
+        PadStore.id, PadStore.owner_id, PadStore.folder, PadStore.sharing_policy,
+        PadStore.whitelist, PadStore.workspace_id,
+    ).where(PadStore.id == pad_id, PadStore.deleted_at.is_(None)))).first()
+    if pad is None or not await authorize(session, user, pad, PadAction.READ):
+        raise HTTPException(404, "Not found")
+    response.headers["Cache-Control"] = "private, no-store"
+    return user.id
+
+
+@pad_router.get("/{pad_id}/reader", response_model=ReaderPosition)
+async def reader_position(pad_id: UUID, user_id: UUID = Depends(_reader_access)):
+    """Read only the caller's bookmark and account-wide font size."""
+    from cache import RedisClient
+
+    redis = await RedisClient.get_instance()
+    position, size = await redis.mget(f"reader:{user_id}:{pad_id}", f"reader:{user_id}:size")
+    return ReaderPosition(**json.loads(position or "{}"), size=int(size or 16))
+
+
+@pad_router.put("/{pad_id}/reader")
+async def save_reader_position(pad_id: UUID, body: ReaderPosition, user_id: UUID = Depends(_reader_access)):
+    """Zero block and fraction reset progress. Only explicit size changes update the preference."""
+    from cache import RedisClient
+
+    redis = await RedisClient.get_instance()
+    values = {f"reader:{user_id}:{pad_id}": body.model_dump_json(exclude={"size"})}
+    if body.size is not None:
+        values[f"reader:{user_id}:size"] = body.size
+    await redis.mset(values)
+    return {"ok": True}
+
+
+@pad_router.get("/{pad_id}/reader/epub")
+async def reader_epub(pad_id: UUID, book: str = Query("", max_length=64), user_id: UUID = Depends(_reader_access),
+                      session: AsyncSession = Depends(get_session)):
+    """List current EPUB attachments or read one by digest, in spine order."""
+    import asyncio
+    from services.attachment_search import discover_attachments, extract_sections, EPUB_MIME
+
+    pad = (await session.execute(sa_select(PadStore.pad_type, PadStore.data).where(
+        PadStore.id == pad_id, PadStore.deleted_at.is_(None)))).first()
+    if pad is None:
+        raise HTTPException(404, "Not found")
+    data = json.loads(pad.data) if isinstance(pad.data, str) else pad.data
+    sources = await asyncio.to_thread(discover_attachments, pad.pad_type, data)
+    books = [s for s in sources if s.mime == EPUB_MIME]
+    if not book:
+        return [{"key": s.sha256, "name": s.name} for s in books]
+    for source in books:
+        if source.sha256 == book:
+            return await asyncio.to_thread(extract_sections, source)
+    raise HTTPException(404, "Not found")
 
 
 @pad_router.get("/{pad_id}")
