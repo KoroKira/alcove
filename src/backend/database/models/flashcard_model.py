@@ -20,6 +20,7 @@ import unicodedata
 from typing import Optional
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     Column,
     DateTime,
@@ -32,6 +33,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy import UUID as SQLUUID
+from sqlalchemy.dialects.postgresql import JSONB
 
 from .base_model import Base, BaseModel, SCHEMA_NAME
 
@@ -39,6 +41,11 @@ ORIGINS = ("extract", "generated", "quiz", "manual", "import")
 # Origins whose content was produced by a model (#255): these cards
 # carry the AI marking; extract/manual/import never claim to be AI.
 AI_ORIGINS = ("generated", "quiz")
+
+# Quiz formats (#496). "open" is the original plain question/answer
+# card and needs no format_data; the other three carry their
+# structured payload there (see FORMAT_DATA_SHAPE in services/quiz_generator.py).
+FORMATS = ("open", "qcm", "cloze", "matching")
 
 
 def normalize_question(question: str) -> str:
@@ -102,6 +109,12 @@ class FlashcardStore(Base, BaseModel):
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
     dedupe_key = Column(String(64), nullable=False)
 
+    # Quiz format (#496): "open" (default, plain Q/A) or one of
+    # qcm/cloze/matching, whose structured payload lives in
+    # format_data (options/blank/pairs -- see services/quiz_generator.py).
+    format = Column(String(20), nullable=False, default="open")
+    format_data = Column(JSONB().with_variant(JSON(), "sqlite"), nullable=True)
+
     # FSRS-5 state (services/fsrs.py, day-index unit).
     due_day = Column(Integer, nullable=False)
     stability = Column(Float, nullable=False, default=0.0)
@@ -121,6 +134,8 @@ class FlashcardStore(Base, BaseModel):
             "source_excerpt": self.source_excerpt,
             "source_timestamp_seconds": self.source_timestamp_seconds,
             "origin": self.origin,
+            "format": self.format,
+            "format_data": self.format_data,
             "ai_model": self.ai_model,
             "ai_generated_at": self.ai_generated_at.isoformat() if self.ai_generated_at else None,
             "ai_generation_id": self.ai_generation_id,
