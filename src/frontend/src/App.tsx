@@ -79,6 +79,7 @@ const FlashcardStudio = lazyWithRetry(() => import('./ui/FlashcardStudio'), 'Fla
 const ReviewDashboard = lazyWithRetry(() => import('./ui/ReviewDashboard'), 'ReviewDashboard');
 const LibraryHealth = lazyWithRetry(() => import('./ui/LibraryHealth'), 'LibraryHealth');
 const TagControl = lazyWithRetry(() => import('./ui/TagControl'), 'TagControl');
+const CaptureInbox = lazyWithRetry(() => import('./ui/CaptureInbox'), 'CaptureInbox');
 const shouldShowOnboarding = () => !localStorage.getItem('alcove_onboarded');
 const Onboarding = lazyWithRetry(() => import('./ui/Onboarding'), 'Onboarding');
 const UnifiedAddModal = lazyWithRetry(() => import('./ui/UnifiedAddModal'), 'UnifiedAddModal');
@@ -295,6 +296,7 @@ function AppInner() {
   const [reviewDashboardOpen, setReviewDashboardOpen] = useState(false);
   const [libraryHealthOpen, setLibraryHealthOpen] = useState(false);
   const [tagControlOpen, setTagControlOpen] = useState(false);
+  const [captureInboxOpen, setCaptureInboxOpen] = useState(false);
   const [unifiedAddOpen, setUnifiedAddOpen] = useState(false);
   const [currentThemeId, setCurrentThemeId] = useState(() => loadSavedTheme().id ?? DEFAULT_THEME_ID);
   const activeTheme = resolveTheme(currentThemeId);
@@ -950,6 +952,7 @@ function AppInner() {
         onReviewDashboard={() => setReviewDashboardOpen(true)}
         onLibraryHealth={() => setLibraryHealthOpen(true)}
         onTagControl={() => setTagControlOpen(true)}
+        onCaptureInbox={() => setCaptureInboxOpen(true)}
         onNewLatex={() => createNewLatex()}
       />}
 
@@ -1504,6 +1507,13 @@ function AppInner() {
       {tagControlOpen && (
         <Suspense fallback={null}><TagControl
           onClose={() => setTagControlOpen(false)}
+        /></Suspense>
+      )}
+
+      {/* ── Capture inbox: triage agent proposals, grouped validation (#501) ── */}
+      {captureInboxOpen && (
+        <Suspense fallback={null}><CaptureInbox
+          onClose={() => setCaptureInboxOpen(false)}
         /></Suspense>
       )}
 

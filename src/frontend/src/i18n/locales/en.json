@@ -101,6 +101,7 @@
     "clearFilter": "Clear filter",
     "libraryHealth": "Duplicates & clusters",
     "tagControl": "Tag control",
+    "captureInbox": "Capture inbox",
     "shareFolder": "Share folder {{folder}}",
     "trashPurge": "Delete permanently",
     "trashPurgeConfirmTitle": "Permanently delete “{{name}}”?",
@@ -1991,6 +1992,7 @@
     "proposedBy": "Proposed by “{{name}}” ({{source}})",
     "sourceMcp": "MCP key",
     "sourceApi": "API token",
+    "sourceCaptureAgent": "Capture agent",
     "expiresOn": "expires {{date}}",
     "before": "Before",
     "after": "After (proposed)",
@@ -2025,6 +2027,7 @@
       "update_pad_content": "Replace content",
       "update_pad_metadata": "Pad metadata",
       "capture": "Capture",
+      "capture_triage": "Inbox suggestion",
       "obsidian_push": "Obsidian push"
     }
   },
@@ -2884,5 +2887,40 @@
       "brume": "Mist",
       "lilas": "Lilac"
     }
+  },
+  "captureInbox": {
+    "title": "Capture inbox",
+    "subtitle": "Review what came in and apply folder and tags in one gesture",
+    "loading": "Loading…",
+    "loadError": "Could not load your inbox",
+    "errorGeneric": "Something went wrong",
+    "emptyDescription": "No captures waiting",
+    "agentOn": "Triage agent on",
+    "agentOff": "Triage agent off",
+    "agentTurnOn": "Turn on",
+    "agentTurnOff": "Turn off",
+    "usageToday": "{{count}}/{{limit}} suggestions today",
+    "selectedCount": "{{count}} selected",
+    "selectAll": "Select all",
+    "clearSelection": "Clear selection",
+    "approveSelected": "Apply selection",
+    "rejectSelected": "Reject selection",
+    "dismissSelected": "Dismiss selection",
+    "selectItem": "Select {{title}}",
+    "sourceCapture": "Capture",
+    "sourceShareTarget": "Share target",
+    "noProposal": "No suggestion yet",
+    "previousAttemptFailed": "The last attempt to apply this failed",
+    "folderSuggestion": "Suggested folder: {{folder}}",
+    "tagsSuggestion": "Suggested tags:",
+    "duplicateFlag": "Possible duplicate of \"{{title}}\" ({{reason}})",
+    "duplicateReason": {
+      "same_source": "same source link",
+      "same_title": "same title",
+      "near_duplicate": "very similar content"
+    },
+    "resultFailed": "Failed: {{error}}",
+    "resultError": "Error: {{error}}",
+    "loadMore": "Show more"
   }
 }

@@ -574,6 +574,7 @@
     "clearFilter": "清除筛选",
     "libraryHealth": "重复与聚类",
     "tagControl": "标签管理",
+    "captureInbox": "采集收件箱",
     "shareFolder": "分享文件夹 {{folder}}",
     "trashPurge": "永久删除",
     "trashPurgeConfirmTitle": "永久删除“{{name}}”？",
@@ -1991,6 +1992,7 @@
     "proposedBy": "由“{{name}}”（{{source}}）提出",
     "sourceMcp": "MCP 密钥",
     "sourceApi": "API 令牌",
+    "sourceCaptureAgent": "采集代理",
     "expiresOn": "{{date}} 过期",
     "before": "之前",
     "after": "之后（提案）",
@@ -2025,6 +2027,7 @@
       "update_pad_content": "替换内容",
       "update_pad_metadata": "pad 元数据",
       "capture": "捕获",
+      "capture_triage": "收件箱建议",
       "obsidian_push": "Obsidian 推送"
     }
   },
@@ -2884,5 +2887,40 @@
       "brume": "雾紫色",
       "lilas": "丁香紫"
     }
+  },
+  "captureInbox": {
+    "title": "采集收件箱",
+    "subtitle": "查看新采集的内容，一键应用文件夹和标签",
+    "loading": "正在加载…",
+    "loadError": "无法加载你的收件箱",
+    "errorGeneric": "出现错误",
+    "emptyDescription": "没有待处理的采集",
+    "agentOn": "分拣代理已开启",
+    "agentOff": "分拣代理已关闭",
+    "agentTurnOn": "开启",
+    "agentTurnOff": "关闭",
+    "usageToday": "今天 {{count}}/{{limit}} 条建议",
+    "selectedCount": "已选择 {{count}} 项",
+    "selectAll": "全选",
+    "clearSelection": "取消选择",
+    "approveSelected": "应用所选",
+    "rejectSelected": "拒绝所选",
+    "dismissSelected": "忽略所选",
+    "selectItem": "选择{{title}}",
+    "sourceCapture": "采集",
+    "sourceShareTarget": "系统分享",
+    "noProposal": "暂无建议",
+    "previousAttemptFailed": "上次应用尝试失败",
+    "folderSuggestion": "建议文件夹：{{folder}}",
+    "tagsSuggestion": "建议标签：",
+    "duplicateFlag": "可能与“{{title}}”重复（{{reason}}）",
+    "duplicateReason": {
+      "same_source": "同一来源链接",
+      "same_title": "标题相同",
+      "near_duplicate": "内容高度相似"
+    },
+    "resultFailed": "失败：{{error}}",
+    "resultError": "错误：{{error}}",
+    "loadMore": "显示更多"
   }
 }

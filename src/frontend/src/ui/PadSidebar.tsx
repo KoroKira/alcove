@@ -44,6 +44,7 @@ import {
   Settings,
   Archive,
   Globe,
+  Inbox,
 } from 'lucide-react';
 import { LANGUAGES, normalizeLang, preloadLanguage, setLanguage, type LangCode } from '../i18n';
 import { useDueFlashcards } from '../hooks/useDueFlashcards';
@@ -150,6 +151,7 @@ interface PadSidebarProps {
   onReviewDashboard?: (() => void) | undefined;
   onLibraryHealth?: (() => void) | undefined;
   onTagControl?: (() => void) | undefined;
+  onCaptureInbox?: (() => void) | undefined;
   onNewLatex?: (() => void) | undefined;
 }
 
@@ -217,6 +219,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   onReviewDashboard,
   onLibraryHealth,
   onTagControl,
+  onCaptureInbox,
 }) => {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
@@ -1279,6 +1282,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           {onReviewDashboard && <button role="menuitem" onClick={() => { onReviewDashboard(); setToolsOpen(false); }}><GraduationCap size={15} />{t('sidebar.review')}</button>}
           {onLibraryHealth && <button role="menuitem" onClick={() => { onLibraryHealth(); setToolsOpen(false); }}><Copy size={15} />{t('sidebar.libraryHealth')}</button>}
           {onTagControl && <button role="menuitem" onClick={() => { onTagControl(); setToolsOpen(false); }}><Hash size={15} />{t('sidebar.tagControl')}</button>}
+          {onCaptureInbox && <button role="menuitem" onClick={() => { onCaptureInbox(); setToolsOpen(false); }}><Inbox size={15} />{t('sidebar.captureInbox')}</button>}
           <button
             role="menuitem"
             aria-expanded={languageOpen}

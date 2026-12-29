@@ -101,6 +101,7 @@
     "clearFilter": "Borrar el filtro",
     "libraryHealth": "Duplicados y clusters",
     "tagControl": "Control de etiquetas",
+    "captureInbox": "Bandeja de entrada",
     "shareFolder": "Compartir la carpeta {{folder}}",
     "trashPurge": "Eliminar definitivamente",
     "trashPurgeConfirmTitle": "¿Eliminar definitivamente «{{name}}»?",
@@ -1991,6 +1992,7 @@
     "proposedBy": "Propuesto por «{{name}}» ({{source}})",
     "sourceMcp": "clave MCP",
     "sourceApi": "token API",
+    "sourceCaptureAgent": "agente de captura",
     "expiresOn": "expira el {{date}}",
     "before": "Antes",
     "after": "Después (propuesto)",
@@ -2025,6 +2027,7 @@
       "update_pad_content": "Reemplazar contenido",
       "update_pad_metadata": "Metadatos del pad",
       "capture": "Captura",
+      "capture_triage": "Sugerencia de la bandeja de entrada",
       "obsidian_push": "Push de Obsidian"
     }
   },
@@ -2884,5 +2887,40 @@
       "brume": "Bruma",
       "lilas": "Lila"
     }
+  },
+  "captureInbox": {
+    "title": "Bandeja de entrada",
+    "subtitle": "Revisa lo que ha llegado y aplica carpeta y etiquetas de un gesto",
+    "loading": "Cargando…",
+    "loadError": "No se pudo cargar tu bandeja de entrada",
+    "errorGeneric": "Algo salió mal",
+    "emptyDescription": "No hay capturas pendientes",
+    "agentOn": "Agente de triaje activo",
+    "agentOff": "Agente de triaje desactivado",
+    "agentTurnOn": "Activar",
+    "agentTurnOff": "Desactivar",
+    "usageToday": "{{count}}/{{limit}} sugerencias hoy",
+    "selectedCount": "{{count}} seleccionado(s)",
+    "selectAll": "Seleccionar todo",
+    "clearSelection": "Borrar selección",
+    "approveSelected": "Aplicar selección",
+    "rejectSelected": "Rechazar selección",
+    "dismissSelected": "Descartar selección",
+    "selectItem": "Seleccionar {{title}}",
+    "sourceCapture": "Captura",
+    "sourceShareTarget": "Compartido",
+    "noProposal": "Todavía sin sugerencia",
+    "previousAttemptFailed": "El último intento de aplicarlo falló",
+    "folderSuggestion": "Carpeta sugerida: {{folder}}",
+    "tagsSuggestion": "Etiquetas sugeridas:",
+    "duplicateFlag": "Posible duplicado de \"{{title}}\" ({{reason}})",
+    "duplicateReason": {
+      "same_source": "mismo enlace de origen",
+      "same_title": "mismo título",
+      "near_duplicate": "contenido muy similar"
+    },
+    "resultFailed": "Fallo: {{error}}",
+    "resultError": "Hubo un error: {{error}}",
+    "loadMore": "Ver más"
   }
 }

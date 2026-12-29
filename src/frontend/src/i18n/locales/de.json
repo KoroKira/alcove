@@ -101,6 +101,7 @@
     "clearFilter": "Filter löschen",
     "libraryHealth": "Duplikate & Cluster",
     "tagControl": "Tag-Verwaltung",
+    "captureInbox": "Posteingang",
     "shareFolder": "Ordner {{folder}} teilen",
     "trashPurge": "Endgültig löschen",
     "trashPurgeConfirmTitle": "„{{name}}“ endgültig löschen?",
@@ -1991,6 +1992,7 @@
     "proposedBy": "Vorgeschlagen von „{{name}}“ ({{source}})",
     "sourceMcp": "MCP-Schlüssel",
     "sourceApi": "API-Token",
+    "sourceCaptureAgent": "Erfassungsagent",
     "expiresOn": "läuft ab am {{date}}",
     "before": "Vorher",
     "after": "Nachher (Vorschlag)",
@@ -2025,6 +2027,7 @@
       "update_pad_content": "Inhalt ersetzen",
       "update_pad_metadata": "Pad-Metadaten",
       "capture": "Web-Capture",
+      "capture_triage": "Posteingangsvorschlag",
       "obsidian_push": "Obsidian-Push"
     }
   },
@@ -2884,5 +2887,40 @@
       "brume": "Nebel",
       "lilas": "Flieder"
     }
+  },
+  "captureInbox": {
+    "title": "Posteingang",
+    "subtitle": "Prüfe neue Erfassungen und wende Ordner und Tags in einer Geste an",
+    "loading": "Wird geladen…",
+    "loadError": "Dein Posteingang konnte nicht geladen werden",
+    "errorGeneric": "Etwas ist schiefgelaufen",
+    "emptyDescription": "Keine wartenden Erfassungen",
+    "agentOn": "Sortieragent aktiv",
+    "agentOff": "Sortieragent deaktiviert",
+    "agentTurnOn": "Aktivieren",
+    "agentTurnOff": "Deaktivieren",
+    "usageToday": "{{count}}/{{limit}} Vorschläge heute",
+    "selectedCount": "{{count}} ausgewählt",
+    "selectAll": "Alle auswählen",
+    "clearSelection": "Auswahl aufheben",
+    "approveSelected": "Auswahl anwenden",
+    "rejectSelected": "Auswahl ablehnen",
+    "dismissSelected": "Auswahl verwerfen",
+    "selectItem": "{{title}} auswählen",
+    "sourceCapture": "Erfassung",
+    "sourceShareTarget": "Teilen-Ziel",
+    "noProposal": "Noch kein Vorschlag",
+    "previousAttemptFailed": "Der letzte Versuch, dies anzuwenden, ist fehlgeschlagen",
+    "folderSuggestion": "Vorgeschlagener Ordner: {{folder}}",
+    "tagsSuggestion": "Vorgeschlagene Tags:",
+    "duplicateFlag": "Möglicherweise ein Duplikat von \"{{title}}\" ({{reason}})",
+    "duplicateReason": {
+      "same_source": "gleicher Quelllink",
+      "same_title": "gleicher Titel",
+      "near_duplicate": "sehr ähnlicher Inhalt"
+    },
+    "resultFailed": "Fehlgeschlagen: {{error}}",
+    "resultError": "Fehler: {{error}}",
+    "loadMore": "Mehr anzeigen"
   }
 }
