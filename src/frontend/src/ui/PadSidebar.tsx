@@ -148,6 +148,7 @@ interface PadSidebarProps {
   onFlashcardStudio?: (() => void) | undefined;
   onReviewDashboard?: (() => void) | undefined;
   onLibraryHealth?: (() => void) | undefined;
+  onTagControl?: (() => void) | undefined;
   onNewLatex?: (() => void) | undefined;
 }
 
@@ -213,6 +214,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   onFlashcardStudio,
   onReviewDashboard,
   onLibraryHealth,
+  onTagControl,
 }) => {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
@@ -1274,6 +1276,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
           {onFlashcardStudio && <button role="menuitem" onClick={() => { onFlashcardStudio(); setToolsOpen(false); }}><BookOpen size={15} />{t('sidebar.flashcards')}{dueFlashcards > 0 && <Badge tone="accent">{dueFlashcards}</Badge>}</button>}
           {onReviewDashboard && <button role="menuitem" onClick={() => { onReviewDashboard(); setToolsOpen(false); }}><GraduationCap size={15} />{t('sidebar.review')}</button>}
           {onLibraryHealth && <button role="menuitem" onClick={() => { onLibraryHealth(); setToolsOpen(false); }}><Copy size={15} />{t('sidebar.libraryHealth')}</button>}
+          {onTagControl && <button role="menuitem" onClick={() => { onTagControl(); setToolsOpen(false); }}><Hash size={15} />{t('sidebar.tagControl')}</button>}
           <button
             role="menuitem"
             aria-expanded={languageOpen}

@@ -276,6 +276,22 @@ class PadWriteService:
             or not source_url.lower().startswith(("http://", "https://"))
         ):
             raise ValidationError("source_url must be an http(s) URL of 2048 characters or fewer")
+        source_type = (source_type or "").strip()[:30] or None
+
+        # Explicit user rules (#491), creation only: never replayed over
+        # the existing library, only matched here against this new pad's
+        # own tags/folder/source. Silent auto-tag beyond this is refused
+        # by design -- anything else stays a suggestion the user accepts.
+        from application.tag_control import rules_for_creation_tags
+
+        added_by_rule = await rules_for_creation_tags(
+            self.session, principal.id,
+            tags=clean_tags, folder=folder, source_type=source_type,
+        )
+        for tag in added_by_rule:
+            if tag not in clean_tags:
+                clean_tags.append(tag)
+        clean_tags = clean_tags[:20]
 
         payload = {"display_name": name, "pad_type": pad_type, "content": content}
         # Keep existing versioned API idempotency hashes stable for clients
@@ -288,7 +304,6 @@ class PadWriteService:
             payload["tags"] = clean_tags
         if source_url:
             payload["source_url"] = source_url
-        source_type = (source_type or "").strip()[:30] or None
         if source_type:
             payload["source_type"] = source_type
         if workspace_id is not None:
