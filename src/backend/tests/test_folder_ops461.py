@@ -225,7 +225,7 @@ async def test_folder_ops_approval_executor_replays(integration_session):
     ids, _pads = await _seed(integration_session)
     rename_row = SimpleNamespace(
         source="api_token", owner_id=ids["owner"], scopes=["pads:write"],
-        credential_id=None,  # audit FK: no fake token row workspace_id=None, credential_name="Token",
+        credential_id=None, workspace_id=None, credential_name="Token",
         operation="rename_folder",
         arguments={"folder": "Maker", "new_name": "Atelier",
                   "reason": None, "idempotency_key": None},
@@ -235,7 +235,7 @@ async def test_folder_ops_approval_executor_replays(integration_session):
 
     delete_row = SimpleNamespace(
         source="api_token", owner_id=ids["owner"], scopes=["pads:write"],
-        credential_id=None,  # audit FK: no fake token row workspace_id=None, credential_name="Token",
+        credential_id=None, workspace_id=None, credential_name="Token",
         operation="delete_folder",
         arguments={"folder": "Vide", "reason": None, "idempotency_key": None},
     )
