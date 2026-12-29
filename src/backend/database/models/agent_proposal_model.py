@@ -23,7 +23,7 @@ from sqlalchemy.types import DateTime
 
 from .base_model import Base, BaseModel, SCHEMA_NAME
 
-PROPOSAL_SOURCES = ("mcp", "api_token")
+PROPOSAL_SOURCES = ("mcp", "api_token", "capture_agent")
 PROPOSAL_STATUSES = (
     "pending",
     "approved",

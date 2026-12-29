@@ -526,6 +526,14 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "fr": "La section capturée ne doit pas être vide",
         "es": "La sección capturada no debe estar vacía",
     },
+    "Invalid inbox page cursor": {
+        "fr": "Curseur de page de la boîte de réception invalide",
+        "es": "Cursor de página de la bandeja de entrada no válido",
+    },
+    "action must be 'approve' or 'reject'": {
+        "fr": "action doit être 'approve' ou 'reject'",
+        "es": "action debe ser 'approve' o 'reject'",
+    },
     "invalid shared HTTP(S) URL": {
         "fr": "L’URL partagée doit être une adresse HTTP ou HTTPS valide sans identifiants",
         "es": "La URL compartida debe ser una dirección HTTP o HTTPS válida sin credenciales",

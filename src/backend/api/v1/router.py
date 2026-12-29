@@ -1210,6 +1210,15 @@ async def capture(
         raise _http_error(ResourceNotFoundError("Pad not found")) from error
     except ApplicationError as error:
         raise _http_error(error) from error
+    if not replayed and body.destination_pad_id is None:
+        # #501: every new capture lands in the inbox; try once, bounded
+        # and governed, for a folder/tags/duplicate/excerpt suggestion.
+        # Never blocks or fails the capture itself.
+        session = getattr(service.pad_writes, "session", None)
+        if session is not None:
+            from application.capture_inbox import generate_proposal_for_capture
+
+            await generate_proposal_for_capture(session, user, UUID(pad["id"]))
     if replayed:
         response.status_code = status.HTTP_200_OK
     return {"pad": pad, "fetched": fetched}

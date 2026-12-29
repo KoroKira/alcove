@@ -235,5 +235,9 @@ class CaptureService:
             source_url=url,
             source_type=source_type,
             idempotency_key=idempotency_key,
+            # #501: a new captured pad always starts in the inbox; an
+            # appended clip (destination_pad_id branch above) never
+            # reaches this line, so it never gets an inbox entry.
+            inbox=True,
         )
         return pad, replayed, fetched
