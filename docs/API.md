@@ -284,6 +284,7 @@ document fails CI. `session` means interactive browser session only
 | GET | `/api/v1/folders/{folder}/share-links` | `pads:share` |
 | DELETE | `/api/v1/share-links/{link_id}` | `pads:share` |
 | GET | `/api/v1/search` | `search:read` |
+| POST | `/api/v1/search/exact` | `pads:read` |
 | POST | `/api/v1/capture` | `capture:write` |
 | GET | `/api/v1/capture/destinations` | `capture:write` |
 | POST | `/api/v1/tokens` | `session` |
@@ -977,7 +978,7 @@ same PR or CI fails. Routes intentionally left undocumented must be
 added to the test's explicit exclusion list with a reason; there are
 none today.
 
-## Exact occurrence audit
+### POST /api/v1/search/exact — exact occurrence audit
 
 `POST /api/v1/search/exact` requires `pads:read` and consumes no write budget.
 Send JSON such as `{"query":"DUMMY7","folder":"Audit"}`. Optional fields are
