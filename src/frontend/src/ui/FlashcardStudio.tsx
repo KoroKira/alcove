@@ -1,13 +1,19 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { X, BookOpen, Layers, RotateCcw, ChevronRight, Check, Zap, AlertCircle, Meh, Trash2 } from 'lucide-react';
+import {
+  X, BookOpen, Layers, RotateCcw, ChevronRight, Check, Zap, AlertCircle, Meh, Trash2,
+  Highlighter, Tags as TagsIcon, Shuffle, ListChecks, PencilLine,
+} from 'lucide-react';
 import type { Tab } from '../hooks/usePadTabs';
 import { FSRSCard, Rating, review, today, newCard, migrateFromSM2 } from '../lib/fsrs';
 import { logReview } from '../lib/reviewActivity';
 import {
   fetchQueue, fetchQueueCounts, saveCards, gradeCard, deleteCard as deleteReviewCard, legacyFsrsState,
-  markCardReviewed,
-  type ReviewCard, type CardToSave,
+  markCardReviewed, generateQuiz,
+  type ReviewCard, type CardToSave, type DraftQuestion, type QuizFormat, type FormatData,
+  type QcmFormatData, type MatchingFormatData,
 } from '../lib/reviewApi';
+import { searchHighlights, type Highlight } from '../lib/highlights';
+import { listTags, type TagInfo } from '../lib/tagControl';
 import { newAiProvenance, type AiProvenance } from '../lib/chatTypes';
 import { AiOutputMark } from './AiTransparency';
 import { useConfirm, useToast } from './primitives';
@@ -20,6 +26,11 @@ interface Card {
   q: string; a: string; padId?: string; padName?: string; serverId?: string;
   /** AI marking (#255): origin + provenance + human-review trace. */
   origin?: string;
+  /** Quiz format (#496): "open" (default) renders as plain Q/A;
+   *  qcm/cloze/matching render their structured formatData instead. */
+  format?: QuizFormat;
+  formatData?: FormatData;
+  sourceExcerpt?: string | null;
   aiProvenance?: AiProvenance;
   reviewedByName?: string | null;
   reviewedAt?: string | null;
@@ -31,6 +42,9 @@ function serverCardToCard(c: ReviewCard): { card: Card; fsrs: FSRSCard } {
       q: c.question, a: c.answer, serverId: c.id,
       ...(c.pad_id ? { padId: c.pad_id } : {}),
       ...(c.pad_title ? { padName: c.pad_title } : {}),
+      ...(c.format ? { format: c.format } : {}),
+      ...(c.format_data ? { formatData: c.format_data } : {}),
+      sourceExcerpt: c.source_excerpt,
       origin: c.origin,
       ...(c.origin === 'generated' || c.origin === 'quiz'
         ? {
@@ -128,6 +142,37 @@ interface Props {
   onSelectPad: (id: string) => void;
 }
 
+/** Format-aware preview (#496): the options a QCM offers (correct one
+ *  marked, for the validator -- not a quiz-taking UI) or the pairs a
+ *  matching card holds. Cloze/open need nothing extra: the blanked
+ *  question and its answer already carry the whole card. */
+function FormatPreview({ card }: { card: Card }) {
+  const format = card.format ?? 'open';
+  if (format === 'qcm' && card.formatData && 'options' in card.formatData) {
+    const data = card.formatData as QcmFormatData;
+    return (
+      <ul className="fc-studio__format-options">
+        {data.options.map((opt, i) => (
+          <li key={i} className={i === data.correct_index ? 'fc-studio__format-option--correct' : ''}>
+            {opt}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (format === 'matching' && card.formatData && 'pairs' in card.formatData) {
+    const data = card.formatData as MatchingFormatData;
+    return (
+      <ul className="fc-studio__format-pairs">
+        {data.pairs.map((pair, i) => (
+          <li key={i}><strong>{pair.term}</strong> <Shuffle size={10} aria-hidden /> {pair.definition}</li>
+        ))}
+      </ul>
+    );
+  }
+  return null;
+}
+
 export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
   const { t, i18n } = useTranslation();
   const confirm = useConfirm();
@@ -152,6 +197,19 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
   const [pendingOrigin, setPendingOrigin] = useState<'extract' | 'generated'>('extract');
   const [pendingProvenance, setPendingProvenance] = useState<AiProvenance | undefined>(undefined);
   const [kept, setKept] = useState<Set<number>>(new Set());
+
+  // Multi-format quiz generation (#496): source picker (highlights/tags,
+  // on top of the pad selection above) + deterministic draft review.
+  const [quizSourceOpen, setQuizSourceOpen] = useState<'highlights' | 'tags' | null>(null);
+  const [highlightQuery, setHighlightQuery] = useState('');
+  const [highlightResults, setHighlightResults] = useState<Highlight[]>([]);
+  const [selectedHighlightIds, setSelectedHighlightIds] = useState<Set<string>>(new Set());
+  const [tagList, setTagList] = useState<TagInfo[]>([]);
+  const [selectedTags, setSelectedTags] = useState<Set<string>>(new Set());
+  const [quizFormats, setQuizFormats] = useState<Set<QuizFormat>>(
+    new Set(['open', 'qcm', 'cloze', 'matching']),
+  );
+  const [quizGenerating, setQuizGenerating] = useState(false);
   const [queueInfo, setQueueInfo] = useState<{ total: number; due: number } | null>(null);
   const [saving, setSaving] = useState(false);
   // One-step undo for card deletion (same pattern as DatabasePad): the
@@ -177,6 +235,81 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
     next.has(id) ? next.delete(id) : next.add(id);
     return next;
   });
+
+  const toggleHighlight = (id: string) => setSelectedHighlightIds(prev => {
+    const next = new Set(prev);
+    next.has(id) ? next.delete(id) : next.add(id);
+    return next;
+  });
+
+  const toggleTag = (tag: string) => setSelectedTags(prev => {
+    const next = new Set(prev);
+    next.has(tag) ? next.delete(tag) : next.add(tag);
+    return next;
+  });
+
+  const toggleFormat = (format: QuizFormat) => setQuizFormats(prev => {
+    const next = new Set(prev);
+    if (next.has(format)) { if (next.size > 1) next.delete(format); } else next.add(format);
+    return next;
+  });
+
+  // Highlights are searched (not just listed) since the library can hold
+  // many; tags are a small bounded list (#491's own cap). Both load lazily
+  // -- only once their picker is actually opened.
+  useEffect(() => {
+    if (quizSourceOpen !== 'highlights') return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      searchHighlights(highlightQuery.trim(), 0)
+        .then(data => { if (!cancelled) setHighlightResults(data.items); })
+        .catch(() => { if (!cancelled) setHighlightResults([]); });
+    }, highlightQuery ? 250 : 0);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [quizSourceOpen, highlightQuery]);
+
+  useEffect(() => {
+    if (quizSourceOpen !== 'tags' || tagList.length > 0) return;
+    let cancelled = false;
+    listTags(100).then(data => { if (!cancelled) setTagList(data.tags); }).catch(() => { /* picker stays empty */ });
+    return () => { cancelled = true; };
+  }, [quizSourceOpen, tagList.length]);
+
+  const generateMultiQuiz = async () => {
+    if (quizGenerating || !quizFormats.size) return;
+    if (!selectedHighlightIds.size && !selectedTags.size && !selectedIds.size) return;
+    setQuizGenerating(true); setError('');
+    try {
+      const data = await generateQuiz({
+        pad_ids: [...selectedIds],
+        highlight_ids: [...selectedHighlightIds],
+        tags: [...selectedTags],
+        formats: [...quizFormats],
+        max_questions: 12,
+        lang: i18n.language.startsWith('fr') ? 'fr' : i18n.language.startsWith('es') ? 'es' : 'en',
+      });
+      if (!data.questions.length) {
+        setError(t('flashcardStudio.quizNoQuestions'));
+        setQuizGenerating(false);
+        return;
+      }
+      const draftCards: Card[] = data.questions.map((d: DraftQuestion) => ({
+        q: d.question, a: d.answer,
+        ...(d.pad_id ? { padId: d.pad_id } : {}),
+        ...(d.pad_title ? { padName: d.pad_title } : {}),
+        format: d.format,
+        formatData: d.format_data,
+        sourceExcerpt: d.source_excerpt,
+      }));
+      setPendingOrigin('generated');
+      setPendingProvenance(undefined);
+      setPending(draftCards);
+      setKept(new Set(draftCards.map((_, i) => i)));
+    } catch {
+      setError(t('flashcardStudio.connectionError'));
+    }
+    setQuizGenerating(false);
+  };
 
   const startServerSession = useCallback((serverCards: ReviewCard[]) => {
     const mapped = serverCards.map(serverCardToCard);
@@ -287,6 +420,8 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
           pad_id: card.padId && card.padId !== 'generated' ? card.padId : null,
           pad_title: card.padName ?? null,
           origin: pendingOrigin,
+          ...(card.sourceExcerpt ? { source_excerpt: card.sourceExcerpt } : {}),
+          ...(card.format && card.format !== 'open' ? { format: card.format, format_data: card.formatData } : {}),
           ...(pendingOrigin === 'generated' && pendingProvenance
             ? {
                 ai_provenance: {
@@ -594,6 +729,106 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
               </button>
             </div>
 
+            {/* Multi-format quiz (#496): highlights/tags on top of the pad
+                selection above, 4 deterministic formats, drafts reviewed
+                one by one before any of them can reach FSRS. */}
+            <div className="fc-studio__quiz-source">
+              <p className="fc-studio__aside-label">{t('flashcardStudio.quizSourceTitle')}</p>
+              <div className="fc-studio__quiz-source-tabs">
+                <button
+                  type="button"
+                  className={`fc-studio__quiz-source-tab${quizSourceOpen === 'highlights' ? ' fc-studio__quiz-source-tab--active' : ''}`}
+                  onClick={() => setQuizSourceOpen(v => (v === 'highlights' ? null : 'highlights'))}
+                >
+                  <Highlighter size={12} /> {t('flashcardStudio.quizSourceHighlights')}
+                  {selectedHighlightIds.size > 0 && ` (${selectedHighlightIds.size})`}
+                </button>
+                <button
+                  type="button"
+                  className={`fc-studio__quiz-source-tab${quizSourceOpen === 'tags' ? ' fc-studio__quiz-source-tab--active' : ''}`}
+                  onClick={() => setQuizSourceOpen(v => (v === 'tags' ? null : 'tags'))}
+                >
+                  <TagsIcon size={12} /> {t('flashcardStudio.quizSourceTags')}
+                  {selectedTags.size > 0 && ` (${selectedTags.size})`}
+                </button>
+              </div>
+
+              {quizSourceOpen === 'highlights' && (
+                <div className="fc-studio__quiz-picker">
+                  <input
+                    type="search"
+                    className="fc-studio__topic-input"
+                    placeholder={t('highlights.search')}
+                    value={highlightQuery}
+                    onChange={e => setHighlightQuery(e.target.value)}
+                    aria-label={t('highlights.search')}
+                  />
+                  {highlightResults.length === 0 && (
+                    <p className="fc-studio__quiz-picker-empty">{t('highlights.empty')}</p>
+                  )}
+                  <ul className="fc-studio__quiz-picker-list">
+                    {highlightResults.map(h => (
+                      <li key={h.id}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={selectedHighlightIds.has(h.id)}
+                            onChange={() => toggleHighlight(h.id)}
+                          />
+                          <span className="fc-studio__quiz-picker-quote">“{h.quote}”</span>
+                          <em>{h.title}</em>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {quizSourceOpen === 'tags' && (
+                <div className="fc-studio__quiz-picker">
+                  {tagList.length === 0 && (
+                    <p className="fc-studio__quiz-picker-empty">{t('flashcardStudio.quizNoTags')}</p>
+                  )}
+                  <ul className="fc-studio__quiz-picker-list fc-studio__quiz-picker-list--chips">
+                    {tagList.map(tag => (
+                      <li key={tag.tag}>
+                        <label className={selectedTags.has(tag.tag) ? 'fc-studio__tag-chip--checked' : ''}>
+                          <input
+                            type="checkbox"
+                            checked={selectedTags.has(tag.tag)}
+                            onChange={() => toggleTag(tag.tag)}
+                          />
+                          <span>#{tag.tag} ({tag.count})</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="fc-studio__quiz-formats">
+                {(['open', 'qcm', 'cloze', 'matching'] as QuizFormat[]).map(format => (
+                  <label key={format} className={quizFormats.has(format) ? 'fc-studio__format-chip--checked' : ''}>
+                    <input type="checkbox" checked={quizFormats.has(format)} onChange={() => toggleFormat(format)} />
+                    {t(`flashcardStudio.format.${format}`)}
+                  </label>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="fc-studio__btn fc-studio__btn--ai"
+                onClick={generateMultiQuiz}
+                disabled={
+                  quizGenerating
+                  || (!selectedHighlightIds.size && !selectedTags.size && !selectedIds.size)
+                }
+              >
+                <ListChecks size={13} />
+                {quizGenerating ? t('flashcardStudio.quizGenerating') : t('flashcardStudio.quizGenerate')}
+              </button>
+            </div>
+
             {error && (
               <div className="fc-studio__error"><AlertCircle size={12} /> {error}</div>
             )}
@@ -649,9 +884,22 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
                           aria-label={card.q}
                         />
                         <span className="fc-studio__pending-text">
+                          {card.format && card.format !== 'open' && (
+                            <span className="fc-studio__format-badge">{t(`flashcardStudio.format.${card.format}`)}</span>
+                          )}
                           <strong>{card.q}</strong>
                           <span>{card.a}</span>
-                          {card.padName && <em>{card.padName}</em>}
+                          <FormatPreview card={card} />
+                          {card.sourceExcerpt && <blockquote>{card.sourceExcerpt}</blockquote>}
+                          {card.padId && card.padName && (
+                            <button
+                              type="button"
+                              className="fc-studio__pending-source"
+                              onClick={e => { e.preventDefault(); onSelectPad(card.padId!); }}
+                            >
+                              <ChevronRight size={10} /> {card.padName}
+                            </button>
+                          )}
                         </span>
                       </label>
                     </li>
@@ -739,11 +987,14 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
                     <div className="fc-studio__card-front">
                       <span className="fc-studio__card-label">Q</span>
                       <p className="fc-studio__card-text">{currentCard.q}</p>
+                      {currentCard.format === 'qcm' && <FormatPreview card={currentCard} />}
                       {!flipped && <span className="fc-studio__card-hint">{t('flashcardStudio.clickReveal')}</span>}
                     </div>
                     <div className="fc-studio__card-back">
                       <span className="fc-studio__card-label fc-studio__card-label--a">A</span>
                       <p className="fc-studio__card-text">{currentCard.a}</p>
+                      {currentCard.format === 'matching' && <FormatPreview card={currentCard} />}
+                      {currentCard.sourceExcerpt && <blockquote className="fc-studio__card-quote">{currentCard.sourceExcerpt}</blockquote>}
                       {currentCard.padName && (
                         <button
                           className="fc-studio__card-src"
