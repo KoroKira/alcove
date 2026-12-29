@@ -606,9 +606,7 @@ def _mock_article_fetch(monkeypatch):
     async def fake_fetch_web(url):
         return {
             "title": "Article suivi",
-            "markdown": "# Article suivi
-
-Contenu de test.",
+            "markdown": "# Article suivi. Contenu de test.",
             "source_type": "web",
         }
 
