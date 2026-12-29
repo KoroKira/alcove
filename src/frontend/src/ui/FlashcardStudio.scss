@@ -831,3 +831,42 @@
   cursor: pointer;
   &:hover, &:focus-visible { color: #534AB7; border-color: #534AB7; }
 }
+
+.oral-exam {
+  box-sizing: border-box;
+  width: min(100%, 42rem);
+  margin-inline: auto;
+  padding: 16px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  color: var(--ap-text0);
+
+  label, textarea { display: block; margin-block: 12px; }
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 12px;
+    font: inherit;
+    font-size: 16px;
+    color: inherit;
+    background: transparent;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+  }
+  blockquote { margin: 16px 0; padding-inline-start: 12px; border-inline-start: 3px solid #534ab7; }
+  button { margin: 4px; max-width: calc(100% - 8px); }
+  button:disabled { opacity: .55; cursor: default; }
+}
+
+.oral-exam button, .oral-start {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #534ab7;
+  cursor: pointer;
+}
+
+.fc-studio .oral-start { background: #534ab7; color: white; }

@@ -1,4 +1,27 @@
 {
+  "oral507": {
+    "start": "Examen oral",
+    "loading": "Cargando tarjetas…",
+    "failed": "No se pudieron cargar las tarjetas.",
+    "empty": "No hay tarjetas pendientes con un pasaje citado. Guarda preguntas del cuestionario para repasarlas aquí.",
+    "summary": "{{total}} tarjetas calificadas · {{again}} para repetir",
+    "quit": "Abandonar sesión",
+    "back": "Volver a las tarjetas",
+    "blank": "palabra que falta",
+    "replay": "Volver a escuchar · voz sintética local",
+    "noVoice": "Voz local no disponible. Lee la pregunta en pantalla.",
+    "write": "Escribir o editar mi respuesta",
+    "stop": "Cancelar dictado",
+    "dictate": "Dictar en este dispositivo",
+    "noMic": "Dictado local no disponible. Escribe tu respuesta.",
+    "micError": "Dictado interrumpido. Comprueba el micrófono o escribe tu respuesta.",
+    "correct": "Ver corrección",
+    "expected": "Respuesta esperada",
+    "source": "Abrir documento de origen",
+    "next": "Siguiente",
+    "stale": "Tarjeta ya repasada. Sal de la sesión para actualizar la cola.",
+    "validate": "Compara las respuestas y elige una calificación para guardar el repaso."
+  },
   "listenQueue": {
     "title": "Cola de escucha",
     "document": "Documento",

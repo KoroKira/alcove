@@ -1,3 +1,4 @@
+import OralExam from './OralExam';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   X, BookOpen, Layers, RotateCcw, ChevronRight, Check, Zap, AlertCircle, Meh, Trash2,
@@ -210,6 +211,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
     new Set(['open', 'qcm', 'cloze', 'matching']),
   );
   const [quizGenerating, setQuizGenerating] = useState(false);
+  const [oral, setOral] = useState(false);
   const [queueInfo, setQueueInfo] = useState<{ total: number; due: number } | null>(null);
   const [saving, setSaving] = useState(false);
   // One-step undo for card deletion (same pattern as DatabasePad): the
@@ -330,6 +332,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
   // The persisted queue is the entry point: reopening the studio on any
   // device shows the same due count (#119).
   useEffect(() => {
+    if (oral) return;
     let cancelled = false;
     const controller = new AbortController();
     fetchQueueCounts(controller.signal)
@@ -339,7 +342,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
     // after the studio is closed (they leaked into other test suites
     // sharing the worker and, in prod, hit the API for a dead view).
     return () => { cancelled = true; controller.abort(); };
-  }, []);
+  }, [oral]);
 
   const reviewDueQueue = async () => {
     setError('');
@@ -504,7 +507,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
   // Typing fields keep their keys, and a focused control keeps its
   // native Space/Enter activation (the card itself via pressable()).
   useEffect(() => {
-    if (!currentCard || done || pending) return;
+    if (oral || !currentCard || done || pending) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target instanceof HTMLElement ? e.target : null;
@@ -531,12 +534,12 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
     return () => window.removeEventListener('keydown', onKey);
     // answer() reads queueIdx/cards/srsState: rebind when they change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentCard, done, pending, flipped, queueIdx, cards, srsState]);
+  }, [oral, currentCard, done, pending, flipped, queueIdx, cards, srsState]);
 
   // Land focus on the card when a session starts and on each next card,
   // so Space/Enter/1-4 work immediately without hunting for the card.
   useEffect(() => {
-    if (!currentCard || done || pending) return;
+    if (oral || !currentCard || done || pending) return;
     cardRef.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queueIdx, done, pending, cards.length]);
@@ -675,10 +678,15 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
           <button className="fc-studio__close" onClick={onClose} aria-label={t('flashcardStudio.close')}><X size={16} /></button>
         </div>
 
-        <div className="fc-studio__body">
+        {oral ? (
+          <OralExam onExit={() => setOral(false)} onSource={id => { onSelectPad(id); onClose(); }} />
+        ) : <div className="fc-studio__body">
 
           {/* LEFT — source selector */}
           <aside className="fc-studio__aside">
+            {!pending && !quizGenerating && !currentCard && status === 'idle' && (
+              <button className="oral-start" onClick={() => setOral(true)}>{t('oral507.start')}</button>
+            )}
             {queueInfo && queueInfo.total > 0 && (
               <div className="fc-studio__queue-box">
                 <p className="fc-studio__aside-label">{t('flashcardStudio.queueTitle')}</p>
@@ -1053,7 +1061,7 @@ export default function FlashcardStudio({ tabs, onClose, onSelectPad }: Props) {
               </div>
             )}
           </main>
-        </div>
+        </div>}
       </div>
     </div>
   );

@@ -1,4 +1,27 @@
 {
+  "oral507": {
+    "start": "Examen oral",
+    "loading": "Chargement des cartes…",
+    "failed": "Impossible de charger les cartes.",
+    "empty": "Aucune carte due avec un passage source. Conservez des questions du quiz pour les réviser ici.",
+    "summary": "{{total}} cartes validées · {{again}} à revoir",
+    "quit": "Abandonner la session",
+    "back": "Retour aux cartes",
+    "blank": "mot manquant",
+    "replay": "Réécouter · voix synthétique locale",
+    "noVoice": "Voix locale indisponible. Lisez la question à l’écran.",
+    "write": "Écrire ou modifier ma réponse",
+    "stop": "Annuler la dictée",
+    "dictate": "Dicter sur cet appareil",
+    "noMic": "Dictée locale indisponible. Saisissez votre réponse.",
+    "micError": "Dictée interrompue. Vérifiez le micro ou écrivez votre réponse.",
+    "correct": "Voir la correction",
+    "expected": "Réponse attendue",
+    "source": "Ouvrir le document source",
+    "next": "Suivant",
+    "stale": "Carte déjà révisée. Quittez la session pour actualiser la file.",
+    "validate": "Comparez les réponses puis choisissez une note pour enregistrer la révision."
+  },
   "listenQueue": {
     "title": "File d’écoute",
     "document": "Document",
