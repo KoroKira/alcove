@@ -208,7 +208,7 @@ async def rename_folder(
     pads = await session.execute(
         sa_update(PadStore)
         .where(PadStore.owner_id == principal.id, PadStore.folder == current)
-        .values(folder=target)
+        .values(folder=target, updated_at=PadStore.updated_at)
     )
     members = await session.execute(
         sa_update(FolderMemberStore)
@@ -279,7 +279,7 @@ async def delete_folder(
     pads = await session.execute(
         sa_update(PadStore)
         .where(PadStore.owner_id == principal.id, PadStore.folder == current)
-        .values(folder=None)
+        .values(folder=None, updated_at=PadStore.updated_at)
     )
     members = await session.execute(
         sa_delete(FolderMemberStore).where(
