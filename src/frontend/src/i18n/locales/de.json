@@ -1,4 +1,24 @@
 {
+  "studio": {
+    "title": "Pad-Studio",
+    "close": "Schließen",
+    "loading": "Pad wird gelesen…",
+    "intro": "Einleitung",
+    "key": "Kernaussage",
+    "end": "Fazit",
+    "figures": "Zahlen",
+    "line": "Zeile",
+    "slides": "Folien",
+    "info": "Infografik",
+    "script": "Sprechtext",
+    "voice": "Audioüberblick · lokale synthetische Stimme",
+    "play": "Anhören",
+    "stop": "Stopp",
+    "noVoice": "Keine lokale Stimme für diese Sprache verfügbar.",
+    "error": "Pad geändert oder nicht verfügbar. Studio erneut öffnen.",
+    "limit": "Gespeicherte Version · erste 20000 Zeichen · bis zu 8 Auszüge. Zeilen mit mehr als 260 Zeichen werden übersprungen.",
+    "empty": "Keine geeigneten Textstellen."
+  },
   "highlights": {
     "title": "Markierungen",
     "add": "Markieren",

@@ -40,6 +40,7 @@ import {
 import { reloadRestoredDocument } from '../lib/restoredDocument';
 import VideoEmbed, { VideoEmbedHandle } from '../ui/VideoEmbed';
 import ListenButton from '../ui/ListenButton';
+import PadStudio from '../ui/PadStudio';
 import RelatedPadsPanel from '../ui/RelatedPadsPanel';
 import ProvenanceLine from '../ui/ProvenanceLine';
 import VerificationPanel from '../ui/VerificationPanel';
@@ -2167,6 +2168,7 @@ ${exportHtml}
                   {t('editor.words', { count: wordCount })} · {t('editor.readingTime', { min: readingTime })}
                 </span>
               )}
+              {wordCount > 0 && <PadStudio key={padId} padId={padId} />}
               {wordCount > 0 && viewMode !== 'edit' && (
                 <ListenButton
                   getText={() => previewRef.current?.innerText ?? ''}

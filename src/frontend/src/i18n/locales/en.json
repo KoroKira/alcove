@@ -1,4 +1,24 @@
 {
+  "studio": {
+    "title": "Pad Studio",
+    "close": "Close",
+    "loading": "Reading pad…",
+    "intro": "Introduction",
+    "key": "Key point",
+    "end": "Closing",
+    "figures": "Figures",
+    "line": "Line",
+    "slides": "Slides",
+    "info": "Infographic",
+    "script": "Audio script",
+    "voice": "Audio overview · local synthetic voice",
+    "play": "Listen",
+    "stop": "Stop",
+    "noVoice": "No local voice available in this language.",
+    "error": "Pad changed or unavailable. Reopen Studio.",
+    "limit": "Saved version · first 20000 characters · up to 8 excerpts. Lines over 260 characters are skipped.",
+    "empty": "No suitable passages."
+  },
   "highlights": {
     "title": "Highlights",
     "add": "Highlight",
