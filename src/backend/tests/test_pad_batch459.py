@@ -318,7 +318,8 @@ async def test_batch_pads_api_proposal_executor_replays(integration_session):
     pad = await _pad(integration_session, owner, "Approved")
     row = SimpleNamespace(
         source="api_token", owner_id=owner, scopes=["pads:write"],
-        credential_id=None, workspace_id=None,  # audit FK: no fake token row credential_name="Token",
+        # credential_id None: audit FK has no fake token row to point at.
+        credential_id=None, workspace_id=None, credential_name="Token",
         operation="batch_pads",
         arguments={
             "operations": [{"op": "archive", "pad_id": str(pad.id),
