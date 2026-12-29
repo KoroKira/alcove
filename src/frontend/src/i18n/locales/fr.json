@@ -1133,7 +1133,20 @@
     "cardDeleted": "Flashcard supprimée.",
     "cardDeleteFailed": "La flashcard n'a pas pu être supprimée, elle est toujours dans ta file.",
     "cardUndoFailed": "La flashcard n'a pas pu être restaurée, réessaie.",
-    "undoDelete": "Annuler la suppression"
+    "undoDelete": "Annuler la suppression",
+    "quizSourceTitle": "Quiz multi-format",
+    "quizSourceHighlights": "Surlignages",
+    "quizSourceTags": "Tags",
+    "quizNoTags": "Aucun tag pour le moment.",
+    "quizNoQuestions": "Aucune question générée à partir de cette sélection.",
+    "quizGenerating": "Génération…",
+    "quizGenerate": "Générer le quiz",
+    "format": {
+      "open": "Ouverte",
+      "qcm": "QCM",
+      "cloze": "Texte à trou",
+      "matching": "Appariement"
+    }
   },
   "demo": {
     "banner": "Démo publique — lecture seule · réinitialisée périodiquement"

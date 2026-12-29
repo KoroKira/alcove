@@ -1133,7 +1133,20 @@
     "cardDeleted": "Flashcard gelöscht.",
     "cardDeleteFailed": "Die Flashcard konnte nicht gelöscht werden, sie ist noch in deiner Warteschlange.",
     "cardUndoFailed": "Die Flashcard konnte nicht wiederhergestellt werden, bitte erneut versuchen.",
-    "undoDelete": "Löschen rückgängig machen"
+    "undoDelete": "Löschen rückgängig machen",
+    "quizSourceTitle": "Multiformat-Quiz",
+    "quizSourceHighlights": "Markierungen",
+    "quizSourceTags": "Tags",
+    "quizNoTags": "Noch keine Tags.",
+    "quizNoQuestions": "Aus dieser Auswahl konnte keine Frage erzeugt werden.",
+    "quizGenerating": "Wird erzeugt…",
+    "quizGenerate": "Quiz erzeugen",
+    "format": {
+      "open": "Offene Frage",
+      "qcm": "Multiple Choice",
+      "cloze": "Lückentext",
+      "matching": "Zuordnung"
+    }
   },
   "demo": {
     "banner": "Öffentliche Demo — schreibgeschützt · wird regelmäßig zurückgesetzt"

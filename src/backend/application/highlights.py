@@ -5,11 +5,15 @@ from sqlalchemy import func, or_, select
 
 from application.comments import CommentService, HIGHLIGHT
 from application.errors import PermissionDeniedError, ResourceNotFoundError, ValidationError
+from application.errors import ApplicationError
 from database.models.pad_comment_model import PadCommentStore as Anchor
 from database.models.pad_model import PadStore
 
 MAX_PER_PAD = 100
 PAGE_SIZE = 20
+# Bulk lookup (#496, quiz generation): a generation request names a
+# bounded batch of highlights across several pads, not a whole library.
+MAX_BULK_IDS = 50
 
 
 def item(row, title, user):
@@ -61,6 +65,34 @@ class Highlights(CommentService):
         result = item(row, pad.display_name, user)
         await self.session.commit()
         return result
+
+    async def get_many(self, user, highlight_ids):
+        """Owned/readable highlights among the given ids, silently
+        dropping the rest (#496): a caller passing a stranger's
+        highlight id must see it vanish from the batch exactly like an
+        unreadable pad does elsewhere, never a distinguishable error
+        that would confirm it exists.
+        """
+        ids = list(dict.fromkeys(highlight_ids))[:MAX_BULK_IDS]
+        if not ids:
+            return []
+        rows = (await self.session.scalars(
+            self.active().where(Anchor.id.in_(ids))
+        )).all()
+        by_pad: dict = {}
+        for row in rows:
+            by_pad.setdefault(row.pad_id, []).append(row)
+        results = []
+        for pad_id, pad_rows in by_pad.items():
+            try:
+                pad = await self._get_pad(pad_id)
+                await self._require_read(user, pad)
+            except ApplicationError:
+                continue
+            results.extend(item(row, pad.display_name, user) for row in pad_rows)
+        order = {hid: i for i, hid in enumerate(ids)}
+        results.sort(key=lambda row: order.get(row["id"], len(order)))
+        return results
 
     async def retract(self, user, pad_id, highlight_id):
         pad = await self._get_pad(pad_id)

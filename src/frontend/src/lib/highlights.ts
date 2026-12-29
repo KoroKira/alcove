@@ -1,3 +1,4 @@
+import { apiRequest } from '../api/client';
 import type { AnchorResolution, TextAnchor } from './commentAnchors';
 
 export interface Highlight extends TextAnchor {
@@ -6,6 +7,15 @@ export interface Highlight extends TextAnchor {
   title: string;
   comment: string;
   mine: boolean;
+}
+
+/** Search the caller's own highlights across their pads (empty query
+ *  lists them all, paginated). Shared by the Highlights panel and the
+ *  multi-format quiz generator's source picker (#496). */
+export async function searchHighlights(
+  query: string, page = 0,
+): Promise<{ items: Highlight[]; more: boolean }> {
+  return apiRequest(`/api/pad/highlights/search?q=${encodeURIComponent(query)}&page=${page}`);
 }
 
 // Offsets alone cannot distinguish a replacement at the former position.

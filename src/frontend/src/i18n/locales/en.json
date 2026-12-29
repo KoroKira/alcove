@@ -1133,7 +1133,20 @@
     "cardDeleted": "Flashcard deleted.",
     "cardDeleteFailed": "The flashcard could not be deleted, it is still in your queue.",
     "cardUndoFailed": "The flashcard could not be restored, please retry.",
-    "undoDelete": "Undo deletion"
+    "undoDelete": "Undo deletion",
+    "quizSourceTitle": "Multi-format quiz",
+    "quizSourceHighlights": "Highlights",
+    "quizSourceTags": "Tags",
+    "quizNoTags": "No tags yet.",
+    "quizNoQuestions": "No question could be generated from this selection.",
+    "quizGenerating": "Generating…",
+    "quizGenerate": "Generate quiz",
+    "format": {
+      "open": "Open-ended",
+      "qcm": "Multiple choice",
+      "cloze": "Fill in the blank",
+      "matching": "Matching"
+    }
   },
   "demo": {
     "banner": "Public demo — read-only · resets periodically"
