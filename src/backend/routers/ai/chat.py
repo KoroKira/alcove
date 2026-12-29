@@ -52,6 +52,26 @@ class AiProvenance(BaseModel):
     reviewedBy: Optional[str] = Field(default=None, max_length=200)
     reviewedById: Optional[str] = Field(default=None, max_length=100)
     reviewedAt: Optional[str] = Field(default=None, max_length=64)
+    # Answer scope (#508): which periphery actually produced this
+    # answer — the library (filters above), explicit web sources
+    # (webSources below), or both, never blended silently. Absent
+    # means "library" (every answer generated before #508), same
+    # convention as the persona/filters fields above.
+    answerScope: Optional[str] = Field(default=None, max_length=10)
+    webSources: Optional[List["WebSourceRef"]] = Field(default=None, max_length=5)
+
+
+class WebSourceRef(BaseModel):
+    """One explicit web source cited in a #508 web-scoped answer, kept
+    with the conversation so a reload (and a saved pad, #492) carries
+    full provenance: which URL, fetched when."""
+
+    url: str = Field(max_length=2000)
+    title: Optional[str] = Field(default=None, max_length=300)
+    accessedAt: Optional[str] = Field(default=None, max_length=64)
+
+
+AiProvenance.model_rebuild()
 
 
 class ConvSourceRef(BaseModel):

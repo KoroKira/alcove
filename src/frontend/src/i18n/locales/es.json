@@ -2891,6 +2891,24 @@
     "open": "Abrir pad",
     "retry": "Error al guardar · Reintentar"
   },
+  "answerScope": {
+    "legend": "Alcance de la respuesta",
+    "base": "Biblioteca",
+    "web": "Web (URL)",
+    "both": "Biblioteca + Web"
+  },
+  "webSources": {
+    "legend": "Fuentes web",
+    "label": "URL (máx. 5)",
+    "placeholder": "Una URL por línea, https:// o http://",
+    "hint": "Solo páginas públicas, obtenidas en el servidor — sin clave, sin cuenta.",
+    "max": "Máx. 5 URLs; las demás se ignoran.",
+    "refusal": "Ninguna de las páginas indicadas contiene un pasaje relevante para esta pregunta.",
+    "accessedOn": "consultado el {{date}}",
+    "heading": "Fuentes web",
+    "empty": "No se indicó ninguna URL para el ámbito web.",
+    "invalidUrl": "Ignorada (no es una URL http/https): {{url}}"
+  },
   "consolidation": {
     "title": "Revisar duplicados",
     "all": "Otros duplicados y grupos",

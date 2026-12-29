@@ -34,6 +34,15 @@ export interface AiProvenance {
   reviewedBy?: string;
   reviewedById?: string;
   reviewedAt?: string;
+  /** Answer periphery actually used for this turn (#508): "base"
+   *  (library, pre-#508 behaviour, same as absent), "web" (explicit
+   *  URLs only) or "both" — library filters above still describe the
+   *  library half, never blended with the web half below. */
+  answerScope?: 'base' | 'web' | 'both';
+  /** Explicit web sources consulted for this answer (#508), kept for
+   *  full provenance in the conversation and in a saved pad (#492)
+   *  independently of whether a given URL produced a citation. */
+  webSources?: { url: string; title?: string; accessedAt?: string }[];
 }
 
 export interface Message {

@@ -2891,6 +2891,24 @@
     "open": "Ouvrir le pad",
     "retry": "Échec de sauvegarde · Réessayer"
   },
+  "answerScope": {
+    "legend": "Périmètre de réponse",
+    "base": "Bibliothèque",
+    "web": "Web (URL)",
+    "both": "Bibliothèque + Web"
+  },
+  "webSources": {
+    "legend": "Sources web",
+    "label": "URL (5 max)",
+    "placeholder": "Une URL par ligne, https:// ou http://",
+    "hint": "Pages publiques uniquement, récupérées côté serveur — aucune clé, aucun compte.",
+    "max": "5 URLs max ; les suivantes sont ignorées.",
+    "refusal": "Aucune des pages fournies ne contient de passage pertinent pour cette question.",
+    "accessedOn": "consulté le {{date}}",
+    "heading": "Sources web",
+    "empty": "Aucune URL fournie pour le périmètre web.",
+    "invalidUrl": "Ignorée (pas une URL http/https) : {{url}}"
+  },
   "consolidation": {
     "title": "Réviser les doublons",
     "all": "Autres doublons et groupes",

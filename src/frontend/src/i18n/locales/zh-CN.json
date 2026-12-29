@@ -2891,6 +2891,24 @@
     "open": "打开笔记",
     "retry": "保存失败 · 重试"
   },
+  "answerScope": {
+    "legend": "回答范围",
+    "base": "资料库",
+    "web": "网页（网址）",
+    "both": "资料库 + 网页"
+  },
+  "webSources": {
+    "legend": "网页来源",
+    "label": "网址（最多 5 个）",
+    "placeholder": "每行一个网址，以 https:// 或 http:// 开头",
+    "hint": "仅支持公开页面，由服务器端抓取，无需密钥，无需账号。",
+    "max": "最多 5 个网址，超出部分将被忽略。",
+    "refusal": "提供的页面中没有与此问题相关的段落。",
+    "accessedOn": "访问时间 {{date}}",
+    "heading": "网页来源",
+    "empty": "未为网页范围提供任何网址。",
+    "invalidUrl": "已忽略（不是 http/https 网址）：{{url}}"
+  },
   "consolidation": {
     "title": "检查重复项",
     "all": "其他重复项和分组",

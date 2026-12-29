@@ -23,3 +23,27 @@ it('creates a document with question, answer, linked passages and frozen provena
   }
   expect(request.mock.calls[1]?.[0]).toBe('/api/pad/new/versions/snapshot');
 });
+
+it('keeps the library and web citation sections separate and labelled (#508)', async () => {
+  const request = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ id: 'new' }))
+    .mockResolvedValueOnce(Response.json({ id: 'version' }));
+  await saveChatPad('Quel code ?', {
+    role: 'assistant', content: 'Réponse combinée.',
+    sources: [{ n: 1, pad_id: 'p1', pad_name: 'Lab', chunk_text: 'Code 4213', score: 1 }],
+    provenance: {
+      generationId: 'generation', generatedAt: '2026-12-29T10:00:00Z',
+      answerScope: 'both',
+      webSources: [{ url: 'https://example.test/a', title: 'Example', accessedAt: '2026-12-29T10:00:00Z' }],
+    },
+  });
+  const body = JSON.parse(String(request.mock.calls[0]?.[1]?.body));
+  const libraryIdx = body.content.indexOf('Lab');
+  const webIdx = body.content.indexOf('example.test');
+  expect(libraryIdx).toBeGreaterThan(-1);
+  expect(webIdx).toBeGreaterThan(libraryIdx);
+  // Two distinct citation headings (library + web), never a single
+  // merged "sources" list — a third heading is the provenance block.
+  expect(body.content).toContain('Example');
+  expect(body.content.match(/^## /gm)?.length).toBe(3);
+});

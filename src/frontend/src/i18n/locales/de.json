@@ -2891,6 +2891,24 @@
     "open": "Pad öffnen",
     "retry": "Speichern fehlgeschlagen · Erneut versuchen"
   },
+  "answerScope": {
+    "legend": "Antwortbereich",
+    "base": "Bibliothek",
+    "web": "Web (URL-Liste)",
+    "both": "Bibliothek + Web"
+  },
+  "webSources": {
+    "legend": "Web-Quellen",
+    "label": "URLs (max. 5)",
+    "placeholder": "Eine URL pro Zeile, https:// oder http://",
+    "hint": "Nur öffentliche Seiten, serverseitig abgerufen — kein Schlüssel, kein Konto.",
+    "max": "Max. 5 URLs; weitere werden ignoriert.",
+    "refusal": "Keine der angegebenen Seiten enthält einen für diese Frage relevanten Abschnitt.",
+    "accessedOn": "abgerufen am {{date}}",
+    "heading": "Web-Quellen",
+    "empty": "Keine URL für den Web-Bereich angegeben.",
+    "invalidUrl": "Ignoriert (keine http/https-URL): {{url}}"
+  },
   "consolidation": {
     "title": "Duplikate prüfen",
     "all": "Weitere Duplikate und Gruppen",
