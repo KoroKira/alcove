@@ -675,6 +675,11 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "es": "El nombre de la carpeta debe tener entre 1 y 80 caracteres",
     },
     "Folder not found": {"fr": "Dossier introuvable", "es": "Carpeta no encontrada"},
+    "Concept label is required": {
+        "fr": "Un libellé de concept est requis",
+        "es": "Se requiere una etiqueta de concepto",
+    },
+    "Concept not found": {"fr": "Concept introuvable", "es": "Concepto no encontrado"},
     "Invalid sharing policy": {"fr": "Politique de partage invalide", "es": "Política de uso compartido no válida"},
     "No user with that username or email": {
         "fr": "Aucun utilisateur avec ce nom d'utilisateur ou cet e-mail",
@@ -1031,6 +1036,14 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
     (re.compile(r"(?s)^Folder name must be at most (.+) characters$"), {
         "fr": r"Le nom du dossier doit faire \g<1> caractères au plus",
         "es": r"El nombre de la carpeta debe tener \g<1> caracteres como máximo",
+    }),
+    (re.compile(r"(?s)^Concept label must be at most (.+) characters$"), {
+        "fr": r"Le libellé du concept doit faire \g<1> caractères au plus",
+        "es": r"La etiqueta del concepto debe tener \g<1> caracteres como máximo",
+    }),
+    (re.compile(r"(?s)^At most (.+) hidden concepts per folder$"), {
+        "fr": r"\g<1> concepts masqués au plus par dossier",
+        "es": r"Como máximo \g<1> conceptos ocultos por carpeta",
     }),
     # Longer shape first: the short one would also match it.
     (re.compile(r"(?s)^Format non supporté : (.+)\. Formats acceptés : PDF, (.+)\.$"), {

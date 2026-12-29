@@ -44,6 +44,7 @@ import {
   Settings,
   Archive,
   Globe,
+  Sparkles,
 } from 'lucide-react';
 import { LANGUAGES, normalizeLang, preloadLanguage, setLanguage, type LangCode } from '../i18n';
 import { useDueFlashcards } from '../hooks/useDueFlashcards';
@@ -150,6 +151,9 @@ interface PadSidebarProps {
   onReviewDashboard?: (() => void) | undefined;
   onLibraryHealth?: (() => void) | undefined;
   onTagControl?: (() => void) | undefined;
+  /** #498: opens the per-folder concept graph panel for this folder
+      (opt-in, hide gesture, explainable passages). */
+  onFolderConcepts?: ((folder: string) => void) | undefined;
   onNewLatex?: (() => void) | undefined;
 }
 
@@ -217,6 +221,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
   onReviewDashboard,
   onLibraryHealth,
   onTagControl,
+  onFolderConcepts,
 }) => {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
@@ -1103,6 +1108,15 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
                     <Share2 size={12} aria-hidden="true" />
                     <span className="pad-sidebar__folder-share-label" aria-hidden="true">{t('workspaces.settings.shareShort')}</span>
                   </IconButton>
+                  {onFolderConcepts && isOwnFolder && (
+                    <IconButton
+                      size="sm"
+                      label={t('sidebar.folderConcepts', { folder: row.folder })}
+                      onClick={() => onFolderConcepts(row.folder)}
+                    >
+                      <Sparkles size={12} />
+                    </IconButton>
+                  )}
                   {onRenameFolder && isOwnFolder && (
                     <IconButton
                       size="sm"
