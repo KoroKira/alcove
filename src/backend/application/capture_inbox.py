@@ -269,9 +269,12 @@ async def generate_proposal_for_capture(
             workspace_id=pad_row.workspace_id, scopes=["pads:write"],
             pad_name=pad_row.display_name,
         )
+        # Preserve updated_at: the proposal's CAS token is the pad's
+        # updated_at at generation time; bumping it here (column
+        # onupdate) would make every approval fail as "modified".
         await session.execute(
             update(PadStore).where(PadStore.id == pad_id)
-            .values(inbox_proposal_id=row.id))
+            .values(inbox_proposal_id=row.id, updated_at=pad_row.updated_at))
         await session.commit()
         return row
     except ProposalError:
@@ -390,7 +393,8 @@ async def _stamp_triaged(session: AsyncSession, pad_id: UUID, owner_id: UUID) ->
     await session.execute(
         update(PadStore).where(
             PadStore.id == pad_id, PadStore.owner_id == owner_id,
-        ).values(inbox_triaged_at=datetime.now(timezone.utc)))
+        ).values(inbox_triaged_at=datetime.now(timezone.utc),
+                 updated_at=PadStore.updated_at))
     await session.commit()
 
 
