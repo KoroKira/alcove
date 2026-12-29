@@ -145,3 +145,44 @@
   .library-health__move { margin-left: 0; }
   .library-health__cluster-pads button { flex: 1 1 100%; }
 }
+
+.consolidation {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ap-text0);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+
+  article {
+    padding: 12px 0;
+    border-top: 1px solid rgba(128, 128, 128, .28);
+  }
+
+  pre {
+    white-space: pre-wrap;
+    overflow: auto;
+    max-height: 24vh;
+    padding: 10px;
+    background: var(--ap-bg1);
+  }
+
+  p { margin: 8px 0; }
+}
+
+.consolidation button, .consolidation-switch {
+  cursor: pointer;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid #534ab7;
+  background: transparent;
+  color: var(--ap-text0);
+  padding: 6px 10px;
+  margin: 4px 4px 0 0;
+
+  &:hover, &.apply {
+    background: #534ab7;
+    color: white;
+  }
+}

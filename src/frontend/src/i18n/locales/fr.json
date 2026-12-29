@@ -2806,5 +2806,30 @@
     "save": "Enregistrer dans un pad privé",
     "open": "Ouvrir le pad",
     "retry": "Échec de sauvegarde · Réessayer"
+  },
+  "consolidation": {
+    "title": "Réviser les doublons",
+    "all": "Autres doublons et groupes",
+    "prev": "Précédent",
+    "next": "Suivant",
+    "error": "Révision indisponible. Vérifiez les accès, la taille ou les modifications récentes.",
+    "retry": "Réessayer",
+    "merge": "Fusionner dans la première note",
+    "archive": "Archiver la seconde note",
+    "keep": "Garder les deux",
+    "ignore": "Ignorer",
+    "reopen": "Annuler et rouvrir",
+    "conflict": "Valeurs potentiellement contradictoires pour le même champ",
+    "before": "Avant",
+    "after": "Après",
+    "archived": "Sera archivée",
+    "restored": "Sera restaurée",
+    "unchanged": "Sans changement",
+    "cancel": "Annuler",
+    "confirm": "Confirmer la décision",
+    "scope": "Notes Markdown privées parmi les 24 derniers éléments. Même titre ou similarité ≥ 92 %.",
+    "empty": "Aucune paire à examiner",
+    "log": "Historique des décisions",
+    "me": "Vous"
   }
 }

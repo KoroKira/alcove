@@ -2806,5 +2806,30 @@
     "save": "保存到私人笔记",
     "open": "打开笔记",
     "retry": "保存失败 · 重试"
+  },
+  "consolidation": {
+    "title": "检查重复项",
+    "all": "其他重复项和分组",
+    "prev": "上一页",
+    "next": "下一页",
+    "error": "无法检查。请检查权限、大小或最近的更改。",
+    "retry": "重试",
+    "merge": "合并到第一条笔记",
+    "archive": "归档第二条笔记",
+    "keep": "两条都保留",
+    "ignore": "忽略",
+    "reopen": "撤销并重新打开",
+    "conflict": "同一字段的值可能冲突",
+    "before": "更改前",
+    "after": "更改后",
+    "archived": "将归档",
+    "restored": "将恢复",
+    "unchanged": "无更改",
+    "cancel": "取消",
+    "confirm": "确认决定",
+    "scope": "最近 24 项中的私人 Markdown 笔记。标题相同或相似度 ≥ 92%。",
+    "empty": "没有待检查的笔记对",
+    "log": "决定记录",
+    "me": "你"
   }
 }

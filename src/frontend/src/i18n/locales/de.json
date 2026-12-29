@@ -2806,5 +2806,30 @@
     "save": "In privatem Pad speichern",
     "open": "Pad öffnen",
     "retry": "Speichern fehlgeschlagen · Erneut versuchen"
+  },
+  "consolidation": {
+    "title": "Duplikate prüfen",
+    "all": "Weitere Duplikate und Gruppen",
+    "prev": "Zurück",
+    "next": "Weiter",
+    "error": "Prüfung nicht möglich. Zugriff, Größe oder Änderungen prüfen.",
+    "retry": "Erneut versuchen",
+    "merge": "In der ersten Notiz zusammenführen",
+    "archive": "Zweite Notiz archivieren",
+    "keep": "Beide behalten",
+    "ignore": "Ignorieren",
+    "reopen": "Rückgängig machen und erneut öffnen",
+    "conflict": "Möglicher Konflikt im selben Feld",
+    "before": "Vorher",
+    "after": "Nachher",
+    "archived": "Wird archiviert",
+    "restored": "Wird wiederhergestellt",
+    "unchanged": "Unverändert",
+    "cancel": "Abbrechen",
+    "confirm": "Entscheidung bestätigen",
+    "scope": "Private Markdown-Notizen unter den letzten 24 Einträgen. Gleicher Titel oder Ähnlichkeit ≥ 92 %.",
+    "empty": "Keine Paare zu prüfen",
+    "log": "Entscheidungsverlauf",
+    "me": "Sie"
   }
 }

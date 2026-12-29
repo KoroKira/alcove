@@ -2806,5 +2806,30 @@
     "save": "Save to a private pad",
     "open": "Open pad",
     "retry": "Save failed · Retry"
+  },
+  "consolidation": {
+    "title": "Review duplicates",
+    "all": "Other duplicates and groups",
+    "prev": "Previous",
+    "next": "Next",
+    "error": "Review unavailable. Check access, size or recent edits.",
+    "retry": "Retry",
+    "merge": "Merge into the first note",
+    "archive": "Archive the second note",
+    "keep": "Keep both",
+    "ignore": "Dismiss",
+    "reopen": "Undo and reopen",
+    "conflict": "Possible conflict for the same field",
+    "before": "Before",
+    "after": "After",
+    "archived": "Will be archived",
+    "restored": "Will be restored",
+    "unchanged": "No change",
+    "cancel": "Cancel",
+    "confirm": "Confirm decision",
+    "scope": "Private Markdown notes among the last 24 items. Same title or similarity ≥ 92%.",
+    "empty": "No pairs to review",
+    "log": "Decision history",
+    "me": "You"
   }
 }

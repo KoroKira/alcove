@@ -50,7 +50,9 @@ from services.i18n import (
 from services.webhooks import schedule_pad_event
 from services.pad_banner import MOTIFS, PALETTES, banner_payload
 
+from routers.consolidation import router as consolidation_router
 pad_router = APIRouter()
+pad_router.include_router(consolidation_router)
 
 
 def _legacy_pad_data_size(data) -> int:
