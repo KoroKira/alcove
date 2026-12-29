@@ -1,11 +1,14 @@
 {
   "banner": {
-    "edit": "Banner bearbeiten",
+    "edit": "Hauptbild",
     "motifGroup": "Muster",
     "paletteGroup": "Farbpaletten",
     "shuffle": "Zufällig mischen",
-    "upload": "Bild hochladen",
-    "auto": "Automatik wiederherstellen",
+    "upload": "Bild hinzufügen",
+    "auto": "Entfernen und automatisch",
+    "fallback": "Ohne Bild",
+    "fallbackText": "Inhaltsauszug",
+    "fallbackGenerated": "Generiertes Banner",
     "invalid": "Wähle ein JPEG-, PNG- oder WebP-Bild mit maximal 4 MB aus.",
     "error": "Das Banner konnte nicht aktualisiert werden. Versuche es erneut.",
     "motifs": {

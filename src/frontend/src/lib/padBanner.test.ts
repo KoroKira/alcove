@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverFor, motifs, paletteNames, patternFor } from './padBanner';
+import { coverFor, getCardFallback, motifs, paletteNames, patternFor, setCardFallback } from './padBanner';
 
 describe('pad banner', () => {
   it('is stable, varies with title and salt and has bounded geometry', () => {
@@ -42,5 +42,15 @@ describe('pad banner', () => {
     expect(coverFor(undefined, 'pdf', 'import')).toBe('pdf');
     expect(coverFor(undefined, '', 'import')).toBe('import');
     expect(coverFor()).toBeUndefined();
+  });
+
+  it('defaults the no-image fallback to text and persists the generated choice locally', () => {
+    localStorage.removeItem('alcove-card-fallback');
+    expect(getCardFallback()).toBe('text');
+    setCardFallback('generated');
+    expect(getCardFallback()).toBe('generated');
+    expect(localStorage.getItem('alcove-card-fallback')).toBe('generated');
+    setCardFallback('text');
+    expect(getCardFallback()).toBe('text');
   });
 });

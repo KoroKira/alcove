@@ -46,3 +46,14 @@ it('shows eight generated patterns even when the current banner is an image', ()
   expect(grid.querySelector('img')).toBeNull();
   expect(screen.getByRole('group', { name: 'banner.paletteGroup' })).toBeInTheDocument();
 });
+
+it('chooses the no-image fallback locally, text by default', () => {
+  localStorage.removeItem('alcove-card-fallback');
+  render(<BannerMenu id="abc" title="Notes" banner={{ kind: 'auto', can_edit: true }}
+    x={0} y={0} onClose={vi.fn()} />);
+  expect(screen.getByText('banner.fallbackText')).toHaveAttribute('aria-checked', 'true');
+  fireEvent.click(screen.getByText('banner.fallbackGenerated'));
+  expect(screen.getByText('banner.fallbackGenerated')).toHaveAttribute('aria-checked', 'true');
+  expect(localStorage.getItem('alcove-card-fallback')).toBe('generated');
+  localStorage.removeItem('alcove-card-fallback');
+});

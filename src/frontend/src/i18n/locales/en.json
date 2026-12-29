@@ -1,11 +1,14 @@
 {
   "banner": {
-    "edit": "Edit banner",
+    "edit": "Main image",
     "motifGroup": "Patterns",
     "paletteGroup": "Color palettes",
     "shuffle": "Shuffle",
-    "upload": "Upload image",
-    "auto": "Reset to automatic",
+    "upload": "Add an image",
+    "auto": "Remove and return to automatic",
+    "fallback": "Without an image",
+    "fallbackText": "Content excerpt",
+    "fallbackGenerated": "Generated banner",
     "invalid": "Choose a JPEG, PNG or WebP image up to 4 MB.",
     "error": "Could not update the banner. Try again.",
     "motifs": {

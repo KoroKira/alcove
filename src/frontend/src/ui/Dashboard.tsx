@@ -2,8 +2,8 @@ import { withoutFrontmatter } from '../lib/plainText';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ImagePlus, X, Plus, FileText, Search, Grid2X2, Layers, Link as LinkIcon, PenTool,
-  Kanban, GanttChart, Sigma, Database, List, SlidersHorizontal, Clock3, Bookmark,
+  ImagePlus, X, Plus, Search, Grid2X2, Layers, Link as LinkIcon, PenTool,
+  List, SlidersHorizontal, Clock3, Bookmark,
 } from 'lucide-react';
 import { Tab } from '../hooks/usePadTabs';
 import { CanvasTemplate } from '../constants/templates';
@@ -34,7 +34,7 @@ import { useLibrarySummary, usePadLibraryPage } from '../hooks/usePadLibrary';
 
 import { PadBanner } from './PadBanner';
 import { BannerMenu } from './BannerMenu';
-import { coverFor, observeBanners, type Banner } from '../lib/padBanner';
+import { coverFor, getCardFallback, observeBanners, observeCardFallback, type Banner, type CardFallback } from '../lib/padBanner';
 
 interface Props {
   bannerEditing?: boolean;
@@ -103,7 +103,7 @@ const cleanCardPreview = (value: unknown): string => {
     .replace(/^-{3,}$/gm, '')
     .replace(/\s+/g, ' ')
     .trim();
-  return cleaned.length > 160 ? `${cleaned.slice(0, 159).trimEnd()}…` : cleaned;
+  return cleaned.length > 420 ? `${cleaned.slice(0, 419).trimEnd()}…` : cleaned;
 };
 
 /** Backend bound for GET /api/pad/previews?ids= (PREVIEWS_MAX_IDS). */
@@ -218,6 +218,10 @@ const Dashboard: React.FC<Props> = ({
   useEffect(() => observeBanners((id, banner) => {
     setBanners(prev => ({ ...prev, [id]: banner }));
   }), []);
+  // No-image fallback preference (local, chosen in the banner menu):
+  // content excerpt by default, generated banner as the alternative.
+  const [cardFallback, setCardFallback] = useState<CardFallback>(getCardFallback);
+  useEffect(() => observeCardFallback(setCardFallback), []);
   const [editor, setEditor] = useState<{ tab: Tab; x: number; y: number }>();
   const [contentImages, setContentImages] = useState<Record<string, string>>({});
   const [emptyPadIds, setEmptyPadIds] = useState<Set<string>>(new Set());
@@ -619,86 +623,27 @@ const Dashboard: React.FC<Props> = ({
   // Date sections make no sense mid-search (title hits lead): flat grid.
   const useDateGrouping = (sortKey === 'updated' || sortKey === 'created') && !query.trim();
 
-  /** Icône dominante par type de pad — grosse silhouette au centre du
-   *  thumb quand aucune image n'a été extraite. Chaque type garde une
-   *  identité visuelle même sans cover : canvas dessine, kanban range,
-   *  gantt planifie, latex calcule. */
-  const iconForType = (padType?: string, size?: number): React.ReactNode => {
-    const props = size ? { size } : {};
-    switch (padType) {
-      case 'canvas':   return <PenTool {...props} />;
-      case 'kanban':   return <Kanban {...props} />;
-      case 'gantt':    return <GanttChart {...props} />;
-      case 'latex':    return <Sigma {...props} />;
-      case 'database': return <Database {...props} />;
-      case 'document':
-      default:         return <FileText {...props} />;
-    }
-  };
-
-  /** Miniature du vrai contenu du pad (anti-slop 2026-12-15) : lignes
-   *  réelles tronquées sur surface mate, jamais une grosse icône
-   *  décorative sur gradient. Purement visuelle — aria-hidden, le
-   *  titre + la méta portent l'info pour les lecteurs d'écran. */
-  const renderMiniPreview = (tab: Tab): React.ReactNode => {
+  /** Texte du fallback sans image (façon Recall) : extrait du contenu
+   *  ou résumé structuré déjà chargé, borné, zéro requête extra.
+   *  Purement visuel, aria-hidden sur la zone : le titre et la méta
+   *  portent l'info pour les lecteurs d'écran. */
+  const fallbackTextFor = (tab: Tab): string => {
+    if (tab.padType === 'document' || !tab.padType) return previews[tab.id] || '';
     const summary = summaries[tab.id];
-    if (tab.padType === 'document' || !tab.padType) {
-      const text = previews[tab.id];
-      return text ? <div className="dashboard__mini dashboard__mini--text">{text}</div> : null;
-    }
-    if (!summary) return null;
+    if (!summary) return '';
     switch (summary.kind) {
       case 'kanban':
-        return (
-          <div className="dashboard__mini dashboard__mini--kanban">
-            {summary.columns.map((col, i) => (
-              <div key={i} className="dashboard__mini-col">
-                <span className="dashboard__mini-col-head">{col.title}<em>{col.count}</em></span>
-                {col.cards.map((card, j) => <span key={j} className="dashboard__mini-line">{card}</span>)}
-              </div>
-            ))}
-          </div>
-        );
+        return summary.columns.map(col => [col.title, ...col.cards].join(' · ')).join('  ');
       case 'gantt':
-        return (
-          <div className="dashboard__mini dashboard__mini--rows">
-            {summary.tasks.map((task, i) => (
-              <span key={i} className="dashboard__mini-row">
-                <span className="dashboard__mini-line">{task.name}</span>
-                {(task.start || task.end) && (
-                  <span className="dashboard__mini-dates">{task.start}{task.end ? ` → ${task.end}` : ''}</span>
-                )}
-              </span>
-            ))}
-          </div>
-        );
+        return summary.tasks.map(task => task.start && task.end ? `${task.name} ${task.start} → ${task.end}` : task.name).join(' · ');
       case 'canvas':
-        return summary.labels.length > 0 ? (
-          <div className="dashboard__mini dashboard__mini--rows">
-            {summary.labels.map((label, i) => <span key={i} className="dashboard__mini-line">{label}</span>)}
-          </div>
-        ) : null;
+        return summary.labels.join(' · ');
       case 'latex':
-        return (
-          <div className="dashboard__mini dashboard__mini--mono">
-            {summary.lines.map((line, i) => <span key={i} className="dashboard__mini-line">{line}</span>)}
-          </div>
-        );
+        return summary.lines.join(' ');
       case 'database':
-        return (
-          <div className="dashboard__mini dashboard__mini--table">
-            <span className="dashboard__mini-thead">
-              {summary.columns.map((col, i) => <span key={i}>{col}</span>)}
-            </span>
-            {summary.rows.map((row, i) => (
-              <span key={i} className="dashboard__mini-trow">
-                {row.map((cell, j) => <span key={j}>{cell}</span>)}
-              </span>
-            ))}
-          </div>
-        );
+        return [summary.columns.join(' · '), ...summary.rows.map(row => row.join(' · '))].join('  ');
       default:
-        return null;
+        return '';
     }
   };
 
@@ -860,7 +805,7 @@ const Dashboard: React.FC<Props> = ({
     const banner = banners[tab.id];
     const coverUrl = coverFor(banner, contentImages[tab.id], tab.thumbnailUrl);
     const isEmpty = emptyPadIds.has(tab.id);
-    const mini = coverUrl ? null : renderMiniPreview(tab);
+    const fallbackText = fallbackTextFor(tab) || (isEmpty ? t(emptyHintKey(tab.padType)) : '');
     const count = summaryCount(tab);
     return (
       <div
@@ -881,13 +826,8 @@ const Dashboard: React.FC<Props> = ({
           onClick={() => handleSelect(tab.id, tab)}
         />
         <div className="dashboard__card-thumb" aria-hidden="true">
-          <PadBanner id={tab.id} title={tab.title} banner={banner} url={coverUrl} />
-          {mini || (!coverUrl && isEmpty && (
-            <span className="dashboard__card-empty-hint">
-              {iconForType(tab.padType, 15)}
-              {t(emptyHintKey(tab.padType))}
-            </span>
-          ))}
+          <PadBanner id={tab.id} title={tab.title} banner={banner} url={coverUrl}
+            text={fallbackText} fallback={cardFallback} />
           {tab.isScratch && <Badge tone="accent" className="dashboard__card-scratch">{t('dashboard.scratchBadge')}</Badge>}
           {(tab.tags || []).includes('read-later') && <span className="dashboard__card-saved" title={t('dashboard.savedBadgeTitle')}><Bookmark size={13} fill="currentColor" /></span>}
         </div>

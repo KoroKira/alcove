@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../api/client';
 import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
-import { announceBanner, motifs, paletteNames, palettes, patternFor, type Banner } from '../lib/padBanner';
+import { announceBanner, getCardFallback, motifs, paletteNames, palettes, patternFor, setCardFallback, type Banner, type CardFallback } from '../lib/padBanner';
 import { PadBanner } from './PadBanner';
 import './BannerMenu.scss';
 
@@ -23,6 +23,7 @@ export function BannerMenu({ id, title, banner, x, y, onChange, onClose }: {
   const menu = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [fallback, setFallback] = useState<CardFallback>(getCardFallback);
   const [error, setError] = useState('');
   const { motif, palette } = patternFor(id, title, banner);
   useMenuKeyboard(menu, true, onClose);
@@ -67,7 +68,19 @@ export function BannerMenu({ id, title, banner, x, y, onChange, onClose }: {
 
   return createPortal(
     <div ref={menu} className="banner-menu" role="menu" aria-label={`${t('banner.edit')} — ${title}`} aria-busy={busy}
-      style={{ left: `clamp(8px, ${x}px, 100vw - 304px)`, top: `clamp(8px, ${y}px, 100dvh - 448px)` }}>
+      style={{ left: `clamp(8px, ${x}px, 100vw - 304px)`, top: `clamp(8px, ${y}px, 100dvh - 568px)` }}>
+      <div className="banner-menu__head">{t('banner.edit')}</div>
+      <button type="button" role="menuitem" onClick={() => input.current?.click()}>{t('banner.upload')}</button>
+      <button type="button" role="menuitem" onClick={() => save(null)}>{t('banner.auto')}</button>
+      <div className="banner-menu__head">{t('banner.fallback')}</div>
+      <div className="banner-menu__fallback" role="group" aria-label={t('banner.fallback')}>
+        {(['text', 'generated'] as const).map(value => (
+          <button key={value} type="button" role="menuitemradio" aria-checked={value === fallback}
+            onClick={() => { setFallback(value); setCardFallback(value); }}>
+            {t(value === 'text' ? 'banner.fallbackText' : 'banner.fallbackGenerated')}
+          </button>
+        ))}
+      </div>
       <button type="button" role="menuitem" onClick={() => save({ shuffle: true })}>{t('banner.shuffle')}</button>
       <div className="banner-menu__grid" role="group" aria-label={t('banner.motifGroup')}>
         {motifs.map(value => (
@@ -92,8 +105,6 @@ export function BannerMenu({ id, title, banner, x, y, onChange, onClose }: {
         e.target.value = '';
         if (file) void save(file);
       }} />
-      <button type="button" role="menuitem" onClick={() => input.current?.click()}>{t('banner.upload')}</button>
-      <button type="button" role="menuitem" onClick={() => save(null)}>{t('banner.auto')}</button>
       {error && <div role="alert">{error}</div>}
     </div>, document.body,
   );

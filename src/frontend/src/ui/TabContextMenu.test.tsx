@@ -139,7 +139,7 @@ it('resolves banner editing independently of ownership on menu open', async () =
   setup({ bannerEditing: true, canShare: false, onClose });
   fireEvent.click(await screen.findByTestId('banner'));
   expect(fetch.mock.calls[0]?.[0]).toContain('/api/pad/previews?ids=pad-1');
-  expect(screen.getAllByRole('menuitemradio')).toHaveLength(14);
+  expect(screen.getAllByRole('menuitemradio')).toHaveLength(16);
   fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   expect(onClose).toHaveBeenCalledOnce();
 });

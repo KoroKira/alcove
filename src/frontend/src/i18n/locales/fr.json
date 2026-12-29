@@ -1,11 +1,14 @@
 {
   "banner": {
-    "edit": "Modifier la bannière",
+    "edit": "Image principale",
     "motifGroup": "Motifs",
     "paletteGroup": "Palettes de couleurs",
     "shuffle": "Mélanger",
-    "upload": "Importer une image",
-    "auto": "Revenir au mode automatique",
+    "upload": "Ajouter une image",
+    "auto": "Supprimer et revenir en automatique",
+    "fallback": "Sans image",
+    "fallbackText": "Extrait du contenu",
+    "fallbackGenerated": "Bannière générée",
     "invalid": "Choisissez une image JPEG, PNG ou WebP de 4 Mo maximum.",
     "error": "Impossible de modifier la bannière. Réessayez.",
     "motifs": {

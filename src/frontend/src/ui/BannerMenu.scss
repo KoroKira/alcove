@@ -3,7 +3,7 @@
   z-index: 1100;
   box-sizing: border-box;
   width: min(296px, 100vw - 16px);
-  max-height: min(440px, 100dvh - 16px);
+  max-height: min(560px, 100dvh - 16px);
   overflow: auto;
   padding: 10px;
   border-radius: 12px;
@@ -30,6 +30,15 @@
     &:focus-visible { outline: 2px solid var(--ap-text0); outline-offset: -2px; }
   }
   &[aria-busy=true] button { cursor: progress; }
+  &__head {
+    padding: 8px 6px 2px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--ap-text2);
+  }
+  &__fallback { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   &__grid, &__colors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   &__grid .pad-banner { height: 36px; border-radius: 5px; }
   &__colors { grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 6px 0; }

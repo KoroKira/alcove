@@ -178,14 +178,14 @@ describe('Dashboard card mini-previews (anti-slop)', () => {
 
   it('shows real kanban content and its card count, not a decorative icon', async () => {
     renderDashboard([tab({ id: 'kanban-1', title: 'Roadmap', padType: 'kanban' })]);
-    await waitFor(() => expect(screen.getAllByText('Relire le plan').length).toBeGreaterThan(0));
-    expect(screen.getAllByText('À faire').length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getAllByText(/Relire le plan/).length).toBeGreaterThan(0));
+    expect(screen.getAllByText(/À faire/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/dashboard\.previewCards:5/).length).toBeGreaterThan(0);
   });
 
   it('shows gantt task names with dates', async () => {
     renderDashboard([tab({ id: 'gantt-1', title: 'Planning', padType: 'gantt' })]);
-    await waitFor(() => expect(screen.getAllByText('Design').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/Design/).length).toBeGreaterThan(0));
     expect(screen.getAllByText(/2026-12-01 → 2026-12-05/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/dashboard\.previewTasks:2/).length).toBeGreaterThan(0);
   });
@@ -462,7 +462,7 @@ describe('Dashboard bounded previews', () => {
     expect(requestedIds(previewUrls[0]!)).not.toContain('kanban-rare');
 
     fireEvent.click(screen.getByText('#rare'));
-    await waitFor(() => expect(screen.getAllByText('Carte rare').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/Carte rare/).length).toBeGreaterThan(0));
     const last = previewUrls[previewUrls.length - 1]!;
     expect(requestedIds(last)).toEqual(['kanban-rare']);
   });
@@ -558,11 +558,22 @@ describe('Dashboard active query', () => {
 describe('card banners', () => {
   beforeEach(mockDashboardApi);
 
-  it('keeps generated art without controls for legacy previews', async () => {
+  it('shows the text excerpt fallback without controls for legacy previews', async () => {
+    localStorage.removeItem('alcove-card-fallback');
     const { container } = renderDashboard([tab({ id: 'doc-1' })], true);
     await screen.findAllByText(/Le vrai texte/);
-    expect(container.querySelector('.pad-banner svg')).toBeTruthy();
+    expect(container.querySelector('.pad-banner__text')?.textContent).toMatch(/Le vrai texte/);
+    expect(container.querySelector('.pad-banner svg')).toBeNull();
     expect(screen.queryByLabelText(/^banner\.edit/)).toBeNull();
+  });
+
+  it('shows generated art when the local fallback preference says so', async () => {
+    localStorage.setItem('alcove-card-fallback', 'generated');
+    try {
+      const { container } = renderDashboard([tab({ id: 'doc-1' })], true);
+      await waitFor(() => expect(container.querySelector('.pad-banner svg')).toBeTruthy());
+      expect(container.querySelector('.pad-banner__text')).toBeNull();
+    } finally { localStorage.removeItem('alcove-card-fallback'); }
   });
 
   it('reflects sidebar changes while hiding read-only and demo controls', async () => {
@@ -588,8 +599,9 @@ describe('card banners', () => {
     });
     const { container } = renderDashboard([tab()], true);
     const trigger = (await screen.findAllByLabelText('banner.edit — Ma note'))[0]!;
+    localStorage.removeItem('alcove-card-fallback');
     fireEvent.error(container.querySelector('.pad-banner img')!);
-    expect(container.querySelector('.pad-banner svg')).toBeTruthy();
+    expect(container.querySelector('.pad-banner__text')).toBeTruthy();
     trigger.focus();
     fireEvent.click(trigger);
     fireEvent.click(screen.getByLabelText('banner.motifs.arcs'));
@@ -597,6 +609,7 @@ describe('card banners', () => {
     expect(apiFetch).toHaveBeenCalledWith('/api/pad/pad-1/banner', expect.objectContaining({
       method: 'PATCH', body: JSON.stringify({ mode: 'generated', motif: 'arcs' }),
     }));
+    await waitFor(() => expect(container.querySelector('.dashboard__card .pad-banner svg')).toBeTruthy());
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(trigger).toHaveFocus();
     expect(screen.queryByRole('menu')).toBeNull();

@@ -1,11 +1,14 @@
 {
   "banner": {
-    "edit": "Editar portada",
+    "edit": "Imagen principal",
     "motifGroup": "Patrones",
     "paletteGroup": "Paletas de colores",
     "shuffle": "Mezclar",
-    "upload": "Subir imagen",
-    "auto": "Volver al modo automático",
+    "upload": "Añadir una imagen",
+    "auto": "Eliminar y volver a automático",
+    "fallback": "Sin imagen",
+    "fallbackText": "Extracto del contenido",
+    "fallbackGenerated": "Imagen generada",
     "invalid": "Elige una imagen JPEG, PNG o WebP de hasta 4 MB.",
     "error": "No se pudo actualizar la portada. Inténtalo de nuevo.",
     "motifs": {

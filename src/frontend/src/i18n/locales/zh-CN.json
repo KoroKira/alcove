@@ -1,11 +1,14 @@
 {
   "banner": {
-    "edit": "编辑横幅",
+    "edit": "主图",
     "motifGroup": "图案",
     "paletteGroup": "配色方案",
     "shuffle": "随机搭配",
-    "upload": "上传图片",
-    "auto": "恢复自动模式",
+    "upload": "添加图片",
+    "auto": "移除并恢复自动",
+    "fallback": "无图片时",
+    "fallbackText": "内容摘录",
+    "fallbackGenerated": "生成横幅",
     "invalid": "请选择不超过 4 MB 的 JPEG、PNG 或 WebP 图片。",
     "error": "无法更新横幅，请重试。",
     "motifs": {
