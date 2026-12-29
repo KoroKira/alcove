@@ -2920,5 +2920,15 @@
     "error": "Pad geändert oder nicht verfügbar. Studio erneut öffnen.",
     "limit": "Gespeicherte Version · erste 20000 Zeichen · bis zu 8 Auszüge. Zeilen mit mehr als 260 Zeichen werden übersprungen.",
     "empty": "Keine geeigneten Textstellen."
+  },
+  "reader": {
+    "source": "Lesequelle",
+    "document": "Zum Pad",
+    "smaller": "Schrift verkleinern",
+    "larger": "Schrift vergrößern",
+    "reset": "Anfang",
+    "syncError": "Lesestand nicht verfügbar",
+    "bookError": "EPUB fehlt oder ist unlesbar",
+    "tooLarge": "Die Datei überschreitet das Pad-Limit (2 MB nach der Kodierung)."
   }
 }

@@ -1350,3 +1350,35 @@
   .document-pad__preview .sync-block__edit { min-height: 44px; }
   .sync-block-dialog__item { min-height: 44px; }
 }
+
+.pad-reader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--ap-bg2);
+
+  button, select, label {
+    position: relative;
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    background: var(--ap-bg0);
+    color: inherit;
+    border: 1px solid var(--ap-bg2);
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+    &:hover, &:focus-within { background: #534AB7; color: white; }
+    &:disabled { opacity: .5; cursor: default; }
+  }
+  select { flex: 1 1 120px; }
+  input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+}
+
+.pad-reader-book { overflow-wrap: anywhere; }
+.pad-reader-book p { white-space: pre-line; }

@@ -2920,5 +2920,15 @@
     "error": "Pad changed or unavailable. Reopen Studio.",
     "limit": "Saved version · first 20000 characters · up to 8 excerpts. Lines over 260 characters are skipped.",
     "empty": "No suitable passages."
+  },
+  "reader": {
+    "source": "Reading source",
+    "document": "Back to pad",
+    "smaller": "Decrease text size",
+    "larger": "Increase text size",
+    "reset": "Start",
+    "syncError": "Reading sync unavailable",
+    "bookError": "Unreadable or missing EPUB",
+    "tooLarge": "This file exceeds the pad limit (2 MB after encoding)."
   }
 }

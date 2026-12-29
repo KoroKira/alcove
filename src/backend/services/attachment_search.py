@@ -1,4 +1,4 @@
-"""Search inside PDF/DOCX attachments embedded in pads (#466).
+"""Search inside PDF/DOCX/EPUB attachments embedded in pads (#466).
 
 Alcove has no file-storage upload endpoint: attachments live inline
 in pad data as base64 ``data:`` URIs (document Markdown, kanban /
@@ -48,7 +48,8 @@ DOCX_MIME = (
     "application/vnd.openxmlformats-officedocument"
     ".wordprocessingml.document"
 )
-SUPPORTED_MIMES = frozenset({PDF_MIME, DOCX_MIME})
+EPUB_MIME = "application/epub+zip"
+SUPPORTED_MIMES = frozenset({PDF_MIME, DOCX_MIME, EPUB_MIME})
 
 # Bounds. One pad's data is capped at 2 MB on write, so a single
 # embedded attachment cannot legitimately exceed ~1.5 MB decoded;
@@ -102,7 +103,7 @@ class ExtractedSection:
 
 
 def _safe_name(label: str, mime: str) -> str:
-    ext = "pdf" if mime == PDF_MIME else "docx"
+    ext = "pdf" if mime == PDF_MIME else "epub" if mime == EPUB_MIME else "docx"
     base = str(label or "").replace("\\", "/").split("/")[-1].strip()
     stem = base.rpartition(".")[0] if "." in base else base
     stem = _UNSAFE_NAME_CHARS.sub("-", stem).strip(" .-")[:200]
@@ -117,11 +118,13 @@ def _decode_data_uri(uri: str, label: str) -> Optional[AttachmentSource]:
     mime = (match.group(1) or "").lower()
     if mime not in SUPPORTED_MIMES:
         # A kanban attachment may carry a generic mime with a .docx
-        # name; trust the name only for the two supported types and
+        # name; trust the name only for the supported types and
         # let the extractor verify the bytes (zip / %PDF) anyway.
         lowered = str(label or "").lower()
         if lowered.endswith(".pdf"):
             mime = PDF_MIME
+        elif lowered.endswith(".epub"):
+            mime = EPUB_MIME
         elif lowered.endswith(".docx"):
             mime = DOCX_MIME
         else:
@@ -138,7 +141,7 @@ def _decode_data_uri(uri: str, label: str) -> Optional[AttachmentSource]:
         return None
     if mime == PDF_MIME and not raw.startswith(b"%PDF"):
         return None
-    if mime == DOCX_MIME and not raw.startswith(b"PK\x03\x04"):
+    if mime in (DOCX_MIME, EPUB_MIME) and not raw.startswith(b"PK\x03\x04"):
         return None
     return AttachmentSource(
         name=_safe_name(label, mime),
@@ -149,7 +152,7 @@ def _decode_data_uri(uri: str, label: str) -> Optional[AttachmentSource]:
 
 
 def discover_attachments(pad_type: str, data: Any) -> list[AttachmentSource]:
-    """Embedded PDF/DOCX attachments of one pad, deduped by content.
+    """Embedded PDF/DOCX/EPUB attachments of one pad, deduped by content.
 
     Document pads: Markdown/HTML data-URI destinations (a data URI
     quoted in prose/code is not an attachment). Structured pads:
@@ -290,6 +293,13 @@ def extract_docx_sections(raw: bytes) -> list[ExtractedSection]:
 def extract_sections(source: AttachmentSource) -> list[ExtractedSection]:
     if source.mime == PDF_MIME:
         return extract_pdf_sections(source.raw)
+    if source.mime == EPUB_MIME:
+        from services.epub import read_epub
+        try:
+            return read_epub(source.raw)
+        except Exception:
+            logger.info("Invalid EPUB")
+            return []
     return extract_docx_sections(source.raw)
 
 
@@ -628,7 +638,7 @@ async def search_attachments(
 
 # --- backfill -------------------------------------------------------------
 
-_BACKFILL_MARKERS = ("%data:application/pdf%", "%wordprocessingml.document%")
+_BACKFILL_MARKERS = ("%data:application/epub+zip%", "%data:application/pdf%", "%wordprocessingml.document%")
 
 
 async def backfill_attachment_index(
@@ -639,7 +649,7 @@ async def backfill_attachment_index(
     """Index one bounded batch of pads carrying embedded attachments.
 
     Candidates are pads whose materialized ``search_text`` contains a
-    PDF/DOCX data-URI marker, walked in id order from ``after_id``
+    PDF/DOCX/EPUB data-URI marker, walked in id order from ``after_id``
     so an operator script can loop batches resumably. Idempotent:
     indexing a pad replaces its chunks with deterministic keys, so
     re-running a batch (or the whole backfill) converges to the same

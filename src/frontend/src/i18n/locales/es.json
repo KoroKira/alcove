@@ -2920,5 +2920,15 @@
     "error": "El pad cambió o no está disponible. Vuelve a abrir el Estudio.",
     "limit": "Versión guardada · primeros 20000 caracteres · hasta 8 extractos. Se omiten las líneas de más de 260 caracteres.",
     "empty": "No hay pasajes adecuados."
+  },
+  "reader": {
+    "source": "Fuente de lectura",
+    "document": "Volver al pad",
+    "smaller": "Reducir el texto",
+    "larger": "Ampliar el texto",
+    "reset": "Inicio",
+    "syncError": "Sincronización de lectura no disponible",
+    "bookError": "EPUB ilegible o ausente",
+    "tooLarge": "El archivo supera el límite del pad (2 MB tras la codificación)."
   }
 }

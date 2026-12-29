@@ -1,6 +1,7 @@
 import { highlightSelection, locateHighlight, previewHighlight, type Highlight } from '../lib/highlights';
 import { appendUnique, pageUrl, type ListPage } from '../lib/listPage';
 import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
+import { Reader } from './Reader';
 import { useTranslation } from 'react-i18next';
 // Monaco (2.76 MB raw) is a separate lazy chunk behind
 // MonacoEditorPane (perf lot 2026-12-19): preview-only reading never
@@ -2503,6 +2504,16 @@ ${exportHtml}
                   </div>
                 )}
                 <RelatedPadsPanel related={related} notIndexed={notIndexed} onSelectPad={onSelectPad} />
+                <Reader key={padId} padId={padId} preview={previewRef}
+                  hasBooks={saveStatus === 'saved' && /application\/epub\+zip|\.epub\]/i.test(content)}
+                  attach={readOnly ? undefined : link => {
+                    if (padIdRef.current !== padId || readOnlyRef.current) return false;
+                    const next = contentRef.current + link;
+                    if (new Blob([JSON.stringify({ content: next })]).size > 1_999_000) return false;
+                    handleChange(next);
+                    return true;
+                  }}
+                />
                 <div
                   ref={previewRef}
                   className="document-pad__preview"
