@@ -362,6 +362,9 @@ def test_share_target_builds_dated_private_pad_for_current_user(monkeypatch):
         pass
 
     session.flush = AsyncMock(side_effect=StopBeforeWrite)
+    # Tag rules (#491) query on creation: no rules in this unit test.
+    _empty = Mock(); _empty.scalars.return_value.all.return_value = []
+    session.execute = AsyncMock(return_value=_empty)
     service = CaptureService(PadWriteService(session))
     start = datetime.now(timezone.utc)
     with pytest.raises(StopBeforeWrite):

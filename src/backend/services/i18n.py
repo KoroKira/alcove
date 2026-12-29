@@ -201,6 +201,9 @@ def database_defaults(locale: object = None) -> dict[str, str]:
 ERROR_MESSAGES: dict[str, dict[str, str]] = {
     # Generic / framework / middleware
     "Not Found": {"fr": "Introuvable", "es": "No encontrado"},
+    "Review has changed": {"fr": "La revue a changé", "es": "La revisión ha cambiado"},
+    "Review item not found": {"fr": "Élément de revue introuvable", "es": "Elemento de revisión no encontrado"},
+    "Small Markdown notes only": {"fr": "Petites notes Markdown uniquement", "es": "Solo notas Markdown pequeñas"},
     "Method Not Allowed": {"fr": "Méthode non autorisée", "es": "Método no permitido"},
     "Public demo is read-only": {
         "fr": "La démo publique est en lecture seule",
