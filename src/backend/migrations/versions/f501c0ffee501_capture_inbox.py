@@ -25,10 +25,9 @@ Revises: f472c0ffee028
   queue (#260), replayed/journaled/revoked by the same code path as
   an MCP key's proposals.
 
-Rollback drops the new table and columns and narrows the constraint
-back; a capture_agent-sourced proposal would violate the narrowed
-constraint, so rollback should only run while the table is empty of
-them (same caveat as any additive-then-narrowed CHECK).
+Rollback drops the new table and columns, deletes capture_agent
+proposals (they are this feature's own rows and would violate the
+narrowed constraint) and narrows the constraint back.
 """
 from typing import Sequence, Union
 
@@ -134,6 +133,11 @@ def downgrade() -> None:
     existing_tables = _tables(bind)
 
     if PROPOSALS_TABLE in existing_tables:
+        # capture_agent proposals are this feature's own rows; they
+        # cannot survive the narrowed CHECK, so rollback removes them.
+        bind.execute(sa.text(
+            f"DELETE FROM {SCHEMA}.{PROPOSALS_TABLE} "
+            "WHERE source = 'capture_agent'"))
         inspector = sa.inspect(bind)
         constraint_names = {
             c["name"] for c in inspector.get_check_constraints(PROPOSALS_TABLE, schema=SCHEMA)
