@@ -182,6 +182,7 @@ def test_tools_list_works_without_auth_in_prod_mode(monkeypatch):
         "replace_pad", "archive_pad", "restore_archived_pad",
         "list_pad_versions", "read_pad_version", "restore_pad_version",
         "list_pad_sharing", "revoke_pad_sharing",
+        "batch_pads",
     }
 
 
@@ -192,7 +193,7 @@ def test_tools_list_unaffected_by_dev_mode_either(monkeypatch):
     response = asyncio.run(mcp_router.mcp_endpoint(request))
     body = json.loads(response.body)
 
-    assert len(body["result"]["tools"]) == 23  # + read_pad_comments (#73), review_queue (#119), similar_pads (#122), daily_digest (lot C), list_workspaces (#62 lot 2), check_proposal (#260)
+    assert len(body["result"]["tools"]) == 24  # + read_pad_comments (#73), review_queue (#119), similar_pads (#122), daily_digest (lot C), list_workspaces (#62 lot 2), check_proposal (#260), batch_pads (#459)
 
 
 # ── endpoint dispatch : tools/call requires and uses auth ───────────────────
@@ -299,7 +300,7 @@ def test_write_only_key_catalog_exposes_only_write_tool(monkeypatch):
         {"authorization": "Bearer synthetic-writeonly"},
     )))
     tools = json.loads(response.body)["result"]["tools"]
-    assert {tool["name"] for tool in tools} == {"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing"}
+    assert {tool["name"] for tool in tools} == {"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing", "batch_pads"}
     assert tools[0]["annotations"]["readOnlyHint"] is False
 
 

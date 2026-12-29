@@ -29,6 +29,7 @@ La connexion donne accès aux pads du compte authentifié, jamais à ceux d'un a
 | `restore_pad_version` | Restaurer une version (état actuel d'abord snapshoté `pre-restore`) : `pad_id`, `version_id`, `expected_updated_at`, `confirm: true` | Écriture, opt-in |
 | `list_pad_sharing` | Qui a accès : politique, membres directs/hérités dossier, liens de partage (métadonnées, jamais les tokens), propriétaire/admin | Lecture |
 | `revoke_pad_sharing` | Révoquer : exactement un de `user_id`, `share_link_id`, `all: true` (membres directs non-propriétaire + liens + politique privée ; hérités dossier signalés, inchangés), `confirm: true` | Écriture, opt-in |
+| `batch_pads` | Jusqu'à 100 écritures indépendantes en un appel : `replace`/`archive`/`rename`/`organize` par `pad_id`, chacune avec son `expected_updated_at` ; jamais tout-ou-rien (un item en conflit ou refusé n'annule pas les autres), un résultat par item dans l'ordre, `confirm: true` | Écriture, opt-in |
 | `check_proposal` | Suivre une écriture en attente d'approbation humaine (`proposal_id`) | Lecture |
 
 **Un pad = un workspace, strict** (décision du 2026-12-16, issue #62) :
@@ -76,7 +77,8 @@ d'écriture **et** un argument `confirm` explicite.
 
 Les outils d'écriture (`write_note`, `append_to_pad`, `edit_pad`,
 `organize_pad`, `replace_pad`, `archive_pad`, `restore_archived_pad`,
-`restore_pad_version`, `revoke_pad_sharing`) acceptent un argument optionnel `idempotency_key`
+`restore_pad_version`, `revoke_pad_sharing`,
+`batch_pads`) acceptent un argument optionnel `idempotency_key`
 (1 à 200 caractères ; un en-tête HTTP `Idempotency-Key` est aussi
 accepté, l'argument prime). Le client génère une clé fraîche (UUID)
 par opération logique et, après une erreur réseau ou un timeout,
@@ -267,7 +269,9 @@ création ou plus tard depuis le même écran **Connecter un assistant**
 (défaut), la clé est illimitée : rien ne change pour les clés
 existantes. Chaque `tools/call` compte 1 appel, un outil d'écriture
 compte en plus 1 écriture, et `write_note` 1 pad créé ; `initialize`
-et `tools/list` ne comptent pas. Un appel qui dépasserait un plafond
+et `tools/list` ne comptent pas. `batch_pads` facture `writes = nombre
+d'items du lot`, pas 1 (un lot de 20 écritures compte comme 20
+écritures, même en un seul appel). Un appel qui dépasserait un plafond
 est refusé sans rien exécuter ni compter : réponse HTTP **429**,
 en-tête `Retry-After`, erreur JSON-RPC `-32029` avec
 `data.code = "budget_exceeded"`, `data.budget`

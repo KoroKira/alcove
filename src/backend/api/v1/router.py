@@ -22,6 +22,7 @@ from application.capture import CaptureService
 from application.comments import CommentService
 from application.membership import MembershipService
 from application.obsidian_sync import ObsidianSyncService
+from application.pad_batch import MAX_BATCH_ITEMS, batch_pads as run_batch_pads
 from application.pad_writes import PadWriteService
 from application.pads import PadQueryService, pad_content, pad_summary
 from application.workspaces import resolve_bound_scope
@@ -37,6 +38,7 @@ from .schemas import (
     ApiTokenCreateRequest,
     ApiTokenCreatedResponse,
     ApiTokenResponse,
+    BatchPadsRequest,
     CaptureDestination,
     CaptureRequest,
     CaptureResponse,
@@ -112,6 +114,17 @@ async def require_v1_auth(
         # as a write only (it may append instead of creating).
         writes = 0 if request.method in ("GET", "HEAD", "OPTIONS") else 1
         pads = 1 if request.method == "POST" and request.url.path.rstrip("/") == "/api/v1/pads" else 0
+        # #459: a batch call is N writes, not one -- peek the already
+        # Starlette-cached body for the item count (never re-reads the
+        # stream; the route's own body-model parse reuses it). An
+        # unreadable/malformed body charges 1 and lets validation
+        # answer the 422, same as every other route.
+        if request.method == "POST" and request.url.path.rstrip("/") == "/api/v1/pads/batch":
+            try:
+                body = await request.json()
+                writes = max(1, min(MAX_BATCH_ITEMS, len(body.get("operations") or [])))
+            except Exception:
+                writes = 1
         try:
             # #261: journal the route template (never the raw path,
             # which can embed ids) as the token action name.
@@ -613,6 +626,34 @@ async def restore_pad_version(
             user, pad_id, version_id, expected, reason_detail=body.reason,
             idempotency_key=idempotency_key)
         return payload
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.post("/pads/batch")
+async def batch_pads_route(
+    body: BatchPadsRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    user: Principal = Depends(require_v1_scope("pads:write")),
+    service: PadWriteService = Depends(get_pad_write_service),
+):
+    """Up to 100 independent pad writes in one call (#459).
+
+    Each item (replace/archive/rename/organize) commits or is refused
+    on its own: a conflict or a refused item never undoes another
+    item's write, and the call is never silently all-or-nothing.
+    """
+    operations = [op.model_dump(exclude_unset=True, mode="json") for op in body.operations]
+    proposal = await _maybe_propose(user, getattr(service, "session", None), "batch_pads", {
+        "operations": operations, "reason": body.reason,
+        "idempotency_key": idempotency_key,
+    })
+    if proposal is not None:
+        return proposal
+    try:
+        return await run_batch_pads(
+            service.session, user, operations,
+            reason=body.reason, idempotency_key=idempotency_key, source="api")
     except ApplicationError as error:
         raise _http_error(error) from error
 

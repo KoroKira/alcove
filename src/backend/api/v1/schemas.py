@@ -135,6 +135,45 @@ class PadDataUpdateRequest(StrictModel):
     reason: Optional[StrictStr] = Field(default=None, max_length=500)
 
 
+class BatchPadOperation(StrictModel):
+    """One item of a ``POST /pads/batch`` call (#459).
+
+    The field set a given ``op`` actually uses is enforced by
+    ``application.pad_batch`` per item (so one bad item is refused on
+    its own, not a whole-request 422): ``replace`` takes exactly one
+    of ``content``/``data``, ``rename`` takes ``display_name``,
+    ``organize`` takes at least one of ``display_name``/``folder``/
+    ``add_tags``/``tags``/``workspace_id``, ``archive`` takes none of
+    them. This model only constrains types/sizes.
+    """
+
+    op: Literal["replace", "archive", "rename", "organize"]
+    pad_id: UUID
+    expected_updated_at: datetime
+    reason: Optional[StrictStr] = Field(default=None, max_length=500)
+    content: Optional[StrictStr] = Field(default=None, max_length=2_000_000)
+    data: Optional[PadContent] = None
+    display_name: Optional[StrictStr] = Field(default=None, min_length=1, max_length=100)
+    folder: Optional[StrictStr] = Field(default=None, max_length=80)
+    add_tags: Optional[List[Annotated[StrictStr, Field(max_length=50)]]] = Field(default=None, max_length=20)
+    tags: Optional[List[Annotated[StrictStr, Field(max_length=50)]]] = Field(default=None, max_length=20)
+    workspace_id: Optional[UUID] = None
+
+
+class BatchPadsRequest(StrictModel):
+    """Up to 100 independent pad writes in one call (#459).
+
+    Each item commits or is refused on its own (see
+    ``application.pad_batch.batch_pads``); this is never
+    all-or-nothing. ``reason`` is the batch-wide default, overridden
+    per item by that item's own ``reason``.
+    """
+
+    confirm: Literal[True]
+    operations: List[BatchPadOperation] = Field(min_length=1, max_length=100)
+    reason: Optional[StrictStr] = Field(default=None, max_length=500)
+
+
 class PadMetadataUpdateRequest(StrictModel):
     display_name: Optional[StrictStr] = Field(default=None, min_length=1, max_length=100)
     theme: Optional[Literal["light", "dark"]] = None

@@ -963,7 +963,57 @@ _TOOLS.extend([
     },
 ])
 
-_WRITE_TOOLS = frozenset({"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing"})
+_MAX_BATCH_ITEMS = 100
+_TOOLS.append({
+    "name": "batch_pads",
+    "description": (
+        "Run up to 100 independent pad writes in one call: each item "
+        "is replace (content, document pads only), archive, rename "
+        "(display_name) or organize (display_name/folder/add_tags/"
+        "tags/workspace_id), identified by pad_id with its own "
+        "expected_updated_at (optimistic check, as in read_pad). "
+        "Never all-or-nothing: a conflicting or refused item never "
+        "undoes another item's write. Returns one result per item in "
+        "order (status success/conflict/refused, with a message) plus "
+        "a summary; a duplicated pad_id is refused on its second "
+        "occurrence. Each written pad gets the same protected history "
+        "entry a single replace_pad/archive_pad call would. Requires "
+        "confirm:true."
+    ),
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "operations": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": _MAX_BATCH_ITEMS,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "op": {"type": "string", "enum": ["replace", "archive", "rename", "organize"]},
+                        "pad_id": {"type": "string"},
+                        "expected_updated_at": {"type": "string"},
+                        "reason": {"type": "string", "maxLength": 500},
+                        "content": {"type": "string", "description": "replace only: full new Markdown content of a DOCUMENT pad."},
+                        "display_name": {"type": "string", "description": "rename, or organize: new title (1-100 chars)."},
+                        "folder": {"type": "string", "description": "organize only: destination folder."},
+                        "add_tags": {"type": "array", "items": {"type": "string"}, "maxItems": 20},
+                        "tags": {"type": "array", "items": {"type": "string"}, "maxItems": 20, "description": "organize only: replaces the tag list (add_tags merges instead)."},
+                        "workspace_id": {"type": "string", "description": "organize only: move the pad to this workspace."},
+                    },
+                    "required": ["op", "pad_id", "expected_updated_at"],
+                    "additionalProperties": False,
+                },
+            },
+            "reason": _REASON_SCHEMA,
+            "idempotency_key": _IDEMPOTENCY_KEY_SCHEMA,
+            "confirm": _CONFIRM_SCHEMA,
+        },
+        "required": ["operations", "confirm"],
+    },
+})
+
+_WRITE_TOOLS = frozenset({"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing", "batch_pads"})
 _TOOLS.append({
     "name": "check_proposal",
     "description": (
@@ -1219,6 +1269,63 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
             and all(isinstance(tag, str) and 1 <= len(tag.strip()) <= 50 for tag in tags)
             and _valid_idempotency_arg(args)
         )
+    if name == "batch_pads":
+        ops = args.get("operations")
+        if not (isinstance(ops, list) and 1 <= len(ops) <= _MAX_BATCH_ITEMS):
+            return False
+        if args.get("confirm") is not True or not _valid_idempotency_arg(args):
+            return False
+        if "reason" in args and not (isinstance(args["reason"], str) and len(args["reason"]) <= 500):
+            return False
+        allowed_fields = {
+            "replace": {"content"},
+            "archive": set(),
+            "rename": {"display_name"},
+            "organize": {"display_name", "folder", "add_tags", "tags", "workspace_id"},
+        }
+        for item in ops:
+            if not isinstance(item, dict):
+                return False
+            op = item.get("op")
+            if op not in allowed_fields:
+                return False
+            if not (isinstance(item.get("pad_id"), str) and len(item["pad_id"]) <= 64):
+                return False
+            if not (isinstance(item.get("expected_updated_at"), str) and len(item["expected_updated_at"]) <= 64):
+                return False
+            if "reason" in item and not (isinstance(item["reason"], str) and len(item["reason"]) <= 500):
+                return False
+            extra = set(item) - {"op", "pad_id", "expected_updated_at", "reason"}
+            if not extra <= allowed_fields[op]:
+                return False
+            if "content" in item and not (
+                isinstance(item["content"], str) and 1 <= len(item["content"].strip())
+                and len(item["content"].encode("utf-8")) <= 1_000_000
+            ):
+                return False
+            if "display_name" in item and not (
+                isinstance(item["display_name"], str) and 1 <= len(item["display_name"].strip()) <= 100
+            ):
+                return False
+            if "folder" in item and not _valid_folder(item["folder"]):
+                return False
+            for tag_field in ("add_tags", "tags"):
+                if tag_field in item:
+                    tag_list = item[tag_field]
+                    if not (isinstance(tag_list, list) and len(tag_list) <= 20
+                            and all(isinstance(t, str) and 1 <= len(t.strip()) <= 50 for t in tag_list)):
+                        return False
+            if "workspace_id" in item and not (
+                isinstance(item["workspace_id"], str) and 1 <= len(item["workspace_id"]) <= 64
+            ):
+                return False
+            if op == "replace" and "content" not in item:
+                return False
+            if op == "rename" and "display_name" not in item:
+                return False
+            if op == "organize" and not extra:
+                return False
+        return True
     return False
 
 
@@ -2692,6 +2799,20 @@ async def _tool_organize_pad(
     }
 
 
+async def _tool_batch_pads(args, user_id, session, bound_workspace_id=None):
+    from application.errors import ApplicationError
+    from application.pad_batch import batch_pads
+
+    principal = _mcp_principal(user_id, bound_workspace_id)
+    try:
+        return await batch_pads(
+            session, principal, args["operations"],
+            reason=args.get("reason"),
+            idempotency_key=args.get("idempotency_key"), source="mcp")
+    except ApplicationError as exc:
+        raise ValueError(exc.message)
+
+
 async def _tool_read_pad_comments(
     args: ReadPadCommentsArgs, user_id: UUID, session: AsyncSession,
     bound_workspace_id: Optional[UUID] = None,
@@ -2797,6 +2918,7 @@ _TOOL_HANDLERS = {
     "revoke_pad_sharing": _tool_revoke_pad_sharing,
     "read_pad_comments": _tool_read_pad_comments,
     "list_workspaces": _tool_list_workspaces,
+    "batch_pads": _tool_batch_pads,
     # #260: dispatched specially (needs the principal/key identity);
     # present here so tools/call recognises the name.
     "check_proposal": None,
@@ -3037,13 +3159,15 @@ async def _tool_delegate_key(arguments: dict, principal: McpPrincipal) -> dict:
     }
 
 
-async def _charge_key_budget(principal: McpPrincipal, tool_name: str, rpc_id: Any):
+async def _charge_key_budget(principal: McpPrincipal, tool_name: str, rpc_id: Any,
+                              arguments: Optional[dict] = None):
     """Charge one tools/call against the key's daily budgets (#262).
 
     Returns None when the call may proceed (including OAuth/dev
     principals, which have no key row to budget), or the 429 JSON-RPC
     response to send instead of running the tool. A refusal is
     audit-logged; 80 %/100 % crossings queue a key_budget notification.
+    ``batch_pads`` charges one write per item (#459), not one per call.
     """
     if principal.key_id is None:
         return None
@@ -3052,13 +3176,19 @@ async def _charge_key_budget(principal: McpPrincipal, tool_name: str, rpc_id: An
     from application.principal import Principal
     from database.models.mcp_api_key_model import McpApiKey
 
+    if tool_name == "batch_pads":
+        item_count = len((arguments or {}).get("operations") or [])
+        writes = max(1, min(_MAX_BATCH_ITEMS, item_count))
+    else:
+        writes = 0 if tool_name in _READ_TOOLS else 1
+
     actor = Principal(id=principal.owner_id)
     async with async_session() as session:
         try:
             result = await charge(
                 session, McpApiKey, principal.key_id,
                 calls=1,
-                writes=0 if tool_name in _READ_TOOLS else 1,
+                writes=writes,
                 pads=1 if tool_name == "write_note" else 0,
             )
         except BudgetExceeded as exceeded:
@@ -3278,7 +3408,7 @@ async def mcp_endpoint(request: Request) -> Response:
                         return _tool_result_response(req.id, replay, replayed=True)
             # #262: per-key daily budgets, charged before the tool runs
             # (a refused call executes nothing and counts nothing).
-            budget_refusal = await _charge_key_budget(principal, name, req.id)
+            budget_refusal = await _charge_key_budget(principal, name, req.id, arguments)
             if budget_refusal is not None:
                 await _abandon_idempotent_write(idem_record_id)
                 return budget_refusal

@@ -758,6 +758,64 @@
         }
       }
     },
+    "/api/v1/pads/batch": {
+      "post": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Batch Pads Route",
+        "description": "Up to 100 independent pad writes in one call (#459).\n\nEach item (replace/archive/rename/organize) commits or is refused\non its own: a conflict or a refused item never undoes another\nitem's write, and the call is never silently all-or-nothing.",
+        "operationId": "batch_pads_route_api_v1_pads_batch_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchPadsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pads/{pad_id}/members": {
       "get": {
         "tags": [
@@ -2104,7 +2162,7 @@
           "v1"
         ],
         "summary": "Capture",
-        "description": "Zero-friction capture for the extension, bookmarklet page and PWA\nshare target. A ``capture:write`` token can create captured pads,\nlist destination titles and append clips to a chosen document pad —\nnothing else (no content read, edit, share or delete); a browser\nsession works too (the /capture page).",
+        "description": "Zero-friction capture for the extension, bookmarklet page and PWA\nshare target. A ``capture:write`` token can create captured pads,\nlist destination titles and append clips to a chosen document pad \u2014\nnothing else (no content read, edit, share or delete); a browser\nsession works too (the /capture page).",
         "operationId": "capture_api_v1_capture_post",
         "parameters": [
           {
@@ -3034,6 +3092,184 @@
           "expires_at"
         ],
         "title": "ApiTokenResponse"
+      },
+      "BatchPadOperation": {
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "replace",
+              "archive",
+              "rename",
+              "organize"
+            ],
+            "title": "Op"
+          },
+          "pad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Pad Id"
+          },
+          "expected_updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expected Updated At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
+          "add_tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Add Tags"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "op",
+          "pad_id",
+          "expected_updated_at"
+        ],
+        "title": "BatchPadOperation",
+        "description": "One item of a ``POST /pads/batch`` call (#459).\n\nThe field set a given ``op`` actually uses is enforced by\n``application.pad_batch`` per item (so one bad item is refused on\nits own, not a whole-request 422): ``replace`` takes exactly one\nof ``content``/``data``, ``rename`` takes ``display_name``,\n``organize`` takes at least one of ``display_name``/``folder``/\n``add_tags``/``tags``/``workspace_id``, ``archive`` takes none of\nthem. This model only constrains types/sizes."
+      },
+      "BatchPadsRequest": {
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirm"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/BatchPadOperation"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Operations"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "confirm",
+          "operations"
+        ],
+        "title": "BatchPadsRequest",
+        "description": "Up to 100 independent pad writes in one call (#459).\n\nEach item commits or is refused on its own (see\n``application.pad_batch.batch_pads``); this is never\nall-or-nothing. ``reason`` is the batch-wide default, overridden\nper item by that item's own ``reason``."
       },
       "CaptureDestination": {
         "properties": {
