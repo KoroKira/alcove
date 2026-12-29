@@ -25,8 +25,8 @@ from datetime import datetime, timezone
 from typing import List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field, StrictBool
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,7 +40,9 @@ from database.models.flashcard_model import (
 )
 from database.models.pad_model import PadStore
 from dependencies import UserSession, require_auth
-from services import fsrs
+from services import fsrs, weekly_debrief
+from application.audit import record_audit
+from application.principal import Principal
 
 logger = logging.getLogger(__name__)
 
@@ -654,3 +656,50 @@ async def snooze_review(
                        resource_type="pad", resource_id=pad_id)
     await session.commit()
     return {"days": SNOOZE_DAYS}
+
+
+@review_router.get("/weekly")
+async def weekly(response: Response, user=Depends(require_auth), session=Depends(get_session)):
+    """Private, on-demand excerpts. Disabled accounts never read pad bodies."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return await weekly_debrief.build(session, user.id, datetime.now(timezone.utc))
+
+
+class WeeklyPreference(BaseModel):
+    enabled: StrictBool
+
+
+@review_router.post("/weekly")
+async def set_weekly(payload: WeeklyPreference, user=Depends(require_auth), session=Depends(get_session)):
+    event = await record_audit(
+        session, Principal(id=user.id), resource_type=weekly_debrief.RESOURCE,
+        resource_id=user.id, action="enable" if payload.enabled else "disable",
+    )
+    event.created_at = datetime.now(timezone.utc)
+    await session.commit()
+    return {"enabled": payload.enabled}
+
+
+class WeeklyDecision(BaseModel):
+    id: UUID
+    accept: StrictBool
+
+
+@review_router.post("/weekly/decision")
+async def decide_weekly(payload: WeeklyDecision, user=Depends(require_auth), session=Depends(get_session)):
+    # Rebuild from current ownership and consent. Never trust a client-supplied excerpt.
+    digest = await weekly_debrief.build(session, user.id, datetime.now(timezone.utc))
+    card = next((c for c in digest.get("cards", []) if c["id"] == payload.id), None)
+    if not card:
+        raise HTTPException(404, "Suggestion unavailable")
+    await record_audit(session, Principal(id=user.id), resource_type=weekly_debrief.RESOURCE,
+                       resource_id=payload.id, action="accept" if payload.accept else "reject")
+    if payload.accept:
+        source = card["source"]
+        await _upsert_cards(session, user.id, [CardIn(
+            question=card["question"], answer=card["answer"], origin="extract",
+            pad_id=source["pad"], source_excerpt=source["excerpt"],
+        )], _day(None))
+    else:
+        await session.commit()
+    return {"accepted": payload.accept}

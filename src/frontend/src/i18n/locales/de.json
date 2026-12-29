@@ -1,4 +1,18 @@
 {
+  "weekly": {
+    "title": "Wochenrückblick",
+    "scope": "Nur auf Abruf in Alcove. Bis zu sechs private Notizen aus den letzten sieben Tagen im Vergleich zur Vorwoche.",
+    "enable": "Aktivieren",
+    "disable": "Deaktivieren",
+    "notes": "Aktuelle Notizen",
+    "empty": "Keine Auszüge verfügbar.",
+    "compare": "Mögliche Widersprüche prüfen",
+    "cards": "Vorgeschlagene FSRS-Karten",
+    "accept": "Karte hinzufügen",
+    "reject": "Verwerfen",
+    "error": "Rückblick nicht verfügbar.",
+    "note": "Notiz öffnen"
+  },
   "highlights": {
     "title": "Markierungen",
     "add": "Markieren",

@@ -1,4 +1,18 @@
 {
+  "weekly": {
+    "title": "Débrief hebdomadaire",
+    "scope": "Sur demande, dans Alcove uniquement. Jusqu’à six notes privées modifiées ces sept derniers jours, comparées à la semaine précédente.",
+    "enable": "Activer",
+    "disable": "Désactiver",
+    "notes": "Notes récentes",
+    "empty": "Aucun extrait disponible.",
+    "compare": "Contradictions possibles à vérifier",
+    "cards": "Cartes FSRS proposées",
+    "accept": "Ajouter la carte",
+    "reject": "Écarter",
+    "error": "Débrief indisponible.",
+    "note": "Ouvrir la note"
+  },
   "highlights": {
     "title": "Surlignages",
     "add": "Surligner",

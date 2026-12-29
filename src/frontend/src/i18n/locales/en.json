@@ -1,4 +1,18 @@
 {
+  "weekly": {
+    "title": "Weekly debrief",
+    "scope": "On demand in Alcove only. Up to six private notes edited in the last seven days, compared with the previous week.",
+    "enable": "Enable",
+    "disable": "Disable",
+    "notes": "Recent notes",
+    "empty": "No excerpts available.",
+    "compare": "Possible contradictions to check",
+    "cards": "Suggested FSRS cards",
+    "accept": "Add card",
+    "reject": "Dismiss",
+    "error": "Debrief unavailable.",
+    "note": "Open note"
+  },
   "highlights": {
     "title": "Highlights",
     "add": "Highlight",

@@ -1,4 +1,18 @@
 {
+  "weekly": {
+    "title": "Resumen semanal",
+    "scope": "Solo en Alcove, bajo demanda. Hasta seis notas privadas editadas en los últimos siete días, comparadas con la semana anterior.",
+    "enable": "Activar",
+    "disable": "Desactivar",
+    "notes": "Notas recientes",
+    "empty": "No hay fragmentos disponibles.",
+    "compare": "Posibles contradicciones por verificar",
+    "cards": "Tarjetas FSRS sugeridas",
+    "accept": "Añadir tarjeta",
+    "reject": "Descartar",
+    "error": "Resumen no disponible.",
+    "note": "Abrir nota"
+  },
   "highlights": {
     "title": "Resaltados",
     "add": "Resaltar",
