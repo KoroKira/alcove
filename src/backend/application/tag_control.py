@@ -125,7 +125,7 @@ async def list_tags(
 
     conditions = [
         PadStore.deleted_at.is_(None),
-        PadQueryService.readable_filter(principal.id, workspace_id),
+        PadQueryService.readable_filter(principal.id, workspace_id, include_public=False),
     ]
     if workspace_id is not None:
         conditions.append(PadStore.workspace_id == workspace_id)
@@ -221,7 +221,7 @@ async def preview_merge(
 
     conditions = [
         PadStore.deleted_at.is_(None),
-        PadQueryService.readable_filter(principal.id, workspace_id),
+        PadQueryService.readable_filter(principal.id, workspace_id, include_public=False),
     ]
     if workspace_id is not None:
         conditions.append(PadStore.workspace_id == workspace_id)
@@ -321,7 +321,7 @@ async def apply_merge(
 
     conditions = [
         PadStore.deleted_at.is_(None),
-        PadQueryService.readable_filter(principal.id, workspace_id),
+        PadQueryService.readable_filter(principal.id, workspace_id, include_public=False),
         PadStore.tags.any(source),
     ]
     if workspace_id is not None:
@@ -585,6 +585,10 @@ async def update_rule(
     if "enabled" in changes:
         rule.enabled = bool(changes["enabled"])
     await session.commit()
+    # updated_at is DB-computed (onupdate=func.now()); it is left expired
+    # after the UPDATE flush, and to_dict() must never touch an expired
+    # attribute outside an awaited call (MissingGreenlet).
+    await session.refresh(rule)
     return rule.to_dict()
 
 

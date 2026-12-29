@@ -421,7 +421,10 @@ class PadQueryService:
 
     @staticmethod
     def readable_filter(
-        user_id: Optional[UUID], workspace_id: Optional[UUID] = None
+        user_id: Optional[UUID],
+        workspace_id: Optional[UUID] = None,
+        *,
+        include_public: bool = True,
     ):
         """Build the DB-level read boundary for a pad listing.
 
@@ -435,9 +438,19 @@ class PadQueryService:
         id through ``application.workspaces.resolve_workspace_scope`` so a
         non-member gets a 404, and pad-level sharing still decides which
         pads inside the workspace this caller may read.
+
+        ``include_public=False`` drops the site-wide "anyone can read a
+        public pad" branch, keeping only this user's own relationship to
+        the pad (owner, explicit member, folder member, legacy whitelist).
+        Use it for a personal aggregate such as "my tags with counts":
+        a public pad belonging to someone else must never contribute to
+        another user's own tag inventory or counts, even though that
+        other user could open the pad itself.
         """
         public = PadStore.sharing_policy == "public"
         if user_id is None:
+            if not include_public:
+                return False
             base = public
             if workspace_id is not None:
                 base = and_(base, PadStore.workspace_id == workspace_id)
@@ -470,15 +483,15 @@ class PadQueryService:
             PadStore.sharing_policy == "whitelist",
             PadStore.whitelist.any(user_id),
         )
+        own_relationship = or_(
+            PadStore.owner_id == user_id,
+            member,
+            folder_member,
+            legacy_whitelist,
+        )
         readable = and_(
             PadStore.deleted_at.is_(None),
-            or_(
-                public,
-                PadStore.owner_id == user_id,
-                member,
-                folder_member,
-                legacy_whitelist,
-            ),
+            or_(public, own_relationship) if include_public else own_relationship,
         )
         if workspace_id is not None:
             readable = and_(readable, PadStore.workspace_id == workspace_id)
