@@ -1,0 +1,189 @@
+// Capture inbox (#501) — matte violet #534AB7 accent, flat surfaces
+// only: no gradient, no glass/blur, no pill radii. Same overlay/card
+// shape and fixed brand accent as TagControl (#491).
+.capture-inbox-overlay {
+  align-items: center;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  position: fixed;
+  z-index: 800;
+}
+
+.capture-inbox {
+  background: var(--ap-bg0);
+  border: 1px solid rgba(83, 74, 183, 0.25);
+  border-radius: var(--ap-radius-xl, 16px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-sizing: border-box;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 18px 20px 22px;
+  width: min(640px, 94vw);
+
+  &__header {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+  }
+  &__title {
+    align-items: center;
+    color: var(--ap-text0);
+    display: flex;
+    font-size: 14px;
+    font-weight: 700;
+    gap: 6px;
+  }
+  &__close {
+    background: none;
+    border: none;
+    border-radius: var(--ap-radius-sm, 8px);
+    color: var(--ap-text2);
+    cursor: pointer;
+    padding: 4px;
+    &:hover { background: rgba(83, 74, 183, 0.1); color: var(--ap-text0); }
+  }
+  &__subtitle {
+    color: var(--ap-text2);
+    font-size: 12px;
+    margin: 4px 0 12px;
+  }
+
+  &__agent {
+    align-items: center;
+    border-bottom: 1px solid rgba(83, 74, 183, 0.15);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-bottom: 12px;
+  }
+  &__agent-status {
+    align-items: center;
+    color: #534ab7;
+    display: inline-flex;
+    font-size: 12px;
+    font-weight: 600;
+    gap: 4px;
+    &.is-off { color: var(--ap-text2); }
+  }
+  &__agent-usage { color: var(--ap-text2); font-size: 11px; }
+  &__agent-toggle {
+    background: none;
+    border: 1px solid rgba(83, 74, 183, 0.3);
+    border-radius: var(--ap-radius-md, 10px);
+    color: #534ab7;
+    cursor: pointer;
+    font-size: 11px;
+    margin-left: auto;
+    padding: 4px 10px;
+    &:hover:not(:disabled) { background: rgba(83, 74, 183, 0.1); }
+    &:disabled { cursor: not-allowed; opacity: 0.5; }
+  }
+
+  &__empty, &__no-proposal { color: var(--ap-text2); font-size: 12px; }
+  &__error { color: var(--ap-red); font-size: 12px; }
+  &__failed { color: var(--ap-red); font-size: 11px; }
+  &__result { color: var(--ap-text1); font-size: 11px; font-weight: 600; }
+
+  &__toolbar {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0 8px;
+  }
+  &__selected-count { color: var(--ap-text2); font-size: 12px; margin-right: 4px; }
+  &__toolbar button, &__load-more {
+    background: rgba(83, 74, 183, 0.12);
+    border: 1px solid rgba(83, 74, 183, 0.35);
+    border-radius: var(--ap-radius-md, 10px);
+    color: #534ab7;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    &:hover:not(:disabled) { background: rgba(83, 74, 183, 0.2); }
+    &:disabled { cursor: not-allowed; opacity: 0.5; }
+  }
+  &__apply {
+    background: #534ab7;
+    color: #fff;
+    &:hover:not(:disabled) { background: #473fa0; }
+  }
+  &__load-more { margin-top: 10px; }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  &__item {
+    background: var(--ap-bg1, rgba(255, 255, 255, 0.03));
+    border: 1px solid rgba(83, 74, 183, 0.18);
+    border-radius: var(--ap-radius-md, 10px);
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  &__select { align-items: flex-start; display: flex; padding-top: 2px; }
+  &__item-body { flex: 1; min-width: 0; }
+  &__item-head {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    strong { color: var(--ap-text0); font-size: 13px; }
+  }
+  &__source {
+    background: rgba(83, 74, 183, 0.1);
+    border-radius: var(--ap-radius-sm, 8px);
+    color: #534ab7;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    text-transform: uppercase;
+  }
+  &__date { color: var(--ap-text2); font-size: 11px; margin-left: auto; }
+  &__suggestion { color: var(--ap-text1); font-size: 12px; margin: 4px 0 0; }
+  &__tag {
+    color: #534ab7;
+    font-size: 11px;
+    font-weight: 600;
+    margin-right: 4px;
+  }
+  &__duplicate {
+    align-items: center;
+    color: var(--ap-text2);
+    display: flex;
+    font-size: 11px;
+    gap: 4px;
+    margin: 4px 0 0;
+  }
+  &__excerpt {
+    color: var(--ap-text2);
+    font-size: 11px;
+    font-style: italic;
+    margin: 4px 0 0;
+  }
+}
+
+/* Phone (#117): bounded card, toolbar stacks instead of squeezing six
+   buttons onto one line, item header wraps the date under the title. */
+@media (max-width: 768px) {
+  .capture-inbox {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
+    padding: 14px;
+  }
+  .capture-inbox__toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .capture-inbox__toolbar button { width: 100%; }
+  .capture-inbox__agent-toggle { margin-left: 0; width: 100%; }
+  .capture-inbox__date { margin-left: 0; }
+}

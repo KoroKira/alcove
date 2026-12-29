@@ -136,7 +136,8 @@
     "newDrawingHere": "Page de dessin vierge ici",
     "newDocumentHere": "Nouveau document ici",
     "createInFolder": "Créer dans le dossier {{folder}}",
-    "folderMultiWorkspace": "Le dossier « {{folder}} » existe dans plusieurs espaces : choisis un espace dans le sélecteur, puis crée ici."
+    "folderMultiWorkspace": "Le dossier « {{folder}} » existe dans plusieurs espaces : choisis un espace dans le sélecteur, puis crée ici.",
+    "captureInbox": "Boîte de réception"
   },
   "contextMenu": {
     "rename": "Renommer",
@@ -2055,8 +2056,10 @@
       "update_pad_content": "Remplacement du contenu",
       "update_pad_metadata": "Métadonnées du pad",
       "capture": "Capture web",
-      "obsidian_push": "Push Obsidian"
-    }
+      "obsidian_push": "Push Obsidian",
+      "capture_triage": "Suggestion de tri"
+    },
+    "sourceCaptureAgent": "agent de capture"
   },
   "agentDelegation": {
     "allowDelegation": "Autoriser la délégation à un sous-agent",
@@ -3028,5 +3031,40 @@
     "reject": "Écarter",
     "error": "Débrief indisponible.",
     "note": "Ouvrir la note"
+  },
+  "captureInbox": {
+    "title": "Boîte de réception",
+    "subtitle": "Relis ce qui vient d'arriver et applique dossier et tags en un geste",
+    "loading": "Chargement…",
+    "loadError": "Impossible de charger ta boîte de réception",
+    "errorGeneric": "Une erreur est survenue",
+    "emptyDescription": "Aucune capture en attente",
+    "agentOn": "Agent de tri actif",
+    "agentOff": "Agent de tri désactivé",
+    "agentTurnOn": "Activer",
+    "agentTurnOff": "Désactiver",
+    "usageToday": "{{count}}/{{limit}} suggestions aujourd'hui",
+    "selectedCount": "{{count}} sélectionné(s)",
+    "selectAll": "Tout sélectionner",
+    "clearSelection": "Effacer la sélection",
+    "approveSelected": "Appliquer la sélection",
+    "rejectSelected": "Rejeter la sélection",
+    "dismissSelected": "Ignorer la sélection",
+    "selectItem": "Sélectionner {{title}}",
+    "sourceCapture": "Capture directe",
+    "sourceShareTarget": "Partage",
+    "noProposal": "Pas encore de suggestion",
+    "previousAttemptFailed": "La dernière tentative d'application a échoué",
+    "folderSuggestion": "Dossier suggéré : {{folder}}",
+    "tagsSuggestion": "Tags suggérés :",
+    "duplicateFlag": "Doublon possible avec « {{title}} » ({{reason}})",
+    "duplicateReason": {
+      "same_source": "même lien source",
+      "same_title": "même titre",
+      "near_duplicate": "contenu très similaire"
+    },
+    "resultFailed": "Échec : {{error}}",
+    "resultError": "Erreur : {{error}}",
+    "loadMore": "Voir plus"
   }
 }

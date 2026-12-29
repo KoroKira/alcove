@@ -13,7 +13,7 @@ import './AgentApprovals.scss';
 
 export interface AgentProposal {
   id: string;
-  source: 'mcp' | 'api_token';
+  source: 'mcp' | 'api_token' | 'capture_agent';
   credential_name: string;
   operation: string;
   status: 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled' | 'failed';
@@ -41,7 +41,7 @@ interface ProposalsResponse {
 const OPERATIONS = [
   'write_note', 'append_to_pad', 'edit_pad', 'organize_pad',
   'create_pad', 'update_pad_content', 'update_pad_metadata',
-  'capture', 'obsidian_push',
+  'capture', 'capture_triage', 'obsidian_push',
 ] as const;
 
 export default function AgentApprovals() {
@@ -247,7 +247,9 @@ export default function AgentApprovals() {
                 {t('agentApprovals.proposedBy', {
                   name: proposal.credential_name,
                   source: t(proposal.source === 'mcp'
-                    ? 'agentApprovals.sourceMcp' : 'agentApprovals.sourceApi'),
+                    ? 'agentApprovals.sourceMcp'
+                    : proposal.source === 'capture_agent'
+                      ? 'agentApprovals.sourceCaptureAgent' : 'agentApprovals.sourceApi'),
                 })}
                 {proposal.preview.pad_name && <> · {proposal.preview.pad_name}</>}
                 {proposal.preview.title && <> · {proposal.preview.title}</>}

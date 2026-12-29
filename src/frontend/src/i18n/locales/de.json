@@ -136,7 +136,8 @@
     "newDrawingHere": "Leere Zeichenseite hier",
     "newDocumentHere": "Neues Dokument hier",
     "createInFolder": "Im Ordner {{folder}} erstellen",
-    "folderMultiWorkspace": "Der Ordner „{{folder}}“ existiert in mehreren Arbeitsbereichen: Wähle zuerst einen Arbeitsbereich, dann erstelle hier."
+    "folderMultiWorkspace": "Der Ordner „{{folder}}“ existiert in mehreren Arbeitsbereichen: Wähle zuerst einen Arbeitsbereich, dann erstelle hier.",
+    "captureInbox": "Posteingang"
   },
   "contextMenu": {
     "rename": "Umbenennen",
@@ -2055,8 +2056,10 @@
       "update_pad_content": "Inhalt ersetzen",
       "update_pad_metadata": "Pad-Metadaten",
       "capture": "Web-Capture",
-      "obsidian_push": "Obsidian-Push"
-    }
+      "obsidian_push": "Obsidian-Push",
+      "capture_triage": "Posteingangsvorschlag"
+    },
+    "sourceCaptureAgent": "Erfassungsagent"
   },
   "agentDelegation": {
     "allowDelegation": "Delegation an einen Sub-Agenten erlauben",
@@ -3028,5 +3031,40 @@
     "reject": "Verwerfen",
     "error": "Rückblick nicht verfügbar.",
     "note": "Notiz öffnen"
+  },
+  "captureInbox": {
+    "title": "Posteingang",
+    "subtitle": "Prüfe neue Erfassungen und wende Ordner und Tags in einer Geste an",
+    "loading": "Wird geladen…",
+    "loadError": "Dein Posteingang konnte nicht geladen werden",
+    "errorGeneric": "Etwas ist schiefgelaufen",
+    "emptyDescription": "Keine wartenden Erfassungen",
+    "agentOn": "Sortieragent aktiv",
+    "agentOff": "Sortieragent deaktiviert",
+    "agentTurnOn": "Aktivieren",
+    "agentTurnOff": "Deaktivieren",
+    "usageToday": "{{count}}/{{limit}} Vorschläge heute",
+    "selectedCount": "{{count}} ausgewählt",
+    "selectAll": "Alle auswählen",
+    "clearSelection": "Auswahl aufheben",
+    "approveSelected": "Auswahl anwenden",
+    "rejectSelected": "Auswahl ablehnen",
+    "dismissSelected": "Auswahl verwerfen",
+    "selectItem": "{{title}} auswählen",
+    "sourceCapture": "Erfassung",
+    "sourceShareTarget": "Teilen-Ziel",
+    "noProposal": "Noch kein Vorschlag",
+    "previousAttemptFailed": "Der letzte Versuch, dies anzuwenden, ist fehlgeschlagen",
+    "folderSuggestion": "Vorgeschlagener Ordner: {{folder}}",
+    "tagsSuggestion": "Vorgeschlagene Tags:",
+    "duplicateFlag": "Möglicherweise ein Duplikat von \"{{title}}\" ({{reason}})",
+    "duplicateReason": {
+      "same_source": "gleicher Quelllink",
+      "same_title": "gleicher Titel",
+      "near_duplicate": "sehr ähnlicher Inhalt"
+    },
+    "resultFailed": "Fehlgeschlagen: {{error}}",
+    "resultError": "Fehler: {{error}}",
+    "loadMore": "Mehr anzeigen"
   }
 }

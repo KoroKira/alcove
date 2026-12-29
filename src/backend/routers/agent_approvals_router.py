@@ -123,19 +123,47 @@ async def _executor(session: AsyncSession, row: AgentWriteProposalStore) -> dict
         from application.capture import CaptureService
         from application.pad_writes import PadWriteService
 
+        destination_pad_id = (
+            UUID(args["destination_pad_id"])
+            if args.get("destination_pad_id") else None)
         pad, _replayed, fetched = await CaptureService(
             PadWriteService(session)).capture(
             principal,
             url=args.get("url"), text=args.get("text"),
             title=args.get("title"), tags=args.get("tags"),
             idempotency_key=args.get("idempotency_key"),
-            destination_pad_id=(
-                UUID(args["destination_pad_id"])
-                if args.get("destination_pad_id") else None),
+            destination_pad_id=destination_pad_id,
             screenshot=args.get("screenshot"), kind=args.get("kind"),
             source=args.get("source"), folder=args.get("folder"),
         )
+        if destination_pad_id is None and not _replayed:
+            # #501: this approved write is itself a capture landing --
+            # file it in the owner's inbox the same way the direct
+            # /api/v1/capture path does.
+            from application.capture_inbox import generate_proposal_for_capture
+
+            await generate_proposal_for_capture(session, principal, UUID(pad["id"]))
         return {"pad": pad, "fetched": fetched}
+    if row.operation == "capture_triage":
+        # #501: the capture inbox agent's own proposal. Applies only
+        # the folder/tags it suggested (never the duplicate flag, which
+        # is informational only); nothing to apply is a valid outcome
+        # (the owner's approval still means "reviewed, nothing to do").
+        from application.pad_writes import PadWriteService
+
+        changes: dict = {}
+        if args.get("folder"):
+            changes["folder"] = args["folder"]
+        if args.get("tags"):
+            changes["tags"] = args["tags"]
+        if not changes:
+            return {"pad_id": args.get("pad_id"), "applied": False}
+        payload, _replayed = await PadWriteService(session).update_metadata(
+            principal, UUID(args["pad_id"]), changes,
+            _parse_dt(args.get("expected_updated_at")),
+            reason_detail="capture_inbox_triage",
+        )
+        return {**payload, "applied": True}
     if row.operation == "obsidian_push":
         from application.obsidian_sync import ObsidianSyncService
 

@@ -591,6 +591,8 @@ app.include_router(mcp_metadata_router)
 app.include_router(mcp_keys_router)
 from routers.agent_journal_router import agent_journal_router
 app.include_router(agent_journal_router)
+from routers.capture_inbox_router import capture_inbox_router
+app.include_router(capture_inbox_router)
 app.include_router(webhooks_router)
 from api.v1.router import v1_router
 app.include_router(v1_router)

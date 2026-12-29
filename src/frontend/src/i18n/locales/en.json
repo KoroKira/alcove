@@ -136,7 +136,8 @@
     "newDrawingHere": "Blank drawing page here",
     "newDocumentHere": "New document here",
     "createInFolder": "Create in folder {{folder}}",
-    "folderMultiWorkspace": "Folder “{{folder}}” exists in several workspaces: pick a workspace in the switcher, then create here."
+    "folderMultiWorkspace": "Folder “{{folder}}” exists in several workspaces: pick a workspace in the switcher, then create here.",
+    "captureInbox": "Capture inbox"
   },
   "contextMenu": {
     "rename": "Rename",
@@ -2055,8 +2056,10 @@
       "update_pad_content": "Replace content",
       "update_pad_metadata": "Pad metadata",
       "capture": "Capture",
-      "obsidian_push": "Obsidian push"
-    }
+      "obsidian_push": "Obsidian push",
+      "capture_triage": "Inbox suggestion"
+    },
+    "sourceCaptureAgent": "Capture agent"
   },
   "agentDelegation": {
     "allowDelegation": "Allow delegation to a sub-agent",
@@ -3028,5 +3031,40 @@
     "reject": "Dismiss",
     "error": "Debrief unavailable.",
     "note": "Open note"
+  },
+  "captureInbox": {
+    "title": "Capture inbox",
+    "subtitle": "Review what came in and apply folder and tags in one gesture",
+    "loading": "Loading…",
+    "loadError": "Could not load your inbox",
+    "errorGeneric": "Something went wrong",
+    "emptyDescription": "No captures waiting",
+    "agentOn": "Triage agent on",
+    "agentOff": "Triage agent off",
+    "agentTurnOn": "Turn on",
+    "agentTurnOff": "Turn off",
+    "usageToday": "{{count}}/{{limit}} suggestions today",
+    "selectedCount": "{{count}} selected",
+    "selectAll": "Select all",
+    "clearSelection": "Clear selection",
+    "approveSelected": "Apply selection",
+    "rejectSelected": "Reject selection",
+    "dismissSelected": "Dismiss selection",
+    "selectItem": "Select {{title}}",
+    "sourceCapture": "Capture",
+    "sourceShareTarget": "Share target",
+    "noProposal": "No suggestion yet",
+    "previousAttemptFailed": "The last attempt to apply this failed",
+    "folderSuggestion": "Suggested folder: {{folder}}",
+    "tagsSuggestion": "Suggested tags:",
+    "duplicateFlag": "Possible duplicate of \"{{title}}\" ({{reason}})",
+    "duplicateReason": {
+      "same_source": "same source link",
+      "same_title": "same title",
+      "near_duplicate": "very similar content"
+    },
+    "resultFailed": "Failed: {{error}}",
+    "resultError": "Error: {{error}}",
+    "loadMore": "Show more"
   }
 }

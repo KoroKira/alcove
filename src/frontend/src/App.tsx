@@ -82,6 +82,7 @@ const ReviewDashboard = lazyWithRetry(() => import('./ui/ReviewDashboard'), 'Rev
 const LibraryHealth = lazyWithRetry(() => import('./ui/LibraryHealth'), 'LibraryHealth');
 const TagControl = lazyWithRetry(() => import('./ui/TagControl'), 'TagControl');
 const FolderConceptPanel = lazyWithRetry(() => import('./ui/FolderConceptPanel'), 'FolderConceptPanel');
+const CaptureInbox = lazyWithRetry(() => import('./ui/CaptureInbox'), 'CaptureInbox');
 const shouldShowOnboarding = () => !localStorage.getItem('alcove_onboarded');
 const Onboarding = lazyWithRetry(() => import('./ui/Onboarding'), 'Onboarding');
 const UnifiedAddModal = lazyWithRetry(() => import('./ui/UnifiedAddModal'), 'UnifiedAddModal');
@@ -304,6 +305,7 @@ function AppInner() {
   const [tagControlOpen, setTagControlOpen] = useState(false);
   // #498: the folder whose concept graph panel is open, or null.
   const [folderConceptsFolder, setFolderConceptsFolder] = useState<string | null>(null);
+  const [captureInboxOpen, setCaptureInboxOpen] = useState(false);
   const [unifiedAddOpen, setUnifiedAddOpen] = useState(false);
   const [currentThemeId, setCurrentThemeId] = useState(() => loadSavedTheme().id ?? DEFAULT_THEME_ID);
   const activeTheme = resolveTheme(currentThemeId);
@@ -961,6 +963,7 @@ function AppInner() {
         onLibraryHealth={() => setLibraryHealthOpen(true)}
         onTagControl={() => setTagControlOpen(true)}
         onFolderConcepts={(folder) => setFolderConceptsFolder(folder)}
+        onCaptureInbox={() => setCaptureInboxOpen(true)}
         onNewLatex={() => createNewLatex()}
       />}
 
@@ -1536,6 +1539,13 @@ function AppInner() {
           folder={folderConceptsFolder}
           onClose={() => setFolderConceptsFolder(null)}
           onSelectPad={(id) => { setFolderConceptsFolder(null); selectPadAndCloseGlobalViews(id); }}
+        /></Suspense>
+      )}
+
+      {/* ── Capture inbox: triage agent proposals, grouped validation (#501) ── */}
+      {captureInboxOpen && (
+        <Suspense fallback={null}><CaptureInbox
+          onClose={() => setCaptureInboxOpen(false)}
         /></Suspense>
       )}
 

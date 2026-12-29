@@ -136,7 +136,8 @@
     "newDrawingHere": "Página de dibujo en blanco aquí",
     "newDocumentHere": "Nuevo documento aquí",
     "createInFolder": "Crear en la carpeta {{folder}}",
-    "folderMultiWorkspace": "La carpeta «{{folder}}» existe en varios espacios: elige un espacio en el selector y luego crea aquí."
+    "folderMultiWorkspace": "La carpeta «{{folder}}» existe en varios espacios: elige un espacio en el selector y luego crea aquí.",
+    "captureInbox": "Bandeja de entrada"
   },
   "contextMenu": {
     "rename": "Renombrar",
@@ -2055,8 +2056,10 @@
       "update_pad_content": "Reemplazar contenido",
       "update_pad_metadata": "Metadatos del pad",
       "capture": "Captura",
-      "obsidian_push": "Push de Obsidian"
-    }
+      "obsidian_push": "Push de Obsidian",
+      "capture_triage": "Sugerencia de la bandeja de entrada"
+    },
+    "sourceCaptureAgent": "agente de captura"
   },
   "agentDelegation": {
     "allowDelegation": "Permitir la delegación a un subagente",
@@ -3028,5 +3031,40 @@
     "reject": "Descartar",
     "error": "Resumen no disponible.",
     "note": "Abrir nota"
+  },
+  "captureInbox": {
+    "title": "Bandeja de entrada",
+    "subtitle": "Revisa lo que ha llegado y aplica carpeta y etiquetas de un gesto",
+    "loading": "Cargando…",
+    "loadError": "No se pudo cargar tu bandeja de entrada",
+    "errorGeneric": "Algo salió mal",
+    "emptyDescription": "No hay capturas pendientes",
+    "agentOn": "Agente de triaje activo",
+    "agentOff": "Agente de triaje desactivado",
+    "agentTurnOn": "Activar",
+    "agentTurnOff": "Desactivar",
+    "usageToday": "{{count}}/{{limit}} sugerencias hoy",
+    "selectedCount": "{{count}} seleccionado(s)",
+    "selectAll": "Seleccionar todo",
+    "clearSelection": "Borrar selección",
+    "approveSelected": "Aplicar selección",
+    "rejectSelected": "Rechazar selección",
+    "dismissSelected": "Descartar selección",
+    "selectItem": "Seleccionar {{title}}",
+    "sourceCapture": "Captura",
+    "sourceShareTarget": "Compartido",
+    "noProposal": "Todavía sin sugerencia",
+    "previousAttemptFailed": "El último intento de aplicarlo falló",
+    "folderSuggestion": "Carpeta sugerida: {{folder}}",
+    "tagsSuggestion": "Etiquetas sugeridas:",
+    "duplicateFlag": "Posible duplicado de \"{{title}}\" ({{reason}})",
+    "duplicateReason": {
+      "same_source": "mismo enlace de origen",
+      "same_title": "mismo título",
+      "near_duplicate": "contenido muy similar"
+    },
+    "resultFailed": "Fallo: {{error}}",
+    "resultError": "Hubo un error: {{error}}",
+    "loadMore": "Ver más"
   }
 }

@@ -119,6 +119,17 @@ def build_preview(
     elif operation == "capture":
         preview["title"] = str(args.get("title") or args.get("url") or "")
         put("after", args.get("text") or args.get("url") or "")
+    elif operation == "capture_triage":
+        # #501: the capture inbox agent's suggestion for one capture.
+        # ``folder``/``suggested_tags`` are shown for review; applying
+        # (on approval) merges ``tags`` (already the full post-merge
+        # list) into the pad, never the duplicate or the excerpt.
+        preview["folder"] = args.get("folder")
+        preview["suggested_tags"] = list(args.get("suggested_tags") or [])
+        preview["duplicate"] = args.get("duplicate")
+        preview["basis"] = args.get("basis")
+        if args.get("excerpt"):
+            put("excerpt", args["excerpt"])
     elif operation == "obsidian_push":
         put("after", args.get("content") or "")
     else:
@@ -166,7 +177,7 @@ async def _record_proposal_audit(
     metadata = {
         "tool": row.operation,
         "result": result,
-        "key_kind": "mcp" if row.source == "mcp" else "api",
+        "key_kind": {"mcp": "mcp", "api_token": "api"}.get(row.source, row.source),
     }
     raw_pad_id = (row.arguments or {}).get("pad_id")
     if raw_pad_id:
@@ -176,12 +187,18 @@ async def _record_proposal_audit(
             pass
     if error_code:
         metadata["error_code"] = error_code[:80]
+    # #501: a capture_agent-sourced proposal has no real api_tokens row,
+    # but is attributed the same way an api_token's is (token_id ->
+    # record_audit's api_token_id) so it reaches the owner's agent
+    # journal (filtered on a non-null credential id) like any other
+    # agent credential's activity, not just the generic audit log.
+    token_like = row.source in ("api_token", "capture_agent")
     await record_audit(
         session,
         Principal(
             id=row.owner_id,
-            auth_type="api_token" if row.source == "api_token" else "session",
-            token_id=row.credential_id if row.source == "api_token" else None,
+            auth_type="api_token" if token_like else "session",
+            token_id=row.credential_id if token_like else None,
         ),
         action="agent_proposal.created" if row.status == "pending" else f"agent_proposal.{row.status}",
         resource_type="agent_write_proposal",

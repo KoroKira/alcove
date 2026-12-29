@@ -240,6 +240,7 @@ class PadWriteService:
         idempotency_key: Optional[str] = None,
         workspace_id: Optional[UUID] = None,
         locale: Optional[str] = None,
+        inbox: bool = False,
     ) -> tuple[dict[str, Any], bool]:
         name = " ".join(display_name.strip().split())
         if not 1 <= len(name) <= 100:
@@ -348,6 +349,9 @@ class PadWriteService:
             # #255: agent credential (MCP/API token) vs signed-in human.
             created_via="agent" if principal.is_api_token else "session",
             workspace_id=home_workspace_id,
+            # #501: captures land in the owner's inbox until triaged;
+            # every other create_pad caller leaves this false.
+            inbox_captured=inbox,
         )
         self.session.add(pad)
         await self.session.flush()

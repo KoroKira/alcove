@@ -124,6 +124,18 @@ class PadStore(Base, BaseModel):
             "owner_id", "folder", text("updated_at DESC"), text("id DESC"),
             postgresql_where=text("deleted_at IS NULL"),
         ),
+        # Capture inbox (#501): the inbox list keysets by (created_at
+        # DESC, id) scoped to this partial condition, so the index
+        # only ever covers pending captures, never the whole library.
+        # Declared here so a fresh create_all bootstrap gets it; the
+        # migration builds it on existing databases.
+        Index(
+            "ix_pads_inbox_pending",
+            "owner_id", text("created_at DESC"),
+            postgresql_where=text(
+                "inbox_captured AND inbox_triaged_at IS NULL AND deleted_at IS NULL"
+            ),
+        ),
         {"schema": SCHEMA_NAME}
     )
 
@@ -192,6 +204,19 @@ class PadStore(Base, BaseModel):
     verification_stale_at = Column(
         DateTime(timezone=True), nullable=True, default=None
     )
+    # Capture inbox (#501): a capture lands with inbox_captured=true and
+    # inbox_triaged_at=NULL ("still in the inbox"); bulk-validating or
+    # dismissing it in the inbox stamps inbox_triaged_at. Non-capture
+    # pads keep inbox_captured=false and never appear there.
+    # inbox_proposal_id is a plain pointer (no FK, same convention as
+    # verified_version_id) to the agent_write_proposals row the capture
+    # inbox agent filed for this pad -- lets the inbox list join that
+    # one row instead of scanning proposal arguments.
+    inbox_captured = Column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    inbox_triaged_at = Column(DateTime(timezone=True), nullable=True, default=None)
+    inbox_proposal_id = Column(SQLUUID(as_uuid=True), nullable=True, default=None)
     # Dashboard preview projection, materialized (2026-12-19): the
     # first 1,200 chars of document content (leading whitespace
     # trimmed) and the first markdown / HTML image URL in the full
