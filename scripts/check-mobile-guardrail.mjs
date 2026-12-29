@@ -118,13 +118,13 @@ for (const host of ['src/pad/DocumentPad.tsx', 'src/pad/editors/Editor.tsx']) {
     }
   }
 }
-// Card preview + graph header (#117 audit 2026-12-25): the clamped
-// 4th preview line must not peek under the ellipsis on phones
-// (border-box height, no bottom padding), and the graph title/stats
+// Card main-image zone + graph header: the banner zone stays 16:9
+// full-bleed on phones with the text fallback clamped to 5 lines
+// (#486, Recall observation 2026-12-29), and the graph title/stats
 // must stay stacked one line each instead of wrapping ragged.
 const dashboardScss = readFileSync(join(frontend, 'src/ui/Dashboard.scss'), 'utf8');
-if (!dashboardScss.includes('max-height: calc(3 * 1.45em + 7px)')) {
-  violations.push('src/ui/Dashboard.scss: phone mini preview must keep the border-box 3-line height (4th line peek, #117)');
+if (!dashboardScss.includes('aspect-ratio: 16 / 9') || !dashboardScss.includes('-webkit-line-clamp: 5')) {
+  violations.push('src/ui/Dashboard.scss: card banner zone must keep aspect-ratio 16/9 and phone text fallback clamp 5 (#486)');
 }
 const graphScss = readFileSync(join(frontend, 'src/ui/GraphView.scss'), 'utf8');
 if (!graphScss.includes('.graph-header__title small')) {

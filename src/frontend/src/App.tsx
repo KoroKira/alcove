@@ -889,6 +889,7 @@ function AppInner() {
       )}
       {/* Navigation unique : destinations globales + fichiers, une colonne. */}
       {!focusMode && <PadSidebar
+        bannerEditing={!!config && !config.demoMode}
         nav={{
           active: dashboardOpen ? (dashboardInitialView === 'favorites' ? 'favorites' : 'home') : trashOpen ? 'trash' : graphOpen ? 'graph' : chatViewOpen ? 'chat' : reviewDashboardOpen ? 'review' : commandPaletteOpen ? 'search' : null,
           onHome: () => { closeGlobalViews(); setDashboardInitialView('pads'); setDashboardOpen(true); closeDrawerOnMobile(); },
@@ -1360,6 +1361,7 @@ function AppInner() {
 
       {dashboardOpen && isAuthenticated && (
         <Dashboard
+          bannerEditing={!!config && !config.demoMode}
           initialView={dashboardInitialView}
           leftOffset={sidebarWidth}
           tabs={tabs}

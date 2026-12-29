@@ -1,6 +1,10 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
+import { BannerMenu } from './BannerMenu';
+import type { Banner } from '../lib/padBanner';
+import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
+import { withWorkspaceScope } from '../lib/workspaceScope';
 import clsx from 'clsx';
 
 import './TabContextMenu.scss';
@@ -50,6 +54,7 @@ interface ActionManager {
 }
 
 interface TabContextMenuProps {
+  bannerEditing?: boolean;
   x: number;
   y: number;
   padId: string;
@@ -234,6 +239,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({
               <button
                 type="button"
                 role="menuitem"
+                style={actionName === 'banner' ? { minHeight: 44 } : undefined}
                 disabled={item.disabled}
                 aria-disabled={item.disabled || undefined}
                 className={clsx("context-menu-item", {
@@ -382,6 +388,7 @@ class TabActionManager implements ActionManager {
 
 // Main TabContextMenu component
 const TabContextMenu: React.FC<TabContextMenuProps> = ({
+  bannerEditing = false,
   x,
   y,
   padId,
@@ -418,6 +425,23 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
   // the page's JS thread (broke browser-automation testing, and looked
   // jarring against the dark theme anyway).
   const [editMode, setEditMode] = useState<'rename' | 'tags' | null>(null);
+  const scope = useWorkspaceScope();
+  const [editable, setEditable] = useState<{ id: string; banner: Banner }>();
+  const [bannerOpen, setBannerOpen] = useState(false);
+  useEffect(() => {
+    setEditable(undefined);
+    setBannerOpen(false);
+    if (!bannerEditing) return;
+    const controller = new AbortController();
+    const url = withWorkspaceScope(`/api/pad/previews?ids=${encodeURIComponent(padId)}`, scope);
+    void apiFetch(url, { signal: controller.signal }).then(async response => {
+      if (!response.ok) return;
+      const banner = (await response.json()).banners?.[padId];
+      if (!controller.signal.aborted && banner?.can_edit) setEditable({ id: padId, banner });
+    }).catch(() => { /* Unknown rights, keep the entry hidden. */ });
+    return () => controller.abort();
+  }, [bannerEditing, padId, scope]);
+  const banner = bannerEditing && editable?.id === padId ? editable.banner : undefined;
   const [shareOpen, setShareOpen] = useState(false);
   // Admins (non-owners) manage sharing too (#63). Owners know it
   // synchronously; everyone else resolves through my-role, failing
@@ -565,6 +589,8 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
     }
   }
 
+  if (banner?.can_edit) menuItemsResult.push({ name: 'banner', label: t('banner.edit') });
+
   // Separator before delete/leave
   if (menuItemsResult.length > 0 && menuItemsResult[menuItemsResult.length -1] !== CONTEXT_MENU_SEPARATOR) {
       menuItemsResult.push(CONTEXT_MENU_SEPARATOR);
@@ -608,6 +634,15 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
     );
   }
 
+  if (bannerOpen && banner?.can_edit) {
+    return <BannerMenu id={padId} title={padName} banner={banner} x={x} y={y}
+      onChange={next => setEditable({ id: padId, banner: next })}
+      onClose={() => {
+        if (openerRef.current instanceof HTMLElement) openerRef.current.focus();
+        onClose();
+      }} />;
+  }
+
   if (shareOpen) {
     return (
       <ShareDialog
@@ -640,6 +675,7 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
         ...(onNewDocumentInFolder ? { newDocumentInFolder: () => { onClose(); onNewDocumentInFolder(); } } : {}),
         rename: () => { setEditValue(padName); setEditMode('rename'); },
         editTags: () => { setEditValue((currentTags || []).join(', ')); setEditMode('tags'); },
+        banner: () => setBannerOpen(true),
         sharePad: () => { setShareOpen(true); },
         ...(onDuplicate ? { duplicatePad: () => { onClose(); onDuplicate(padId, t('contextMenu.copyName', { name: padName })); } } : {}),
       }}

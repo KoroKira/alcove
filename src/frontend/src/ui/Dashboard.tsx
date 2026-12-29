@@ -2,8 +2,8 @@ import { withoutFrontmatter } from '../lib/plainText';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  X, Plus, FileText, Search, Grid2X2, Layers, Link as LinkIcon, PenTool,
-  Kanban, GanttChart, Sigma, Database, List, SlidersHorizontal, Clock3, Bookmark,
+  ImagePlus, X, Plus, Search, Grid2X2, Layers, Link as LinkIcon, PenTool,
+  List, SlidersHorizontal, Clock3, Bookmark,
 } from 'lucide-react';
 import { Tab } from '../hooks/usePadTabs';
 import { CanvasTemplate } from '../constants/templates';
@@ -32,7 +32,12 @@ import VerificationBadge from './VerificationBadge';
 import { fetchPadPage, overlayKnownTabs } from '../lib/padLibrary';
 import { useLibrarySummary, usePadLibraryPage } from '../hooks/usePadLibrary';
 
+import { PadBanner } from './PadBanner';
+import { BannerMenu } from './BannerMenu';
+import { coverFor, getCardFallback, observeBanners, observeCardFallback, type Banner, type CardFallback } from '../lib/padBanner';
+
 interface Props {
+  bannerEditing?: boolean;
   initialView?: 'pads' | 'templates' | 'favorites';
   leftOffset?: number;
   /** Shell-known tabs (first page + selected/scratch): optimistic
@@ -98,7 +103,7 @@ const cleanCardPreview = (value: unknown): string => {
     .replace(/^-{3,}$/gm, '')
     .replace(/\s+/g, ' ')
     .trim();
-  return cleaned.length > 160 ? `${cleaned.slice(0, 159).trimEnd()}…` : cleaned;
+  return cleaned.length > 420 ? `${cleaned.slice(0, 419).trimEnd()}…` : cleaned;
 };
 
 /** Backend bound for GET /api/pad/previews?ids= (PREVIEWS_MAX_IDS). */
@@ -162,6 +167,7 @@ const ActivityHeatmap: React.FC = () => {
 };
 
 const Dashboard: React.FC<Props> = ({
+  bannerEditing = false,
   initialView = 'pads',
   tabs,
   isLoadingTabs = false,
@@ -208,6 +214,15 @@ const Dashboard: React.FC<Props> = ({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [summaries, setSummaries] = useState<Record<string, PadSummary>>({});
+  const [banners, setBanners] = useState<Record<string, Banner>>({});
+  useEffect(() => observeBanners((id, banner) => {
+    setBanners(prev => ({ ...prev, [id]: banner }));
+  }), []);
+  // No-image fallback preference (local, chosen in the banner menu):
+  // content excerpt by default, generated banner as the alternative.
+  const [cardFallback, setCardFallback] = useState<CardFallback>(getCardFallback);
+  useEffect(() => observeCardFallback(setCardFallback), []);
+  const [editor, setEditor] = useState<{ tab: Tab; x: number; y: number }>();
   const [contentImages, setContentImages] = useState<Record<string, string>>({});
   const [emptyPadIds, setEmptyPadIds] = useState<Set<string>>(new Set());
   const [previewsLoading, setPreviewsLoading] = useState(true);
@@ -528,6 +543,8 @@ const Dashboard: React.FC<Props> = ({
   useEffect(() => {
     if (activeView !== 'pads' || (isLoadingTabs && !pageItems)) return;
     if (fetchedPreviewsRef.current.epoch !== previewsEpoch) {
+      setBanners({});
+      setEditor(undefined);
       fetchedPreviewsRef.current = { epoch: previewsEpoch, ids: new Set(), emptyLoaded: false };
     }
     const fetched = fetchedPreviewsRef.current;
@@ -565,6 +582,7 @@ const Dashboard: React.FC<Props> = ({
           });
           setPreviews(prev => ({ ...prev, ...nextPreviews }));
           setSummaries(prev => ({ ...prev, ...(data.summaries || {}) }));
+          if (data.banners) setBanners(prev => ({ ...data.banners, ...prev }));
           setContentImages(prev => ({ ...prev, ...(data.images || {}) }));
           setEmptyPadIds(prev => {
             const next = new Set(prev);
@@ -605,86 +623,27 @@ const Dashboard: React.FC<Props> = ({
   // Date sections make no sense mid-search (title hits lead): flat grid.
   const useDateGrouping = (sortKey === 'updated' || sortKey === 'created') && !query.trim();
 
-  /** Icône dominante par type de pad — grosse silhouette au centre du
-   *  thumb quand aucune image n'a été extraite. Chaque type garde une
-   *  identité visuelle même sans cover : canvas dessine, kanban range,
-   *  gantt planifie, latex calcule. */
-  const iconForType = (padType?: string, size?: number): React.ReactNode => {
-    const props = size ? { size } : {};
-    switch (padType) {
-      case 'canvas':   return <PenTool {...props} />;
-      case 'kanban':   return <Kanban {...props} />;
-      case 'gantt':    return <GanttChart {...props} />;
-      case 'latex':    return <Sigma {...props} />;
-      case 'database': return <Database {...props} />;
-      case 'document':
-      default:         return <FileText {...props} />;
-    }
-  };
-
-  /** Miniature du vrai contenu du pad (anti-slop 2026-12-15) : lignes
-   *  réelles tronquées sur surface mate, jamais une grosse icône
-   *  décorative sur gradient. Purement visuelle — aria-hidden, le
-   *  titre + la méta portent l'info pour les lecteurs d'écran. */
-  const renderMiniPreview = (tab: Tab): React.ReactNode => {
+  /** Texte du fallback sans image (façon Recall) : extrait du contenu
+   *  ou résumé structuré déjà chargé, borné, zéro requête extra.
+   *  Purement visuel, aria-hidden sur la zone : le titre et la méta
+   *  portent l'info pour les lecteurs d'écran. */
+  const fallbackTextFor = (tab: Tab): string => {
+    if (tab.padType === 'document' || !tab.padType) return previews[tab.id] || '';
     const summary = summaries[tab.id];
-    if (tab.padType === 'document' || !tab.padType) {
-      const text = previews[tab.id];
-      return text ? <div className="dashboard__mini dashboard__mini--text">{text}</div> : null;
-    }
-    if (!summary) return null;
+    if (!summary) return '';
     switch (summary.kind) {
       case 'kanban':
-        return (
-          <div className="dashboard__mini dashboard__mini--kanban">
-            {summary.columns.map((col, i) => (
-              <div key={i} className="dashboard__mini-col">
-                <span className="dashboard__mini-col-head">{col.title}<em>{col.count}</em></span>
-                {col.cards.map((card, j) => <span key={j} className="dashboard__mini-line">{card}</span>)}
-              </div>
-            ))}
-          </div>
-        );
+        return summary.columns.map(col => [col.title, ...col.cards].join(' · ')).join('  ');
       case 'gantt':
-        return (
-          <div className="dashboard__mini dashboard__mini--rows">
-            {summary.tasks.map((task, i) => (
-              <span key={i} className="dashboard__mini-row">
-                <span className="dashboard__mini-line">{task.name}</span>
-                {(task.start || task.end) && (
-                  <span className="dashboard__mini-dates">{task.start}{task.end ? ` → ${task.end}` : ''}</span>
-                )}
-              </span>
-            ))}
-          </div>
-        );
+        return summary.tasks.map(task => task.start && task.end ? `${task.name} ${task.start} → ${task.end}` : task.name).join(' · ');
       case 'canvas':
-        return summary.labels.length > 0 ? (
-          <div className="dashboard__mini dashboard__mini--rows">
-            {summary.labels.map((label, i) => <span key={i} className="dashboard__mini-line">{label}</span>)}
-          </div>
-        ) : null;
+        return summary.labels.join(' · ');
       case 'latex':
-        return (
-          <div className="dashboard__mini dashboard__mini--mono">
-            {summary.lines.map((line, i) => <span key={i} className="dashboard__mini-line">{line}</span>)}
-          </div>
-        );
+        return summary.lines.join(' ');
       case 'database':
-        return (
-          <div className="dashboard__mini dashboard__mini--table">
-            <span className="dashboard__mini-thead">
-              {summary.columns.map((col, i) => <span key={i}>{col}</span>)}
-            </span>
-            {summary.rows.map((row, i) => (
-              <span key={i} className="dashboard__mini-trow">
-                {row.map((cell, j) => <span key={j}>{cell}</span>)}
-              </span>
-            ))}
-          </div>
-        );
+        return [summary.columns.join(' · '), ...summary.rows.map(row => row.join(' · '))].join('  ');
       default:
-        return null;
+        return '';
     }
   };
 
@@ -834,7 +793,7 @@ const Dashboard: React.FC<Props> = ({
 
   /** Rendu d'une carte de pad, compacte : miniature du contenu réel
    *  (ou cover image quand le pad en a une), titre sans-serif, méta
-   *  compteur + date. Le type reste en pastille mate coin haut-droit. */
+   *  compteur + date. Le type figure dans la méta. */
   const renderCard = (tab: Tab, zone: 'resume' | 'main' = 'main') => {
     const typeLabel = (typeLabels as Record<string, string>)[tab.padType || 'canvas']
       || (tab.padType || 'canvas');
@@ -843,9 +802,10 @@ const Dashboard: React.FC<Props> = ({
       try { sourceHost = new URL(tab.sourceUrl).hostname.replace(/^www\./, ''); } catch {}
     }
     const fav = sourceHost ? `https://www.google.com/s2/favicons?domain=${sourceHost}&sz=32` : '';
-    const coverUrl = tab.thumbnailUrl || contentImages[tab.id];
+    const banner = banners[tab.id];
+    const coverUrl = coverFor(banner, contentImages[tab.id], tab.thumbnailUrl);
     const isEmpty = emptyPadIds.has(tab.id);
-    const mini = coverUrl ? null : renderMiniPreview(tab);
+    const fallbackText = fallbackTextFor(tab) || (isEmpty ? t(emptyHintKey(tab.padType)) : '');
     const count = summaryCount(tab);
     return (
       <div
@@ -865,24 +825,22 @@ const Dashboard: React.FC<Props> = ({
           aria-current={selectedTabId === tab.id ? 'true' : undefined}
           onClick={() => handleSelect(tab.id, tab)}
         />
-        <div className={`dashboard__card-thumb ${coverUrl ? 'dashboard__card-thumb--cover' : 'dashboard__card-thumb--mini'}`} aria-hidden="true">
-          {coverUrl ? (
-            <img src={coverUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-          ) : mini ?? (
-            <span className="dashboard__card-empty-hint">
-              {iconForType(tab.padType, 15)}
-              {isEmpty ? t(emptyHintKey(tab.padType)) : ''}
-            </span>
-          )}
-          {coverUrl && (
-            <span className="dashboard__card-type">
-              {iconForType(tab.padType, 11)}
-              {typeLabel}
-            </span>
-          )}
+        <div className="dashboard__card-thumb" aria-hidden="true">
+          <PadBanner id={tab.id} title={tab.title} banner={banner} url={coverUrl}
+            text={fallbackText} fallback={cardFallback} />
           {tab.isScratch && <Badge tone="accent" className="dashboard__card-scratch">{t('dashboard.scratchBadge')}</Badge>}
           {(tab.tags || []).includes('read-later') && <span className="dashboard__card-saved" title={t('dashboard.savedBadgeTitle')}><Bookmark size={13} fill="currentColor" /></span>}
         </div>
+        {bannerEditing && banner?.can_edit && (
+          <button type="button" className="dashboard__banner-edit" aria-label={`${t('banner.edit')} — ${tab.title}`}
+            aria-haspopup="menu" onClick={event => {
+              event.stopPropagation();
+              const rect = event.currentTarget.getBoundingClientRect();
+              setEditor({ tab, x: rect.right - 296, y: rect.bottom });
+            }}>
+            <ImagePlus size={17} aria-hidden="true" />
+          </button>
+        )}
         <div className="dashboard__card-body">
           {(sourceHost || hasProvenance(tab)) && (
             <div className="dashboard__card-source">
@@ -955,14 +913,19 @@ const Dashboard: React.FC<Props> = ({
               ))}
             </div>
           )}
-          <div className="dashboard__card-meta">{coverUrl ? '' : `${typeLabel} · `}{count ? `${count} · ` : ''}{formatDate(tab.updatedAt)}</div>
+          <div className="dashboard__card-meta">{typeLabel} · {count ? `${count} · ` : ''}{formatDate(tab.updatedAt)}</div>
         </div>
       </div>
     );
   };
 
+  const activeBanner = editor && banners[editor.tab.id];
   return (
     <div className="dashboard-overlay" style={{ left: leftOffset }}>
+      {bannerEditing && editor && activeBanner?.can_edit && (
+        <BannerMenu id={editor.tab.id} title={editor.tab.title} banner={activeBanner} x={editor.x} y={editor.y}
+          onClose={() => setEditor(undefined)} />
+      )}
       <div className="dashboard" role="region" aria-labelledby="dashboard-title">
         {/* Header */}
         <div className="dashboard__header">

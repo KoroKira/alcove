@@ -2853,5 +2853,36 @@
     "emptyState": "暂时没有摘要。",
     "close": "关闭",
     "noContent": "打开一个文档以生成其摘要。"
+  },
+  "banner": {
+    "edit": "主图",
+    "motifGroup": "图案",
+    "paletteGroup": "配色方案",
+    "shuffle": "随机搭配",
+    "upload": "添加图片",
+    "auto": "移除并恢复自动",
+    "fallback": "无图片时",
+    "fallbackText": "内容摘录",
+    "fallbackGenerated": "生成横幅",
+    "invalid": "请选择不超过 4 MB 的 JPEG、PNG 或 WebP 图片。",
+    "error": "无法更新横幅，请重试。",
+    "motifs": {
+      "arcs": "圆弧",
+      "points": "圆点",
+      "diagonales": "斜线",
+      "vagues": "波浪",
+      "cercles": "圆形",
+      "losanges": "菱形",
+      "rayures": "条纹",
+      "constellation": "星座"
+    },
+    "palettes": {
+      "violet": "紫罗兰色",
+      "iris": "鸢尾紫",
+      "prune": "梅紫色",
+      "indigo": "靛蓝色",
+      "brume": "雾紫色",
+      "lilas": "丁香紫"
+    }
   }
 }
