@@ -75,6 +75,22 @@
   &__clone { color: var(--ap-accent); font-size: var(--ap-text-xs); font-weight: 700; }
   &__card:disabled { cursor: wait; opacity: 0.65; }
 
+  &__card--form {
+    cursor: default;
+    gap: var(--ap-space-3);
+
+    &:hover, &:focus-visible { background: var(--ap-bg1); border-color: var(--ap-bg2); }
+
+    form { display: flex; flex-direction: column; gap: var(--ap-space-2); width: 100%; }
+  }
+
+  &__formActions {
+    display: flex;
+    gap: var(--ap-space-2);
+    justify-content: flex-end;
+    margin-top: var(--ap-space-1);
+  }
+
   @media (max-width: 768px) {
     &__grid { grid-template-columns: 1fr 1fr; gap: var(--ap-space-2); }
     /* Cards measured 296-314px tall at 390/360px: tighter padding and

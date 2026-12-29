@@ -9,7 +9,7 @@ import { Tab } from '../hooks/usePadTabs';
 import { CanvasTemplate } from '../constants/templates';
 import { DocumentTemplate } from '../constants/documentTemplates';
 import { UserDocTemplate } from '../constants/userTemplates';
-import TemplateGallery, { type StarterTemplate } from './TemplateGallery';
+import TemplateGallery, { type CloneStarterOptions, type StarterTemplate } from './TemplateGallery';
 import './Dashboard.scss';
 import { Badge, Button, IconButton, Input, EmptyState, Skeleton, Select, useToast } from './primitives';
 import { apiFetch, apiV1 } from '../api/client';
@@ -55,7 +55,7 @@ interface Props {
   onCreateFromTemplate?: (template: CanvasTemplate) => void;
   onCreateDocumentTemplate?: (template: DocumentTemplate) => void;
   onCreateUserTemplate?: (template: UserDocTemplate) => void;
-  onCloneStarterTemplate?: (template: StarterTemplate) => Promise<void>;
+  onCloneStarterTemplate?: (template: StarterTemplate, options?: CloneStarterOptions) => Promise<void>;
   /** Ouvre la session de révision (digest du matin). */
   onStartReview?: () => void;
   onClose: () => void;

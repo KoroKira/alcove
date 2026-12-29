@@ -90,3 +90,83 @@ describe('TemplateGallery', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('TemplateGallery variables (#469)', () => {
+  const STARTER_WITH_VARS: StarterTemplate = {
+    id: 'compte-rendu',
+    category: 'productivity',
+    pad_type: 'document',
+    title: 'Compte rendu de réunion',
+    description: 'Sujet, participants et lieu',
+    tags: ['réunion'],
+    preview: ['# {{titre}}'],
+    flashcard_count: 0,
+    variables: [
+      { name: 'sujet', label: 'Sujet', required: true, default: '', placeholder: 'Point hebdo' },
+      { name: 'lieu', label: 'Lieu', required: false, default: 'Visioconférence', placeholder: '' },
+    ],
+  };
+
+  beforeEach(() => {
+    vi.mocked(api.get).mockResolvedValue({ templates: [STARTER_WITH_VARS] });
+  });
+
+  it('opens an inline form instead of cloning immediately', async () => {
+    const onClone = vi.fn().mockResolvedValue(undefined);
+    render(<TemplateGallery onCloneStarterTemplate={onClone} />);
+    fireEvent.click(await screen.findByText('Compte rendu de réunion'));
+    expect(onClone).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('templates.cloneTitleLabel')).toBeInTheDocument();
+    expect(screen.getByLabelText('Sujet *')).toBeInTheDocument();
+    const lieu = screen.getByLabelText('Lieu') as HTMLInputElement;
+    expect(lieu.value).toBe('Visioconférence'); // default pre-filled
+  });
+
+  it('submits title and variables together', async () => {
+    const onClone = vi.fn().mockResolvedValue(undefined);
+    render(<TemplateGallery onCloneStarterTemplate={onClone} />);
+    fireEvent.click(await screen.findByText('Compte rendu de réunion'));
+    fireEvent.change(screen.getByLabelText('templates.cloneTitleLabel'), {
+      target: { value: 'Sync produit' },
+    });
+    fireEvent.change(screen.getByLabelText('Sujet *'), {
+      target: { value: 'Roadmap Q1' },
+    });
+    fireEvent.click(screen.getByText('templates.cloneSubmit'));
+    await waitFor(() => expect(onClone).toHaveBeenCalledWith(STARTER_WITH_VARS, {
+      title: 'Sync produit',
+      variables: { sujet: 'Roadmap Q1', lieu: 'Visioconférence' },
+    }));
+  });
+
+  it('blocks submission with an inline error when a required field is empty', async () => {
+    const onClone = vi.fn().mockResolvedValue(undefined);
+    render(<TemplateGallery onCloneStarterTemplate={onClone} />);
+    fireEvent.click(await screen.findByText('Compte rendu de réunion'));
+    fireEvent.click(screen.getByText('templates.cloneSubmit'));
+    expect(await screen.findByText('templates.cloneRequiredError')).toBeInTheDocument();
+    expect(onClone).not.toHaveBeenCalled();
+  });
+
+  it('cancel closes the form without cloning', async () => {
+    const onClone = vi.fn().mockResolvedValue(undefined);
+    render(<TemplateGallery onCloneStarterTemplate={onClone} />);
+    fireEvent.click(await screen.findByText('Compte rendu de réunion'));
+    fireEvent.click(screen.getByText('templates.cloneCancel'));
+    expect(screen.queryByLabelText('templates.cloneTitleLabel')).not.toBeInTheDocument();
+    expect(onClone).not.toHaveBeenCalled();
+  });
+
+  it('still clones a starter without variables in one click', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      templates: [{ ...STARTER_WITH_VARS, id: 'no-vars', variables: undefined }],
+    });
+    const onClone = vi.fn().mockResolvedValue(undefined);
+    render(<TemplateGallery onCloneStarterTemplate={onClone} />);
+    fireEvent.click(await screen.findByText('Compte rendu de réunion'));
+    await waitFor(() => expect(onClone).toHaveBeenCalledWith(
+      { ...STARTER_WITH_VARS, id: 'no-vars', variables: undefined },
+    ));
+    expect(screen.queryByLabelText('templates.cloneTitleLabel')).not.toBeInTheDocument();
+  });
+});

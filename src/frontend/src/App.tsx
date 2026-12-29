@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, Suspense } from "react
 import { importWithRetry, lazyWithRetry } from './lib/lazyWithRetry';
 import { FilePlus2, LayoutTemplate, MessageSquare, PenLine, Play } from 'lucide-react';
 import type { CanvasTemplate } from './constants/templates';
-import type { StarterTemplate } from './ui/TemplateGallery';
+import type { CloneStarterOptions, StarterTemplate } from './ui/TemplateGallery';
 import type { ExcalidrawImperativeAPI } from "@atyrode/excalidraw/types";
 
 // Hooks
@@ -620,11 +620,17 @@ function AppInner() {
   // Starter-pad gallery (#57): one-click clone server-side, then open the
   // fresh copy. Throws on failure so the gallery can show the error inline
   // instead of closing on a pad that was never created.
-  const handleCloneStarterTemplate = async (template: StarterTemplate) => {
+  const handleCloneStarterTemplate = async (
+    template: StarterTemplate, options?: CloneStarterOptions,
+  ) => {
     const resp = await apiFetch(`/api/templates/${template.id}/clone`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ locale: i18n.language }),
+      body: JSON.stringify({
+        locale: i18n.language,
+        title: options?.title,
+        variables: options?.variables ?? {},
+      }),
     });
     if (!resp.ok) throw new Error(`clone failed: ${resp.status}`);
     const body = await resp.json() as { pad: { id: string } };
@@ -1329,7 +1335,7 @@ function AppInner() {
           onCreateFromTemplate={(template) => { recordCreation('dashboard', 'template'); return handleCreateFromTemplate(template); }}
           onCreateDocumentTemplate={(template) => { recordCreation('dashboard', 'document'); handleNewNoteFromTemplate(template); }}
           onCreateUserTemplate={(tpl) => { recordCreation('dashboard', 'document'); handleSelectUserTemplate(tpl); }}
-          onCloneStarterTemplate={(template) => { recordCreation('dashboard', 'template'); return handleCloneStarterTemplate(template); }}
+          onCloneStarterTemplate={(template, options) => { recordCreation('dashboard', 'template'); return handleCloneStarterTemplate(template, options); }}
           onStartReview={() => { setDashboardOpen(false); setFlashcardStudioOpen(true); }}
           onClose={() => setDashboardOpen(false)}
         />
