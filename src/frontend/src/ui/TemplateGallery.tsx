@@ -7,6 +7,7 @@ import { loadUserTemplates, type UserDocTemplate } from '../constants/userTempla
 import { Badge, Button, EmptyState, Input } from './primitives';
 import { tabListKeyDown } from '../hooks/useTabListKeyboard';
 import { api } from '../api/client';
+import { browserTimeZone } from '../lib/timezone';
 import { CanvasTemplatePreview, MarkdownTemplatePreview } from './TemplatePreview';
 import './TemplateGallery.scss';
 
@@ -76,8 +77,12 @@ const TemplateGallery: React.FC<Props> = ({
 
   useEffect(() => {
     let cancelled = false;
+    // timezone: preview {{date}}/{{heure}} in the user's local time,
+    // the same clock the clone will stamp into the pad (#469).
+    const tz = browserTimeZone();
     api.get<{ templates: StarterTemplate[] }>(
-      `/api/templates?locale=${encodeURIComponent(i18n.language)}`,
+      `/api/templates?locale=${encodeURIComponent(i18n.language)}` +
+        (tz ? `&timezone=${encodeURIComponent(tz)}` : ''),
     ).then(body => {
       if (!cancelled) setStarters(body.templates ?? []);
     }).catch(() => {

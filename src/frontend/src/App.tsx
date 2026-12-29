@@ -36,6 +36,7 @@ import type { GanttData } from './pad/GanttPad';
 const DatabasePad = lazyWithRetry(() => import('./pad/DatabasePad'), 'DatabasePad');
 import type { DatabaseData } from './pad/DatabasePad';
 import { apiFetch } from './api/client';
+import { browserTimeZone } from './lib/timezone';
 import { useWorkspaceScope } from './hooks/useWorkspaceScope';
 import { setWorkspaceScope } from './lib/workspaceScope';
 import type { TextAnchor } from './lib/commentAnchors';
@@ -650,6 +651,10 @@ function AppInner() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         locale: i18n.language,
+        // {{date}}/{{heure}} in the user's local time, not the
+        // container's UTC clock (#469); omitted when unnamed, the
+        // server then falls back to Europe/Paris.
+        timezone: browserTimeZone(),
         title: options?.title,
         variables: options?.variables ?? {},
       }),

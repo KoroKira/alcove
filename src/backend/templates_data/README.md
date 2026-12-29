@@ -57,10 +57,15 @@ the braces are ignored (`{{ nom }}` == `{{nom}}`).
 **Built-ins**, always available, never overridable by a variable of the
 same name:
 
-- `{{date}}` / `{{today}}`: ISO date (`YYYY-MM-DD`) of the clone.
+- `{{date}}` / `{{today}}`: ISO date (`YYYY-MM-DD`) of the clone, in
+  the cloning user's timezone.
 - `{{today+14d}}` / `{{today-7d}}`: ISO date offset from clone day — any
   `±N` up to 4 digits.
-- `{{heure}}` / `{{time}}`: `HH:MM`, server-local time of the clone.
+- `{{heure}}` / `{{time}}`: `HH:MM`, the cloning user's local time.
+  The browser sends its IANA timezone (`"timezone": "Europe/Paris"` in
+  the clone body); callers that send none (or an unknown name) fall
+  back to `Europe/Paris` — never the server/container clock, which
+  runs in UTC in production.
 - `{{titre}}` / `{{title}}`: the title of the pad being created (the
   `title` the caller sent to `POST .../clone`, else this template's own
   localized title).
@@ -100,7 +105,7 @@ Example clone request for a template declaring a required `sujet`:
 
 ```http
 POST /api/templates/compte-rendu/clone
-{ "locale": "fr", "title": "Sync produit", "variables": { "sujet": "Roadmap Q1", "participants": "Alex, Sam" } }
+{ "locale": "fr", "timezone": "Europe/Paris", "title": "Sync produit", "variables": { "sujet": "Roadmap Q1", "participants": "Alex, Sam" } }
 ```
 
 Cloning creates a private pad owned by the cloning user. Nothing is ever
