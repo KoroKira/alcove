@@ -9,14 +9,14 @@ import math
 import re
 from uuid import UUID
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Tuple
+from typing import Literal, Dict, List, Optional, Tuple
 from typing_extensions import NotRequired, TypedDict
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
 from routers import list_page
 from sqlalchemy import tuple_, func as sa_func, type_coerce, update as sa_update, select as sa_select, text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.concurrency import run_in_threadpool
 import numpy as np
 
@@ -2920,6 +2920,59 @@ async def pad_cluster_suggestions(
         session, user.id, scope, "clusters", suggest_clusters
     )
     return {"clusters": clusters, "scanned": scanned}
+
+
+class ListenRequest(BaseModel):
+    # Up to 50 entries plus the open document for the add controls.
+    ids: list[UUID] = Field(min_length=1, max_length=51)
+    source: Literal["document", "summary"] | None = None
+
+    @model_validator(mode="after")
+    def single_source(self):
+        if self.source and len(self.ids) != 1:
+            raise ValueError("Only one playback source per request")
+        return self
+
+
+@pad_router.post("/listen")
+async def listen_sources(
+    body: ListenRequest,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Resolve owned documents without changing last selection or generating audio.
+
+    Missing, trashed and foreign IDs are uniformly omitted. Only the current
+    item can return text. Titles and summary availability are for display only.
+    """
+    from database.models.pad_cited_summary_model import PadCitedSummaryStore as Summary
+
+    latest = (
+        sa_select(Summary.short)
+        .where(Summary.pad_id == PadStore.id)
+        .order_by(Summary.version.desc()).limit(1).scalar_subquery()
+    )
+    columns = [PadStore.id, PadStore.display_name]
+    if body.source == "document":
+        columns.append(sa_func.substr(PadStore.data["content"].astext, 1, 50_001))
+    elif body.source == "summary":
+        columns.append(latest)
+    else:
+        columns.append(sa_func.jsonb_array_length(latest))
+    rows = await session.execute(sa_select(*columns).where(
+        PadStore.id.in_(body.ids), PadStore.owner_id == user.id,
+        PadStore.deleted_at.is_(None), PadStore.pad_type == "document",
+    ).limit(51))
+    items = {}
+    for pad_id, title, value in rows:
+        if not body.source:
+            items[str(pad_id)] = {"title": title[:160], "summary": bool(value)}
+            continue
+        if body.source == "summary":
+            value = ". ".join(b["text"] for b in (value or [])[:20])
+        if value:
+            items[str(pad_id)] = {"text": value[:50_000], "truncated": len(value) > 50_000}
+    return items
 
 
 @pad_router.get("/{pad_id}")

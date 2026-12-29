@@ -1,4 +1,20 @@
 {
+  "listenQueue": {
+    "title": "Wiedergabeliste",
+    "document": "Dokument",
+    "summary": "Kurzfassung",
+    "empty": "Füge ein Dokument oder seine gespeicherte Zusammenfassung hinzu.",
+    "full": "Die Liste ist auf 50 Einträge begrenzt.",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "up": "Nach oben",
+    "down": "Nach unten",
+    "remove": "Entfernen",
+    "error": "Wiedergabe fehlgeschlagen. Versuche es erneut.",
+    "voice": "Keine lokale Stimme für diese Sprache verfügbar.",
+    "storage": "Die Position kann auf diesem Gerät nicht gespeichert werden.",
+    "truncated": "Nur die ersten 50000 Zeichen werden vorgelesen."
+  },
   "highlights": {
     "title": "Markierungen",
     "add": "Markieren",

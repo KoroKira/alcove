@@ -1,4 +1,20 @@
 {
+  "listenQueue": {
+    "title": "播放队列",
+    "document": "文档",
+    "summary": "简短摘要",
+    "empty": "添加文档或已保存的摘要以开始播放。",
+    "full": "队列最多可添加 50 项。",
+    "previous": "上一项",
+    "next": "下一项",
+    "up": "上移",
+    "down": "下移",
+    "remove": "移除",
+    "error": "无法播放，请重试。",
+    "voice": "此语言没有可用的本地语音。",
+    "storage": "无法在此设备上保存进度。",
+    "truncated": "仅读取前 50000 个字符。"
+  },
   "highlights": {
     "title": "高亮标记",
     "add": "高亮",
