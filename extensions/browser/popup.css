@@ -71,3 +71,7 @@ summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
   #shot-preview { border-color: #3a3a58; }
   details { border-top-color: #3a3a58; }
 }
+#browsing { border-top: 1px solid #d9d6e8; padding-top: 10px; }
+#browsing input { accent-color: #534AB7; }
+#browsing button { margin-right: 6px; padding: 6px 10px; }
+#browsing label:first-child { font-weight: 600; cursor: pointer; }

@@ -17,6 +17,8 @@ files = [
     "popup.css",
     "popup.js",
     "clipper-core.js",
+    "browsing.js",
+    "browsing-popup.js",
     "icons/icon-16.png",
     "icons/icon-48.png",
     "icons/icon-128.png",

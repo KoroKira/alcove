@@ -374,6 +374,19 @@ async def get_me(
         raise _http_error(error) from error
 
 
+@v1_router.get("/browsing-index")
+async def browsing_index(
+    response: Response,
+    user: Principal = Depends(require_v1_scope("pads:read")),
+    service: PadQueryService = Depends(get_pad_query_service),
+):
+    from application.browsing import export_terms
+
+    scope = await _workspace_scope(service, user, None)
+    response.headers["Cache-Control"] = "private, no-store"
+    return await export_terms(service.session, user.id, scope)
+
+
 @v1_router.get("/pads", response_model=list[PadSummary])
 async def list_pads(
     user: Principal = Depends(require_v1_scope("pads:read")),

@@ -109,6 +109,12 @@ async function saveSettings() {
     setStatus('Permission refusée pour cette instance : le clip ne pourra pas partir.', 'error');
     return null;
   }
+  const previous = await chrome.storage.local.get(['instance', 'token']);
+  if (previous.instance !== instance || previous.token !== token) {
+    await disableBrowsing(true);
+    await chrome.storage.local.remove(['destinationId', 'destinationLabel']);
+    $('destination').value = '';
+  }
   await chrome.storage.local.set({ instance, token });
   $('instance').value = instance;
   setStatus('Instance enregistrée.', 'ok');
@@ -338,7 +344,8 @@ async function capture() {
       headers: { 'Idempotency-Key': await idempotencyKey(payload) },
       body: JSON.stringify(payload),
     });
-    await chrome.storage.local.set({ destinationId, mode });
+    const destinationLabel = $('destination').selectedOptions[0]?.textContent || '';
+    await chrome.storage.local.set({ destinationId, destinationLabel, mode });
     const name = (result && result.pad && result.pad.display_name) || 'pad';
     setStatus(
       destinationId ? `Ajouté à « ${name} »` : `Clippé : ${name}`,
@@ -394,5 +401,4 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     await loadDestinations(settings);
   });
-  await loadDestinations(settingsFromForm(stored));
 });
