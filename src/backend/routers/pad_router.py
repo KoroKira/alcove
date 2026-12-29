@@ -1518,6 +1518,178 @@ async def get_knowledge_graph(
                 if theme_filter is not None else None
             )}
 
+# ── Folder concept graph (#498) ─────────────────────────────────────
+# Opt-in, folder-scoped layer over the existing deterministic content
+# concepts (#341/#343, services.content_terms): computed and returned
+# only for a folder whose owner turned it on
+# (application.folder_concepts), strictly over that owner's own pads
+# in that folder. The node/edge projection below is the same small
+# wikilink graph as GET /graph, just filtered to one (owner, folder)
+# pair; GET /graph itself is untouched by any of this code, so its
+# response stays byte-identical to before (#498 "graphe wikilinks
+# inchangé par défaut").
+
+
+class FolderGraphNode(TypedDict):
+    id: str
+    label: str
+    type: str
+    is_scratch: bool
+    created_at: Optional[str]
+    tags: List[str]
+
+
+class FolderGraphResponse(TypedDict):
+    folder: str
+    enabled: bool
+    nodes: List[FolderGraphNode]
+    edges: List[GraphEdge]
+    concepts: List[GraphConcept]
+    hidden: List[str]
+    truncated: bool
+    limit: int
+
+
+@pad_router.get("/graph/folder")
+async def get_folder_graph(
+    folder: str,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+) -> FolderGraphResponse:
+    """One owner's own folder: its pads, their wikilinks, and -- only
+    if this folder opted in -- its content concepts (#498). Own
+    folders only (``PadQueryService.list_owner_folder_graph_rows``): a
+    folder owned by someone else is indistinguishable from an empty
+    one of the caller's own, so nothing about it leaks.
+    """
+    from application.errors import ApplicationError
+    from application.folder_concepts import (
+        FOLDER_CONCEPT_PAD_CAP,
+        clean_folder_name,
+        get_folder_concept_setting,
+        list_hidden_concepts,
+    )
+    from application.pads import PadQueryService
+    from services.content_terms import aggregate_content_concepts
+
+    try:
+        name = clean_folder_name(folder)
+    except ApplicationError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)
+    rows = await PadQueryService(session).list_owner_folder_graph_rows(
+        user.id, name, limit=FOLDER_CONCEPT_PAD_CAP + 1,
+    )
+    truncated = len(rows) > FOLDER_CONCEPT_PAD_CAP
+    rows = rows[:FOLDER_CONCEPT_PAD_CAP]
+
+    nodes: List[FolderGraphNode] = [{
+        "id": str(r["id"]), "label": r["display_name"],
+        "type": r["pad_type"] or "canvas", "is_scratch": bool(r["is_scratch"]),
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "tags": list(r["tags"] or []),
+    } for r in rows]
+    name_to_id = {(r["display_name"] or "").lower(): str(r["id"]) for r in rows}
+    edges: List[GraphEdge] = []
+    seen = set()
+    for r in rows:
+        if r["pad_type"] != "document":
+            continue
+        src = str(r["id"])
+        for target in r["wikilinks"]:
+            tgt = name_to_id.get(target.lower())
+            if tgt and tgt != src and (src, tgt) not in seen:
+                seen.add((src, tgt))
+                edges.append({"from": src, "to": tgt})
+
+    setting = await get_folder_concept_setting(session, user.id, name)
+    hidden = await list_hidden_concepts(session, user.id, name)
+    concepts: List[GraphConcept] = []
+    if setting["enabled"]:
+        try:
+            tag_labels = {
+                str(tag).lstrip("#") for r in rows for tag in (r.get("tags") or [])
+            }
+            hidden_set = set(hidden)
+            all_concepts = await run_in_threadpool(
+                aggregate_content_concepts, rows, exclude_labels=tag_labels,
+            )
+            concepts = [c for c in all_concepts if c["label"] not in hidden_set]
+        except Exception:
+            log_best_effort_failure(logger, "folder_content_concepts")
+
+    return {
+        "folder": name, "enabled": setting["enabled"], "nodes": nodes,
+        "edges": edges, "concepts": concepts, "hidden": hidden,
+        "truncated": truncated, "limit": FOLDER_CONCEPT_PAD_CAP,
+    }
+
+
+@pad_router.get("/graph/folder/concepts/passages")
+async def get_folder_concept_passages(
+    folder: str,
+    label: str,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Explainable passage(s) for one folder concept (#498): the
+    excerpt(s) that make the concept exist, never a black box.
+    404 when the folder's opt-in is off or the label is not a current
+    concept -- same answer either way, nothing distinguishes them.
+    """
+    from application.errors import ApplicationError
+    from application.folder_concepts import concept_passages
+
+    try:
+        result = await concept_passages(session, user.id, folder, label)
+    except ApplicationError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)
+    if result is None:
+        raise HTTPException(404, "Concept not found")
+    return result
+
+
+class FolderConceptHiddenIn(BaseModel):
+    folder: str
+    label: str
+    hidden: bool
+
+
+@pad_router.get("/graph/folder/concepts/hidden")
+async def get_folder_concept_hidden(
+    folder: str,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    from application.errors import ApplicationError
+    from application.folder_concepts import list_hidden_concepts
+
+    try:
+        return {"hidden": await list_hidden_concepts(session, user.id, folder)}
+    except ApplicationError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)
+
+
+@pad_router.put("/graph/folder/concepts/hidden")
+async def put_folder_concept_hidden(
+    body: FolderConceptHiddenIn,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Hide/unhide one concept for this folder (#498 "masquage en un
+    geste"): persistent, own-scoped, never deletes pads or wikilinks.
+    """
+    from application.errors import ApplicationError
+    from application.folder_concepts import set_concept_hidden
+
+    try:
+        hidden = await set_concept_hidden(
+            session, user.id, body.folder, body.label, body.hidden
+        )
+    except ApplicationError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)
+    return {"hidden": hidden}
+
+
 # ── Graph pins (#343 tranche 2 + theme drill-down) ──────────────────
 # Positions the user gave pads by dragging them on the graph, stored
 # per user and per graph scope so the same map comes back on reload

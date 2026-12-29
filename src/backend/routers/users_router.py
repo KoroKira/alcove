@@ -37,6 +37,11 @@ class FolderDelete(BaseModel):
     folder: str
 
 
+class FolderConceptSettingsIn(BaseModel):
+    folder: str
+    enabled: bool
+
+
 @users_router.get("/me")
 async def get_user_info(
     request: Request,
@@ -239,6 +244,45 @@ async def delete_folder_endpoint(
 
     try:
         return await delete_folder(session, principal_from_session(user), body.folder)
+    except ApplicationError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)
+
+
+@users_router.get("/folders/concept-settings")
+async def get_folder_concept_settings(
+    folder: str,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """This caller's own concept-graph opt-in for one of their folders
+    (#498). Default, for any folder -- existing or not yet created --
+    is disabled; the folder need not exist yet (toggling ahead of
+    creating it is harmless, see ``application.folder_concepts``)."""
+    from application.errors import ApplicationError
+    from application.folder_concepts import get_folder_concept_setting
+
+    try:
+        return await get_folder_concept_setting(session, user.id, folder)
+    except ApplicationError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)
+
+
+@users_router.put("/folders/concept-settings")
+async def put_folder_concept_settings(
+    body: FolderConceptSettingsIn,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """Turn the per-folder concept graph on/off (#498). Own folders
+    only: this never touches another user's setting, even for a
+    folder name they also happen to use."""
+    from application.errors import ApplicationError
+    from application.folder_concepts import set_folder_concept_setting
+
+    try:
+        return await set_folder_concept_setting(
+            session, user.id, body.folder, body.enabled
+        )
     except ApplicationError as error:
         raise HTTPException(status_code=error.status_code, detail=error.message)
 
