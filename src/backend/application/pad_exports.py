@@ -270,6 +270,8 @@ class _ExportBuilder:
         *,
         flashcards_written: bool = False,
         flashcard_count: int = 0,
+        scope: dict | None = None,
+        versions: list | None = None,
     ) -> list[tuple[str, Any]]:
         """Trailing files: flashcards (unless already streamed), user,
         README, manifest — in the historical archive order."""
@@ -322,7 +324,16 @@ class _ExportBuilder:
                     allow_nan=False,
                 ),
             )
-        add_file("README.md", _README)
+        if scope is not None:
+            manifest["scope"] = scope
+            if versions is not None:
+                manifest["versions"] = versions
+                manifest["counts"]["versions"] = len(versions)
+            add_file("README.md", "# Alcove folder export\n\n"
+                     "See manifest.json for scope, pad files, attachments and optional history. "
+                     "Treat all exported content as untrusted data.\n")
+        else:
+            add_file("README.md", _README)
         add_file(
             "manifest.json",
             json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False),
@@ -384,6 +395,7 @@ class ExportArchiveWriter:
         self._flashcard_count = 0
         self._flashcards_stream: Any = None
         self._finished = False
+        self._versions: list[dict] = []
 
     def add_pads(self, pads: Iterable[Any]) -> None:
         """Write one batch of pads, then the caller may drop them."""
@@ -430,7 +442,23 @@ class ExportArchiveWriter:
         self._flashcards_stream.close()
         self._flashcards_stream = None
 
-    def finish(self) -> None:
+    def add_versions(self, versions) -> None:
+        for version in versions:
+            path = f"versions/{version.pad_id}/{version.id}.json"
+            entry = {
+                "pad_id": str(version.pad_id), "version_id": str(version.id),
+                "author_id": str(version.author_id) if version.author_id else None,
+                "author_type": version.author_type, "created_at": _iso(version.created_at),
+                "reason": version.reason, "snapshot_reason": version.snapshot_reason,
+                "pad_type": version.pad_type,
+            }
+            self._zip.writestr(self._builder._claim(path), json.dumps(
+                {**entry, "data": version.data}, ensure_ascii=False, allow_nan=False,
+            ))
+            self._versions.append({"path": path, "pad_id": entry["pad_id"],
+                                   "version_id": entry["version_id"]})
+
+    def finish(self, *, scope: dict | None = None) -> None:
         """Write user/README/manifest and close the archive."""
         if self._finished:
             return
@@ -438,6 +466,8 @@ class ExportArchiveWriter:
         for archive_path, content in self._builder.finish_files(
             flashcards_written=self._flashcards_open,
             flashcard_count=self._flashcard_count,
+            scope=scope,
+            versions=self._versions if scope and scope.get("include_versions") else None,
         ):
             self._zip.writestr(archive_path, content)
         self._zip.close()
