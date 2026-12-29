@@ -301,7 +301,7 @@
     min-width: 0;
     margin: 0;
     // Skip layout/paint of off-screen cards (150 rendered at a
-    // time); intrinsic size approximates thumb 104px + body.
+    // time); intrinsic size approximates thumb 80px + body.
     content-visibility: auto;
     contain-intrinsic-size: auto 190px;
 
@@ -341,25 +341,48 @@
   &__grid--list .dashboard__card-title { -webkit-line-clamp: 1; }
 
 
-  // ── Zone thumb — compacte (104px), surface mate neutre. Elle montre
-  //    le vrai contenu en miniature (texte/tâches/colonnes/lignes) ou
-  //    la cover image du pad ; jamais une grosse icône décorative sur
-  //    gradient. Cartes nettement moins hautes qu'en 16:10.
+  &__banner-edit {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--ap-text0);
+    cursor: pointer;
+    svg { padding: 6px; box-sizing: content-box; border-radius: 8px; background: var(--ap-bg0); }
+    &:hover svg { background: var(--ap-bg2); }
+    &:focus-visible { outline: 2px solid var(--ap-text0); outline-offset: -6px; }
+  }
+  &__grid--list &__banner-edit { left: 142px; right: auto; }
   &__card-thumb {
-    height: 104px;
+    height: 80px;
     flex: none;
     overflow: hidden;
     position: relative;
     background: var(--ap-bg0);
-    border-bottom: 1px solid var(--ap-hair, color-mix(in srgb, var(--ap-text0) 8%, transparent));
+    border-bottom: 1px solid var(--ap-hair);
 
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center 35%;
-      display: block;
+    .pad-banner { position: absolute; inset: 0; }
+    .dashboard__mini, .dashboard__card-empty-hint {
+      position: absolute;
+      inset: auto 0 0;
+      height: 30px;
+      box-sizing: border-box;
+      background: var(--ap-bg0);
+      padding: 6px 12px 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
+    .dashboard__mini--text { display: block; }
+    .dashboard__mini--rows > :not(:first-child), .dashboard__mini--mono > :not(:first-child),
+    .dashboard__mini-trow, .dashboard__mini-col .dashboard__mini-line { display: none; }
+    .dashboard__card-empty-hint { padding-top: 0; }
   }
 
   &__card-empty-hint {
@@ -427,32 +450,6 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  // ── Badge type — pastille mate opaque coin haut-droit du thumb.
-  &__card-type {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: var(--ap-space-1) 9px;
-    border-radius: var(--ap-radius-md);
-    background: var(--ap-bg1);
-    border: 1px solid var(--ap-hair, color-mix(in srgb, var(--ap-text0) 14%, transparent));
-    color: var(--ap-text1);
-    font-size: var(--ap-text-xs);
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    line-height: 1;
-
-    svg {
-      width: 11px;
-      height: 11px;
-    }
   }
 
   // ── Corps textuel — sous le thumb, padding resserré.
@@ -889,7 +886,13 @@
 
     /* Compact card: short real-content thumb, tight body. */
     &__card { border-radius: 12px; }
-    &__card-thumb { height: 62px; }
+    &__card-thumb { height: 56px; }
+    &__banner-edit svg { transform: translateY(-5px); }
+    &__grid--list .dashboard__banner-edit { left: 38px; }
+    &__card-thumb .dashboard__mini, &__card-thumb .dashboard__card-empty-hint {
+      height: 20px;
+      padding: 2px 8px 0;
+    }
     &__mini { padding: 7px 9px; font-size: 10.5px; line-height: 1.45; }
     &__mini--text { -webkit-line-clamp: 3; }
     &__card-empty-hint { padding: 8px 9px; font-size: 10.5px; }
@@ -911,7 +914,6 @@
       font-size: 11px;
       white-space: nowrap;
     }
-    &__card-type { top: 6px; right: 6px; padding: 3px 7px; font-size: 10px; }
     &__card-scratch { top: 6px; left: 6px; }
     &__card-saved { left: 6px; bottom: 6px; }
 
@@ -970,11 +972,6 @@ h1.dashboard__title { margin: 0; }
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* The 4th preview line peeked under the ellipsis (measured
-     390/360px, #117 audit 2026-12-25): content-box max-height plus
-     the 7px bottom padding left a padding-box strip where the
-     clamped-away line still painted. Border-box, no bottom padding,
-     height = top padding + exactly 3 lines. */
   .dashboard .dashboard__mini--text {
     box-sizing: border-box;
     padding-bottom: 0;
@@ -1003,13 +1000,8 @@ h1.dashboard__title { margin: 0; }
   }
 }
 
-/* Phone saved-badge (anti-slop 12): the read-later bookmark sat on top
-   of the real-content preview text. Reserve room under the preview
-   when the badge is present: a left gutter for the badge. */
-@media (max-width: 768px) {
-  .dashboard .dashboard__card:has(.dashboard__card-saved) .dashboard__mini {
-    padding-left: 42px;
-  }
+.dashboard__card:has(.dashboard__card-saved) :is(.dashboard__mini, .dashboard__card-empty-hint) {
+  padding-left: 42px;
 }
 
 /* Incremental card rendering (5,320-pad library): the "show more"

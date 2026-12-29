@@ -1,0 +1,77 @@
+export const motifs = ['arcs', 'points', 'diagonales', 'vagues', 'cercles', 'losanges', 'rayures', 'constellation'] as const;
+export type Motif = typeof motifs[number];
+export const palettes = {
+  violet: ['#534AB7', '#AFA9EC', '#7870CE'],
+  iris: ['#494678', '#BAB7E3', '#7774AD'],
+  prune: ['#654565', '#D4ACCA', '#946C90'],
+  indigo: ['#354878', '#A6BAE2', '#647FB5'],
+  brume: ['#ACABCA', '#474667', '#8583AC'],
+  lilas: ['#BBAED6', '#604D84', '#947FB6'],
+} as const;
+export type Palette = keyof typeof palettes;
+export const paletteNames = Object.keys(palettes) as Palette[];
+export interface Banner {
+  kind: 'auto' | 'generated' | 'custom';
+  motif?: Motif;
+  palette?: Palette;
+  seed_salt?: string | number;
+  url?: string;
+  can_edit: boolean;
+}
+
+// The sidebar can edit a pad while its dashboard cards stay mounted.
+const changed = 'alcove:pad-banner-changed';
+export function announceBanner(id: string, banner: Banner) {
+  window.dispatchEvent(new CustomEvent(changed, { detail: { id, banner } }));
+}
+
+export function observeBanners(update: (id: string, banner: Banner) => void) {
+  const receive = (event: Event) => {
+    const { id, banner } = (event as CustomEvent<{ id: string; banner: Banner }>).detail;
+    update(id, banner);
+  };
+  window.addEventListener(changed, receive);
+  return () => window.removeEventListener(changed, receive);
+}
+
+export function coverFor(banner?: Banner, image?: string, thumbnail?: string) {
+  return (banner?.kind === 'custom' && banner.url) || image || thumbnail || undefined;
+}
+
+export function patternFor(id: string, title: string, options: Partial<Banner> = {}) {
+  let seed = 2166136261;
+  for (const char of JSON.stringify([id, title, options.seed_salt ?? ''])) {
+    seed = Math.imul(seed ^ char.codePointAt(0)!, 16777619);
+  }
+  const random = (limit: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return Math.floor(seed / 4294967296 * limit);
+  };
+  const defaultMotif = motifs[random(motifs.length)]!;
+  const defaultPalette = paletteNames[random(paletteNames.length)]!;
+  const motif = options.motif && motifs.includes(options.motif) ? options.motif : defaultMotif;
+  const palette = options.palette && paletteNames.includes(options.palette) ? options.palette : defaultPalette;
+  const [background, ink, accent] = palettes[palette];
+  const angle = random(13) - 6;
+  // Paths in a 320 × 96 viewport. Extend stripes past the edges for rotation.
+  const paths = Array.from({ length: motif === 'points' ? 32 : 12 }, (_, i) => {
+    const x = (i % 8) * 44 + random(24);
+    const y = random(96);
+    const r = 12 + random(28);
+    const color = i % 3 ? accent : ink;
+    const line = (d: string, width: number) => ({ d, stroke: color, strokeWidth: width, fill: 'none' });
+    const circle = (radius: number, cy = y) =>
+      `M${x-radius} ${cy}a${radius} ${radius} 0 1 0 ${2*radius} 0a${radius} ${radius} 0 1 0 ${-2*radius} 0`;
+    switch (motif) {
+      case 'arcs': return line(`M${x-r} ${y}a${r} ${r} 0 0 1 ${2*r} 0`, 5 + random(9));
+      case 'points': return { d: circle(3 + random(6), Math.floor(i/8)*24 + random(15)), fill: color };
+      case 'diagonales': return line(`M${i*38-80} 125l75 -155`, r/2);
+      case 'vagues': return line(`M-20 ${i*14-30}q45 ${r} 90 0t90 0t90 0t90 0`, 3 + random(5));
+      case 'cercles': return { d: circle(r), fill: color };
+      case 'losanges': return { d: `M${x} ${y-r}l${r} ${r} -${r} ${r} -${r} -${r}Z`, fill: color };
+      case 'rayures': return line(`M${i*31-10} -30v155`, r/2);
+      case 'constellation': return line(`M${x} ${y}l${r} ${random(72)-36} 34 ${random(60)-30}${circle(3)}`, 2);
+    }
+  });
+  return { motif, palette, background, paths, angle };
+}

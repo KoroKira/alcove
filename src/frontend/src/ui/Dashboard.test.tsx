@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Dashboard from './Dashboard';
+import { announceBanner } from '../lib/padBanner';
 import { clearPadLibraryCache } from '../lib/padLibrary';
 import { SharingPolicy, type Tab } from '../hooks/usePadTabs';
 
@@ -147,11 +148,11 @@ function mockDashboardApi() {
 }
 
 const onNewCanvas = vi.fn();
-function renderDashboard(tabs: Tab[]) {
+function renderDashboard(tabs: Tab[], bannerEditing = false) {
   currentTabs = tabs;
   clearPadLibraryCache();
   return render(
-    <Dashboard
+    <Dashboard bannerEditing={bannerEditing}
       tabs={tabs}
       selectedTabId=""
       onSelectPad={vi.fn()}
@@ -551,5 +552,53 @@ describe('Dashboard active query', () => {
       expect(document.querySelector('.dashboard__card-title')?.textContent).toContain('<img onerror=x>');
       expect(document.querySelector('.dashboard__card-title img')).toBeNull();
     } finally { previewsPayload.previews['doc-1'] = saved; }
+  });
+});
+
+describe('card banners', () => {
+  beforeEach(mockDashboardApi);
+
+  it('keeps generated art without controls for legacy previews', async () => {
+    const { container } = renderDashboard([tab({ id: 'doc-1' })], true);
+    await screen.findAllByText(/Le vrai texte/);
+    expect(container.querySelector('.pad-banner svg')).toBeTruthy();
+    expect(screen.queryByLabelText('banner.edit')).toBeNull();
+  });
+
+  it('reflects sidebar changes while hiding read-only and demo controls', async () => {
+    const { container, rerender } = renderDashboard([tab({ id: 'doc-1' })], true);
+    await screen.findAllByText(/Le vrai texte/);
+    const banner = { kind: 'custom' as const, can_edit: false, url: '/new.jpg' };
+    act(() => announceBanner('doc-1', banner));
+    expect(container.querySelector('.pad-banner img')).toHaveAttribute('src', '/new.jpg');
+    expect(screen.queryByLabelText('banner.edit')).toBeNull();
+    rerender(<Dashboard tabs={currentTabs} selectedTabId="" onSelectPad={vi.fn()} onUnifiedAdd={vi.fn()}
+      onClose={vi.fn()} bannerEditing={false} />);
+    act(() => announceBanner('doc-1', { ...banner, can_edit: true }));
+    expect(screen.queryByLabelText('banner.edit')).toBeNull();
+  });
+
+  it('edits locally, falls back on image error and keeps focus on Escape', async () => {
+    const banner = { kind: 'custom', can_edit: true, url: '/cover.jpg' };
+    const original = apiFetch.getMockImplementation()!;
+    apiFetch.mockImplementation((url: string) => {
+      if (url.includes('/previews')) return Response.json({ banners: { 'pad-1': banner } });
+      if (url.endsWith('/banner')) return Response.json({ kind: 'generated', motif: 'arcs', can_edit: true });
+      return original(url);
+    });
+    const { container } = renderDashboard([tab()], true);
+    const trigger = (await screen.findAllByLabelText('banner.edit'))[0]!;
+    fireEvent.error(container.querySelector('.pad-banner img')!);
+    expect(container.querySelector('.pad-banner svg')).toBeTruthy();
+    trigger.focus();
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByLabelText('banner.motifs.arcs'));
+    await waitFor(() => expect(screen.getByLabelText('banner.motifs.arcs')).toHaveAttribute('aria-checked', 'true'));
+    expect(apiFetch).toHaveBeenCalledWith('/api/pad/pad-1/banner', expect.objectContaining({
+      method: 'PATCH', body: JSON.stringify({ mode: 'generated', motif: 'arcs' }),
+    }));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 });

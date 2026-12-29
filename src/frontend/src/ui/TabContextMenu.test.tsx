@@ -131,3 +131,15 @@ describe('TabContextMenu share entry when my-role fails (#453)', () => {
     expect(screen.queryByText('contextMenu.shareUnavailable')).toBeNull();
   });
 });
+
+it('resolves banner editing independently of ownership on menu open', async () => {
+  const onClose = vi.fn();
+  const fetch = vi.fn(async (_url: string) => Response.json({ banners: { 'pad-1': { kind: 'auto', can_edit: true } } }));
+  vi.stubGlobal('fetch', fetch);
+  setup({ bannerEditing: true, canShare: false, onClose });
+  fireEvent.click(await screen.findByTestId('banner'));
+  expect(fetch.mock.calls[0]?.[0]).toContain('/api/pad/previews?ids=pad-1');
+  expect(screen.getAllByRole('menuitemradio')).toHaveLength(14);
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(onClose).toHaveBeenCalledOnce();
+});

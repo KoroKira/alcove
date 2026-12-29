@@ -1,4 +1,30 @@
 {
+  "banner": {
+    "edit": "Editar portada",
+    "shuffle": "Mezclar",
+    "upload": "Subir imagen",
+    "auto": "Volver al modo automático",
+    "invalid": "Elige una imagen JPEG, PNG o WebP de hasta 5 MB.",
+    "error": "No se pudo actualizar la portada. Inténtalo de nuevo.",
+    "motifs": {
+      "arcs": "Arcos",
+      "points": "Puntos",
+      "diagonales": "Diagonales",
+      "vagues": "Ondas",
+      "cercles": "Círculos",
+      "losanges": "Rombos",
+      "rayures": "Rayas",
+      "constellation": "Constelación"
+    },
+    "palettes": {
+      "violet": "Violeta",
+      "iris": "Iris",
+      "prune": "Ciruela",
+      "indigo": "Índigo",
+      "brume": "Bruma",
+      "lilas": "Lila"
+    }
+  },
   "nav": {
     "main": "Navegación principal",
     "home": "Inicio",

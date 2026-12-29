@@ -1,4 +1,30 @@
 {
+  "banner": {
+    "edit": "Edit banner",
+    "shuffle": "Shuffle",
+    "upload": "Upload image",
+    "auto": "Reset to automatic",
+    "invalid": "Choose a JPEG, PNG or WebP image up to 5 MB.",
+    "error": "Could not update the banner. Try again.",
+    "motifs": {
+      "arcs": "Arcs",
+      "points": "Dots",
+      "diagonales": "Diagonals",
+      "vagues": "Waves",
+      "cercles": "Circles",
+      "losanges": "Diamonds",
+      "rayures": "Stripes",
+      "constellation": "Constellation"
+    },
+    "palettes": {
+      "violet": "Classic violet",
+      "iris": "Iris purple",
+      "prune": "Plum",
+      "indigo": "Deep indigo",
+      "brume": "Mist",
+      "lilas": "Lilac"
+    }
+  },
   "nav": {
     "main": "Main navigation",
     "home": "Home",

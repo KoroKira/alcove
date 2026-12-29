@@ -1,4 +1,30 @@
 {
+  "banner": {
+    "edit": "编辑横幅",
+    "shuffle": "随机搭配",
+    "upload": "上传图片",
+    "auto": "恢复自动模式",
+    "invalid": "请选择不超过 5 MB 的 JPEG、PNG 或 WebP 图片。",
+    "error": "无法更新横幅，请重试。",
+    "motifs": {
+      "arcs": "圆弧",
+      "points": "圆点",
+      "diagonales": "斜线",
+      "vagues": "波浪",
+      "cercles": "圆形",
+      "losanges": "菱形",
+      "rayures": "条纹",
+      "constellation": "星座"
+    },
+    "palettes": {
+      "violet": "紫罗兰色",
+      "iris": "鸢尾紫",
+      "prune": "梅紫色",
+      "indigo": "靛蓝色",
+      "brume": "雾紫色",
+      "lilas": "丁香紫"
+    }
+  },
   "nav": {
     "main": "主导航",
     "home": "首页",

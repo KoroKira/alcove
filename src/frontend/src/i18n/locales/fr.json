@@ -1,4 +1,30 @@
 {
+  "banner": {
+    "edit": "Modifier la bannière",
+    "shuffle": "Mélanger",
+    "upload": "Importer une image",
+    "auto": "Revenir au mode automatique",
+    "invalid": "Choisissez une image JPEG, PNG ou WebP de 5 Mo maximum.",
+    "error": "Impossible de modifier la bannière. Réessayez.",
+    "motifs": {
+      "arcs": "Arcs de cercle",
+      "points": "Points",
+      "diagonales": "Diagonales",
+      "vagues": "Vagues",
+      "cercles": "Cercles",
+      "losanges": "Losanges",
+      "rayures": "Rayures",
+      "constellation": "Constellation étoilée"
+    },
+    "palettes": {
+      "violet": "Violet",
+      "iris": "Iris",
+      "prune": "Prune",
+      "indigo": "Indigo",
+      "brume": "Brume",
+      "lilas": "Lilas"
+    }
+  },
   "nav": {
     "main": "Navigation principale",
     "home": "Accueil",

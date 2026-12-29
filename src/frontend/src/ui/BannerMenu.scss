@@ -1,0 +1,38 @@
+.banner-menu {
+  position: fixed;
+  z-index: 1100;
+  box-sizing: border-box;
+  width: min(296px, 100vw - 16px);
+  max-height: min(440px, 100dvh - 16px);
+  overflow: auto;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--ap-bg0);
+  color: var(--ap-text0);
+  border: 1px solid var(--ap-bg3);
+  font-size: 14px;
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px;
+    border-radius: 8px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    &:hover { background: var(--ap-bg2); }
+    &[aria-checked=true] { box-shadow: inset 0 0 0 2px var(--ap-accent); }
+    &:focus-visible { outline: 2px solid var(--ap-text0); outline-offset: -2px; }
+  }
+  &[aria-busy=true] button { cursor: progress; }
+  &__grid, &__colors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  &__grid .pad-banner { height: 36px; border-radius: 5px; }
+  &__colors { grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 6px 0; }
+  &__colors span { width: 24px; height: 24px; border-radius: 50%; border: 4px solid; }
+  [role=alert] { padding: 6px; color: var(--ap-red); }
+}
