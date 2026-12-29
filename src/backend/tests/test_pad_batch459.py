@@ -326,3 +326,40 @@ async def test_batch_pads_api_proposal_executor_replays(integration_session):
     result = await _executor(integration_session, row)
     assert result["summary"]["succeeded"] == 1
     assert result["results"][0]["status"] == "success"
+
+
+@pytest.mark.integration
+async def test_batch_failed_item_rolls_back_its_idempotency_reservation(
+        integration_session):
+    """A conflicted item must not leave an orphan reservation that the
+    next item's commit persists: retrying the same batch with the same
+    key conflicts again on item 0 (not "in progress") and replays item 1.
+    """
+    from application.principal import Principal
+
+    owner = await _user(integration_session, "o")
+    stale_pad = await _pad(integration_session, owner, "Stale")
+    ok_pad = await _pad(integration_session, owner, "OK")
+    principal = Principal(id=owner, auth_type="api_token",
+                          scopes=frozenset({"pads:write"}))
+    stale_expected = stale_pad.updated_at
+    await batch_pads(integration_session, principal, [
+        {"op": "rename", "pad_id": str(stale_pad.id),
+         "expected_updated_at": stale_pad.updated_at.isoformat(),
+         "display_name": "Touched"},
+    ])
+    operations = [
+        {"op": "rename", "pad_id": str(stale_pad.id),
+         "expected_updated_at": stale_expected.isoformat(),
+         "display_name": "Perdu"},
+        {"op": "rename", "pad_id": str(ok_pad.id),
+         "expected_updated_at": ok_pad.updated_at.isoformat(),
+         "display_name": "Second"},
+    ]
+    first = await batch_pads(integration_session, principal, operations,
+                             idempotency_key="batch-rollback-proof")
+    assert [r["status"] for r in first["results"]] == ["conflict", "success"]
+    retry = await batch_pads(integration_session, principal, operations,
+                             idempotency_key="batch-rollback-proof")
+    assert [r["status"] for r in retry["results"]] == ["conflict", "success"]
+    assert retry["results"][1]["replayed"] is True

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from datetime import datetime
 from typing import Any, Optional
 from uuid import UUID
@@ -39,6 +40,8 @@ from application.pad_writes import PadWriteService
 from application.pads import PadQueryService
 from application.principal import Principal
 from database.models import PadStore
+
+logger = logging.getLogger(__name__)
 
 MAX_BATCH_ITEMS = 100
 # Combined size of every item's content/data payload, serialized, in
@@ -251,17 +254,28 @@ async def _run_item(
                 principal, pad_id, changes, expected, item_key,
                 reason_detail=item_reason)
     except (ResourceNotFoundError, PermissionDeniedError):
+        # Roll back this item alone: a failed item may have flushed an
+        # idempotency reservation (or a snapshot) that the next item's
+        # commit must never persist as an orphan.
+        await service.session.rollback()
         return refused("not_found_or_denied", "Pad not found or access denied.")
     except ConflictError as exc:
+        await service.session.rollback()
         return {
             "index": index, "pad_id": pad_key, "op": op, "status": "conflict",
             "code": "conflict", "message": exc.message,
             "server_updated_at": (exc.details or {}).get("server_updated_at"),
         }
     except ValidationError as exc:
+        await service.session.rollback()
         return refused("validation", exc.message)
     except ApplicationError as exc:
+        await service.session.rollback()
         return refused(exc.code, exc.message)
+    except Exception:
+        await service.session.rollback()
+        logger.exception("batch item %s (%s) failed", index, op)
+        return refused("internal_error", "This item failed; no write was applied for it.")
 
     return {
         "index": index, "pad_id": pad_key, "op": op, "status": "success",
