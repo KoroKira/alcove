@@ -449,3 +449,33 @@ class ApiTokenBudgetsRequest(StrictModel):
     daily_call_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
     daily_write_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
     daily_pad_limit: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+
+
+class ExactSearchRequest(StrictModel):
+    query: StrictStr = Field(min_length=1, max_length=500)
+    mode: Literal["literal", "regex"] = "literal"
+    folder: StrictStr | None = Field(None, min_length=1, max_length=80)
+    workspace_id: UUID | None = None
+    case_sensitive: bool = Field(True, strict=True)
+    include_zero: bool = Field(False, strict=True)
+
+
+class ExactMatch(StrictModel):
+    pad_id: UUID
+    display_name: str
+    folder: str | None
+    occurrences: int
+    title_occurrences: int
+    total: int
+
+
+class ExactSearchResponse(StrictModel):
+    query: str
+    mode: Literal["literal", "regex"]
+    case_sensitive: bool
+    folder: str | None
+    workspace_id: UUID | None
+    pads_scanned: int
+    pads_with_matches: int
+    total_occurrences: int
+    results: list[ExactMatch]

@@ -2162,7 +2162,7 @@
           "v1"
         ],
         "summary": "Capture",
-        "description": "Zero-friction capture for the extension, bookmarklet page and PWA\nshare target. A ``capture:write`` token can create captured pads,\nlist destination titles and append clips to a chosen document pad \u2014\nnothing else (no content read, edit, share or delete); a browser\nsession works too (the /capture page).",
+        "description": "Zero-friction capture for the extension, bookmarklet page and PWA\nshare target. A ``capture:write`` token can create captured pads,\nlist destination titles and append clips to a chosen document pad —\nnothing else (no content read, edit, share or delete); a browser\nsession works too (the /capture page).",
         "operationId": "capture_api_v1_capture_post",
         "parameters": [
           {
@@ -2451,6 +2451,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiTokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/exact": {
+      "post": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Search Exact",
+        "operationId": "search_exact_api_v1_search_exact_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExactSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExactSearchResponse"
                 }
               }
             }
@@ -3498,6 +3539,189 @@
           "display_name"
         ],
         "title": "CreatePadRequest"
+      },
+      "ExactMatch": {
+        "properties": {
+          "pad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Pad Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
+          "occurrences": {
+            "type": "integer",
+            "title": "Occurrences"
+          },
+          "title_occurrences": {
+            "type": "integer",
+            "title": "Title Occurrences"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pad_id",
+          "display_name",
+          "folder",
+          "occurrences",
+          "title_occurrences",
+          "total"
+        ],
+        "title": "ExactMatch"
+      },
+      "ExactSearchRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "literal",
+              "regex"
+            ],
+            "title": "Mode",
+            "default": "literal"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          },
+          "case_sensitive": {
+            "type": "boolean",
+            "title": "Case Sensitive",
+            "default": true
+          },
+          "include_zero": {
+            "type": "boolean",
+            "title": "Include Zero",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "ExactSearchRequest"
+      },
+      "ExactSearchResponse": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "literal",
+              "regex"
+            ],
+            "title": "Mode"
+          },
+          "case_sensitive": {
+            "type": "boolean",
+            "title": "Case Sensitive"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          },
+          "pads_scanned": {
+            "type": "integer",
+            "title": "Pads Scanned"
+          },
+          "pads_with_matches": {
+            "type": "integer",
+            "title": "Pads With Matches"
+          },
+          "total_occurrences": {
+            "type": "integer",
+            "title": "Total Occurrences"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ExactMatch"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "query",
+          "mode",
+          "case_sensitive",
+          "folder",
+          "workspace_id",
+          "pads_scanned",
+          "pads_with_matches",
+          "total_occurrences",
+          "results"
+        ],
+        "title": "ExactSearchResponse"
       },
       "GuestCommentCreateRequest": {
         "properties": {

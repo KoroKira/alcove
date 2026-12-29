@@ -61,6 +61,8 @@ from .schemas import (
     PadReadResponse,
     PadSummary,
     SearchResult,
+    ExactSearchRequest,
+    ExactSearchResponse,
     ShareLinkCreatedResponse,
     ShareLinkRequest,
     ShareLinkResolveResponse,
@@ -113,6 +115,8 @@ async def require_v1_auth(
         # call is a write; POST /pads creates a pad. Capture counts
         # as a write only (it may append instead of creating).
         writes = 0 if request.method in ("GET", "HEAD", "OPTIONS") else 1
+        if request.method == "POST" and request.url.path.rstrip("/") == "/api/v1/search/exact":
+            writes = 0
         pads = 1 if request.method == "POST" and request.url.path.rstrip("/") == "/api/v1/pads" else 0
         # #459: a batch call is N writes, not one -- peek the already
         # Starlette-cached body for the item count (never re-reads the
@@ -1317,3 +1321,19 @@ async def update_api_token_delegation(
             status_code=404,
             detail={"code": "not_found", "message": "Token not found"})
     return _token_response(token)
+
+
+@v1_router.post("/search/exact", response_model=ExactSearchResponse)
+async def search_exact(
+    body: ExactSearchRequest,
+    user: Principal = Depends(require_v1_scope("pads:read")),
+    session: AsyncSession = Depends(get_session),
+):
+    from application.exact_search import count_exact_occurrences
+
+    try:
+        return await count_exact_occurrences(
+            session, user.id, **body.model_dump(), bound_workspace_id=user.workspace_id,
+        )
+    except ApplicationError as error:
+        raise _http_error(error) from error

@@ -866,6 +866,20 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "fr": "Le bloc synchronisé a été modifié par une autre session",
         "es": "El bloque sincronizado fue modificado por otra sesión",
     },
+    "Invalid regex": {"fr": "Expression régulière invalide", "es": "Expresión regular no válida"},
+    "Nested regex quantifiers are forbidden": {
+        "fr": "Les quantificateurs regex imbriqués sont interdits",
+        "es": "Los cuantificadores regex anidados están prohibidos",
+    },
+    "Regex lookaround and backreferences are forbidden": {
+        "fr": "Les lookarounds et rétro-références regex sont interdits",
+        "es": "Las anticipaciones y retro-referencias regex están prohibidas",
+    },
+    "regex_timeout": {
+        "fr": "Le comptage regex a dépassé le délai maximal",
+        "es": "El recuento regex superó el plazo máximo",
+    },
+
 }
 
 # Frequent f-string shapes: (anchored regex, {locale: replacement}).
@@ -1036,6 +1050,18 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
     (re.compile(r"(?s)^Combined content/data of this batch exceeds (.+) bytes$"), {
         "fr": r"Le contenu/les données combinés de ce lot dépassent \g<1> octets",
         "es": r"El contenido o los datos combinados de este lote superan \g<1> bytes",
+    }),
+    (re.compile(r"(?s)^Expected literal or regex, 1\.\.(.+) characters, got (.+)$"), {
+        "fr": r"Texte littéral ou regex attendu, 1 à \g<1> caractères, reçu \g<2>",
+        "es": r"Se esperaba literal o regex, de 1 a \g<1> caracteres, recibido \g<2>",
+    }),
+    (re.compile(r"(?s)^At least (.+) pads, maximum (.+)$"), {
+        "fr": r"Au moins \g<1> pads, maximum \g<2>",
+        "es": r"Al menos \g<1> pads, máximo \g<2>",
+    }),
+    (re.compile(r"(?s)^At least (.+) bytes, maximum (.+)$"), {
+        "fr": r"Au moins \g<1> octets, maximum \g<2>",
+        "es": r"Al menos \g<1> bytes, máximo \g<2>",
     }),
 ]
 
