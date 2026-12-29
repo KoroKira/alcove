@@ -53,11 +53,14 @@ async def _executor(session: AsyncSession, row: AgentWriteProposalStore) -> dict
             args, row.owner_id, session,
             bound_workspace_id=row.workspace_id)
 
+    # #501: capture_agent credential_id is not an api_tokens row; never
+    # attribute the replay via token_id (FK audit_events.api_token_id).
+    capture_agent = row.source == "capture_agent"
     principal = Principal(
         id=row.owner_id,
-        auth_type="api_token",
+        auth_type="session" if capture_agent else "api_token",
         scopes=frozenset(row.scopes or []),
-        token_id=row.credential_id,
+        token_id=None if capture_agent else row.credential_id,
         workspace_id=row.workspace_id,
         require_approval=True,
         token_name=row.credential_name,
