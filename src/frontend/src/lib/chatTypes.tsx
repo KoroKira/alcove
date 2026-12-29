@@ -24,6 +24,11 @@ export interface AiProvenance {
   provider?: string;
   generatedAt?: string;
   generationId?: string;
+  /** Active persona at generation time (#504) — id for programmatic
+   *  checks, name for display; absent means the Default persona (no
+   *  addendum), same as before personas existed. */
+  personaId?: string;
+  personaName?: string;
   /** Traceable human review (#255), server-stamped: who marked this
    *  output as reviewed, and when. Absent = not reviewed (yet). */
   reviewedBy?: string;
@@ -101,6 +106,12 @@ export function aiProvenanceMarkdown(msg: Message): string {
   const parts = [i18n.t('ai.generatedByAi')];
   if (prov?.model) parts.push(prov.provider ? `${prov.model} (${prov.provider})` : prov.model);
   else if (prov?.provider) parts.push(prov.provider);
+  // Persona used for this answer (#504): stated whenever provenance is
+  // known at all (absent personaName = the Default persona, no
+  // addendum — true for every answer generated before #504 too). A
+  // fully unknown provenance (legacy answer, `!prov` below) states that
+  // instead of guessing a persona.
+  if (prov) parts.push(i18n.t('ai.provenancePersona', { persona: prov.personaName || i18n.t('ai.personaDefaultName') }));
   if (prov?.generatedAt) {
     const d = new Date(prov.generatedAt);
     if (!Number.isNaN(d.getTime())) {

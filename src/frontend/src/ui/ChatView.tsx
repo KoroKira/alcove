@@ -22,7 +22,7 @@ import { type ChatScope, agenticRagChat } from '../lib/rag';
 import { Message, newAiProvenance, serializeMessageForPersistence } from '../lib/chatTypes';
 import { markMessageReviewed } from '../lib/aiReview';
 import { compareText, textValue } from '../lib/textValue';
-import { getActivePersonaInstructions } from '../lib/personas';
+import { getActivePersona } from '../lib/personas';
 import { createChunkCoalescer } from '../lib/streamCoalesce';
 import ChatMessage from './ChatMessage';
 import { AiInteractionNotice } from './AiTransparency';
@@ -235,7 +235,13 @@ export default function ChatView({ onClose }: Props) {
     setMessages(prev => [...prev, { role: 'user', content: q }]);
     setStreaming(true);
     const scope = Object.keys(filters).length ? { filters, empty: t('chatFilters.empty') } : undefined;
-    const provenance = { ...newAiProvenance(model), ...(scope ? { filters } : {}) };
+    // Active persona stamped onto the provenance (#504) so it stays
+    // visible after reload and travels into the saved pad (#492).
+    const persona = getActivePersona();
+    const provenance = {
+      ...newAiProvenance(model), ...(scope ? { filters } : {}),
+      personaId: persona.id, personaName: persona.name,
+    };
     setMessages(prev => [...prev, {
       role: 'assistant', content: '', sources: [], subqueries: [], followups: [], provenance,
     }]);
@@ -259,7 +265,7 @@ export default function ChatView({ onClose }: Props) {
         onSources: (items) => patchLast({ sources: items }),
         onChunk: (chunk) => coalescer.push(chunk),
         onFollowups: (items) => patchLast({ followups: items }),
-      }, { lang, ...(scope ? { scope } : {}), signal: ctrl.signal, personaInstructions: getActivePersonaInstructions() });
+      }, { lang, ...(scope ? { scope } : {}), signal: ctrl.signal, personaInstructions: persona.instructions });
       coalescer.flushNow();
       patchLast({ provenance: { ...provenance, generatedAt: new Date().toISOString() } });
     } catch (e) {

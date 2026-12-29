@@ -63,6 +63,23 @@
   span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
+.persona-picker__builtin-badge {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border: 1px solid var(--ap-bg2);
+  border-radius: var(--ap-radius-xs);
+  font-size: 10px;
+  color: var(--ap-text2);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.persona-picker__error {
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--ap-red);
+}
+
 .persona-picker__item-action {
   display: none;
   align-items: center;
@@ -96,6 +113,7 @@
   border-top: 1px solid var(--ap-bg2);
   padding-top: 8px;
   &:hover { background: var(--ap-bg2); }
+  &:disabled { color: var(--ap-text2); cursor: default; &:hover { background: transparent; } }
 }
 
 .persona-picker__editor {
