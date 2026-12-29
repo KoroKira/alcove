@@ -1,4 +1,18 @@
 {
+  "highlights": {
+    "title": "Markierungen",
+    "add": "Markieren",
+    "note": "Optionaler Kommentar",
+    "search": "Markierungen in meinen Pads suchen",
+    "open": "Pad öffnen",
+    "copy": "Als Markdown kopieren",
+    "copied": "Kopiert",
+    "remove": "Markierung entfernen",
+    "prev": "Zurück",
+    "next": "Weiter",
+    "empty": "Hier gibt es keine Markierungen.",
+    "error": "Aktion konnte nicht abgeschlossen werden."
+  },
   "nav": {
     "main": "Hauptnavigation",
     "home": "Start",

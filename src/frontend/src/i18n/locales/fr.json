@@ -1,4 +1,18 @@
 {
+  "highlights": {
+    "title": "Surlignages",
+    "add": "Surligner",
+    "note": "Commentaire facultatif",
+    "search": "Rechercher dans les surlignages de mes pads",
+    "open": "Ouvrir le pad",
+    "copy": "Copier en Markdown",
+    "copied": "Copié",
+    "remove": "Retirer le surlignage",
+    "prev": "Précédent",
+    "next": "Suivant",
+    "empty": "Aucun surlignage ici.",
+    "error": "Impossible de terminer cette action."
+  },
   "nav": {
     "main": "Navigation principale",
     "home": "Accueil",

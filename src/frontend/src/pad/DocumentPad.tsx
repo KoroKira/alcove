@@ -1,3 +1,4 @@
+import { highlightSelection, locateHighlight, previewHighlight, type Highlight } from '../lib/highlights';
 import { appendUnique, pageUrl, type ListPage } from '../lib/listPage';
 import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -103,7 +104,7 @@ interface Props {
   /** Selection-anchored comments (#73): called with the anchor draft
    * when the user asks to comment on the current selection. Providing
    * it enables the selection button + anchor highlights. */
-  onRequestCommentAnchor?: (anchor: TextAnchor) => void;
+  onRequestCommentAnchor?: (anchor: TextAnchor, highlight?: boolean) => void;
   /** Highlight click: open this thread in the comments panel. */
   onOpenCommentThread?: (threadId: string) => void;
   /** Bump to refetch anchored threads (panel mutations). */
@@ -115,6 +116,7 @@ interface Props {
 }
 
 interface AnchoredThread {
+  highlight?: boolean;
   threadId: string;
   resolved: boolean;
   anchor: TextAnchor;
@@ -674,7 +676,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
   const anchorsEnabled = !isLatex && onRequestCommentAnchor !== undefined;
   const [anchoredThreads, setAnchoredThreads] = useState<AnchoredThread[]>([]);
   const [selectionDraft, setSelectionDraft] = useState<{
-    anchor: TextAnchor; x: number; y: number; source: 'editor' | 'preview';
+    highlight: TextAnchor | null; anchor: TextAnchor; x: number; y: number; source: 'editor' | 'preview';
   } | null>(null);
   const anchorCallbacksRef = useRef({ onRequestCommentAnchor, onOpenCommentThread });
   anchorCallbacksRef.current = { onRequestCommentAnchor, onOpenCommentThread };
@@ -706,13 +708,29 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
     return () => { active = false; };
   }, [anchorsEnabled, padId, commentsVersion]);
 
+  const [highlights, setHighlights] = useState<AnchoredThread[]>([]);
+  useEffect(() => {
+    setHighlights([]);
+    if (!anchorsEnabled) return;
+    let active = true;
+    apiFetch(`/api/pad/${padId}/highlights`)
+      .then(async r => r.ok ? r.json() : [])
+      .then((rows: Highlight[]) => {
+        if (active) setHighlights(rows.map(anchor => ({
+          anchor, threadId: anchor.id, highlight: true, resolved: false,
+        })));
+      })
+      .catch(() => { if (active) setHighlights([]); });
+    return () => { active = false; };
+  }, [anchorsEnabled, padId, commentsVersion]);
+
   const resolvedAnchors = useMemo<Array<{
     thread: AnchoredThread; resolution: AnchorResolution;
   }>>(
-    () => anchoredThreads.map(thread => ({
-      thread, resolution: resolveAnchor(content, thread.anchor),
+    () => [...anchoredThreads, ...highlights].map(thread => ({
+      thread, resolution: (thread.highlight ? locateHighlight : resolveAnchor)(content, thread.anchor),
     })),
-    [anchoredThreads, content],
+    [anchoredThreads, highlights, content],
   );
   const resolvedAnchorsRef = useRef(resolvedAnchors);
   resolvedAnchorsRef.current = resolvedAnchors;
@@ -1459,12 +1477,17 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       mark.replaceWith(...Array.from(mark.childNodes));
     });
     el.normalize();
+    const renderedText = highlights.length ? el.textContent ?? '' : '';
     for (const { thread, resolution } of resolvedAnchors) {
       if (thread.resolved || resolution.status === 'orphan') continue;
-      const needle = plainQuote(thread.anchor.quote);
+      const needle = thread.highlight ? thread.anchor.quote : plainQuote(thread.anchor.quote);
+      // Render only literal, unique single-node passages. Markdown can
+      // collapse distinct source spans to identical rendered words.
+      if (thread.highlight && (!previewHighlight(content, needle)
+        || !previewHighlight(renderedText, needle))) continue;
       if (!needle) continue;
       const pattern = new RegExp(
-        needle.split(' ').map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'),
+        (thread.highlight ? [needle] : needle.split(' ')).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'),
       );
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
         acceptNode: (node) => {
@@ -1490,6 +1513,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       const mark = document.createElement('mark');
       mark.className = 'alcove-comment-anchor';
       mark.dataset.threadId = thread.threadId;
+      if (thread.highlight) mark.dataset.highlight = 'true';
       mark.tabIndex = 0;
       mark.setAttribute('role', 'button');
       mark.setAttribute('aria-label', t('comments.anchorLocate'));
@@ -1502,7 +1526,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
         'mark.alcove-comment-anchor',
       ) as HTMLElement | null;
       if (mark?.dataset.threadId) {
-        anchorCallbacksRef.current.onOpenCommentThread?.(mark.dataset.threadId);
+        anchorCallbacksRef.current.onOpenCommentThread?.((mark.dataset.highlight ? 'highlight:' : '') + mark.dataset.threadId);
         return true;
       }
       return false;
@@ -1519,7 +1543,7 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       el.removeEventListener('click', onClick);
       el.removeEventListener('keydown', onKey);
     };
-  }, [renderedHtml, resolvedAnchors, viewMode, isLatex, t]);
+  }, [renderedHtml, resolvedAnchors, viewMode, isLatex, t, content, highlights]);
 
   // ── Selection in the rendered preview -> comment button ────────────
   useEffect(() => {
@@ -1540,8 +1564,10 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
       const rect = sel.getRangeAt(0).getBoundingClientRect();
       setSelectionDraft({
         anchor,
+        highlight: previewHighlight(el.textContent ?? '', sel.toString())
+          && previewHighlight(contentRef.current, sel.toString()),
         x: Math.max(8, Math.min(rect.left, window.innerWidth - 230)),
-        y: Math.max(8, rect.top - 42),
+        y: Math.max(8, rect.top - 62),
         source: 'preview',
       });
     };
@@ -2306,11 +2332,14 @@ ${exportHtml}
                     );
                     setSelectionDraft({
                       anchor,
+                      highlight: highlightSelection(model.getValue(),
+                        model.getOffsetAt(event.selection.getStartPosition()),
+                        model.getOffsetAt(event.selection.getEndPosition())),
                       x: Math.max(8, Math.min(
                         (editorRect?.left ?? 0) + (visible?.left ?? 16),
                         window.innerWidth - 230,
                       )),
-                      y: Math.max(8, (editorRect?.top ?? 0) + (visible?.top ?? 16) - 42),
+                      y: Math.max(8, (editorRect?.top ?? 0) + (visible?.top ?? 16) - 62),
                       source: 'editor',
                     });
                   });
@@ -2339,7 +2368,7 @@ ${exportHtml}
                         && offset <= (resolution as { end: number }).end,
                     );
                     if (hit) {
-                      anchorCallbacksRef.current.onOpenCommentThread?.(hit.thread.threadId);
+                      anchorCallbacksRef.current.onOpenCommentThread?.((hit.thread.highlight ? 'highlight:' : '') + hit.thread.threadId);
                     }
                   });
                 }
@@ -2487,19 +2516,18 @@ ${exportHtml}
       </div>
 
       {selectionDraft && anchorsEnabled && (
-        <button
-          type="button"
-          className="document-pad__comment-selection"
+        <div className="document-pad__comment-selection"
           style={{ left: selectionDraft.x, top: selectionDraft.y }}
-          onMouseDown={event => event.preventDefault()}
-          onClick={() => {
+          onMouseDown={event => event.preventDefault()}>
+          <button type="button" aria-label={t('comments.commentSelection')} onClick={() => {
             anchorCallbacksRef.current.onRequestCommentAnchor?.(selectionDraft.anchor);
             setSelectionDraft(null);
-          }}
-        >
-          <MessageSquare size={13} aria-hidden="true" />
-          {t('comments.commentSelection')}
-        </button>
+          }}><MessageSquare size={15} aria-hidden="true" /></button>
+          {selectionDraft.highlight && (!readOnly || padRole?.role === 'commenter') && <button type="button" onClick={() => {
+            if (selectionDraft.highlight) anchorCallbacksRef.current.onRequestCommentAnchor?.(selectionDraft.highlight, true);
+            setSelectionDraft(null);
+          }}>{t('highlights.add')}</button>}
+        </div>
       )}
       <Dialog open={clipOpen} onClose={() => setClipOpen(false)} title={t('editor.clipTitle')}>
         <Input label={t('editor.clipPrompt')} value={clipValue} onChange={e => setClipValue(e.target.value)} placeholder="https://…" autoFocus />
