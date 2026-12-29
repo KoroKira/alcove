@@ -1398,3 +1398,56 @@ async def search_exact(
         )
     except ApplicationError as error:
         raise _http_error(error) from error
+
+
+@v1_router.get(
+    "/folders/export.zip", response_class=Response,
+    responses={200: {"content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}}},
+)
+async def export_folder_zip(
+    folder: str = Query(..., min_length=1, max_length=80),
+    include_trash: bool = False,
+    include_versions: bool = False,
+    user: Principal = Depends(require_v1_scope("pads:read")),
+    session: AsyncSession = Depends(get_session),
+):
+    """Export up to 500 owned pads in one folder, without account settings."""
+    from pathlib import Path
+
+    from starlette.concurrency import run_in_threadpool
+    from starlette.responses import FileResponse
+
+    from application.folder_export import build_folder_export
+    from routers.pad_router import _export_gate, _export_tempfile
+
+    if not _export_gate.try_acquire():
+        raise HTTPException(429, "Export already in progress", headers={"Retry-After": "60"})
+    path = None
+
+    def cleanup():
+        try:
+            if path:
+                Path(path).unlink(missing_ok=True)
+        finally:
+            _export_gate.release()
+
+    class FolderArchive(FileResponse):
+        async def __call__(self, scope, receive, send):
+            try:
+                await super().__call__(scope, receive, send)
+            finally:
+                cleanup()
+
+    try:
+        fileobj, path = await run_in_threadpool(_export_tempfile)
+        with fileobj:
+            await build_folder_export(session, user, fileobj, folder=folder,
+                                      include_trash=include_trash, include_versions=include_versions)
+        return FolderArchive(path, filename="alcove-folder.zip", media_type="application/zip",
+                             headers={"Cache-Control": "no-store"})
+    except ApplicationError as error:
+        cleanup()
+        raise _http_error(error) from error
+    except BaseException:
+        cleanup()
+        raise

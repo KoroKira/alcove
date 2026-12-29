@@ -2624,6 +2624,72 @@
           }
         }
       }
+    },
+    "/api/v1/folders/export.zip": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Export Folder Zip",
+        "description": "Export up to 500 owned pads in one folder, without account settings.",
+        "operationId": "export_folder_zip_api_v1_folders_export_zip_get",
+        "parameters": [
+          {
+            "name": "folder",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "title": "Folder"
+            }
+          },
+          {
+            "name": "include_trash",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Trash"
+            }
+          },
+          {
+            "name": "include_versions",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Versions"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

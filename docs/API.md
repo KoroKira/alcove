@@ -276,6 +276,7 @@ document fails CI. `session` means interactive browser session only
 | GET | `/api/v1/pads/{pad_id}/my-role` | `pads:read` |
 | POST | `/api/v1/folders/rename` | `pads:write` |
 | POST | `/api/v1/folders/delete` | `pads:write` |
+| GET | `/api/v1/folders/export.zip` | `pads:read` |
 | GET | `/api/v1/folders/{folder}/members` | `pads:share` |
 | PUT | `/api/v1/folders/{folder}/members/{user_id}` | `pads:share` |
 | POST | `/api/v1/folders/{folder}/members/by-identity` | `pads:share` |
@@ -1052,3 +1053,24 @@ Limits are 1–500 characters (200 for regex), 1,000 pads and 64 MiB of UTF-8
 including titles. Python regex screening rejects nested repeats, backreferences
 and lookaround but cannot predict all costly patterns. Isolated regex counting
 has a five-second deadline (`regex_timeout`). Refusals return 422, never partial counts.
+
+### GET /api/v1/folders/export.zip — folder ZIP export
+
+`GET /api/v1/folders/export.zip?folder=Audit&include_trash=false&include_versions=false`
+requires `pads:read`. Only the caller’s own pads in that exact folder are included,
+never incoming shares. Unknown folders return 404. Registered empty folders yield
+a valid empty archive. Workspace-bound keys only see owned pads in that workspace.
+Since the folder registry is account-wide, bound keys need an owned pad there
+(even a trashed one) to establish the folder’s existence.
+
+Unlike the account export, trash is off by default. Opt in for `trash/`.
+History is also off by default. Opting in adds `versions/<pad-id>/<version-id>.json`
+with snapshot data, author and reason, potentially including pre-anonymisation text.
+The `alcove.export/v2` manifest records folder scope, options, counts, pads,
+attachments and, when requested, versions. Standard Markdown, LaTeX, Excalidraw
+and `.pad.json` files carry untrusted user data. No user profile, access lists,
+members or credential records are exported. Content itself is not redacted.
+
+The limit is 500 selected pads (422 above it). Downloads share the account
+export slot per worker (429 when busy). The `folder.exported` audit event records
+folder, options and counts without content.
