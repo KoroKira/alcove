@@ -55,6 +55,25 @@
         }
       }
     },
+    "/api/v1/browsing-index": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Browsing Index",
+        "operationId": "browsing_index_api_v1_browsing_index_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pads": {
       "get": {
         "tags": [
@@ -2278,7 +2297,7 @@
           "v1"
         ],
         "summary": "Capture",
-        "description": "Zero-friction capture for the extension, bookmarklet page and PWA\nshare target. A ``capture:write`` token can create captured pads,\nlist destination titles and append clips to a chosen document pad \u2014\nnothing else (no content read, edit, share or delete); a browser\nsession works too (the /capture page).",
+        "description": "Zero-friction capture for the extension, bookmarklet page and PWA\nshare target. A ``capture:write`` token can create captured pads,\nlist destination titles and append clips to a chosen document pad —\nnothing else (no content read, edit, share or delete); a browser\nsession works too (the /capture page).",
         "operationId": "capture_api_v1_capture_post",
         "parameters": [
           {

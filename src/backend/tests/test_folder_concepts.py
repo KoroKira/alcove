@@ -78,12 +78,12 @@ def test_folder_concepts_migration_upgrade_downgrade_roundtrip():
     from sqlalchemy import create_engine, inspect, text as sa_text
 
     path = (Path(__file__).resolve().parents[1] / "migrations" / "versions"
-            / "f470c0ffee026_folder_concepts.py")
+            / "f471c0ffee027_folder_concepts.py")
     spec = importlib.util.spec_from_file_location("mig_f470", path)
     mig = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mig)
-    assert mig.revision == "f470c0ffee026"
-    assert mig.down_revision == "f469c0ffee025"
+    assert mig.revision == "f471c0ffee027"
+    assert mig.down_revision == "f470c0ffee026"
 
     engine = create_engine("sqlite://")
     with engine.begin() as conn:

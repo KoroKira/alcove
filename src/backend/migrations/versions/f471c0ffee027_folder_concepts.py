@@ -1,7 +1,7 @@
 """Per-folder concept-graph opt-in + concept hides (#498).
 
-Revision ID: f470c0ffee026
-Revises: f469c0ffee025
+Revision ID: f471c0ffee027
+Revises: f470c0ffee026
 
 2026-12-29, Gitea #498. The library-wide content concepts (#341/#343)
 get a per-folder opt-in gate: ``folder_concept_settings`` is one row
@@ -24,8 +24,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-revision: str = "f470c0ffee026"
-down_revision: Union[str, Sequence[str], None] = "f469c0ffee025"
+revision: str = "f471c0ffee027"
+down_revision: Union[str, Sequence[str], None] = "f470c0ffee026"
 branch_labels = None
 depends_on = None
 

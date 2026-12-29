@@ -1,7 +1,7 @@
 """Folder compilation versions (#500).
 
-Revision ID: f470c0ffee026
-Revises: f469c0ffee025
+Revision ID: f472c0ffee028
+Revises: f471c0ffee027
 
 2026-12-29 folder-compiler lot. One append-only table, keyed by
 (owner_id, folder): a regeneration inserts the next version per
@@ -17,8 +17,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-revision: str = "f470c0ffee026"
-down_revision: Union[str, Sequence[str], None] = "f469c0ffee025"
+revision: str = "f472c0ffee028"
+down_revision: Union[str, Sequence[str], None] = "f471c0ffee027"
 branch_labels = None
 depends_on = None
 

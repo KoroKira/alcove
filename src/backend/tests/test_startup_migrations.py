@@ -79,14 +79,14 @@ def test_d62_migration_chains_on_c62_and_covers_drift_tables():
         assert f"ix_pad_ws_{table}_created_at" in index_names
 
 
-def test_single_migration_head_is_f470c():
+def test_single_migration_head_is_f501c():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
     config = Config(str(BACKEND / "alembic.ini"))
     config.set_main_option("script_location", str(BACKEND / "migrations"))
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["f470c0ffee026"]  # quiz multi-format (#496) chainee sur f469c cited summaries (#489)
+    assert script.get_heads() == ["f501c0ffee501"]  # P2: quiz f470 -> concepts f471 -> compilations f472 -> inbox f501, chainees sur f469c
 
 
 @pytest.mark.integration
