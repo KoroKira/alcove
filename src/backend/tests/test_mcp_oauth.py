@@ -156,6 +156,7 @@ def test_oauth_read_catalog_and_write_denial(configured, monkeypatch):
     response = api.post("/mcp", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     tools = response.json()["result"]["tools"]
     assert {item["name"] for item in tools} == {
+        "count_exact_occurrences",
         "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview",
         "review_queue", "similar_pads", "daily_digest", "read_pad_comments",
         "list_workspaces", "check_proposal", "list_pad_versions",

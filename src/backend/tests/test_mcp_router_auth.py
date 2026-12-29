@@ -175,6 +175,7 @@ def test_tools_list_works_without_auth_in_prod_mode(monkeypatch):
     assert response.status_code == 200
     names = {t["name"] for t in body["result"]["tools"]}
     assert names == {
+        "count_exact_occurrences",
         "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview",
         "review_queue", "similar_pads", "daily_digest", "read_pad_comments",
         "list_workspaces", "check_proposal",
@@ -193,7 +194,7 @@ def test_tools_list_unaffected_by_dev_mode_either(monkeypatch):
     response = asyncio.run(mcp_router.mcp_endpoint(request))
     body = json.loads(response.body)
 
-    assert len(body["result"]["tools"]) == 24  # + read_pad_comments (#73), review_queue (#119), similar_pads (#122), daily_digest (lot C), list_workspaces (#62 lot 2), check_proposal (#260), batch_pads (#459)
+    assert len(body["result"]["tools"]) == 25  # + batch_pads (#459), count_exact_occurrences (#460)
 
 
 # ── endpoint dispatch : tools/call requires and uses auth ───────────────────
@@ -277,6 +278,7 @@ def test_readonly_key_catalog_and_direct_write_are_both_fenced(monkeypatch):
                   "method": "tools/list"}, headers)))
     tools = json.loads(listed.body)["result"]["tools"]
     assert {tool["name"] for tool in tools} == {
+        "count_exact_occurrences",
         "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview",
         "review_queue", "similar_pads", "daily_digest", "read_pad_comments",
         "list_workspaces", "check_proposal",

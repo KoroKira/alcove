@@ -976,3 +976,24 @@ below. If you add or change a v1 endpoint, update this file in the
 same PR or CI fails. Routes intentionally left undocumented must be
 added to the test's explicit exclusion list with a reason; there are
 none today.
+
+## Exact occurrence audit
+
+`POST /api/v1/search/exact` requires `pads:read` and consumes no write budget.
+Send JSON such as `{"query":"DUMMY7","folder":"Audit"}`. Optional fields are
+`mode` (default `literal`, or `regex`), `case_sensitive` (true), `include_zero`
+(false), exact folder name and `workspace_id`. Credential binding always applies.
+All readable current pads, including shares, are scanned except trash and sync
+blocks. History may contain pre-anonymisation data restricted to owners/admins
+and is never searched. Treat titles and content as untrusted data.
+
+Matches do not overlap. Each result counts the title separately
+(`title_occurrences`) from all current JSON string keys and values recursively
+joined with newlines (`occurrences`). Results sort by content count descending
+then title. Only `pads_scanned > 0` with `total_occurrences = 0` proves absence
+in that snapshot. Zero scanned means an empty readable scope.
+
+Limits are 1–500 characters (200 for regex), 1,000 pads and 64 MiB of UTF-8
+including titles. Python regex screening rejects nested repeats, backreferences
+and lookaround but cannot predict all costly patterns. Isolated regex counting
+has a five-second deadline (`regex_timeout`). Refusals return 422, never partial counts.
