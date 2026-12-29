@@ -66,6 +66,7 @@ export const IDENTICAL_TO_EN_ALLOWLIST = {
   Date: ['fr'], Description: ['fr'], Desktop: ['de'], Destination: ['fr'],
   Details: ['de'], Diff: ['fr', 'de', 'es'], Document: ['fr'],
   Documents: ['fr'], 'Error {{status}}': ['es'], 'Error: {{message}}': ['es'],
+  'Error: {{error}}': ['es'],
   '✗ Error': ['es'], Expert: ['fr'], Flashcards: ['fr'],
   '{{count}} flashcards': ['fr'], '{{count}} flashcard(s)': ['fr'],
   Focus: ['fr'], Graph: ['de'], Important: ['fr'], Interface: ['fr'],

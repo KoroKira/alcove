@@ -786,6 +786,30 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
     "MCP OAuth is not enabled": {"fr": "OAuth MCP n'est pas activé", "es": "OAuth de MCP no está activado"},
     "Donnez un nom au webhook.": {"en": "Give the webhook a name.", "es": "Ponle un nombre al webhook."},
     "Webhook introuvable.": {"en": "Webhook not found.", "es": "Webhook no encontrado."},
+    # Followed sources (#506)
+    "Source introuvable.": {"en": "Source not found.", "es": "Fuente no encontrada."},
+    "Entrée introuvable.": {"en": "Entry not found.", "es": "Entrada no encontrada."},
+    "Compte introuvable.": {"en": "Account not found.", "es": "Cuenta no encontrada."},
+    "Activez la source avant de la vérifier.": {
+        "en": "Enable the source before checking it.",
+        "es": "Activa la fuente antes de comprobarla.",
+    },
+    "url doit être une URL http(s).": {
+        "en": "url must be an http(s) URL.",
+        "es": "url debe ser una URL http(s).",
+    },
+    "Cette entrée a déjà été capturée.": {
+        "en": "This entry has already been captured.",
+        "es": "Esta entrada ya ha sido capturada.",
+    },
+    "Cette entrée est un doublon : elle existe déjà dans votre bibliothèque.": {
+        "en": "This entry is a duplicate: it already exists in your library.",
+        "es": "Esta entrada es un duplicado: ya existe en tu biblioteca.",
+    },
+    "Cette entrée n'a pas de lien capturable.": {
+        "en": "This entry has no capturable link.",
+        "es": "Esta entrada no tiene un enlace capturable.",
+    },
     "Format inconnu (json ou csv).": {
         "en": "Unknown format (json or csv).",
         "es": "Formato desconocido (json o csv).",
@@ -1120,6 +1144,22 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
     (re.compile(r"(?s)^Limite de (.+) webhooks atteinte : supprimez-en un d'abord\.$"), {
         "en": r"Limit of \g<1> webhooks reached: delete one first.",
         "es": r"Límite de \g<1> webhooks alcanzado: elimina uno primero.",
+    }),
+    (re.compile(r"(?s)^Limite de (.+) sources atteinte : supprimez-en une d'abord\.$"), {
+        "en": r"Limit of \g<1> sources reached: delete one first.",
+        "es": r"Límite de \g<1> fuentes alcanzado: elimina una primero.",
+    }),
+    (re.compile(
+        r"(?s)^url doit être une URL http\(s\) non vide \(max (.+) caractères\)\.$"
+    ), {
+        "en": r"url must be a non-empty http(s) URL (max \g<1> characters).",
+        "es": r"url debe ser una URL http(s) no vacía (máx. \g<1> caracteres).",
+    }),
+    (re.compile(
+        r"(?s)^Vérification manuelle trop récente, réessayez dans (.+) s\.$"
+    ), {
+        "en": r"Manual check too recent, try again in \g<1> s.",
+        "es": r"Comprobación manual demasiado reciente, vuelve a intentarlo en \g<1> s.",
     }),
     (re.compile(r"(?s)^Ollama indisponible: (.+)$"), {
         "en": r"Ollama unavailable: \g<1>",

@@ -590,3 +590,102 @@ async def test_stranger_and_non_owner_see_and_change_nothing(integration_session
     # The owner's item is provably untouched by the stranger's attempts.
     owner_inbox = await list_inbox(integration_session, Principal(id=owner), limit=50)
     assert pads["a"]["id"] in {item["pad_id"] for item in owner_inbox["items"]}
+
+
+# ── Integration: followed sources (#506) land here too ─────────────────
+#
+# A source entry is never written by writing to PadStore directly: it
+# only ever reaches this inbox through application.source_feeds's own
+# capture_entry (the owner's "Capturer" gesture), the same path the
+# digest screen uses. pending_proposals (not list_inbox/PadStore) is
+# what surfaces it before that gesture -- real Postgres, since this
+# feature's own in-memory SQLite fixture stands PadStore up with only
+# the few columns the dedupe lookup reads.
+
+async def _followed_source_entry(session, owner, *, status="new"):
+    from database.models.source_feed_model import SourceEntryStore, SourceFeedStore
+
+    source = SourceFeedStore(
+        id=uuid4(), owner_id=owner, url="https://example.test/feed.xml",
+        label="Flux de test", enabled=True,
+    )
+    session.add(source)
+    await session.flush()
+    entry = SourceEntryStore(
+        id=uuid4(), source_id=source.id, owner_id=owner, guid="entry-1",
+        title="Article suivi", canonical_url="https://example.test/a",
+        status=status,
+    )
+    session.add(entry)
+    await session.commit()
+    return source, entry
+
+
+@pytest.mark.integration
+async def test_source_entry_is_a_pending_proposal_until_captured_then_lands_in_the_real_inbox(
+    integration_session,
+):
+    from application.capture_inbox import list_inbox
+    from application.source_feeds import capture_entry, pending_proposals
+
+    owner = await _user(integration_session, "sources-owner")
+    principal = Principal(id=owner)
+    _source, entry = await _followed_source_entry(integration_session, owner)
+
+    # Before any gesture: a proposal to validate, not a pad.
+    proposals = await pending_proposals(integration_session, principal)
+    assert [p["id"] for p in proposals] == [str(entry.id)]
+    assert proposals[0]["canonical_url"] == "https://example.test/a"
+    before = await list_inbox(integration_session, principal, limit=50)
+    assert before["items"] == []
+
+    # "Capturer": the explicit gesture, same function the digest screen
+    # and the merged inbox view both call.
+    result = await capture_entry(integration_session, principal, entry.id)
+    pad_id = result["pad"]["id"]
+
+    # It leaves the proposal slice and becomes a real, triaged-pending
+    # inbox item like any other capture, including its own suggestion.
+    assert await pending_proposals(integration_session, principal) == []
+    after = await list_inbox(integration_session, principal, limit=50)
+    assert {item["pad_id"] for item in after["items"]} == {pad_id}
+
+    # A second "Capturer" (e.g. a stale digest/inbox page) never makes
+    # a second pad.
+    from application.errors import ConflictError
+
+    with pytest.raises(ConflictError):
+        await capture_entry(integration_session, principal, entry.id)
+    after_retry = await list_inbox(integration_session, principal, limit=50)
+    assert len(after_retry["items"]) == 1
+
+
+@pytest.mark.integration
+async def test_source_entry_proposal_never_leaks_to_a_stranger(integration_session):
+    from application.source_feeds import pending_proposals
+
+    owner = await _user(integration_session, "sources-owner-2")
+    stranger = await _user(integration_session, "sources-stranger")
+    await _followed_source_entry(integration_session, owner)
+
+    assert await pending_proposals(integration_session, Principal(id=stranger)) == []
+    assert len(await pending_proposals(integration_session, Principal(id=owner))) == 1
+
+
+@pytest.mark.integration
+async def test_deleting_the_source_never_touches_the_already_captured_pad_or_inbox_item(
+    integration_session,
+):
+    from application.capture_inbox import list_inbox
+    from application.source_feeds import capture_entry, delete_source
+
+    owner = await _user(integration_session, "sources-owner-3")
+    principal = Principal(id=owner)
+    source, entry = await _followed_source_entry(integration_session, owner)
+    result = await capture_entry(integration_session, principal, entry.id)
+    pad_id = result["pad"]["id"]
+
+    await delete_source(integration_session, principal, source.id)
+
+    inbox = await list_inbox(integration_session, principal, limit=50)
+    assert pad_id in {item["pad_id"] for item in inbox["items"]}
