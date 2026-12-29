@@ -77,6 +77,7 @@ const SmartResearch = lazyWithRetry(() => import('./ui/SmartResearch'), 'SmartRe
 const FlashcardStudio = lazyWithRetry(() => import('./ui/FlashcardStudio'), 'FlashcardStudio');
 const ReviewDashboard = lazyWithRetry(() => import('./ui/ReviewDashboard'), 'ReviewDashboard');
 const LibraryHealth = lazyWithRetry(() => import('./ui/LibraryHealth'), 'LibraryHealth');
+const TagControl = lazyWithRetry(() => import('./ui/TagControl'), 'TagControl');
 const shouldShowOnboarding = () => !localStorage.getItem('alcove_onboarded');
 const Onboarding = lazyWithRetry(() => import('./ui/Onboarding'), 'Onboarding');
 const UnifiedAddModal = lazyWithRetry(() => import('./ui/UnifiedAddModal'), 'UnifiedAddModal');
@@ -284,6 +285,7 @@ function AppInner() {
   const [flashcardStudioOpen, setFlashcardStudioOpen] = useState(false);
   const [reviewDashboardOpen, setReviewDashboardOpen] = useState(false);
   const [libraryHealthOpen, setLibraryHealthOpen] = useState(false);
+  const [tagControlOpen, setTagControlOpen] = useState(false);
   const [unifiedAddOpen, setUnifiedAddOpen] = useState(false);
   const [currentThemeId, setCurrentThemeId] = useState(() => loadSavedTheme().id ?? DEFAULT_THEME_ID);
   const activeTheme = resolveTheme(currentThemeId);
@@ -937,6 +939,7 @@ function AppInner() {
         onFlashcardStudio={() => setFlashcardStudioOpen(true)}
         onReviewDashboard={() => setReviewDashboardOpen(true)}
         onLibraryHealth={() => setLibraryHealthOpen(true)}
+        onTagControl={() => setTagControlOpen(true)}
         onNewLatex={() => createNewLatex()}
       />}
 
@@ -1456,6 +1459,13 @@ function AppInner() {
         <Suspense fallback={null}><LibraryHealth
           onClose={() => setLibraryHealthOpen(false)}
           onSelectPad={selectPadAndCloseGlobalViews}
+        /></Suspense>
+      )}
+
+      {/* ── Tag control: counts, favorites, merge/move, rules (#491) ── */}
+      {tagControlOpen && (
+        <Suspense fallback={null}><TagControl
+          onClose={() => setTagControlOpen(false)}
         /></Suspense>
       )}
 
