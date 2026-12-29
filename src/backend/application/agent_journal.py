@@ -43,13 +43,13 @@ SAFE_METADATA_KEYS = frozenset({
     # the delegate, never secret material or arguments.
     "parent_key_id", "delegate_key_id", "delegation_depth",
     "delegate_scopes", "delegate_expires_at", "revoked_via",
-    "cascade_count",
+    "cascade_count", "credential_id",
 })
 
 RESULTS = frozenset({"success", "error", "denied"})
 
 # Lifecycle actions recorded by a browser session about a credential.
-_LIFECYCLE_RESOURCE_TYPES = ("mcp_api_key", "api_token")
+_LIFECYCLE_RESOURCE_TYPES = ("mcp_api_key", "api_token", "capture_agent", "agent_write_proposal")
 
 
 def sanitize_metadata(metadata: Optional[dict[str, Any]]) -> dict[str, Any]:

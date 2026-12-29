@@ -188,11 +188,13 @@ async def _record_proposal_audit(
     if error_code:
         metadata["error_code"] = error_code[:80]
     # #501: a capture_agent-sourced proposal has no real api_tokens row,
-    # but is attributed the same way an api_token's is (token_id ->
-    # record_audit's api_token_id) so it reaches the owner's agent
-    # journal (filtered on a non-null credential id) like any other
-    # agent credential's activity, not just the generic audit log.
-    token_like = row.source in ("api_token", "capture_agent")
+    # so it must NOT be attributed via token_id (audit_events.api_token_id
+    # is a foreign key to api_tokens; PostgreSQL rejects the insert).
+    # Attribution rides in whitelisted metadata instead, and the journal
+    # condition includes agent_write_proposal/capture_agent resources.
+    if row.source == "capture_agent" and row.credential_id is not None:
+        metadata["credential_id"] = str(row.credential_id)
+    token_like = row.source == "api_token"
     await record_audit(
         session,
         Principal(
