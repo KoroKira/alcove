@@ -166,6 +166,7 @@ async def test_batch_conflict_is_isolated_no_orphan_snapshot(integration_session
     principal = Principal(id=owner, auth_type="api_token",
                           scopes=frozenset({"pads:write"}))
     stale_expected = stale_pad.updated_at
+    stale_id, ok_id = str(stale_pad.id), str(ok_pad.id)
 
     # Move the first pad on so its expected_updated_at is now wrong.
     await batch_pads(integration_session, principal, [
@@ -181,13 +182,15 @@ async def test_batch_conflict_is_isolated_no_orphan_snapshot(integration_session
          "expected_updated_at": ok_pad.updated_at.isoformat(),
          "display_name": "Second"},
     ])
+    # Capture ids before asserting: the conflicted item rolls back,
+    # which expires ORM attributes on the shared test session.
     by_pad_id = {r["pad_id"]: r for r in result["results"]}
-    assert by_pad_id[str(stale_pad.id)]["status"] == "conflict"
-    assert by_pad_id[str(ok_pad.id)]["status"] == "success"
+    assert by_pad_id[stale_id]["status"] == "conflict"
+    assert by_pad_id[ok_id]["status"] == "success"
     assert result["summary"]["conflicts"] == 1 and result["summary"]["succeeded"] == 1
 
     rows = (await integration_session.execute(
-        select(PadVersion).where(PadVersion.pad_id == stale_pad.id))).scalars().all()
+        select(PadVersion).where(PadVersion.pad_id == stale_id))).scalars().all()
     assert rows == []  # the lost replace never snapshotted anything
 
 
@@ -315,7 +318,7 @@ async def test_batch_pads_api_proposal_executor_replays(integration_session):
     pad = await _pad(integration_session, owner, "Approved")
     row = SimpleNamespace(
         source="api_token", owner_id=owner, scopes=["pads:write"],
-        credential_id=uuid4(), workspace_id=None, credential_name="Token",
+        credential_id=None, workspace_id=None,  # audit FK: no fake token row credential_name="Token",
         operation="batch_pads",
         arguments={
             "operations": [{"op": "archive", "pad_id": str(pad.id),

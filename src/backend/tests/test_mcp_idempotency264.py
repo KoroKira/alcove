@@ -95,7 +95,7 @@ def mcp_dispatch(integration_engine, monkeypatch):
     async def resolve(_request):
         return holder["principal"]
 
-    async def no_budget(_principal, _name, _rpc_id):
+    async def no_budget(_principal, _name, _rpc_id, _arguments=None):
         holder["budget_calls"] += 1
         return None
 
