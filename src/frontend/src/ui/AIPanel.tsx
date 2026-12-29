@@ -12,8 +12,12 @@ import {
 } from '../lib/aiPrompts';
 import QuizModal from './QuizModal';
 import { ChatFilters } from './ChatFilters';
+import { AnswerScopePicker } from './AnswerScopePicker';
 import { saveChatPad } from '../lib/saveChatPad';
-import { type ChatScope, indexAll, indexPad, agenticRagChat } from '../lib/rag';
+import {
+  type AnswerScope, type ChatScope, indexAll, indexPad, agenticRagChat,
+  renderWebAnswerMarkdown, webSourcedAnswer,
+} from '../lib/rag';
 import { Message, filterThinkBlocks, renderChatContent, newAiProvenance, serializeMessageForPersistence, aiProvenanceMarkdown, aiOutputProvenanceMarkdown, type AiProvenance } from '../lib/chatTypes';
 import { markMessageReviewed } from '../lib/aiReview';
 import { getActivePersona } from '../lib/personas';
@@ -105,6 +109,8 @@ export default function AIPanel({
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [filters, setFilters] = useState<ChatScope>({});
+  const [answerScope, setAnswerScope] = useState<AnswerScope>('base');
+  const [webUrls, setWebUrls] = useState<string[]>([]);
   const [streaming, setStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -611,7 +617,7 @@ export default function AIPanel({
     const persona = getActivePersona();
     const provenance = {
       ...newAiProvenance(model), ...(scope ? { filters } : {}),
-      personaId: persona.id, personaName: persona.name,
+      personaId: persona.id, personaName: persona.name, answerScope,
     };
     setRagMessages(prev => [...prev, {
       role: 'assistant', content: '', sources: [], subqueries: [], followups: [], provenance,
@@ -629,7 +635,11 @@ export default function AIPanel({
       });
     };
 
+    // Tracks the accumulated content locally (the message starts empty)
+    // so the web section below can be appended without a stale read.
+    let answer = '';
     const coalescer = createChunkCoalescer((text) => {
+      answer += text;
       setRagMessages(prev => {
         const copy = [...prev];
         const last = copy[copy.length - 1];
@@ -639,20 +649,44 @@ export default function AIPanel({
       });
     });
     try {
-      await agenticRagChat(model, q, {
-        onSubqueries: (items) => patchLast({ subqueries: items }),
-        onSteps: (items) => patchLast({ steps: items }),
-        onSources: (items) => patchLast({ sources: items }),
-        onChunk: (chunk) => coalescer.push(chunk),
-        onFollowups: (items) => patchLast({ followups: items }),
-      }, { lang, ...(scope ? { scope } : {}), personaInstructions: persona.instructions });
-      coalescer.flushNow();
-      patchLast({ provenance: { ...provenance, generatedAt: new Date().toISOString() } });
+      if (answerScope !== 'web') {
+        await agenticRagChat(model, q, {
+          onSubqueries: (items) => patchLast({ subqueries: items }),
+          onSteps: (items) => patchLast({ steps: items }),
+          onSources: (items) => patchLast({ sources: items }),
+          onChunk: (chunk) => coalescer.push(chunk),
+          onFollowups: (items) => patchLast({ followups: items }),
+        }, { lang, ...(scope ? { scope } : {}), personaInstructions: persona.instructions });
+        coalescer.flushNow();
+      }
+
+      // Web periphery (#508): extractive, composed server-side, never
+      // routed through the model — kept as its own labelled section so
+      // it is never blended with the library's LLM-phrased answer above.
+      let webSources: { url: string; title?: string; accessedAt?: string }[] = [];
+      if (answerScope !== 'base') {
+        const webBlock = webUrls.length === 0
+          ? t('webSources.empty')
+          : await (async () => {
+            const result = await webSourcedAnswer(q, webUrls);
+            webSources = result.sources.map(s => ({ url: s.url, title: s.title, accessedAt: s.accessed_at }));
+            return renderWebAnswerMarkdown(result);
+          })();
+        answer += `${answer.trim() ? '\n\n---\n\n' : ''}## ${t('webSources.heading')}\n\n${webBlock}`;
+        patchLast({ content: answer });
+      }
+
+      patchLast({
+        provenance: {
+          ...provenance, generatedAt: new Date().toISOString(),
+          ...(webSources.length ? { webSources } : {}),
+        },
+      });
     } catch (e) {
       coalescer.flushNow();
       patchLast({ content: e instanceof Error ? e.message : t('ai.error'), provenance: undefined });
     } finally { setRagStreaming(false); }
-  }, [ragQuery, ragStreaming, model, lang, t, filters]);
+  }, [ragQuery, ragStreaming, model, lang, t, filters, answerScope, webUrls]);
 
   const ragSendRef = useRef(handleRagSend);
   ragSendRef.current = handleRagSend;
@@ -1154,6 +1188,7 @@ export default function AIPanel({
                 <div ref={ragBottomRef} />
               </div>
 
+              <AnswerScopePicker scope={answerScope} onScopeChange={setAnswerScope} urls={webUrls} onUrlsChange={setWebUrls} />
               <ChatFilters value={filters} change={setFilters} />
               {/* RAG input */}
               <div className="ai-panel__input-area">

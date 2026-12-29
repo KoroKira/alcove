@@ -11,7 +11,8 @@
  */
 
 import { getOllamaUrl, streamLocalOllamaChat, oneShotLocalOllama } from '../hooks/useOllama';
-import { apiFetch, type ApiSourcedAnswer } from '../api/client';
+import { apiFetch, type ApiSourcedAnswer, type ApiWebSourcedAnswer } from '../api/client';
+import i18n from '../i18n';
 
 export const EMBED_MODEL_DEFAULT = 'nomic-embed-text';
 const CHUNK_SIZE = 400;      // words
@@ -489,6 +490,58 @@ async function filteredSources(question: string, filters: ChatScope, signal?: Ab
     pad_name: [c.pad_name, c.attachment_name, c.page ? 'p. ' + c.page : c.section].filter(Boolean).join(' · '),
     timestamp_seconds: null, timestamp_label: null,
   }));
+}
+
+// ── Web-sourced answers (#508) ──────────────────────────────────────────────
+//
+// Deliberately NOT routed through the LLM-phrased flow above: the answer is
+// extractive (server-composed citations, no generated prose), exactly like
+// the library's /search/answer (#467). That keeps the web periphery fully
+// deterministic and never blended with the library's LLM-phrased answer —
+// the two are always rendered as separate, clearly labelled sections.
+
+/** Answer periphery selector (#508): which source(s) produced this turn's
+ * answer. "base" is the pre-#508 behaviour (library, #467/#492 unchanged);
+ * "web" and "both" add the explicit-URL extractive answer below. */
+export type AnswerScope = 'base' | 'web' | 'both';
+
+export const WEB_SOURCES_MAX_URLS = 5;
+
+export async function webSourcedAnswer(
+  question: string, urls: string[], signal?: AbortSignal,
+): Promise<ApiWebSourcedAnswer> {
+  const response = await apiFetch('/api/pad/search/web-answer', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, urls: urls.slice(0, WEB_SOURCES_MAX_URLS) }),
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) throw new Error(`Web chat retrieval (${response.status})`);
+  return response.json();
+}
+
+function formatAccessedAt(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+/** Render the web periphery's answer as a standalone markdown block: a
+ * refusal when no fetched passage was relevant, otherwise one entry per
+ * citation with a clickable title/link, the consultation date and the
+ * verbatim excerpt — never prose, so nothing here can assert more than
+ * what was literally fetched. */
+export function renderWebAnswerMarkdown(result: ApiWebSourcedAnswer): string {
+  if (result.status !== 'ok' || result.citations.length === 0) {
+    return i18n.t('webSources.refusal');
+  }
+  return result.citations
+    .map(c => {
+      const title = (c.title || c.url).replace(/[[\]]/g, '\\$&');
+      const when = i18n.t('webSources.accessedOn', { date: formatAccessedAt(c.accessed_at) });
+      return `${c.n}. [${title}](${c.url}) — ${when}\n   > ${c.excerpt.replace(/\n/g, ' ')}`;
+    })
+    .join('\n\n');
 }
 
 export async function agenticRagChat(

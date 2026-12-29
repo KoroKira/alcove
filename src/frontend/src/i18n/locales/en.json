@@ -2868,6 +2868,24 @@
     "open": "Open pad",
     "retry": "Save failed · Retry"
   },
+  "answerScope": {
+    "legend": "Answer scope",
+    "base": "Library",
+    "web": "Web (URLs)",
+    "both": "Library + Web"
+  },
+  "webSources": {
+    "legend": "Web sources",
+    "label": "URLs (5 max)",
+    "placeholder": "One URL per line, https:// or http://",
+    "hint": "Public pages only, fetched server-side — no key, no account.",
+    "max": "5 URLs max; extra ones are ignored.",
+    "refusal": "None of the supplied pages contain a passage relevant to this question.",
+    "accessedOn": "accessed {{date}}",
+    "heading": "Web sources",
+    "empty": "No URL supplied for the web scope.",
+    "invalidUrl": "Ignored (not an http/https URL): {{url}}"
+  },
   "consolidation": {
     "title": "Review duplicates",
     "all": "Other duplicates and groups",

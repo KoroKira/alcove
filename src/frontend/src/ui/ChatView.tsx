@@ -17,8 +17,11 @@ import { useTranslation } from 'react-i18next';
 import { X, Plus, MessageSquare, Trash2, Pencil, Search } from 'lucide-react';
 import { useOllamaModels, isEmbeddingModel, pickChatModel } from '../hooks/useOllama';
 import { ChatFilters } from './ChatFilters';
+import { AnswerScopePicker } from './AnswerScopePicker';
 import { saveChatPad } from '../lib/saveChatPad';
-import { type ChatScope, agenticRagChat } from '../lib/rag';
+import {
+  type AnswerScope, type ChatScope, agenticRagChat, renderWebAnswerMarkdown, webSourcedAnswer,
+} from '../lib/rag';
 import { Message, newAiProvenance, serializeMessageForPersistence } from '../lib/chatTypes';
 import { markMessageReviewed } from '../lib/aiReview';
 import { compareText, textValue } from '../lib/textValue';
@@ -95,6 +98,8 @@ export default function ChatView({ onClose }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<ChatScope>({});
+  const [answerScope, setAnswerScope] = useState<AnswerScope>('base');
+  const [webUrls, setWebUrls] = useState<string[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [historyFilter, setHistoryFilter] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -240,7 +245,7 @@ export default function ChatView({ onClose }: Props) {
     const persona = getActivePersona();
     const provenance = {
       ...newAiProvenance(model), ...(scope ? { filters } : {}),
-      personaId: persona.id, personaName: persona.name,
+      personaId: persona.id, personaName: persona.name, answerScope,
     };
     setMessages(prev => [...prev, {
       role: 'assistant', content: '', sources: [], subqueries: [], followups: [], provenance,
@@ -249,7 +254,12 @@ export default function ChatView({ onClose }: Props) {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
 
+    // Tracks the accumulated content locally (the message starts empty)
+    // so the web section below can be appended without a stale read of
+    // React state — mirrors what patchLast would compute either way.
+    let answer = '';
     const coalescer = createChunkCoalescer((text) => {
+      answer += text;
       setMessages(prev => {
         const copy = [...prev];
         const last = copy[copy.length - 1];
@@ -259,15 +269,40 @@ export default function ChatView({ onClose }: Props) {
       });
     });
     try {
-      await agenticRagChat(model, q, {
-        onSubqueries: (items) => patchLast({ subqueries: items }),
-        onSteps: (items) => patchLast({ steps: items }),
-        onSources: (items) => patchLast({ sources: items }),
-        onChunk: (chunk) => coalescer.push(chunk),
-        onFollowups: (items) => patchLast({ followups: items }),
-      }, { lang, ...(scope ? { scope } : {}), signal: ctrl.signal, personaInstructions: persona.instructions });
-      coalescer.flushNow();
-      patchLast({ provenance: { ...provenance, generatedAt: new Date().toISOString() } });
+      if (answerScope !== 'web') {
+        await agenticRagChat(model, q, {
+          onSubqueries: (items) => patchLast({ subqueries: items }),
+          onSteps: (items) => patchLast({ steps: items }),
+          onSources: (items) => patchLast({ sources: items }),
+          onChunk: (chunk) => coalescer.push(chunk),
+          onFollowups: (items) => patchLast({ followups: items }),
+        }, { lang, ...(scope ? { scope } : {}), signal: ctrl.signal, personaInstructions: persona.instructions });
+        coalescer.flushNow();
+      }
+
+      // Web periphery (#508): extractive, composed server-side, never
+      // routed through the model — kept as its own labelled section so
+      // it is never blended with the library's LLM-phrased answer above.
+      let webSources: { url: string; title?: string; accessedAt?: string }[] = [];
+      if (answerScope !== 'base') {
+        const urls = webUrls;
+        const webBlock = urls.length === 0
+          ? t('webSources.empty')
+          : await (async () => {
+            const result = await webSourcedAnswer(q, urls, ctrl.signal);
+            webSources = result.sources.map(s => ({ url: s.url, title: s.title, accessedAt: s.accessed_at }));
+            return renderWebAnswerMarkdown(result);
+          })();
+        answer += `${answer.trim() ? '\n\n---\n\n' : ''}## ${t('webSources.heading')}\n\n${webBlock}`;
+        patchLast({ content: answer });
+      }
+
+      patchLast({
+        provenance: {
+          ...provenance, generatedAt: new Date().toISOString(),
+          ...(webSources.length ? { webSources } : {}),
+        },
+      });
     } catch (e) {
       coalescer.flushNow();
       if ((e as Error)?.name !== 'AbortError') {
@@ -277,7 +312,7 @@ export default function ChatView({ onClose }: Props) {
       setStreaming(false);
       abortRef.current = null;
     }
-  }, [query, streaming, model, lang, t, filters]);
+  }, [query, streaming, model, lang, t, filters, answerScope, webUrls]);
 
   const sendRef = useRef(send);
   sendRef.current = send;
@@ -398,6 +433,7 @@ export default function ChatView({ onClose }: Props) {
           <div ref={bottomRef} />
         </div>
 
+        <AnswerScopePicker scope={answerScope} onScopeChange={setAnswerScope} urls={webUrls} onUrlsChange={setWebUrls} />
         <ChatFilters value={filters} change={setFilters} />
         <div className="chatview-main__input-area">
           <textarea
