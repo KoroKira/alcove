@@ -158,3 +158,33 @@
 
 /* #255: honest "computed, not AI-generated" note. */
 .morning-digest__not-ai { opacity: 0.75; }
+
+.stale-knowledge {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  small { display: block; color: var(--ap-text2); }
+  ul { list-style: none; margin: 8px 0; padding: 0; }
+  li { border-top: 1px solid color-mix(in srgb, #534ab7 20%, transparent); }
+  li > div { display: flex; flex-wrap: wrap; }
+  button {
+    background: none;
+    border: 0;
+    color: var(--ap-text1);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--ap-text-sm);
+    max-width: 100%;
+    padding: 8px 12px 8px 0;
+    text-align: start;
+    &:hover { text-decoration: underline; }
+    &:disabled { opacity: .6; cursor: wait; }
+  }
+  button.stale-knowledge__pad {
+    color: var(--ap-accent, #534ab7);
+    font-weight: 600;
+  }
+}
+
+@media (max-width: 768px) {
+  .stale-knowledge button { min-height: 44px; }
+}

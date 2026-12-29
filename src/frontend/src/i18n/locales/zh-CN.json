@@ -2267,6 +2267,17 @@
     "moved": "已归档",
     "moveError": "移动失败，请重试。"
   },
+  "staleKnowledge": {
+    "title": "重新核实",
+    "summary": "已过期 · {{expired}} — 从未核实且至少 {{days}} 天未编辑 · {{old}}",
+    "expired": "核实已过期",
+    "unverified": "上次编辑",
+    "verify": "确认有效 {{days}} 天",
+    "snooze": "推迟 {{days}} 天",
+    "previous": "上一页",
+    "next": "下一页",
+    "error": "更新失败，请重新加载页面。"
+  },
   "digest": {
     "title": "今天早上",
     "subtitle": "到期的卡片和重新浮现的文件夹，按你的节奏",

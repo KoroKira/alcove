@@ -116,7 +116,25 @@ export async function fetchStats(): Promise<ReviewStats> {
 /** Morning digest (resurfacing): due cards + dormant folders.
  *  Same payload as the MCP `daily_digest` tool. No streak field,
  *  by design: counts and dates only, nothing to protect. */
+export interface StaleQueue {
+  expired: number;
+  unverified: number;
+  old_days: number;
+  snooze_days: number;
+  offset: number;
+  items: Array<{ pad_id: string; title: string; reason: 'expired' | 'unverified'; since: string }>;
+}
+
+export function fetchStale(offset: number): Promise<StaleQueue> {
+  return api.get(`/api/review/stale?offset=${offset}`);
+}
+
+export function snoozeStale(id: string) {
+  return api.post(`/api/review/stale/${id}/snooze`);
+}
+
 export interface DailyDigest {
+  stale_knowledge?: StaleQueue;
   today: number;
   generated_at: string;
   review: {

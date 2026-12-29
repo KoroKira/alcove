@@ -353,3 +353,17 @@ def test_mcp_api_key_service_has_no_logging_at_all():
     src = inspect.getsource(mcp_api_key_service)
     assert "logger" not in src
     assert "logging" not in src
+
+
+@pytest.mark.parametrize("name", ["verify_pad", "snooze_review"])
+def test_agent_cannot_attest_or_defer_even_with_write_scope(monkeypatch, name):
+    monkeypatch.setattr(mcp_router, "PAD_DEV_MODE", False)
+    monkeypatch.setattr(mcp_router, "async_session", _fake_async_session)
+    principal = mcp_router.McpPrincipal(uuid4(), frozenset({"read", "write"}))
+    monkeypatch.setattr(mcp_router, "verify_api_key_principal", AsyncMock(return_value=principal))
+    request = _FakeRequest({
+        "jsonrpc": "2.0", "id": 494, "method": "tools/call",
+        "params": {"name": name, "arguments": {"pad_id": str(uuid4())}},
+    }, headers={"authorization": "Bearer amk_x_y"})
+    response = asyncio.run(mcp_router.mcp_endpoint(request))
+    assert json.loads(response.body)["error"]["code"] == -32601
