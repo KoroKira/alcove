@@ -4,7 +4,7 @@ import TabContextMenu from './TabContextMenu';
 import { ToastProvider } from './primitives';
 
 function setup(props: Record<string, unknown> = {}) {
-  render(
+  const menu = (props: Record<string, unknown>) => (
     <ToastProvider>
       <TabContextMenu
         x={10}
@@ -21,8 +21,10 @@ function setup(props: Record<string, unknown> = {}) {
         onClose={() => {}}
         {...props}
       />
-    </ToastProvider>,
+    </ToastProvider>
   );
+  const { rerender } = render(menu(props));
+  return (next: Record<string, unknown>) => rerender(menu(next));
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -92,6 +94,22 @@ describe('TabContextMenu create in folder (#346)', () => {
 });
 
 describe('TabContextMenu share entry when my-role fails (#453)', () => {
+  it('drops an open dialog when the next pad has no confirmed share right', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('boom', { status: 500 })));
+    const changePad = setup({ padId: 'owned', tabOwnerId: 'u-admin' });
+    fireEvent.click(screen.getByText('contextMenu.share'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    changePad({ padId: 'unverified' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('contextMenu.share')).toBeNull();
+    expect(await screen.findByText('contextMenu.shareUnavailable')).toBeVisible();
+    const item = screen.getByRole('menuitem', { name: /contextMenu\.share/ });
+    expect(item).toBeDisabled();
+    fireEvent.click(item);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('shows a disabled Share entry with an unavailable mention, never opening the dialog', async () => {
     const onClose = vi.fn();
     vi.stubGlobal('fetch', vi.fn(async () => new Response('boom', { status: 500 })));
