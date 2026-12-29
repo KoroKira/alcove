@@ -84,3 +84,9 @@ describe('drawing vocabulary (#345)', () => {
     });
   }
 });
+
+it('keeps the highlights namespace in every locale (#490)', () => {
+  for (const tree of Object.values(locales)) {
+    expect(Object.keys(tree.highlights)).toEqual(expect.arrayContaining(['title', 'add', 'note', 'search', 'copy', 'remove']));
+  }
+});

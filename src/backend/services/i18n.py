@@ -608,6 +608,22 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "fr": "Seuls les commentateurs, éditeurs, admins et le propriétaire du pad peuvent commenter",
         "es": "Solo los comentaristas, editores, administradores y el propietario del pad pueden comentar",
     },
+    "Only the author can retract a highlight": {
+        "fr": "Seul l’auteur peut retirer un surlignage",
+        "es": "Solo el autor puede quitar un resaltado",
+    },
+    "Highlight limit reached": {
+        "fr": "Limite de surlignages atteinte",
+        "es": "Se alcanzó el límite de resaltados",
+    },
+    "Highlight not found": {
+        "fr": "Surlignage introuvable",
+        "es": "No se encontró el resaltado",
+    },
+    "Invalid selection": {
+        "fr": "Sélection non valide",
+        "es": "Selección no válida",
+    },
     "Only the author can delete this comment": {
         "fr": "Seul l'auteur peut supprimer ce commentaire",
         "es": "Solo el autor puede eliminar este comentario",

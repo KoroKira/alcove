@@ -1,4 +1,18 @@
 {
+  "highlights": {
+    "title": "Resaltados",
+    "add": "Resaltar",
+    "note": "Comentario opcional",
+    "search": "Buscar resaltados en mis pads",
+    "open": "Abrir pad",
+    "copy": "Copiar en Markdown",
+    "copied": "Copiado",
+    "remove": "Quitar resaltado",
+    "prev": "Anterior",
+    "next": "Siguiente",
+    "empty": "Aquí no hay resaltados.",
+    "error": "No se pudo completar la acción."
+  },
   "nav": {
     "main": "Navegación principal",
     "home": "Inicio",

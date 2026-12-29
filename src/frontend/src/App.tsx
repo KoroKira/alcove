@@ -244,7 +244,7 @@ function AppInner() {
   // by the document pad, and passage-reveal requests from the panel.
   // Each carries its pad id so switching pads never leaks state across.
   const [pendingAnchor, setPendingAnchor] = useState<{
-    padId: string; anchor: TextAnchor;
+    padId: string; anchor: TextAnchor; highlight: boolean;
   } | null>(null);
   const [focusThread, setFocusThread] = useState<{
     padId: string; threadId: string; nonce: number;
@@ -1075,13 +1075,15 @@ function AppInner() {
               onContentChange={setAiDocContent}
               contentToAppend={aiContentToInsert}
               onContentAppended={() => setAiContentToInsert(null)}
-              onRequestCommentAnchor={(anchor) => {
+              onRequestCommentAnchor={(anchor, highlight = false) => {
                 if (!selectedTabId) return;
-                setPendingAnchor({ padId: selectedTabId, anchor });
+                setFocusThread(null);
+                setPendingAnchor({ padId: selectedTabId, anchor, highlight });
                 setCommentsOpen(true);
               }}
               onOpenCommentThread={(threadId) => {
                 if (!selectedTabId) return;
+                setPendingAnchor(null);
                 setFocusThread({ padId: selectedTabId, threadId, nonce: Date.now() });
                 setCommentsOpen(true);
               }}
@@ -1269,6 +1271,7 @@ function AppInner() {
                 document.querySelector<HTMLElement>('.comments-toggle')?.focus();
               });
             }}
+            highlightDraft={pendingAnchor?.padId === selectedTabId && pendingAnchor.highlight}
             pendingAnchor={
               pendingAnchor && pendingAnchor.padId === selectedTabId
                 ? pendingAnchor.anchor : null

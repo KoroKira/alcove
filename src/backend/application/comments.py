@@ -68,6 +68,8 @@ MAX_GUEST_NAME_CHARS = 80
 # re-locate it after edits, start/end the offsets at creation time.
 MAX_ANCHOR_QUOTE_CHARS = 2000
 MAX_ANCHOR_CONTEXT_CHARS = 120
+# Leading space is reserved: regular comment creation strips anchor ids.
+HIGHLIGHT = " alcove:highlight:v1"
 TEXT_SELECTION_ANCHOR_ID = "text-selection"
 _MENTION_TOKEN = re.compile(r"(?<![\w@])@([A-Za-z0-9][A-Za-z0-9._-]{0,63})")
 
@@ -255,7 +257,7 @@ class CommentService:
     ) -> list[dict[str, Any]]:
         rows = list((await self.session.execute(
             select(PadCommentStore)
-            .where(PadCommentStore.pad_id == pad.id)
+            .where(PadCommentStore.pad_id == pad.id, PadCommentStore.anchor_id.is_distinct_from(HIGHLIGHT))
             .order_by(PadCommentStore.created_at, PadCommentStore.id)
         )).scalars().all())
         authors = await self._author_names({r.author_id for r in rows})
@@ -404,6 +406,7 @@ class CommentService:
         row = (await self.session.execute(
             select(PadCommentStore).where(
                 PadCommentStore.id == comment_id,
+                PadCommentStore.anchor_id.is_distinct_from(HIGHLIGHT),
                 PadCommentStore.pad_id == pad.id,
             )
         )).scalar_one_or_none()

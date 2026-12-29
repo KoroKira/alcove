@@ -1,4 +1,18 @@
 {
+  "highlights": {
+    "title": "Highlights",
+    "add": "Highlight",
+    "note": "Optional comment",
+    "search": "Search highlights in my pads",
+    "open": "Open pad",
+    "copy": "Copy Markdown",
+    "copied": "Copied",
+    "remove": "Remove highlight",
+    "prev": "Previous",
+    "next": "Next",
+    "empty": "No highlights here.",
+    "error": "Could not complete the action."
+  },
   "nav": {
     "main": "Main navigation",
     "home": "Home",

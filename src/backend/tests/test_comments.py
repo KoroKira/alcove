@@ -510,3 +510,58 @@ def test_text_selection_anchor_validation(env):
     # Nothing was stored by the rejected attempts.
     body = client.get(f"/api/pad/{PAD_ID}/comments").json()
     assert body["threads"] == []
+
+
+def test_highlight_isolation_permissions_and_retraction(env):
+    client, state, factory = env
+
+    async def forbid_pad_updates():
+        async with factory() as session:
+            await session.execute(text(
+                "CREATE TRIGGER pad_ws.no_pad_update BEFORE UPDATE ON pads "
+                "BEGIN SELECT RAISE(ABORT, 'unexpected pad write'); END"
+            ))
+            await session.commit()
+
+    asyncio.run(forbid_pad_updates())
+    path = f"/api/pad/{PAD_ID}/highlights"
+    search = "/api/pad/highlights/search"
+    data = dict(quote="Thermo", prefix="a ", suffix="!", start=2, end=8, comment="Notes")
+    as_user(state, COMMENTER)
+    row = client.post(path, json=data).json()
+    target = path + "/" + row["id"]
+    assert row["mine"] and row["quote"] == "Thermo"
+    assert client.get(search).json()["items"] == []
+    assert client.get(f"/api/pad/{PAD_ID}/comments").json()["threads"] == []
+    assert post(client, body="reply", parent_id=row["id"]).status_code == 404
+    assert client.delete(target.replace("/highlights/", "/comments/")).status_code == 404
+    as_user(state, OWNER)
+    assert client.get(search, params={"q": "ther NOTES"}).json()["items"] == [dict(row, mine=False)]
+    assert client.get(search, params={"q": "%"}).json()["items"] == []
+    as_user(state, VIEWER)
+    assert client.get(path).json()[0]["mine"] is False
+    assert client.post(path, json=data).status_code == 403
+    assert client.delete(target).status_code == 403
+    as_user(state, STRANGER)
+    assert client.get(path).status_code == client.delete(target).status_code == 404
+    assert client.post(path, json=data).status_code == 404
+    assert client.get(search).json() == {"items": [], "more": False}
+    as_user(state, COMMENTER)
+    assert client.delete(target).status_code == 200
+    assert client.get(path).json() == []
+
+
+def test_highlight_bounds_and_pages(env, monkeypatch):
+    client, state, _ = env
+    path = f"/api/pad/{PAD_ID}/highlights"
+    data = dict(quote="A", prefix="", suffix="", start=0, end=1)
+    for invalid in [dict(quote=" "), dict(quote="a"*2001), dict(comment="x"*1001),
+                    dict(start=1), dict(prefix="x"*121)]:
+        assert client.post(path, json={**data, **invalid}).status_code == 422
+    monkeypatch.setattr("application.highlights.MAX_PER_PAD", 2)
+    monkeypatch.setattr("application.highlights.PAGE_SIZE", 1)
+    for status in (201, 201, 422):
+        assert client.post(path, json=data).status_code == status
+    first, second = [client.get(f"/api/pad/highlights/search?page={i}").json() for i in range(2)]
+    assert first["more"] and not second["more"]
+    assert first["items"][0]["id"] != second["items"][0]["id"]

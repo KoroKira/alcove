@@ -1,4 +1,18 @@
 {
+  "highlights": {
+    "title": "高亮标记",
+    "add": "高亮",
+    "note": "可选评论",
+    "search": "搜索我的 pad 中的高亮标记",
+    "open": "打开 pad",
+    "copy": "复制为 Markdown",
+    "copied": "已复制",
+    "remove": "移除高亮",
+    "prev": "上一页",
+    "next": "下一页",
+    "empty": "这里没有高亮标记。",
+    "error": "无法完成此操作。"
+  },
   "nav": {
     "main": "主导航",
     "home": "首页",

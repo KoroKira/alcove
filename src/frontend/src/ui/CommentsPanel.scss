@@ -378,3 +378,41 @@
   border-radius: var(--ap-radius-xs, 4px);
   padding: 1px 7px;
 }
+
+.comments-panel__switch,
+.highlights button {
+  background: var(--ap-bg2);
+  color: var(--ap-text0);
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.highlights {
+  overflow-wrap: anywhere;
+  input, textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 10px;
+    background: var(--ap-bg2);
+    color: inherit;
+    border: 1px solid var(--ap-bg3);
+    border-radius: 6px;
+    font: inherit;
+  }
+  article { padding: 12px 0; border-bottom: 1px solid var(--ap-bg3); }
+  blockquote { margin: 8px 0; padding-left: 10px; border-left: 3px solid #534ab7; white-space: pre-wrap; }
+  a { color: inherit; }
+  button { margin: 4px 4px 0 0; }
+}
+
+@media (max-width: 600px) {
+  .highlights button, .comments-panel__switch {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
