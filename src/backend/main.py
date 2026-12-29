@@ -55,6 +55,7 @@ from routers.workspaces_router import workspaces_router
 from routers.webhooks_router import webhooks_router
 from routers.comments_router import comments_router
 from routers.tag_control_router import tag_control_router
+from routers.folder_compile_router import folder_compile_router
 from database.database import get_session
 from database.models.user_model import UserStore
 from database.models import PadStore
@@ -580,6 +581,7 @@ app.include_router(notifications_router, prefix="/api/notifications")
 app.include_router(workspaces_router, prefix="/api/workspaces")
 app.include_router(comments_router, prefix="/api/pad")
 app.include_router(tag_control_router)
+app.include_router(folder_compile_router)
 from routers.mcp_router import mcp_router, mcp_metadata_router
 from routers.mcp_keys_router import mcp_keys_router
 from routers.agent_approvals_router import agent_approvals_router

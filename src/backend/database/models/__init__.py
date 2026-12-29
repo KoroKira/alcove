@@ -29,6 +29,7 @@ from .pad_attachment_chunk_model import PadAttachmentChunkStore
 from .graph_pin_model import GraphPinStore, GraphThemePinStore
 from .tag_control_model import TagFavoriteStore, TagRuleStore, TagMergeOperationStore
 from .pad_cited_summary_model import PadCitedSummaryStore
+from .pad_folder_compilation_model import PadFolderCompilationStore
 
 __all__ = [
     'Base',
@@ -61,6 +62,7 @@ __all__ = [
     'GraphThemePinStore',
     'TagFavoriteStore',
     'PadCitedSummaryStore',
+    'PadFolderCompilationStore',
     'TagRuleStore',
     'TagMergeOperationStore',
     'WORKSPACE_ROLES',

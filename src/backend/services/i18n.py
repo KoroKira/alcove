@@ -957,6 +957,19 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "fr": "Le dossier a changé pendant l'export, réessaie",
         "es": "La carpeta cambió durante la exportación, inténtalo de nuevo",
     },
+    # Folder compiler (#500)
+    "Plan must have at least one section": {
+        "fr": "Le plan doit comporter au moins une section",
+        "es": "El plan debe tener al menos una sección",
+    },
+    "Compilation version not found": {
+        "fr": "Version de compilation introuvable",
+        "es": "Versión de compilación no encontrada",
+    },
+    "Another compilation was generated concurrently; retry": {
+        "fr": "Une autre compilation a été générée en parallèle, réessaie",
+        "es": "Se generó otra compilación en paralelo, inténtalo de nuevo",
+    },
 
 }
 
@@ -971,6 +984,10 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
     (re.compile(r"(?s)^At most (.+) pad ids per previews request$"), {
         "fr": r"Au plus \g<1> identifiants de pad par requête d'aperçus",
         "es": r"Como máximo \g<1> identificadores de pad por solicitud de vistas previas",
+    }),
+    (re.compile(r"(?s)^At most (.+) plan sections$"), {
+        "fr": r"Au plus \g<1> sections de plan",
+        "es": r"Como máximo \g<1> secciones de plan",
     }),
     (re.compile(
         r"(?s)^Attachment validation failed; nothing was written\. "
