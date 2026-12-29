@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Copy, FolderPlus, Check } from 'lucide-react';
 import { api } from '../api/client';
+import Consolidation from './Consolidation';
 import './LibraryHealth.scss';
 
 interface PadSummary {
@@ -38,12 +39,14 @@ interface Props {
 
 export default function LibraryHealth({ onClose, onSelectPad }: Props) {
   const { t } = useTranslation();
+  const [legacy, setLegacy] = useState(false);
   const [duplicates, setDuplicates] = useState<Duplicate[] | null>(null);
   const [clusters, setClusters] = useState<Cluster[] | null>(null);
   const [error, setError] = useState('');
   const [moved, setMoved] = useState<Set<string>>(new Set());
 
   useEffect(() => {
+    if (!legacy) return;
     let cancelled = false;
     Promise.all([
       api.get<{ duplicates: Duplicate[] }>('/api/pad/duplicates'),
@@ -56,7 +59,7 @@ export default function LibraryHealth({ onClose, onSelectPad }: Props) {
       })
       .catch(() => { if (!cancelled) setError(t('libraryHealth.loadError')); });
     return () => { cancelled = true; };
-  }, [t]);
+  }, [t, legacy]);
 
   const open = (id: string) => { onSelectPad(id); onClose(); };
 
@@ -86,6 +89,10 @@ export default function LibraryHealth({ onClose, onSelectPad }: Props) {
           <button className="library-health__close" onClick={onClose} aria-label={t('common.close')}><X size={16} /></button>
         </div>
 
+        <button className="consolidation-switch" onClick={() => setLegacy(!legacy)}>
+          {t(legacy ? 'consolidation.title' : 'consolidation.all')}
+        </button>
+        {!legacy ? <Consolidation /> : <>
         {error && <p className="library-health__error">{error}</p>}
         {duplicates === null && !error && <p className="library-health__empty">{t('libraryHealth.loading')}</p>}
 
@@ -136,6 +143,7 @@ export default function LibraryHealth({ onClose, onSelectPad }: Props) {
               )}
           </>
         )}
+        </>}
       </div>
     </div>
   );

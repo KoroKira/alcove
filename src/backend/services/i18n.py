@@ -201,6 +201,9 @@ def database_defaults(locale: object = None) -> dict[str, str]:
 ERROR_MESSAGES: dict[str, dict[str, str]] = {
     # Generic / framework / middleware
     "Not Found": {"fr": "Introuvable", "es": "No encontrado"},
+    "Review has changed": {"fr": "La revue a changé", "es": "La revisión ha cambiado"},
+    "Review item not found": {"fr": "Élément de revue introuvable", "es": "Elemento de revisión no encontrado"},
+    "Small Markdown notes only": {"fr": "Petites notes Markdown uniquement", "es": "Solo notas Markdown pequeñas"},
     "Method Not Allowed": {"fr": "Méthode non autorisée", "es": "Método no permitido"},
     "Public demo is read-only": {
         "fr": "La démo publique est en lecture seule",
@@ -320,6 +323,18 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
     "Cover busy": {"fr": "Couverture occupée", "es": "Portada ocupada"},
     "Cover not available": {"fr": "Couverture indisponible", "es": "Portada no disponible"},
     "Banner not available": {"fr": "Bannière indisponible", "es": "Banner no disponible"},
+    "Cited summary is only available for document pads": {
+        "fr": "Le résumé cité n'est disponible que pour les pads document",
+        "es": "El resumen citado solo está disponible para pads de tipo documento",
+    },
+    "Summary version not found": {
+        "fr": "Version de résumé introuvable",
+        "es": "Versión del resumen no encontrada",
+    },
+    "Another summary was generated concurrently; retry": {
+        "fr": "Un autre résumé a été généré en même temps ; réessaie",
+        "es": "Se generó otro resumen al mismo tiempo; vuelve a intentarlo",
+    },
     "Un export est déjà en cours, réessayez dans quelques instants": {
         "en": "An export is already in progress, please try again in a few moments",
         "es": "Ya hay una exportación en curso, inténtalo de nuevo en unos instantes",
@@ -421,6 +436,31 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "fr": "tags doit être une liste de 20 éléments au plus",
         "es": "tags debe ser una lista de 20 elementos como máximo",
     },
+    # Tag control (#491)
+    "Tag merge operation not found": {
+        "fr": "Opération de fusion de tags introuvable",
+        "es": "Operación de fusión de etiquetas no encontrada",
+    },
+    "Tag rule not found": {
+        "fr": "Règle de tag introuvable",
+        "es": "Regla de etiqueta no encontrada",
+    },
+    "Too many tags (max 20)": {
+        "fr": "Trop de tags (20 maximum)",
+        "es": "Demasiadas etiquetas (máximo 20)",
+    },
+    "match_value must be a non-empty string": {
+        "fr": "match_value doit être une chaîne non vide",
+        "es": "match_value debe ser una cadena no vacía",
+    },
+    "source_tag and target_tag must differ": {
+        "fr": "source_tag et target_tag doivent être différents",
+        "es": "source_tag y target_tag deben ser diferentes",
+    },
+    "tags_match must be 'any' or 'all'": {
+        "fr": "tags_match doit valoir 'any' ou 'all'",
+        "es": "tags_match debe ser 'any' o 'all'",
+    },
     "theme must be 'light', 'dark', or null": {
         "fr": "theme doit valoir 'light', 'dark' ou null",
         "es": "theme debe ser 'light', 'dark' o nulo",
@@ -485,6 +525,22 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
     "capture section must not be empty": {
         "fr": "La section capturée ne doit pas être vide",
         "es": "La sección capturada no debe estar vacía",
+    },
+    "invalid shared HTTP(S) URL": {
+        "fr": "L’URL partagée doit être une adresse HTTP ou HTTPS valide sans identifiants",
+        "es": "La URL compartida debe ser una dirección HTTP o HTTPS válida sin credenciales",
+    },
+    "share target only creates new text or link pads": {
+        "fr": "Le partage permet uniquement de créer un nouveau pad à partir de texte ou d’un lien",
+        "es": "Al compartir solo se puede crear un pad nuevo a partir de texto o de un enlace",
+    },
+    "shared content exceeds the capture limits": {
+        "fr": "Le contenu partagé dépasse les limites de capture",
+        "es": "El contenido compartido supera los límites de captura",
+    },
+    "unsupported shared content": {
+        "fr": "Ce type de contenu partagé n’est pas pris en charge",
+        "es": "Este tipo de contenido compartido no es compatible",
     },
     "kind must be selection, page, screenshot or note": {
         "fr": "kind doit valoir selection, page, screenshot ou note",
@@ -566,6 +622,22 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
     "Only pad commenters, editors, admins and the owner can comment": {
         "fr": "Seuls les commentateurs, éditeurs, admins et le propriétaire du pad peuvent commenter",
         "es": "Solo los comentaristas, editores, administradores y el propietario del pad pueden comentar",
+    },
+    "Only the author can retract a highlight": {
+        "fr": "Seul l’auteur peut retirer un surlignage",
+        "es": "Solo el autor puede quitar un resaltado",
+    },
+    "Highlight limit reached": {
+        "fr": "Limite de surlignages atteinte",
+        "es": "Se alcanzó el límite de resaltados",
+    },
+    "Highlight not found": {
+        "fr": "Surlignage introuvable",
+        "es": "No se encontró el resaltado",
+    },
+    "Invalid selection": {
+        "fr": "Sélection non valide",
+        "es": "Selección no válida",
     },
     "Only the author can delete this comment": {
         "fr": "Seul l'auteur peut supprimer ce commentaire",
@@ -1036,6 +1108,27 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
     (re.compile(r"(?s)^slug must be one of (.+)$"), {
         "fr": r"slug doit être l'un de \g<1>",
         "es": r"slug debe ser uno de \g<1>",
+    }),
+    # Tag control (#491)
+    (re.compile(r"(?s)^(.+) must be a non-empty string of at most (.+) characters$"), {
+        "fr": r"\g<1> doit être une chaîne non vide d'au plus \g<2> caractères",
+        "es": r"\g<1> debe ser una cadena no vacía de como máximo \g<2> caracteres",
+    }),
+    (re.compile(r"(?s)^'(.+)' is reserved and cannot be used as (.+)$"), {
+        "fr": r"'\g<1>' est réservé et ne peut pas être utilisé comme \g<2>",
+        "es": r"'\g<1>' está reservado y no se puede usar como \g<2>",
+    }),
+    (re.compile(r"(?s)^At most (.+) favorite tags are kept; unpin one first$"), {
+        "fr": r"\g<1> tags favoris au plus sont conservés ; désépingle-en un d'abord",
+        "es": r"Como máximo \g<1> etiquetas favoritas se conservan; primero quita una",
+    }),
+    (re.compile(r"(?s)^At most (.+) rules are kept per user$"), {
+        "fr": r"\g<1> règles au plus sont conservées par utilisateur",
+        "es": r"Como máximo \g<1> reglas se conservan por usuario",
+    }),
+    (re.compile(r"(?s)^match_type must be one of (.+)$"), {
+        "fr": r"match_type doit être l'un de \g<1>",
+        "es": r"match_type debe ser uno de \g<1>",
     }),
     (re.compile(r"(?s)^Encodage de réponse non géré : (.+)$"), {
         "en": r"Unsupported response encoding: \g<1>",

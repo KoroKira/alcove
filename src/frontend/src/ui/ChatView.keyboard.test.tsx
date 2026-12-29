@@ -53,3 +53,15 @@ describe('ChatView conversation list keyboard access', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/ai/conversations/c1', expect.objectContaining({ credentials: 'include' })));
   });
 });
+
+it('shows all five scope fields before the first question', async () => {
+  mockNetwork();
+  render(<ChatView onClose={vi.fn()} />);
+  await screen.findByRole('button', { name: 'Idées de tags' });
+  for (const name of ['chatFilters.since', 'chatFilters.until', 'chatFilters.kind', 'chatFilters.tag', 'chatFilters.folder']) {
+    expect(screen.getByLabelText(name, { exact: false })).toBeVisible();
+  }
+  const tag = screen.getByLabelText('chatFilters.tag');
+  fireEvent.change(tag, { target: { value: 'secret' } });
+  expect(tag).toHaveValue('secret');
+});

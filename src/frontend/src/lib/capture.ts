@@ -2,7 +2,7 @@
  * Shared parsing for every zero-friction capture entry point.
  *
  * The bookmarklet, the PWA share target (Web Share Target API) and manual
- * links all land on `/capture` with some subset of `url` / `text` / `title`
+ * links use `/capture/share` or `/capture` with some subset of `url` / `text` / `title`
  * query parameters — but senders disagree on where the link goes: Android
  * share sheets frequently put it inside `text` and leave `url` empty, and
  * the legacy bookmarklet used `?add=<url>`. Normalising here keeps the page
@@ -16,7 +16,7 @@ export interface CaptureDraft {
   title: string;
 }
 
-const URL_RE = /https?:\/\/[^\s<>"']+/;
+const URL_RE = /https?:\/\/[^\s<>"']+/i;
 
 export function extractUrl(text: string): string {
   const match = URL_RE.exec(text || '');
@@ -50,4 +50,38 @@ export function buildBookmarkletHref(origin: string): string {
     `+(s?'&text='+encodeURIComponent(s):'');` +
     `window.open(u,'_blank');})();`;
   return js;
+}
+
+export function parseShareParams(params: URLSearchParams) {
+  const text = params.get('text') ?? '';
+  const draft = {
+    title: params.get('title') ?? '',
+    text,
+    url: params.get('url') || extractUrl(text),
+  };
+  const unsupported = Array.from(params.keys()).some(
+    key => !['title', 'text', 'url'].includes(key) || params.getAll(key).length > 1,
+  );
+  return { draft, unsupported };
+}
+
+export function shareError(draft: CaptureDraft, tags: string[]): string {
+  const { title, text, url } = draft;
+  if (Array.from(title).length > 100 || Array.from(text).length > 4000 ||
+      url.length > 2048 || tags.length > 19 || tags.some(tag => tag.length > 50)) {
+    return 'shareCapture.limit';
+  }
+  if (/^\s*data:image/i.test(text) || /^\s*data:image/i.test(url)) return 'shareCapture.files';
+  if (/^\s*(javascript|data):/i.test(text)) return 'shareCapture.invalid';
+  const link = url || extractUrl(text);
+  if (link) {
+    try {
+      const parsed = new URL(link);
+      if (!/^https?:\/\/[^/]/i.test(link) || /[\s\\]/.test(link) ||
+          parsed.username || parsed.password || parsed.href.length > 2048) return 'shareCapture.invalid';
+    } catch {
+      return 'shareCapture.invalid';
+    }
+  }
+  return '';
 }

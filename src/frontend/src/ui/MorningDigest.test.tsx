@@ -78,3 +78,32 @@ describe('MorningDigest', () => {
     expect(container.firstChild).toBeNull();
   });
 });
+
+it('opens and handles a stale-only digest, refreshing after each human action', async () => {
+  const onSelectPad = vi.fn();
+  const item = { pad_id: 'p1', title: 'Carnot', reason: 'expired' as const, since: '2026-01-01' };
+  const page = { expired: 1, unverified: 1, old_days: 90, snooze_days: 7, offset: 0,
+    items: [item, { ...item, title: 'Joule', pad_id: 'p2', reason: 'unverified' as const }] };
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(Response.json({ days: 7 }))
+    .mockResolvedValueOnce(Response.json({ ...page, expired: 0, items: page.items.slice(1) }))
+    .mockResolvedValueOnce(Response.json({ status: 'verified', verification: null }))
+    .mockResolvedValueOnce(Response.json({ ...page, expired: 0, unverified: 0, items: [] }));
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    const { container } = render(<MorningDigest onSelectPad={onSelectPad} onOpenFolder={vi.fn()}
+      loadDigest={async () => ({ ...payload, review: { ...payload.review, due_today: 0 },
+        dormant_folders: [], stale_knowledge: page })} />);
+    fireEvent.click(await screen.findByText('Carnot'));
+    expect(onSelectPad).toHaveBeenCalledWith('p1');
+    fireEvent.click(screen.getAllByText(/staleKnowledge.snooze/)[0]!);
+    await waitFor(() => expect(screen.queryByText('Carnot')).toBeNull());
+    expect(fetcher.mock.calls[0]![0]).toContain('/review/stale/p1/snooze');
+    fireEvent.click(screen.getByText(/staleKnowledge.verify/));
+    await waitFor(() => expect(container.firstChild).toBeNull());
+    expect(fetcher.mock.calls[2]![0]).toContain('/pad/p2/verification');
+    expect(JSON.parse(fetcher.mock.calls[2]![1].body)).toEqual({ expires_in_days: 90 });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

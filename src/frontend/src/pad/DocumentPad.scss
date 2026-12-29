@@ -1136,6 +1136,19 @@
 /* Selection-anchored comments (#73): matte violet, no glow. The arch
    violet #534AB7 is the underline/rule, #AFA9EC the pale wash. */
 .document-pad__comment-selection {
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ap-bg2);
+    color: inherit;
+    border: 0;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font: inherit;
+    min-height: 32px;
+    cursor: pointer;
+  }
   position: fixed;
   z-index: 950;
   display: inline-flex;
@@ -1181,7 +1194,7 @@
 /* Anti-slop lot 10, mobile #117: selection comment button was 32px,
    habit tracker could not wrap its dot grid on a phone. */
 @media (max-width: 640px) {
-  .document-pad__comment-selection { min-height: 44px; }
+  .document-pad__comment-selection button { min-height: 44px; min-width: 44px; }
   .habit-tracker { flex-wrap: wrap; }
   .habit-tracker__name { white-space: normal; }
 }

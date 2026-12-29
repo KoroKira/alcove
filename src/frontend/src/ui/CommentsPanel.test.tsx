@@ -215,3 +215,41 @@ describe('CommentsPanel', () => {
     expect(screen.queryByRole('button', { name: /comments\.reply/ })).not.toBeInTheDocument();
   });
 });
+
+it('saves an exact highlight with a note, and shows orphan snapshots without a locate action', async () => {
+  const draft = { quote: 'First', prefix: '', suffix: ' page', start: 0, end: 5 };
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => ({
+    ok: true, json: async () => url.endsWith('/comments') ? payload()
+      : [{ ...draft, id: 'h', pad_id: 'p', title: 'Source', mine: true }],
+  }));
+  vi.stubGlobal('fetch', fetchMock);
+  const changed = vi.fn();
+  render(<CommentsPanel padId="p" pendingAnchor={draft} highlightDraft orphanThreadIds={['h']}
+    onClose={vi.fn()} onChanged={changed} />);
+  expect(await screen.findByText('comments.anchorOrphan')).toBeInTheDocument();
+  expect(screen.queryByText('comments.anchorLocate')).toBeNull();
+  fireEvent.change(await screen.findByLabelText('highlights.note'), { target: { value: 'memo' } });
+  fireEvent.click(screen.getByText('highlights.add'));
+  await waitFor(() => expect(changed).toHaveBeenCalled());
+  const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
+  expect(call?.[0]).toContain('/api/pad/p/highlights');
+  expect(JSON.parse(String(call?.[1]?.body))).toEqual({ ...draft, comment: 'memo' });
+});
+
+it('searches owned pads, paginates and links to the source pad', async () => {
+  const fetchMock = vi.fn(async (url: string) => ({
+    ok: true, json: async () => url.endsWith('/comments') ? payload()
+      : url.includes('/search?') ? {
+        items: [{ id: 'h', pad_id: 'p2', title: 'Source', quote: 'Other pad', mine: false }],
+        more: url.endsWith('page=0'),
+      } : [],
+  }));
+  vi.stubGlobal('fetch', fetchMock);
+  render(<CommentsPanel padId="p" onClose={vi.fn()} />);
+  fireEvent.click(await screen.findByText('highlights.title'));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'a&b' } });
+  expect(await screen.findByText('Source')).toHaveAttribute('href', '/pad/p2');
+  expect(screen.queryByText('highlights.remove')).toBeNull();
+  fireEvent.click(screen.getByText('highlights.next'));
+  await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.endsWith('q=a%26b&page=1'))).toBe(true));
+});

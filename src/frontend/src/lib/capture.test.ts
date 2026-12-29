@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildBookmarkletHref, extractUrl, parseCaptureParams } from './capture';
 
@@ -48,4 +49,9 @@ describe('buildBookmarkletHref', () => {
     expect(href).toContain('getSelection');
     expect(href).toContain('document.title');
   });
+});
+
+it('registers the GET share preview in the PWA manifest', () => {
+  const config = readFileSync('vite.config.mts', 'utf8');
+  expect(config).toMatch(/share_target:\s*\{\s*action: '\/capture\/share',\s*method: 'GET',\s*enctype: 'application\/x-www-form-urlencoded',\s*params: \{ title: 'title', text: 'text', url: 'url' \}/);
 });

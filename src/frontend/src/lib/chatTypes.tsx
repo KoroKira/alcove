@@ -9,7 +9,7 @@ import React from 'react';
 import { marked } from 'marked';
 import i18n from '../i18n';
 import { sanitizeMarkdownHtml } from './markdownSanitize';
-import type { AgenticSource, AgenticStep } from './rag';
+import type { AgenticSource, AgenticStep, ChatScope } from './rag';
 
 /**
  * Provenance of one AI-generated answer (#255): what produced it, when,
@@ -19,6 +19,7 @@ import type { AgenticSource, AgenticStep } from './rag';
  * Persisted with the conversation so a reloaded answer keeps its marking.
  */
 export interface AiProvenance {
+  filters?: ChatScope;
   model?: string;
   provider?: string;
   generatedAt?: string;

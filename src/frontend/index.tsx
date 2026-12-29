@@ -81,7 +81,7 @@ async function initApp() {
   }
   // Zero-friction capture page (bookmarklet + PWA share target): render the
   // lightweight capture UI instead of the full canvas app.
-  const isCapturePage = window.location.pathname === '/capture';
+  const isCapturePage = ['/capture', '/capture/share'].includes(window.location.pathname);
   const CapturePage = isCapturePage
     ? (await import('./src/ui/CapturePage')).default
     : null;

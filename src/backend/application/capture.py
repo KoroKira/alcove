@@ -3,7 +3,7 @@
 One entry point shared by every capture surface (browser extension,
 bookmarklet page, PWA share target, scripts): the caller sends whatever it
 has — a page URL, a selection, a shared text — and gets a private document
-pad back. When only a URL is given, the page is fetched and extracted with
+pad back. Except for share-target links, when only a URL is given, the page is fetched and extracted with
 the same public-URL pipeline as ``POST /api/ingest/web`` (SSRF-guarded);
 when text is given it is kept verbatim and no fetch happens, so capturing
 a selection never re-downloads the page.
@@ -24,6 +24,8 @@ import re
 from typing import Any, Awaitable, Callable, Optional
 from urllib.parse import urlparse
 from uuid import UUID
+
+from pydantic import HttpUrl
 
 from application.errors import ValidationError
 from application.pad_writes import PadWriteService
@@ -126,10 +128,18 @@ class CaptureService:
         destination_pad_id: Optional[UUID] = None,
         screenshot: Optional[str] = None,
         kind: Optional[str] = None,
+        source: Optional[str] = None,
+        folder: Optional[str] = None,
     ) -> tuple[dict[str, Any], bool, bool]:
         """Create the captured pad, or append the clip to an existing
         document pad when ``destination_pad_id`` is set (web clipper
         destination picker). Returns (pad_summary, replayed, fetched)."""
+        shared = source == "share-target"
+        if shared:
+            if destination_pad_id or screenshot is not None or kind:
+                raise ValidationError("share target only creates new text or link pads")
+            if len(title or "") > MAX_CAPTURE_TITLE or len(text or "") > 4000 or len(tags or []) > 19:
+                raise ValidationError("shared content exceeds the capture limits")
         url = (url or "").strip() or None
         text = (text or "").strip() or None
         screenshot = validate_screenshot(screenshot) if screenshot else None
@@ -150,7 +160,21 @@ class CaptureService:
             url = extract_url(text)
 
         fetched = False
-        source_type = "capture"
+        source_type = "share-target" if shared else "capture"
+        if shared:
+            if text and re.match(r"^(?:javascript|data):", text, re.I):
+                raise ValidationError("unsupported shared content")
+            if url:
+                try:
+                    if not re.match(r"^https?://[^/\\\s]", url, re.I) or re.search(r"[\s\\]", url):
+                        raise ValueError
+                    parsed = HttpUrl(url)
+                    if parsed.username or parsed.password or len(str(parsed)) > 2048:
+                        raise ValueError
+                    url = str(parsed)
+                except ValueError as error:
+                    raise ValidationError("invalid shared HTTP(S) URL") from error
+                text = text or url
         if text or screenshot:
             # Client-side content (selection, cleaned page text, visible-tab
             # screenshot): kept as sent, the page is never re-fetched.
@@ -207,6 +231,7 @@ class CaptureService:
             pad_type="document",
             content=content,
             tags=clean_tags[:20],
+            folder=folder,
             source_url=url,
             source_type=source_type,
             idempotency_key=idempotency_key,

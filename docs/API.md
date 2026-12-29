@@ -873,11 +873,18 @@ least one is required):
 | `text`               | Optional, max 200 000 chars. Kept verbatim; nothing is fetched. |
 | `title`              | Optional, max 300 chars (pad name is truncated to 100).       |
 | `tags`               | Optional, max 20. `capture` is always added.                  |
+| `folder`             | Optional folder for a new pad, max 80 characters. |
+| `source`             | Optional. `share-target` creates a new private pad without fetching the URL. |
 | `kind`               | Optional: `selection`, `page`, `screenshot` or `note` (adds a `clip-<kind>` tag on new pads). |
 | `screenshot`         | Optional visible-tab screenshot as a `data:image/png|jpeg|webp;base64,…` URL, max 1 500 000 chars (decoded ≤ 1.1 MB, magic bytes checked). Embedded as a Markdown image; nothing is fetched. |
 | `destination_pad_id` | Optional. Append the clip as a new `##` section at the end of this document pad instead of creating a pad. Write access required; a pad you cannot write (or a non-document pad) answers `404`/`422` and nothing is written. Existing content is never replaced. |
 
-With only a `url`, the server fetches and extracts the page (same
+For `source: "share-target"`, send text or an HTTP(S) link, or both.
+The limits are 100 characters for the title, 4000 for text and 19 tags.
+Omit `kind`, `screenshot` and `destination_pad_id`. Even for a link alone,
+`fetched` is `false` and the normalized URL is stored as `source_url`.
+
+Otherwise, with only a `url`, the server fetches and extracts the page (same
 SSRF-guarded pipeline as `POST /api/ingest/web`) and `fetched` is `true`.
 With `text` or `screenshot`, that content is kept as sent and `fetched`
 is `false`; a link embedded in shared text is promoted to `source_url`.

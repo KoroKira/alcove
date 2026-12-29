@@ -1,0 +1,48 @@
+.chat-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  gap: 6px 10px;
+  min-width: 0;
+  margin: 0 12px 6px;
+  padding: 6px 0;
+  border: 0;
+  font-size: 12px;
+
+  legend { font-weight: 600; }
+  label { min-width: 0; }
+  input, select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 34px;
+    margin-top: 3px;
+    border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+    background: transparent;
+    border-radius: 6px;
+    color: inherit;
+    padding: 4px;
+    font: inherit;
+    &:focus-visible { outline: 2px solid #534ab7; }
+  }
+}
+
+.ai-msg__action-btn.chat-save {
+  background: #534ab7;
+  color: #fff;
+  border-color: transparent;
+  white-space: normal;
+}
+
+@media (max-width: 480px) {
+  .chat-filters {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px 6px;
+    label { grid-column: span 2; }
+    label:nth-of-type(-n + 2) { grid-column: span 3; }
+    input, select { min-height: 40px; }
+  }
+}
+
+@media (max-height: 560px) {
+  .chat-filters { max-height: 24dvh; overflow-y: auto; }
+}

@@ -419,9 +419,9 @@ export default defineConfig(({ mode }) => {
           orientation: 'any',
           start_url: '/',
           // Web Share Target: installed Alcove appears in the mobile share
-          // sheet; shares land on the capture page, which saves immediately.
+          // sheet; shares land on the capture page, for review before saving.
           share_target: {
-            action: '/capture',
+            action: '/capture/share',
             method: 'GET',
             enctype: 'application/x-www-form-urlencoded',
             params: { title: 'title', text: 'text', url: 'url' },

@@ -18,6 +18,7 @@ from config import OLLAMA_DEFAULT_MODEL
 from database.database import get_session
 from database.models.conversation_model import AIConversation
 from database.models.pad_model import PadStore
+from services.chat_filters import ChatFilters
 from sqlalchemy import select as sa_select
 
 from ._shared import BASE_SYSTEM_PROMPT
@@ -34,6 +35,7 @@ class AiProvenance(BaseModel):
     completion timestamp, client-generated id. All optional — absent
     means not recorded, never backfilled server-side."""
 
+    filters: Optional[ChatFilters] = None
     model: Optional[str] = Field(default=None, max_length=200)
     provider: Optional[str] = Field(default=None, max_length=100)
     generatedAt: Optional[str] = Field(default=None, max_length=64)
@@ -134,7 +136,7 @@ async def create_conversation(
         session,
         owner_id=user.id,
         title=title,
-        messages=[m.model_dump(exclude_none=True) for m in body.messages],
+        messages=[m.model_dump(mode="json", exclude_none=True) for m in body.messages],
         pad_id=pad_uuid,
     )
     return conv.to_dict()
@@ -147,7 +149,7 @@ async def update_conversation(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
 ):
-    messages = [m.model_dump(exclude_none=True) for m in body.messages] if body.messages is not None else None
+    messages = [m.model_dump(mode="json", exclude_none=True) for m in body.messages] if body.messages is not None else None
     conv = await AIConversation.update_owned(
         session, UUID(conv_id), user.id,
         title=body.title, messages=messages,

@@ -15,7 +15,7 @@ so no extra guard is needed here.
 from typing import List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +27,7 @@ from application.comments import (
     CommentService,
 )
 from application.errors import ApplicationError
+from application.highlights import Highlights
 from database.database import get_session
 from dependencies import UserSession, require_auth
 
@@ -150,5 +151,57 @@ async def resolve_comment(
         return await CommentService(session).set_resolved(
             user, pad_id, comment_id, resolved=payload.resolved
         )
+    except ApplicationError as error:
+        raise _raise(error) from error
+
+
+class HighlightCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    quote: str = Field(min_length=1, max_length=MAX_ANCHOR_QUOTE_CHARS)
+    prefix: str = Field(max_length=MAX_ANCHOR_CONTEXT_CHARS)
+    suffix: str = Field(max_length=MAX_ANCHOR_CONTEXT_CHARS)
+    start: int = Field(ge=0, le=2147483647)
+    end: int = Field(gt=0, le=2147483647)
+    comment: str = Field(default="", max_length=1000)
+
+
+@comments_router.get("/highlights/search")
+async def search_highlights(
+    q: str = Query("", max_length=120), page: int = Query(0, ge=0, le=100000),
+    user: UserSession = Depends(require_auth), session: AsyncSession = Depends(get_session),
+):
+    return await Highlights(session).search(user, q, page)
+
+
+@comments_router.get("/{pad_id}/highlights")
+async def list_highlights(
+    pad_id: UUID, user: UserSession = Depends(require_auth), session: AsyncSession = Depends(get_session),
+):
+    try:
+        return await Highlights(session).list_pad(user, pad_id)
+    except ApplicationError as error:
+        raise _raise(error) from error
+
+
+@comments_router.post("/{pad_id}/highlights", status_code=201)
+async def create_highlight(
+    pad_id: UUID, payload: HighlightCreate, user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    if not payload.quote.strip() or payload.end <= payload.start:
+        raise HTTPException(422, "Invalid selection")
+    try:
+        return await Highlights(session).add(user, pad_id, payload)
+    except ApplicationError as error:
+        raise _raise(error) from error
+
+
+@comments_router.delete("/{pad_id}/highlights/{highlight_id}")
+async def retract_highlight(
+    pad_id: UUID, highlight_id: UUID, user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    try:
+        return await Highlights(session).retract(user, pad_id, highlight_id)
     except ApplicationError as error:
         raise _raise(error) from error

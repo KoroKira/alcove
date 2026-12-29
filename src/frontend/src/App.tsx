@@ -67,6 +67,7 @@ const SplitDocPanel = lazyWithRetry(() => import('./ui/SplitDocPanel'), 'SplitDo
 const ChatView = lazyWithRetry(() => import('./ui/ChatView'), 'ChatView');
 const AIPanel = lazyWithRetry(() => import('./ui/AIPanel'), 'AIPanel');
 const CommentsPanel = lazyWithRetry(() => import('./ui/CommentsPanel'), 'CommentsPanel');
+const CitedSummaryPanel = lazyWithRetry(() => import('./ui/CitedSummaryPanel'), 'CitedSummaryPanel');
 const QuickCapture = lazyWithRetry(() => import('./ui/QuickCapture'), 'QuickCapture');
 const ObsidianImport = lazyWithRetry(() => import('./ui/ObsidianImport'), 'ObsidianImport');
 const RecallImport = lazyWithRetry(() => import('./ui/RecallImport'), 'RecallImport');
@@ -77,6 +78,7 @@ const SmartResearch = lazyWithRetry(() => import('./ui/SmartResearch'), 'SmartRe
 const FlashcardStudio = lazyWithRetry(() => import('./ui/FlashcardStudio'), 'FlashcardStudio');
 const ReviewDashboard = lazyWithRetry(() => import('./ui/ReviewDashboard'), 'ReviewDashboard');
 const LibraryHealth = lazyWithRetry(() => import('./ui/LibraryHealth'), 'LibraryHealth');
+const TagControl = lazyWithRetry(() => import('./ui/TagControl'), 'TagControl');
 const shouldShowOnboarding = () => !localStorage.getItem('alcove_onboarded');
 const Onboarding = lazyWithRetry(() => import('./ui/Onboarding'), 'Onboarding');
 const UnifiedAddModal = lazyWithRetry(() => import('./ui/UnifiedAddModal'), 'UnifiedAddModal');
@@ -243,7 +245,7 @@ function AppInner() {
   // by the document pad, and passage-reveal requests from the panel.
   // Each carries its pad id so switching pads never leaks state across.
   const [pendingAnchor, setPendingAnchor] = useState<{
-    padId: string; anchor: TextAnchor;
+    padId: string; anchor: TextAnchor; highlight: boolean;
   } | null>(null);
   const [focusThread, setFocusThread] = useState<{
     padId: string; threadId: string; nonce: number;
@@ -255,6 +257,14 @@ function AppInner() {
     padId: string; threadId: string; nonce: number;
   } | null>(null);
   const [commentsVersion, setCommentsVersion] = useState(0);
+  // Cited summary (#489): its own panel, and a passage-reveal request
+  // shaped like a comment TextAnchor so DocumentPad can resolve and
+  // reveal a citation the same drift-tolerant way it already does for
+  // comment anchors.
+  const [citedSummaryOpen, setCitedSummaryOpen] = useState(false);
+  const [locateCitation, setLocateCitation] = useState<{
+    padId: string; anchor: TextAnchor; nonce: number;
+  } | null>(null);
   const [aiDocContent, setAiDocContent] = useState<string | undefined>(undefined);
   const [aiContentToInsert, setAiContentToInsert] = useState<string | null>(null);
   const [pendingDocContent, setPendingDocContent] = useState<string | null>(null);
@@ -284,6 +294,7 @@ function AppInner() {
   const [flashcardStudioOpen, setFlashcardStudioOpen] = useState(false);
   const [reviewDashboardOpen, setReviewDashboardOpen] = useState(false);
   const [libraryHealthOpen, setLibraryHealthOpen] = useState(false);
+  const [tagControlOpen, setTagControlOpen] = useState(false);
   const [unifiedAddOpen, setUnifiedAddOpen] = useState(false);
   const [currentThemeId, setCurrentThemeId] = useState(() => loadSavedTheme().id ?? DEFAULT_THEME_ID);
   const activeTheme = resolveTheme(currentThemeId);
@@ -938,6 +949,7 @@ function AppInner() {
         onFlashcardStudio={() => setFlashcardStudioOpen(true)}
         onReviewDashboard={() => setReviewDashboardOpen(true)}
         onLibraryHealth={() => setLibraryHealthOpen(true)}
+        onTagControl={() => setTagControlOpen(true)}
         onNewLatex={() => createNewLatex()}
       />}
 
@@ -1073,13 +1085,15 @@ function AppInner() {
               onContentChange={setAiDocContent}
               contentToAppend={aiContentToInsert}
               onContentAppended={() => setAiContentToInsert(null)}
-              onRequestCommentAnchor={(anchor) => {
+              onRequestCommentAnchor={(anchor, highlight = false) => {
                 if (!selectedTabId) return;
-                setPendingAnchor({ padId: selectedTabId, anchor });
+                setFocusThread(null);
+                setPendingAnchor({ padId: selectedTabId, anchor, highlight });
                 setCommentsOpen(true);
               }}
               onOpenCommentThread={(threadId) => {
                 if (!selectedTabId) return;
+                setPendingAnchor(null);
                 setFocusThread({ padId: selectedTabId, threadId, nonce: Date.now() });
                 setCommentsOpen(true);
               }}
@@ -1087,6 +1101,11 @@ function AppInner() {
               locateThreadRequest={
                 locateThread && locateThread.padId === selectedTabId
                   ? { threadId: locateThread.threadId, nonce: locateThread.nonce }
+                  : null
+              }
+              locateCitationRequest={
+                locateCitation && locateCitation.padId === selectedTabId
+                  ? { anchor: locateCitation.anchor, nonce: locateCitation.nonce }
                   : null
               }
               onAnchorOrphansChange={(threadIds) => {
@@ -1213,7 +1232,26 @@ function AppInner() {
             ? { onSuggestTags: (tags: string[]) => updateTags({ padId: selectedTabId, tags }) }
             : {})}
           {...(isDocumentMode ? { onInsertContent: (content: string) => setAiContentToInsert(content) } : {})}
+          {...(isDocumentMode && selectedTabId
+            ? { onOpenCitedSummary: () => { setAiOpen(false); setCitedSummaryOpen(true); } }
+            : {})}
         /></Suspense>
+      )}
+
+      {/* ── Cited summary (#489): its own panel, sibling to comments ── */}
+      {citedSummaryOpen && isAuthenticated && isDocumentMode && selectedTabId && (
+        <Suspense fallback={null}>
+          <CitedSummaryPanel
+            padId={selectedTabId}
+            docContext={aiDocContent ?? ''}
+            onClose={() => setCitedSummaryOpen(false)}
+            onLocateCitation={(citation) => setLocateCitation({
+              padId: selectedTabId,
+              anchor: { quote: citation.quote, prefix: citation.prefix, suffix: citation.suffix, start: citation.start, end: citation.end },
+              nonce: Date.now(),
+            })}
+          />
+        </Suspense>
       )}
 
       {/* ── Pad comments (#73): floating toggle + thread panel ──
@@ -1267,6 +1305,7 @@ function AppInner() {
                 document.querySelector<HTMLElement>('.comments-toggle')?.focus();
               });
             }}
+            highlightDraft={pendingAnchor?.padId === selectedTabId && pendingAnchor.highlight}
             pendingAnchor={
               pendingAnchor && pendingAnchor.padId === selectedTabId
                 ? pendingAnchor.anchor : null
@@ -1458,6 +1497,13 @@ function AppInner() {
         <Suspense fallback={null}><LibraryHealth
           onClose={() => setLibraryHealthOpen(false)}
           onSelectPad={selectPadAndCloseGlobalViews}
+        /></Suspense>
+      )}
+
+      {/* ── Tag control: counts, favorites, merge/move, rules (#491) ── */}
+      {tagControlOpen && (
+        <Suspense fallback={null}><TagControl
+          onClose={() => setTagControlOpen(false)}
         /></Suspense>
       )}
 

@@ -144,3 +144,27 @@ async def test_ui_document_save_schedules_server_indexing(integration_session, m
         integration_session,
     )
     assert scheduled == [store.id]
+
+
+@pytest.mark.integration
+async def test_filtered_chat_excludes_other_pads_and_strangers(integration_session):
+    from datetime import datetime, timezone
+    from services.chat_filters import ChatFilters
+    from services.sourced_answer import sourced_answer
+
+    session = integration_session
+    owner, stranger = await _user(session), await _user(session)
+    for tag, folder, day in [
+        ("secret", "Lab", 1), ("other", "Lab", 1), ("secret", "Other", 1), ("secret", "Lab", 2),
+    ]:
+        pad = await _pad(session, owner, "Portail", "document", {"content": "portail code"})
+        pad.tags, pad.folder = [tag], folder
+        pad.created_at = datetime(2026, 12, day, 19, tzinfo=timezone.utc)
+        if (tag, folder, day) == ("secret", "Lab", 1):
+            expected = str(pad.id)
+    await session.commit()
+    filters = ChatFilters(tag="secret", folder="Lab", since="2026-12-01", until="2026-12-01")
+    result = await sourced_answer(session, owner, "portail", filters=filters)
+    assert [c["pad_id"] for c in result["citations"]] == [expected]
+    denied = await sourced_answer(session, stranger, "portail", filters=filters)
+    assert denied["status"] == "insufficient" and denied["citations"] == []

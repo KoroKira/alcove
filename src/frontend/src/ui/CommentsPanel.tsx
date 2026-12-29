@@ -1,3 +1,4 @@
+import Highlights from './Highlights';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, MessageSquare, RotateCcw, X } from 'lucide-react';
@@ -175,6 +176,7 @@ function renderBody(body: string, usernames: Set<string>) {
 }
 
 interface CommentsPanelProps {
+  highlightDraft?: boolean;
   padId: string;
   padTitle?: string | undefined;
   onClose: () => void;
@@ -193,10 +195,16 @@ interface CommentsPanelProps {
 }
 
 const CommentsPanel: React.FC<CommentsPanelProps> = ({
-  padId, padTitle, onClose, pendingAnchor, onClearPendingAnchor,
+  padId, padTitle, onClose, highlightDraft, pendingAnchor, onClearPendingAnchor,
   focusThreadId, focusThreadNonce, orphanThreadIds, onLocateThread, onChanged,
 }) => {
   const { t, i18n } = useTranslation();
+  const [showHighlights, setShowHighlights] = useState(false);
+  useEffect(() => {
+    if (pendingAnchor || focusThreadId) {
+      setShowHighlights(Boolean(highlightDraft || focusThreadId?.startsWith('highlight:')));
+    }
+  }, [pendingAnchor, highlightDraft, focusThreadId, focusThreadNonce]);
   const confirm = useConfirm();
   const { toast } = useToast();
   const [data, setData] = useState<CommentsPayload | null>(null);
@@ -439,8 +447,8 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({
     <section className="comments-panel" role="dialog" aria-label={t('comments.title')}>
       <header className="comments-panel__header">
         <h2>
-          {t('comments.title')}
-          {data && data.open_count > 0 && (
+          {t(showHighlights ? 'highlights.title' : 'comments.title')}
+          {!showHighlights && data && data.open_count > 0 && (
             <span className="comments-panel__count">
               {t('comments.openCount', { count: data.open_count })}
             </span>
@@ -452,6 +460,16 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({
         </IconButton>
       </header>
 
+      <button className="comments-panel__switch" onClick={() => setShowHighlights(!showHighlights)}>
+        {t(showHighlights ? 'comments.title' : 'highlights.title')}
+      </button>
+      {showHighlights ? <Highlights padId={padId}
+        draft={highlightDraft && data?.can_comment ? pendingAnchor ?? null : null}
+        focusId={focusThreadId?.startsWith('highlight:') ? focusThreadId.slice(10) : undefined}
+        orphans={orphanThreadIds ?? []}
+        changed={created => { if (created && highlightDraft) onClearPendingAnchor?.(); onChanged?.(); }}
+        locate={id => { onLocateThread?.(id); onClose(); }}
+      /> : <>
       <div className="comments-panel__scroll">
         {error && !data ? (
           <p className="comments-panel__notice" role="alert">
@@ -521,7 +539,7 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({
         )}
         {data?.can_comment ? (
           <>
-            {pendingAnchor && (
+            {!highlightDraft && pendingAnchor && (
               <div className="comments-panel__pending-anchor">
                 <span className="comments-panel__pending-label">
                   {t('comments.anchorPending')}
@@ -548,7 +566,7 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({
                   body: {
                     body,
                     mention_user_ids: mentionUserIds,
-                    ...(pendingAnchor ? {
+                    ...(!highlightDraft && pendingAnchor ? {
                       anchor_quote: pendingAnchor.quote,
                       anchor_prefix: pendingAnchor.prefix,
                       anchor_suffix: pendingAnchor.suffix,
@@ -565,6 +583,7 @@ const CommentsPanel: React.FC<CommentsPanelProps> = ({
           <p className="comments-panel__notice">{t('comments.readOnly')}</p>
         ) : null}
       </footer>
+      </>}
     </section>
   );
 };

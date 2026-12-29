@@ -3590,6 +3590,30 @@
             ],
             "title": "Tags"
           },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "share-target"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
           "kind": {
             "anyOf": [
               {
@@ -3635,7 +3659,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "CaptureRequest",
-        "description": "Zero-friction capture payload: send a url, a text, a screenshot,\nor a combination.\n\nWith only ``url`` the server fetches and extracts the page (same\npipeline as /api/ingest/web). With ``text`` (a selection, cleaned\npage text, a shared snippet) or ``screenshot`` nothing is fetched\nand the content is kept as sent. ``destination_pad_id`` appends the\nclip as a new section of that document pad instead of creating a\nnew pad (web clipper destination picker, #66)."
+        "description": "Zero-friction capture payload: send a url, a text, a screenshot,\nor a combination.\n\nWith ``source=\"share-target\"``, create a new pad from text or a link\nwithout fetching it (100 title characters, 4000 text characters,\n19 tags maximum; no kind, screenshot or destination_pad_id).\nOtherwise, with only ``url`` the server fetches and extracts the page (same\npipeline as /api/ingest/web). With ``text`` (a selection, cleaned\npage text, a shared snippet) or ``screenshot`` nothing is fetched\nand the content is kept as sent. ``destination_pad_id`` appends the\nclip as a new section of that document pad instead of creating a\nnew pad (web clipper destination picker, #66)."
       },
       "CaptureResponse": {
         "properties": {

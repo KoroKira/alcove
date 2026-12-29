@@ -624,3 +624,33 @@ async def save_quiz_results(
         "existing": len(cards) - created,
         "graded": graded,
     }
+
+
+@review_router.get("/stale")
+async def get_stale_queue(
+    offset: int = Query(0, ge=0, le=2147483647),
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    from services.stale_knowledge import stale_queue
+
+    return await stale_queue(session, user.id, offset=offset)
+
+
+@review_router.post("/stale/{pad_id}/snooze")
+async def snooze_review(
+    pad_id: UUID,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    from application.audit import record_audit
+    from application.principal import principal_from_session
+    from services.stale_knowledge import candidates, SNOOZE_ACTION, SNOOZE_DAYS
+
+    query = candidates(user.id, datetime.now(timezone.utc)).where(PadStore.id == pad_id)
+    if (await session.execute(query)).first() is None:
+        raise HTTPException(404, "Review item not found")
+    await record_audit(session, principal_from_session(user), action=SNOOZE_ACTION,
+                       resource_type="pad", resource_id=pad_id)
+    await session.commit()
+    return {"days": SNOOZE_DAYS}

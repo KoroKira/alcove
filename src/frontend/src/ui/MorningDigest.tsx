@@ -9,6 +9,8 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Sunrise, FolderOpen, GraduationCap } from 'lucide-react';
 import { fetchDigest, type DailyDigest } from '../lib/reviewApi';
+import { fetchStale, snoozeStale } from '../lib/reviewApi';
+import { verifyPad } from '../lib/padVerification';
 import { Button } from './primitives';
 import './MorningDigest.scss';
 
@@ -38,9 +40,28 @@ const MorningDigest: React.FC<Props> = ({ onSelectPad, onOpenFolder, onStartRevi
     return () => { cancelled = true; };
   }, [loadDigest]);
 
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function refresh(offset: number, action?: () => Promise<unknown>) {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await action?.();
+      let page = await fetchStale(offset);
+      if (offset && !page.items.length) page = await fetchStale(0);
+      setDigest(current => current && { ...current, stale_knowledge: page });
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!digest) return null;
   const { review, dormant_folders: dormant, dormant_folder_count: dormantCount } = digest;
-  if (review.due_today === 0 && dormant.length === 0) return null;
+  const queue = digest.stale_knowledge;
+  if (review.due_today === 0 && dormant.length === 0 && !queue?.items.length) return null;
 
   const moreDormant = dormantCount - dormant.length;
 
@@ -57,6 +78,44 @@ const MorningDigest: React.FC<Props> = ({ onSelectPad, onOpenFolder, onStartRevi
         <small className="morning-digest__not-ai">{t('digest.notAi')}</small>
       </div>
       <div className="morning-digest__cols">
+        {queue && queue.items.length > 0 && (
+          <div className="stale-knowledge" aria-busy={busy}>
+            <div className="morning-digest__block-title">{t('staleKnowledge.title')}</div>
+            <small>{t('staleKnowledge.summary', {
+              expired: queue.expired, old: queue.unverified, days: queue.old_days,
+            })}</small>
+            <ul>
+              {queue.items.map(item => (
+                <li key={item.pad_id}>
+                  <button type="button" className="stale-knowledge__pad"
+                    onClick={() => onSelectPad(item.pad_id)}>{item.title}</button>
+                  <small>{t(`staleKnowledge.${item.reason}`)} · {new Date(item.since).toLocaleDateString()}</small>
+                  <div>
+                    <button type="button" disabled={busy}
+                      onClick={() => refresh(queue.offset, () => verifyPad(item.pad_id, 90))}>
+                      {t('staleKnowledge.verify', { days: 90 })}
+                    </button>
+                    <button type="button" disabled={busy}
+                      onClick={() => refresh(queue.offset, () => snoozeStale(item.pad_id))}>
+                      {t('staleKnowledge.snooze', { days: queue.snooze_days })}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {queue.offset > 0 && (
+              <button type="button" disabled={busy} onClick={() => refresh(Math.max(0, queue.offset - 3))}>
+                {t('staleKnowledge.previous')}
+              </button>
+            )}
+            {queue.offset + queue.items.length < queue.expired + queue.unverified && (
+              <button type="button" disabled={busy} onClick={() => refresh(queue.offset + queue.items.length)}>
+                {t('staleKnowledge.next')}
+              </button>
+            )}
+            {failed && <small role="alert">{t('staleKnowledge.error')}</small>}
+          </div>
+        )}
         {review.due_today > 0 && (
           <div className="morning-digest__block">
             <div className="morning-digest__due">

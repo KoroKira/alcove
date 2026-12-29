@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models.flashcard_model import FlashcardStore
 from database.models.pad_model import PadStore
+from services.stale_knowledge import stale_queue
 
 # A folder untouched for two weeks is asleep, not dead. Shorter and
 # the digest nags about work in progress; longer and nothing resurfaces.
@@ -57,6 +58,7 @@ async def build_daily_digest(
     folder_limit: int = 3,
     dormant_days: int = DORMANT_DAYS,
     workspace_id: Optional[UUID] = None,
+    stale_offset: int = 0,
 ) -> Dict[str, Any]:
     """Read-only digest for one owner. ``today_day`` is the FSRS
     day-index (client-local, like the review queue); ``now`` anchors
@@ -194,6 +196,9 @@ async def build_daily_digest(
         })
 
     return {
+        "stale_knowledge": await stale_queue(
+            session, owner_id, workspace_id=workspace_id, now=moment, offset=stale_offset,
+        ),
         "today": today_day,
         "generated_at": moment.isoformat(),
         "review": review,

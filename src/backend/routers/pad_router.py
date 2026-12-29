@@ -32,6 +32,7 @@ from database.models import PadStore
 from database.models.version_model import PadVersion
 from database.database import get_session
 from domain.json_types import JsonValue
+from services.chat_filters import FilteredQuestion
 from domain.pad import Pad, PadDict, PadSummaryDict
 from domain.pad_schema import PadContent
 from domain.user import User
@@ -49,7 +50,9 @@ from services.i18n import (
 from services.webhooks import schedule_pad_event
 from services.pad_banner import MOTIFS, PALETTES, banner_payload
 
+from routers.consolidation import router as consolidation_router
 pad_router = APIRouter()
+pad_router.include_router(consolidation_router)
 
 
 def _legacy_pad_data_size(data) -> int:
@@ -1014,6 +1017,8 @@ async def list_pad_index(
     folder: Optional[str] = None,
     pad_type: Optional[str] = None,
     tag: Optional[str] = None,
+    tags: Optional[str] = None,
+    tags_match: str = "any",
     status: Optional[str] = None,
     title_query: Optional[str] = None,
     title_exact: Optional[str] = None,
@@ -1032,6 +1037,10 @@ async def list_pad_index(
     filters (folder incl. ``__none``, type, tag, saved/empty/
     ready, title substring/exact, explicit ids) evaluated in SQL.
     ``with_total=1`` adds the filtered total (one aggregate).
+
+    ``tags`` (#491, comma-separated, at most 20) narrows further on
+    top of the legacy single-``tag`` filter; ``tags_match`` picks
+    ``any`` (at least one, default) or ``all`` (every one) of them.
     """
     from application.pads import PadQueryService
 
@@ -1043,6 +1052,15 @@ async def list_pad_index(
         "verified", "expired", "needs_review"
     ):
         raise HTTPException(400, "Invalid verification filter")
+    if tags_match not in ("any", "all"):
+        raise HTTPException(400, "tags_match must be 'any' or 'all'")
+    tag_list = None
+    if tags is not None:
+        tag_list = [t.strip().lstrip("#")[:50] for t in tags.split(",") if t.strip()]
+        if not tag_list:
+            tag_list = None
+        elif len(tag_list) > 20:
+            raise HTTPException(422, "Too many tags (max 20)")
     pad_ids = None
     if ids is not None:
         pad_ids = []
@@ -1069,6 +1087,8 @@ async def list_pad_index(
         folder=folder,
         pad_type=pad_type,
         tag=tag,
+        tags=tag_list,
+        tags_match=tags_match,
         status=status,
         title_query=title_query,
         title_exact=title_exact,
@@ -2414,6 +2434,18 @@ async def search_pad_attachments(
     return await search_attachments(
         session, user.id, q, limit=limit, workspace_id=scope
     )
+
+
+@pad_router.post("/search/answer")
+async def filtered_chat_answer(
+    body: FilteredQuestion,
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    from services.sourced_answer import sourced_answer
+
+    scope = await _workspace_scope(session, user.id, None)
+    return await sourced_answer(session, user.id, body.question, scope, filters=body.filters)
 
 
 @pad_router.get("/search/answer")

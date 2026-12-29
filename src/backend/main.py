@@ -54,6 +54,7 @@ from routers.notifications_router import notifications_router
 from routers.workspaces_router import workspaces_router
 from routers.webhooks_router import webhooks_router
 from routers.comments_router import comments_router
+from routers.tag_control_router import tag_control_router
 from database.database import get_session
 from database.models.user_model import UserStore
 from database.models import PadStore
@@ -538,6 +539,7 @@ async def read_guest(request: Request, token: str = ""):
     return await serve_index_html(request)
 
 
+@app.api_route("/capture/share", methods=["GET", "HEAD"], include_in_schema=False)
 @app.api_route("/capture", methods=["GET", "HEAD"], include_in_schema=False)
 async def read_capture(request: Request):
     """Zero-friction capture page (bookmarklet target, PWA share target).
@@ -577,6 +579,7 @@ app.include_router(templates_router)
 app.include_router(notifications_router, prefix="/api/notifications")
 app.include_router(workspaces_router, prefix="/api/workspaces")
 app.include_router(comments_router, prefix="/api/pad")
+app.include_router(tag_control_router)
 from routers.mcp_router import mcp_router, mcp_metadata_router
 from routers.mcp_keys_router import mcp_keys_router
 from routers.agent_approvals_router import agent_approvals_router

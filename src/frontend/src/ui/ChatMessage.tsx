@@ -16,7 +16,7 @@ interface Props {
   isLast: boolean;
   streaming: boolean;
   onFollowup: (q: string) => void;
-  onAddToNotebook: (msg: Message) => void;
+  onAddToNotebook: (msg: Message) => Promise<string>;
   onInsertContent?: (content: string) => void;
   /** Persist the human-review trace (#255); absent when the
    *  conversation is not saved yet. */
@@ -28,6 +28,7 @@ function ChatMessageView({
 }: Props) {
   const { t } = useTranslation();
 
+  const [save, setSave] = React.useState<{ busy?: boolean; id?: string; failed?: boolean }>({});
   const scrollToSource = (n: number) => {
     const el = document.getElementById(`rag-src-${index}-${n}`);
     if (!el) return;
@@ -183,14 +184,19 @@ function ChatMessageView({
           )}
           {msg.role === 'assistant' && msg.content && (
             <div className="ai-msg__actions">
-              <button
-                className="ai-msg__action-btn"
-                onClick={() => onAddToNotebook(msg)}
-                title={t('ai.ragAddToNotebook')}
-              >
-                <BookmarkPlus size={11} />
-                {' '}{t('ai.ragAddToNotebook')}
-              </button>
+              {settled && citations.valid.length > 0 && !citations.invalid.length && (
+                save.id ? <a href={`/pad/${save.id}`}>{t('chatFilters.open')}</a> : (
+                  <button className="ai-msg__action-btn chat-save" disabled={save.busy}
+                    onClick={async () => {
+                      setSave({ busy: true });
+                      try { setSave({ id: await onAddToNotebook(msg) }); }
+                      catch { setSave({ failed: true }); }
+                    }}>
+                    <BookmarkPlus size={11} />
+                    {' '}{t(save.failed ? 'chatFilters.retry' : 'chatFilters.save')}
+                  </button>
+                )
+              )}
               {onInsertContent && (
                 <button
                   className="ai-msg__action-btn"

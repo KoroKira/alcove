@@ -424,6 +424,8 @@ export interface ApiTokenBudgetsRequest {
 }
 
 export interface ApiCaptureRequest {
+  source?: 'share-target';
+  folder?: string;
   url?: string;
   text?: string;
   title?: string;

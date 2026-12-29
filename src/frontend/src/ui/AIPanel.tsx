@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   X, Send, FileText, Tag, Pencil, Bot, Settings,
   Search, Link, Zap, ArrowDownToLine, Loader, ChevronDown, ChevronUp, Workflow,
-  MessageSquare, Plus, Trash2, Brain, Check, HelpCircle, Users,
+  MessageSquare, Plus, Trash2, Brain, Check, HelpCircle, Users, Quote,
 } from 'lucide-react';
 import { useOllamaModels, streamLocalOllamaChat, fetchChatPreamble, isEmbeddingModel, pickChatModel } from '../hooks/useOllama';
 import {
@@ -11,7 +11,9 @@ import {
   extractEntities, fetchWikipediaSummary, EntityType, WikipediaSummary,
 } from '../lib/aiPrompts';
 import QuizModal from './QuizModal';
-import { indexAll, indexPad, agenticRagChat } from '../lib/rag';
+import { ChatFilters } from './ChatFilters';
+import { saveChatPad } from '../lib/saveChatPad';
+import { type ChatScope, indexAll, indexPad, agenticRagChat } from '../lib/rag';
 import { Message, filterThinkBlocks, renderChatContent, newAiProvenance, serializeMessageForPersistence, aiProvenanceMarkdown, aiOutputProvenanceMarkdown, type AiProvenance } from '../lib/chatTypes';
 import { markMessageReviewed } from '../lib/aiReview';
 import { getActivePersonaInstructions } from '../lib/personas';
@@ -50,6 +52,7 @@ interface Props {
   padTitles?: string[];
   onSuggestTags?: (tags: string[]) => void;
   onInsertContent?: (content: string) => void;
+  onOpenCitedSummary?: () => void;
 }
 
 type PanelMode = 'chat' | 'rag' | 'memory';
@@ -62,6 +65,7 @@ const MAX_CHAT_PAD_CONTEXT_CHARS = 6000;
 
 export default function AIPanel({
   onClose, padId, docContext, padTitle, padTitles = [], onSuggestTags, onInsertContent,
+  onOpenCitedSummary,
 }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith('fr') ? 'fr' : 'en';
@@ -100,6 +104,7 @@ export default function AIPanel({
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
+  const [filters, setFilters] = useState<ChatScope>({});
   const [streaming, setStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -600,7 +605,8 @@ export default function AIPanel({
     setRagQuery('');
     setRagMessages(prev => [...prev, { role: 'user', content: q }]);
     setRagStreaming(true);
-    const provenance = newAiProvenance(model);
+    const scope = Object.keys(filters).length ? { filters, empty: t('chatFilters.empty') } : undefined;
+    const provenance = { ...newAiProvenance(model), ...(scope ? { filters } : {}) };
     setRagMessages(prev => [...prev, {
       role: 'assistant', content: '', sources: [], subqueries: [], followups: [], provenance,
     }]);
@@ -633,14 +639,14 @@ export default function AIPanel({
         onSources: (items) => patchLast({ sources: items }),
         onChunk: (chunk) => coalescer.push(chunk),
         onFollowups: (items) => patchLast({ followups: items }),
-      }, { lang, personaInstructions: getActivePersonaInstructions() });
+      }, { lang, ...(scope ? { scope } : {}), personaInstructions: getActivePersonaInstructions() });
       coalescer.flushNow();
       patchLast({ provenance: { ...provenance, generatedAt: new Date().toISOString() } });
     } catch (e) {
       coalescer.flushNow();
       patchLast({ content: e instanceof Error ? e.message : t('ai.error'), provenance: undefined });
     } finally { setRagStreaming(false); }
-  }, [ragQuery, ragStreaming, model, lang, t]);
+  }, [ragQuery, ragStreaming, model, lang, t, filters]);
 
   const ragSendRef = useRef(handleRagSend);
   ragSendRef.current = handleRagSend;
@@ -658,36 +664,8 @@ export default function AIPanel({
     const idx = current.indexOf(msg);
     const prev = idx > 0 ? current[idx - 1] : null;
     const question = prev?.role === 'user' ? prev.content : '';
-    const now = new Date().toISOString().slice(0, 10);
-    const title = question
-      ? question.slice(0, 60) + (question.length > 60 ? '…' : '')
-      : t('ai.chatTitle', { date: now });
-    const parts: string[] = [];
-    if (question) parts.push(`# ${title}\n\n> ${question}\n`);
-    parts.push(msg.content.trim());
-    parts.push(aiProvenanceMarkdown(msg));
-    if (msg.sources && msg.sources.length) {
-      parts.push(`\n\n---\n\n## ${t('ai.notebookSources')}\n`);
-      msg.sources.forEach((s, i) => {
-        const label = `[[${s.pad_name}]]`;
-        const ts = s.timestamp_label ? ` — ▶ ${s.timestamp_label}` : '';
-        const excerpt = (s.chunk_text || '').replace(/\n/g, '\n> ');
-        parts.push(`${s.n ?? i + 1}. ${label}${ts}\n\n> ${excerpt}\n`);
-      });
-    }
-    try {
-      const resp = await apiFetch('/api/pad/new', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          pad_type: 'document',
-          display_name: title,
-          content: parts.join('\n'),
-        }),
-      });
-      const data = await resp.json();
-      if (data?.id) window.open(`/pad/${data.id}`, '_blank');
-    } catch { /* noise not worth wiring a toast for this button */ }
-  }, [t]);
+    return saveChatPad(question, msg);
+  }, []);
 
   /* ── Setup handlers ── */
   const handleSetupDone = () => {
@@ -883,6 +861,11 @@ export default function AIPanel({
                   <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={handleSuggestLinks} disabled={streaming || suggestingLinks}>
                     {suggestingLinks ? <Loader size={12} className="ai-spin" /> : <Link size={12} />} {t('ai.suggestLinks')}
                   </Button>
+                  {onOpenCitedSummary && (
+                    <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={onOpenCitedSummary} disabled={streaming}>
+                      <Quote size={12} /> {t('ai.citedSummary')}
+                    </Button>
+                  )}
                   {onInsertContent && (
                     <Button variant="ghost" size="sm" className="ai-panel__quick-btn" onClick={handleGenerateFlashcards} disabled={streaming || generatingFlashcards}>
                       {generatingFlashcards ? <Loader size={12} className="ai-spin" /> : <Zap size={12} />} {t('ai.generateFlashcards')}
@@ -1152,7 +1135,7 @@ export default function AIPanel({
                 )}
                 {ragMessages.map((msg, i) => (
                   <ChatMessage
-                    key={i}
+                    key={msg.provenance?.generationId ?? i}
                     msg={msg}
                     index={i}
                     isLast={i === ragMessages.length - 1}
@@ -1165,11 +1148,13 @@ export default function AIPanel({
                 <div ref={ragBottomRef} />
               </div>
 
+              <ChatFilters value={filters} change={setFilters} />
               {/* RAG input */}
               <div className="ai-panel__input-area">
                 <textarea
                   ref={ragInputRef}
                   className="ai-panel__input"
+                  maxLength={500}
                   placeholder={t('ai.ragInputPlaceholder')}
                   value={ragQuery}
                   onChange={e => setRagQuery(e.target.value)}
