@@ -1117,7 +1117,20 @@
     "cardDeleted": "闪卡已删除。",
     "cardDeleteFailed": "闪卡未能删除，它仍在你的队列中。",
     "cardUndoFailed": "闪卡未能恢复，请重试。",
-    "undoDelete": "撤销删除"
+    "undoDelete": "撤销删除",
+    "quizSourceTitle": "多格式测验",
+    "quizSourceHighlights": "高亮",
+    "quizSourceTags": "标签",
+    "quizNoTags": "暂无标签。",
+    "quizNoQuestions": "无法从此选择生成任何问题。",
+    "quizGenerating": "生成中…",
+    "quizGenerate": "生成测验",
+    "format": {
+      "open": "开放式",
+      "qcm": "单选题",
+      "cloze": "填空",
+      "matching": "配对"
+    }
   },
   "demo": {
     "banner": "公开演示 — 只读 · 定期重置"
