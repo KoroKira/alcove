@@ -33,9 +33,13 @@ describe('pad banner', () => {
     }
   });
 
-  it('prefers custom, then content, import and finally generated art', () => {
+  it('prefers custom, explicit generated, content, import, then auto art', () => {
     expect(coverFor({ kind: 'custom', url: 'custom', can_edit: false }, 'pdf', 'import')).toBe('custom');
-    expect(coverFor({ kind: 'generated', can_edit: true }, 'pdf', 'import')).toBe('pdf');
+    // Explicit generated choice beats content/PDF and imported images.
+    expect(coverFor({ kind: 'generated', motif: 'arcs', palette: 'prune', can_edit: true }, 'pdf', 'import')).toBeUndefined();
+    expect(coverFor({ kind: 'generated', seed_salt: 7, can_edit: true }, 'pdf', 'import')).toBeUndefined();
+    expect(coverFor({ kind: 'auto', can_edit: true }, 'pdf', 'import')).toBe('pdf');
+    expect(coverFor(undefined, 'pdf', 'import')).toBe('pdf');
     expect(coverFor(undefined, '', 'import')).toBe('import');
     expect(coverFor()).toBeUndefined();
   });

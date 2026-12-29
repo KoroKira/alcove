@@ -34,8 +34,14 @@ export function observeBanners(update: (id: string, banner: Banner) => void) {
   return () => window.removeEventListener(changed, receive);
 }
 
+// Precedence: custom upload > explicit generated choice (motif/palette/
+// shuffle) > content/PDF image > imported thumbnail > generated auto.
+// An explicit generated choice must beat the content image, otherwise
+// personalising a pad that has an image changes nothing on the card.
 export function coverFor(banner?: Banner, image?: string, thumbnail?: string) {
-  return (banner?.kind === 'custom' && banner.url) || image || thumbnail || undefined;
+  if (banner?.kind === 'custom' && banner.url) return banner.url;
+  if (banner?.kind === 'generated') return undefined;
+  return image || thumbnail || undefined;
 }
 
 export function patternFor(id: string, title: string, options: Partial<Banner> = {}) {
