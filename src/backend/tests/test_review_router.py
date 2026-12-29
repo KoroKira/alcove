@@ -5,6 +5,8 @@ table carrying the same column names; flashcards/review_events use the
 real ORM models. Schema ``pad_ws`` is an attached in-memory database.
 """
 
+import json
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -39,6 +41,10 @@ def client():
     async def setup():
         async with engine.begin() as conn:
             await conn.execute(text("ATTACH DATABASE ':memory:' AS pad_ws"))
+            await conn.execute(text("""CREATE TABLE pad_ws.audit_events (
+                id, actor_user_id, resource_type, resource_id, action, metadata,
+                api_token_id, mcp_api_key_id, prev_hash, event_hash,
+                created_at DEFAULT CURRENT_TIMESTAMP, updated_at DEFAULT CURRENT_TIMESTAMP)"""))
             pad_cols = ", ".join(
                 f'"{c.name}"' for c in PadStore.__table__.columns
             )
@@ -70,6 +76,7 @@ def client():
     app.dependency_overrides[get_session] = override_session
     app.dependency_overrides[require_auth] = lambda: SimpleNamespace(id=OWNER)
     with TestClient(app) as test_client:
+        test_client.factory = factory
         yield test_client
 
 
@@ -248,3 +255,76 @@ def test_quiz_results_carry_ai_provenance(client):
     assert card["origin"] == "quiz"
     assert card["ai_model"] == "qwen3"
     assert card["ai_generation_id"] == "gen-quiz"
+
+
+def test_weekly_debrief(client, monkeypatch):
+    import asyncio
+    from services import weekly_debrief
+
+    async def seed():
+        async with client.factory() as session:
+            for age, owner, title, line in [
+                (1, OWNER, "Paris", "Température : 25"),
+                (2, OWNER, "Chimie", "Eau : H2O"),
+                (9, OWNER, "Ancien", "Température : 18"),
+                (16, OWNER, "Hors fenêtre", "Température : 12"),
+                (1, OTHER, "Secret", "Code : confidentiel"),
+            ]:
+                await session.execute(text("""INSERT INTO pad_ws.pads
+                    (id, owner_id, display_name, data, updated_at, pad_type, sharing_policy, is_scratch)
+                    VALUES (:id,:owner,:title,:data,:at,'document','private',0)"""),
+                    dict(id=uuid4().hex, owner=owner.hex, title=title,
+                         data=json.dumps(dict(content=line)),
+                         at=datetime.now(timezone.utc) - timedelta(days=age)))
+            await session.commit()
+
+    asyncio.run(seed())
+    url = "/api/review/weekly"
+    assert client.get(url).json() == {"enabled": False}
+    client.post(url, json={"enabled": True}).raise_for_status()
+    digest = client.get(url).json()
+    assert [s["title"] for s in digest["items"]] == ["Paris", "Chimie"]
+    assert [[s["excerpt"] for s in pair] for pair in digest["conflicts"]] == [
+        ["Température : 25", "Température : 18"]]
+    first, second = digest["cards"]
+    decision = {"id": first["id"], "accept": True}
+    client.app.dependency_overrides[require_auth] = lambda: SimpleNamespace(id=OTHER)
+    assert client.get(url).json() == {"enabled": False}
+    client.post(url, json={"enabled": True}).raise_for_status()
+    assert "Paris" not in client.get(url).text
+    assert client.post(url + "/decision", json=decision).status_code == 404
+    assert client.post(url + "/decision", json=decision).json() == client.post(
+        url + "/decision", json=dict(decision, id=str(uuid4()))).json()
+    client.app.dependency_overrides[require_auth] = lambda: SimpleNamespace(id=OWNER)
+    client.post(url + "/decision", json=dict(id=second["id"], accept=False)).raise_for_status()
+    assert not client.get("/api/review/queue").json()["cards"]
+    client.post(url + "/decision", json=decision).raise_for_status()
+    card, = client.get("/api/review/queue").json()["cards"]
+    assert card["answer"] == "25" and card["source_excerpt"] == "Température : 25"
+    assert not client.get(url).json()["cards"]
+    client.post(url, json={"enabled": False}).raise_for_status()
+    monkeypatch.setattr(weekly_debrief, "notes", lambda *_: pytest.fail("disabled"))
+    assert client.get(url).json() == {"enabled": False}
+    assert client.post(url + "/decision", json=decision).status_code == 404
+
+
+def test_weekly_caps(client):
+    import asyncio
+
+    async def seed():
+        async with client.factory() as session:
+            await session.execute(text("""INSERT INTO pad_ws.pads
+                (id, owner_id, display_name, data, updated_at, pad_type, sharing_policy, is_scratch)
+                VALUES (:id,:owner,:title,:data,:at,'document','private',0)"""), [
+                dict(id=uuid4().hex, owner=OWNER.hex, title=str(i),
+                     data=json.dumps(dict(content=f"Prix: {i}")),
+                     at=datetime.now(timezone.utc) - timedelta(minutes=i + 1))
+                for i in range(30)
+            ])
+            await session.commit()
+
+    asyncio.run(seed())
+    client.post("/api/review/weekly", json={"enabled": True}).raise_for_status()
+    digest = client.get("/api/review/weekly").json()
+    assert [s["title"] for s in digest["items"]] == list("012345")
+    assert len(digest["cards"]) == len(digest["conflicts"]) == 3

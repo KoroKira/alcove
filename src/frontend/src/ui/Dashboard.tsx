@@ -25,6 +25,7 @@ import { useIsPhone } from '../hooks/useIsPhone';
 import { tabListKeyDown } from '../hooks/useTabListKeyboard';
 import { withWorkspaceScope } from '../lib/workspaceScope';
 import MorningDigest from './MorningDigest';
+import WeeklyDebrief from './WeeklyDebrief';
 import { compareText, textList } from '../lib/textValue';
 import { prefetchPadEditor } from '../lib/prefetchPad';
 import ProvenanceLine, { hasProvenance } from './ProvenanceLine';
@@ -1094,11 +1095,14 @@ const Dashboard: React.FC<Props> = ({
             </div>
             <div className="dashboard__library" ref={libraryRef} onKeyDown={onLibraryKeyDown} onFocusCapture={onLibraryFocusCapture}>
               {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && verificationFilter === 'all' && !activeTag && (
-                <MorningDigest
-                  onSelectPad={handleSelect}
-                  onOpenFolder={folder => setFolderFilter(folder)}
-                  {...(onStartReview ? { onStartReview } : {})}
-                />
+                <>
+                  <WeeklyDebrief onSelectPad={handleSelect} />
+                  <MorningDigest
+                    onSelectPad={handleSelect}
+                    onOpenFolder={folder => setFolderFilter(folder)}
+                    {...(onStartReview ? { onStartReview } : {})}
+                  />
+                </>
               )}
               {!query && typeFilter === 'all' && folderFilter === 'all' && statusFilter === 'all' && verificationFilter === 'all' && !activeTag && resumeTabs.length > 0 && (
                 <section className="dashboard__resume">

@@ -2930,5 +2930,19 @@
     "syncError": "阅读进度同步不可用",
     "bookError": "EPUB 文件不存在或无法读取",
     "tooLarge": "文件超出文档大小限制（编码后 2 MB）。"
+  },
+  "weekly": {
+    "title": "每周回顾",
+    "scope": "仅在 Alcove 中按需生成。将最近七天编辑的最多六篇私人笔记与前一周的笔记进行比较。",
+    "enable": "启用",
+    "disable": "停用",
+    "notes": "近期笔记",
+    "empty": "暂无摘录。",
+    "compare": "可能存在矛盾，请核对",
+    "cards": "建议的 FSRS 卡片",
+    "accept": "添加卡片",
+    "reject": "忽略",
+    "error": "无法加载回顾。",
+    "note": "打开笔记"
   }
 }
