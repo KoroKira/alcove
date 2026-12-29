@@ -377,6 +377,8 @@ class CaptureRequest(StrictModel):
     tags: Optional[List[Annotated[StrictStr, Field(max_length=50)]]] = Field(
         default=None, max_length=20
     )
+    source: Optional[Literal["share-target"]] = None
+    folder: Optional[StrictStr] = Field(default=None, max_length=80)
     kind: Optional[Literal["selection", "page", "screenshot", "note"]] = None
     destination_pad_id: Optional[UUID] = None
     # Visible-tab screenshot as a png/jpeg/webp base64 data URL; the

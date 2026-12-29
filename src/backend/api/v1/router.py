@@ -1185,7 +1185,7 @@ async def capture(
     session works too (the /capture page)."""
     proposal = await _maybe_propose(user, getattr(service.pad_writes, "session", None), "capture", {
         "url": body.url, "text": body.text, "title": body.title,
-        "tags": body.tags, "kind": body.kind,
+        "tags": body.tags, "kind": body.kind, "source": body.source, "folder": body.folder,
         "destination_pad_id": str(body.destination_pad_id) if body.destination_pad_id else None,
         "screenshot": body.screenshot,
         "idempotency_key": idempotency_key,
@@ -1202,7 +1202,7 @@ async def capture(
             idempotency_key=idempotency_key,
             destination_pad_id=body.destination_pad_id,
             screenshot=body.screenshot,
-            kind=body.kind,
+            kind=body.kind, source=body.source, folder=body.folder,
         )
     except PermissionDeniedError as error:
         # A destination the caller cannot write must look like a pad that

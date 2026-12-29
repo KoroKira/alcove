@@ -1758,6 +1758,14 @@
     "willCreateScratch": "Für diese Notiz wird ein Scratch-Pad erstellt",
     "saveFailed": "Speichern fehlgeschlagen. Deine Notiz ist noch da, versuche es erneut."
   },
+  "shareCapture": {
+    "subtitle": "Prüfe den Inhalt vor dem Erstellen eines privaten Pads. Nur der Link und der Text werden gespeichert.",
+    "folder": "Ordner (optional)",
+    "tags": "Tags durch Kommas trennen",
+    "files": "Bilder und Dateien werden nicht unterstützt. Teile nur einen Link oder Text.",
+    "invalid": "Verwende eine gültige HTTP- oder HTTPS-URL ohne Anmeldedaten.",
+    "limit": "Maximal 100 Zeichen für den Titel, 4000 für den Text, 2048 für den Link und 19 Tags mit je 50 Zeichen."
+  },
   "capture": {
     "title": "In Alcove erfassen",
     "subtitle": "Ein Link, eine Auswahl, eine Notiz: Daraus wird ohne Reibung ein Pad.",

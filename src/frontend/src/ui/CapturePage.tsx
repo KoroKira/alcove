@@ -1,8 +1,8 @@
 /**
  * Zero-friction capture page — the landing spot for the bookmarklet and
- * the PWA share target (`/capture?url=…&text=…&title=…`).
+ * the separate /capture/share preview (`/capture?url=…&text=…&title=…`).
  *
- * Arriving with parameters captures immediately (that is the whole point:
+ * Arriving at /capture with parameters captures immediately (that is the whole point:
  * one click / one share, no form). The Idempotency-Key is derived from the
  * draft itself, so reloading the page or re-sharing the same link replays
  * the same capture instead of creating duplicates. Arriving bare shows a
@@ -17,7 +17,7 @@ import { BookmarkPlus, Check, ExternalLink, Link2, Loader2 } from 'lucide-react'
 import { apiFetch, apiV1, type ApiCaptureRequest, type ApiCaptureResult } from '../api/client';
 import IngestSuggestions, { type IngestSelection } from './IngestSuggestions';
 import { useAuthStatus } from '../hooks/useAuthStatus';
-import { parseCaptureParams, type CaptureDraft } from '../lib/capture';
+import { parseCaptureParams, parseShareParams, shareError, type CaptureDraft } from '../lib/capture';
 import { applyTheme, loadSavedTheme } from '../themes';
 import './CapturePage.scss';
 
@@ -26,8 +26,7 @@ applyTheme(loadSavedTheme());
 type Status = 'idle' | 'saving' | 'saved' | 'error';
 
 /** Stable, non-cryptographic draft fingerprint for the Idempotency-Key. */
-function draftKey(draft: CaptureDraft): string {
-  const raw = `${draft.url}\n${draft.title}\n${draft.text}`;
+function draftKey(raw: string): string {
   let hash = 5381;
   for (let i = 0; i < raw.length; i += 1) {
     hash = ((hash << 5) + hash + raw.charCodeAt(i)) >>> 0;
@@ -38,12 +37,17 @@ function draftKey(draft: CaptureDraft): string {
 export default function CapturePage() {
   const { t, i18n } = useTranslation();
   const { isAuthenticated, isLoading: authLoading } = useAuthStatus();
-  const initial = useMemo(
-    () => parseCaptureParams(new URLSearchParams(window.location.search)),
-    [],
-  );
+  const shared = window.location.pathname === '/capture/share';
+  const { draft: initial, unsupported } = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    return shared ? parseShareParams(params) : { draft: parseCaptureParams(params), unsupported: false };
+  }, [shared]);
+  const [folder, setFolder] = useState('');
+  const [tagInput, setTagInput] = useState('');
   const arrivedWithDraft = Boolean(initial.url || initial.text);
   const [draft, setDraft] = useState<CaptureDraft>(initial);
+  const tags = useMemo(() => tagInput.split(',').map(tag => tag.trim()).filter(Boolean), [tagInput]);
+  const validation = shared ? (unsupported ? 'shareCapture.files' : shareError(draft, tags)) : '';
   const [status, setStatus] = useState<Status>('idle');
   const [result, setResult] = useState<ApiCaptureResult | null>(null);
   const [error, setError] = useState('');
@@ -56,6 +60,7 @@ export default function CapturePage() {
   const [applyState, setApplyState] = useState<'idle' | 'applying' | 'applied' | 'error'>('idle');
 
   const save = useCallback(async (toSave: CaptureDraft) => {
+    if (validation) return;
     if (!toSave.url.trim() && !toSave.text.trim()) return;
     setStatus('saving');
     setError('');
@@ -64,8 +69,15 @@ export default function CapturePage() {
       if (toSave.url.trim()) body.url = toSave.url.trim();
       if (toSave.text.trim()) body.text = toSave.text.trim();
       if (toSave.title.trim()) body.title = toSave.title.trim();
+      if (shared) {
+        body.source = 'share-target';
+        if (folder.trim()) body.folder = folder.trim();
+        if (tags.length) body.tags = tags;
+      }
       const captured = await apiV1.capture(body, {
-        headers: { 'Idempotency-Key': draftKey(toSave) },
+        headers: { 'Idempotency-Key': shared
+          ? 'share-' + draftKey(JSON.stringify(body))
+          : draftKey(`${toSave.url}\n${toSave.title}\n${toSave.text}`) },
       });
       setResult(captured);
       setStatus('saved');
@@ -73,15 +85,15 @@ export default function CapturePage() {
       setStatus('error');
       setError(cause instanceof Error && cause.message ? cause.message : t('capture.failed'));
     }
-  }, [t]);
+  }, [t, shared, folder, tags, validation]);
 
-  // One share / one bookmarklet click = captured. No extra tap.
+  // Only the legacy bookmarklet saves automatically.
   useEffect(() => {
-    if (!arrivedWithDraft || autoTried.current) return;
+    if (shared || !arrivedWithDraft || autoTried.current) return;
     if (authLoading || !isAuthenticated) return;
     autoTried.current = true;
     void save(initial);
-  }, [arrivedWithDraft, authLoading, isAuthenticated, initial, save]);
+  }, [shared, arrivedWithDraft, authLoading, isAuthenticated, initial, save]);
 
   const openSuggestions = async () => {
     if (!result) return;
@@ -150,7 +162,7 @@ export default function CapturePage() {
           </span>
           <div>
             <h1>{t('capture.title')}</h1>
-            <p>{t('capture.subtitle')}</p>
+            <p>{t(shared ? 'shareCapture.subtitle' : 'capture.subtitle')}</p>
           </div>
         </header>
 
@@ -178,7 +190,7 @@ export default function CapturePage() {
               <a className="capture-page__primary" href={`/pad/${result.pad.id}`}>
                 {t('capture.openPad')} <ExternalLink size={14} />
               </a>
-              <button type="button" className="capture-page__ghost" onClick={reset}>
+              <button type="button" className="capture-page__ghost" onClick={shared ? () => window.location.assign('/capture') : reset}>
                 {t('capture.another')}
               </button>
               {suggestContent === null && (
@@ -219,7 +231,7 @@ export default function CapturePage() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              void save(draft);
+              if (status !== 'saving') void save(draft);
             }}
           >
             <label className="capture-page__field">
@@ -227,7 +239,7 @@ export default function CapturePage() {
               <span className="capture-page__url">
                 <Link2 size={14} aria-hidden="true" />
                 <input
-                  type="url"
+                  type={shared ? 'text' : 'url'}
                   inputMode="url"
                   placeholder="https://…"
                   value={draft.url}
@@ -252,16 +264,31 @@ export default function CapturePage() {
                 onChange={(event) => setDraft({ ...draft, text: event.target.value })}
               />
             </label>
-            <p className="capture-page__hint">
-              {draft.text.trim() ? t('capture.hintText') : t('capture.hintUrl')}
-            </p>
+            {shared && (
+              <>
+                <label className="capture-page__field">
+                  <span>{t('shareCapture.folder')}</span>
+                  <input value={folder} maxLength={80} onChange={event => setFolder(event.target.value)} />
+                </label>
+                <label className="capture-page__field">
+                  <span>{t('shareCapture.tags')}</span>
+                  <input value={tagInput} onChange={event => setTagInput(event.target.value)} />
+                </label>
+                {validation && <p className="capture-page__error" role="alert">{t(validation)}</p>}
+              </>
+            )}
+            {validation !== 'shareCapture.files' && (
+              <p className="capture-page__hint">
+                {shared ? t('shareCapture.files') : t(draft.text.trim() ? 'capture.hintText' : 'capture.hintUrl')}
+              </p>
+            )}
             {status === 'error' && (
               <p className="capture-page__error" role="alert">{error}</p>
             )}
             <button
               type="submit"
               className="capture-page__primary capture-page__submit"
-              disabled={status === 'saving' || (!draft.url.trim() && !draft.text.trim())}
+              disabled={Boolean(validation) || status === 'saving' || (!draft.url.trim() && !draft.text.trim())}
             >
               {status === 'saving' ? (
                 <>

@@ -1758,6 +1758,14 @@
     "willCreateScratch": "将为这条笔记创建 Scratch pad",
     "saveFailed": "保存失败。你的笔记还在这里，请重试。"
   },
+  "shareCapture": {
+    "subtitle": "创建私人文档前请检查内容。仅保存链接和文本。",
+    "folder": "文件夹（可选）",
+    "tags": "标签（用英文逗号分隔）",
+    "files": "不支持图片和文件。请仅分享链接或文本。",
+    "invalid": "请使用不含登录信息的有效 HTTP 或 HTTPS 链接。",
+    "limit": "标题最多 100 个字符，正文最多 4000 个字符，链接最多 2048 个字符，最多 19 个标签，每个标签最多 50 个字符。"
+  },
   "capture": {
     "title": "捕获到 Alcove",
     "subtitle": "一个链接、一段选文、一则笔记：零摩擦变成一个 pad。",

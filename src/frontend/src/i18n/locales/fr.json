@@ -1758,6 +1758,14 @@
     "willCreateScratch": "Un pad Scratch sera créé pour cette note",
     "saveFailed": "Échec de l'enregistrement. Ta note est toujours là, réessaie."
   },
+  "shareCapture": {
+    "subtitle": "Vérifie le contenu avant de créer un pad privé. Seuls le lien et le texte seront enregistrés.",
+    "folder": "Dossier (facultatif)",
+    "tags": "Tags séparés par des virgules",
+    "files": "Les images et les fichiers ne sont pas pris en charge. Partage uniquement un lien ou du texte.",
+    "invalid": "Utilise une URL HTTP ou HTTPS valide, sans identifiants.",
+    "limit": "Maximum de 100 caractères pour le titre, 4000 pour le texte, 2048 pour le lien et 19 tags de 50 caractères."
+  },
   "capture": {
     "title": "Capturer dans Alcove",
     "subtitle": "Un lien, une sélection, une note : ça devient un pad, sans friction.",

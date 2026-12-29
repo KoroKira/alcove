@@ -8,7 +8,7 @@ tagué `capture`, avec sa provenance (`source_url`, `source_type`,
 
 Règle commune : si tu envoies du **texte** (sélection, note, texte de
 page nettoyé) ou une **capture d'écran**, c'est conservé tel quel et la
-page n'est pas re-téléchargée. Si tu envoies seulement une **URL**, le
+page n'est pas re-téléchargée. Hors partage PWA, si tu envoies seulement une **URL**, le
 serveur récupère la page et en extrait le contenu (même pipeline que
 « Ajouter depuis un lien », protégé SSRF).
 
@@ -21,12 +21,24 @@ capturée. Utilise ta session Alcove existante, aucun token.
 
 ## 2. Partage mobile (PWA)
 
-Installe Alcove sur ton téléphone (menu du navigateur → « Ajouter à
-l'écran d'accueil » / « Installer l'application »). Alcove apparaît
-ensuite dans le menu **Partager** du navigateur et des autres apps :
-partager un lien ou du texte ouvre la page de capture, qui enregistre
-immédiatement. Re-partager le même lien ne crée pas de doublon
-(clé d'idempotence dérivée du contenu).
+Sur un navigateur compatible (par exemple Chrome sur Android), installe
+Alcove puis choisis **Partager → Alcove**. Vérifie le titre, le lien et
+le texte, précise éventuellement un dossier et des tags, puis confirme.
+Si ta session a expiré, connecte-toi et relance le partage. Sur iOS,
+si Alcove est absent du menu, colle le contenu dans `/capture`.
+
+La cible GET `/capture/share` accepte `title` (100 caractères), `text`
+(4000) et `url` (2048, HTTP ou HTTPS). Les paramètres peuvent apparaître
+dans l’historique et les journaux HTTP. La limite du navigateur ou du
+proxy sur les URL encodées peut être atteinte avant ces plafonds.
+Le serveur conserve le lien sans le télécharger, même seul. Le pad privé
+porte la provenance `source_type=share-target`, l’URL normalisée si elle
+existe et la date de capture.
+
+Le service worker généré ne traite pas les envois multipart. Aucune
+image ni pièce jointe n’est annoncée au système. L’aperçu indique cette
+limite et bloque les paramètres de fichier. Si une application ne transmet
+que le texte accompagnant une image, Alcove ne reçoit que ce texte.
 
 ## 3. Extension navigateur (Chrome / Edge / Firefox)
 
@@ -81,6 +93,6 @@ curl -X POST "$ALCOVE_URL/api/v1/capture" \
 ## Page de capture directe
 
 `https://<ton-instance>/capture` accepte `?url=…&text=…&title=…`
-(c'est la cible du bookmarklet et du partage mobile) et, sans
+(c'est la cible du bookmarklet) et, sans
 paramètres, affiche un petit formulaire URL/texte. L'ancien format
 bookmarklet `/?add=<url>` continue de fonctionner.

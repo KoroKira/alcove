@@ -302,3 +302,73 @@ def test_capture_endpoint_accepts_destination_and_screenshot():
     assert response.status_code == 201
     assert response.json()["pad"]["id"] == destination
     assert len(writes.append_calls) == 1
+
+
+def test_share_target_never_fetches_and_preserves_provenance():
+    async def forbidden(url):
+        pytest.fail("unexpected fetch")
+
+    service, writes = make_service(forbidden)
+    asyncio.run(service.capture(principal(), source="share-target",
+                                url="https://EXAMPLE.org:443/a", folder="Tests"))
+    actor, values = writes.calls[0]
+    assert actor.id == USER_ID
+    assert values["source_type"] == "share-target"
+    assert values["content"] == values["source_url"] == "https://example.org/a"
+    assert values["folder"] == "Tests"
+
+
+@pytest.mark.parametrize("extra", [
+    {"url": "javascript:alert(1)"}, {"url": "data:,x"}, {"url": "https://"},
+    {"url": "https://example.org/" + "x" * 2048}, {"title": "x" * 101},
+    {"text": "x" * 4001}, {"text": "data:image/png;base64,abc"},
+    {"destination_pad_id": str(uuid4())}, {"screenshot": "bad"},
+])
+def test_share_target_rejects_invalid_input(extra):
+    client, writes = make_client(("capture:write",))
+    response = client.post("/api/v1/capture", json={"source": "share-target", "text": "test", **extra})
+    assert response.status_code in (400, 422)
+    assert not writes.calls and not writes.append_calls
+
+
+def test_share_target_requires_auth_and_scope(monkeypatch):
+    from api.v1.router import get_session
+    from fastapi import HTTPException
+
+    async def logged_out(request):
+        raise HTTPException(status_code=401, detail="No session")
+
+    monkeypatch.setattr("api.v1.router.require_auth", logged_out)
+
+    client, writes = make_client(("pads:read",))
+    payload = {"source": "share-target", "text": "test"}
+    assert client.post("/api/v1/capture", json=payload).status_code == 403
+    del client.app.dependency_overrides[require_v1_auth]
+    client.app.dependency_overrides[get_session] = lambda: None
+    assert client.post("/api/v1/capture", json=payload).status_code == 401
+    assert not writes.calls
+
+
+def test_share_target_builds_dated_private_pad_for_current_user(monkeypatch):
+    from datetime import datetime, timezone
+    from unittest.mock import AsyncMock, Mock
+
+    from application.pad_writes import PadWriteService
+
+    session = Mock()
+    monkeypatch.setattr("application.workspaces.resolve_creation_workspace", AsyncMock(return_value=uuid4()))
+    # Inspect the real row at the database boundary without persisting it.
+    class StopBeforeWrite(Exception):
+        pass
+
+    session.flush = AsyncMock(side_effect=StopBeforeWrite)
+    service = CaptureService(PadWriteService(session))
+    start = datetime.now(timezone.utc)
+    with pytest.raises(StopBeforeWrite):
+        asyncio.run(service.capture(Principal(id=USER_ID), source="share-target",
+                                    text="Note https://EXAMPLE.org:443/test"))
+    row = session.add.call_args.args[0]
+    assert row.owner_id == USER_ID and row.sharing_policy == "private"
+    assert row.source_type == "share-target"
+    assert row.source_url == "https://example.org/test"
+    assert start <= row.ingested_at <= datetime.now(timezone.utc)

@@ -133,6 +133,7 @@ async def _executor(session: AsyncSession, row: AgentWriteProposalStore) -> dict
                 UUID(args["destination_pad_id"])
                 if args.get("destination_pad_id") else None),
             screenshot=args.get("screenshot"), kind=args.get("kind"),
+            source=args.get("source"), folder=args.get("folder"),
         )
         return {"pad": pad, "fetched": fetched}
     if row.operation == "obsidian_push":

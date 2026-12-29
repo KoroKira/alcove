@@ -1758,6 +1758,14 @@
     "willCreateScratch": "A Scratch pad will be created for this note",
     "saveFailed": "Could not save. Your note is still here, try again."
   },
+  "shareCapture": {
+    "subtitle": "Review your private pad before saving. Only the link and text will be saved.",
+    "folder": "Folder (optional)",
+    "tags": "Comma-separated tags",
+    "files": "Images and files are unsupported. Share only a link or text.",
+    "invalid": "Use a valid HTTP or HTTPS URL without credentials.",
+    "limit": "Limit the title to 100 characters, text to 4000, link to 2048 and tags to 19 of 50 characters each."
+  },
   "capture": {
     "title": "Capture to Alcove",
     "subtitle": "A link, a selection, a note: it becomes a pad, with zero friction.",

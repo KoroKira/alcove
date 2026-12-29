@@ -538,6 +538,7 @@ async def read_guest(request: Request, token: str = ""):
     return await serve_index_html(request)
 
 
+@app.api_route("/capture/share", methods=["GET", "HEAD"], include_in_schema=False)
 @app.api_route("/capture", methods=["GET", "HEAD"], include_in_schema=False)
 async def read_capture(request: Request):
     """Zero-friction capture page (bookmarklet target, PWA share target).
