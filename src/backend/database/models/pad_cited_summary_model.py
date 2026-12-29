@@ -15,6 +15,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     UniqueConstraint,
@@ -30,6 +31,7 @@ class PadCitedSummaryStore(Base):
     __tablename__ = "pad_cited_summaries"
     __table_args__ = (
         UniqueConstraint("pad_id", "version", name="uq_pad_cited_summaries_pad_version"),
+        Index("ix_pad_cited_summaries_pad_id", "pad_id"),
         {"schema": SCHEMA_NAME},
     )
 
@@ -38,7 +40,6 @@ class PadCitedSummaryStore(Base):
         PGUUID(as_uuid=True),
         ForeignKey(f"{SCHEMA_NAME}.pads.id", ondelete="CASCADE"),
         nullable=False,
-        index=True,
     )
     version = Column(Integer, nullable=False)
     model = Column(String(120), nullable=False)
