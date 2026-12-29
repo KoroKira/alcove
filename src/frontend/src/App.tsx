@@ -69,6 +69,7 @@ const ChatView = lazyWithRetry(() => import('./ui/ChatView'), 'ChatView');
 const AIPanel = lazyWithRetry(() => import('./ui/AIPanel'), 'AIPanel');
 const CommentsPanel = lazyWithRetry(() => import('./ui/CommentsPanel'), 'CommentsPanel');
 const CitedSummaryPanel = lazyWithRetry(() => import('./ui/CitedSummaryPanel'), 'CitedSummaryPanel');
+const FolderCompilePanel = lazyWithRetry(() => import('./ui/FolderCompilePanel'), 'FolderCompilePanel');
 const QuickCapture = lazyWithRetry(() => import('./ui/QuickCapture'), 'QuickCapture');
 const ObsidianImport = lazyWithRetry(() => import('./ui/ObsidianImport'), 'ObsidianImport');
 const RecallImport = lazyWithRetry(() => import('./ui/RecallImport'), 'RecallImport');
@@ -264,6 +265,10 @@ function AppInner() {
   // reveal a citation the same drift-tolerant way it already does for
   // comment anchors.
   const [citedSummaryOpen, setCitedSummaryOpen] = useState(false);
+  // Folder compiler (#500): its own panel, not pad-scoped -- opened
+  // from the dashboard's folder filter with that folder pre-selected.
+  const [folderCompileOpen, setFolderCompileOpen] = useState(false);
+  const [folderCompileFolder, setFolderCompileFolder] = useState<string | undefined>(undefined);
   const [locateCitation, setLocateCitation] = useState<{
     padId: string; anchor: TextAnchor; nonce: number;
   } | null>(null);
@@ -1260,6 +1265,17 @@ function AppInner() {
         </Suspense>
       )}
 
+      {/* ── Folder compiler (#500): not pad-scoped, its own panel ── */}
+      {folderCompileOpen && isAuthenticated && (
+        <Suspense fallback={null}>
+          <FolderCompilePanel
+            initialFolder={folderCompileFolder}
+            onClose={() => setFolderCompileOpen(false)}
+            onSelectPad={(padId) => { selectTab(padId); setFolderCompileOpen(false); requestPadFocus(padId); }}
+          />
+        </Suspense>
+      )}
+
       {/* ── Pad comments (#73): floating toggle + thread panel ──
           The toggle is fixed bottom-right, so it must only show while
           the pad itself is the visible surface. Over the Assistant it
@@ -1384,6 +1400,7 @@ function AppInner() {
           onCreateUserTemplate={(tpl) => { recordCreation('dashboard', 'document'); handleSelectUserTemplate(tpl); }}
           onCloneStarterTemplate={(template, options) => { recordCreation('dashboard', 'template'); return handleCloneStarterTemplate(template, options); }}
           onStartReview={() => { setDashboardOpen(false); setFlashcardStudioOpen(true); }}
+          onOpenFolderCompile={(folder) => { setFolderCompileFolder(folder); setFolderCompileOpen(true); setDashboardOpen(false); }}
           onClose={() => setDashboardOpen(false)}
         />
       )}

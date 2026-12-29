@@ -30,6 +30,7 @@ from .graph_pin_model import GraphPinStore, GraphThemePinStore
 from .tag_control_model import TagFavoriteStore, TagRuleStore, TagMergeOperationStore
 from .pad_cited_summary_model import PadCitedSummaryStore
 from .folder_concept_model import FolderConceptSettingStore, GraphConceptHideStore
+from .pad_folder_compilation_model import PadFolderCompilationStore
 
 __all__ = [
     'Base',
@@ -62,6 +63,7 @@ __all__ = [
     'GraphThemePinStore',
     'TagFavoriteStore',
     'PadCitedSummaryStore',
+    'PadFolderCompilationStore',
     'TagRuleStore',
     'TagMergeOperationStore',
     'FolderConceptSettingStore',
