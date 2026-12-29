@@ -274,6 +274,8 @@ document fails CI. `session` means interactive browser session only
 | PUT | `/api/v1/pads/{pad_id}/sharing` | `pads:share` |
 | POST | `/api/v1/pads/{pad_id}/members/by-identity` | `pads:share` |
 | GET | `/api/v1/pads/{pad_id}/my-role` | `pads:read` |
+| POST | `/api/v1/folders/rename` | `pads:write` |
+| POST | `/api/v1/folders/delete` | `pads:write` |
 | GET | `/api/v1/folders/{folder}/members` | `pads:share` |
 | PUT | `/api/v1/folders/{folder}/members/{user_id}` | `pads:share` |
 | POST | `/api/v1/folders/{folder}/members/by-identity` | `pads:share` |
@@ -659,6 +661,58 @@ Scope: `pads:read`. Your effective role on the pad (direct grant,
 folder inheritance and ownership resolved), or `null`:
 `{"pad_id": "…", "role": "editor"}`.
 
+### Folders (issue #461)
+
+Folders are flat names: a folder is just the string every one of your
+pads carries in its `folder` field, plus an entry in your own folder
+list (so an empty folder survives). **There is no hierarchy and no
+move** — renaming a folder *is* the only way to relocate it, since
+every pad in it follows the new name in the same call. Use a body,
+not a path segment, for rename/delete: folder names may contain `/`
+and spaces.
+
+### POST /api/v1/folders/rename
+
+Scope: `pads:write`. Rename one of your folders everywhere it is
+referenced: every pad in it (trashed included), its folder members
+and its folder share links move to the new name in one call. Pad
+`updated_at` is **not** bumped (metadata about the folder, not the
+pad, changes). Renaming onto an existing folder name is `409 conflict`
+— never a silent merge. Supports `Idempotency-Key` and approval-mode.
+
+| Field | Type | Notes |
+| ----- | ---- | ----- |
+| `folder` | string, 1–80 chars | Exact current name (case-insensitive match). |
+| `new_name` | string, 1–80 chars | |
+| `confirm` | `true` | Required. |
+| `reason` | string, ≤500 chars | Optional, journaled in the audit log. |
+
+```bash
+curl -s -X POST "$ALCOVE_BASE_URL/api/v1/folders/rename" \
+  -H "Authorization: Bearer $ALCOVE_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"confirm": true, "folder": "Maker", "new_name": "Atelier"}'
+```
+
+### POST /api/v1/folders/delete
+
+Scope: `pads:write`. Delete one of your folders. Pads move to the
+root (**never deleted**); the folder's own members and share links
+are revoked (they targeted a folder that no longer exists); direct
+per-pad grants are untouched. Supports `Idempotency-Key` and
+approval-mode.
+
+| Field | Type | Notes |
+| ----- | ---- | ----- |
+| `folder` | string, 1–80 chars | |
+| `confirm` | `true` | Required. |
+| `reason` | string, ≤500 chars | Optional, journaled in the audit log. |
+
+A credential bound to one workspace (#62) can never rename or delete
+a folder — folders are global to the owner, never scoped to a
+workspace — and gets the same `404` a nonexistent folder would, so
+the two are indistinguishable.
+
 ### GET /api/v1/folders/{folder}/members
 
 ### PUT /api/v1/folders/{folder}/members/{user_id}
@@ -895,7 +949,7 @@ The same edit exists for MCP keys at
 Session only. Toggle human-approval proposal mode (issue #260):
 body `{"require_approval": true|false}`. When on, this token's pad
 writes (`POST /api/v1/pads`, content/metadata updates, capture,
-Obsidian push, batch) do not execute: they return `202` with
+Obsidian push, batch, folder rename/delete) do not execute: they return `202` with
 `{"status": "pending_approval", "proposal_id": …}` and wait for the
 owner in **Settings → Agent approvals** (7-day expiry; approval
 replays the write once, rejection/expiry applies nothing). A token

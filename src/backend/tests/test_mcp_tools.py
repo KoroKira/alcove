@@ -18,7 +18,11 @@ def _v768(*head):
 
 def test_no_tool_can_delete_and_history_tools_are_versioned():
     for tool in mcp._TOOLS:
-        assert not any(word in tool["name"] for word in ("delete", "remove", "destroy", "purge", "clear", "overwrite"))
+        # delete_folder (#461) is a documented, narrow exception: it
+        # never deletes a pad, only a folder *name* -- every pad in
+        # it moves to the root, recoverable exactly as before.
+        if tool["name"] != "delete_folder":
+            assert not any(word in tool["name"] for word in ("delete", "remove", "destroy", "purge", "clear", "overwrite"))
         assert tool["annotations"]["destructiveHint"] is (tool["name"] in mcp._VERSIONED_EDIT_TOOLS)
     assert mcp._VERSIONED_EDIT_TOOLS == {"edit_pad", "replace_pad", "archive_pad", "restore_pad_version"}
     edit = next(tool for tool in mcp._TOOLS if tool["name"] == "edit_pad")

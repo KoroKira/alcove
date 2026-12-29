@@ -18,7 +18,10 @@ def test_archive_tools_are_versioned_and_no_purge_tool_exists():
     assert {"replace_pad", "archive_pad", "restore_archived_pad",
             "list_pad_versions", "read_pad_version",
             "restore_pad_version"} <= names
-    assert not any(word in name for name in names
+    # delete_folder (#461) is a documented, narrow exception: it never
+    # deletes a pad, only a folder *name* -- every pad in it moves to
+    # the root, recoverable exactly as before.
+    assert not any(word in name for name in names - {"delete_folder"}
                    for word in ("delete", "purge", "destroy", "remove"))
     assert mcp._VERSIONED_EDIT_TOOLS == {
         "edit_pad", "replace_pad", "archive_pad", "restore_pad_version"}

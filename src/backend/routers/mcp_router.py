@@ -1031,8 +1031,44 @@ _TOOLS.append({
         "required": ["operations", "confirm"],
     },
 })
+_TOOLS.extend([
+    {
+        "name": "rename_folder",
+        "description": (
+            "Rename one of your folders everywhere it is used: every "
+            "pad in it, its folder members and its folder share links "
+            "move to the new name in one call. Folders are flat (no "
+            "hierarchy): this is also how you 'move' a folder, under "
+            "a new name -- there is no separate move tool. Renaming "
+            "onto an existing folder name is refused, never a silent "
+            "merge. Requires confirm:true."
+        ),
+        "inputSchema": {"type": "object", "properties": {
+            "folder": {"type": "string", "description": "Exact current folder name."},
+            "new_name": {"type": "string"},
+            "reason": _REASON_SCHEMA,
+            "idempotency_key": _IDEMPOTENCY_KEY_SCHEMA,
+            "confirm": _CONFIRM_SCHEMA,
+        }, "required": ["folder", "new_name", "confirm"]},
+    },
+    {
+        "name": "delete_folder",
+        "description": (
+            "Delete one of your folders. Its pads move to the root, "
+            "never deleted; the folder's own members and share links "
+            "are revoked, direct per-pad grants are untouched. Folders "
+            "are flat (no hierarchy). Requires confirm:true."
+        ),
+        "inputSchema": {"type": "object", "properties": {
+            "folder": {"type": "string"},
+            "reason": _REASON_SCHEMA,
+            "idempotency_key": _IDEMPOTENCY_KEY_SCHEMA,
+            "confirm": _CONFIRM_SCHEMA,
+        }, "required": ["folder", "confirm"]},
+    },
+])
 
-_WRITE_TOOLS = frozenset({"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing", "batch_pads"})
+_WRITE_TOOLS = frozenset({"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing", "batch_pads", "rename_folder", "delete_folder"})
 _TOOLS.append({
     "name": "check_proposal",
     "description": (
@@ -1360,6 +1396,15 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
             if op == "organize" and not extra:
                 return False
         return True
+    if name in ("rename_folder", "delete_folder"):
+        return (
+            isinstance(args.get("folder"), str) and 1 <= len(args["folder"].strip()) <= 80
+            and args.get("confirm") is True
+            and ("reason" not in args or (isinstance(args["reason"], str) and len(args["reason"]) <= 500))
+            and _valid_idempotency_arg(args)
+            and (name != "rename_folder" or (
+                isinstance(args.get("new_name"), str) and 1 <= len(args["new_name"].strip()) <= 80))
+        )
     return False
 
 
@@ -2847,6 +2892,36 @@ async def _tool_batch_pads(args, user_id, session, bound_workspace_id=None):
         raise ValueError(exc.message)
 
 
+async def _tool_rename_folder(args, user_id, session, bound_workspace_id=None):
+    from application.errors import ApplicationError
+    from application.folder_ops import rename_folder
+
+    principal = _mcp_principal(user_id, bound_workspace_id)
+    try:
+        result, _replayed = await rename_folder(
+            session, principal, args["folder"], args["new_name"],
+            reason=args.get("reason"),
+            idempotency_key=args.get("idempotency_key"))
+        return result
+    except ApplicationError as exc:
+        raise ValueError(exc.message)
+
+
+async def _tool_delete_folder(args, user_id, session, bound_workspace_id=None):
+    from application.errors import ApplicationError
+    from application.folder_ops import delete_folder
+
+    principal = _mcp_principal(user_id, bound_workspace_id)
+    try:
+        result, _replayed = await delete_folder(
+            session, principal, args["folder"],
+            reason=args.get("reason"),
+            idempotency_key=args.get("idempotency_key"))
+        return result
+    except ApplicationError as exc:
+        raise ValueError(exc.message)
+
+
 async def _tool_read_pad_comments(
     args: ReadPadCommentsArgs, user_id: UUID, session: AsyncSession,
     bound_workspace_id: Optional[UUID] = None,
@@ -2969,6 +3044,8 @@ _TOOL_HANDLERS = {
     "read_pad_comments": _tool_read_pad_comments,
     "list_workspaces": _tool_list_workspaces,
     "batch_pads": _tool_batch_pads,
+    "rename_folder": _tool_rename_folder,
+    "delete_folder": _tool_delete_folder,
     # #260: dispatched specially (needs the principal/key identity);
     # present here so tools/call recognises the name.
     "check_proposal": None,

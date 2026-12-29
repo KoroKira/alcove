@@ -31,6 +31,8 @@ La connexion donne accès aux pads du compte authentifié, jamais à ceux d'un a
 | `list_pad_sharing` | Qui a accès : politique, membres directs/hérités dossier, liens de partage (métadonnées, jamais les tokens), propriétaire/admin | Lecture |
 | `revoke_pad_sharing` | Révoquer : exactement un de `user_id`, `share_link_id`, `all: true` (membres directs non-propriétaire + liens + politique privée ; hérités dossier signalés, inchangés), `confirm: true` | Écriture, opt-in |
 | `batch_pads` | Jusqu'à 100 écritures indépendantes en un appel : `replace`/`archive`/`rename`/`organize` par `pad_id`, chacune avec son `expected_updated_at` ; jamais tout-ou-rien (un item en conflit ou refusé n'annule pas les autres), un résultat par item dans l'ordre, `confirm: true` | Écriture, opt-in |
+| `rename_folder` | Renommer un de vos dossiers partout où il est référencé (pads, membres et liens du dossier) ; dossiers plats donc pas de hiérarchie, renommer est le seul « déplacement » ; `confirm: true` | Écriture, opt-in |
+| `delete_folder` | Supprimer un de vos dossiers : les pads reviennent à la racine (jamais supprimés), membres/liens du dossier révoqués ; `confirm: true` | Écriture, opt-in |
 | `check_proposal` | Suivre une écriture en attente d'approbation humaine (`proposal_id`) | Lecture |
 
 **Un pad = un workspace, strict** (décision du 2026-12-16, issue #62) :
@@ -78,8 +80,8 @@ d'écriture **et** un argument `confirm` explicite.
 
 Les outils d'écriture (`write_note`, `append_to_pad`, `edit_pad`,
 `organize_pad`, `replace_pad`, `archive_pad`, `restore_archived_pad`,
-`restore_pad_version`, `revoke_pad_sharing`,
-`batch_pads`) acceptent un argument optionnel `idempotency_key`
+`restore_pad_version`, `revoke_pad_sharing`, `batch_pads`,
+`rename_folder`, `delete_folder`) acceptent un argument optionnel `idempotency_key`
 (1 à 200 caractères ; un en-tête HTTP `Idempotency-Key` est aussi
 accepté, l'argument prime). Le client génère une clé fraîche (UUID)
 par opération logique et, après une erreur réseau ou un timeout,

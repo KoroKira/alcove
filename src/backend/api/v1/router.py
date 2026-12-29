@@ -25,6 +25,8 @@ from application.obsidian_sync import ObsidianSyncService
 from application.pad_batch import MAX_BATCH_ITEMS, batch_pads as run_batch_pads
 from application.pad_writes import PadWriteService
 from application.pads import PadQueryService, pad_content, pad_summary
+from application.folder_ops import delete_folder as run_delete_folder
+from application.folder_ops import rename_folder as run_rename_folder
 from application.workspaces import resolve_bound_scope
 from application.principal import Principal, principal_from_session
 from database.database import get_session
@@ -43,6 +45,8 @@ from .schemas import (
     CaptureRequest,
     CaptureResponse,
     CreatePadRequest,
+    FolderDeleteRequest,
+    FolderRenameRequest,
     GuestCommentCreateRequest,
     PadContentResponse,
     PadArchiveRequest,
@@ -747,6 +751,63 @@ async def my_role(
     try:
         role = await service.my_role(user, pad_id)
         return {"pad_id": pad_id, "role": role.value if role else None}
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.post("/folders/rename")
+async def rename_folder_route(
+    body: FolderRenameRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    user: Principal = Depends(require_v1_scope("pads:write")),
+    session: AsyncSession = Depends(get_session),
+):
+    """Rename one of the caller's folders everywhere it is referenced (#461).
+
+    A body, not a path segment: folder names may contain ``/`` and
+    spaces. Folders are flat and global to the owner (no hierarchy,
+    so no "move"); a workspace-bound token is refused like a
+    nonexistent folder, never allowed to reach another workspace's
+    pads through a folder name.
+    """
+    proposal = await _maybe_propose(user, session, "rename_folder", {
+        "folder": body.folder, "new_name": body.new_name, "reason": body.reason,
+        "idempotency_key": idempotency_key,
+    })
+    if proposal is not None:
+        return proposal
+    try:
+        result, _replayed = await run_rename_folder(
+            session, user, body.folder, body.new_name,
+            reason=body.reason, idempotency_key=idempotency_key)
+        return result
+    except ApplicationError as error:
+        raise _http_error(error) from error
+
+
+@v1_router.post("/folders/delete")
+async def delete_folder_route(
+    body: FolderDeleteRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    user: Principal = Depends(require_v1_scope("pads:write")),
+    session: AsyncSession = Depends(get_session),
+):
+    """Delete one of the caller's folders (#461).
+
+    Pads move to the root (never deleted); the folder's own members
+    and share links are revoked, direct per-pad grants are untouched.
+    """
+    proposal = await _maybe_propose(user, session, "delete_folder", {
+        "folder": body.folder, "reason": body.reason,
+        "idempotency_key": idempotency_key,
+    })
+    if proposal is not None:
+        return proposal
+    try:
+        result, _replayed = await run_delete_folder(
+            session, user, body.folder,
+            reason=body.reason, idempotency_key=idempotency_key)
+        return result
     except ApplicationError as error:
         raise _http_error(error) from error
 
