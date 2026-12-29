@@ -1,0 +1,32 @@
+.pad-banner {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ap-bg0);
+
+  > svg, > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  // Recall-style fallback: plain excerpt on a matte near-white (dark
+  // themes: matte surface) ground, small grey text, no icon/motif.
+  &__text {
+    display: -webkit-box;
+    -webkit-line-clamp: 6;
+    -webkit-box-orient: vertical;
+    height: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    padding: 14px 16px;
+    background: var(--ap-bg0);
+    color: var(--ap-text1);
+    font-size: 12.5px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+}

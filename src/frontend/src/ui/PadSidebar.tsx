@@ -89,6 +89,7 @@ export interface SidebarNav {
 }
 
 interface PadSidebarProps {
+  bannerEditing?: boolean;
   nav?: SidebarNav | undefined;
   tabs: Tab[];
   /** #62: tabs narrowed to a workspace; empty list gets a guided state. */
@@ -170,6 +171,7 @@ const PadIcon: React.FC<{ tab: Tab }> = ({ tab }) => {
 };
 
 const PadSidebar: React.FC<PadSidebarProps> = ({
+  bannerEditing = false,
   nav,
   tabs,
   workspaceFiltered = false,
@@ -1430,6 +1432,7 @@ const PadSidebar: React.FC<PadSidebarProps> = ({
       {/* Context menu */}
       {contextMenu.visible && ctxTab && (
         <TabContextMenu
+          bannerEditing={bannerEditing}
           x={contextMenu.x}
           y={contextMenu.y}
           padId={contextMenu.padId}

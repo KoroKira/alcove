@@ -1,4 +1,35 @@
 {
+  "banner": {
+    "edit": "Image principale",
+    "motifGroup": "Motifs",
+    "paletteGroup": "Palettes de couleurs",
+    "shuffle": "Mélanger",
+    "upload": "Ajouter une image",
+    "auto": "Supprimer et revenir en automatique",
+    "fallback": "Sans image",
+    "fallbackText": "Extrait du contenu",
+    "fallbackGenerated": "Bannière générée",
+    "invalid": "Choisissez une image JPEG, PNG ou WebP de 4 Mo maximum.",
+    "error": "Impossible de modifier la bannière. Réessayez.",
+    "motifs": {
+      "arcs": "Arcs de cercle",
+      "points": "Points",
+      "diagonales": "Diagonales",
+      "vagues": "Vagues",
+      "cercles": "Cercles",
+      "losanges": "Losanges",
+      "rayures": "Rayures",
+      "constellation": "Constellation étoilée"
+    },
+    "palettes": {
+      "violet": "Violet",
+      "iris": "Iris",
+      "prune": "Prune",
+      "indigo": "Indigo",
+      "brume": "Brume",
+      "lilas": "Lilas"
+    }
+  },
   "nav": {
     "main": "Navigation principale",
     "home": "Accueil",

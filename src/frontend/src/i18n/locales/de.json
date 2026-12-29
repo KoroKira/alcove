@@ -1,4 +1,35 @@
 {
+  "banner": {
+    "edit": "Hauptbild",
+    "motifGroup": "Muster",
+    "paletteGroup": "Farbpaletten",
+    "shuffle": "Zufällig mischen",
+    "upload": "Bild hinzufügen",
+    "auto": "Entfernen und automatisch",
+    "fallback": "Ohne Bild",
+    "fallbackText": "Inhaltsauszug",
+    "fallbackGenerated": "Generiertes Banner",
+    "invalid": "Wähle ein JPEG-, PNG- oder WebP-Bild mit maximal 4 MB aus.",
+    "error": "Das Banner konnte nicht aktualisiert werden. Versuche es erneut.",
+    "motifs": {
+      "arcs": "Bögen",
+      "points": "Punkte",
+      "diagonales": "Diagonalen",
+      "vagues": "Wellen",
+      "cercles": "Kreise",
+      "losanges": "Rauten",
+      "rayures": "Streifen",
+      "constellation": "Sternbild"
+    },
+    "palettes": {
+      "violet": "Violett",
+      "iris": "Iris",
+      "prune": "Pflaume",
+      "indigo": "Indigo",
+      "brume": "Nebel",
+      "lilas": "Flieder"
+    }
+  },
   "nav": {
     "main": "Hauptnavigation",
     "home": "Start",
