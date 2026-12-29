@@ -602,6 +602,19 @@ async def test_stranger_and_non_owner_see_and_change_nothing(integration_session
 # feature's own in-memory SQLite fixture stands PadStore up with only
 # the few columns the dedupe lookup reads.
 
+def _mock_article_fetch(monkeypatch):
+    async def fake_fetch_web(url):
+        return {
+            "title": "Article suivi",
+            "markdown": "# Article suivi
+
+Contenu de test.",
+            "source_type": "web",
+        }
+
+    monkeypatch.setattr("routers.ingest_router.fetch_web", fake_fetch_web)
+
+
 async def _followed_source_entry(session, owner, *, status="new"):
     from database.models.source_feed_model import SourceEntryStore, SourceFeedStore
 
@@ -623,8 +636,9 @@ async def _followed_source_entry(session, owner, *, status="new"):
 
 @pytest.mark.integration
 async def test_source_entry_is_a_pending_proposal_until_captured_then_lands_in_the_real_inbox(
-    integration_session,
+    integration_session, monkeypatch,
 ):
+    _mock_article_fetch(monkeypatch)
     from application.capture_inbox import list_inbox
     from application.source_feeds import capture_entry, pending_proposals
 
@@ -674,8 +688,9 @@ async def test_source_entry_proposal_never_leaks_to_a_stranger(integration_sessi
 
 @pytest.mark.integration
 async def test_deleting_the_source_never_touches_the_already_captured_pad_or_inbox_item(
-    integration_session,
+    integration_session, monkeypatch,
 ):
+    _mock_article_fetch(monkeypatch)
     from application.capture_inbox import list_inbox
     from application.source_feeds import capture_entry, delete_source
 
