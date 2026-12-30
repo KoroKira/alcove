@@ -809,6 +809,13 @@
     "addMilestone": "Ajouter un jalon"
   },
   "kanban": {
+    "blocked_by": "Bloqué par",
+    "blocks": "Bloque",
+    "related": "Liée à",
+    "relations": "Relations · enregistrement immédiat",
+    "linkCard": "Choisir une carte",
+    "unlink": "Retirer le lien avec {{title}}",
+    "relationError": "Relation indisponible. Vérifiez les droits, les doublons, les cycles et la limite de 12 liens.",
     "add": "Ajouter",
     "addColumn": "Ajouter une colonne",
     "addDescriptionPlaceholder": "Ajouter une description…",

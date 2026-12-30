@@ -809,6 +809,13 @@
     "addMilestone": "添加里程碑"
   },
   "kanban": {
+    "blocked_by": "受阻于",
+    "blocks": "阻塞",
+    "related": "关联于",
+    "relations": "关联 · 立即保存",
+    "linkCard": "选择卡片",
+    "unlink": "取消与 {{title}} 的关联",
+    "relationError": "关联不可用。请检查权限、重复项、循环依赖和 12 条关联的上限。",
     "add": "添加",
     "addColumn": "添加列",
     "addDescriptionPlaceholder": "添加描述…",

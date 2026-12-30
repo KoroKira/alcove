@@ -809,6 +809,13 @@
     "addMilestone": "Meilenstein hinzufügen"
   },
   "kanban": {
+    "blocked_by": "Blockiert durch",
+    "blocks": "Blockiert",
+    "related": "Verknüpft mit",
+    "relations": "Beziehungen · sofort gespeichert",
+    "linkCard": "Karte auswählen",
+    "unlink": "Verknüpfung mit {{title}} entfernen",
+    "relationError": "Beziehung nicht verfügbar. Rechte, Duplikate, Zyklen und das Limit von 12 Verknüpfungen prüfen.",
     "add": "Hinzufügen",
     "addColumn": "Spalte hinzufügen",
     "addDescriptionPlaceholder": "Beschreibung hinzufügen…",

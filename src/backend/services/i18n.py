@@ -291,6 +291,8 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
     },
     "Request not found": {"fr": "Demande introuvable", "es": "Solicitud no encontrada"},
     # Pads
+    "Relations unavailable": {"fr": "Relations indisponibles", "es": "Relaciones no disponibles", "de": "Beziehungen nicht verfügbar", "zh-CN": "关联不可用"},
+    "Relation refused": {"fr": "Relation refusée", "es": "Relación rechazada", "de": "Beziehung abgelehnt", "zh-CN": "关联被拒绝"},
     "Pad not found": {"fr": "Pad introuvable", "es": "Pad no encontrado"},
     "Pad introuvable": {"en": "Pad not found", "es": "Pad no encontrado"},
     "Pad not found in trash": {
