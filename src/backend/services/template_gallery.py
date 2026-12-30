@@ -28,9 +28,13 @@ placeholders in every string, single pass (issue #469):
 
 - built-ins, always available: ``{{date}}``/``{{today}}`` (ISO day of the
   clone), ``{{today+14d}}``/``{{today-7d}}`` (ISO day offset from clone
-  day), ``{{heure}}``/``{{time}}`` (``HH:MM`` server-local time of the
-  clone), ``{{titre}}``/``{{title}}`` (the created pad's title). A
-  variable supplied by the caller can never override a built-in.
+  day), ``{{heure}}``/``{{time}}`` (``HH:MM`` time of the clone),
+  ``{{titre}}``/``{{title}}`` (the created pad's title). A variable
+  supplied by the caller can never override a built-in. Date and time
+  are read in the *user's* timezone (the browser sends its IANA name,
+  e.g. ``Europe/Paris``; see ``resolve_timezone`` for the fallback when
+  it sends none) — never the server/container clock, which runs in UTC
+  in production and stamped 05:21 on a pad cloned at 06:21 Paris (#469).
 - named variables, declared optionally in the template's ``variables``
   list (name/label/required/default/placeholder, see
   ``templates_data/README.md``) or simply used in the content without
@@ -54,10 +58,11 @@ import json
 import logging
 import re
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +77,17 @@ LOCALES = ("fr", "en", "de", "es", "zh-CN")
 # it, and materialize ignores a supplied value for one).
 BUILTIN_VARIABLE_NAMES = frozenset({"date", "today", "heure", "time", "titre", "title"})
 
+# Fallback timezone for {{date}}/{{heure}} when the caller sends none
+# (API/MCP/older clients) or sends an unknown name. Alcove stores no
+# per-user profile timezone, so the browser's IANA name is the only
+# user-local source; when it is absent the choice is between the
+# container clock (UTC in production — the #469 bug) and the product's
+# home timezone. Europe/Paris matches the default locale (fr) and the
+# shipped templates' reference content, so it wins over UTC. A wrong
+# fallback only ever stamps a pad a few hours off; it never blocks a
+# clone, which is why an invalid name falls back instead of erroring.
+DEFAULT_TIMEZONE_NAME = "Europe/Paris"
+
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,63}$")
 # A variable name: a letter (accented letters allowed) then letters,
 # digits, underscore or hyphen.
@@ -82,6 +98,45 @@ _DATE_OFFSET_RE = re.compile(r"^today([+-])(\d{1,4})d$")
 
 class TemplateError(ValueError):
     """A template data file does not match the documented schema."""
+
+
+def resolve_timezone(name: Optional[str] = None) -> tzinfo:
+    """The tzinfo ``{{date}}``/``{{heure}}`` are read in.
+
+    ``name`` is the caller's IANA timezone (the browser's
+    ``Intl.DateTimeFormat().resolvedOptions().timeZone``). Missing,
+    blank or unknown names fall back to ``DEFAULT_TIMEZONE_NAME``;
+    if even that cannot load (no tzdata on the host — the pinned
+    ``tzdata`` wheel in requirements.lock normally prevents this),
+    UTC is the last resort rather than crashing a clone.
+    """
+    for candidate in (name, DEFAULT_TIMEZONE_NAME):
+        cleaned = (candidate or "").strip()
+        if not cleaned:
+            continue
+        try:
+            return ZoneInfo(cleaned)
+        except (ZoneInfoNotFoundError, ValueError):
+            continue
+    return timezone.utc
+
+
+def _local_now(
+    timezone_name: Optional[str] = None,
+    now: Optional[datetime] = None,
+) -> datetime:
+    """``now`` expressed in the user's timezone (default: this instant).
+
+    An aware ``now`` is converted; a naive one is taken as wall time
+    already in the user's timezone (the shape tests and older callers
+    pass), so its ``HH:MM``/day survive unchanged.
+    """
+    tz = resolve_timezone(timezone_name)
+    if now is None:
+        return datetime.now(tz)
+    if now.tzinfo is None:
+        return now.replace(tzinfo=tz)
+    return now.astimezone(tz)
 
 
 def _localized(value: Any, locale: str) -> str:
@@ -322,12 +377,20 @@ def public_variables(tpl: dict, locale: str = "fr") -> list[dict]:
     return out
 
 
-def preview_lines(tpl: dict, locale: str = "fr", limit: int = 5) -> list[str]:
+def preview_lines(
+    tpl: dict,
+    locale: str = "fr",
+    limit: int = 5,
+    timezone_name: Optional[str] = None,
+    now: Optional[datetime] = None,
+) -> list[str]:
     """Real-content miniature lines for the gallery card (anti-slop:
     show what is actually inside, not a decorative tile), in the
     same locale the clone would materialise, with placeholders resolved
     to representative preview text instead of raw ``{{...}}``."""
-    preview_values = _preview_substitution_values(tpl, locale)
+    preview_values = _preview_substitution_values(
+        tpl, locale, timezone_name=timezone_name, now=now
+    )
     data = substitute_template_variables(
         copy.deepcopy(localized_data(tpl, locale)), preview_values
     )
@@ -378,12 +441,20 @@ def preview_lines(tpl: dict, locale: str = "fr", limit: int = 5) -> list[str]:
     return [line[:90] for line in lines if line.strip()][:limit]
 
 
-def _preview_substitution_values(tpl: dict, locale: str) -> dict[str, str]:
+def _preview_substitution_values(
+    tpl: dict,
+    locale: str,
+    timezone_name: Optional[str] = None,
+    now: Optional[datetime] = None,
+) -> dict[str, str]:
     """Placeholder values for the gallery preview: real-looking built-ins,
     and for named variables the default or ``[Label]`` — never a raw
-    ``{{...}}`` placeholder shown to the user browsing the gallery."""
-    today_iso = date.today().isoformat()
-    now_str = datetime.now().strftime("%H:%M")
+    ``{{...}}`` placeholder shown to the user browsing the gallery.
+    Built-ins use the same user-local clock as the clone itself, so the
+    preview never promises a different date/time than the pad gets."""
+    local_now = _local_now(timezone_name, now)
+    today_iso = local_now.date().isoformat()
+    now_str = local_now.strftime("%H:%M")
     title = localized_title(tpl, locale)
     values: dict[str, str] = {
         "date": today_iso, "today": today_iso,
@@ -404,7 +475,12 @@ def _preview_substitution_values(tpl: dict, locale: str) -> dict[str, str]:
     return values
 
 
-def public_template(tpl: dict, locale: str = "fr") -> dict:
+def public_template(
+    tpl: dict,
+    locale: str = "fr",
+    timezone_name: Optional[str] = None,
+    now: Optional[datetime] = None,
+) -> dict:
     """Gallery listing shape: metadata + preview, never the full data."""
     return {
         "id": tpl["id"],
@@ -413,7 +489,9 @@ def public_template(tpl: dict, locale: str = "fr") -> dict:
         "title": _localized(tpl.get("title"), locale),
         "description": _localized(tpl.get("description"), locale),
         "tags": list(tpl.get("tags", [])),
-        "preview": preview_lines(tpl, locale),
+        "preview": preview_lines(
+            tpl, locale, timezone_name=timezone_name, now=now
+        ),
         "flashcard_count": len(tpl.get("flashcards", [])),
         "variables": public_variables(tpl, locale),
     }
@@ -455,6 +533,7 @@ def resolve_substitution_values(
     now: Optional[datetime] = None,
     title: Optional[str] = None,
     variables: Optional[dict[str, str]] = None,
+    timezone_name: Optional[str] = None,
 ) -> dict[str, str]:
     """The ``name -> escaped value`` map a clone substitutes with.
 
@@ -464,9 +543,16 @@ def resolve_substitution_values(
     trust level as the rest of ``data``). Built-ins are resolved last,
     so a supplied value can never override one (e.g. ``{"date": "x"}``
     is ignored for ``{{date}}``).
+
+    ``{{date}}``/``{{today}}``/``{{today±Nd}}`` and ``{{heure}}``/
+    ``{{time}}`` all derive from one instant read in the user's
+    timezone (``timezone_name``, else the Europe/Paris fallback), so
+    a clone near midnight never mixes yesterday's date with today's
+    time. An explicit ``today`` still wins over the derived day.
     """
-    today = today or date.today()
-    now = now or datetime.now()
+    local_now = _local_now(timezone_name, now)
+    today = today or local_now.date()
+    now = local_now
     resolved_title = (title or "").strip() or localized_title(tpl, locale)
 
     values: dict[str, str] = {}
@@ -550,6 +636,7 @@ def materialize(
     variables: Optional[dict[str, str]] = None,
     title: Optional[str] = None,
     now: Optional[datetime] = None,
+    timezone_name: Optional[str] = None,
 ) -> dict:
     """A fresh, fully independent copy of the template's pad content.
 
@@ -567,6 +654,7 @@ def materialize(
     mapping = {old: f"{old}-{uuid.uuid4().hex[:8]}" for old in ids}
     data = _remap_ids(data, mapping)
     values = resolve_substitution_values(
-        tpl, locale, today=today, now=now, title=title, variables=variables
+        tpl, locale, today=today, now=now, title=title,
+        variables=variables, timezone_name=timezone_name,
     )
     return substitute_template_variables(data, values)

@@ -56,6 +56,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   theme that fades below three notes stays visible as unavailable
   until unpinned, instead of silently disappearing.
 
+### Fixed
+
+- **Template `{{heure}}`/`{{date}}` in the user's local time** (#469):
+  cloning a starter template stamped the container's UTC clock (05:21
+  on a pad cloned at 06:21 Paris). The browser now sends its IANA
+  timezone with the gallery listing and the clone, and the built-ins
+  (including `{{today±Nd}}` and the gallery preview) read in that
+  timezone; callers that send none fall back to Europe/Paris, never
+  UTC.
+
 ### Security
 
 - **Total revocation, proven** (collaboration tranche 0): removing a

@@ -82,6 +82,17 @@ describe('TemplateGallery', () => {
     expect(await screen.findByText('templates.cloneError')).toBeInTheDocument();
   });
 
+  it('asks for previews in the browser timezone (#469)', async () => {
+    render(<TemplateGallery />);
+    await screen.findByText('Kanban de projet');
+    const url = vi.mocked(api.get).mock.calls[0]?.[0] as string;
+    expect(url).toContain('/api/templates?locale=');
+    // jsdom reports a real IANA name; the gallery must forward it so
+    // preview {{heure}} matches the clone's local time.
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz) expect(url).toContain(`timezone=${encodeURIComponent(tz)}`);
+  });
+
   it('shows an inline error when starters cannot load', async () => {
     vi.mocked(api.get).mockRejectedValue(new Error('offline'));
     render(<TemplateGallery />);

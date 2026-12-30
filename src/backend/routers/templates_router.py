@@ -10,9 +10,12 @@
 
 Clone body (#469, all optional): ``title`` names the created pad
 (falls back to the template's own localized title), ``variables`` fills
-in the template's named placeholders (built-ins ``date``/``heure``/
-``titre`` are always computed server-side, see
-``services/template_gallery.py``). A missing *required* declared
+in the template's named placeholders, ``timezone`` is the browser's
+IANA timezone name so the built-ins ``date``/``heure`` read in the
+user's local time instead of the container's UTC clock (absent or
+unknown names fall back to Europe/Paris, see
+``services/template_gallery.py``); ``titre`` is the created pad's
+title. A missing *required* declared
 variable is rejected with 422 before any pad is created; any
 placeholder left unresolved (no value, no default) is reported back in
 ``unresolved_variables`` rather than failing the clone.
@@ -21,6 +24,7 @@ placeholder left unresolved (no value, no default) is reported back in
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -45,6 +49,7 @@ from services.template_gallery import (
     materialize,
     public_template,
     resolve_substitution_values,
+    resolve_timezone,
     substitute_template_variables,
 )
 from services.webhooks import schedule_pad_event
@@ -61,6 +66,18 @@ class CloneTemplateRequest(BaseModel):
     locale: str = Field(default="fr", max_length=12)
     title: Optional[str] = Field(default=None, max_length=200)
     variables: dict[str, str] = Field(default_factory=dict)
+    # Browser IANA timezone (e.g. "Europe/Paris", "America/Mexico_City")
+    # for the {{date}}/{{heure}} built-ins. Optional: API callers that
+    # send none get the Europe/Paris fallback, never container UTC.
+    timezone: Optional[str] = Field(default=None, max_length=64)
+
+    @field_validator("timezone")
+    @classmethod
+    def _strip_timezone(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped or None
 
     @field_validator("title")
     @classmethod
@@ -96,10 +113,17 @@ class CloneTemplateResponse(BaseModel):
 @templates_router.get("")
 async def list_templates(
     locale: str = Query(default="fr", max_length=12),
+    timezone: Optional[str] = Query(default=None, max_length=64),
     user: UserSession = Depends(require_auth),
 ) -> dict:
+    # Preview built-ins ({{date}}/{{heure}}) read in the same user-local
+    # timezone the clone will use, so the gallery never shows a time
+    # the created pad would not get.
     return {
-        "templates": [public_template(tpl, locale) for tpl in load_templates()]
+        "templates": [
+            public_template(tpl, locale, timezone_name=timezone)
+            for tpl in load_templates()
+        ]
     }
 
 
@@ -128,8 +152,15 @@ async def clone_template(
 
     resolved_title = (body.title or localized_title(tpl, locale))[:200] or template_id
 
+    # One user-local instant for the pad and its flashcards: two reads
+    # of the clock could straddle midnight/a minute boundary and stamp
+    # different dates/times into the same clone.
+    clone_now = datetime.now(resolve_timezone(body.timezone))
     data = stamp_schema_version(
-        materialize(tpl, locale, variables=body.variables, title=resolved_title)
+        materialize(
+            tpl, locale, variables=body.variables, title=resolved_title,
+            now=clone_now, timezone_name=body.timezone,
+        )
     )
     warnings = validate_pad_data(tpl["pad_type"], data)
     if warnings:
@@ -157,7 +188,8 @@ async def clone_template(
     await save_active_pad(pad, session)
 
     values = resolve_substitution_values(
-        tpl, locale, variables=body.variables, title=resolved_title
+        tpl, locale, variables=body.variables, title=resolved_title,
+        now=clone_now, timezone_name=body.timezone,
     )
     # Unresolved = placeholders the template uses with no supplied value
     # and no default. Computed from the template, not by rescanning the

@@ -8,7 +8,7 @@ stub's recorded arguments).
 """
 
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -30,6 +30,7 @@ from services.template_gallery import (
     preview_lines,
     public_template,
     resolve_substitution_values,
+    resolve_timezone,
     substitute_template_variables,
     validate_template,
 )
@@ -449,3 +450,111 @@ def test_clone_literal_placeholder_in_value_not_unresolved(client):
     body = resp.json()
     assert body["unresolved_variables"] == []
     assert "{{foo}}" in body["pad"]["data"]["content"]
+
+
+# ── User-local {{date}}/{{heure}} (#469) ─────────────────────────────
+# Production proof that motivated this: a clone at 06:21 Paris was
+# stamped 05:21 because the container clock runs in UTC.
+
+def test_heure_and_date_use_user_timezone_not_utc():
+    # 05:21 UTC on 2026-12-29 is 06:21 in Paris (CET, UTC+1).
+    instant = datetime(2026, 12, 29, 5, 21, tzinfo=timezone.utc)
+    values = resolve_substitution_values(
+        {}, now=instant, timezone_name="Europe/Paris",
+    )
+    assert values["heure"] == "06:21"
+    assert values["time"] == "06:21"
+    assert values["date"] == "2026-12-29"
+    assert substitute_template_variables("{{today+1d}}", values) == "2026-12-30"
+
+
+def test_heure_follows_dst_and_previous_day_timezones():
+    # Summer: 05:21 UTC is 07:21 in Paris (CEST, UTC+2).
+    summer = datetime(2026, 7, 1, 5, 21, tzinfo=timezone.utc)
+    values = resolve_substitution_values(
+        {}, now=summer, timezone_name="Europe/Paris",
+    )
+    assert values["heure"] == "07:21"
+    # Same winter instant in Mexico City (UTC-6) is still yesterday:
+    # date and heure must move together, never mix two days.
+    winter = datetime(2026, 12, 29, 5, 21, tzinfo=timezone.utc)
+    values = resolve_substitution_values(
+        {}, now=winter, timezone_name="America/Mexico_City",
+    )
+    assert values["heure"] == "23:21"
+    assert values["date"] == "2026-12-28"
+
+
+def test_missing_or_unknown_timezone_falls_back_to_paris_not_utc():
+    instant = datetime(2026, 12, 29, 5, 21, tzinfo=timezone.utc)
+    for name in (None, "", "  ", "Not/AZone", "../etc/passwd"):
+        values = resolve_substitution_values(
+            {}, now=instant, timezone_name=name,
+        )
+        assert values["heure"] == "06:21", name
+    assert str(resolve_timezone("Europe/Paris")) == "Europe/Paris"
+    assert str(resolve_timezone(None)) == "Europe/Paris"
+
+
+def test_naive_now_is_wall_time_in_user_timezone():
+    # Older callers/tests pass a naive now: its HH:MM/day are kept.
+    values = resolve_substitution_values(
+        {}, now=datetime(2026, 12, 15, 9, 30),
+        timezone_name="America/Mexico_City",
+    )
+    assert values["heure"] == "09:30"
+    assert values["date"] == "2026-12-15"
+
+
+def test_preview_uses_user_timezone():
+    tpl = get_template("compte-rendu")
+    assert tpl is not None
+    instant = datetime(2026, 12, 29, 5, 21, tzinfo=timezone.utc)
+    lines = preview_lines(tpl, "fr", timezone_name="Europe/Paris", now=instant)
+    assert any("2026-12-29" in line and "06:21" in line for line in lines)
+    meta = public_template(
+        tpl, "fr", timezone_name="America/Mexico_City", now=instant,
+    )
+    assert any("2026-12-28" in line and "23:21" in line
+               for line in meta["preview"])
+
+
+def test_clone_stamps_user_local_time(client, monkeypatch):
+    class _FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 29, 5, 21, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(router_module, "datetime", _FixedDatetime)
+    resp = client.post(
+        "/api/templates/compte-rendu/clone",
+        json={
+            "locale": "fr",
+            "timezone": "Europe/Paris",
+            "variables": {"sujet": "Roadmap", "participants": "Alex"},
+        },
+    )
+    assert resp.status_code == 200
+    content = resp.json()["pad"]["data"]["content"]
+    assert "2026-12-29 à 06:21" in content
+
+
+def test_clone_unknown_timezone_still_clones_with_paris_fallback(
+    client, monkeypatch,
+):
+    class _FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 29, 5, 21, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(router_module, "datetime", _FixedDatetime)
+    resp = client.post(
+        "/api/templates/compte-rendu/clone",
+        json={
+            "locale": "fr",
+            "timezone": "Not/AZone",
+            "variables": {"sujet": "Roadmap", "participants": "Alex"},
+        },
+    )
+    assert resp.status_code == 200
+    assert "2026-12-29 à 06:21" in resp.json()["pad"]["data"]["content"]
