@@ -3,6 +3,41 @@
 Ce qu'un agent doit savoir avant son premier appel d'outil. Chiffres mesurés
 sur node-01 le 2026-12-25 (20 cœurs, 31 Go, `scripts/agent/measure.py`).
 
+## Closed-loop QA : les règles du jeu (lot dédié règles, 2026-12-30)
+
+Ces règles s'appliquent à tout lot, agent ou humain. Le verdict à l'œil de
+Guilhem est final : il passe avant tout verdict d'agent, test ou CI.
+
+1. **Un changement = un commit**, code et tests ensemble. Pas de test, pas
+   de commit.
+2. **Bug = test d'abord.** Le test qui reproduit le bug échoue avant le
+   correctif (échec prouvé, pas supposé), puis passe après. Les tests
+   décrivent le comportement attendu, pas l'implémentation.
+3. **QA aveugle par commit.** Un agent différent de l'auteur teste l'app
+   réelle. Il ne voit ni le code, ni l'auteur, et ne lui parle pas. Sa
+   preuve de refus est anonyme : étapes, attendu, observé. Seuls les
+   commits validés entrent dans la file de merge.
+4. **Deuxième refus = commit écarté.** Premier refus : l'auteur ajoute un
+   test de régression et corrige, un seul retour. Deuxième refus sur le
+   même commit : il est jeté, pas de troisième tour, pas de merge forcé.
+   Le ticket rouvre avec le SHA et la preuve anonyme.
+5. **Merge queue par lots de trois maximum.** Un changement « core »
+   (auth, données, migrations, cœur du produit) voyage seul.
+6. **CI sur le SHA exact du lot.** On merge le SHA testé, rien d'autre.
+   Si `main` bouge entre-temps, le lot se reforme et la CI repart sur le
+   nouveau SHA. CI rouge : rien n'entre dans `main`.
+7. **Skills et règles en lecture seule.** Hors lot dédié, aucun lot ne
+   modifie `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `.muse/**`,
+   `.github/workflows/**` ni le garde `scripts/check-rules-protection.py`.
+   La CI bloque (job `rules-protection`) : le jugé ne réécrit pas les
+   instructions du juge. Un lot dédié règles est marqué par le label PR
+   `lot-regles`, posé par Guilhem ou l'orchestrateur, jamais par défaut.
+8. **Déploiement vérifié sur le SHA réellement servi**, pas sur le log de
+   déploiement : `scripts/check-served-sha.py` compare le SHA annoncé par
+   `GET /api/ops/health` au SHA déployé et échoue bruyamment si ça diffère
+   (voir `docs/SUPERVISION.md`). Déploiement non confirmé = pas de test
+   QA sur cette version.
+
 ## Avant de commencer (1 appel)
 
 ```bash

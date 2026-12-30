@@ -15,6 +15,28 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Closed-loop QA : les règles et skills sont en lecture seule hors lot
+  # dédié marqué (label PR « lot-regles », posé par Guilhem ou
+  # l'orchestrateur, jamais par défaut). Le jugé ne réécrit pas les
+  # instructions du juge. PR uniquement : un push main issu d'une PR
+  # marquée ne porte plus les labels, le contrôle a déjà eu lieu sur la PR.
+  rules-protection:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Protection des règles et skills (lot dédié marqué ou échec)
+        env:
+          PR_LABELS: ${{ toJson(github.event.pull_request.labels) }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 scripts/test-rules-protection.py
+          git diff --name-only "$BASE_SHA...$HEAD_SHA" | python3 scripts/check-rules-protection.py
+
   backend-tests:
     runs-on: ubuntu-latest
     steps:
@@ -82,6 +104,11 @@ jobs:
         run: |
           python scripts/test-trust-wording.py
           python scripts/check-trust-wording.py
+
+      # Closed-loop QA : le SHA réellement servi se vérifie contre le SHA
+      # déployé (scripts/check-served-sha.py, docs/SUPERVISION.md).
+      - name: Served SHA check tests
+        run: python scripts/test-check-served-sha.py
 
       # Issue #65: desktop launcher grants no IPC permission, especially
       # not to remote Alcove origins, and keeps a strict local CSP.

@@ -1,6 +1,9 @@
 """Supervision endpoints for the client's own monitoring (issue #270).
 
-- ``GET /api/ops/health``  liveness, public, no dependency, no detail.
+- ``GET /api/ops/health``  liveness, public, no dependency. Reports the
+  version, the served commit SHA (``sha``, from ``ALCOVE_BUILD_ID``)
+  and the build date when known, so a deploy can verify the SHA
+  actually serving (scripts/check-served-sha.py). No secret.
 - ``GET /api/ops/ready``   readiness (database + Redis), public booleans
   only, 503 when a dependency is down. Safe for Uptime Kuma / a load
   balancer on the client's infrastructure.
@@ -39,6 +42,13 @@ logger = logging.getLogger(__name__)
 
 def _version() -> str:
     return os.getenv("ALCOVE_VERSION") or os.getenv("ALCOVE_BUILD_ID") or "unknown"
+
+
+def _sha() -> str:
+    # SHA du commit réellement servi, séparé de la version : une SemVer
+    # dans ALCOVE_VERSION ne doit jamais masquer le commit déployé
+    # (vérification post-déploiement, scripts/check-served-sha.py).
+    return os.getenv("ALCOVE_BUILD_ID") or "unknown"
 
 
 async def _check_database(session: AsyncSession) -> bool:
@@ -109,7 +119,12 @@ def _host_metrics() -> dict:
 
 @ops_router.get("/health")
 async def health():
-    return {"status": "ok", "version": _version()}
+    return {
+        "status": "ok",
+        "version": _version(),
+        "sha": _sha(),
+        "build_date": os.getenv("ALCOVE_BUILD_DATE") or None,
+    }
 
 
 @ops_router.get("/ready")
