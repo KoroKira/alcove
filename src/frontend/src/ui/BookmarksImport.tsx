@@ -1,4 +1,5 @@
 /**
+ * CSV files use the metadata-only preview endpoint. HTML follows the legacy flow below.
  * Batch import from a browser bookmarks export (chantier #11). Chrome,
  * Firefox and Safari all export the same "Netscape Bookmark File Format"
  * (a plain HTML file of nested <DL>/<DT><A HREF="…">Title</A> entries) —
@@ -17,6 +18,7 @@
 import React, { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Upload, Bookmark, CheckCircle, AlertCircle, SkipForward } from 'lucide-react';
+import { getWorkspaceScope } from '../lib/workspaceScope';
 import { api } from '../api/client';
 import './ObsidianImport.scss'; // shared modal chrome (backdrop/panel/drop-zone) — see class names below
 
@@ -62,6 +64,37 @@ export default function BookmarksImport({ onClose, onImported }: Props) {
   const [done, setDone] = useState(false);
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const [csv, setCsv] = useState<{ file: File; scope: string }>();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState(false);
+
+  const runCsv = async (file: File, scope: string, preview: boolean) => {
+    setBusy(true);
+    setFailure(false);
+    try {
+      if (file.size > 1024 * 1024) throw new Error();
+      const { items } = await api.post<{ items: {
+        row: number; title: string; status: string; id?: string;
+      }[] }>(`/api/pad/import/bookmarks-csv?dry_run=${preview}${scope}`, { body: file });
+      if (!items.length) throw new Error();
+      setResults(items.map(item => ({
+        title: `#${item.row} · ${item.title}`, url: '', ...(item.id ? { id: item.id } : {}),
+        skipped: item.status === 'duplicate',
+        ...(item.status === 'invalid' ? { error: t('bookmarks.invalid') } : {}),
+      })));
+      setTotal(items.length);
+      setProgress(items.length);
+      setCsv(preview ? { file, scope } : undefined);
+      setDone(!preview);
+      const ids = items.flatMap(item => item.id ? [item.id] : []);
+      if (ids.length) onImported(ids);
+    } catch {
+      setFailure(true);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const importOne = async (bm: ParsedBookmark): Promise<ImportResult> => {
     try {
@@ -109,6 +142,12 @@ export default function BookmarksImport({ onClose, onImported }: Props) {
   };
 
   const handleFile = async (file: File) => {
+    if (busy) return;
+    if (/\.csv$/i.test(file.name)) {
+      const workspace = getWorkspaceScope();
+      return runCsv(file, workspace ? '&workspace_id=' + encodeURIComponent(workspace) : '', true);
+    }
+    if (!/\.html?$/i.test(file.name)) return;
     const html = await file.text();
     const bookmarks = parseNetscapeBookmarks(html);
     runImport(bookmarks);
@@ -138,6 +177,8 @@ export default function BookmarksImport({ onClose, onImported }: Props) {
           <button className="obs-import__close" onClick={onClose}><X size={14} /></button>
         </div>
 
+        {failure && <div role="alert">{t('bookmarks.csvError')}</div>}
+        {busy && <progress />}
         {!total ? (
           <div
             className={`obs-import__drop${dragging ? ' obs-import__drop--over' : ''}`}
@@ -149,9 +190,9 @@ export default function BookmarksImport({ onClose, onImported }: Props) {
             <Upload size={20} className="obs-import__drop-icon" />
             <div className="obs-import__drop-title">{t('bookmarks.dropTitle')}</div>
             <div className="obs-import__drop-sub">
-              {t('bookmarks.dropSub')}
+              {t('bookmarks.dropSub')}<br />{t('bookmarks.csvHint')}
             </div>
-            <input ref={fileRef} type="file" accept=".html,.htm" style={{ display: 'none' }} onChange={handleFiles} />
+            <input ref={fileRef} type="file" accept=".html,.htm,.csv" style={{ display: 'none' }} onChange={handleFiles} />
           </div>
         ) : (
           <div className="obs-import__body">
@@ -164,10 +205,10 @@ export default function BookmarksImport({ onClose, onImported }: Props) {
             <div className="obs-import__results">
               {results.map((r, i) => (
                 <div key={i} className={`obs-import__result${r.error ? ' obs-import__result--err' : ''}`}>
-                  {r.error
+                  {r.skipped ? <SkipForward size={12} /> : r.error
                     ? <AlertCircle size={12} className="obs-import__result-icon--err" />
                     : <CheckCircle size={12} className="obs-import__result-icon--ok" />}
-                  <span className="obs-import__result-name">{r.title}</span>
+                  <span className="obs-import__result-name">{r.title}{r.skipped && ' · ' + t('bookmarks.duplicate')}</span>
                   {r.error && <span className="obs-import__result-err">{r.error}</span>}
                 </div>
               ))}
@@ -175,6 +216,14 @@ export default function BookmarksImport({ onClose, onImported }: Props) {
           </div>
         )}
 
+        {csv && (
+          <div className="obs-import__footer">
+            <button className="obs-import__btn" disabled={busy || results.every(r => r.error || r.skipped)}
+              onClick={() => runCsv(csv.file, csv.scope, false)}>
+              {t('bookmarks.confirmCsv', { count: results.filter(r => !r.error && !r.skipped).length })}
+            </button>
+          </div>
+        )}
         {done && (
           <div className="obs-import__footer">
             <span className="obs-import__summary">

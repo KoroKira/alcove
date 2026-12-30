@@ -1,0 +1,5 @@
+link,title,folder,tags,created
+https://example.test/a,"Notes, A",Docs,"#one,two",2026-01-01
+https://example.test/a,Changed,Other,,
+javascript:alert(1),Unsafe,,,
+https://example.test/b,B,,,

@@ -1729,7 +1729,7 @@
     "recall": "从 Recall 导入",
     "recallHint": "Markdown .zip 导出 — 保留标签、来源与出处",
     "bookmarks": "导入书签",
-    "bookmarksHint": "Chrome/Firefox/Safari 的 .html 导出 — 每个书签都会变成一个 pad",
+    "bookmarksHint": "CSV · Chrome/Firefox/Safari 的 .html 导出 — 每个书签都会变成一个 pad",
     "bookmarklet": "“保存”书签小工具",
     "bookmarkletHint": "在任意网站上一键发送到 Alcove",
     "documentHint": "Markdown · 双链 · KaTeX · Mermaid",
@@ -1788,6 +1788,11 @@
     "summary_plural": "已导入 {{count}} 张卡片 ✓"
   },
   "bookmarks": {
+    "csvHint": "UTF-8 CSV 文件，需包含 url 或 link 列。最多 500 条书签，最大 1 MiB。预览时不会下载网页。",
+    "csvError": "导入失败。请检查 CSV 文件和限制后重试。",
+    "invalid": "无效",
+    "duplicate": "重复",
+    "confirmCsv": "导入书签（{{count}}）",
     "title": "导入书签",
     "dropTitle": "把书签导出文件拖到这里",
     "dropSub": "Chrome/Firefox/Safari：书签 → 导出书签（.html 文件）",

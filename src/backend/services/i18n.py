@@ -879,6 +879,13 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
     "Fichier audio vide": {"en": "Empty audio file", "es": "Archivo de audio vacío"},
     "Fichier trop volumineux": {"en": "File too large", "es": "Archivo demasiado grande"},
     "Fichier vide": {"en": "Empty file", "es": "Archivo vacío"},
+    "Expected unique headers including url or link": {
+        "fr": "Les en-têtes doivent être uniques et inclure une colonne url ou link.",
+        "es": "Los encabezados deben ser únicos e incluir una columna url o link.",
+    },
+    "Invalid UTF-8 CSV": {"fr": "Fichier CSV UTF-8 invalide", "es": "Archivo CSV UTF-8 no válido"},
+    "Maximum 1 MiB": {"fr": "1 Mio maximum", "es": "Máximo 1 MiB"},
+    "Maximum 500 records": {"fr": "500 enregistrements maximum", "es": "Máximo 500 registros"},
     "Flux podcast illisible ou sans épisode audio.": {
         "en": "Unreadable podcast feed or no audio episode.",
         "es": "Fuente de podcast ilegible o sin episodio de audio.",

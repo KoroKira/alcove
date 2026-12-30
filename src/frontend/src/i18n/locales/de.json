@@ -1729,7 +1729,7 @@
     "recall": "Aus Recall importieren",
     "recallHint": "Markdown-.zip-Export — Tags, Quelle und Herkunft bleiben erhalten",
     "bookmarks": "Lesezeichen importieren",
-    "bookmarksHint": ".html-Export aus Chrome/Firefox/Safari — jedes Lesezeichen wird ein Pad",
+    "bookmarksHint": "CSV · .html-Export aus Chrome/Firefox/Safari — jedes Lesezeichen wird ein Pad",
     "bookmarklet": "Bookmarklet „Speichern“",
     "bookmarkletHint": "Ein Klick von jeder Website, um sie an Alcove zu senden",
     "documentHint": "Markdown · Wikilinks · KaTeX · Mermaid",
@@ -1788,6 +1788,11 @@
     "summary_plural": "{{count}} Karten importiert ✓"
   },
   "bookmarks": {
+    "csvHint": "UTF-8-CSV mit Spalte url oder link · Bis zu 500 Lesezeichen, 1 MiB. Vorschau ohne Seitenabruf.",
+    "csvError": "Import fehlgeschlagen. CSV und Grenzwerte prüfen und erneut versuchen.",
+    "invalid": "Ungültig",
+    "duplicate": "Duplikat",
+    "confirmCsv": "Lesezeichen importieren ({{count}})",
     "title": "Lesezeichen importieren",
     "dropTitle": "Ziehe deinen Lesezeichen-Export hierher",
     "dropSub": "Chrome/Firefox/Safari: Lesezeichen → Lesezeichen exportieren (.html-Datei)",
