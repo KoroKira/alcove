@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ImagePlus, X, Plus, Search, Grid2X2, Layers, Link as LinkIcon, PenTool,
-  List, SlidersHorizontal, Clock3, Bookmark, FileStack,
+  List, SlidersHorizontal, Clock3, Bookmark, FileStack, Pin, PinOff, Trash2,
 } from 'lucide-react';
 import { Tab } from '../hooks/usePadTabs';
 import { CanvasTemplate } from '../constants/templates';
@@ -11,7 +11,7 @@ import { DocumentTemplate } from '../constants/documentTemplates';
 import { UserDocTemplate } from '../constants/userTemplates';
 import TemplateGallery, { type CloneStarterOptions, type StarterTemplate } from './TemplateGallery';
 import './Dashboard.scss';
-import { Badge, Button, IconButton, Input, EmptyState, Skeleton, Select, useToast } from './primitives';
+import { Badge, Button, IconButton, Input, EmptyState, Skeleton, Select, useToast, useConfirm, Dialog } from './primitives';
 import { apiFetch, apiV1 } from '../api/client';
 import {
   contentHitsByPad,
@@ -23,7 +23,11 @@ import {
 import { useWorkspaceScope } from '../hooks/useWorkspaceScope';
 import { useIsPhone } from '../hooks/useIsPhone';
 import { tabListKeyDown } from '../hooks/useTabListKeyboard';
-import { withWorkspaceScope } from '../lib/workspaceScope';
+import { withWorkspaceScope, setWorkspaceScope } from '../lib/workspaceScope';
+import {
+  createSavedView, deleteSavedView, listSavedViews, savedViewErrorMessage, updateSavedView,
+  type SavedView, type SavedViewFilters,
+} from '../lib/savedViewsApi';
 import MorningDigest from './MorningDigest';
 import WeeklyDebrief from './WeeklyDebrief';
 import { compareText, textList } from '../lib/textValue';
@@ -192,6 +196,7 @@ const Dashboard: React.FC<Props> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
+  const confirm = useConfirm();
   const workspaceScope = useWorkspaceScope();
   const typeLabels: Record<string, string> = {
     canvas: t('dashboard.typeCanvas'),
@@ -216,6 +221,15 @@ const Dashboard: React.FC<Props> = ({
   // of chrome. Desktop always shows the zone (CSS), state only gates
   // the phone layout.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Pinned saved views (#541): named presets over the filters above.
+  // Loaded once per dashboard mount; the manage dialog keeps its own
+  // optimistic copy so a pin/unpin/delete does not need a full refetch.
+  const [savedViews, setSavedViews] = useState<SavedView[] | null>(null);
+  const [savedViewsOpen, setSavedViewsOpen] = useState(false);
+  const [savedViewsMax, setSavedViewsMax] = useState(30);
+  const [savedViewName, setSavedViewName] = useState('');
+  const [savedViewBusy, setSavedViewBusy] = useState(false);
+  const [savedViewError, setSavedViewError] = useState('');
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [summaries, setSummaries] = useState<Record<string, PadSummary>>({});
   const [banners, setBanners] = useState<Record<string, Banner>>({});
@@ -372,6 +386,92 @@ const Dashboard: React.FC<Props> = ({
     return () => document.removeEventListener('keydown', handler);
   }, [onClose]);
 
+
+  // ── Pinned saved views (#541) ──
+  // One load per dashboard mount; mutations (create/pin/delete) patch
+  // this local copy optimistically instead of refetching. Reopening a
+  // view never replays stored results -- it only sets the same filter
+  // state below, which re-runs the normal paginated query.
+  useEffect(() => {
+    let cancelled = false;
+    listSavedViews()
+      .then(({ views, maxViews }) => {
+        if (cancelled) return;
+        setSavedViews(views);
+        setSavedViewsMax(maxViews);
+      })
+      .catch(() => { if (!cancelled) setSavedViews(prev => prev ?? []); });
+    return () => { cancelled = true; };
+  }, []);
+
+  const currentSavedViewFilters: SavedViewFilters = {
+    ...(workspaceScope ? { workspace_id: workspaceScope } : {}),
+    ...(folderFilter !== 'all' ? { folder: folderFilter } : {}),
+    ...(typeFilter !== 'all' ? { pad_type: typeFilter } : {}),
+    ...(activeTag ? { tag: activeTag } : {}),
+    ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
+    ...(verificationFilter !== 'all' ? { verification: verificationFilter } : {}),
+    ...(query.trim() ? { title_query: query.trim() } : {}),
+    sort: sortKey,
+  };
+  const hasRefinedFilters = Object.keys(currentSavedViewFilters).length > 1;
+  const pinnedViews = (savedViews ?? []).filter(view => view.pinned);
+  const atSavedViewsCap = (savedViews?.length ?? 0) >= savedViewsMax;
+
+  const applySavedView = (view: SavedView) => {
+    const f = view.filters;
+    setWorkspaceScope(f.workspace_id ?? null);
+    setFolderFilter(f.folder ?? 'all');
+    setTypeFilter(f.pad_type ?? 'all');
+    setActiveTag(f.tag ?? null);
+    setStatusFilter((f.status as StatusFilter) ?? 'all');
+    setVerificationFilter((f.verification as VerificationFilter) ?? 'all');
+    setSearchMode('text');
+    setQuery(f.title_query ?? '');
+    if (f.sort) setSortKey(f.sort as SortKey);
+    setSavedViewsOpen(false);
+  };
+
+  const saveCurrentAsView = async () => {
+    const name = savedViewName.trim();
+    if (!name || savedViewBusy || atSavedViewsCap) return;
+    setSavedViewBusy(true); setSavedViewError('');
+    try {
+      const view = await createSavedView(name, currentSavedViewFilters, true);
+      setSavedViews(previous => [...(previous ?? []), view]);
+      setSavedViewName('');
+      toast({ message: t('savedViews.created', { name: view.name }) });
+    } catch (cause) {
+      setSavedViewError(savedViewErrorMessage(cause, t('savedViews.createFailed')));
+    } finally { setSavedViewBusy(false); }
+  };
+
+  const toggleViewPinned = async (view: SavedView) => {
+    setSavedViewBusy(true); setSavedViewError('');
+    try {
+      const updated = await updateSavedView(view.id, { pinned: !view.pinned });
+      setSavedViews(previous => (previous ?? []).map(row => row.id === view.id ? updated : row));
+    } catch (cause) {
+      setSavedViewError(savedViewErrorMessage(cause, t('savedViews.updateFailed')));
+    } finally { setSavedViewBusy(false); }
+  };
+
+  const removeSavedView = async (view: SavedView) => {
+    const ok = await confirm({
+      title: t('savedViews.deleteConfirmTitle', { name: view.name }),
+      message: t('savedViews.deleteConfirmBody'),
+      confirmLabel: t('savedViews.deleteAction', { name: view.name }),
+      danger: true,
+    });
+    if (!ok) return;
+    setSavedViewBusy(true); setSavedViewError('');
+    try {
+      await deleteSavedView(view.id);
+      setSavedViews(previous => (previous ?? []).filter(row => row.id !== view.id));
+    } catch (cause) {
+      setSavedViewError(savedViewErrorMessage(cause, t('savedViews.deleteFailed')));
+    } finally { setSavedViewBusy(false); }
+  };
 
   // ── Server-paginated library (boot paginé 2026-12-20) ──
   // Sort, type/folder/tag/status filters and the title search are
@@ -1076,7 +1176,28 @@ const Dashboard: React.FC<Props> = ({
                   <FileStack size={14} aria-hidden="true" /> {t('folderCompile.openButton')}
                 </Button>
               )}
+              <Button
+                variant="ghost" size="sm"
+                className={`dashboard__saved-views-toggle${pinnedViews.length > 0 ? ' has-active' : ''}`}
+                onClick={() => { setSavedViewError(''); setSavedViewsOpen(true); }}
+              >
+                <Pin size={14} aria-hidden="true" /> {t('savedViews.manageButton')}
+              </Button>
             </div>
+            {pinnedViews.length > 0 && (
+              <div className="dashboard__view-chips" aria-label={t('savedViews.pinnedLabel')}>
+                {pinnedViews.map(view => (
+                  <Button variant="ghost" size="sm"
+                    key={view.id}
+                    className="dashboard__view-chip"
+                    onClick={() => applySavedView(view)}
+                    title={t('savedViews.reopenTitle', { name: view.name })}
+                  >
+                    <Pin size={12} aria-hidden="true" /> {view.name}
+                  </Button>
+                ))}
+              </div>
+            )}
             {tagList.length > 0 && (
               <div className="dashboard__tag-filter">
                 <Button variant="ghost" size="sm"
@@ -1174,6 +1295,74 @@ const Dashboard: React.FC<Props> = ({
           </>
         )}
       </div>
+      <Dialog
+        open={savedViewsOpen}
+        onClose={() => setSavedViewsOpen(false)}
+        title={t('savedViews.dialogTitle')}
+        description={t('savedViews.dialogDescription')}
+      >
+        <div className="dashboard__saved-views-create">
+          <Input
+            value={savedViewName}
+            maxLength={80}
+            placeholder={t('savedViews.namePlaceholder')}
+            aria-label={t('savedViews.namePlaceholder')}
+            disabled={savedViewBusy || atSavedViewsCap}
+            onChange={e => setSavedViewName(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') void saveCurrentAsView(); }}
+          />
+          <Button
+            size="sm"
+            disabled={!savedViewName.trim() || !hasRefinedFilters || savedViewBusy || atSavedViewsCap}
+            onClick={() => void saveCurrentAsView()}
+          >
+            <Pin size={14} aria-hidden="true" /> {t('savedViews.createButton')}
+          </Button>
+        </div>
+        {!hasRefinedFilters && (
+          <p className="dashboard__saved-views-hint">{t('savedViews.noFiltersHint')}</p>
+        )}
+        {atSavedViewsCap && (
+          <p role="alert" className="dashboard__saved-views-hint">{t('savedViews.capReached', { max: savedViewsMax })}</p>
+        )}
+        {savedViewError && <p role="alert" className="dashboard__saved-views-hint">{savedViewError}</p>}
+        {savedViews === null ? (
+          <p role="status">{t('savedViews.loading')}</p>
+        ) : savedViews.length === 0 ? (
+          <p>{t('savedViews.empty')}</p>
+        ) : (
+          <ul className="dashboard__saved-views-list">
+            {savedViews.map(view => (
+              <li key={view.id} className="dashboard__saved-views-row">
+                <button
+                  type="button"
+                  className="dashboard__saved-views-name"
+                  onClick={() => applySavedView(view)}
+                >
+                  {view.name}
+                </button>
+                <IconButton
+                  size="sm"
+                  label={view.pinned ? t('savedViews.unpinAction', { name: view.name }) : t('savedViews.pinAction', { name: view.name })}
+                  aria-pressed={view.pinned}
+                  disabled={savedViewBusy}
+                  onClick={() => void toggleViewPinned(view)}
+                >
+                  {view.pinned ? <Pin size={14} fill="currentColor" aria-hidden="true" /> : <PinOff size={14} aria-hidden="true" />}
+                </IconButton>
+                <IconButton
+                  size="sm"
+                  label={t('savedViews.deleteAction', { name: view.name })}
+                  disabled={savedViewBusy}
+                  onClick={() => void removeSavedView(view)}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </IconButton>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Dialog>
     </div>
   );
 };

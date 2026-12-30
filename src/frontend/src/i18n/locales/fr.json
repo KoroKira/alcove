@@ -2527,6 +2527,28 @@
       "failed": "échoué"
     }
   },
+  "savedViews": {
+    "manageButton": "Vues enregistrées",
+    "pinnedLabel": "Vues épinglées",
+    "reopenTitle": "Rouvrir la vue « {{name}} »",
+    "dialogTitle": "Vues enregistrées",
+    "dialogDescription": "Enregistrez la combinaison de filtres actuelle sous un nom, épinglez vos vues préférées, rouvrez-les ou supprimez-les.",
+    "namePlaceholder": "Nom de la vue…",
+    "createButton": "Enregistrer cette vue",
+    "noFiltersHint": "Choisissez au moins un filtre avant d'enregistrer une vue.",
+    "capReached": "Limite de {{max}} vues atteinte : supprimez-en une d'abord.",
+    "loading": "Chargement des vues…",
+    "empty": "Aucune vue enregistrée pour l'instant.",
+    "unpinAction": "Désépingler « {{name}} »",
+    "pinAction": "Épingler « {{name}} »",
+    "deleteAction": "Supprimer « {{name}} »",
+    "created": "Vue « {{name}} » enregistrée",
+    "createFailed": "L'enregistrement de la vue a échoué.",
+    "updateFailed": "La mise à jour de la vue a échoué.",
+    "deleteFailed": "La suppression de la vue a échoué.",
+    "deleteConfirmTitle": "Supprimer la vue « {{name}} » ?",
+    "deleteConfirmBody": "Cette vue enregistrée sera supprimée. Les pads qu'elle filtrait ne sont pas touchés."
+  },
   "sourceFeeds": {
     "title": "Sources suivies",
     "intro": "Suivez un flux RSS/Atom par son URL : les nouvelles entrées arrivent dans un digest borné, les doublons sont écartés, jamais de fil infini.",

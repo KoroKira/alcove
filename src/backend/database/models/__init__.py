@@ -34,6 +34,7 @@ from .folder_concept_model import FolderConceptSettingStore, GraphConceptHideSto
 from .pad_folder_compilation_model import PadFolderCompilationStore
 from .capture_agent_model import CaptureAgentStore
 from .source_feed_model import SourceFeedStore, SourceEntryStore
+from .saved_view_model import SavedViewStore
 
 __all__ = [
     'Base',
@@ -75,6 +76,7 @@ __all__ = [
     'CaptureAgentStore',
     'SourceFeedStore',
     'SourceEntryStore',
+    'SavedViewStore',
     'WORKSPACE_ROLES',
     'WorkspaceMemberStore',
     'WorkspaceStore',
