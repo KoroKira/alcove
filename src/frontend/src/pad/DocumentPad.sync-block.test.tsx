@@ -1,4 +1,4 @@
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DocumentPad from './DocumentPad';
 import type { Tab } from '../hooks/usePadTabs';
@@ -34,6 +34,7 @@ const TABS = [{
 
 function renderHost(resolve: () => unknown, content = `Intro\n\n${syncBlockSyntax(BLOCK)}\n`) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('/templates/pages?')) return response(resolve());
     if (url.includes('/sync-blocks/resolve')) return response(resolve());
     if (url.endsWith('/backlinks')) return response({ backlinks: [] });
     if (url.endsWith('/my-role')) return response({ role: 'owner' });
@@ -117,4 +118,21 @@ describe('DocumentPad: synchronized blocks (#464)', () => {
     expect(container.querySelector('.sync-block')).toBeNull();
     expect(resolve).not.toHaveBeenCalled();
   });
+});
+
+it('resolves at most four page lists and paginates without injecting titles', async () => {
+  let second = false;
+  const { container, getAllByText } = renderHost(() => ({
+    pages: [{ id: BLOCK, title: second ? 'Suite' : '<img src=x>' }], has_more: !second,
+  }), '```pages\n#été\n```\n\n' + '```pages\nrecent\n```\n\n'.repeat(5));
+  await waitFor(() => expect(getAllByText('<img src=x>')).toHaveLength(4));
+  const requests = () => vi.mocked(fetch).mock.calls.map(([url]) => String(url))
+    .filter(url => url.includes('/templates/pages?'));
+  expect(requests()).toHaveLength(4);
+  expect(requests()[0]).toContain('tag=%C3%A9t%C3%A9');
+  expect(container.querySelector('.page-block img')).toBeNull();
+  second = true;
+  fireEvent.click(getAllByText('listenQueue.next')[0]!);
+  await waitFor(() => expect(getAllByText('Suite')).toHaveLength(1));
+  expect(requests().at(-1)).toContain('page=1');
 });

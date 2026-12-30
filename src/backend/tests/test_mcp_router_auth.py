@@ -176,10 +176,10 @@ def test_tools_list_works_without_auth_in_prod_mode(monkeypatch):
     names = {t["name"] for t in body["result"]["tools"]}
     assert names == {
         "count_exact_occurrences",
-        "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview",
+        "list_templates", "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview",
         "review_queue", "similar_pads", "daily_digest", "read_pad_comments",
         "list_workspaces", "check_proposal",
-        "write_note", "append_to_pad", "edit_pad", "organize_pad",
+        "create_pad_from_template", "write_note", "append_to_pad", "edit_pad", "organize_pad",
         "replace_pad", "archive_pad", "restore_archived_pad",
         "list_pad_versions", "read_pad_version", "restore_pad_version",
         "list_pad_sharing", "revoke_pad_sharing",
@@ -194,7 +194,7 @@ def test_tools_list_unaffected_by_dev_mode_either(monkeypatch):
     response = asyncio.run(mcp_router.mcp_endpoint(request))
     body = json.loads(response.body)
 
-    assert len(body["result"]["tools"]) == 27  # + batch_pads (#459), count_exact_occurrences (#460), rename/delete_folder (#461)
+    assert len(body["result"]["tools"]) == 29  # + list_templates and create_pad_from_template (#469)
 
 
 # ── endpoint dispatch : tools/call requires and uses auth ───────────────────
@@ -279,7 +279,7 @@ def test_readonly_key_catalog_and_direct_write_are_both_fenced(monkeypatch):
     tools = json.loads(listed.body)["result"]["tools"]
     assert {tool["name"] for tool in tools} == {
         "count_exact_occurrences",
-        "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview",
+        "list_templates", "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview",
         "review_queue", "similar_pads", "daily_digest", "read_pad_comments",
         "list_workspaces", "check_proposal",
         "list_pad_versions", "read_pad_version", "list_pad_sharing",
@@ -302,7 +302,7 @@ def test_write_only_key_catalog_exposes_only_write_tool(monkeypatch):
         {"authorization": "Bearer synthetic-writeonly"},
     )))
     tools = json.loads(response.body)["result"]["tools"]
-    assert {tool["name"] for tool in tools} == {"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing", "batch_pads", "rename_folder", "delete_folder"}
+    assert {tool["name"] for tool in tools} == {"create_pad_from_template", "write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing", "batch_pads", "rename_folder", "delete_folder"}
     assert tools[0]["annotations"]["readOnlyHint"] is False
 
 
@@ -367,3 +367,21 @@ def test_agent_cannot_attest_or_defer_even_with_write_scope(monkeypatch, name):
     }, headers={"authorization": "Bearer amk_x_y"})
     response = asyncio.run(mcp_router.mcp_endpoint(request))
     assert json.loads(response.body)["error"]["code"] == -32601
+
+
+@pytest.mark.parametrize("variables", [{}, {"sujet": " "}, {"sujet": 42}, {"sujet": "x" * 1001}])
+def test_template_validation_precedes_creation_and_is_journaled(monkeypatch, variables):
+    monkeypatch.setattr(mcp_router, "PAD_DEV_MODE", True)
+    journal, handler = AsyncMock(), AsyncMock()
+    monkeypatch.setattr(mcp_router, "_journal_tool_call", journal)
+    monkeypatch.setitem(mcp_router._TOOL_HANDLERS, "create_pad_from_template", handler)
+    response = asyncio.run(mcp_router.mcp_endpoint(_FakeRequest({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": "create_pad_from_template", "arguments": {
+            "template_id": "compte-rendu", "variables": variables,
+        }},
+    })))
+    error = json.loads(response.body)["error"]
+    assert error["code"] == -32602 and error["data"]["status"] == 422
+    handler.assert_not_awaited()
+    journal.assert_awaited_once()

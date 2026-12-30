@@ -23,6 +23,7 @@ import {
   findSyncBlockRefs, syncBlockIdFromName, syncBlockSyntax,
   type ResolvedSyncBlock,
 } from '../lib/syncBlocks';
+import { PageBlocks, validPageTag } from './PageBlocks';
 import SyncBlockDialog from './SyncBlockDialog';
 import { enqueueSerializedSave } from '../lib/saveQueue';
 import { saveDocumentAfterConflict } from '../lib/conflictSave';
@@ -145,7 +146,7 @@ export const isReadOnlyRole = (role: PadRole | null | undefined, sharingPolicy?:
 };
 
 // Overflow-menu entries that write the pad: dropped for a reader.
-const READER_HIDDEN_MENU_IDS: ReadonlySet<string> = new Set(['vim', 'snapshot', 'clip', 'sync-block']);
+const READER_HIDDEN_MENU_IDS: ReadonlySet<string> = new Set(['vim', 'snapshot', 'clip', 'sync-block', 'page-block']);
 
 const SAVE_DEBOUNCE_MS = 800;
 
@@ -1191,8 +1192,9 @@ const DocumentPad: React.FC<Props> = ({ padId, theme = 'dark', globalThemeDark =
 
   // Insert a sync-block reference at the cursor (or append it when
   // the editor is not mounted, e.g. preview-only reading).
-  const insertSyncBlock = useCallback((blockId: string) => {
-    const syntax = syncBlockSyntax(blockId);
+  const [pageTag, setPageTag] = useState<string | null>(null);
+  const tag = (pageTag ?? '').trim().replace(/^#/, '').trim();
+  const insertBlock = useCallback((syntax: string) => {
     const editor = monacoRef.current;
     const pos = editor?.getPosition();
     if (editor && pos) {
@@ -2048,6 +2050,8 @@ ${exportHtml}
       onSelect: () => void manualSnapshot() },
     { id: 'clip', label: t('editor.clipTitle'), icon: <Globe size={14} />, disabled: clipping,
       onSelect: () => setClipOpen(true) },
+    { id: 'page-block', label: t('documentPad.pageBlock'), icon: <Blocks size={14} />,
+      onSelect: () => setPageTag('') },
     { id: 'sync-block', label: t('documentPad.syncInsertTitle'),
       icon: <Blocks size={14} />,
       onSelect: () => setSyncDialog({ open: true, editId: null }) },
@@ -2520,6 +2524,7 @@ ${exportHtml}
                   className="document-pad__preview"
                   dangerouslySetInnerHTML={{ __html: renderedHtml }}
                 />
+                <PageBlocks html={renderedHtml} preview={previewRef} padId={padId} onSelectPad={onSelectPad} />
                 {backlinksFailed && (
                   <div className="document-pad__backlinks document-pad__backlinks--error" role="status">
                     <div className="document-pad__backlinks-title">
@@ -2581,12 +2586,21 @@ ${exportHtml}
           <Button loading={clipping} disabled={!clipValue.trim()} onClick={() => { setClipOpen(false); void clipUrl(clipValue); }}>{t('documentPad.import')}</Button>
         </div>
       </Dialog>
+      <Dialog open={pageTag !== null} onClose={() => setPageTag(null)} title={t('documentPad.pageBlock')}>
+        <p>{t('documentPad.pageHelp')}</p>
+        <Input label={t('documentPad.pageTag')} value={pageTag ?? ''} autoFocus
+          onChange={event => setPageTag(event.target.value)} />
+        <Button disabled={!!pageTag?.trim() && !validPageTag(tag)} onClick={() => {
+          insertBlock('```pages\n' + (tag ? '#' + tag : 'recent') + '\n```');
+          setPageTag(null);
+        }}>{t('documentPad.syncInsert')} · {tag ? '#' + tag : t('documentPad.recentPages')}</Button>
+      </Dialog>
       <SyncBlockDialog
         open={syncDialog.open}
         editId={syncDialog.editId}
         workspaceId={currentTab?.workspaceId}
         onClose={() => setSyncDialog({ open: false, editId: null })}
-        onInsert={insertSyncBlock}
+        onInsert={id => insertBlock(syncBlockSyntax(id))}
         onSaved={block => setSyncBlocks(prev => ({ ...prev, [block.id]: block }))}
       />
       <Dialog open={templateOpen} onClose={() => setTemplateOpen(false)} title={t('documentPad.saveAsTemplate')}>

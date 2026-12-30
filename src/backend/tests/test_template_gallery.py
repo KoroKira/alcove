@@ -245,7 +245,7 @@ class _FakePad:
         self.whitelist = []
 
     @classmethod
-    async def create(cls, session, owner_id, display_name, created_via=None):
+    async def create(cls, session, owner_id, display_name, created_via=None, workspace_id=None):
         cls.created = cls(owner_id, display_name)
         return cls.created
 
@@ -558,3 +558,46 @@ def test_clone_unknown_timezone_still_clones_with_paris_fallback(
     )
     assert resp.status_code == 200
     assert "2026-12-29 à 06:21" in resp.json()["pad"]["data"]["content"]
+
+
+def test_mcp_clone_uses_bound_workspace_and_gallery_validation(client, monkeypatch):
+    import asyncio
+    from unittest.mock import AsyncMock
+    from routers import mcp_router as mcp
+
+    bound = uuid4()
+    resolve = AsyncMock(return_value=bound)
+    monkeypatch.setattr("application.workspaces.resolve_creation_workspace", resolve)
+    create = AsyncMock(side_effect=_FakePad.create)
+    monkeypatch.setattr(_FakePad, "create", create)
+    gallery = asyncio.run(mcp._tool_list_templates({"locale": "es"}, OWNER, None))
+    assert gallery == client.get("/api/templates?locale=es").json()
+    result = asyncio.run(mcp._tool_create_pad_from_template(
+        {"template_id": "compte-rendu", "variables": {"sujet": "Dummy"}},
+        OWNER, None, bound_workspace_id=bound,
+    ))
+    resolve.assert_awaited_once_with(None, OWNER, None, bound=bound)
+    assert create.await_args.kwargs["created_via"] == "agent"
+    assert create.await_args.kwargs["workspace_id"] == bound
+    assert result["pad_id"] == str(_FakePad.created.id)
+    assert "Dummy" in _FakePad.created.data["content"]
+
+
+def test_page_block_query_is_bounded_before_tag_filter():
+    import asyncio
+    from unittest.mock import AsyncMock, MagicMock
+    from sqlalchemy.dialects import postgresql
+    from fastapi import Response
+
+    session = AsyncMock()
+    rows = MagicMock()
+    rows.all.return_value = [SimpleNamespace(id=uuid4(), display_name=str(i)) for i in range(11)]
+    session.execute.return_value = rows
+    result = asyncio.run(router_module.template_pages(uuid4(), Response(), "rare", 19, SimpleNamespace(id=OWNER), session))
+    assert len(result["pages"]) == 10 and result["has_more"]
+    sql = str(session.execute.await_args.args[0].compile(
+        dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True},
+    ))
+    assert sql.index("LIMIT 200") < sql.index("ANY (")
+    assert "LIMIT 11 OFFSET 190" in sql and "count(" not in sql.lower()
+    assert sql.count("owner_id =") == 2 and sql.count("deleted_at IS NULL") == 2

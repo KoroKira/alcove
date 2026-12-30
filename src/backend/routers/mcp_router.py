@@ -1073,7 +1073,31 @@ _TOOLS.extend([
     },
 ])
 
-_WRITE_TOOLS = frozenset({"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing", "batch_pads", "rename_folder", "delete_folder"})
+_TEMPLATE_OPTIONS = {
+    "locale": {"type": "string", "maxLength": 12},
+    "timezone": {"type": "string", "maxLength": 64},
+}
+_TOOLS.extend([
+    {
+        "name": "list_templates",
+        "description": "List starter templates with IDs, previews and declared variables.",
+        "inputSchema": {"type": "object", "properties": _TEMPLATE_OPTIONS},
+    },
+    {
+        "name": "create_pad_from_template",
+        "description": "Clone a starter template into a private pad, including its flashcards. Supply required variables from list_templates.",
+        "inputSchema": {"type": "object", "required": ["template_id"], "properties": {
+            **_TEMPLATE_OPTIONS,
+            "template_id": {"type": "string", "minLength": 1, "maxLength": 100},
+            "variables": {"type": "object", "maxProperties": 50,
+                          "additionalProperties": {"type": "string", "maxLength": 1000}},
+            "title": {"type": "string", "maxLength": 200},
+            "idempotency_key": _IDEMPOTENCY_KEY_SCHEMA,
+        }},
+    },
+])
+
+_WRITE_TOOLS = frozenset({"create_pad_from_template", "write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing", "batch_pads", "rename_folder", "delete_folder"})
 _TOOLS.append({
     "name": "check_proposal",
     "description": (
@@ -1127,7 +1151,7 @@ _TOOLS.append({
     },
 })
 
-_READ_TOOLS = frozenset({"count_exact_occurrences", "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue", "similar_pads", "daily_digest", "read_pad_comments", "list_workspaces", "check_proposal", "list_pad_versions", "read_pad_version", "list_pad_sharing"})
+_READ_TOOLS = frozenset({"list_templates", "count_exact_occurrences", "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview", "review_queue", "similar_pads", "daily_digest", "read_pad_comments", "list_workspaces", "check_proposal", "list_pad_versions", "read_pad_version", "list_pad_sharing"})
 # Tools that change existing text. Each one must be versioned and confirmed (see
 # test_no_tool_can_delete_and_only_edit_pad_changes_existing_text).
 _VERSIONED_EDIT_TOOLS = frozenset({"edit_pad", "replace_pad", "archive_pad", "restore_pad_version"})
@@ -1164,6 +1188,14 @@ def _valid_tool_arguments(name: str, args: Any) -> bool:
         return False
     if any(key not in args for key in schema.get("required", [])):
         return False
+
+    if name in ("list_templates", "create_pad_from_template"):
+        return _valid_idempotency_arg(args) and all(
+            isinstance(args[k], str) and len(args[k]) <= prop["maxLength"]
+            and len(args[k]) >= prop.get("minLength", 0)
+            for k, prop in schema["properties"].items()
+            if k in args and k not in ("variables", "idempotency_key")
+        )
 
     if name == "count_exact_occurrences":
         if "workspace_id" in args:
@@ -2729,6 +2761,47 @@ async def _tool_revoke_pad_sharing(args, user_id, session, bound_workspace_id=No
         raise ValueError(exc.message)
 
 
+async def _tool_list_templates(args, user_id, session, bound_workspace_id=None):
+    from services.template_gallery import load_templates, public_template
+
+    return {"templates": [
+        public_template(tpl, args.get("locale", "fr"), timezone_name=args.get("timezone"))
+        for tpl in load_templates()
+    ]}
+
+
+def _template_request(args):
+    from pydantic import ValidationError
+    from routers.templates_router import CloneTemplateRequest, checked_template
+
+    try:
+        body = CloneTemplateRequest.model_validate({
+            k: v for k, v in args.items() if k in CloneTemplateRequest.model_fields
+        })
+    except ValidationError:
+        raise HTTPException(422, "Invalid template parameters") from None
+    checked_template(args["template_id"], body)
+    return body
+
+
+async def _tool_create_pad_from_template(args, user_id, session, bound_workspace_id=None):
+    from application.errors import ApplicationError
+    from application.workspaces import resolve_creation_workspace
+    from routers.templates_router import create_from_template
+
+    body = _template_request(args)
+    try:
+        workspace = await resolve_creation_workspace(session, user_id, None, bound=bound_workspace_id)
+    except ApplicationError:
+        raise ValueError("workspace not found or access denied") from None
+    result = await create_from_template(
+        args["template_id"], body, user_id, session, workspace_id=workspace, agent=True,
+    )
+    return {"pad_id": result.pad["id"], "template_id": result.template_id,
+            "flashcards_created": result.flashcards_created,
+            "unresolved_variables": result.unresolved_variables}
+
+
 async def _tool_write_note(
     args: WriteNoteArgs, user_id: UUID, session: AsyncSession,
     bound_workspace_id: Optional[UUID] = None,
@@ -3036,6 +3109,8 @@ _TOOL_HANDLERS = {
     "review_queue": _tool_review_queue,
     "similar_pads": _tool_similar_pads,
     "daily_digest": _tool_daily_digest,
+    "list_templates": _tool_list_templates,
+    "create_pad_from_template": _tool_create_pad_from_template,
     "write_note": _tool_write_note,
     "organize_pad": _tool_organize_pad,
     "append_to_pad": _tool_append_to_pad,
@@ -3323,7 +3398,7 @@ async def _charge_key_budget(principal: McpPrincipal, tool_name: str, rpc_id: An
                 session, McpApiKey, principal.key_id,
                 calls=1,
                 writes=writes,
-                pads=1 if tool_name == "write_note" else 0,
+                pads=1 if tool_name in ("write_note", "create_pad_from_template") else 0,
             )
         except BudgetExceeded as exceeded:
             await record_audit(
@@ -3518,6 +3593,15 @@ async def mcp_endpoint(request: Request) -> Response:
                 await _journal_tool_call(principal, name, "error", arguments,
                                          error_code="invalid_arguments")
                 return JSONResponse(_rpc_error(req.id, -32602, "Invalid tool arguments"), status_code=200)
+            if name == "create_pad_from_template":
+                try:
+                    _template_request(arguments)
+                except HTTPException as exc:
+                    await _journal_tool_call(principal, name, "error", arguments,
+                                             error_code="invalid_template")
+                    return JSONResponse(_rpc_error(
+                        req.id, -32602, exc.detail, {"status": exc.status_code},
+                    ))
             # #264: optional idempotency on write tools. A replay is
             # answered from the stored first result: the handler does
             # not run again and no daily budget is charged twice.

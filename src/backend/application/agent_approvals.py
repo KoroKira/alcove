@@ -84,7 +84,10 @@ def build_preview(
         if truncated:
             preview[f"{key}_truncated"] = True
 
-    if operation in ("write_note", "create_pad"):
+    if operation == "create_pad_from_template":
+        preview["title"] = str(args.get("title") or args.get("template_id"))
+        put("after", {"template_id": args.get("template_id"), "variables": args.get("variables", {})})
+    elif operation in ("write_note", "create_pad"):
         preview["title"] = str(args.get("title") or args.get("display_name") or "")
         if args.get("content"):
             put("after", args["content"])

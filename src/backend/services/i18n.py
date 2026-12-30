@@ -1034,7 +1034,90 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "fr": "Une autre compilation a été générée en parallèle, réessaie",
         "es": "Se generó otra compilación en paralelo, inténtalo de nuevo",
     },
-
+    # Gallery templates via MCP (#469)
+    "Invalid template parameters": {
+        "fr": "Paramètres de modèle invalides",
+        "es": "Parámetros de plantilla no válidos",
+    },
+    # Structured imports: DOCX / PDF / Confluence (#468)
+    "Maximum 20 MiB": {"fr": "20 Mio maximum", "es": "Máximo 20 MiB"},
+    "Maximum 40 MiB": {"fr": "40 Mio maximum", "es": "Máximo 40 MiB"},
+    "Fichier DOCX trop volumineux (maximum 20 Mio)": {
+        "en": "File too large (maximum 20 MiB)",
+        "es": "Archivo demasiado grande (máximo 20 MiB)",
+    },
+    "Fichier DOCX invalide (pas une archive ZIP)": {
+        "en": "Invalid file (not a ZIP archive)",
+        "es": "Archivo no válido (no es un archivo ZIP)",
+    },
+    "Fichier DOCX invalide ou corrompu": {
+        "en": "Invalid or corrupted file",
+        "es": "Archivo no válido o dañado",
+    },
+    "document.xml trop volumineux": {
+        "en": "document.xml too large",
+        "es": "document.xml demasiado grande",
+    },
+    "DOCX invalide : corps de document absent": {
+        "en": "Invalid DOCX: document body missing",
+        "es": "DOCX no válido: falta el cuerpo del documento",
+    },
+    "DOCX invalide : word/document.xml absent": {
+        "en": "Invalid DOCX: word/document.xml missing",
+        "es": "DOCX no válido: falta word/document.xml",
+    },
+    "document.xml illisible (XML invalide)": {
+        "en": "document.xml unreadable (invalid XML)",
+        "es": "document.xml ilegible (XML no válido)",
+    },
+    "Document converti trop volumineux pour un pad (1,9 M caractères maximum)": {
+        "en": "Converted document too large for a pad (1.9M characters maximum)",
+        "es": "Documento convertido demasiado grande para un pad (máximo 1,9 M de caracteres)",
+    },
+    "Document trop long (plus de 20 000 paragraphes)": {
+        "en": "Document too long (more than 20,000 paragraphs)",
+        "es": "Documento demasiado largo (más de 20 000 párrafos)",
+    },
+    "Fichier PDF trop volumineux (maximum 20 Mio)": {
+        "en": "File too large (maximum 20 MiB)",
+        "es": "Archivo demasiado grande (máximo 20 MiB)",
+    },
+    "Fichier PDF invalide (en-tête %PDF manquant)": {
+        "en": "Invalid file (missing %PDF header)",
+        "es": "Archivo no válido (falta la cabecera %PDF)",
+    },
+    "PDF protégé par mot de passe non pris en charge": {
+        "en": "Password-protected PDF not supported",
+        "es": "PDF protegido por contraseña no compatible",
+    },
+    "Fichier PDF invalide ou corrompu": {
+        "en": "Invalid or corrupted file",
+        "es": "Archivo no válido o dañado",
+    },
+    "PDF converti trop volumineux pour un pad (1,9 M caractères maximum)": {
+        "en": "Converted PDF too large for a pad (1.9M characters maximum)",
+        "es": "PDF convertido demasiado grande para un pad (máximo 1,9 M de caracteres)",
+    },
+    "Archive Confluence trop volumineuse (maximum 40 Mio)": {
+        "en": "Archive too large (maximum 40 MiB)",
+        "es": "Archivo demasiado grande (máximo 40 MiB)",
+    },
+    "Archive Confluence invalide (pas une archive ZIP)": {
+        "en": "Invalid archive (not a ZIP archive)",
+        "es": "Archivo no válido (no es un archivo ZIP)",
+    },
+    "Page HTML trop complexe (plus de 100 000 éléments)": {
+        "en": "HTML page too complex (more than 100,000 elements)",
+        "es": "Página HTML demasiado compleja (más de 100 000 elementos)",
+    },
+    "Archive Confluence invalide ou corrompue": {
+        "en": "Invalid or corrupted archive",
+        "es": "Archivo no válido o dañado",
+    },
+    "Archive Confluence : aucune page HTML trouvée": {
+        "en": "Archive: no HTML page found",
+        "es": "Archivo: no se encontró ninguna página HTML",
+    },
 }
 
 # Frequent f-string shapes: (anchored regex, {locale: replacement}).
@@ -1290,6 +1373,43 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
     (re.compile(r"(?s)^Missing required variable\(s\): (.+)$"), {
         "fr": r"Variable(s) requise(s) manquante(s) : \g<1>",
         "es": r"Falta(n) variable(s) requerida(s): \g<1>",
+    }),
+    # Structured imports: DOCX / PDF / Confluence (#468)
+    (re.compile(r"(?s)^PDF trop long \((.+) pages, maximum 300\)$"), {
+        "en": r"PDF too long (\g<1> pages, maximum 300)",
+        "es": r"PDF demasiado largo (\g<1> páginas, máximo 300)",
+    }),
+    (re.compile(r"(?s)^Page convertie trop volumineuse pour un pad : (.+) \(1,9 M caractères maximum\)$"), {
+        "en": r"Converted page too large for a pad: \g<1> (1.9M characters maximum)",
+        "es": r"Página convertida demasiado grande para un pad: \g<1> (máximo 1,9 M de caracteres)",
+    }),
+    (re.compile(r"(?s)^Archive Confluence trop grande \((.+) pages, maximum 300\)$"), {
+        "en": r"Archive too large (\g<1> pages, maximum 300)",
+        "es": r"Archivo demasiado grande (\g<1> páginas, máximo 300)",
+    }),
+    (re.compile(r"(?s)^Page HTML trop volumineuse : (.+) \(maximum 5 Mio\)$"), {
+        "en": r"HTML page too large: \g<1> (maximum 5 MiB)",
+        "es": r"Página HTML demasiado grande: \g<1> (máximo 5 MiB)",
+    }),
+    (re.compile(r"(?s)^(.+) trop complexe \((.+) entrées, maximum (.+)\)$"), {
+        "en": r"\g<1> too complex (\g<2> entries, maximum \g<3>)",
+        "es": r"\g<1> demasiado compleja (\g<2> entradas, máximo \g<3>)",
+    }),
+    (re.compile(r"(?s)^(.+) trop volumineuse décompressée \(maximum (.+) Mio\)$"), {
+        "en": r"\g<1> too large decompressed (maximum \g<2> MiB)",
+        "es": r"\g<1> demasiado grande descomprimida (máximo \g<2> MiB)",
+    }),
+    (re.compile(r"(?s)^(.+) suspecte \(ratio de compression anormal\)$"), {
+        "en": r"\g<1> suspicious (abnormal compression ratio)",
+        "es": r"\g<1> sospechosa (ratio de compresión anómalo)",
+    }),
+    (re.compile(r"(?s)^(.+) invalide \(chemin suspect\)$"), {
+        "en": r"\g<1> invalid (suspicious path)",
+        "es": r"\g<1> no válida (ruta sospechosa)",
+    }),
+    (re.compile(r"(?s)^(.+) trop profonde \(maximum (.+) niveaux\)$"), {
+        "en": r"\g<1> too deep (maximum \g<2> levels)",
+        "es": r"\g<1> demasiado profunda (máximo \g<2> niveles)",
     }),
 ]
 
