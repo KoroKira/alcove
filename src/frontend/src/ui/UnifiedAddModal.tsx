@@ -3,7 +3,7 @@ import { useModalKeyboard } from '../hooks/useModalKeyboard';
 import { useTranslation } from 'react-i18next';
 import {
   X, ChevronDown, Link2, FileText, PenLine, LayoutTemplate, KanbanSquare, GanttChartSquare,
-  Sigma, Table2, CalendarDays, StickyNote, Import, Mic, Bookmark, MousePointerClick,
+  Sigma, Table2, CalendarDays, StickyNote, Import, Mic, Bookmark, MousePointerClick, FileArchive,
 } from 'lucide-react';
 import './UnifiedAddModal.scss';
 
@@ -27,6 +27,9 @@ interface Props {
   onImportObsidian: () => void;        // → ouvre ObsidianImport
   onImportRecall: () => void;          // → ouvre RecallImport
   onImportBookmarks: () => void;       // → ouvre BookmarksImport
+  onImportDocx: () => void;            // → ouvre StructuredImport (docx)
+  onImportPdf: () => void;             // → ouvre StructuredImport (pdf)
+  onImportConfluence: () => void;      // → ouvre StructuredImport (confluence)
   onShowBookmarklet: () => void;       // → ouvre BookmarkletDialog
   onQuickCapture: () => void;          // → ouvre QuickCapture (note express)
   onCreateCanvas: () => void;
@@ -51,6 +54,7 @@ interface Tile {
 
 export default function UnifiedAddModal({
   onClose, onIngest, onImportObsidian, onImportRecall, onImportBookmarks, onShowBookmarklet, onQuickCapture,
+  onImportDocx, onImportPdf, onImportConfluence,
   onCreateCanvas, onCreateDocument, onCreateKanban, onCreateGantt,
   onCreateLatex, onCreateDatabase, onCreateDaily, onShowTemplates,
 }: Props) {
@@ -96,6 +100,30 @@ export default function UnifiedAddModal({
       title: t('add.bookmarks'),
       hint: t('add.bookmarksHint'),
       onClick: closeAfter(onImportBookmarks),
+      accent: 'ingest',
+    },
+    {
+      key: 'docx',
+      icon: <FileText size={20} />,
+      title: t('add.docx'),
+      hint: t('add.docxHint'),
+      onClick: closeAfter(onImportDocx),
+      accent: 'ingest',
+    },
+    {
+      key: 'pdf',
+      icon: <FileText size={20} />,
+      title: t('add.pdf'),
+      hint: t('add.pdfHint'),
+      onClick: closeAfter(onImportPdf),
+      accent: 'ingest',
+    },
+    {
+      key: 'confluence',
+      icon: <FileArchive size={20} />,
+      title: t('add.confluence'),
+      hint: t('add.confluenceHint'),
+      onClick: closeAfter(onImportConfluence),
       accent: 'ingest',
     },
     {
