@@ -105,6 +105,11 @@ jobs:
           python scripts/test-trust-wording.py
           python scripts/check-trust-wording.py
 
+      # Closed-loop QA : le SHA réellement servi se vérifie contre le SHA
+      # déployé (scripts/check-served-sha.py, docs/SUPERVISION.md).
+      - name: Served SHA check tests
+        run: python scripts/test-check-served-sha.py
+
       # Issue #65: desktop launcher grants no IPC permission, especially
       # not to remote Alcove origins, and keeps a strict local CSP.
       - name: Desktop shell security guard

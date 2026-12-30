@@ -12,7 +12,7 @@ l'outil et aux personnes que le client choisit.
 
 | Endpoint | Accès | Usage |
 |---|---|---|
-| `GET /api/ops/health` | public | liveness : processus vivant, version. Aucun détail. |
+| `GET /api/ops/health` | public | liveness : processus vivant, `version`, `sha` du commit réellement servi et `build_date` si connue. Aucun secret. |
 | `GET /api/ops/ready` | public | readiness : base + Redis en booléens, `503` si un service est tombé. Pour Uptime Kuma, un reverse proxy, un load balancer. |
 | `GET /api/ops/metrics` | jeton `ALCOVE_METRICS_TOKEN` (Bearer) **ou** session admin Alcove | métriques Prometheus (voir ci-dessous). Sans jeton configuré et sans session admin : `401`, aucune donnée. |
 | `GET /api/ops/diagnostic` | session admin Alcove | bundle diagnostic JSON téléchargeable, expurgé, fail-closed. |
@@ -41,6 +41,25 @@ Précisions honnêtes :
 - L'expiration du certificat n'apparaît dans l'app que si
   `ALCOVE_TLS_CERT_FILE` pointe sur le PEM servi. Sinon, le script hôte
   la mesure par une poignée de main TLS sur le domaine du client.
+
+## Vérifier le SHA réellement servi après un déploiement
+
+Le log de déploiement ne prouve rien : c'est l'instance qui doit annoncer
+le commit qu'elle sert. Après chaque déploiement, comparer le `sha` de
+`GET /api/ops/health` au SHA déployé :
+
+```bash
+python3 scripts/check-served-sha.py --expected <sha-déployé> \
+    --url https://<votre-instance>/api/ops/health
+```
+
+Code de sortie 0 seulement si le SHA servi égale le SHA attendu (préfixe
+d'au moins 7 caractères accepté). Mismatch, SHA `unknown`/`local` ou
+endpoint illisible : échec bruyant, code 1, déploiement **non confirmé** —
+on n'enchaîne ni QA ni annonce sur cette version tant que ce n'est pas
+résolu. Le `sha` vient de `ALCOVE_BUILD_ID`, posé au build de l'image
+(`--build-arg ALCOVE_BUILD_ID=<sha>`) ; il reste visible même si
+`ALCOVE_VERSION` porte une SemVer.
 
 ## Alertes : seuils par défaut
 
