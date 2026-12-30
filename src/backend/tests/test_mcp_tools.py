@@ -28,7 +28,7 @@ def test_no_tool_can_delete_and_history_tools_are_versioned():
     edit = next(tool for tool in mcp._TOOLS if tool["name"] == "edit_pad")
     assert {"confirm", "expected_updated_at"} <= set(edit["inputSchema"]["required"])
     assert edit["inputSchema"]["properties"]["confirm"]["const"] is True
-    assert mcp._READ_TOOLS.isdisjoint({"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version"})
+    assert mcp._READ_TOOLS.isdisjoint({"create_pad_from_template", "write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version"})
     assert "daily_digest" in mcp._READ_TOOLS  # morning nudge, never a write
     assert set(mcp._TOOL_HANDLERS) == {tool["name"] for tool in mcp._TOOLS}  # no hidden handler
 
@@ -683,3 +683,26 @@ async def test_list_recent_limits_sql_and_returns_newest_first(args, expected):
     assert [pad["title"] for pad in result["pads"]] == [
         str(i) for i in range(124, 124 - expected, -1)
     ]
+
+
+@pytest.mark.integration
+async def test_page_blocks_are_private_and_paginated(integration_session):
+    from types import SimpleNamespace
+    from fastapi import Response
+    from routers.templates_router import template_pages
+
+    session = integration_session
+    owner, stranger = await _user(session, "owner"), await _user(session, "stranger")
+    host = await _pad(session, owner, "Source", "document", {})
+    await _pad(session, stranger, "Secret", "document", {}, tags=["dummy"])
+    for i in range(11):
+        await _pad(session, owner, f"Page {i}", "document", {}, tags=["dummy"])
+    for tag in (None, "dummy"):
+        hidden = await template_pages(host.id, Response(), tag, 0, SimpleNamespace(id=stranger), session)
+        assert hidden == {"pages": [], "has_more": False}
+        first = await template_pages(host.id, Response(), tag, 0, SimpleNamespace(id=owner), session)
+        last = await template_pages(host.id, Response(), tag, 1, SimpleNamespace(id=owner), session)
+        assert first["has_more"] and not last["has_more"]
+        assert {p["title"] for p in first["pages"] + last["pages"]} == {
+            f"Page {i}" for i in range(11)
+        }

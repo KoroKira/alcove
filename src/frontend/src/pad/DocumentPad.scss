@@ -1382,3 +1382,29 @@
 
 .pad-reader-book { overflow-wrap: anywhere; }
 .pad-reader-book p { white-space: pre-line; }
+
+.document-pad__preview .page-block {
+  display: grid;
+  gap: 0.35rem;
+  margin-block: 1rem;
+  padding: 1rem;
+  border-inline-start: 4px solid #534ab7;
+  border-radius: 0.5rem;
+  background: rgba(83, 74, 183, 0.09);
+
+  button {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    padding: 0.45rem;
+
+    &:hover:not(:disabled), &:focus-visible {
+      background: #534ab7;
+      color: white;
+    }
+    &:disabled { opacity: 0.55; cursor: default; }
+  }
+}

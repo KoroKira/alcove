@@ -26,12 +26,15 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 from typing import Optional
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import any_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.database import get_session
+from database.models.pad_model import PadStore
 from database.models.flashcard_model import FlashcardStore, dedupe_key
 from dependencies import UserSession, require_auth
 from domain.pad import Pad, PadDict
@@ -134,11 +137,13 @@ async def clone_template(
     user: UserSession = Depends(require_auth),
     session: AsyncSession = Depends(get_session),
 ) -> CloneTemplateResponse:
+    return await create_from_template(template_id, body or CloneTemplateRequest(), user.id, session)
+
+
+def checked_template(template_id: str, body: CloneTemplateRequest) -> dict:
     tpl = get_template(template_id)
     if tpl is None:
         raise HTTPException(status_code=404, detail="Template not found")
-    body = body or CloneTemplateRequest()
-    locale = resolve_locale(body.locale)
 
     missing = [
         decl["name"] for decl in tpl.get("variables", []) or []
@@ -150,6 +155,15 @@ async def clone_template(
             detail=f"Missing required variable(s): {', '.join(missing)}",
         )
 
+    return tpl
+
+
+async def create_from_template(
+    template_id: str, body: CloneTemplateRequest, owner_id: UUID,
+    session: AsyncSession, *, workspace_id: UUID | None = None, agent: bool = False,
+) -> CloneTemplateResponse:
+    tpl = checked_template(template_id, body)
+    locale = resolve_locale(body.locale)
     resolved_title = (body.title or localized_title(tpl, locale))[:200] or template_id
 
     # One user-local instant for the pad and its flashcards: two reads
@@ -172,9 +186,10 @@ async def clone_template(
 
     pad = await Pad.create(
         session=session,
-        owner_id=user.id,
+        owner_id=owner_id,
         display_name=resolved_title,
-        created_via="session",
+        created_via="agent" if agent else "session",
+        workspace_id=workspace_id,
     )
     pad.pad_type = tpl["pad_type"]
     pad.data = data
@@ -204,7 +219,7 @@ async def clone_template(
         question = substitute_template_variables(card["question"], values).strip()
         answer = substitute_template_variables(card["answer"], values).strip()
         session.add(FlashcardStore(
-            owner_id=user.id,
+            owner_id=owner_id,
             pad_id=pad.id,
             pad_title=pad.display_name[:200],
             question=question,
@@ -230,3 +245,34 @@ async def clone_template(
         unresolved_variables=unresolved,
         pad=pad.to_dict(),
     )
+
+
+@templates_router.get("/pages")
+async def template_pages(
+    pad_id: UUID, response: Response, tag: Optional[str] = Query(None, min_length=1, max_length=50),
+    page: int = Query(0, ge=0, le=19),
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    response.headers["Cache-Control"] = "private, no-store"
+    # The owner index supplies a fixed window BEFORE filtering by tag.
+    # A rare or absent tag must never trigger a full library scan.
+    live = (PadStore.owner_id == user.id, PadStore.deleted_at.is_(None))
+    source = select(PadStore.workspace_id).where(*live, PadStore.id == pad_id).scalar_subquery()
+    recent = (
+        select(PadStore.id, PadStore.display_name, PadStore.updated_at,
+               PadStore.tags, PadStore.workspace_id, PadStore.is_scratch)
+        .where(*live).order_by(PadStore.updated_at.desc(), PadStore.id.desc())
+        .limit(200).subquery()
+    )
+    c = recent.c
+    query = select(c.id, c.display_name).where(
+        c.workspace_id == source, c.id != pad_id, c.is_scratch.is_(False)
+    )
+    if tag is not None:
+        query = query.where(tag == any_(c.tags))
+    rows = (await session.execute(
+        query.order_by(c.updated_at.desc(), c.id.desc()).offset(page * 10).limit(11)
+    )).all()
+    return {"pages": [{"id": str(row.id), "title": row.display_name} for row in rows[:10]],
+            "has_more": len(rows) > 10}

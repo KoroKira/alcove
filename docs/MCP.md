@@ -18,6 +18,8 @@ La connexion donne accès aux pads du compte authentifié, jamais à ceux d'un a
 | `read_pad_comments` | Lire les fils de commentaires d'un pad (auteurs, réponses, ancres, état résolu) ; voir [COMMENTS.md](COMMENTS.md) | Lecture |
 | `list_pads` | Lister par dossier, tag ou type, avec pagination | Lecture |
 | `list_recent` | Retrouver ses derniers pads | Lecture |
+| `list_templates` | Découvrir les modèles de la galerie, leurs aperçus et les variables attendues | Lecture |
+| `create_pad_from_template` | Créer un pad privé depuis un modèle et ses éventuelles cartes de révision | Écriture, opt-in |
 | `write_note` | Créer un nouveau document, avec tags, dossier (`folder`) et workspace (`workspace_id`) facultatifs | Écriture, opt-in |
 | `append_to_pad` | Ajouter du texte à la fin d'un document existant | Écriture, opt-in |
 | `edit_pad` | Remplacements exacts et uniques, `confirm: true`, version précédente conservée | Écriture, opt-in |
@@ -34,6 +36,23 @@ La connexion donne accès aux pads du compte authentifié, jamais à ceux d'un a
 | `rename_folder` | Renommer un de vos dossiers partout où il est référencé (pads, membres et liens du dossier) ; dossiers plats donc pas de hiérarchie, renommer est le seul « déplacement » ; `confirm: true` | Écriture, opt-in |
 | `delete_folder` | Supprimer un de vos dossiers : les pads reviennent à la racine (jamais supprimés), membres/liens du dossier révoqués ; `confirm: true` | Écriture, opt-in |
 | `check_proposal` | Suivre une écriture en attente d'approbation humaine (`proposal_id`) | Lecture |
+
+### Modèles de la galerie (#469)
+
+Appelez `list_templates` avec par exemple `{"locale":"fr","timezone":"Europe/Paris"}`.
+Pour créer un compte rendu, passez à `create_pad_from_template` les arguments suivants.
+
+```json
+{"template_id":"compte-rendu","title":"Réunion de démonstration","variables":{"sujet":"Exemple"},"locale":"fr","timezone":"Europe/Paris"}
+```
+
+Les deux outils consultent la galerie fournie par le serveur. Les modèles personnels restent dans le navigateur.
+Le clonage respecte le workspace imposé à la clé et vérifie le droit de création. Sans contrainte, il suit le workspace actif ou par défaut.
+Une variable obligatoire absente ou invalide produit une erreur JSON-RPC `-32602` avec `error.data.status = 422` avant création ou proposition.
+Le résultat immédiat contient `pad_id`, `template_id`, `flashcards_created` et `unresolved_variables`.
+Le journal des clés conserve le résultat et l’identifiant du pad créé sans enregistrer les valeurs des variables.
+
+### Choix du workspace
 
 **Un pad = un workspace, strict** (décision du 2026-12-16, issue #62) :
 un pad n'est jamais partagé entre workspaces, il a un seul espace
@@ -78,7 +97,7 @@ d'écriture **et** un argument `confirm` explicite.
 
 ### Écritures idempotentes : réessayer sans doublon (#264)
 
-Les outils d'écriture (`write_note`, `append_to_pad`, `edit_pad`,
+Les outils d'écriture (`create_pad_from_template`, `write_note`, `append_to_pad`, `edit_pad`,
 `organize_pad`, `replace_pad`, `archive_pad`, `restore_archived_pad`,
 `restore_pad_version`, `revoke_pad_sharing`, `batch_pads`,
 `rename_folder`, `delete_folder`) acceptent un argument optionnel `idempotency_key`
@@ -271,7 +290,7 @@ création ou plus tard depuis le même écran **Connecter un assistant**
 (bouton « Modifier les budgets » sous chaque connexion). Sans plafond
 (défaut), la clé est illimitée : rien ne change pour les clés
 existantes. Chaque `tools/call` compte 1 appel, un outil d'écriture
-compte en plus 1 écriture, et `write_note` 1 pad créé ; `initialize`
+compte en plus 1 écriture, et `write_note` ou `create_pad_from_template` consomme aussi 1 pad créé ; `initialize`
 et `tools/list` ne comptent pas. `batch_pads` facture `writes = nombre
 d'items du lot`, pas 1 (un lot de 20 écritures compte comme 20
 écritures, même en un seul appel). Un appel qui dépasserait un plafond
@@ -310,7 +329,7 @@ humaine avant chaque écriture** : case « Exiger une approbation
 humaine avant chaque écriture » à la création ou sous la connexion
 existante. Désactivé par défaut : les écritures restent immédiates,
 rien ne change pour les clés existantes. Activé, un outil d'écriture
-(`write_note`, `append_to_pad`, `edit_pad`, `organize_pad`) n'écrit
+(`create_pad_from_template`, `write_note`, `append_to_pad`, `edit_pad`, `organize_pad`) n'écrit
 rien : il crée une **proposition** (arguments exacts + aperçu
 avant/après) et répond `status: "pending_approval"` avec un
 `proposal_id`. L'humain approuve ou refuse dans **Réglages >
