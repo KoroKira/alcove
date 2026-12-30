@@ -75,6 +75,7 @@ const QuickCapture = lazyWithRetry(() => import('./ui/QuickCapture'), 'QuickCapt
 const ObsidianImport = lazyWithRetry(() => import('./ui/ObsidianImport'), 'ObsidianImport');
 const RecallImport = lazyWithRetry(() => import('./ui/RecallImport'), 'RecallImport');
 const BookmarksImport = lazyWithRetry(() => import('./ui/BookmarksImport'), 'BookmarksImport');
+const StructuredImport = lazyWithRetry(() => import('./ui/StructuredImport'), 'StructuredImport');
 const BookmarkletDialog = lazyWithRetry(() => import('./ui/BookmarkletDialog'), 'BookmarkletDialog');
 const AddFromLink = lazyWithRetry(() => import('./ui/AddFromLink'), 'AddFromLink');
 const SmartResearch = lazyWithRetry(() => import('./ui/SmartResearch'), 'SmartResearch');
@@ -284,6 +285,7 @@ function AppInner() {
   const [obsidianImportOpen, setObsidianImportOpen] = useState(false);
   const [recallImportOpen, setRecallImportOpen] = useState(false);
   const [bookmarksImportOpen, setBookmarksImportOpen] = useState(false);
+  const [structuredImportKind, setStructuredImportKind] = useState<'docx' | 'pdf' | 'confluence'>();
   const [bookmarkletDialogOpen, setBookmarkletDialogOpen] = useState(false);
   const [addLinkOpen, setAddLinkOpen] = useState(false);
   const [bookmarkletUrl, setBookmarkletUrl] = useState<string | null>(null);
@@ -1420,6 +1422,9 @@ function AppInner() {
           onImportObsidian={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setObsidianImportOpen(true); }}
           onImportRecall={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setRecallImportOpen(true); }}
           onImportBookmarks={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setBookmarksImportOpen(true); }}
+          onImportDocx={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setStructuredImportKind('docx'); }}
+          onImportPdf={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setStructuredImportKind('pdf'); }}
+          onImportConfluence={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setStructuredImportKind('confluence'); }}
           onShowBookmarklet={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setBookmarkletDialogOpen(true); }}
           onQuickCapture={() => { cancelCreationFlow(); setUnifiedAddOpen(false); setQuickCaptureOpen(true); }}
           onCreateCanvas={() => { completeCreationFlow('drawing', 'add-modal'); setUnifiedAddOpen(false); setDashboardOpen(false); void createBlankCanvas(); }}
@@ -1591,6 +1596,19 @@ function AppInner() {
       {bookmarksImportOpen && (
         <Suspense fallback={null}><BookmarksImport
           onClose={() => setBookmarksImportOpen(false)}
+          onImported={(ids) => {
+            refetchTabs();
+            const firstId = ids[0];
+            if (firstId) selectTab(firstId);
+          }}
+        /></Suspense>
+      )}
+
+      {/* ── DOCX / PDF / Confluence structured import (#468) ── */}
+      {structuredImportKind && (
+        <Suspense fallback={null}><StructuredImport
+          kind={structuredImportKind}
+          onClose={() => setStructuredImportKind(undefined)}
           onImported={(ids) => {
             refetchTabs();
             const firstId = ids[0];

@@ -14,6 +14,9 @@ function renderModal() {
       onImportObsidian={onImportObsidian}
       onImportRecall={vi.fn()}
       onImportBookmarks={vi.fn()}
+      onImportDocx={vi.fn()}
+      onImportPdf={vi.fn()}
+      onImportConfluence={vi.fn()}
       onShowBookmarklet={vi.fn()}
       onQuickCapture={vi.fn()}
       onCreateCanvas={onCreateCanvas}
