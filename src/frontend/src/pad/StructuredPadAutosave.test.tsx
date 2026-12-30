@@ -173,7 +173,12 @@ describe('KanbanPad mobile card movement', () => {
       '/api/pad/kanban-mobile/data',
       expect.objectContaining({ method: 'PUT' }),
     ), { timeout: 2000 });
-    const saved = JSON.parse(fetchMock.mock.calls[0]![0] && (fetchMock.mock.calls[0]![1]?.body as string)).data;
+    // KanbanPad also fires a relations GET on mount (#542): find the save
+    // PUT by URL+method rather than assuming it is the first fetch call.
+    const putCall = fetchMock.mock.calls.find(
+      ([input, init]) => input === '/api/pad/kanban-mobile/data' && init?.method === 'PUT',
+    )!;
+    const saved = JSON.parse(putCall[1]!.body as string).data;
     expect(saved.columns[0].cards).toHaveLength(0);
     expect(saved.columns[1].cards).toEqual([{ id: 'card-1', title: 'Préparer la démo' }]);
   });
@@ -283,10 +288,20 @@ describe.each([
   });
 
   it('snapshots the server version before a user-approved local draft overwrite', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ updated_at: 'server-v2' }) } as Response)
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ id: 'snapshot-1' }) } as Response)
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ updated_at: 'server-v3' }) } as Response);
+    // Routed by URL rather than call order: KanbanPad also fires a
+    // relations GET on mount (#542), interleaved with the calls below.
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      if (input === '/api/pad/pad-conflict/relations') {
+        return { ok: true, status: 200, json: async () => [] } as Response;
+      }
+      if (input === '/api/pad/pad-conflict/versions/snapshot') {
+        return { ok: true, status: 200, json: async () => ({ id: 'snapshot-1' }) } as Response;
+      }
+      if (input === url.replace('pad-a', 'pad-conflict')) {
+        return { ok: true, status: 200, json: async () => ({ updated_at: 'server-v3' }) } as Response;
+      }
+      return { ok: true, status: 200, json: async () => ({ updated_at: 'server-v2' }) } as Response;
+    });
     vi.stubGlobal('fetch', fetchMock);
     // The stale draft must differ from the server body: an identical
     // draft is our own landed save and no longer counts as a conflict.
@@ -299,12 +314,16 @@ describe.each([
 
     fireEvent.click(screen.getByRole('button', { name: /overwriteServer/ }));
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3), { timeout: 2000 });
-    expect(fetchMock.mock.calls.map(([input]) => input)).toEqual([
+    // KanbanPad also fires a relations GET on mount (#542): it runs
+    // alongside the three app calls below, not in their place. Filter it
+    // out so this still checks only the save sequence's own order.
+    const appCalls = () => fetchMock.mock.calls.filter(([input]) => input !== '/api/pad/pad-conflict/relations');
+    await waitFor(() => expect(appCalls()).toHaveLength(3), { timeout: 2000 });
+    expect(appCalls().map(([input]) => input)).toEqual([
       '/api/pad/pad-conflict',
       '/api/pad/pad-conflict/versions/snapshot',
       url.replace('pad-a', 'pad-conflict'),
     ]);
-    expect(JSON.parse(fetchMock.mock.calls[2]![1]?.body as string).expected_updated_at).toBe('server-v2');
+    expect(JSON.parse(appCalls()[2]![1]?.body as string).expected_updated_at).toBe('server-v2');
   });
 });
