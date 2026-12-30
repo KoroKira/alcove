@@ -1729,7 +1729,7 @@
     "recall": "Importer depuis Recall",
     "recallHint": "Export Markdown .zip — tags, source et provenance conservés",
     "bookmarks": "Importer des favoris",
-    "bookmarksHint": "Export .html Chrome/Firefox/Safari — chaque favori devient un pad",
+    "bookmarksHint": "CSV · Export .html Chrome/Firefox/Safari — chaque favori devient un pad",
     "bookmarklet": "Bookmarklet « Enregistrer »",
     "bookmarkletHint": "Un clic depuis n'importe quel site pour l'envoyer dans Alcove",
     "documentHint": "Markdown · wikilinks · KaTeX · Mermaid",
@@ -1788,6 +1788,11 @@
     "summary_plural": "{{count}} cartes importées ✓"
   },
   "bookmarks": {
+    "csvHint": "CSV UTF-8 avec colonne url ou link · 500 favoris, 1 Mio maximum. Aperçu sans télécharger les pages.",
+    "csvError": "Échec de l’import. Vérifie le CSV et les limites, puis réessaie.",
+    "invalid": "Invalide",
+    "duplicate": "Doublon",
+    "confirmCsv": "Importer les favoris ({{count}})",
     "title": "Importer des favoris",
     "dropTitle": "Glisse ton export de favoris ici",
     "dropSub": "Chrome/Firefox/Safari : Favoris → Exporter les favoris (fichier .html)",
