@@ -74,7 +74,7 @@ export function BannerMenu({ id, title, banner, x, y, onChange, onClose }: {
       <button type="button" role="menuitem" onClick={() => save(null)}>{t('banner.auto')}</button>
       <div className="banner-menu__head">{t('banner.fallback')}</div>
       <div className="banner-menu__fallback" role="group" aria-label={t('banner.fallback')}>
-        {(['text', 'generated'] as const).map(value => (
+        {(['generated', 'text'] as const).map(value => (
           <button key={value} type="button" role="menuitemradio" aria-checked={value === fallback}
             onClick={() => { setFallback(value); setCardFallback(value); }}>
             {t(value === 'text' ? 'banner.fallbackText' : 'banner.fallbackGenerated')}

@@ -44,13 +44,22 @@ describe('pad banner', () => {
     expect(coverFor()).toBeUndefined();
   });
 
-  it('defaults the no-image fallback to text and persists the generated choice locally', () => {
+  it('defaults the no-image fallback to the generated banner and keeps an explicit text choice', () => {
+    // No stored choice (new user / never chose): generated, per
+    // Guilhem's 2026-12-30 verdict. An explicitly stored choice —
+    // text included — is never overwritten by the new default.
     localStorage.removeItem('alcove-card-fallback');
+    expect(getCardFallback()).toBe('generated');
+    localStorage.setItem('alcove-card-fallback', 'text');
     expect(getCardFallback()).toBe('text');
+    localStorage.setItem('alcove-card-fallback', 'generated');
+    expect(getCardFallback()).toBe('generated');
+    setCardFallback('text');
+    expect(getCardFallback()).toBe('text');
+    expect(localStorage.getItem('alcove-card-fallback')).toBe('text');
     setCardFallback('generated');
     expect(getCardFallback()).toBe('generated');
     expect(localStorage.getItem('alcove-card-fallback')).toBe('generated');
-    setCardFallback('text');
-    expect(getCardFallback()).toBe('text');
+    localStorage.removeItem('alcove-card-fallback');
   });
 });

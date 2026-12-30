@@ -38,19 +38,23 @@ export function observeBanners(update: (id: string, banner: Banner) => void) {
 // shuffle) > content/PDF image > imported thumbnail > generated auto.
 // An explicit generated choice must beat the content image, otherwise
 // personalising a pad that has an image changes nothing on the card.
-// Fallback when a pad has no image at all (Recall observation
-// 2026-12-29): a plain content excerpt by default, or the generated
-// violet banner. There is no generic server-side user-preference
-// store (only notification booleans), so this is a documented local
-// preference, chosen in the banner menu; an explicit per-pad
-// kind:'generated' choice always beats it.
+// Fallback when a pad has no image at all: the generated violet
+// banner by default (Guilhem's verdict 2026-12-30, reversing the
+// Recall-style text-excerpt default of 2026-12-29), or a plain
+// content excerpt when the user chooses it. There is no generic
+// server-side user-preference store (only notification booleans),
+// so this is a documented local preference, chosen in the banner
+// menu; an explicit per-pad kind:'generated' choice always beats
+// it. Only an explicitly stored 'text' keeps the excerpt: no
+// stored choice (new user, never chose) means generated, and a
+// stored choice is never overwritten by the new default.
 export type CardFallback = 'text' | 'generated';
 const fallbackKey = 'alcove-card-fallback';
 const fallbackChanged = 'alcove:card-fallback-changed';
 export function getCardFallback(): CardFallback {
   try {
-    return localStorage.getItem(fallbackKey) === 'generated' ? 'generated' : 'text';
-  } catch { return 'text'; }
+    return localStorage.getItem(fallbackKey) === 'text' ? 'text' : 'generated';
+  } catch { return 'generated'; }
 }
 export function setCardFallback(value: CardFallback) {
   try { localStorage.setItem(fallbackKey, value); } catch { /* private mode */ }

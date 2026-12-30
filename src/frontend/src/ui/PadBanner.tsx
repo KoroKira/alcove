@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from 'react';
 import { patternFor, type Banner, type CardFallback } from '../lib/padBanner';
 import './PadBanner.scss';
 
-export const PadBanner = memo(function PadBanner({ id, title, banner, url, text, fallback = 'text' }: {
+export const PadBanner = memo(function PadBanner({ id, title, banner, url, text, fallback = 'generated' }: {
   id: string;
   title: string;
   banner?: Partial<Banner> | undefined;
@@ -14,8 +14,8 @@ export const PadBanner = memo(function PadBanner({ id, title, banner, url, text,
   const pattern = useMemo(() => patternFor(id, title, banner), [id, title, banner]);
   const showImage = url && failed !== url;
   // Explicit generated choice always renders the pattern; otherwise a
-  // pad without image falls back to the content excerpt (default) or
-  // the generated banner, per the local preference.
+  // pad without image falls back to the generated banner (default) or
+  // the content excerpt, per the local preference.
   const showText = !showImage && banner?.kind !== 'generated' && fallback === 'text';
   return (
     <span className="pad-banner" aria-hidden="true">
