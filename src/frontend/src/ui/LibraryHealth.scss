@@ -7,7 +7,9 @@
   inset: 0;
   justify-content: center;
   position: fixed;
-  z-index: 800;
+  /* Modal level: above the phone drawer (1100) and its backdrop
+     (1090), which used to cover this panel on mobile (#530 QA). */
+  z-index: var(--ap-z-modal, 9998);
 }
 
 .library-health {

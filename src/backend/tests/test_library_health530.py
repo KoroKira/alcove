@@ -17,7 +17,9 @@ from application import library_health as lh
 
 def test_normalize_name_folds_case_accents_spaces_and_hash():
     assert lh.normalize_name("ICAM") == lh.normalize_name("Icam") == "icam"
-    assert lh.normalize_name("  #École   Centrale ") == "ecole centrale"
+    assert lh.normalize_name("  #École   Centrale ") == "ecolecentrale"
+    assert lh.normalize_name("Fab Lab") == lh.normalize_name("fablab") == "fablab"
+    assert lh.normalize_name("mon tag") == lh.normalize_name("montag")
     assert lh.normalize_name("") == "" and lh.normalize_name(None) == ""
 
 
@@ -137,3 +139,20 @@ async def test_lists_are_capped_at_twenty(integration_session):
     assert len(out["duplicate_tags"]["groups"]) == lh.MAX_ITEMS and out["duplicate_tags"]["truncated"]
     assert len(out["duplicate_titles"]["groups"]) == lh.MAX_ITEMS
     assert len(out["top_folders"]["items"]) == lh.MAX_ITEMS and out["top_folders"]["truncated"]
+
+
+def test_duplicate_tag_groups_ignore_removed_spaces():
+    # QA refusal #530: "Fab Lab" vs "fablab" and "mon tag" vs "montag"
+    # were absent from the groups; spaces are ignored, like case/accents.
+    groups = lh.duplicate_tag_groups([
+        ("Fab Lab", 2), ("fablab", 1),
+        ("mon tag", 3), ("montag", 1),
+        ("École Centrale", 1), ("ecolecentrale", 2),
+        ("solo", 9),
+    ])
+    by_key = {g["key"]: {t["tag"] for t in g["tags"]} for g in groups}
+    assert by_key == {
+        "fablab": {"Fab Lab", "fablab"},
+        "montag": {"mon tag", "montag"},
+        "ecolecentrale": {"École Centrale", "ecolecentrale"},
+    }

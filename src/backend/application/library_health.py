@@ -30,10 +30,15 @@ _SPACES = re.compile(r"\s+")
 
 
 def normalize_name(value: Optional[str]) -> str:
-    """Casefold, strip accents, drop '#', collapse spaces: ICAM == icam == Ícam."""
+    """Casefold, strip accents, drop '#', ignore spaces entirely.
+
+    ICAM == icam == Ícam, and "Fab Lab" == "fablab" (QA refusal #530:
+    collapsing spaces was not enough, a removed space must not split
+    a probable-duplicate group).
+    """
     text = unicodedata.normalize("NFKD", (value or "").strip().lstrip("#"))
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    return _SPACES.sub(" ", text).strip().casefold()
+    return _SPACES.sub("", text).casefold()
 
 
 def duplicate_tag_groups(tag_counts: list[tuple[str, int]]) -> list[dict]:
