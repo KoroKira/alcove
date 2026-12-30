@@ -1090,3 +1090,20 @@ members or credential records are exported. Content itself is not redacted.
 The limit is 500 selected pads (422 above it). Downloads share the account
 export slot per worker (429 when busy). The `folder.exported` audit event records
 folder, options and counts without content.
+
+## Gallery templates and dynamic page lists (#469)
+
+These routes use the authenticated browser session. MCP clients can use
+[`list_templates` and `create_pad_from_template`](MCP.md) for the gallery.
+
+- `GET /api/templates?locale=en&timezone=Europe%2FParis` returns the gallery with previews and variable declarations.
+- `POST /api/templates/{template_id}/clone` accepts optional `title`, `locale`, `timezone` and `variables` (up to 50 string values of 1,000 characters each). Missing required values return HTTP 422 before creation. Success returns a private `pad`, `template_id`, `flashcards_created` and `unresolved_variables`.
+- `GET /api/templates/pages?pad_id=<uuid>&page=0&tag=project` returns `{"pages":[{"id":"…","title":"…"}],"has_more":false}`. Omit `tag` for recent pages. Tag matching is exact, without the leading hash. Pages 0–19 contain at most 10 results each. The server first selects the owner's 200 most recently modified live pads across workspaces, then filters by the source workspace and tag, excluding the source and scratch pads. A missing, deleted or non-owned source always yields an empty list with no total.
+
+In a Markdown document or personal template, use a fenced block like this.
+
+```pages
+#project
+```
+
+Replace `#project` with `recent` for recent pages. Only the first four valid blocks resolve in the live preview. The Markdown stores the query alone.
