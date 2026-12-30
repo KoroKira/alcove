@@ -809,6 +809,13 @@
     "addMilestone": "Add a milestone"
   },
   "kanban": {
+    "blocked_by": "Blocked by",
+    "blocks": "Blocks",
+    "related": "Related to",
+    "relations": "Relations · saved immediately",
+    "linkCard": "Choose a card",
+    "unlink": "Unlink {{title}}",
+    "relationError": "Relation unavailable. Check permissions, duplicates, cycles and the 12-link limit.",
     "add": "Add",
     "addColumn": "Add a column",
     "addDescriptionPlaceholder": "Add a description…",

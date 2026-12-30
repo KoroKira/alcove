@@ -1,10 +1,11 @@
+import { apiFetch } from '../api/client';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import KanbanPad, { type KanbanData } from './KanbanPad';
 
 vi.mock('../api/client', () => ({
-  apiFetch: vi.fn(async () => ({ ok: true, json: async () => ({}) })),
+  apiFetch: vi.fn(async () => ({ ok: true, json: async () => [] })),
 }));
 
 // Accessible names rely on the global setup mock's interpolating t()
@@ -410,4 +411,28 @@ describe('KanbanPad card preview', () => {
     expect(metas).toHaveLength(1);
     expect(metas.every(m => m.textContent?.trim())).toBe(true);
   });
+});
+
+it('adds and removes a blocker from the dialog and updates the list badge', async () => {
+  const fetch = vi.mocked(apiFetch);
+  const user = userEvent.setup();
+  const link = { id: 'edge', card: 'c1', title: 'Review', kind: 'blocked_by' };
+  const response = (rows: unknown[]) => ({ ok: true, json: async () => rows }) as Response;
+  fetch.mockResolvedValueOnce(response([])).mockResolvedValueOnce(response([]))
+    .mockResolvedValueOnce(response([link])).mockResolvedValueOnce(response([]))
+    .mockResolvedValueOnce(response([]));
+  render(<KanbanPad padId="board" data={{ columns: [
+    data.columns[0]!, { id: 'next', title: 'Next', cards: [{ id: 'c2', title: 'Review' }] },
+  ] }} onDataChange={vi.fn()} />);
+  await user.click(screen.getByRole('button', { name: 'kanban.editCard:Relire le plan' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.selectOptions(dialog.getByLabelText('kanban.linkCard'), 'c2');
+  await user.click(dialog.getByRole('button', { name: 'kanban.add' }));
+  expect(await screen.findByText('kanban.blocked_by · 1')).toBeVisible();
+  expect(fetch).toHaveBeenCalledWith('/api/pad/board/relations', expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ source_card: 'c1', target: 'board', target_card: 'c2', kind: 'blocked_by' }),
+  }));
+  await user.click(dialog.getByRole('button', { name: 'kanban.unlink:Review' }));
+  expect(fetch).toHaveBeenCalledWith('/api/pad/board/relations/edge', { method: 'DELETE' });
+  await waitFor(() => expect(screen.queryByText('kanban.blocked_by · 1')).toBeNull());
 });

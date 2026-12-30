@@ -809,6 +809,13 @@
     "addMilestone": "Añadir un hito"
   },
   "kanban": {
+    "blocked_by": "Bloqueada por",
+    "blocks": "Bloquea",
+    "related": "Relacionada con",
+    "relations": "Relaciones · guardado inmediato",
+    "linkCard": "Elegir tarjeta",
+    "unlink": "Desvincular {{title}}",
+    "relationError": "Relación no disponible. Revisa permisos, duplicados, ciclos y el límite de 12 enlaces.",
     "add": "Añadir",
     "addColumn": "Añadir una columna",
     "addDescriptionPlaceholder": "Añadir una descripción…",
