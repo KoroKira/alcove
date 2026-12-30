@@ -1009,3 +1009,31 @@
   .card-modal__footer-actions .ap-btn { min-height: 44px; }
   .kanban__undo { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); width: max-content; }
 }
+
+.kanban-blocked {
+  display: inline-block;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  background: #534ab7;
+  color: white;
+  padding: 3px 8px;
+  border-radius: var(--ap-radius-sm);
+  font-size: var(--ap-text-xs);
+}
+
+.kanban-relations {
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  select { min-width: 0; max-width: 100%; }
+  button { flex-shrink: 0; min-height: 44px; min-width: 44px; }
+}

@@ -610,6 +610,8 @@ app.include_router(capture_inbox_router)
 app.include_router(webhooks_router)
 from routers.source_feeds_router import source_feeds_router
 app.include_router(source_feeds_router)
+from routers.saved_views_router import saved_views_router
+app.include_router(saved_views_router)
 from api.v1.router import v1_router
 app.include_router(v1_router)
 from routers.ops_router import ops_router

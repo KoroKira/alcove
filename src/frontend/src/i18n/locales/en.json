@@ -809,6 +809,13 @@
     "addMilestone": "Add a milestone"
   },
   "kanban": {
+    "blocked_by": "Blocked by",
+    "blocks": "Blocks",
+    "related": "Related to",
+    "relations": "Relations · saved immediately",
+    "linkCard": "Choose a card",
+    "unlink": "Unlink {{title}}",
+    "relationError": "Relation unavailable. Check permissions, duplicates, cycles and the 12-link limit.",
     "add": "Add",
     "addColumn": "Add a column",
     "addDescriptionPlaceholder": "Add a description…",
@@ -1729,7 +1736,7 @@
     "recall": "Import from Recall",
     "recallHint": "Markdown .zip export — tags, source and provenance kept",
     "bookmarks": "Import bookmarks",
-    "bookmarksHint": "Chrome/Firefox/Safari .html export — each bookmark becomes a pad",
+    "bookmarksHint": "CSV · Chrome/Firefox/Safari .html export — each bookmark becomes a pad",
     "bookmarklet": "“Save” bookmarklet",
     "bookmarkletHint": "One click from any site to send it to Alcove",
     "documentHint": "Markdown · wikilinks · KaTeX · Mermaid",
@@ -1788,6 +1795,11 @@
     "summary_plural": "{{count}} cards imported ✓"
   },
   "bookmarks": {
+    "csvHint": "UTF-8 CSV with a url or link column · Up to 500 bookmarks, 1 MiB. Preview without downloading pages.",
+    "csvError": "Import failed. Check the CSV and limits, then retry.",
+    "invalid": "Invalid",
+    "duplicate": "Duplicate",
+    "confirmCsv": "Import bookmarks ({{count}})",
     "title": "Import bookmarks",
     "dropTitle": "Drop your bookmarks export here",
     "dropSub": "Chrome/Firefox/Safari: Bookmarks → Export bookmarks (.html file)",
@@ -2514,6 +2526,28 @@
       "success": "delivered",
       "failed": "failed"
     }
+  },
+  "savedViews": {
+    "manageButton": "Saved views",
+    "pinnedLabel": "Pinned views",
+    "reopenTitle": "Reopen the “{{name}}” view",
+    "dialogTitle": "Saved views",
+    "dialogDescription": "Save the current filter combination under a name, pin your favourite views, reopen them or delete them.",
+    "namePlaceholder": "View name…",
+    "createButton": "Save this view",
+    "noFiltersHint": "Choose at least one filter before saving a view.",
+    "capReached": "Limit of {{max}} views reached: delete one first.",
+    "loading": "Loading views…",
+    "empty": "No saved views yet.",
+    "unpinAction": "Unpin “{{name}}”",
+    "pinAction": "Pin “{{name}}”",
+    "deleteAction": "Delete “{{name}}”",
+    "created": "View “{{name}}” saved",
+    "createFailed": "Saving the view failed.",
+    "updateFailed": "Updating the view failed.",
+    "deleteFailed": "Deleting the view failed.",
+    "deleteConfirmTitle": "Delete the “{{name}}” view?",
+    "deleteConfirmBody": "This saved view will be deleted. The pads it filtered are not affected."
   },
   "sourceFeeds": {
     "title": "Followed sources",

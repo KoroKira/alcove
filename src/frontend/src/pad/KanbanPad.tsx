@@ -15,6 +15,7 @@ import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
 import { advanceStructuredPadDraftVersion, clearStructuredPadDraft, fetchAndSnapshotStructuredPadVersion, hasStructuredPadDraft, isStructuredPadDraftStale, readStructuredPadDraftRecord, removeStructuredPadDraft, UNKNOWN_STRUCTURED_DRAFT_BASELINE, writeStructuredPadDraft } from '../lib/structuredPadDraft';
 import { Badge, Button, EmptyState, IconButton, Input } from '../ui/primitives';
+import { RelationsProvider, RelationEditor, BlockedBadge } from './KanbanRelations';
 import './KanbanPad.scss';
 import { apiFetch } from '../api/client';
 
@@ -487,6 +488,8 @@ function CardModal({ card, columns, currentColumnId, schema, templates, onSave, 
           )}
         </div>
 
+        <RelationEditor card={card.id} columns={columns} />
+
         {/* Attachments */}
         <div className="card-modal__section">
           <div className="card-modal__section-label"><Paperclip size={12} /> {t('kanban.attachments')}</div>
@@ -678,6 +681,7 @@ function CardView({
 
       {/* Meta row: priority as text (never colour alone), labels, due
           date, attachment count. */}
+      <BlockedBadge card={card.id} />
       {(priorityLabel || labels.length > 0 || card.dueDate || (card.attachments?.length ?? 0) > 0) && (
         <div className="kanban__card-meta">
           {priorityLabel && (
@@ -1571,6 +1575,7 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
   };
 
   return (
+    <RelationsProvider key={padId} padId={padId}>
     <div className="kanban" ref={boardRef}>
       <div className="visually-hidden" role="status" aria-live="polite">{moveAnnouncement}</div>
       {conflict && (
@@ -1677,5 +1682,6 @@ export default function KanbanPad({ padId, data, onDataChange }: Props) {
         />
       )}
     </div>
+    </RelationsProvider>
   );
 }

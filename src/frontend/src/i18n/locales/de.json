@@ -809,6 +809,13 @@
     "addMilestone": "Meilenstein hinzufügen"
   },
   "kanban": {
+    "blocked_by": "Blockiert durch",
+    "blocks": "Blockiert",
+    "related": "Verknüpft mit",
+    "relations": "Beziehungen · sofort gespeichert",
+    "linkCard": "Karte auswählen",
+    "unlink": "Verknüpfung mit {{title}} entfernen",
+    "relationError": "Beziehung nicht verfügbar. Rechte, Duplikate, Zyklen und das Limit von 12 Verknüpfungen prüfen.",
     "add": "Hinzufügen",
     "addColumn": "Spalte hinzufügen",
     "addDescriptionPlaceholder": "Beschreibung hinzufügen…",
@@ -1729,7 +1736,7 @@
     "recall": "Aus Recall importieren",
     "recallHint": "Markdown-.zip-Export — Tags, Quelle und Herkunft bleiben erhalten",
     "bookmarks": "Lesezeichen importieren",
-    "bookmarksHint": ".html-Export aus Chrome/Firefox/Safari — jedes Lesezeichen wird ein Pad",
+    "bookmarksHint": "CSV · .html-Export aus Chrome/Firefox/Safari — jedes Lesezeichen wird ein Pad",
     "bookmarklet": "Bookmarklet „Speichern“",
     "bookmarkletHint": "Ein Klick von jeder Website, um sie an Alcove zu senden",
     "documentHint": "Markdown · Wikilinks · KaTeX · Mermaid",
@@ -1788,6 +1795,11 @@
     "summary_plural": "{{count}} Karten importiert ✓"
   },
   "bookmarks": {
+    "csvHint": "UTF-8-CSV mit Spalte url oder link · Bis zu 500 Lesezeichen, 1 MiB. Vorschau ohne Seitenabruf.",
+    "csvError": "Import fehlgeschlagen. CSV und Grenzwerte prüfen und erneut versuchen.",
+    "invalid": "Ungültig",
+    "duplicate": "Duplikat",
+    "confirmCsv": "Lesezeichen importieren ({{count}})",
     "title": "Lesezeichen importieren",
     "dropTitle": "Ziehe deinen Lesezeichen-Export hierher",
     "dropSub": "Chrome/Firefox/Safari: Lesezeichen → Lesezeichen exportieren (.html-Datei)",
@@ -2514,6 +2526,28 @@
       "success": "zugestellt",
       "failed": "fehlgeschlagen"
     }
+  },
+  "savedViews": {
+    "manageButton": "Gespeicherte Ansichten",
+    "pinnedLabel": "Angeheftete Ansichten",
+    "reopenTitle": "Ansicht „{{name}}“ erneut öffnen",
+    "dialogTitle": "Gespeicherte Ansichten",
+    "dialogDescription": "Speichern Sie die aktuelle Filterkombination unter einem Namen, heften Sie Ihre bevorzugten Ansichten an, öffnen Sie sie erneut oder löschen Sie sie.",
+    "namePlaceholder": "Name der Ansicht…",
+    "createButton": "Diese Ansicht speichern",
+    "noFiltersHint": "Wählen Sie mindestens einen Filter, bevor Sie eine Ansicht speichern.",
+    "capReached": "Limit von {{max}} Ansichten erreicht: löschen Sie zuerst eine.",
+    "loading": "Ansichten werden geladen…",
+    "empty": "Noch keine gespeicherten Ansichten.",
+    "unpinAction": "„{{name}}“ lösen",
+    "pinAction": "„{{name}}“ anheften",
+    "deleteAction": "„{{name}}“ löschen",
+    "created": "Ansicht „{{name}}“ gespeichert",
+    "createFailed": "Das Speichern der Ansicht ist fehlgeschlagen.",
+    "updateFailed": "Die Aktualisierung der Ansicht ist fehlgeschlagen.",
+    "deleteFailed": "Das Löschen der Ansicht ist fehlgeschlagen.",
+    "deleteConfirmTitle": "Ansicht „{{name}}“ löschen?",
+    "deleteConfirmBody": "Diese gespeicherte Ansicht wird gelöscht. Die Pads, die sie gefiltert hat, sind nicht betroffen."
   },
   "sourceFeeds": {
     "title": "Verfolgte Quellen",

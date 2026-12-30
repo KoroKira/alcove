@@ -7,6 +7,7 @@ This module provides access to all database models used in the application.
 from .base_model import Base, BaseModel, SCHEMA_NAME
 from .user_model import UserStore
 from .pad_model import PadStore
+from .pad_relation_model import PadRelation
 from .version_model import PadVersion
 from .embedding_model import PadEmbedding
 from .conversation_model import AIConversation
@@ -33,12 +34,14 @@ from .folder_concept_model import FolderConceptSettingStore, GraphConceptHideSto
 from .pad_folder_compilation_model import PadFolderCompilationStore
 from .capture_agent_model import CaptureAgentStore
 from .source_feed_model import SourceFeedStore, SourceEntryStore
+from .saved_view_model import SavedViewStore
 
 __all__ = [
     'Base',
     'BaseModel',
     'UserStore',
     'PadStore',
+    'PadRelation',
     'PadVersion',
     'PadEmbedding',
     'AIConversation',
@@ -73,6 +76,7 @@ __all__ = [
     'CaptureAgentStore',
     'SourceFeedStore',
     'SourceEntryStore',
+    'SavedViewStore',
     'WORKSPACE_ROLES',
     'WorkspaceMemberStore',
     'WorkspaceStore',

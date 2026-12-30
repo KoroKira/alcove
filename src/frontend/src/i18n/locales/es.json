@@ -809,6 +809,13 @@
     "addMilestone": "Añadir un hito"
   },
   "kanban": {
+    "blocked_by": "Bloqueada por",
+    "blocks": "Bloquea",
+    "related": "Relacionada con",
+    "relations": "Relaciones · guardado inmediato",
+    "linkCard": "Elegir tarjeta",
+    "unlink": "Desvincular {{title}}",
+    "relationError": "Relación no disponible. Revisa permisos, duplicados, ciclos y el límite de 12 enlaces.",
     "add": "Añadir",
     "addColumn": "Añadir una columna",
     "addDescriptionPlaceholder": "Añadir una descripción…",
@@ -1729,7 +1736,7 @@
     "recall": "Importar desde Recall",
     "recallHint": "Exportación Markdown .zip — etiquetas, fuente y procedencia conservadas",
     "bookmarks": "Importar favoritos",
-    "bookmarksHint": "Exportación .html de Chrome/Firefox/Safari: cada favorito se convierte en un pad",
+    "bookmarksHint": "CSV · Exportación .html de Chrome/Firefox/Safari: cada favorito se convierte en un pad",
     "bookmarklet": "Bookmarklet «Guardar»",
     "bookmarkletHint": "Un clic desde cualquier sitio para enviarlo a Alcove",
     "documentHint": "Markdown · wikilinks · KaTeX · Mermaid",
@@ -1788,6 +1795,11 @@
     "summary_plural": "{{count}} tarjetas importadas ✓"
   },
   "bookmarks": {
+    "csvHint": "CSV UTF-8 con columna url o link · Máximo 500 favoritos, 1 MiB. Vista previa sin descargar páginas.",
+    "csvError": "Error de importación. Revisa el CSV y los límites e inténtalo de nuevo.",
+    "invalid": "No válido",
+    "duplicate": "Duplicado",
+    "confirmCsv": "Importar favoritos ({{count}})",
     "title": "Importar favoritos",
     "dropTitle": "Suelta aquí tu exportación de favoritos",
     "dropSub": "Chrome/Firefox/Safari: Favoritos → Exportar favoritos (archivo .html)",
@@ -2514,6 +2526,28 @@
       "success": "entregado",
       "failed": "fallido"
     }
+  },
+  "savedViews": {
+    "manageButton": "Vistas guardadas",
+    "pinnedLabel": "Vistas fijadas",
+    "reopenTitle": "Reabrir la vista «{{name}}»",
+    "dialogTitle": "Vistas guardadas",
+    "dialogDescription": "Guarda la combinación de filtros actual con un nombre, fija tus vistas favoritas, reábrelas o elimínalas.",
+    "namePlaceholder": "Nombre de la vista…",
+    "createButton": "Guardar esta vista",
+    "noFiltersHint": "Elige al menos un filtro antes de guardar una vista.",
+    "capReached": "Límite de {{max}} vistas alcanzado: elimina una primero.",
+    "loading": "Cargando vistas…",
+    "empty": "Aún no hay vistas guardadas.",
+    "unpinAction": "Dejar de fijar «{{name}}»",
+    "pinAction": "Fijar «{{name}}»",
+    "deleteAction": "Eliminar «{{name}}»",
+    "created": "Vista «{{name}}» guardada",
+    "createFailed": "El guardado de la vista falló.",
+    "updateFailed": "La actualización de la vista falló.",
+    "deleteFailed": "La eliminación de la vista falló.",
+    "deleteConfirmTitle": "¿Eliminar la vista «{{name}}»?",
+    "deleteConfirmBody": "Esta vista guardada se eliminará. Los pads que filtraba no se ven afectados."
   },
   "sourceFeeds": {
     "title": "Fuentes seguidas",

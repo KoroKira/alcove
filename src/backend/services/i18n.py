@@ -291,6 +291,8 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
     },
     "Request not found": {"fr": "Demande introuvable", "es": "Solicitud no encontrada"},
     # Pads
+    "Relations unavailable": {"fr": "Relations indisponibles", "es": "Relaciones no disponibles", "de": "Beziehungen nicht verfügbar", "zh-CN": "关联不可用"},
+    "Relation refused": {"fr": "Relation refusée", "es": "Relación rechazada", "de": "Beziehung abgelehnt", "zh-CN": "关联被拒绝"},
     "Pad not found": {"fr": "Pad introuvable", "es": "Pad no encontrado"},
     "Pad introuvable": {"en": "Pad not found", "es": "Pad no encontrado"},
     "Pad not found in trash": {
@@ -817,6 +819,21 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
     },
     "Résultat inconnu.": {"en": "Unknown result.", "es": "Resultado desconocido."},
     "Type de clé inconnu.": {"en": "Unknown key type.", "es": "Tipo de clave desconocido."},
+    # Pinned saved views (#541)
+    "Vue introuvable.": {"en": "View not found.", "es": "Vista no encontrada."},
+    "filters doit être un objet.": {
+        "en": "filters must be an object.",
+        "es": "filters debe ser un objeto.",
+    },
+    "workspace_id invalide.": {"en": "Invalid workspace_id.", "es": "workspace_id no válido."},
+    "pad_type invalide.": {"en": "Invalid pad_type.", "es": "pad_type no válido."},
+    "status invalide.": {"en": "Invalid status.", "es": "status no válido."},
+    "verification invalide.": {"en": "Invalid verification.", "es": "verification no válido."},
+    "sort invalide.": {"en": "Invalid sort.", "es": "sort no válido."},
+    "tags_match doit être 'any' ou 'all'.": {
+        "en": "tags_match must be 'any' or 'all'.",
+        "es": "tags_match debe ser 'any' o 'all'.",
+    },
     # Ops / diagnostics
     "Diagnostic bundle refused by the secret-leak guard; nothing was emitted": {
         "fr": "Paquet de diagnostic refusé par le garde anti-fuite de secrets ; rien n'a été émis",
@@ -879,6 +896,13 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
     "Fichier audio vide": {"en": "Empty audio file", "es": "Archivo de audio vacío"},
     "Fichier trop volumineux": {"en": "File too large", "es": "Archivo demasiado grande"},
     "Fichier vide": {"en": "Empty file", "es": "Archivo vacío"},
+    "Expected unique headers including url or link": {
+        "fr": "Les en-têtes doivent être uniques et inclure une colonne url ou link.",
+        "es": "Los encabezados deben ser únicos e incluir una columna url o link.",
+    },
+    "Invalid UTF-8 CSV": {"fr": "Fichier CSV UTF-8 invalide", "es": "Archivo CSV UTF-8 no válido"},
+    "Maximum 1 MiB": {"fr": "1 Mio maximum", "es": "Máximo 1 MiB"},
+    "Maximum 500 records": {"fr": "500 enregistrements maximum", "es": "Máximo 500 registros"},
     "Flux podcast illisible ou sans épisode audio.": {
         "en": "Unreadable podcast feed or no audio episode.",
         "es": "Fuente de podcast ilegible o sin episodio de audio.",
@@ -1149,6 +1173,26 @@ ERROR_PATTERNS: list[tuple[re.Pattern, dict[str, str]]] = [
     (re.compile(r"(?s)^Limite de (.+) sources atteinte : supprimez-en une d'abord\.$"), {
         "en": r"Limit of \g<1> sources reached: delete one first.",
         "es": r"Límite de \g<1> fuentes alcanzado: elimina una primero.",
+    }),
+    (re.compile(r"(?s)^Limite de (.+) vues atteinte : supprimez-en une d'abord\.$"), {
+        "en": r"Limit of \g<1> views reached: delete one first.",
+        "es": r"Límite de \g<1> vistas alcanzado: elimina una primero.",
+    }),
+    (re.compile(r"(?s)^Clé\(s\) de filtre non reconnue\(s\) : (.+)\.$"), {
+        "en": r"Unrecognised filter key(s): \g<1>.",
+        "es": r"Clave(s) de filtro no reconocida(s): \g<1>.",
+    }),
+    (re.compile(r"(?s)^tags doit être une liste d'au plus (.+) entrées\.$"), {
+        "en": r"tags must be a list of at most \g<1> entries.",
+        "es": r"tags debe ser una lista de como máximo \g<1> entradas.",
+    }),
+    (re.compile(r"(?s)^name doit être non vide \(max (.+) caractères\)\.$"), {
+        "en": r"name must be non-empty (max \g<1> characters).",
+        "es": r"name debe ser no vacío (máx. \g<1> caracteres).",
+    }),
+    (re.compile(r"(?s)^(.+) dépasse (.+) caractères\.$"), {
+        "en": r"\g<1> exceeds \g<2> characters.",
+        "es": r"\g<1> supera los \g<2> caracteres.",
     }),
     (re.compile(
         r"(?s)^url doit être une URL http\(s\) non vide \(max (.+) caractères\)\.$"

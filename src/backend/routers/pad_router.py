@@ -9,10 +9,10 @@ import math
 import re
 from uuid import UUID
 from datetime import datetime, timezone
-from typing import Literal, Dict, List, Optional, Tuple
+from typing import Annotated, Literal, Dict, List, Optional, Tuple
 from typing_extensions import NotRequired, TypedDict
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, Response, UploadFile
 from routers import list_page
 from sqlalchemy import tuple_, func as sa_func, type_coerce, update as sa_update, select as sa_select, text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -54,6 +54,8 @@ from services.pad_banner import MOTIFS, PALETTES, banner_payload
 from routers.consolidation import router as consolidation_router
 pad_router = APIRouter()
 pad_router.include_router(consolidation_router)
+from routers.pad_relations import router as relations_router
+pad_router.include_router(relations_router)
 
 
 def _legacy_pad_data_size(data) -> int:
@@ -686,6 +688,29 @@ async def get_or_create_scratch_pad(
     return serialize_pad(
         store, include_data=True, include_whitelist=True, worker_id=None
     )
+
+@pad_router.post("/import/bookmarks-csv")
+async def import_bookmarks_csv(
+    request: Request,
+    user: Annotated[UserSession, Depends(require_auth)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    dry_run: bool = True,
+    workspace_id: UUID | None = None,
+):
+    """Raw UTF-8 CSV, up to 1 MiB and 500 bookmarks. Preview by default."""
+    from application.bookmarks_csv import MAX_BYTES, import_bookmarks, parse_csv
+    from application.errors import ApplicationError
+
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > MAX_BYTES:
+            raise HTTPException(413, "Maximum 1 MiB")
+        raw.extend(chunk)
+    try:
+        return await import_bookmarks(session, user.id, workspace_id, parse_csv(raw), dry_run)
+    except ApplicationError as error:
+        raise HTTPException(error.status_code, str(error)) from error
+
 
 @pad_router.post("/new")
 async def create_new_pad(

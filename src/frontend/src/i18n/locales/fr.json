@@ -809,6 +809,13 @@
     "addMilestone": "Ajouter un jalon"
   },
   "kanban": {
+    "blocked_by": "Bloqué par",
+    "blocks": "Bloque",
+    "related": "Liée à",
+    "relations": "Relations · enregistrement immédiat",
+    "linkCard": "Choisir une carte",
+    "unlink": "Retirer le lien avec {{title}}",
+    "relationError": "Relation indisponible. Vérifiez les droits, les doublons, les cycles et la limite de 12 liens.",
     "add": "Ajouter",
     "addColumn": "Ajouter une colonne",
     "addDescriptionPlaceholder": "Ajouter une description…",
@@ -1729,7 +1736,7 @@
     "recall": "Importer depuis Recall",
     "recallHint": "Export Markdown .zip — tags, source et provenance conservés",
     "bookmarks": "Importer des favoris",
-    "bookmarksHint": "Export .html Chrome/Firefox/Safari — chaque favori devient un pad",
+    "bookmarksHint": "CSV · Export .html Chrome/Firefox/Safari — chaque favori devient un pad",
     "bookmarklet": "Bookmarklet « Enregistrer »",
     "bookmarkletHint": "Un clic depuis n'importe quel site pour l'envoyer dans Alcove",
     "documentHint": "Markdown · wikilinks · KaTeX · Mermaid",
@@ -1788,6 +1795,11 @@
     "summary_plural": "{{count}} cartes importées ✓"
   },
   "bookmarks": {
+    "csvHint": "CSV UTF-8 avec colonne url ou link · 500 favoris, 1 Mio maximum. Aperçu sans télécharger les pages.",
+    "csvError": "Échec de l’import. Vérifie le CSV et les limites, puis réessaie.",
+    "invalid": "Invalide",
+    "duplicate": "Doublon",
+    "confirmCsv": "Importer les favoris ({{count}})",
     "title": "Importer des favoris",
     "dropTitle": "Glisse ton export de favoris ici",
     "dropSub": "Chrome/Firefox/Safari : Favoris → Exporter les favoris (fichier .html)",
@@ -2514,6 +2526,28 @@
       "success": "livré",
       "failed": "échoué"
     }
+  },
+  "savedViews": {
+    "manageButton": "Vues enregistrées",
+    "pinnedLabel": "Vues épinglées",
+    "reopenTitle": "Rouvrir la vue « {{name}} »",
+    "dialogTitle": "Vues enregistrées",
+    "dialogDescription": "Enregistrez la combinaison de filtres actuelle sous un nom, épinglez vos vues préférées, rouvrez-les ou supprimez-les.",
+    "namePlaceholder": "Nom de la vue…",
+    "createButton": "Enregistrer cette vue",
+    "noFiltersHint": "Choisissez au moins un filtre avant d'enregistrer une vue.",
+    "capReached": "Limite de {{max}} vues atteinte : supprimez-en une d'abord.",
+    "loading": "Chargement des vues…",
+    "empty": "Aucune vue enregistrée pour l'instant.",
+    "unpinAction": "Désépingler « {{name}} »",
+    "pinAction": "Épingler « {{name}} »",
+    "deleteAction": "Supprimer « {{name}} »",
+    "created": "Vue « {{name}} » enregistrée",
+    "createFailed": "L'enregistrement de la vue a échoué.",
+    "updateFailed": "La mise à jour de la vue a échoué.",
+    "deleteFailed": "La suppression de la vue a échoué.",
+    "deleteConfirmTitle": "Supprimer la vue « {{name}} » ?",
+    "deleteConfirmBody": "Cette vue enregistrée sera supprimée. Les pads qu'elle filtrait ne sont pas touchés."
   },
   "sourceFeeds": {
     "title": "Sources suivies",

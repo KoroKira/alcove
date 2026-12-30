@@ -809,6 +809,13 @@
     "addMilestone": "添加里程碑"
   },
   "kanban": {
+    "blocked_by": "受阻于",
+    "blocks": "阻塞",
+    "related": "关联于",
+    "relations": "关联 · 立即保存",
+    "linkCard": "选择卡片",
+    "unlink": "取消与 {{title}} 的关联",
+    "relationError": "关联不可用。请检查权限、重复项、循环依赖和 12 条关联的上限。",
     "add": "添加",
     "addColumn": "添加列",
     "addDescriptionPlaceholder": "添加描述…",
@@ -1729,7 +1736,7 @@
     "recall": "从 Recall 导入",
     "recallHint": "Markdown .zip 导出 — 保留标签、来源与出处",
     "bookmarks": "导入书签",
-    "bookmarksHint": "Chrome/Firefox/Safari 的 .html 导出 — 每个书签都会变成一个 pad",
+    "bookmarksHint": "CSV · Chrome/Firefox/Safari 的 .html 导出 — 每个书签都会变成一个 pad",
     "bookmarklet": "“保存”书签小工具",
     "bookmarkletHint": "在任意网站上一键发送到 Alcove",
     "documentHint": "Markdown · 双链 · KaTeX · Mermaid",
@@ -1788,6 +1795,11 @@
     "summary_plural": "已导入 {{count}} 张卡片 ✓"
   },
   "bookmarks": {
+    "csvHint": "UTF-8 CSV 文件，需包含 url 或 link 列。最多 500 条书签，最大 1 MiB。预览时不会下载网页。",
+    "csvError": "导入失败。请检查 CSV 文件和限制后重试。",
+    "invalid": "无效",
+    "duplicate": "重复",
+    "confirmCsv": "导入书签（{{count}}）",
     "title": "导入书签",
     "dropTitle": "把书签导出文件拖到这里",
     "dropSub": "Chrome/Firefox/Safari：书签 → 导出书签（.html 文件）",
@@ -2514,6 +2526,28 @@
       "success": "已投递",
       "failed": "失败"
     }
+  },
+  "savedViews": {
+    "manageButton": "已保存的视图",
+    "pinnedLabel": "已置顶的视图",
+    "reopenTitle": "重新打开视图“{{name}}”",
+    "dialogTitle": "已保存的视图",
+    "dialogDescription": "将当前的筛选组合保存为一个名称，置顶你喜欢的视图，重新打开或删除它们。",
+    "namePlaceholder": "视图名称…",
+    "createButton": "保存此视图",
+    "noFiltersHint": "保存视图前，请至少选择一个筛选条件。",
+    "capReached": "已达到 {{max}} 个视图上限：请先删除一个。",
+    "loading": "正在加载视图…",
+    "empty": "目前还没有已保存的视图。",
+    "unpinAction": "取消置顶“{{name}}”",
+    "pinAction": "置顶“{{name}}”",
+    "deleteAction": "删除“{{name}}”",
+    "created": "视图“{{name}}”已保存",
+    "createFailed": "保存视图失败。",
+    "updateFailed": "更新视图失败。",
+    "deleteFailed": "删除视图失败。",
+    "deleteConfirmTitle": "删除视图“{{name}}”？",
+    "deleteConfirmBody": "该已保存的视图将被删除。它筛选的 pad 不受影响。"
   },
   "sourceFeeds": {
     "title": "已关注的来源",
