@@ -24,7 +24,7 @@ def test_only_write_tools_accept_an_idempotency_key():
         has_key = "idempotency_key" in tool["inputSchema"]["properties"]
         assert has_key is (tool["name"] in mcp._WRITE_TOOLS), tool["name"]
         assert "idempotency_key" not in tool["inputSchema"].get("required", [])
-    assert mcp._WRITE_TOOLS == {"write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing", "batch_pads", "rename_folder", "delete_folder"}
+    assert mcp._WRITE_TOOLS == {"create_pad_from_template", "write_note", "append_to_pad", "edit_pad", "organize_pad", "replace_pad", "archive_pad", "restore_archived_pad", "restore_pad_version", "revoke_pad_sharing", "batch_pads", "rename_folder", "delete_folder"}
     assert mcp._WRITE_TOOLS.isdisjoint(mcp._READ_TOOLS)
 
 

@@ -157,7 +157,7 @@ def test_oauth_read_catalog_and_write_denial(configured, monkeypatch):
     tools = response.json()["result"]["tools"]
     assert {item["name"] for item in tools} == {
         "count_exact_occurrences",
-        "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview",
+        "list_templates", "search_pads", "read_pad", "list_recent", "list_pads", "workspace_overview",
         "review_queue", "similar_pads", "daily_digest", "read_pad_comments",
         "list_workspaces", "check_proposal", "list_pad_versions",
         "read_pad_version", "list_pad_sharing",
