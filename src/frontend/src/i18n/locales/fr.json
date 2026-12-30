@@ -2381,7 +2381,21 @@
     "clusterCount": "{{count}} pads non rangés",
     "moveToFolder": "Ranger dans « {{folder}} »",
     "moved": "Rangé",
-    "moveError": "Déplacement impossible, réessaie."
+    "moveError": "Déplacement impossible, réessaie.",
+    "healthTitle": "Santé de la bibliothèque",
+    "healthLoading": "Comptage de ta bibliothèque…",
+    "healthError": "Synthèse indisponible pour le moment.",
+    "healthPads": "Pads",
+    "healthFolders": "Dossiers",
+    "healthUnfiled": "Sans dossier",
+    "healthUntagged": "Sans tag",
+    "healthDupTags": "Tags en double probables",
+    "healthDupTitles": "Titres en double probables",
+    "healthExpired": "Vérifications expirées",
+    "healthTopFolders": "Plus gros dossiers",
+    "healthNone": "Rien à signaler.",
+    "healthMore": "Seuls les {{count}} premiers sont affichés.",
+    "healthPadCount": "{{count}} pads"
   },
   "staleKnowledge": {
     "title": "À revérifier",

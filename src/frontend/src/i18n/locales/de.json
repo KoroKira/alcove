@@ -2381,7 +2381,21 @@
     "clusterCount": "{{count}} nicht abgelegte Pads",
     "moveToFolder": "In „{{folder}}“ ablegen",
     "moved": "Abgelegt",
-    "moveError": "Verschieben fehlgeschlagen."
+    "moveError": "Verschieben fehlgeschlagen.",
+    "healthTitle": "Zustand der Bibliothek",
+    "healthLoading": "Deine Bibliothek wird gezählt…",
+    "healthError": "Übersicht derzeit nicht verfügbar.",
+    "healthPads": "Pads",
+    "healthFolders": "Ordner",
+    "healthUnfiled": "Ohne Ordner",
+    "healthUntagged": "Ohne Tag",
+    "healthDupTags": "Wahrscheinlich doppelte Tags",
+    "healthDupTitles": "Wahrscheinlich doppelte Titel",
+    "healthExpired": "Abgelaufene Verifizierungen",
+    "healthTopFolders": "Größte Ordner",
+    "healthNone": "Nichts zu melden.",
+    "healthMore": "Nur die ersten {{count}} werden angezeigt.",
+    "healthPadCount": "{{count}} Pads"
   },
   "staleKnowledge": {
     "title": "Erneut prüfen",

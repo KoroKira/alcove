@@ -2381,7 +2381,21 @@
     "clusterCount": "{{count}} pads sin clasificar",
     "moveToFolder": "Mover a «{{folder}}»",
     "moved": "Clasificado",
-    "moveError": "No se pudo mover."
+    "moveError": "No se pudo mover.",
+    "healthTitle": "Salud de la biblioteca",
+    "healthLoading": "Contando tu biblioteca…",
+    "healthError": "Resumen no disponible por ahora.",
+    "healthPads": "Pads",
+    "healthFolders": "Carpetas",
+    "healthUnfiled": "Sin carpeta",
+    "healthUntagged": "Sin etiqueta",
+    "healthDupTags": "Etiquetas duplicadas probables",
+    "healthDupTitles": "Títulos duplicados probables",
+    "healthExpired": "Verificaciones caducadas",
+    "healthTopFolders": "Carpetas más grandes",
+    "healthNone": "Nada que señalar.",
+    "healthMore": "Solo se muestran los {{count}} primeros.",
+    "healthPadCount": "{{count}} pads"
   },
   "staleKnowledge": {
     "title": "Volver a verificar",

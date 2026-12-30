@@ -54,6 +54,19 @@ from services.pad_banner import MOTIFS, PALETTES, banner_payload
 from routers.consolidation import router as consolidation_router
 pad_router = APIRouter()
 pad_router.include_router(consolidation_router)
+
+
+@pad_router.get("/library-health")
+async def get_library_health(
+    user: UserSession = Depends(require_auth),
+    session: AsyncSession = Depends(get_session),
+):
+    """#530: bounded, owner-only, read-only library health counters."""
+    from application.library_health import library_health
+
+    return await library_health(session, user.id)
+
+
 from routers.pad_relations import router as relations_router
 pad_router.include_router(relations_router)
 

@@ -2381,7 +2381,21 @@
     "clusterCount": "{{count}} 个未归档 pad",
     "moveToFolder": "归入“{{folder}}”",
     "moved": "已归档",
-    "moveError": "移动失败，请重试。"
+    "moveError": "移动失败，请重试。",
+    "healthTitle": "资料库健康状况",
+    "healthLoading": "正在统计你的资料库…",
+    "healthError": "暂时无法显示健康摘要。",
+    "healthPads": "页面",
+    "healthFolders": "文件夹",
+    "healthUnfiled": "无文件夹",
+    "healthUntagged": "无标签",
+    "healthDupTags": "疑似重复标签",
+    "healthDupTitles": "疑似重复标题",
+    "healthExpired": "已过期的验证",
+    "healthTopFolders": "最大的文件夹",
+    "healthNone": "没有需要处理的内容。",
+    "healthMore": "仅显示前 {{count}} 项。",
+    "healthPadCount": "{{count}} 个页面"
   },
   "staleKnowledge": {
     "title": "重新核实",
