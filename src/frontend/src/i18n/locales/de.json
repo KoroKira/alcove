@@ -2515,6 +2515,28 @@
       "failed": "fehlgeschlagen"
     }
   },
+  "savedViews": {
+    "manageButton": "Gespeicherte Ansichten",
+    "pinnedLabel": "Angeheftete Ansichten",
+    "reopenTitle": "Ansicht „{{name}}“ erneut öffnen",
+    "dialogTitle": "Gespeicherte Ansichten",
+    "dialogDescription": "Speichern Sie die aktuelle Filterkombination unter einem Namen, heften Sie Ihre bevorzugten Ansichten an, öffnen Sie sie erneut oder löschen Sie sie.",
+    "namePlaceholder": "Name der Ansicht…",
+    "createButton": "Diese Ansicht speichern",
+    "noFiltersHint": "Wählen Sie mindestens einen Filter, bevor Sie eine Ansicht speichern.",
+    "capReached": "Limit von {{max}} Ansichten erreicht: löschen Sie zuerst eine.",
+    "loading": "Ansichten werden geladen…",
+    "empty": "Noch keine gespeicherten Ansichten.",
+    "unpinAction": "„{{name}}“ lösen",
+    "pinAction": "„{{name}}“ anheften",
+    "deleteAction": "„{{name}}“ löschen",
+    "created": "Ansicht „{{name}}“ gespeichert",
+    "createFailed": "Das Speichern der Ansicht ist fehlgeschlagen.",
+    "updateFailed": "Die Aktualisierung der Ansicht ist fehlgeschlagen.",
+    "deleteFailed": "Das Löschen der Ansicht ist fehlgeschlagen.",
+    "deleteConfirmTitle": "Ansicht „{{name}}“ löschen?",
+    "deleteConfirmBody": "Diese gespeicherte Ansicht wird gelöscht. Die Pads, die sie gefiltert hat, sind nicht betroffen."
+  },
   "sourceFeeds": {
     "title": "Verfolgte Quellen",
     "intro": "Folgen Sie einem RSS-/Atom-Feed über seine URL: neue Einträge landen in einer begrenzten Übersicht, Duplikate werden übersprungen, nie ein endloser Feed.",

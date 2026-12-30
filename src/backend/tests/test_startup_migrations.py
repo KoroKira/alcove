@@ -86,7 +86,7 @@ def test_single_migration_head_is_f506c():
     config = Config(str(BACKEND / "alembic.ini"))
     config.set_main_option("script_location", str(BACKEND / "migrations"))
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["f506c0ffee506"]  # P2: quiz f470 -> concepts f471 -> compilations f472 -> inbox f501 -> sources f506, chainees sur f469c
+    assert script.get_heads() == ["f541c0ffee541"]  # P2: quiz f470 -> concepts f471 -> compilations f472 -> inbox f501 -> sources f506 -> saved views f541, chainees sur f469c
 
 
 @pytest.mark.integration

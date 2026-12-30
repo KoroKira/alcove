@@ -2515,6 +2515,28 @@
       "failed": "fallido"
     }
   },
+  "savedViews": {
+    "manageButton": "Vistas guardadas",
+    "pinnedLabel": "Vistas fijadas",
+    "reopenTitle": "Reabrir la vista «{{name}}»",
+    "dialogTitle": "Vistas guardadas",
+    "dialogDescription": "Guarda la combinación de filtros actual con un nombre, fija tus vistas favoritas, reábrelas o elimínalas.",
+    "namePlaceholder": "Nombre de la vista…",
+    "createButton": "Guardar esta vista",
+    "noFiltersHint": "Elige al menos un filtro antes de guardar una vista.",
+    "capReached": "Límite de {{max}} vistas alcanzado: elimina una primero.",
+    "loading": "Cargando vistas…",
+    "empty": "Aún no hay vistas guardadas.",
+    "unpinAction": "Dejar de fijar «{{name}}»",
+    "pinAction": "Fijar «{{name}}»",
+    "deleteAction": "Eliminar «{{name}}»",
+    "created": "Vista «{{name}}» guardada",
+    "createFailed": "El guardado de la vista falló.",
+    "updateFailed": "La actualización de la vista falló.",
+    "deleteFailed": "La eliminación de la vista falló.",
+    "deleteConfirmTitle": "¿Eliminar la vista «{{name}}»?",
+    "deleteConfirmBody": "Esta vista guardada se eliminará. Los pads que filtraba no se ven afectados."
+  },
   "sourceFeeds": {
     "title": "Fuentes seguidas",
     "intro": "Sigue un feed RSS/Atom por su URL: las entradas nuevas llegan a un resumen acotado, los duplicados se descartan, nunca un feed infinito.",

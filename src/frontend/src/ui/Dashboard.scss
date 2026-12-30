@@ -668,6 +668,85 @@
     &.active { background: rgba(var(--ap-accent-rgb),0.12); border-color: var(--ap-accent); color: var(--ap-accent); }
   }
 
+  /* Pinned saved views (#541): same chip row as the tag filter, one
+     row below it so both stay scannable on phones. */
+  &__saved-views-toggle { position: relative; }
+  &__saved-views-toggle.has-active::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ap-accent);
+  }
+  &__view-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    border-bottom: 1px solid var(--ap-bg2);
+    padding: var(--ap-space-2) var(--ap-space-4) 10px;
+  }
+  &__view-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--ap-bg1);
+    border: 1px solid var(--ap-bg2);
+    border-radius: var(--ap-radius-md);
+    color: var(--ap-accent);
+    cursor: pointer;
+    font-size: var(--ap-text-xs);
+    padding: 3px 10px;
+
+    &:hover { border-color: var(--ap-accent); }
+  }
+  &__saved-views-create {
+    display: flex;
+    gap: var(--ap-space-2);
+    margin-bottom: var(--ap-space-3);
+
+    input { flex: 1; }
+  }
+  &__saved-views-hint {
+    margin: 0 0 var(--ap-space-3);
+    font-size: var(--ap-text-xs);
+    color: var(--ap-text2);
+  }
+  &__saved-views-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+  &__saved-views-row {
+    display: flex;
+    align-items: center;
+    gap: var(--ap-space-2);
+    border-radius: var(--ap-radius-md);
+    padding: 2px var(--ap-space-2);
+
+    &:hover { background: var(--ap-bg1); }
+  }
+  &__saved-views-name {
+    flex: 1;
+    text-align: left;
+    background: none;
+    border: none;
+    padding: var(--ap-space-2) 0;
+    min-height: 44px;
+    color: var(--ap-text0);
+    font-size: var(--ap-text-sm);
+    cursor: pointer;
+
+    &:hover { color: var(--ap-accent); }
+  }
+
   &__card-tags {
     display: flex;
     flex-wrap: wrap;
@@ -786,6 +865,9 @@
     &__tag-filter { flex-wrap: nowrap; overflow-x: auto; padding: 0 12px 8px; scrollbar-width: none; }
     &__tag-filter::-webkit-scrollbar { display: none; }
     &__tag-chip { min-height: 44px; white-space: nowrap; }
+    &__view-chips { flex-wrap: nowrap; overflow-x: auto; padding: 0 12px 8px; scrollbar-width: none; }
+    &__view-chips::-webkit-scrollbar { display: none; }
+    &__view-chip { min-height: 44px; white-space: nowrap; }
     &__heatmap { display: none; }
 
     /* Library scrolls clear of the bottom thumb bar. */

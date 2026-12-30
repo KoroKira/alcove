@@ -2515,6 +2515,28 @@
       "failed": "failed"
     }
   },
+  "savedViews": {
+    "manageButton": "Saved views",
+    "pinnedLabel": "Pinned views",
+    "reopenTitle": "Reopen the “{{name}}” view",
+    "dialogTitle": "Saved views",
+    "dialogDescription": "Save the current filter combination under a name, pin your favourite views, reopen them or delete them.",
+    "namePlaceholder": "View name…",
+    "createButton": "Save this view",
+    "noFiltersHint": "Choose at least one filter before saving a view.",
+    "capReached": "Limit of {{max}} views reached: delete one first.",
+    "loading": "Loading views…",
+    "empty": "No saved views yet.",
+    "unpinAction": "Unpin “{{name}}”",
+    "pinAction": "Pin “{{name}}”",
+    "deleteAction": "Delete “{{name}}”",
+    "created": "View “{{name}}” saved",
+    "createFailed": "Saving the view failed.",
+    "updateFailed": "Updating the view failed.",
+    "deleteFailed": "Deleting the view failed.",
+    "deleteConfirmTitle": "Delete the “{{name}}” view?",
+    "deleteConfirmBody": "This saved view will be deleted. The pads it filtered are not affected."
+  },
   "sourceFeeds": {
     "title": "Followed sources",
     "intro": "Follow an RSS/Atom feed by its URL: new entries land in a bounded digest, duplicates are skipped, never an infinite feed.",

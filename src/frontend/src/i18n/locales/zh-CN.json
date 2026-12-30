@@ -2515,6 +2515,28 @@
       "failed": "失败"
     }
   },
+  "savedViews": {
+    "manageButton": "已保存的视图",
+    "pinnedLabel": "已置顶的视图",
+    "reopenTitle": "重新打开视图“{{name}}”",
+    "dialogTitle": "已保存的视图",
+    "dialogDescription": "将当前的筛选组合保存为一个名称，置顶你喜欢的视图，重新打开或删除它们。",
+    "namePlaceholder": "视图名称…",
+    "createButton": "保存此视图",
+    "noFiltersHint": "保存视图前，请至少选择一个筛选条件。",
+    "capReached": "已达到 {{max}} 个视图上限：请先删除一个。",
+    "loading": "正在加载视图…",
+    "empty": "目前还没有已保存的视图。",
+    "unpinAction": "取消置顶“{{name}}”",
+    "pinAction": "置顶“{{name}}”",
+    "deleteAction": "删除“{{name}}”",
+    "created": "视图“{{name}}”已保存",
+    "createFailed": "保存视图失败。",
+    "updateFailed": "更新视图失败。",
+    "deleteFailed": "删除视图失败。",
+    "deleteConfirmTitle": "删除视图“{{name}}”？",
+    "deleteConfirmBody": "该已保存的视图将被删除。它筛选的 pad 不受影响。"
+  },
   "sourceFeeds": {
     "title": "已关注的来源",
     "intro": "通过 URL 关注一个 RSS/Atom 订阅源：新条目进入限量摘要，重复项会被跳过，绝不会变成无限信息流。",
