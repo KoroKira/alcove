@@ -1,7 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Tab } from '../hooks/usePadTabs';
+import { videoReport } from '../lib/videoReport';
 import DocumentPad, { isReadOnlyRole } from './DocumentPad';
 
+vi.mock('../lib/videoReport', () => ({ videoReport: vi.fn() }));
 vi.mock('@monaco-editor/react', () => ({
   loader: { config: vi.fn() },
   default: ({ value, onChange, options }: { value: string; onChange: (value: string) => void; options: { readOnly?: boolean; ariaLabel?: string } }) => (
@@ -21,11 +24,16 @@ function response(body: unknown): Response {
   return { ok: true, status: 200, json: async () => body } as Response;
 }
 
-function stubPad(role: string | null) {
+function stubPad(role: string | null | undefined, video = false) {
   const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
     if (url.includes('/backlinks?limit=100')) return response({ backlinks: [] });
+    if (url.endsWith('/my-role') && role === undefined) throw new Error('offline');
     if (url.endsWith('/my-role')) return response({ pad_id: 'shared-pad', role });
     if (url.endsWith('/comments')) return response({ comments: [] });
+    if (video) return response({
+      content: '<!-- alcove:video {"author":"Alcove vidéo"} -->\nRapport initial',
+      video: { transcript_segments: [{ text: 'Bonjour' }] },
+    });
     return response({ content: '# Partagé\n\nTexte du pad.', updated_at: 'version-1' });
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -57,6 +65,44 @@ describe('DocumentPad for a reader (viewer on a shared folder)', () => {
     expect(screen.getByRole('button', { name: 'editor.split' })).toBeInTheDocument();
     expect(screen.getByText('editor.saved')).toBeInTheDocument();
     expect(screen.queryByText('guest.readOnly')).not.toBeInTheDocument();
+  });
+});
+
+describe('video report regeneration', () => {
+  it.each(['viewer', 'commenter'])('keeps the player without report editing for a %s', async role => {
+    stubPad(role, true);
+    render(<DocumentPad padId="shared-pad" />);
+    expect(await screen.findByText('guest.readOnly')).toBeVisible();
+    expect(await screen.findByText('Alcove vidéo')).toBeVisible();
+    expect(screen.queryByText('video.regenerate')).toBeNull();
+  });
+
+  it('discards a pending report when a public pad becomes read-only for an editor', async () => {
+    stubPad('editor', true);
+    let finish!: () => void;
+    vi.mocked(videoReport).mockImplementationOnce(async (_, __, emit) => {
+      await new Promise<void>(resolve => { finish = resolve; });
+      emit({ kind: 'document', content: 'Rapport remplacé' });
+    });
+    const onContentChange = vi.fn();
+    const props = { padId: 'shared-pad', onContentChange };
+    const { rerender } = render(<DocumentPad {...props} />);
+    fireEvent.click(await screen.findByText('video.regenerate'));
+    await waitFor(() => expect(videoReport).toHaveBeenCalled());
+    onContentChange.mockClear();
+    rerender(<DocumentPad {...props} tabs={[{ id: props.padId, sharingPolicy: 'public' } as Tab]} />);
+    expect(await screen.findByText('guest.readOnly')).toBeVisible();
+    expect(screen.queryByText('video.regenerate')).toBeNull();
+    await act(async () => finish());
+    expect(onContentChange).not.toHaveBeenCalled();
+    expect(screen.getByText('Rapport initial')).toBeVisible();
+  });
+
+  it.each(['owner', 'editor', undefined])('keeps regeneration and the editor for role %s', async role => {
+    stubPad(role, true);
+    render(<DocumentPad padId="shared-pad" />);
+    expect(await screen.findByText('video.regenerate')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'editor.markdownEditorLabel' })).toBeEnabled();
   });
 });
 

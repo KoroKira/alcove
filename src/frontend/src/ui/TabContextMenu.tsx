@@ -442,7 +442,7 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
     return () => controller.abort();
   }, [bannerEditing, padId, scope]);
   const banner = bannerEditing && editable?.id === padId ? editable.banner : undefined;
-  const [shareOpen, setShareOpen] = useState(false);
+  const [shareTarget, setShareTarget] = useState<{ padId: string; userId: string | undefined } | null>(null);
   // Admins (non-owners) manage sharing too (#63). Owners know it
   // synchronously; everyone else resolves through my-role, failing
   // closed: no entry while loading or for a confirmed non-admin role,
@@ -643,7 +643,8 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
       }} />;
   }
 
-  if (shareOpen) {
+  // An open dialog must never follow the menu to another pad or account.
+  if (canShare && shareTarget?.padId === padId && shareTarget.userId === currentUserId) {
     return (
       <ShareDialog
         open
@@ -676,7 +677,7 @@ const TabContextMenu: React.FC<TabContextMenuProps> = ({
         rename: () => { setEditValue(padName); setEditMode('rename'); },
         editTags: () => { setEditValue((currentTags || []).join(', ')); setEditMode('tags'); },
         banner: () => setBannerOpen(true),
-        sharePad: () => { setShareOpen(true); },
+        sharePad: () => { setShareTarget({ padId, userId: currentUserId }); },
         ...(onDuplicate ? { duplicatePad: () => { onClose(); onDuplicate(padId, t('contextMenu.copyName', { name: padName })); } } : {}),
       }}
     />
