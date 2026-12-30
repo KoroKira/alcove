@@ -7,7 +7,9 @@
   inset: 0;
   justify-content: center;
   position: fixed;
-  z-index: 800;
+  /* Modal level: above the phone drawer (1100) and its backdrop
+     (1090), which used to cover this panel on mobile (#530 QA). */
+  z-index: var(--ap-z-modal, 9998);
 }
 
 .library-health {
@@ -49,6 +51,23 @@
     padding: 4px;
     &:hover { background: rgba(255,255,255,0.06); color: var(--ap-text0); }
   }
+  h3 { color: var(--ap-text1); font-size: 12px; margin: 14px 0 6px; }
+  &__stats {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    margin: 0;
+  }
+  &__stat {
+    background: rgba(83, 74, 183, 0.14);
+    border: 1px solid rgba(83, 74, 183, 0.45);
+    border-radius: var(--ap-radius-md, 10px);
+    min-width: 0;
+    padding: 8px 10px;
+    dt { color: var(--ap-text2); font-size: 11px; overflow-wrap: anywhere; }
+    dd { color: var(--ap-text0); font-size: 20px; font-weight: 700; margin: 2px 0 0; }
+  }
+  &__item { overflow-wrap: anywhere; }
   &__empty, &__error { color: var(--ap-text2); font-size: 12px; }
   &__error { color: var(--ap-red); }
 

@@ -2381,7 +2381,21 @@
     "clusterCount": "{{count}} unfiled pads",
     "moveToFolder": "Move to \"{{folder}}\"",
     "moved": "Filed",
-    "moveError": "Move failed, try again."
+    "moveError": "Move failed, try again.",
+    "healthTitle": "Library health",
+    "healthLoading": "Counting your library…",
+    "healthError": "Health summary unavailable right now.",
+    "healthPads": "Pads",
+    "healthFolders": "Folders",
+    "healthUnfiled": "Without folder",
+    "healthUntagged": "Without tag",
+    "healthDupTags": "Probable duplicate tags",
+    "healthDupTitles": "Probable duplicate titles",
+    "healthExpired": "Expired verifications",
+    "healthTopFolders": "Largest folders",
+    "healthNone": "Nothing to report.",
+    "healthMore": "Showing the first {{count}} only.",
+    "healthPadCount": "{{count}} pads"
   },
   "staleKnowledge": {
     "title": "Review again",

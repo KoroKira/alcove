@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { X, Copy, FolderPlus, Check } from 'lucide-react';
 import { api } from '../api/client';
 import Consolidation from './Consolidation';
+import LibraryHealthSummary from './LibraryHealthSummary';
 import './LibraryHealth.scss';
 
 interface PadSummary {
@@ -88,6 +89,8 @@ export default function LibraryHealth({ onClose, onSelectPad }: Props) {
           <span className="library-health__title"><Copy size={16} /> {t('libraryHealth.title')}</span>
           <button className="library-health__close" onClick={onClose} aria-label={t('common.close')}><X size={16} /></button>
         </div>
+
+        <LibraryHealthSummary onSelectPad={open} />
 
         <button className="consolidation-switch" onClick={() => setLegacy(!legacy)}>
           {t(legacy ? 'consolidation.title' : 'consolidation.all')}
