@@ -712,6 +712,89 @@ async def import_bookmarks_csv(
         raise HTTPException(error.status_code, str(error)) from error
 
 
+@pad_router.post("/import/docx")
+async def import_docx_file(
+    request: Request,
+    user: Annotated[UserSession, Depends(require_auth)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    dry_run: bool = True,
+    workspace_id: UUID | None = None,
+    filename: str | None = None,
+):
+    """Raw DOCX bytes, up to 20 MiB. Headings/tables/images/links mapped
+    or explicitly flagged unmapped in the report. Preview by default."""
+    from application.docx_import import MAX_BYTES, import_docx
+    from application.errors import ApplicationError
+
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > MAX_BYTES:
+            raise HTTPException(413, "Maximum 20 MiB")
+        raw.extend(chunk)
+    if not raw:
+        raise HTTPException(400, "Fichier vide")
+    try:
+        return await import_docx(session, user.id, workspace_id, bytes(raw), filename, dry_run)
+    except ApplicationError as error:
+        raise HTTPException(error.status_code, str(error)) from error
+
+
+@pad_router.post("/import/pdf")
+async def import_pdf_file(
+    request: Request,
+    user: Annotated[UserSession, Depends(require_auth)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    dry_run: bool = True,
+    workspace_id: UUID | None = None,
+    filename: str | None = None,
+):
+    """Raw PDF bytes, up to 20 MiB. Headings (font-size heuristic),
+    images and external links mapped; internal links and tables are
+    explicitly flagged unmapped (not reliably detectable). Preview by
+    default."""
+    from application.pdf_import import MAX_BYTES, import_pdf
+    from application.errors import ApplicationError
+
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > MAX_BYTES:
+            raise HTTPException(413, "Maximum 20 MiB")
+        raw.extend(chunk)
+    if not raw:
+        raise HTTPException(400, "Fichier vide")
+    try:
+        return await import_pdf(session, user.id, workspace_id, bytes(raw), filename, dry_run)
+    except ApplicationError as error:
+        raise HTTPException(error.status_code, str(error)) from error
+
+
+@pad_router.post("/import/confluence-zip")
+async def import_confluence_zip_file(
+    request: Request,
+    user: Annotated[UserSession, Depends(require_auth)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    dry_run: bool = True,
+    workspace_id: UUID | None = None,
+):
+    """Raw Confluence HTML-export zip, up to 40 MiB. One pad per page;
+    page-to-page links mapped to wikilinks or explicitly flagged
+    unmapped. Preview by default."""
+    from application.confluence_import import MAX_BYTES, import_confluence_zip
+    from application.errors import ApplicationError
+
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > MAX_BYTES:
+            raise HTTPException(413, "Maximum 40 MiB")
+        raw.extend(chunk)
+    if not raw:
+        raise HTTPException(400, "Fichier vide")
+    try:
+        return await import_confluence_zip(session, user.id, workspace_id, bytes(raw), dry_run)
+    except ApplicationError as error:
+        raise HTTPException(error.status_code, str(error)) from error
+
+
 @pad_router.post("/new")
 async def create_new_pad(
     body: NewPadRequest = None,
