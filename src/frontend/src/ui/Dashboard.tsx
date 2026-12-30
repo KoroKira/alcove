@@ -237,7 +237,7 @@ const Dashboard: React.FC<Props> = ({
     setBanners(prev => ({ ...prev, [id]: banner }));
   }), []);
   // No-image fallback preference (local, chosen in the banner menu):
-  // content excerpt by default, generated banner as the alternative.
+  // generated banner by default, content excerpt as the alternative.
   const [cardFallback, setCardFallback] = useState<CardFallback>(getCardFallback);
   useEffect(() => observeCardFallback(setCardFallback), []);
   const [editor, setEditor] = useState<{ tab: Tab; x: number; y: number }>();

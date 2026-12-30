@@ -182,6 +182,7 @@ describe('axe-core on key screens (#33)', () => {
   });
 
   it('dashboard', async () => {
+    localStorage.removeItem('alcove-card-fallback');
     const { container } = render(
       <Dashboard
         tabs={[
@@ -194,9 +195,12 @@ describe('axe-core on key screens (#33)', () => {
         onClose={vi.fn()}
       />,
     );
+    // No stored choice: cards without an image show the generated
+    // banner by default (2026-12-30), not the text excerpt.
     await waitFor(() =>
-      expect(screen.getAllByText('Le vrai texte du document, en miniature.').length).toBeGreaterThan(0),
+      expect(container.querySelector('.pad-banner svg')).toBeTruthy(),
     );
+    expect(container.querySelector('.pad-banner__text')).toBeNull();
     await expectNoSeriousViolations(container, 'dashboard');
   });
 

@@ -166,6 +166,10 @@ function renderDashboard(tabs: Tab[], bannerEditing = false) {
 describe('Dashboard card mini-previews (anti-slop)', () => {
   beforeEach(() => {
     mockDashboardApi();
+    // These tests cover the text-excerpt rendering, which is now the
+    // explicit user choice; the generated default is covered under
+    // 'card banners' below.
+    localStorage.setItem('alcove-card-fallback', 'text');
   });
 
   it('offers the blank drawing page as a header gesture, no template imposed', async () => {
@@ -378,6 +382,9 @@ describe('Dashboard bounded previews', () => {
   const previewUrls: string[] = [];
 
   function mockBoundedPreviews(emptyAll: string[] = []) {
+    // Preview excerpts are asserted on screen: explicit text choice
+    // (the default is now the generated banner).
+    localStorage.setItem('alcove-card-fallback', 'text');
     previewUrls.length = 0;
     mockEmptyIds = emptyAll;
     apiFetch.mockReset();
@@ -544,6 +551,7 @@ describe('Dashboard active query', () => {
   });
 
   it('starts the preview at the body and keeps the literal title', async () => {
+    localStorage.setItem('alcove-card-fallback', 'text');
     const saved = previewsPayload.previews['doc-1'];
     try {
       previewsPayload.previews['doc-1'] = '---\ntitle: "<script>"\ntags: [x]\n---\n\n## Corps utile';
@@ -556,29 +564,35 @@ describe('Dashboard active query', () => {
 });
 
 describe('card banners', () => {
-  beforeEach(mockDashboardApi);
+  beforeEach(() => {
+    mockDashboardApi();
+    localStorage.removeItem('alcove-card-fallback');
+  });
 
-  it('shows the text excerpt fallback without controls for legacy previews', async () => {
+  it('shows the generated banner by default without controls for legacy previews', async () => {
+    // No stored choice: generated violet banner, not the text excerpt
+    // (Guilhem's verdict, 2026-12-30).
     localStorage.removeItem('alcove-card-fallback');
     const { container } = renderDashboard([tab({ id: 'doc-1' })], true);
-    await screen.findAllByText(/Le vrai texte/);
-    expect(container.querySelector('.pad-banner__text')?.textContent).toMatch(/Le vrai texte/);
-    expect(container.querySelector('.pad-banner svg')).toBeNull();
+    await waitFor(() => expect(container.querySelector('.pad-banner svg')).toBeTruthy());
+    expect(container.querySelector('.pad-banner__text')).toBeNull();
     expect(screen.queryByLabelText(/^banner\.edit/)).toBeNull();
   });
 
-  it('shows generated art when the local fallback preference says so', async () => {
-    localStorage.setItem('alcove-card-fallback', 'generated');
+  it('keeps the text excerpt when that choice was stored explicitly', async () => {
+    localStorage.setItem('alcove-card-fallback', 'text');
     try {
       const { container } = renderDashboard([tab({ id: 'doc-1' })], true);
-      await waitFor(() => expect(container.querySelector('.pad-banner svg')).toBeTruthy());
-      expect(container.querySelector('.pad-banner__text')).toBeNull();
+      await screen.findAllByText(/Le vrai texte/);
+      expect(container.querySelector('.pad-banner__text')?.textContent).toMatch(/Le vrai texte/);
+      expect(container.querySelector('.pad-banner svg')).toBeNull();
     } finally { localStorage.removeItem('alcove-card-fallback'); }
   });
 
   it('reflects sidebar changes while hiding read-only and demo controls', async () => {
+    localStorage.removeItem('alcove-card-fallback');
     const { container, rerender } = renderDashboard([tab({ id: 'doc-1' })], true);
-    await screen.findAllByText(/Le vrai texte/);
+    await waitFor(() => expect(container.querySelector('.pad-banner svg')).toBeTruthy());
     const banner = { kind: 'custom' as const, can_edit: false, url: '/new.jpg' };
     act(() => announceBanner('doc-1', banner));
     expect(container.querySelector('.pad-banner img')).toHaveAttribute('src', '/new.jpg');
@@ -597,11 +611,12 @@ describe('card banners', () => {
       if (url.endsWith('/banner')) return Response.json({ kind: 'generated', motif: 'arcs', can_edit: true });
       return original(url);
     });
+    localStorage.removeItem('alcove-card-fallback');
     const { container } = renderDashboard([tab()], true);
     const trigger = (await screen.findAllByLabelText('banner.edit — Ma note'))[0]!;
-    localStorage.removeItem('alcove-card-fallback');
     fireEvent.error(container.querySelector('.pad-banner img')!);
-    expect(container.querySelector('.pad-banner__text')).toBeTruthy();
+    expect(container.querySelector('.pad-banner svg')).toBeTruthy();
+    expect(container.querySelector('.pad-banner__text')).toBeNull();
     trigger.focus();
     fireEvent.click(trigger);
     fireEvent.click(screen.getByLabelText('banner.motifs.arcs'));
