@@ -1034,6 +1034,11 @@ ERROR_MESSAGES: dict[str, dict[str, str]] = {
         "fr": "Une autre compilation a été générée en parallèle, réessaie",
         "es": "Se generó otra compilación en paralelo, inténtalo de nuevo",
     },
+    # Gallery templates via MCP (#469)
+    "Invalid template parameters": {
+        "fr": "Paramètres de modèle invalides",
+        "es": "Parámetros de plantilla no válidos",
+    },
     # Structured imports: DOCX / PDF / Confluence (#468)
     "Maximum 20 MiB": {"fr": "20 Mio maximum", "es": "Máximo 20 MiB"},
     "Maximum 40 MiB": {"fr": "40 Mio maximum", "es": "Máximo 40 MiB"},
