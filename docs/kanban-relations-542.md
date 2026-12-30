@@ -6,18 +6,14 @@ même si l’édition du titre est ensuite annulée.
 
 ## Activation sur une base existante
 
-La migration reste à préparer conformément à la consigne « migrations, rapport
-seulement ». Sans la table, l’API renvoie 503 et le kanban masque les commandes.
-Le bootstrap d’une base vide dispose du modèle ORM.
+La révision Alembic `f542c0ffee542` crée `pad_ws.pad_relations` et son
+index inverse sans modifier les pads. Le démarrage applique la migration si
+les migrations automatiques sont activées. Sur une base vide, le bootstrap
+ORM crée la même table. Tant que la table manque, l’API renvoie 503 et le
+kanban masque les commandes.
 
-Prévoir une révision Alembic additive et idempotente pour la table
-`pad_ws.pad_relations` décrite par `PadRelation`. Clé primaire UUID `id`,
-deux références UUID `source` et `target` vers `pad_ws.pads.id` avec cascade
-à la purge, deux identifiants de carte varchar(128), type varchar(10).
-Reprendre les deux contraintes de contrôle, l’unicité des cinq champs et
-l’index inverse sur la cible du modèle. Aucune reprise de contenu nécessaire.
-Vérifier sur PostgreSQL le bootstrap, la mise à niveau et deux créations
-concurrentes fermant ensemble un cycle avant déploiement.
+Un retour à la révision précédente supprime la table et toutes les relations.
+Les pads et les cartes restent intacts. Sauvegarder les liens avant ce retour.
 
 ## Contrat
 
