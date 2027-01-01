@@ -1,6 +1,6 @@
 # Frontend build stage. Base images are pinned by digest (issue #112);
 # bump tag+digest together, dependabot watches this file monthly.
-FROM node:22.24.0-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS frontend-builder
+FROM node:22.24.0-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS frontend-builder
 WORKDIR /app/frontend
 
 # Copy package files first to leverage layer caching
